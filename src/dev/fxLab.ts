@@ -5,7 +5,7 @@ import { SceneManager } from '../engine/SceneManager';
 import { SlabFactory, type Slab } from '../engine/SlabFactory';
 import { AudioManager } from '../engine/AudioManager';
 import { ensureFonts } from '../engine/textures';
-import { slotCenter } from '../engine/layout';
+import { slotCenter, pedestalAnchor } from '../engine/layout';
 import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
 import { VFXManager } from '../vfx/VFXManager';
@@ -32,6 +32,32 @@ interface LabApi {
   prepare(key: string): Promise<{ duration: number; kind: string }>;
   stepTo(ms: number): Promise<void>;
   keys(): string[];
+  /** Contract audit of the current entrance (call ≥ duration + 2.2 s after prepare). */
+  audit(): LabAudit;
+}
+
+export interface LabAudit {
+  finished: boolean;
+  visible: boolean;
+  /** slab.group distance / rotation error from the rest pose, |scale - 1| */
+  posErr: number;
+  rotErr: number;
+  scaleErr: number;
+  /** slab.body deviation from identity */
+  bodyErr: number;
+  /** leftovers: objects still parented under vfx.root / scene / slabRoot beyond the baseline */
+  extraVfxChildren: number;
+  extraSceneChildren: number;
+  extraSlabRootChildren: number;
+  /** per-frame hooks / hit-stop timelines still registered */
+  extraUpdatables: number;
+  extraSlowables: number;
+  activeLights: number;
+  /** max deviation of the slabs already on the table from where they started */
+  tableErr: number;
+  /** post uniforms not back to baseline (key: current value) */
+  postDrift: Record<string, number>;
+  problems: string[];
 }
 
 function characterFor(key: string): CharacterData | undefined {
@@ -67,6 +93,9 @@ export async function runLab(): Promise<void> {
     prepare: async () => ({ duration: 0, kind: '' }),
     stepTo: async () => {},
     keys: () => [],
+    audit: () => {
+      throw new Error('lab not ready');
+    },
   };
   (window as unknown as { __LAB: LabApi }).__LAB = api;
 
@@ -100,6 +129,18 @@ export async function runLab(): Promise<void> {
   });
   sm.rig.snap('reveal');
   sm.setTurn(0);
+
+  // baselines for the contract audit
+  const tableBase = tableSlabs.map((s) => ({ p: s.group.position.clone(), r: s.group.rotation.clone(), b: s.body.position.clone() }));
+  const internals = vfx as unknown as { updatables: Set<unknown>; slowables: Set<unknown> };
+  const base0 = {
+    vfx: vfx.root.children.length,
+    scene: sm.scene.children.length,
+    slabRoot: sm.slabRoot.children.length,
+    updatables: internals.updatables.size,
+    slowables: internals.slowables.size,
+  };
+  const restPos = pedestalAnchor();
 
   let slab: Slab | null = null;
   let handle: EntranceHandle | null = null;
@@ -157,6 +198,59 @@ export async function runLab(): Promise<void> {
   };
   api.skip = () => handle?.skip();
   api.keys = () => keys;
+  api.audit = () => {
+    const problems: string[] = [];
+    const s = slab;
+    const g = s?.group;
+    const posErr = g ? g.position.distanceTo(restPos) : -1;
+    const rotErr = g ? Math.abs(g.rotation.x + 0.12) + Math.abs(g.rotation.y) + Math.abs(g.rotation.z) : -1;
+    const scaleErr = g ? Math.abs(g.scale.x - 1) + Math.abs(g.scale.y - 1) + Math.abs(g.scale.z - 1) : -1;
+    const b = s?.body;
+    const bodyErr = b
+      ? b.position.length() + Math.abs(b.rotation.x) + Math.abs(b.rotation.y) + Math.abs(b.rotation.z) +
+        Math.abs(b.scale.x - 1) + Math.abs(b.scale.y - 1) + Math.abs(b.scale.z - 1)
+      : -1;
+    let tableErr = 0;
+    tableSlabs.forEach((t, i) => {
+      const o = tableBase[i]!;
+      const e = t.group.position.distanceTo(o.p) + t.body.position.distanceTo(o.b) +
+        Math.abs(t.group.rotation.x - o.r.x) + Math.abs(t.group.rotation.y - o.r.y) + Math.abs(t.group.rotation.z - o.r.z);
+      tableErr = Math.max(tableErr, e);
+    });
+    const postDrift: Record<string, number> = {};
+    for (const [k, v] of Object.entries(vfx.baseline.post)) {
+      const cur = (rm.post as unknown as Record<string, { value: number }>)[k]!.value;
+      if (Math.abs(cur - v) > 0.02) postDrift[k] = +cur.toFixed(3);
+    }
+    const a: LabAudit = {
+      finished: handle?.finished ?? false,
+      visible: g?.visible ?? false,
+      posErr: +posErr.toFixed(4),
+      rotErr: +rotErr.toFixed(4),
+      scaleErr: +scaleErr.toFixed(4),
+      bodyErr: +bodyErr.toFixed(4),
+      extraVfxChildren: vfx.root.children.length - base0.vfx,
+      extraSceneChildren: sm.scene.children.length - base0.scene,
+      extraSlabRootChildren: sm.slabRoot.children.length - base0.slabRoot - (g?.parent === sm.slabRoot ? 1 : 0),
+      extraUpdatables: internals.updatables.size - base0.updatables,
+      extraSlowables: internals.slowables.size - base0.slowables,
+      activeLights: vfx.lights.lights.filter((l) => l.intensity > 0.01).length,
+      tableErr: +tableErr.toFixed(4),
+      postDrift,
+      problems,
+    };
+    if (!a.finished) problems.push('entrance not finished');
+    if (!a.visible) problems.push('slab not visible at the end');
+    if (a.posErr > 0.002 || a.rotErr > 0.003 || a.scaleErr > 0.003) problems.push('slab.group not at rest pose');
+    if (a.bodyErr > 0.003) problems.push('slab.body not at identity');
+    if (a.extraVfxChildren || a.extraSceneChildren || a.extraSlabRootChildren) problems.push('leftover objects in the scene');
+    if (a.extraUpdatables > 0) problems.push('leftover per-frame hooks');
+    if (a.extraSlowables > 0) problems.push('leftover hit-stop timelines');
+    if (a.activeLights) problems.push('pool lights still lit');
+    if (a.tableErr > 0.003) problems.push('table slabs not restored');
+    if (Object.keys(postDrift).length) problems.push('post uniforms not restored');
+    return a;
+  };
 
   (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, director, factory, audio, THREE, gsap };
   let t = 0;

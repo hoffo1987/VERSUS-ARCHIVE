@@ -4,7 +4,12 @@
  *   node scripts/fx-snap.cjs <key> <outDir> [ms,ms,...] [--base http://127.0.0.1:5173]
  * key: character id | arch:<archetype> | cine:<cinematic-id>
  * Writes <outDir>/<key>-<ms>.png, a contact sheet <outDir>/<key>-sheet.png and prints a JSON report
- * { key, duration, kind, errors[] } (exit code 1 if runtime errors were logged).
+ * { key, duration, kind, marks, sheet, errors[], audit, skipAudit } — exit code 1 on runtime errors
+ * or contract problems.
+ *  audit      contract check after the entrance has fully played (+2.4 s): rest pose, body identity,
+ *             no leftover meshes / hooks / lights, table slabs and post uniforms restored.
+ *  skipAudit  the same check after replaying the entrance and skipping it at ~45 %.
+ *  --no-audit skip both audits (faster).
  */
 const { chromium } = require('playwright');
 const { execFileSync } = require('node:child_process');
@@ -46,6 +51,18 @@ const safe = key.replace(/[^a-z0-9-]+/gi, '_');
     await page.screenshot({ path: f });
     files.push(f);
   }
+  let audit = null;
+  let skipAudit = null;
+  if (!args.includes('--no-audit')) {
+    const end = Math.max(total + 2400, marks[marks.length - 1] + 2400);
+    await page.evaluate((m) => window.__LAB.stepTo(m), end);
+    audit = await page.evaluate(() => window.__LAB.audit());
+    await page.evaluate((k) => window.__LAB.prepare(k), key);
+    await page.evaluate((m) => window.__LAB.stepTo(m), Math.round(total * 0.45));
+    await page.evaluate(() => window.__LAB.skip());
+    await page.evaluate((m) => window.__LAB.stepTo(m), Math.round(total * 0.45) + 2400);
+    skipAudit = await page.evaluate(() => window.__LAB.audit());
+  }
   const labErrors = await page.evaluate(() => window.__LAB.errors.slice());
   await browser.close();
   try {
@@ -54,8 +71,15 @@ const safe = key.replace(/[^a-z0-9-]+/gi, '_');
     /* montage optional */
   }
   const errors = [...new Set([...labErrors, ...consoleErrors])].filter((e) => !/favicon|AudioContext|autoplay/i.test(e));
-  console.log(JSON.stringify({ key, duration: info.duration, kind: info.kind, marks, sheet: path.join(outDir, `${safe}-sheet.png`), errors }, null, 2));
-  process.exit(errors.length ? 1 : 0);
+  const problems = [...(audit?.problems ?? []).map((p) => `end: ${p}`), ...(skipAudit?.problems ?? []).map((p) => `skip: ${p}`)];
+  console.log(
+    JSON.stringify(
+      { key, duration: info.duration, kind: info.kind, marks, sheet: path.join(outDir, `${safe}-sheet.png`), errors, problems, audit, skipAudit },
+      null,
+      2,
+    ),
+  );
+  process.exit(errors.length || problems.length ? 1 : 0);
 })().catch((e) => {
   console.error(e);
   process.exit(1);
