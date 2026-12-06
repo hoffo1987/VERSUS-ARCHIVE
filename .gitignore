@@ -4,3 +4,4 @@ dist
 *.log
 .firecrawl-cache
 .relay-build
+.claude/worktrees/
