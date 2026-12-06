@@ -15,7 +15,7 @@ Generato da `scripts/portrait-sources.json` (URL esatti dei file scaricati).
 | anya-forger | Anya Forger | Spy x Family | https://spy-x-family.fandom.com/wiki/Anya_Forger |
 | aoi-todo | Aoi Todo | Jujutsu Kaisen | https://jujutsu-kaisen.fandom.com/wiki/Aoi_Todo |
 | ash-ketchum | Ash Ketchum | Pokémon | https://pokemon.fandom.com/wiki/Ash_Ketchum |
-| askeladd | Askeladd | Vinland Saga | https://vinlandsaga.fandom.com/wiki/Askeladd |
+| askeladd | Askeladd | Vinland Saga | https://villains.fandom.com/wiki/Askeladd |
 | asuka-langley-soryu | Asuka Langley Soryu | Evangelion | https://evangelion.fandom.com/wiki/Asuka_Langley_Sohryu |
 | baki-hanma | Baki Hanma | Baki | https://baki.fandom.com/wiki/Baki_Hanma |
 | beerus | Beerus | Dragon Ball | https://dragonball.fandom.com/wiki/Beerus |
@@ -324,7 +324,7 @@ Generato da `scripts/portrait-sources.json` (URL esatti dei file scaricati).
 | squirrel-girl | Squirrel Girl | Squirrel Girl | https://marvel.fandom.com/wiki/Doreen_Green_(Earth-616) |
 | superman | Superman | Superman | https://dc.fandom.com/wiki/Superman_(Clark_Kent) |
 | swamp-thing | Swamp Thing | Swamp Thing | https://dc.fandom.com/wiki/Alec_Holland_(Prime_Earth) |
-| t-800 | T-800 | Terminator | https://terminator.fandom.com/wiki/T-800 |
+| t-800 | T-800 | Terminator | https://terminator.fandom.com/wiki/T-800_(T2) |
 | thanos | Thanos | Avengers | https://marvel.fandom.com/wiki/Thanos_(Earth-616) |
 | the-flash | The Flash | The Flash | https://dc.fandom.com/wiki/Flash_(Barry_Allen) |
 | thor | Thor | Avengers | https://marvel.fandom.com/wiki/Thor_Odinson_(Earth-616) |
@@ -334,7 +334,7 @@ Generato da `scripts/portrait-sources.json` (URL esatti dei file scaricati).
 | vision | Visione | Avengers | https://marvel.fandom.com/wiki/Vision_(Earth-616) |
 | wolverine | Wolverine | X-Men | https://marvel.fandom.com/wiki/James_Howlett_(Earth-616) |
 | wonder-woman | Wonder Woman | Wonder Woman | https://dc.fandom.com/wiki/Wonder_Woman_(Diana_Prince) |
-| xenomorph | Xenomorfo | Alien | https://avp.fandom.com/wiki/Xenomorph_XX121_(Alien) |
+| xenomorph | Xenomorfo | Alien | https://characterprofile.fandom.com/wiki/Xenomorph |
 | yoda | Yoda | Star Wars | https://starwars.fandom.com/wiki/Yoda |
 | zatanna | Zatanna | Justice League Dark | https://dc.fandom.com/wiki/Zatanna_Zatara_(Prime_Earth) |
 | zuko | Zuko | Avatar: La leggenda di Aang | https://avatar.fandom.com/wiki/Zuko |

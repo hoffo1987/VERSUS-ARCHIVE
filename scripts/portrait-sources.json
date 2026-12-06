@@ -773,8 +773,11 @@
     "page": "https://fma.fandom.com/wiki/Roy_Mustang"
   },
   "askeladd": {
-    "url": "https://static.wikia.nocookie.net/vinlandsaga/images/9/9c/Askeladd.png/revision/latest?cb=20260608131951",
-    "page": "https://vinlandsaga.fandom.com/wiki/Askeladd"
+    "url": "https://static.wikia.nocookie.net/villains/images/3/3c/Askel.png/revision/latest?cb=20201115175755",
+    "page": "https://villains.fandom.com/wiki/Askeladd",
+    "alternates": [
+      "https://static.wikia.nocookie.net/vinlandsaga/images/9/9c/Askeladd.png/revision/latest?cb=20260608131951"
+    ]
   },
   "motoko-kusanagi": {
     "url": "https://static.wikia.nocookie.net/ghostintheshell/images/6/60/Motoko_Kus_Manga_Profile.jpg/revision/latest?cb=20200330163151&path-prefix=en",
@@ -1274,12 +1277,18 @@
     "page": "https://dc.fandom.com/wiki/Zatanna_Zatara_(Prime_Earth)"
   },
   "t-800": {
-    "url": "https://static.wikia.nocookie.net/terminator/images/1/1c/Tg-t800-bts-170543-100.jpeg/revision/latest/scale-to-width-down/1200?cb=20151009071612",
-    "page": "https://terminator.fandom.com/wiki/T-800"
+    "url": "https://static.wikia.nocookie.net/terminator/images/8/82/UncleBob.jpg/revision/latest?cb=20110112050758",
+    "page": "https://terminator.fandom.com/wiki/T-800_(T2)",
+    "alternates": [
+      "https://static.wikia.nocookie.net/terminator/images/1/1c/Tg-t800-bts-170543-100.jpeg/revision/latest/scale-to-width-down/1200?cb=20151009071612"
+    ]
   },
   "xenomorph": {
-    "url": "https://static.wikia.nocookie.net/avp/images/e/ec/Productionstill03.PNG/revision/latest?cb=20121202084112",
-    "page": "https://avp.fandom.com/wiki/Xenomorph_XX121_(Alien)"
+    "url": "https://static.wikia.nocookie.net/characterprofile/images/b/b1/Xenomorph_Transparent.png/revision/latest?cb=20201204193709",
+    "page": "https://characterprofile.fandom.com/wiki/Xenomorph",
+    "alternates": [
+      "https://static.wikia.nocookie.net/avp/images/e/ec/Productionstill03.PNG/revision/latest?cb=20121202084112"
+    ]
   },
   "predator": {
     "url": "https://static.wikia.nocookie.net/avp/images/0/03/Yautja.png/revision/latest?cb=20150801140540",

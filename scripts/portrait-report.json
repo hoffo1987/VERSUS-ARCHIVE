@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T20:22:13.718Z",
+  "updated": "2026-12-06T21:00:44.058Z",
   "results": {
     "alucard-hellsing": {
       "id": "alucard-hellsing",
@@ -604,11 +604,11 @@
     "askeladd": {
       "id": "askeladd",
       "status": "ok",
-      "url": "https://static.wikia.nocookie.net/vinlandsaga/images/9/9c/Askeladd.png/revision/latest?cb=20260608131951",
-      "srcW": 1239,
-      "srcH": 1270,
-      "alpha": false,
-      "bytes": 190652
+      "url": "https://static.wikia.nocookie.net/villains/images/3/3c/Askel.png/revision/latest?cb=20201115175755",
+      "srcW": 574,
+      "srcH": 1087,
+      "alpha": true,
+      "bytes": 50728
     },
     "whitebeard": {
       "id": "whitebeard",
@@ -1074,7 +1074,12 @@
     },
     "t-800": {
       "id": "t-800",
-      "status": "cached"
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/terminator/images/8/82/UncleBob.jpg/revision/latest?cb=20110112050758",
+      "srcW": 678,
+      "srcH": 1000,
+      "alpha": false,
+      "bytes": 30716
     },
     "spongebob": {
       "id": "spongebob",
@@ -1082,7 +1087,12 @@
     },
     "xenomorph": {
       "id": "xenomorph",
-      "status": "cached"
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/characterprofile/images/b/b1/Xenomorph_Transparent.png/revision/latest?cb=20201204193709",
+      "srcW": 781,
+      "srcH": 1080,
+      "alpha": true,
+      "bytes": 65926
     },
     "shrek": {
       "id": "shrek",
