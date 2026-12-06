@@ -879,7 +879,7 @@ async function localMatch(page, ctx, cfg) {
 
     if (st.phase === 'MODIFIER' && st.modal) {
       if (await once('modifier', () => capture('modifier', { targets: 'stage' }))) await page.click('.va-modal');
-    } else if (st.phase === 'DRAFT_REVEAL' && st.draw === 0 && st.banner && !done.has('turn-banner')) {
+    } else if ((st.phase === 'DRAFT_REVEAL' || st.phase === 'DRAFT_DRAW') && st.banner && !done.has('turn-banner')) {
       await once('turn-banner', () => capture('turn-banner', { targets: 'stage' }));
     } else if (st.mythic && st.entrance && cfg.mythicFirst && !done.has('mythic')) {
       await once('mythic', () => capture('mythic', { targets: 'stage' }));
