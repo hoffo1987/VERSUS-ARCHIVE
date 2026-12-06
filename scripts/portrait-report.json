@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T02:46:25.388Z",
+  "updated": "2026-12-06T02:52:06.403Z",
   "results": {
     "alucard-hellsing": {
       "id": "alucard-hellsing",
@@ -490,11 +490,11 @@
     "bayonetta": {
       "id": "bayonetta",
       "status": "ok",
-      "url": "https://static.wikia.nocookie.net/bayonetta/images/8/82/Bayonetta_%28Bayonetta_3%29_Render_03.png/revision/latest?cb=20230510044059",
-      "srcW": 1096,
-      "srcH": 1736,
+      "url": "https://static.wikia.nocookie.net/bayonetta/images/8/84/Bayonetta_%28Bayonetta_3%29_Render_02.png/revision/latest?cb=20220913225821",
+      "srcW": 2415,
+      "srcH": 6068,
       "alpha": true,
-      "bytes": 105702
+      "bytes": 106426
     },
     "cloud-strife": {
       "id": "cloud-strife",
@@ -530,7 +530,7 @@
       "srcW": 758,
       "srcH": 729,
       "alpha": true,
-      "bytes": 70390
+      "bytes": 51620
     },
     "kirby": {
       "id": "kirby",
@@ -638,7 +638,7 @@
       "srcW": 1261,
       "srcH": 1128,
       "alpha": true,
-      "bytes": 67096
+      "bytes": 122260
     },
     "joker-p5": {
       "id": "joker-p5",
@@ -940,11 +940,11 @@
     "darth-vader": {
       "id": "darth-vader",
       "status": "ok",
-      "url": "https://static.wikia.nocookie.net/starwars/images/9/9d/Darth_Vader_Dark_Lord_of_the_Sith_13_Textless.jpg/revision/latest?cb=20171219195254",
-      "srcW": 1800,
-      "srcH": 2733,
+      "url": "https://static.wikia.nocookie.net/battlefront/images/7/77/DarthVaderDICE.jpg/revision/latest?cb=20151029192937",
+      "srcW": 450,
+      "srcH": 550,
       "alpha": false,
-      "bytes": 40998
+      "bytes": 30762
     },
     "doctor-doom": {
       "id": "doctor-doom",
@@ -1120,11 +1120,11 @@
     "sentry": {
       "id": "sentry",
       "status": "ok",
-      "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/b4/Sentry_Vol_5_1_Virgin_Variant.jpg/revision/latest?cb=20260407222506",
-      "srcW": 1265,
-      "srcH": 1920,
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/a5/Sentry_Vol_2_1_Textless.jpg/revision/latest?cb=20180109191852",
+      "srcW": 600,
+      "srcH": 901,
       "alpha": false,
-      "bytes": 58574
+      "bytes": 103326
     },
     "spider-man": {
       "id": "spider-man",

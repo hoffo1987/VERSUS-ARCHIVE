@@ -60,11 +60,22 @@ async function download(url) {
   return buf;
 }
 
-async function processImage(buf, outPath) {
+async function processImage(buf, outPath, crop) {
   const probe = await sharp(buf, { animated: false }).metadata();
   if (!probe.width || !probe.height || probe.width < 120 || probe.height < 120)
     throw new Error(`image too small ${probe.width}x${probe.height}`);
   let img = sharp(buf, { animated: false }).rotate();
+  if (crop) {
+    // manual focus box [left, top, width, height] in fractions of the source (art-directed fixes)
+    const [l, t, w, h] = crop;
+    const box = {
+      left: Math.round(l * probe.width),
+      top: Math.round(t * probe.height),
+      width: Math.round(w * probe.width),
+      height: Math.round(h * probe.height),
+    };
+    img = sharp(await img.extract(box).toBuffer());
+  }
   // Trim empty margins: transparent cut-outs (wiki renders) by alpha, opaque art by its flat background colour.
   try {
     const { data, info } = await img.trim({ threshold: probe.hasAlpha ? 2 : 14 }).toBuffer({ resolveWithObject: true });
@@ -94,7 +105,7 @@ async function handle(c) {
   const errors = [];
   for (const url of candidates) {
     try {
-      const info = await processImage(await download(url), out);
+      const info = await processImage(await download(url), out, url === src.url ? src.crop : undefined);
       return { id: c.id, status: 'ok', url, ...info };
     } catch (e) {
       errors.push(`${url.slice(0, 90)} → ${e.message}`);

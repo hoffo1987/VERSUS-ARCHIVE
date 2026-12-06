@@ -225,7 +225,13 @@
   },
   "sephiroth": {
     "url": "https://static.wikia.nocookie.net/finalfantasy/images/1/18/Sephiroth_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180304",
-    "page": "https://finalfantasy.fandom.com/wiki/Sephiroth"
+    "page": "https://finalfantasy.fandom.com/wiki/Sephiroth",
+    "crop": [
+      0.02,
+      0,
+      0.38,
+      0.5
+    ]
   },
   "cloud-strife": {
     "url": "https://static.wikia.nocookie.net/finalfantasy/images/e/e8/Cloud_Strife_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904175026",
@@ -256,8 +262,11 @@
     "page": "https://www.ssbwiki.com/Samus_(SSBU)"
   },
   "bayonetta": {
-    "url": "https://static.wikia.nocookie.net/bayonetta/images/8/82/Bayonetta_%28Bayonetta_3%29_Render_03.png/revision/latest?cb=20230510044059",
-    "page": "https://bayonetta.fandom.com/wiki/Bayonetta_(character)"
+    "url": "https://static.wikia.nocookie.net/bayonetta/images/8/84/Bayonetta_%28Bayonetta_3%29_Render_02.png/revision/latest?cb=20220913225821",
+    "page": "https://bayonetta.fandom.com/wiki/Bayonetta_(character)/Gallery",
+    "alternates": [
+      "https://static.wikia.nocookie.net/bayonetta/images/8/82/Bayonetta_%28Bayonetta_3%29_Render_03.png/revision/latest?cb=20230510044059"
+    ]
   },
   "malenia": {
     "url": "https://upload.wikimedia.org/wikipedia/en/b/b8/Malenia_Elden_Ring.png",
@@ -313,7 +322,13 @@
   },
   "glados": {
     "url": "https://i1.theportalwiki.net/img/7/79/GLaDOS_P2.png",
-    "page": "https://theportalwiki.com/wiki/GLaDOS"
+    "page": "https://theportalwiki.com/wiki/GLaDOS",
+    "crop": [
+      0.3,
+      0.2,
+      0.7,
+      0.8
+    ]
   },
   "steve": {
     "url": "https://static.wikia.nocookie.net/minecraft_gamepedia/images/8/8f/Steve_%28classic%29_JE6.png/revision/latest?cb=20250617163359",
@@ -456,8 +471,11 @@
     "page": "https://marvel.fandom.com/wiki/Norrin_Radd_(Earth-616)"
   },
   "sentry": {
-    "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/b4/Sentry_Vol_5_1_Virgin_Variant.jpg/revision/latest?cb=20260407222506",
-    "page": "https://marvel.fandom.com/wiki/Robert_Reynolds_(Earth-616)"
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/a5/Sentry_Vol_2_1_Textless.jpg/revision/latest?cb=20180109191852",
+    "page": "https://marvel.fandom.com/wiki/Robert_Reynolds_(Earth-616)/Gallery",
+    "alternates": [
+      "https://static.wikia.nocookie.net/marveldatabase/images/b/b4/Sentry_Vol_5_1_Virgin_Variant.jpg/revision/latest?cb=20260407222506"
+    ]
   },
   "omni-man": {
     "url": "https://static.wikia.nocookie.net/comic-invincible/images/e/ee/Omni-man.jpeg/revision/latest?cb=20230103124014",
@@ -476,8 +494,11 @@
     "page": "https://ben10.fandom.com/wiki/Alien_X"
   },
   "darth-vader": {
-    "url": "https://static.wikia.nocookie.net/starwars/images/9/9d/Darth_Vader_Dark_Lord_of_the_Sith_13_Textless.jpg/revision/latest?cb=20171219195254",
-    "page": "https://starwars.fandom.com/wiki/Anakin_Skywalker"
+    "url": "https://static.wikia.nocookie.net/battlefront/images/7/77/DarthVaderDICE.jpg/revision/latest?cb=20151029192937",
+    "page": "https://battlefront.fandom.com/wiki/Darth_Vader",
+    "alternates": [
+      "https://static.wikia.nocookie.net/starwars/images/9/9d/Darth_Vader_Dark_Lord_of_the_Sith_13_Textless.jpg/revision/latest?cb=20171219195254"
+    ]
   },
   "gandalf": {
     "url": "https://static.wikia.nocookie.net/lotr/images/4/47/Gandalf_by_Damiani.png/revision/latest?cb=20230617183640",
