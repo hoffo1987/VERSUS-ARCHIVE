@@ -516,6 +516,8 @@ export class MatchDirector {
     if (!c || !this.inGallery) return;
     const token = ++this.session;
     this.d.entrance.skipActive();
+    // the dossier answers the click at once; the slab follows as soon as its portrait + shaders are ready
+    this.d.hud.galleryPlaying(c);
     const slab = await this.d.factory.createReady(c);
     if (token !== this.session || !this.inGallery) {
       slab.dispose();
@@ -524,7 +526,6 @@ export class MatchDirector {
     if (this.pedestalSlab) this.pedestalSlab.dispose();
     this.pedestalSlab = slab;
     this.d.factory.trim([c.imagePath, ...this.galleryProps.map((s) => s.spec.imagePath)]);
-    this.d.hud.galleryPlaying(c);
     const h = this.d.entrance.play({
       character: c,
       slab,
