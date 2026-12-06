@@ -4,10 +4,15 @@ Branch `claude/roster-expansion`. Metro di riferimento: [`docs/ROSTER-RUBRIC.md`
 
 **In breve.** Il roster passa da 146 a **332 personaggi**: +186, bilanciati tra anime, game e comic.
 Tutti i 146 personaggi esistenti sono stati confrontati con le àncore della rubrica: 82 hanno ricevuto
-correzioni, 6 hanno cambiato rarità. Ritratti locali e reali 332/332, SFX 45/45. Validatore, audit,
-typecheck e build sono verdi. Due punti restano aperti, vedi la sezione *Rischi*: il vantaggio del primo
-giocatore era già fuori tolleranza prima del lavoro e il roster da solo non lo riporta nella fascia 50±3;
-`test:flow` si blocca nello showdown, e lo stesso accade con il codice originale (HEAD).
+correzioni, 6 hanno cambiato rarità. Ritratti locali e reali 332/332, SFX 45/45. Gate verde:
+validatore, audit, typecheck, build, `test:flow` (partita completa fino a VICTORY), `test:relay`.
+In un secondo giro ho corretto i rischi emersi (sezione *Rischi: cosa è stato fatto*):
+- il vantaggio del primo giocatore, già fuori tolleranza prima del lavoro, torna in fascia con una
+  nuova regola del Final Swap: **49,2%**;
+- `PROTOCOL` alzato a 2, così le build vecchie vengono respinte al relay;
+- tag mancanti sui nuovi personaggi, per riportare le sinergie al livello di prima;
+- tre ritratti migliorati;
+- `test:flow` non scambia più la lentezza del rendering software per un blocco.
 
 ## Come è stato fatto
 
@@ -118,62 +123,86 @@ Nessun mythic declassato; ogni mythic ha una cinematica (`vfx.mythicCinematicId`
 
 ## sim-balance: prima e dopo
 
-`node scripts/sim-balance.mjs 2000` (stessi seed, CPU vs CPU):
+`node scripts/sim-balance.mjs 2000` (stessi seed, CPU vs CPU). Colonne: roster originale; roster nuovo con
+le regole originali; versione finale (roster nuovo + tag + regola "squadra più debole scambia per ultima").
 
-| metrica | prima (146) | dopo (332) |
-|---|---|---|
-| vittorie del primo giocatore | 45,5% | 45,0% |
-| vittorie P1 (posto 0) | 50,9% | 49,4% |
-| sudden death | 9,1% | 8,9% |
-| lancio della moneta | 0,0% | 0,1% |
-| round pari per partita | 0,19 | 0,18 |
-| reroll per partita | 0,40 | 0,47 |
-| swap per partita | 1,85 | 1,85 |
-| mythic medi per giocatore | 1,22 / 1,22 | 1,23 / 1,22 |
-| modificatori (overdrive / cult-chaos / standard / double-synergy) | 391 / 404 / 836 / 369 | 391 / 404 / 836 / 369 |
-| punteggio medio del vincitore | 4,41 | 4,41 |
-| violazioni di invarianti | 0 | 0 |
+| metrica | prima (146) | 332, regole vecchie | **finale** |
+|---|---|---|---|
+| vittorie del primo giocatore | 45,5% | 45,0% | **49,2%** |
+| vittorie P1 (posto 0) | 50,9% | 49,4% | 49,8% |
+| sudden death | 9,1% | 8,9% | 10,1% |
+| lancio della moneta | 0,0% | 0,1% | 0,0% |
+| round pari per partita | 0,19 | 0,18 | 0,18 |
+| reroll per partita | 0,40 | 0,47 | 0,45 |
+| swap per partita | 1,85 | 1,85 | 1,84 |
+| mythic medi per giocatore | 1,22 / 1,22 | 1,23 / 1,22 | 1,23 / 1,22 |
+| modificatori (overdrive / cult-chaos / standard / double-synergy) | 391 / 404 / 836 / 369 | uguali | uguali |
+| punteggio medio del vincitore | 4,41 | 4,41 | 4,44 |
+| violazioni di invarianti | 0 | 0 | 0 |
 
-Sudden death, pareggi e distribuzione dei modificatori non peggiorano. I modificatori sono identici
-perché dipendono solo dal seed. Margini: le partite decise di un punto restano la maggioranza.
+**Controllo su più seed** (3000 partite ciascuno, con una copia temporanea dello script che cambia solo
+il seed base e l'RNG della CPU):
 
-**Controllo su più seed** (3000 partite ciascuno, con una copia dello script che cambia solo seed base e
-RNG della CPU): primo giocatore **44,7% / 44,8% / 43,7%** con il roster nuovo, **43,9% / 44,4%** con
-quello vecchio. Lo scostamento dal 50% è quindi strutturale e c'era già prima: vedi *Rischi*.
+| configurazione | seed 1000 | seed 50000 | seed 90000 |
+|---|---|---|---|
+| roster vecchio, regole vecchie | 43,9% | 44,4% | — |
+| roster nuovo, regole vecchie | 44,7% | 44,8% | 43,7% |
+| **finale** | 49,2% (2000 partite) | **50,4%** | **48,4%** |
 
-## Rischi aperti
+Sudden death nel finale: 10,1% / 9,4% / 8,7%, contro 9,6% / 10,2% del roster vecchio sugli stessi
+seed: è rumore, non peggiora. I modificatori sono identici perché dipendono solo dal seed.
 
-1. **Vantaggio del primo giocatore fuori tolleranza (~45%, obiettivo 50±3) — già prima del lavoro.**
-   Il secondo giocatore pesca per ultimo, vede la squadra avversaria completa e fa lo swap finale per
-   ultimo (`GameState`: "the other player swaps last"). Ho misurato quanto il roster possa spostare il
-   numero, senza toccare le regole:
-   - comprimere le stat verso la media (profili meno estremi) **peggiora** il dato (~41%);
-   - accentuarle (×1,3 / ×1,6) non lo sposta in modo utile (44–45%);
-   - con lo swap finale disattivato (`--no-swap`) il primo giocatore guadagna ~3–3,5 punti (roster vecchio
-     45,5% → 49,0%; prima bozza del roster nuovo 42,6% → 45,5% sugli stessi seed): lo swap per ultimo è la fonte principale.
+## Rischi: cosa è stato fatto
 
-   Il roster non può riportarlo in fascia: serve una regola. Proposte, da valutare in `src/game/`
-   (non toccato qui): far fare lo swap finale per primo al secondo giocatore, oppure dare al primo
-   giocatore il reroll supplementare o il pareggio nella sudden death.
-2. **`test:flow` si blocca nello SHOWDOWN (0/7) con fase invariata per 60 s.** Il draft, il reroll, lo
-   swap finale e la galleria (332 personaggi, zero errori di pagina) funzionano. Lo stesso test, lanciato
-   sul codice originale (HEAD, 146 personaggi) in un worktree separato, si blocca **nello stesso identico punto** (`flow stuck at FINAL_SWAP:14:0`, coda di fasi DRAFT_REVEAL → DRAFT_PLACE → FINAL_SWAP → SHOWDOWN). Il problema
-   sembra quindi legato al rendering software di questo container (le animazioni dello showdown sotto
-   SwiftShader), non al roster.
-3. **Online, desync tra build con roster diversi.** `contentHash()` (`src/game/lockstep.ts`) include id,
-   rarità, stat e tag di ogni personaggio, e `OnlineSession` lo invia come primo punto di sync (`n = 0`):
-   due client con roster diversi vengono quindi **rilevati subito**, non desincronizzati in silenzio.
-   Però `PROTOCOL` (`src/net/protocol.ts`) resta `1`, quindi il relay accetta comunque
-   `create`/`join` tra build vecchia e nuova, e l'errore compare solo dopo l'ingresso nella stanza.
-   Suggerimento (non applicato, `src/net` è in lavorazione altrove): includere il content hash nel
-   `join`/`hello`, oppure alzare `PROTOCOL` al rilascio di questo roster.
-4. **Sinergie di serie più frequenti.** Alcune serie ora hanno molti membri (Naruto 8, Avengers 10,
-   Batman 8, Dragon Ball 7, One Piece 7), e la sinergia "stessa serie" vale +6/+9/+12. Su 332
-   personaggi la probabilità di pescare una coppia resta moderata e la simulazione non mostra effetti
-   sul punteggio medio, ma vale la pena osservarla nelle partite reali.
-5. **Ritratti più deboli** (corretti ma migliorabili): T-800 (endoscheletro), Xenomorfo (scuro),
-   Papyrus e Chara (carta dei tarocchi / sprite), Kefka (arte di Amano), Askeladd (arte del manga).
-   Le fonti sono in `scripts/portrait-sources.json` e `public/assets/portraits/SOURCES.md`. Restano
-   immagini protette da copyright, valide solo per uso locale.
-6. **Il bundle cresce** con il roster (`index-*.js` ~830 kB) e con 186 WebP in più (~12 MB). Il
-   preloading per partita esistente carica solo il pool del match, quindi l'impatto a runtime è basso.
+### 1. Vantaggio del primo giocatore → risolto con una regola (49,2%)
+Causa: il secondo giocatore aveva sempre l'ultima parola nel Final Swap. Vede lo swap avversario e
+risponde, e da solo questo vale ~5 punti di win rate. Esperimenti fatti prima di scegliere:
+- comprimere o accentuare le stat del roster: inutile (41–45%);
+- invertire l'ordine (ultima parola al primo giocatore): esagera nell'altro senso (54–56%);
+- ultima parola decisa dal seed: 48,5–50,5%, equo ma arbitrario;
+- **ultima parola alla squadra più debole** (OVERALL totale più basso; a parità, chi ha pescato per
+  secondo): 48,4–50,4%. Scelta questa, perché è anche una meccanica di rimonta che si spiega in una riga.
+
+Implementazione: `GameState.lastSwapper` (`src/game/GameState.ts`), il banner del Final Swap
+(`src/ui/HUDController.ts`, una sola riga di testo) e il README. CPU, lockstep e HUD usano già
+`gs.swapTurn`, quindi non serve altro. È deterministica, quindi sicura in lockstep.
+
+### 2. Online, build diverse → risolto
+`PROTOCOL` passa a 2 (`src/net/protocol.ts`): il relay rifiuta `create`/`join`/`hello` di build vecchie
+con `bad_version` prima che entrino nella stanza. Restano attivi anche il content hash al primo punto
+di sync (`n = 0`) e i test (`relay-test.mjs`, `ui-audit.cjs`) aggiornati a `v: 2`. `test:relay`: tutto
+verde, incluso il rifiuto di una versione sbagliata. Il test end-to-end online con due browser:
+in esecuzione al momento di questo commit (aggiornato sotto).
+
+### 3. `test:flow` "bloccato" → era il test, non il gioco
+Lo stallo era misurato solo su fase, estrazioni e round: i due swap della CPU con le loro animazioni,
+sotto rendering software, superano i 60 s e venivano presi per un blocco (identico su HEAD). Ora gli
+swap contano come avanzamento e la soglia è 120 s (`--stall` per cambiarla). Risultato: partita
+completa fino a VICTORY in 730 s, zero problemi, galleria con 332 personaggi e zero errori di pagina.
+
+### 4. Sinergie → misurate, e corretta una diluizione
+Il timore (serie grandi = sinergie "stessa serie" troppo frequenti) non si conferma: su 8000 squadre
+simulate con i deck reali, la sinergia di serie scatta nel 12,1% delle squadre contro il 13,1% del
+roster vecchio. È emerso invece il problema opposto: i nuovi personaggi avevano in media 1,9 tag
+contro 2,64, e il bonus sinergie medio per squadra era sceso da **52,7 a 42,3**. Aggiungendo 78 tag
+coerenti col canone (es. Natsu `Demon` per END, Zeus `Godslayer`, Wesker `Speedster`, Rock Lee
+`Speedster`) torna a **49,4**.
+
+### 5. Ritratti deboli → migliorati
+T-800 ora è Schwarzenegger in T2, lo Xenomorfo una figura intera ben illuminata, Askeladd l'anime.
+Papyrus (carta dei tarocchi), Chara (sprite) e Kefka (arte di Amano) restano: sono arte ufficiale e
+riconoscibile.
+
+## Rischi ancora aperti
+
+1. **Rematch e regola dello swap.** Nel rematch chi ha vinto pesca per primo. Con la nuova regola
+   l'ultima parola va a chi ha la squadra più debole, quindi non c'è un effetto valanga a favore del
+   vincitore. Va comunque osservato nelle partite reali.
+2. **Copyright dei ritratti.** Sono immagini protette, valide solo per uso locale (vedi `SOURCES.md`).
+3. **Il bundle cresce** con il roster (`index-*.js` ~830 kB) e con 186 WebP in più (~12 MB). Il
+   preloading carica solo il pool della partita, quindi l'impatto a runtime è basso.
+4. **Conflitti di merge.** Ho toccato `src/game/GameState.ts`, `src/net/protocol.ts`, una riga di
+   `src/ui/HUDController.ts` e due righe di `scripts/ui-audit.cjs` (`v: 2`). Il branch dell'HUD finora
+   ha modificato solo `ui-audit.cjs`, in punti diversi: il merge dovrebbe essere pulito, ma se lì si
+   riscrive il banner del Final Swap va mantenuto il testo "l'ultima parola spetta alla squadra più
+   debole".
