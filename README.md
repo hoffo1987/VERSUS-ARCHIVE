@@ -25,7 +25,7 @@ Requisiti:
 2. **Draft (14 estrazioni alternate)**: il piedistallo rivela il personaggio con la sua entrata. Ci sono 12 archetipi; i mythic hanno 22 cinematiche OP, che si saltano con un clic o Spazio. Il giocatore di turno lo mette in uno slot libero. Il dossier in basso mostra quanto varrebbe in ciascuno slot, sinergie e capitano compresi.
    - **Reroll ×1**: scarta la lastra estratta e ne pesca un'altra.
    - **Sinergie**: due o più personaggi con un tag in comune sono collegati da filamenti luminosi e ricevono un bonus.
-3. **Final Swap ×1**: dopo il draft ciascun giocatore può scambiare due dei suoi slot, oppure passare.
+3. **Final Swap ×1**: dopo il draft ciascun giocatore può scambiare due dei suoi slot, oppure passare. Scambia per ultima (e quindi vede la mossa avversaria) la squadra più debole per OVERALL totale; a parità, chi ha pescato per secondo.
 4. **Showdown**: le categorie PWR, SPD, HAX, DUR, BIQ, SKL e CAP si giocano una per volta. Vince chi conquista più categorie. In caso di parità si va al **Sudden Death** tra i due Capitani. A fine partita vengono assegnati i badge MVP e Clutch Pick.
 
 ### Comandi

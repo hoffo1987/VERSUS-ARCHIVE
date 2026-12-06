@@ -1,18 +1,105 @@
 [
   {
+    "id": "accelerator",
+    "name": "Accelerator",
+    "series": "A Certain Magical Index",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Riflette ogni vettore del mondo. Peccato che la batteria duri quindici minuti.",
+    "stats": {
+      "pwr": 75,
+      "spd": 85,
+      "hax": 98,
+      "dur": 85,
+      "biq": 85,
+      "skl": 50,
+      "cap": 35
+    },
+    "tags": [
+      "Anti-Hero",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "primaryColor": "#F0F0F0",
+      "secondaryColor": "#C2202E",
+      "sfxKey": "vfx_glitch"
+    },
+    "imagePath": "/assets/portraits/accelerator.webp"
+  },
+  {
+    "id": "ainz-ooal-gown",
+    "name": "Ainz Ooal Gown",
+    "series": "Overlord",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "Un impiegato bloccato in un MMO nei panni di uno scheletro supremo. Bluffa da re.",
+    "stats": {
+      "pwr": 80,
+      "spd": 70,
+      "hax": 98,
+      "dur": 85,
+      "biq": 95,
+      "skl": 60,
+      "cap": 96
+    },
+    "tags": [
+      "Villain",
+      "Immortal",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "mythicCinematicId": "za-warudo",
+      "primaryColor": "#2A1F3D",
+      "secondaryColor": "#B58A2E",
+      "sfxKey": "mythic_timestop"
+    },
+    "imagePath": "/assets/portraits/ainz-ooal-gown.webp"
+  },
+  {
+    "id": "all-for-one",
+    "name": "All For One",
+    "series": "My Hero Academia",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Colleziona Quirk come francobolli. I tuoi sono già in vetrina.",
+    "stats": {
+      "pwr": 85,
+      "spd": 70,
+      "hax": 95,
+      "dur": 75,
+      "biq": 92,
+      "skl": 55,
+      "cap": 80
+    },
+    "tags": [
+      "Villain",
+      "Genius",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#1B1B1B",
+      "secondaryColor": "#8C1F2B",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/all-for-one.webp"
+  },
+  {
     "id": "all-might",
     "name": "All Might",
     "series": "My Hero Academia",
     "medium": "anime",
-    "rarity": "rare",
+    "rarity": "epic",
     "tagline": "Va tutto bene! Perché? Perché ci sono io! (tossisce sangue)",
     "stats": {
-      "pwr": 95,
-      "spd": 82,
+      "pwr": 92,
+      "spd": 85,
       "hax": 15,
-      "dur": 35,
-      "biq": 60,
-      "skl": 75,
+      "dur": 70,
+      "biq": 65,
+      "skl": 80,
       "cap": 100
     },
     "tags": [
@@ -40,8 +127,8 @@
       "hax": 85,
       "dur": 100,
       "biq": 78,
-      "skl": 52,
-      "cap": 70
+      "skl": 75,
+      "cap": 55
     },
     "tags": [
       "Anti-Hero",
@@ -55,6 +142,36 @@
       "sfxKey": "vfx_shadow"
     },
     "imagePath": "/assets/portraits/alucard-hellsing.webp"
+  },
+  {
+    "id": "anos-voldigoad",
+    "name": "Anos Voldigoad",
+    "series": "Misfit of Demon King Academy",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "Il Re Demone che ride della morte. La morte, per educazione, ride con lui.",
+    "stats": {
+      "pwr": 98,
+      "spd": 90,
+      "hax": 100,
+      "dur": 99,
+      "biq": 88,
+      "skl": 55,
+      "cap": 95
+    },
+    "tags": [
+      "Demon",
+      "Meme-Legend",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "mythicCinematicId": "latverian-decree",
+      "primaryColor": "#0F0F1A",
+      "secondaryColor": "#D62C3A",
+      "sfxKey": "mythic_portal"
+    },
+    "imagePath": "/assets/portraits/anos-voldigoad.webp"
   },
   {
     "id": "anya-forger",
@@ -89,16 +206,16 @@
     "name": "Aoi Todo",
     "series": "Jujutsu Kaisen",
     "medium": "anime",
-    "rarity": "common",
+    "rarity": "rare",
     "tagline": "Che tipo di ragazza ti piace? Risposta sbagliata: rissa.",
     "stats": {
-      "pwr": 58,
-      "spd": 45,
-      "hax": 60,
-      "dur": 45,
-      "biq": 70,
-      "skl": 50,
-      "cap": 55
+      "pwr": 65,
+      "spd": 68,
+      "hax": 55,
+      "dur": 60,
+      "biq": 75,
+      "skl": 82,
+      "cap": 70
     },
     "tags": [
       "Brawler",
@@ -114,8 +231,66 @@
     "imagePath": "/assets/portraits/aoi-todo.webp"
   },
   {
+    "id": "ash-ketchum",
+    "name": "Ash Ketchum",
+    "series": "Pokémon",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Ha dieci anni da venticinque anni. Pikachu, scelgo te. Sempre te.",
+    "stats": {
+      "pwr": 15,
+      "spd": 50,
+      "hax": 30,
+      "dur": 70,
+      "biq": 50,
+      "skl": 40,
+      "cap": 99
+    },
+    "tags": [
+      "Shonen",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#E53935",
+      "secondaryColor": "#FFEB3B",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/ash-ketchum.webp"
+  },
+  {
+    "id": "askeladd",
+    "name": "Askeladd",
+    "series": "Vinland Saga",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Mercenario, stratega, principe in incognito. Ti tradisce col sorriso, e ha ragione.",
+    "stats": {
+      "pwr": 55,
+      "spd": 65,
+      "hax": 5,
+      "dur": 60,
+      "biq": 95,
+      "skl": 88,
+      "cap": 85
+    },
+    "tags": [
+      "Anti-Hero",
+      "Genius",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#8D6E63",
+      "secondaryColor": "#CFD8DC",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/askeladd.webp"
+  },
+  {
     "id": "asuka-langley-soryu",
     "name": "Asuka Langley Soryu",
+    "short": "Asuka",
     "series": "Evangelion",
     "medium": "anime",
     "rarity": "common",
@@ -170,6 +345,65 @@
     "imagePath": "/assets/portraits/baki-hanma.webp"
   },
   {
+    "id": "whitebeard",
+    "name": "Barbabianca",
+    "series": "One Piece",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "L'uomo più forte del mondo. Un pugno e il mare decide di inclinarsi.",
+    "stats": {
+      "pwr": 98,
+      "spd": 58,
+      "hax": 90,
+      "dur": 92,
+      "biq": 78,
+      "skl": 85,
+      "cap": 100
+    },
+    "tags": [
+      "Shonen",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "mythicCinematicId": "one-punch",
+      "primaryColor": "#E8E2D0",
+      "secondaryColor": "#C9A33A",
+      "sfxKey": "mythic_rumble"
+    },
+    "imagePath": "/assets/portraits/whitebeard.webp"
+  },
+  {
+    "id": "beerus",
+    "name": "Beerus",
+    "series": "Dragon Ball",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "Distrugge pianeti per un budino rubato. Poi si fa un pisolino di cinquant'anni.",
+    "stats": {
+      "pwr": 99,
+      "spd": 92,
+      "hax": 90,
+      "dur": 90,
+      "biq": 70,
+      "skl": 88,
+      "cap": 60
+    },
+    "tags": [
+      "Cosmic",
+      "Godslayer",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "mythicCinematicId": "atomic-reassemble",
+      "primaryColor": "#7A3FB8",
+      "secondaryColor": "#E8C860",
+      "sfxKey": "mythic_void"
+    },
+    "imagePath": "/assets/portraits/beerus.webp"
+  },
+  {
     "id": "bondrewd",
     "name": "Bondrewd",
     "series": "Made in Abyss",
@@ -177,13 +411,13 @@
     "rarity": "rare",
     "tagline": "Splendido! Ama i suoi figli. Soprattutto in formato cartuccia.",
     "stats": {
-      "pwr": 68,
+      "pwr": 62,
       "spd": 60,
       "hax": 88,
-      "dur": 82,
+      "dur": 75,
       "biq": 92,
       "skl": 62,
-      "cap": 20
+      "cap": 35
     },
     "tags": [
       "Villain",
@@ -227,6 +461,34 @@
     "imagePath": "/assets/portraits/buggy.webp"
   },
   {
+    "id": "bulma",
+    "name": "Bulma",
+    "series": "Dragon Ball",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Ha costruito il Dragon Radar a sedici anni e una macchina del tempo per hobby.",
+    "stats": {
+      "pwr": 8,
+      "spd": 25,
+      "hax": 40,
+      "dur": 15,
+      "biq": 100,
+      "skl": 30,
+      "cap": 72
+    },
+    "tags": [
+      "Genius",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#29B6F6",
+      "secondaryColor": "#EC407A",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/bulma.webp"
+  },
+  {
     "id": "denji",
     "name": "Denji",
     "series": "Chainsaw Man",
@@ -234,11 +496,11 @@
     "rarity": "common",
     "tagline": "Sogna pane e marmellata. E una ragazza. In quest'ordine.",
     "stats": {
-      "pwr": 70,
+      "pwr": 62,
       "spd": 60,
       "hax": 30,
       "dur": 80,
-      "biq": 25,
+      "biq": 35,
       "skl": 40,
       "cap": 55
     },
@@ -263,11 +525,11 @@
     "rarity": "mythic",
     "tagline": "Pensavi fosse una carta qualsiasi? Ma ero io, Dio!",
     "stats": {
-      "pwr": 90,
+      "pwr": 88,
       "spd": 90,
-      "hax": 96,
+      "hax": 94,
       "dur": 82,
-      "biq": 76,
+      "biq": 85,
       "skl": 55,
       "cap": 94
     },
@@ -293,13 +555,13 @@
     "rarity": "rare",
     "tagline": "Chi hai chiamato tappo microscopico?! Scambio equivalente, eh.",
     "stats": {
-      "pwr": 58,
+      "pwr": 52,
       "spd": 68,
       "hax": 80,
       "dur": 52,
       "biq": 84,
       "skl": 78,
-      "cap": 55
+      "cap": 60
     },
     "tags": [
       "Genius",
@@ -321,12 +583,12 @@
     "rarity": "rare",
     "tagline": "Tatakae, tatakae... e alla fine arriva il Boato della Terra.",
     "stats": {
-      "pwr": 92,
-      "spd": 50,
+      "pwr": 82,
+      "spd": 55,
       "hax": 75,
       "dur": 80,
-      "biq": 55,
-      "skl": 45,
+      "biq": 62,
+      "skl": 50,
       "cap": 70
     },
     "tags": [
@@ -343,6 +605,120 @@
     "imagePath": "/assets/portraits/eren-yeager.webp"
   },
   {
+    "id": "erza-scarlet",
+    "name": "Erza Scarlet",
+    "series": "Fairy Tail",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Cambia armatura più in fretta di quanto tu cambi idea. Ama le torte alla fragola.",
+    "stats": {
+      "pwr": 62,
+      "spd": 64,
+      "hax": 50,
+      "dur": 70,
+      "biq": 60,
+      "skl": 88,
+      "cap": 78
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#B0BEC5",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/erza-scarlet.webp"
+  },
+  {
+    "id": "escanor",
+    "name": "Escanor",
+    "series": "The Seven Deadly Sins",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "A mezzogiorno nessuno lo batte. Il guaio è che la partita inizia alle nove di sera.",
+    "stats": {
+      "pwr": 100,
+      "spd": 70,
+      "hax": 75,
+      "dur": 92,
+      "biq": 45,
+      "skl": 82,
+      "cap": 98
+    },
+    "tags": [
+      "Shonen",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "mythicCinematicId": "solar-flare",
+      "primaryColor": "#F2A81D",
+      "secondaryColor": "#FFF1C2",
+      "sfxKey": "mythic_explosion"
+    },
+    "imagePath": "/assets/portraits/escanor.webp"
+  },
+  {
+    "id": "esdeath",
+    "name": "Esdeath",
+    "series": "Akame ga Kill!",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Generale che congela il tempo e i sentimenti. Cerca l'amore con la stessa grinta.",
+    "stats": {
+      "pwr": 75,
+      "spd": 82,
+      "hax": 90,
+      "dur": 55,
+      "biq": 70,
+      "skl": 88,
+      "cap": 80
+    },
+    "tags": [
+      "Villain",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "frost",
+      "primaryColor": "#6EC6FF",
+      "secondaryColor": "#F2F6FA",
+      "sfxKey": "vfx_frost"
+    },
+    "imagePath": "/assets/portraits/esdeath.webp"
+  },
+  {
+    "id": "frieza",
+    "name": "Freezer",
+    "series": "Dragon Ball",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Imperatore galattico dai modi impeccabili. Distrugge pianeti con la buona educazione.",
+    "stats": {
+      "pwr": 94,
+      "spd": 90,
+      "hax": 50,
+      "dur": 88,
+      "biq": 82,
+      "skl": 75,
+      "cap": 85
+    },
+    "tags": [
+      "Villain",
+      "Cosmic",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "primaryColor": "#B65FD4",
+      "secondaryColor": "#F0EDF5",
+      "sfxKey": "vfx_cosmic"
+    },
+    "imagePath": "/assets/portraits/frieza.webp"
+  },
+  {
     "id": "frieren",
     "name": "Frieren",
     "series": "Frieren",
@@ -350,13 +726,13 @@
     "rarity": "rare",
     "tagline": "Mille anni di magia. Ancora fregata dai forzieri-mimic.",
     "stats": {
-      "pwr": 68,
+      "pwr": 66,
       "spd": 55,
-      "hax": 85,
+      "hax": 86,
       "dur": 50,
       "biq": 92,
-      "skl": 85,
-      "cap": 38
+      "skl": 82,
+      "cap": 44
     },
     "tags": [
       "Genius",
@@ -382,7 +758,7 @@
       "spd": 72,
       "hax": 96,
       "dur": 74,
-      "biq": 58,
+      "biq": 75,
       "skl": 55,
       "cap": 98
     },
@@ -400,20 +776,51 @@
     "imagePath": "/assets/portraits/gilgamesh.webp"
   },
   {
+    "id": "gintoki-sakata",
+    "name": "Gintoki Sakata",
+    "series": "Gintama",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Spada di legno, diabete, quarta parete sfondata. Samurai solo quando serve.",
+    "stats": {
+      "pwr": 65,
+      "spd": 80,
+      "hax": 15,
+      "dur": 70,
+      "biq": 68,
+      "skl": 92,
+      "cap": 75
+    },
+    "tags": [
+      "Swordmaster",
+      "Meme-Legend",
+      "Shonen",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#DDE3EA",
+      "secondaryColor": "#6A8CAF",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/gintoki-sakata.webp"
+  },
+  {
     "id": "giorno-giovanna",
     "name": "Giorno Giovanna",
+    "short": "Giorno",
     "series": "JoJo's Bizarre Adventure",
     "medium": "anime",
     "rarity": "mythic",
     "tagline": "Io, Giorno Giovanna, ho un sogno. Tu non arriverai alla verità.",
     "stats": {
-      "pwr": 58,
+      "pwr": 62,
       "spd": 78,
       "hax": 100,
-      "dur": 70,
+      "dur": 60,
       "biq": 88,
       "skl": 75,
-      "cap": 95
+      "cap": 92
     },
     "tags": [
       "Shonen",
@@ -437,12 +844,12 @@
     "rarity": "mythic",
     "tagline": "Ciao, sono Goku! Sei forte? Che bello, combattiamo!",
     "stats": {
-      "pwr": 99,
+      "pwr": 98,
       "spd": 95,
-      "hax": 45,
+      "hax": 50,
       "dur": 92,
-      "biq": 38,
-      "skl": 90,
+      "biq": 55,
+      "skl": 92,
       "cap": 85
     },
     "tags": [
@@ -458,6 +865,34 @@
       "sfxKey": "mythic_charge"
     },
     "imagePath": "/assets/portraits/goku.webp"
+  },
+  {
+    "id": "gon-freecss",
+    "name": "Gon Freecss",
+    "series": "Hunter x Hunter",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Bambino solare con un pugno chiamato Jajanken. Non chiedetegli di Pitou.",
+    "stats": {
+      "pwr": 78,
+      "spd": 80,
+      "hax": 40,
+      "dur": 70,
+      "biq": 45,
+      "skl": 70,
+      "cap": 80
+    },
+    "tags": [
+      "Shonen",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#F4F4F4",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/gon-freecss.webp"
   },
   {
     "id": "griffith",
@@ -496,13 +931,13 @@
     "rarity": "epic",
     "tagline": "Troppo grande per chiamarla spada. Era un pezzo di ferro.",
     "stats": {
-      "pwr": 92,
+      "pwr": 82,
       "spd": 70,
       "hax": 30,
-      "dur": 95,
+      "dur": 92,
       "biq": 72,
-      "skl": 90,
-      "cap": 70
+      "skl": 92,
+      "cap": 65
     },
     "tags": [
       "Anti-Hero",
@@ -518,8 +953,67 @@
     "imagePath": "/assets/portraits/guts.webp"
   },
   {
+    "id": "hashirama-senju",
+    "name": "Hashirama Senju",
+    "short": "Hashirama",
+    "series": "Naruto",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Il Dio degli Shinobi: fa crescere foreste e villaggi, ma perde ogni scommessa.",
+    "stats": {
+      "pwr": 92,
+      "spd": 70,
+      "hax": 85,
+      "dur": 90,
+      "biq": 55,
+      "skl": 78,
+      "cap": 95
+    },
+    "tags": [
+      "Shonen",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#C8A165",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/hashirama-senju.webp"
+  },
+  {
+    "id": "hisoka",
+    "name": "Hisoka",
+    "series": "Hunter x Hunter",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Il Bungee Gum ha le proprietà della gomma e della colla. Lui, nessun limite morale.",
+    "stats": {
+      "pwr": 65,
+      "spd": 78,
+      "hax": 68,
+      "dur": 70,
+      "biq": 85,
+      "skl": 85,
+      "cap": 20
+    },
+    "tags": [
+      "Villain",
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#E84A9A",
+      "secondaryColor": "#F2D14A",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/hisoka.webp"
+  },
+  {
     "id": "ichigo-kurosaki",
     "name": "Ichigo Kurosaki",
+    "short": "Ichigo",
     "series": "Bleach",
     "medium": "anime",
     "rarity": "epic",
@@ -527,11 +1021,11 @@
     "stats": {
       "pwr": 88,
       "spd": 90,
-      "hax": 55,
+      "hax": 60,
       "dur": 82,
       "biq": 50,
       "skl": 80,
-      "cap": 85
+      "cap": 78
     },
     "tags": [
       "Shonen",
@@ -545,6 +1039,152 @@
       "sfxKey": "vfx_slash"
     },
     "imagePath": "/assets/portraits/ichigo-kurosaki.webp"
+  },
+  {
+    "id": "inosuke-hashibira",
+    "name": "Inosuke Hashibira",
+    "short": "Inosuke",
+    "series": "Demon Slayer",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Testa di cinghiale, due spade seghettate e un nome sbagliato per ognuno.",
+    "stats": {
+      "pwr": 62,
+      "spd": 72,
+      "hax": 10,
+      "dur": 72,
+      "biq": 20,
+      "skl": 78,
+      "cap": 40
+    },
+    "tags": [
+      "Brawler",
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#546E7A",
+      "secondaryColor": "#8D6E63",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/inosuke-hashibira.webp"
+  },
+  {
+    "id": "inuyasha",
+    "name": "Inuyasha",
+    "series": "Inuyasha",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Mezzo demone, mezza pazienza. Al resto ci pensa Tessaiga.",
+    "stats": {
+      "pwr": 78,
+      "spd": 75,
+      "hax": 50,
+      "dur": 78,
+      "biq": 40,
+      "skl": 75,
+      "cap": 60
+    },
+    "tags": [
+      "Demon",
+      "Swordmaster",
+      "Shonen",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#B71C1C",
+      "secondaryColor": "#F5F5F5",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/inuyasha.webp"
+  },
+  {
+    "id": "isaac-netero",
+    "name": "Isaac Netero",
+    "series": "Hunter x Hunter",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Ringrazia prima di colpire. Mille volte, più veloce del suono.",
+    "stats": {
+      "pwr": 82,
+      "spd": 96,
+      "hax": 60,
+      "dur": 55,
+      "biq": 85,
+      "skl": 98,
+      "cap": 85
+    },
+    "tags": [
+      "Brawler",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#E8C66B",
+      "secondaryColor": "#6B3A1F",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/isaac-netero.webp"
+  },
+  {
+    "id": "itachi-uchiha",
+    "name": "Itachi Uchiha",
+    "series": "Naruto",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Ti ha già battuto dentro uno Tsukuyomi. Fuori ha solo la tosse.",
+    "stats": {
+      "pwr": 65,
+      "spd": 82,
+      "hax": 92,
+      "dur": 40,
+      "biq": 98,
+      "skl": 88,
+      "cap": 75
+    },
+    "tags": [
+      "Anti-Hero",
+      "Genius",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#1A1A2E",
+      "secondaryColor": "#C41E3A",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/itachi-uchiha.webp"
+  },
+  {
+    "id": "izuku-midoriya",
+    "name": "Izuku Midoriya",
+    "series": "My Hero Academia",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Prende appunti sul tuo Quirk mentre si rompe le ossa per batterti.",
+    "stats": {
+      "pwr": 82,
+      "spd": 78,
+      "hax": 50,
+      "dur": 50,
+      "biq": 80,
+      "skl": 65,
+      "cap": 70
+    },
+    "tags": [
+      "Shonen",
+      "Genius",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#8BC34A",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/izuku-midoriya.webp"
   },
   {
     "id": "joseph-joestar",
@@ -584,11 +1224,11 @@
     "stats": {
       "pwr": 88,
       "spd": 92,
-      "hax": 62,
+      "hax": 75,
       "dur": 55,
-      "biq": 85,
+      "biq": 82,
       "skl": 90,
-      "cap": 88
+      "cap": 82
     },
     "tags": [
       "Shonen",
@@ -604,19 +1244,252 @@
     "imagePath": "/assets/portraits/jotaro-kujo.webp"
   },
   {
+    "id": "kaguya-otsutsuki",
+    "name": "Kaguya Ōtsutsuki",
+    "short": "Kaguya",
+    "series": "Naruto",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "Madre del chakra, regina delle dimensioni. Litigare coi figli le è costato il mondo.",
+    "stats": {
+      "pwr": 95,
+      "spd": 85,
+      "hax": 98,
+      "dur": 92,
+      "biq": 45,
+      "skl": 70,
+      "cap": 55
+    },
+    "tags": [
+      "Cosmic",
+      "Immortal",
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "mythicCinematicId": "kyoka-suigetsu",
+      "primaryColor": "#E8E6F2",
+      "secondaryColor": "#8C5BD6",
+      "sfxKey": "mythic_portal"
+    },
+    "imagePath": "/assets/portraits/kaguya-otsutsuki.webp"
+  },
+  {
+    "id": "kaguya-shinomiya",
+    "name": "Kaguya Shinomiya",
+    "short": "Kaguya-sama",
+    "series": "Kaguya-sama: Love Is War",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Genio strategico usato per un solo obiettivo: farlo dichiarare per primo.",
+    "stats": {
+      "pwr": 15,
+      "spd": 30,
+      "hax": 5,
+      "dur": 25,
+      "biq": 96,
+      "skl": 55,
+      "cap": 80
+    },
+    "tags": [
+      "Genius",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#8E1B2E",
+      "secondaryColor": "#F8E1E7",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/kaguya-shinomiya.webp"
+  },
+  {
+    "id": "kaido",
+    "name": "Kaido",
+    "series": "One Piece",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Ha provato a morire decine di volte. Nessuno ci è riuscito, nemmeno lui.",
+    "stats": {
+      "pwr": 96,
+      "spd": 70,
+      "hax": 55,
+      "dur": 100,
+      "biq": 50,
+      "skl": 70,
+      "cap": 82
+    },
+    "tags": [
+      "Villain",
+      "Brawler",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#5B2A86",
+      "secondaryColor": "#D9A441",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/kaido.webp"
+  },
+  {
+    "id": "kakashi-hatake",
+    "name": "Kakashi Hatake",
+    "series": "Naruto",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Copia mille tecniche, arriva sempre in ritardo, legge romanzi rosa in battaglia.",
+    "stats": {
+      "pwr": 52,
+      "spd": 70,
+      "hax": 66,
+      "dur": 50,
+      "biq": 88,
+      "skl": 80,
+      "cap": 69
+    },
+    "tags": [
+      "Genius",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#6C7A89",
+      "secondaryColor": "#4FC3F7",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/kakashi-hatake.webp"
+  },
+  {
+    "id": "kamina",
+    "name": "Kamina",
+    "series": "Gurren Lagann",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Chi diavolo credi che io sia?! Il trapano che buca il cielo, con gli occhiali a punta.",
+    "stats": {
+      "pwr": 65,
+      "spd": 60,
+      "hax": 40,
+      "dur": 70,
+      "biq": 25,
+      "skl": 55,
+      "cap": 100
+    },
+    "tags": [
+      "Shonen",
+      "Meme-Legend",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#1565C0",
+      "secondaryColor": "#FFB300",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/kamina.webp"
+  },
+  {
+    "id": "katsuki-bakugo",
+    "name": "Katsuki Bakugo",
+    "series": "My Hero Academia",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Esplosioni dai palmi e dalla bocca. Vuole essere il numero uno, e te lo urla.",
+    "stats": {
+      "pwr": 80,
+      "spd": 80,
+      "hax": 45,
+      "dur": 65,
+      "biq": 78,
+      "skl": 82,
+      "cap": 45
+    },
+    "tags": [
+      "Shonen",
+      "Brawler",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#FF8F00",
+      "secondaryColor": "#263238",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/katsuki-bakugo.webp"
+  },
+  {
+    "id": "kazuma-satou",
+    "name": "Kazuma Satou",
+    "series": "KonoSuba",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Statistiche ridicole, fortuna sfacciata. Usa Steal sul boss e vince lo stesso.",
+    "stats": {
+      "pwr": 25,
+      "spd": 40,
+      "hax": 70,
+      "dur": 30,
+      "biq": 80,
+      "skl": 45,
+      "cap": 55
+    },
+    "tags": [
+      "Meme-Legend",
+      "RPG-Hero",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FFE082",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/kazuma-satou.webp"
+  },
+  {
+    "id": "ken-kaneki",
+    "name": "Ken Kaneki",
+    "series": "Tokyo Ghoul",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Quanto fa mille meno sette? Lui lo sa, e lo ripete finché non diventa un altro.",
+    "stats": {
+      "pwr": 72,
+      "spd": 78,
+      "hax": 55,
+      "dur": 85,
+      "biq": 62,
+      "skl": 72,
+      "cap": 48
+    },
+    "tags": [
+      "Anti-Hero",
+      "Demon"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#1A1A1A",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/ken-kaneki.webp"
+  },
+  {
     "id": "kenpachi-zaraki",
     "name": "Kenpachi Zaraki",
+    "short": "Kenpachi",
     "series": "Bleach",
     "medium": "anime",
     "rarity": "rare",
     "tagline": "Non trova mai la strada. Ma una rissa la trova sempre.",
     "stats": {
-      "pwr": 96,
+      "pwr": 88,
       "spd": 70,
       "hax": 15,
       "dur": 90,
       "biq": 25,
-      "skl": 70,
+      "skl": 72,
       "cap": 60
     },
     "tags": [
@@ -632,20 +1505,49 @@
     "imagePath": "/assets/portraits/kenpachi-zaraki.webp"
   },
   {
+    "id": "kenshin-himura",
+    "name": "Kenshin Himura",
+    "series": "Rurouni Kenshin",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Ex assassino che ha giurato di non uccidere più. La spada a filo rovesciato è d'accordo.",
+    "stats": {
+      "pwr": 50,
+      "spd": 84,
+      "hax": 5,
+      "dur": 45,
+      "biq": 68,
+      "skl": 97,
+      "cap": 35
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#F5E6CA",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/kenshin-himura.webp"
+  },
+  {
     "id": "kenshiro",
     "name": "Kenshiro",
     "series": "Fist of the North Star",
     "medium": "anime",
-    "rarity": "rare",
+    "rarity": "epic",
     "tagline": "Tu sei già morto. Solo che non te ne sei ancora accorto.",
     "stats": {
-      "pwr": 82,
-      "spd": 50,
-      "hax": 50,
-      "dur": 72,
-      "biq": 55,
+      "pwr": 75,
+      "spd": 75,
+      "hax": 55,
+      "dur": 78,
+      "biq": 62,
       "skl": 96,
-      "cap": 70
+      "cap": 88
     },
     "tags": [
       "Brawler",
@@ -668,8 +1570,8 @@
     "tagline": "Godspeed: attivo. Scorta di ChocoRobot: in esaurimento.",
     "stats": {
       "pwr": 52,
-      "spd": 98,
-      "hax": 50,
+      "spd": 92,
+      "hax": 55,
       "dur": 60,
       "biq": 82,
       "skl": 88,
@@ -717,17 +1619,103 @@
     "imagePath": "/assets/portraits/king-opm.webp"
   },
   {
+    "id": "kisuke-urahara",
+    "name": "Kisuke Urahara",
+    "series": "Bleach",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Vende caramelle e ha un piano B per ogni piano A. E un piano Z per Aizen.",
+    "stats": {
+      "pwr": 65,
+      "spd": 80,
+      "hax": 92,
+      "dur": 55,
+      "biq": 100,
+      "skl": 85,
+      "cap": 60
+    },
+    "tags": [
+      "Genius",
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#2F4F3F",
+      "secondaryColor": "#E8D9A8",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/kisuke-urahara.webp"
+  },
+  {
+    "id": "kyojuro-rengoku",
+    "name": "Kyojuro Rengoku",
+    "short": "Rengoku",
+    "series": "Demon Slayer",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Infiamma il tuo cuore! Lui l'ha fatto fino all'ultimo respiro, su un treno.",
+    "stats": {
+      "pwr": 70,
+      "spd": 76,
+      "hax": 30,
+      "dur": 62,
+      "biq": 55,
+      "skl": 86,
+      "cap": 95
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#F57C00",
+      "secondaryColor": "#FFEB3B",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/kyojuro-rengoku.webp"
+  },
+  {
+    "id": "l-lawliet",
+    "name": "L",
+    "series": "Death Note",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Seduto storto, dolci a volontà: 5% di probabilità che tu sia Kira. Ora 6%.",
+    "stats": {
+      "pwr": 25,
+      "spd": 35,
+      "hax": 5,
+      "dur": 25,
+      "biq": 99,
+      "skl": 50,
+      "cap": 60
+    },
+    "tags": [
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#EDEDED",
+      "secondaryColor": "#1A1A1A",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/l-lawliet.webp"
+  },
+  {
     "id": "lelouch-vi-britannia",
     "name": "Lelouch vi Britannia",
+    "short": "Lelouch",
     "series": "Code Geass",
     "medium": "anime",
     "rarity": "rare",
     "tagline": "Lelouch vi Britannia ti ordina: perdi. Poi fa due scale e sviene.",
     "stats": {
-      "pwr": 15,
+      "pwr": 12,
       "spd": 20,
       "hax": 86,
-      "dur": 22,
+      "dur": 20,
       "biq": 99,
       "skl": 32,
       "cap": 96
@@ -754,10 +1742,10 @@
     "tagline": "Il soldato più forte dell'umanità. Ossessionato dalle pulizie.",
     "stats": {
       "pwr": 62,
-      "spd": 94,
+      "spd": 90,
       "hax": 8,
-      "dur": 50,
-      "biq": 78,
+      "dur": 55,
+      "biq": 80,
       "skl": 98,
       "cap": 80
     },
@@ -802,6 +1790,35 @@
     "imagePath": "/assets/portraits/light-yagami.webp"
   },
   {
+    "id": "lupin-iii",
+    "name": "Lupin III",
+    "series": "Lupin III",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Il ladro gentiluomo ti ha già rubato la carta. Questa? Un falso, ovvio.",
+    "stats": {
+      "pwr": 25,
+      "spd": 70,
+      "hax": 20,
+      "dur": 35,
+      "biq": 90,
+      "skl": 70,
+      "cap": 70
+    },
+    "tags": [
+      "Genius",
+      "Anti-Hero",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#E53935",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/lupin-iii.webp"
+  },
+  {
     "id": "madara-uchiha",
     "name": "Madara Uchiha",
     "series": "Naruto",
@@ -809,13 +1826,13 @@
     "rarity": "epic",
     "tagline": "Svegliati e affronta la realtà. Poi Zetsu ti pugnala alle spalle.",
     "stats": {
-      "pwr": 92,
-      "spd": 82,
-      "hax": 88,
-      "dur": 88,
-      "biq": 50,
+      "pwr": 90,
+      "spd": 80,
+      "hax": 86,
+      "dur": 86,
+      "biq": 80,
       "skl": 90,
-      "cap": 75
+      "cap": 52
     },
     "tags": [
       "Villain",
@@ -840,7 +1857,7 @@
     "stats": {
       "pwr": 70,
       "spd": 60,
-      "hax": 98,
+      "hax": 97,
       "dur": 95,
       "biq": 96,
       "skl": 50,
@@ -869,11 +1886,11 @@
     "stats": {
       "pwr": 95,
       "spd": 92,
-      "hax": 72,
-      "dur": 52,
-      "biq": 98,
-      "skl": 85,
-      "cap": 70
+      "hax": 70,
+      "dur": 55,
+      "biq": 96,
+      "skl": 88,
+      "cap": 65
     },
     "tags": [
       "Villain",
@@ -889,20 +1906,50 @@
     "imagePath": "/assets/portraits/meruem.webp"
   },
   {
+    "id": "mikasa-ackerman",
+    "name": "Mikasa Ackerman",
+    "short": "Mikasa",
+    "series": "Attack on Titan",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "La sciarpa è sacra, le lame sono due e i titani non arrivano a sera.",
+    "stats": {
+      "pwr": 62,
+      "spd": 88,
+      "hax": 10,
+      "dur": 60,
+      "biq": 65,
+      "skl": 95,
+      "cap": 55
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#7B1F23",
+      "secondaryColor": "#8D9EA7",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/mikasa-ackerman.webp"
+  },
+  {
     "id": "mob-kageyama",
     "name": "Mob (Shigeo Kageyama)",
+    "short": "Mob",
     "series": "Mob Psycho 100",
     "medium": "anime",
     "rarity": "epic",
     "tagline": "Emozioni al 100%. Poi torna al club di culturismo.",
     "stats": {
-      "pwr": 98,
-      "spd": 45,
-      "hax": 95,
-      "dur": 60,
+      "pwr": 85,
+      "spd": 52,
+      "hax": 98,
+      "dur": 65,
       "biq": 55,
       "skl": 40,
-      "cap": 75
+      "cap": 60
     },
     "tags": [
       "Shonen",
@@ -919,17 +1966,18 @@
   {
     "id": "monkey-d-luffy",
     "name": "Monkey D. Luffy",
+    "short": "Luffy",
     "series": "One Piece",
     "medium": "anime",
     "rarity": "epic",
     "tagline": "Diventerò il Re dei Pirati! Ma prima: carne. Tanta carne.",
     "stats": {
-      "pwr": 88,
+      "pwr": 90,
       "spd": 82,
-      "hax": 75,
+      "hax": 80,
       "dur": 88,
-      "biq": 30,
-      "skl": 70,
+      "biq": 45,
+      "skl": 72,
       "cap": 98
     },
     "tags": [
@@ -943,6 +1991,63 @@
       "sfxKey": "vfx_halftone"
     },
     "imagePath": "/assets/portraits/monkey-d-luffy.webp"
+  },
+  {
+    "id": "motoko-kusanagi",
+    "name": "Motoko Kusanagi",
+    "short": "Motoko",
+    "series": "Ghost in the Shell",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Il Maggiore: corpo cibernetico, mente in rete, mira da cecchino. Il guscio è di ricambio.",
+    "stats": {
+      "pwr": 55,
+      "spd": 72,
+      "hax": 62,
+      "dur": 55,
+      "biq": 85,
+      "skl": 80,
+      "cap": 66
+    },
+    "tags": [
+      "Mecha",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "primaryColor": "#6A1B9A",
+      "secondaryColor": "#26C6DA",
+      "sfxKey": "vfx_glitch"
+    },
+    "imagePath": "/assets/portraits/motoko-kusanagi.webp"
+  },
+  {
+    "id": "mr-satan",
+    "name": "Mr. Satan",
+    "series": "Dragon Ball",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Campione del mondo e salvatore del mondo (secondo lui). Il resto è un trucco.",
+    "stats": {
+      "pwr": 25,
+      "spd": 30,
+      "hax": 5,
+      "dur": 50,
+      "biq": 40,
+      "skl": 50,
+      "cap": 100
+    },
+    "tags": [
+      "Meme-Legend",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#FFFFFF",
+      "secondaryColor": "#8E24AA",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/mr-satan.webp"
   },
   {
     "id": "mumen-rider",
@@ -975,6 +2080,7 @@
   {
     "id": "musashi-miyamoto",
     "name": "Musashi Miyamoto",
+    "short": "Musashi",
     "series": "Vagabond",
     "medium": "anime",
     "rarity": "common",
@@ -1001,6 +2107,36 @@
     "imagePath": "/assets/portraits/musashi-miyamoto.webp"
   },
   {
+    "id": "muzan-kibutsuji",
+    "name": "Muzan Kibutsuji",
+    "short": "Muzan",
+    "series": "Demon Slayer",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Mille anni da re dei demoni e scappa ancora dal sole. E dai colleghi.",
+    "stats": {
+      "pwr": 88,
+      "spd": 85,
+      "hax": 80,
+      "dur": 98,
+      "biq": 75,
+      "skl": 60,
+      "cap": 45
+    },
+    "tags": [
+      "Villain",
+      "Demon",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#1C0A12",
+      "secondaryColor": "#C2185B",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/muzan-kibutsuji.webp"
+  },
+  {
     "id": "naruto-uzumaki",
     "name": "Naruto Uzumaki",
     "series": "Naruto",
@@ -1009,10 +2145,10 @@
     "tagline": "Non mi rimangio la parola: questa è la mia via del ninja!",
     "stats": {
       "pwr": 90,
-      "spd": 85,
-      "hax": 70,
-      "dur": 85,
-      "biq": 52,
+      "spd": 88,
+      "hax": 72,
+      "dur": 88,
+      "biq": 55,
       "skl": 72,
       "cap": 95
     },
@@ -1028,6 +2164,92 @@
       "sfxKey": "vfx_aura"
     },
     "imagePath": "/assets/portraits/naruto-uzumaki.webp"
+  },
+  {
+    "id": "natsu-dragneel",
+    "name": "Natsu Dragneel",
+    "series": "Fairy Tail",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Mangia fuoco, sputa fuoco, soffre il mal d'auto. Più forte quando ci sono gli amici.",
+    "stats": {
+      "pwr": 80,
+      "spd": 75,
+      "hax": 55,
+      "dur": 75,
+      "biq": 35,
+      "skl": 65,
+      "cap": 78
+    },
+    "tags": [
+      "Shonen",
+      "Brawler",
+      "Demon"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#FF5722",
+      "secondaryColor": "#FFE0B2",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/natsu-dragneel.webp"
+  },
+  {
+    "id": "nobara-kugisaki",
+    "name": "Nobara Kugisaki",
+    "short": "Nobara",
+    "series": "Jujutsu Kaisen",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Martello, chiodi e una bambola voodoo. Il tuo orgoglio lo inchioda a mano.",
+    "stats": {
+      "pwr": 35,
+      "spd": 52,
+      "hax": 70,
+      "dur": 40,
+      "biq": 62,
+      "skl": 70,
+      "cap": 55
+    },
+    "tags": [
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#D84315",
+      "secondaryColor": "#FFCCBC",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/nobara-kugisaki.webp"
+  },
+  {
+    "id": "power-csm",
+    "name": "Power",
+    "series": "Chainsaw Man",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Demone del Sangue, bugiarda seriale, allergica al bagno. Però ha un gatto.",
+    "stats": {
+      "pwr": 55,
+      "spd": 60,
+      "hax": 50,
+      "dur": 50,
+      "biq": 15,
+      "skl": 50,
+      "cap": 60
+    },
+    "tags": [
+      "Demon",
+      "Meme-Legend",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#F8BBD0",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/power-csm.webp"
   },
   {
     "id": "reigen-arataka",
@@ -1058,6 +2280,33 @@
     "imagePath": "/assets/portraits/reigen-arataka.webp"
   },
   {
+    "id": "revy",
+    "name": "Revy",
+    "series": "Black Lagoon",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Due Beretta, una sigaretta, nessuna pietà. Il dialogo è un optional.",
+    "stats": {
+      "pwr": 42,
+      "spd": 72,
+      "hax": 5,
+      "dur": 55,
+      "biq": 60,
+      "skl": 92,
+      "cap": 50
+    },
+    "tags": [
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#3E2723",
+      "secondaryColor": "#FF7043",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/revy.webp"
+  },
+  {
     "id": "rimuru-tempest",
     "name": "Rimuru Tempest",
     "series": "Reincarnated as a Slime",
@@ -1085,6 +2334,149 @@
       "sfxKey": "vfx_lightning"
     },
     "imagePath": "/assets/portraits/rimuru-tempest.webp"
+  },
+  {
+    "id": "okabe-rintaro",
+    "name": "Rintaro Okabe",
+    "series": "Steins;Gate",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Sono Hououin Kyouma, scienziato pazzo! Ha rivissuto lo stesso luglio mille volte.",
+    "stats": {
+      "pwr": 15,
+      "spd": 25,
+      "hax": 90,
+      "dur": 25,
+      "biq": 85,
+      "skl": 20,
+      "cap": 70
+    },
+    "tags": [
+      "Genius",
+      "Time-Bender",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "primaryColor": "#ECEFF1",
+      "secondaryColor": "#43A047",
+      "sfxKey": "vfx_glitch"
+    },
+    "imagePath": "/assets/portraits/okabe-rintaro.webp"
+  },
+  {
+    "id": "robert-speedwagon",
+    "name": "Robert E. O. Speedwagon",
+    "short": "Speedwagon",
+    "series": "JoJo's Bizarre Adventure",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Speedwagon si ritira con stile! Il miglior amico e narratore di ogni Joestar.",
+    "stats": {
+      "pwr": 30,
+      "spd": 35,
+      "hax": 5,
+      "dur": 45,
+      "biq": 60,
+      "skl": 35,
+      "cap": 98
+    },
+    "tags": [
+      "Meme-Legend",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#FFE0B2",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/robert-speedwagon.webp"
+  },
+  {
+    "id": "rock-lee",
+    "name": "Rock Lee",
+    "series": "Naruto",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Niente ninjutsu, niente genjutsu. Solo pesi alle caviglie e cinque porte aperte.",
+    "stats": {
+      "pwr": 60,
+      "spd": 80,
+      "hax": 5,
+      "dur": 58,
+      "biq": 40,
+      "skl": 85,
+      "cap": 55
+    },
+    "tags": [
+      "Brawler",
+      "Shonen",
+      "Speedster"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FF8F00",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/rock-lee.webp"
+  },
+  {
+    "id": "roronoa-zoro",
+    "name": "Roronoa Zoro",
+    "series": "One Piece",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Tre spade, zero senso dell'orientamento. Arriva tardi, ma taglia tutto.",
+    "stats": {
+      "pwr": 88,
+      "spd": 80,
+      "hax": 35,
+      "dur": 90,
+      "biq": 55,
+      "skl": 97,
+      "cap": 70
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#2F7A3A",
+      "secondaryColor": "#E6E6E6",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/roronoa-zoro.webp"
+  },
+  {
+    "id": "roy-mustang",
+    "name": "Roy Mustang",
+    "series": "Fullmetal Alchemist",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Schiocca le dita e l'ossigeno prende fuoco. Inutile sotto la pioggia.",
+    "stats": {
+      "pwr": 68,
+      "spd": 58,
+      "hax": 80,
+      "dur": 45,
+      "biq": 80,
+      "skl": 75,
+      "cap": 68
+    },
+    "tags": [
+      "Genius",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#1E3A8A",
+      "secondaryColor": "#FF7043",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/roy-mustang.webp"
   },
   {
     "id": "sukuna",
@@ -1119,18 +2511,19 @@
   {
     "id": "saber-artoria",
     "name": "Saber (Artoria Pendragon)",
+    "short": "Saber",
     "series": "Fate",
     "medium": "anime",
     "rarity": "rare",
     "tagline": "EXCALIBUR! E poi un'altra ciotola di riso, grazie.",
     "stats": {
-      "pwr": 75,
+      "pwr": 72,
       "spd": 70,
-      "hax": 50,
-      "dur": 58,
-      "biq": 50,
-      "skl": 90,
-      "cap": 80
+      "hax": 45,
+      "dur": 55,
+      "biq": 62,
+      "skl": 88,
+      "cap": 82
     },
     "tags": [
       "Swordmaster",
@@ -1154,11 +2547,11 @@
     "stats": {
       "pwr": 100,
       "spd": 98,
-      "hax": 62,
+      "hax": 40,
       "dur": 100,
-      "biq": 24,
-      "skl": 74,
-      "cap": 84
+      "biq": 45,
+      "skl": 72,
+      "cap": 80
     },
     "tags": [
       "Brawler",
@@ -1233,20 +2626,106 @@
     "imagePath": "/assets/portraits/senku-ishigami.webp"
   },
   {
+    "id": "sesshomaru",
+    "name": "Sesshomaru",
+    "series": "Inuyasha",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Demone elegante, sguardo glaciale, un braccio solo. Non gli è mai servito il secondo.",
+    "stats": {
+      "pwr": 85,
+      "spd": 88,
+      "hax": 75,
+      "dur": 82,
+      "biq": 80,
+      "skl": 92,
+      "cap": 55
+    },
+    "tags": [
+      "Demon",
+      "Swordmaster",
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#E6E6F0",
+      "secondaryColor": "#B23A48",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/sesshomaru.webp"
+  },
+  {
+    "id": "shanks",
+    "name": "Shanks",
+    "series": "One Piece",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Ha dato un braccio per un bambino. Gli basta uno sguardo per far svenire una flotta.",
+    "stats": {
+      "pwr": 90,
+      "spd": 80,
+      "hax": 55,
+      "dur": 70,
+      "biq": 78,
+      "skl": 94,
+      "cap": 98
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#B22222",
+      "secondaryColor": "#1C1C1C",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/shanks.webp"
+  },
+  {
+    "id": "shikamaru-nara",
+    "name": "Shikamaru Nara",
+    "series": "Naruto",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "QI sopra 200, voglia sotto zero. Ti ha già preso nell'ombra. Che seccatura.",
+    "stats": {
+      "pwr": 25,
+      "spd": 40,
+      "hax": 62,
+      "dur": 30,
+      "biq": 98,
+      "skl": 45,
+      "cap": 70
+    },
+    "tags": [
+      "Genius",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#2E3B2E",
+      "secondaryColor": "#A5A58D",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/shikamaru-nara.webp"
+  },
+  {
     "id": "shinra-kusakabe",
     "name": "Shinra Kusakabe",
+    "short": "Shinra",
     "series": "Fire Force",
     "medium": "anime",
     "rarity": "common",
     "tagline": "Vuole essere un eroe. Il suo sorriso nervoso dice diavolo.",
     "stats": {
-      "pwr": 65,
-      "spd": 88,
+      "pwr": 60,
+      "spd": 85,
       "hax": 45,
-      "dur": 50,
+      "dur": 48,
       "biq": 45,
-      "skl": 60,
-      "cap": 30
+      "skl": 58,
+      "cap": 44
     },
     "tags": [
       "Speedster",
@@ -1264,6 +2743,7 @@
   {
     "id": "simon-the-digger",
     "name": "Simon the Digger",
+    "short": "Simon",
     "series": "Gurren Lagann",
     "medium": "anime",
     "rarity": "mythic",
@@ -1301,7 +2781,7 @@
     "stats": {
       "pwr": 60,
       "spd": 88,
-      "hax": 99,
+      "hax": 98,
       "dur": 84,
       "biq": 100,
       "skl": 90,
@@ -1329,13 +2809,13 @@
     "rarity": "common",
     "tagline": "Bang. Ci vediamo, space cowboy...",
     "stats": {
-      "pwr": 45,
+      "pwr": 35,
       "spd": 75,
       "hax": 5,
-      "dur": 35,
-      "biq": 62,
+      "dur": 40,
+      "biq": 65,
       "skl": 88,
-      "cap": 75
+      "cap": 60
     },
     "tags": [
       "Anti-Hero",
@@ -1378,6 +2858,62 @@
     "imagePath": "/assets/portraits/sung-jin-woo.webp"
   },
   {
+    "id": "tanjiro-kamado",
+    "name": "Tanjiro Kamado",
+    "series": "Demon Slayer",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Gentile con i demoni, testardo con la morte, testa più dura del ferro.",
+    "stats": {
+      "pwr": 62,
+      "spd": 74,
+      "hax": 45,
+      "dur": 72,
+      "biq": 62,
+      "skl": 82,
+      "cap": 70
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#1B5E20",
+      "secondaryColor": "#212121",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/tanjiro-kamado.webp"
+  },
+  {
+    "id": "tatsumaki",
+    "name": "Tatsumaki",
+    "series": "One-Punch Man",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Tornado Terrificante: alta un metro e mezzo, solleva grattacieli, odia tutti.",
+    "stats": {
+      "pwr": 85,
+      "spd": 78,
+      "hax": 95,
+      "dur": 30,
+      "biq": 60,
+      "skl": 70,
+      "cap": 55
+    },
+    "tags": [
+      "Genius",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#3FBF6A",
+      "secondaryColor": "#0E2A1A",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/tatsumaki.webp"
+  },
+  {
     "id": "thorfinn",
     "name": "Thorfinn",
     "series": "Vinland Saga",
@@ -1391,7 +2927,7 @@
       "dur": 60,
       "biq": 62,
       "skl": 86,
-      "cap": 44
+      "cap": 40
     },
     "tags": [
       "Anti-Hero",
@@ -1407,19 +2943,77 @@
     "imagePath": "/assets/portraits/thorfinn.webp"
   },
   {
+    "id": "toji-fushiguro",
+    "name": "Toji Fushiguro",
+    "series": "Jujutsu Kaisen",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Zero energia maledetta, cento per cento problemi. Ha quasi ucciso Gojo per lavoro.",
+    "stats": {
+      "pwr": 82,
+      "spd": 92,
+      "hax": 15,
+      "dur": 80,
+      "biq": 88,
+      "skl": 97,
+      "cap": 35
+    },
+    "tags": [
+      "Anti-Hero",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#1B1F24",
+      "secondaryColor": "#6E7F80",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/toji-fushiguro.webp"
+  },
+  {
+    "id": "usopp",
+    "name": "Usopp",
+    "series": "One Piece",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Il re dei cecchini con ottomila seguaci immaginari. Mira vera, paura vera.",
+    "stats": {
+      "pwr": 25,
+      "spd": 45,
+      "hax": 35,
+      "dur": 40,
+      "biq": 70,
+      "skl": 82,
+      "cap": 75
+    },
+    "tags": [
+      "Meme-Legend",
+      "Shonen",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#FFD54F",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/usopp.webp"
+  },
+  {
     "id": "vash-the-stampede",
     "name": "Vash the Stampede",
+    "short": "Vash",
     "series": "Trigun",
     "medium": "anime",
     "rarity": "rare",
     "tagline": "Love and Peace! Taglia: 60 miliardi di doppi dollari.",
     "stats": {
-      "pwr": 62,
-      "spd": 82,
-      "hax": 65,
-      "dur": 64,
-      "biq": 55,
-      "skl": 97,
+      "pwr": 60,
+      "spd": 80,
+      "hax": 60,
+      "dur": 60,
+      "biq": 70,
+      "skl": 95,
       "cap": 50
     },
     "tags": [
@@ -1435,6 +3029,152 @@
     "imagePath": "/assets/portraits/vash-the-stampede.webp"
   },
   {
+    "id": "vegeta",
+    "name": "Vegeta",
+    "series": "Dragon Ball",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Il principe dei Saiyan: sempre secondo, mai d'accordo.",
+    "stats": {
+      "pwr": 95,
+      "spd": 92,
+      "hax": 40,
+      "dur": 90,
+      "biq": 70,
+      "skl": 85,
+      "cap": 80
+    },
+    "tags": [
+      "Shonen",
+      "Anti-Hero",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#1F3FA8",
+      "secondaryColor": "#F4D35E",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/vegeta.webp"
+  },
+  {
+    "id": "yamcha",
+    "name": "Yamcha",
+    "series": "Dragon Ball",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Il Lupo Selvaggio, leggenda della posa nel cratere. Il cratere ringrazia.",
+    "stats": {
+      "pwr": 40,
+      "spd": 50,
+      "hax": 15,
+      "dur": 20,
+      "biq": 40,
+      "skl": 60,
+      "cap": 45
+    },
+    "tags": [
+      "Meme-Legend",
+      "Brawler",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#E65100",
+      "secondaryColor": "#1565C0",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/yamcha.webp"
+  },
+  {
+    "id": "yhwach",
+    "name": "Yhwach",
+    "series": "Bleach",
+    "medium": "anime",
+    "rarity": "mythic",
+    "tagline": "Ha visto tutti i tuoi futuri. In nessuno vinci, e li ha già cancellati.",
+    "stats": {
+      "pwr": 90,
+      "spd": 88,
+      "hax": 100,
+      "dur": 60,
+      "biq": 92,
+      "skl": 80,
+      "cap": 92
+    },
+    "tags": [
+      "Villain",
+      "Time-Bender",
+      "Godslayer"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "mythicCinematicId": "requiem-loop",
+      "primaryColor": "#1A1A1A",
+      "secondaryColor": "#E8E4D8",
+      "sfxKey": "mythic_glass"
+    },
+    "imagePath": "/assets/portraits/yhwach.webp"
+  },
+  {
+    "id": "yoriichi-tsugikuni",
+    "name": "Yoriichi Tsugikuni",
+    "short": "Yoriichi",
+    "series": "Demon Slayer",
+    "medium": "anime",
+    "rarity": "epic",
+    "tagline": "Lo spadaccino più forte della storia si considera un fallito. Ha torto.",
+    "stats": {
+      "pwr": 78,
+      "spd": 92,
+      "hax": 60,
+      "dur": 70,
+      "biq": 82,
+      "skl": 100,
+      "cap": 45
+    },
+    "tags": [
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#F6C343",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/yoriichi-tsugikuni.webp"
+  },
+  {
+    "id": "yuji-itadori",
+    "name": "Yuji Itadori",
+    "series": "Jujutsu Kaisen",
+    "medium": "anime",
+    "rarity": "rare",
+    "tagline": "Lancia il peso a trenta metri sbagliando apposta. Ospita un re maledetto.",
+    "stats": {
+      "pwr": 80,
+      "spd": 80,
+      "hax": 30,
+      "dur": 80,
+      "biq": 50,
+      "skl": 78,
+      "cap": 60
+    },
+    "tags": [
+      "Shonen",
+      "Brawler",
+      "Demon"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#E53935",
+      "secondaryColor": "#263238",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/yuji-itadori.webp"
+  },
+  {
     "id": "yujiro-hanma",
     "name": "Yujiro Hanma",
     "series": "Baki",
@@ -1442,12 +3182,12 @@
     "rarity": "epic",
     "tagline": "Gli USA hanno firmato un trattato di pace. Con lui. Da solo.",
     "stats": {
-      "pwr": 99,
-      "spd": 88,
+      "pwr": 85,
+      "spd": 90,
       "hax": 20,
       "dur": 95,
-      "biq": 80,
-      "skl": 92,
+      "biq": 82,
+      "skl": 95,
       "cap": 85
     },
     "tags": [
@@ -1466,6 +3206,7 @@
   {
     "id": "yusuke-urameshi",
     "name": "Yusuke Urameshi",
+    "short": "Yusuke",
     "series": "Yu Yu Hakusho",
     "medium": "anime",
     "rarity": "rare",
@@ -1491,6 +3232,36 @@
       "sfxKey": "vfx_aura"
     },
     "imagePath": "/assets/portraits/yusuke-urameshi.webp"
+  },
+  {
+    "id": "zenitsu-agatsuma",
+    "name": "Zenitsu Agatsuma",
+    "short": "Zenitsu",
+    "series": "Demon Slayer",
+    "medium": "anime",
+    "rarity": "common",
+    "tagline": "Piange, scappa, sviene. Poi dorme e taglia una volta sola, più veloce del tuono.",
+    "stats": {
+      "pwr": 45,
+      "spd": 96,
+      "hax": 25,
+      "dur": 30,
+      "biq": 25,
+      "skl": 88,
+      "cap": 30
+    },
+    "tags": [
+      "Speedster",
+      "Swordmaster",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#F9A825",
+      "secondaryColor": "#FFF59D",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/zenitsu-agatsuma.webp"
   },
   {
     "id": "2b",
@@ -1521,6 +3292,121 @@
     "imagePath": "/assets/portraits/2b.webp"
   },
   {
+    "id": "agent-47",
+    "name": "Agente 47",
+    "series": "Hitman",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Codice a barre sulla nuca, travestito da clown. Nessuno nota mai niente.",
+    "stats": {
+      "pwr": 50,
+      "spd": 60,
+      "hax": 10,
+      "dur": 55,
+      "biq": 92,
+      "skl": 98,
+      "cap": 25
+    },
+    "tags": [
+      "Anti-Hero",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#212121",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/agent-47.webp"
+  },
+  {
+    "id": "akuma",
+    "name": "Akuma",
+    "series": "Street Fighter",
+    "medium": "game",
+    "rarity": "mythic",
+    "tagline": "Shun Goku Satsu: schermo nero, appare il kanji del Cielo, partita finita.",
+    "stats": {
+      "pwr": 92,
+      "spd": 85,
+      "hax": 60,
+      "dur": 85,
+      "biq": 70,
+      "skl": 98,
+      "cap": 55
+    },
+    "tags": [
+      "Demon",
+      "Brawler",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "mythicCinematicId": "shrine-slash",
+      "primaryColor": "#6A1B1B",
+      "secondaryColor": "#E53935",
+      "sfxKey": "mythic_punch"
+    },
+    "imagePath": "/assets/portraits/akuma.webp"
+  },
+  {
+    "id": "albert-wesker",
+    "name": "Albert Wesker",
+    "series": "Resident Evil",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Occhiali da sole anche dentro un vulcano. Schiva i proiettili e ha sette piani B.",
+    "stats": {
+      "pwr": 82,
+      "spd": 92,
+      "hax": 50,
+      "dur": 85,
+      "biq": 92,
+      "skl": 88,
+      "cap": 72
+    },
+    "tags": [
+      "Villain",
+      "Genius",
+      "Speedster"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#212121",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/albert-wesker.webp"
+  },
+  {
+    "id": "aloy",
+    "name": "Aloy",
+    "series": "Horizon",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Cacciatrice con un Focus all'orecchio: scansiona il dinosauro-robot e lo smonta.",
+    "stats": {
+      "pwr": 45,
+      "spd": 70,
+      "hax": 40,
+      "dur": 55,
+      "biq": 88,
+      "skl": 90,
+      "cap": 65
+    },
+    "tags": [
+      "Genius",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#E64A19",
+      "secondaryColor": "#26A69A",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/aloy.webp"
+  },
+  {
     "id": "arthur-morgan",
     "name": "Arthur Morgan",
     "series": "Red Dead Redemption",
@@ -1528,13 +3414,13 @@
     "rarity": "common",
     "tagline": "Dutch ha un piano. Arthur ha la tubercolosi. Pessima combo.",
     "stats": {
-      "pwr": 52,
+      "pwr": 42,
       "spd": 50,
-      "hax": 28,
-      "dur": 40,
-      "biq": 58,
+      "hax": 20,
+      "dur": 60,
+      "biq": 62,
       "skl": 86,
-      "cap": 66
+      "cap": 65
     },
     "tags": [
       "Anti-Hero",
@@ -1547,6 +3433,34 @@
       "sfxKey": "vfx_flame"
     },
     "imagePath": "/assets/portraits/arthur-morgan.webp"
+  },
+  {
+    "id": "artorias",
+    "name": "Artorias",
+    "series": "Dark Souls",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Cavaliere leggendario consumato dall'Abisso. Il suo salto mortale è puro panico.",
+    "stats": {
+      "pwr": 85,
+      "spd": 85,
+      "hax": 60,
+      "dur": 82,
+      "biq": 50,
+      "skl": 95,
+      "cap": 75
+    },
+    "tags": [
+      "Swordmaster",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#1A237E",
+      "secondaryColor": "#9FA8DA",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/artorias.webp"
   },
   {
     "id": "asura",
@@ -1614,12 +3528,12 @@
     "rarity": "rare",
     "tagline": "Ha fondato una nazione di soldati. Gli manca un occhio, non l'aura.",
     "stats": {
-      "pwr": 52,
-      "spd": 52,
-      "hax": 22,
-      "dur": 66,
-      "biq": 80,
-      "skl": 92,
+      "pwr": 42,
+      "spd": 55,
+      "hax": 20,
+      "dur": 70,
+      "biq": 85,
+      "skl": 96,
       "cap": 99
     },
     "tags": [
@@ -1633,6 +3547,206 @@
       "sfxKey": "vfx_shadow"
     },
     "imagePath": "/assets/portraits/big-boss.webp"
+  },
+  {
+    "id": "bowser",
+    "name": "Bowser",
+    "series": "Super Mario",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Rapisce la stessa principessa da quarant'anni. Nessuno ne ammira abbastanza la costanza.",
+    "stats": {
+      "pwr": 90,
+      "spd": 55,
+      "hax": 60,
+      "dur": 92,
+      "biq": 55,
+      "skl": 60,
+      "cap": 92
+    },
+    "tags": [
+      "Villain",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FF8F00",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/bowser.webp"
+  },
+  {
+    "id": "bt-7274",
+    "name": "BT-7274",
+    "series": "Titanfall 2",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Protocollo 3: proteggere il pilota. Fidati di me. E sì, ti lancerà.",
+    "stats": {
+      "pwr": 85,
+      "spd": 70,
+      "hax": 45,
+      "dur": 92,
+      "biq": 82,
+      "skl": 85,
+      "cap": 90
+    },
+    "tags": [
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#546E7A",
+      "secondaryColor": "#FFB300",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/bt-7274.webp"
+  },
+  {
+    "id": "captain-falcon",
+    "name": "Captain Falcon",
+    "series": "F-Zero",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Falcon PAAAUNCH! Pilota di F-Zero con un pugno a forma di uccello di fuoco.",
+    "stats": {
+      "pwr": 80,
+      "spd": 92,
+      "hax": 35,
+      "dur": 65,
+      "biq": 40,
+      "skl": 70,
+      "cap": 82
+    },
+    "tags": [
+      "Speedster",
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#1E3A8A",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/captain-falcon.webp"
+  },
+  {
+    "id": "slave-knight-gael",
+    "name": "Cavaliere Schiavo Gael",
+    "short": "Gael",
+    "series": "Dark Souls",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Ultimo boss dell'ultimo DLC. Ha mangiato il Sangue Oscuro e ti fa piovere fulmini rossi.",
+    "stats": {
+      "pwr": 82,
+      "spd": 80,
+      "hax": 75,
+      "dur": 92,
+      "biq": 45,
+      "skl": 90,
+      "cap": 55
+    },
+    "tags": [
+      "Swordmaster",
+      "Immortal",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#6D1B1B",
+      "secondaryColor": "#D7CCC8",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/slave-knight-gael.webp"
+  },
+  {
+    "id": "chara",
+    "name": "Chara",
+    "series": "Undertale",
+    "medium": "game",
+    "rarity": "mythic",
+    "tagline": "Il demone che arriva quando chiami il suo nome. Ha cancellato il mondo: lo rifai?",
+    "stats": {
+      "pwr": 88,
+      "spd": 85,
+      "hax": 100,
+      "dur": 40,
+      "biq": 90,
+      "skl": 92,
+      "cap": 40
+    },
+    "tags": [
+      "Villain",
+      "Demon",
+      "Time-Bender"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "mythicCinematicId": "gaster-flash",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#2E7D32",
+      "sfxKey": "mythic_glass"
+    },
+    "imagePath": "/assets/portraits/chara.webp"
+  },
+  {
+    "id": "chun-li",
+    "name": "Chun-Li",
+    "series": "Street Fighter",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Le gambe più forti del mondo. Il calcio fulmineo conta fino a cento, tu no.",
+    "stats": {
+      "pwr": 65,
+      "spd": 90,
+      "hax": 30,
+      "dur": 65,
+      "biq": 70,
+      "skl": 95,
+      "cap": 55
+    },
+    "tags": [
+      "Brawler",
+      "Speedster"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#1E3A8A",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/chun-li.webp"
+  },
+  {
+    "id": "claptrap",
+    "name": "Claptrap",
+    "series": "Borderlands",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Robot ottimista, insopportabile, nemico giurato delle scale. Minion! Seguimi!",
+    "stats": {
+      "pwr": 10,
+      "spd": 45,
+      "hax": 30,
+      "dur": 60,
+      "biq": 45,
+      "skl": 20,
+      "cap": 60
+    },
+    "tags": [
+      "Mecha",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#FBC02D",
+      "secondaryColor": "#455A64",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/claptrap.webp"
   },
   {
     "id": "cloud-strife",
@@ -1665,18 +3779,19 @@
   {
     "id": "commander-shepard",
     "name": "Commander Shepard",
+    "short": "Shepard",
     "series": "Mass Effect",
     "medium": "game",
     "rarity": "common",
     "tagline": "Sono il Comandante Shepard e questo è il mio negozio preferito.",
     "stats": {
-      "pwr": 42,
+      "pwr": 40,
       "spd": 45,
-      "hax": 40,
+      "hax": 35,
       "dur": 50,
       "biq": 62,
-      "skl": 52,
-      "cap": 92
+      "skl": 68,
+      "cap": 85
     },
     "tags": [
       "RPG-Hero",
@@ -1689,6 +3804,35 @@
       "sfxKey": "vfx_cosmic"
     },
     "imagePath": "/assets/portraits/commander-shepard.webp"
+  },
+  {
+    "id": "crash-bandicoot",
+    "name": "Crash Bandicoot",
+    "short": "Crash",
+    "series": "Crash Bandicoot",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Gira come una trottola, rompe casse, muore novecento volte. Woah!",
+    "stats": {
+      "pwr": 40,
+      "spd": 82,
+      "hax": 25,
+      "dur": 55,
+      "biq": 15,
+      "skl": 55,
+      "cap": 70
+    },
+    "tags": [
+      "Meme-Legend",
+      "Speedster"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#F57C00",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/crash-bandicoot.webp"
   },
   {
     "id": "cuphead",
@@ -1757,10 +3901,10 @@
       "pwr": 86,
       "spd": 88,
       "hax": 68,
-      "dur": 88,
+      "dur": 90,
       "biq": 50,
       "skl": 95,
-      "cap": 88
+      "cap": 75
     },
     "tags": [
       "Swordmaster",
@@ -1775,6 +3919,34 @@
     "imagePath": "/assets/portraits/dante.webp"
   },
   {
+    "id": "donkey-kong",
+    "name": "Donkey Kong",
+    "series": "Donkey Kong",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Gorilla con la cravatta, giustiziere delle banane. Pugno caricato al massimo.",
+    "stats": {
+      "pwr": 88,
+      "spd": 65,
+      "hax": 20,
+      "dur": 85,
+      "biq": 35,
+      "skl": 60,
+      "cap": 75
+    },
+    "tags": [
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#E53935",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/donkey-kong.webp"
+  },
+  {
     "id": "doom-slayer",
     "name": "Doom Slayer",
     "series": "DOOM",
@@ -1786,9 +3958,9 @@
       "spd": 86,
       "hax": 66,
       "dur": 97,
-      "biq": 55,
-      "skl": 88,
-      "cap": 92
+      "biq": 60,
+      "skl": 92,
+      "cap": 90
     },
     "tags": [
       "Godslayer",
@@ -1806,20 +3978,106 @@
     "imagePath": "/assets/portraits/doom-slayer.webp"
   },
   {
+    "id": "dr-eggman",
+    "name": "Dr. Eggman",
+    "series": "Sonic the Hedgehog",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "QI di 300, impero globale, robot ovunque. Battuto da un riccio ogni singola volta.",
+    "stats": {
+      "pwr": 55,
+      "spd": 40,
+      "hax": 50,
+      "dur": 55,
+      "biq": 98,
+      "skl": 45,
+      "cap": 80
+    },
+    "tags": [
+      "Villain",
+      "Genius",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#D32F2F",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/dr-eggman.webp"
+  },
+  {
+    "id": "dracula-castlevania",
+    "name": "Dracula",
+    "series": "Castlevania",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Che cos'è un uomo? Un miserabile mucchietto di segreti! Basta parlare, a te!",
+    "stats": {
+      "pwr": 85,
+      "spd": 55,
+      "hax": 88,
+      "dur": 92,
+      "biq": 82,
+      "skl": 75,
+      "cap": 85
+    },
+    "tags": [
+      "Villain",
+      "Immortal",
+      "Demon"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#4A0E0E",
+      "secondaryColor": "#FFD54F",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/dracula-castlevania.webp"
+  },
+  {
+    "id": "duke-nukem",
+    "name": "Duke Nukem",
+    "series": "Duke Nukem",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "È ora di prendere a calci culi e masticare gomma. E la gomma è finita.",
+    "stats": {
+      "pwr": 62,
+      "spd": 55,
+      "hax": 10,
+      "dur": 65,
+      "biq": 30,
+      "skl": 70,
+      "cap": 80
+    },
+    "tags": [
+      "Meme-Legend",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#D32F2F",
+      "secondaryColor": "#FFD54F",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/duke-nukem.webp"
+  },
+  {
     "id": "ezio-auditore",
     "name": "Ezio Auditore",
     "series": "Assassin's Creed",
     "medium": "game",
-    "rarity": "common",
+    "rarity": "rare",
     "tagline": "Fiorentino, assassino, seduttore. Nulla è reale, tutto è lecito.",
     "stats": {
-      "pwr": 40,
-      "spd": 68,
+      "pwr": 45,
+      "spd": 72,
       "hax": 30,
-      "dur": 45,
-      "biq": 58,
-      "skl": 78,
-      "cap": 62
+      "dur": 50,
+      "biq": 72,
+      "skl": 85,
+      "cap": 80
     },
     "tags": [
       "Swordmaster",
@@ -1834,18 +4092,76 @@
     "imagePath": "/assets/portraits/ezio-auditore.webp"
   },
   {
+    "id": "fox-mccloud",
+    "name": "Fox McCloud",
+    "series": "Star Fox",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Fai il tonneau! Il pilota che riporta a casa anche Slippy, ogni volta.",
+    "stats": {
+      "pwr": 45,
+      "spd": 80,
+      "hax": 30,
+      "dur": 50,
+      "biq": 72,
+      "skl": 82,
+      "cap": 88
+    },
+    "tags": [
+      "Speedster"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#F57C00",
+      "secondaryColor": "#26A69A",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/fox-mccloud.webp"
+  },
+  {
+    "id": "ganondorf",
+    "name": "Ganondorf",
+    "series": "The Legend of Zelda",
+    "medium": "game",
+    "rarity": "mythic",
+    "tagline": "Re demone con la Triforza del Potere. Perde sempre, torna sempre, più grosso.",
+    "stats": {
+      "pwr": 94,
+      "spd": 58,
+      "hax": 88,
+      "dur": 92,
+      "biq": 82,
+      "skl": 85,
+      "cap": 90
+    },
+    "tags": [
+      "Villain",
+      "Immortal",
+      "Demon"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "mythicCinematicId": "latverian-decree",
+      "primaryColor": "#3E2723",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "mythic_thunder"
+    },
+    "imagePath": "/assets/portraits/ganondorf.webp"
+  },
+  {
     "id": "geralt",
     "name": "Geralt of Rivia",
+    "short": "Geralt",
     "series": "The Witcher",
     "medium": "game",
     "rarity": "rare",
     "tagline": "Odia i portali. Ama Rutilia. Risponde a tutto con un Hmm.",
     "stats": {
       "pwr": 68,
-      "spd": 72,
+      "spd": 75,
       "hax": 55,
-      "dur": 70,
-      "biq": 68,
+      "dur": 68,
+      "biq": 72,
       "skl": 90,
       "cap": 45
     },
@@ -1872,11 +4188,11 @@
     "stats": {
       "pwr": 40,
       "spd": 8,
-      "hax": 80,
-      "dur": 72,
-      "biq": 99,
+      "hax": 85,
+      "dur": 65,
+      "biq": 97,
       "skl": 40,
-      "cap": 78
+      "cap": 60
     },
     "tags": [
       "Villain",
@@ -1899,13 +4215,13 @@
     "rarity": "common",
     "tagline": "Fisico teorico, zero parole, un piede di porco. Half-Life 3? No.",
     "stats": {
-      "pwr": 40,
-      "spd": 45,
-      "hax": 35,
-      "dur": 55,
+      "pwr": 35,
+      "spd": 50,
+      "hax": 25,
+      "dur": 60,
       "biq": 88,
-      "skl": 55,
-      "cap": 50
+      "skl": 60,
+      "cap": 67
     },
     "tags": [
       "Genius",
@@ -1924,16 +4240,16 @@
     "name": "Goro Majima",
     "series": "Yakuza",
     "medium": "game",
-    "rarity": "common",
+    "rarity": "rare",
     "tagline": "KIRYU-CHAAAN! È ovunque. Nei tombini. Nei coni stradali.",
     "stats": {
-      "pwr": 58,
-      "spd": 72,
-      "hax": 40,
-      "dur": 55,
-      "biq": 40,
-      "skl": 70,
-      "cap": 48
+      "pwr": 55,
+      "spd": 78,
+      "hax": 20,
+      "dur": 72,
+      "biq": 60,
+      "skl": 88,
+      "cap": 70
     },
     "tags": [
       "Brawler",
@@ -1948,6 +4264,148 @@
     "imagePath": "/assets/portraits/goro-majima.webp"
   },
   {
+    "id": "heavy-tf2",
+    "name": "Heavy",
+    "series": "Team Fortress 2",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Chi ha toccato la mia minigun? Sasha costa 400.000 dollari per dodici secondi.",
+    "stats": {
+      "pwr": 78,
+      "spd": 25,
+      "hax": 5,
+      "dur": 80,
+      "biq": 35,
+      "skl": 55,
+      "cap": 60
+    },
+    "tags": [
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#3949AB",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/heavy-tf2.webp"
+  },
+  {
+    "id": "heihachi-mishima",
+    "name": "Heihachi Mishima",
+    "short": "Heihachi",
+    "series": "Tekken",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Getta figli nei burroni e nipoti dagli elicotteri. Torna da ogni morte, baffi inclusi.",
+    "stats": {
+      "pwr": 75,
+      "spd": 60,
+      "hax": 30,
+      "dur": 82,
+      "biq": 65,
+      "skl": 90,
+      "cap": 70
+    },
+    "tags": [
+      "Villain",
+      "Brawler",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#ECEFF1",
+      "secondaryColor": "#6D4C41",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/heihachi-mishima.webp"
+  },
+  {
+    "id": "isaac-clarke",
+    "name": "Isaac Clarke",
+    "series": "Dead Space",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Ingegnere navale: smembra necromorfi con gli attrezzi del mestiere. Lavoro sicuro.",
+    "stats": {
+      "pwr": 40,
+      "spd": 45,
+      "hax": 20,
+      "dur": 60,
+      "biq": 75,
+      "skl": 70,
+      "cap": 45
+    },
+    "tags": [
+      "Genius",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#FFA000",
+      "secondaryColor": "#4FC3F7",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/isaac-clarke.webp"
+  },
+  {
+    "id": "isshin-sword-saint",
+    "name": "Isshin, il Santo della Spada",
+    "short": "Isshin",
+    "series": "Sekiro: Shadows Die Twice",
+    "medium": "game",
+    "rarity": "mythic",
+    "tagline": "Lancia, katana, pistola e fulmini. Il santo della spada ha copiato la tecnica di tutti.",
+    "stats": {
+      "pwr": 85,
+      "spd": 85,
+      "hax": 40,
+      "dur": 80,
+      "biq": 92,
+      "skl": 100,
+      "cap": 85
+    },
+    "tags": [
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "mythicCinematicId": "judgment-cut",
+      "primaryColor": "#455A64",
+      "secondaryColor": "#E3F2FD",
+      "sfxKey": "mythic_sword_draw"
+    },
+    "imagePath": "/assets/portraits/isshin-sword-saint.webp"
+  },
+  {
+    "id": "jill-valentine",
+    "name": "Jill Valentine",
+    "series": "Resident Evil",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Maestra dello scasso, veterana S.T.A.R.S., quasi finita in un sandwich.",
+    "stats": {
+      "pwr": 40,
+      "spd": 62,
+      "hax": 5,
+      "dur": 50,
+      "biq": 78,
+      "skl": 82,
+      "cap": 65
+    },
+    "tags": [
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#1565C0",
+      "secondaryColor": "#ECEFF1",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/jill-valentine.webp"
+  },
+  {
     "id": "jin-sakai",
     "name": "Jin Sakai",
     "series": "Ghost of Tsushima",
@@ -1957,11 +4415,11 @@
     "stats": {
       "pwr": 48,
       "spd": 64,
-      "hax": 18,
+      "hax": 15,
       "dur": 52,
       "biq": 60,
       "skl": 90,
-      "cap": 50
+      "cap": 56
     },
     "tags": [
       "Swordmaster",
@@ -1976,6 +4434,62 @@
     "imagePath": "/assets/portraits/jin-sakai.webp"
   },
   {
+    "id": "jinx",
+    "name": "Jinx",
+    "series": "League of Legends",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Un lanciarazzi di nome Fishbones, una risata isterica e zero richieste d'aiuto.",
+    "stats": {
+      "pwr": 45,
+      "spd": 70,
+      "hax": 50,
+      "dur": 35,
+      "biq": 75,
+      "skl": 85,
+      "cap": 30
+    },
+    "tags": [
+      "Anti-Hero",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#29B6F6",
+      "secondaryColor": "#EC407A",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/jinx.webp"
+  },
+  {
+    "id": "joel-miller",
+    "name": "Joel Miller",
+    "series": "The Last of Us",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Contrabbandiere, padre adottivo, pessima decisione in ospedale. La rifarebbe.",
+    "stats": {
+      "pwr": 50,
+      "spd": 50,
+      "hax": 5,
+      "dur": 60,
+      "biq": 72,
+      "skl": 80,
+      "cap": 60
+    },
+    "tags": [
+      "Anti-Hero",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#5D4037",
+      "secondaryColor": "#8BC34A",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/joel-miller.webp"
+  },
+  {
     "id": "joker-p5",
     "name": "Joker",
     "series": "Persona 5",
@@ -1983,13 +4497,13 @@
     "rarity": "rare",
     "tagline": "Ha sparato in faccia a un dio. Lunedì era di nuovo a scuola.",
     "stats": {
-      "pwr": 55,
-      "spd": 82,
-      "hax": 82,
-      "dur": 48,
-      "biq": 68,
-      "skl": 64,
-      "cap": 74
+      "pwr": 45,
+      "spd": 78,
+      "hax": 75,
+      "dur": 45,
+      "biq": 85,
+      "skl": 62,
+      "cap": 85
     },
     "tags": [
       "RPG-Hero",
@@ -2012,13 +4526,13 @@
     "rarity": "rare",
     "tagline": "Drago di Dojima. Ti stende con una bici, poi canta al karaoke.",
     "stats": {
-      "pwr": 80,
-      "spd": 62,
-      "hax": 22,
-      "dur": 86,
-      "biq": 52,
-      "skl": 82,
-      "cap": 88
+      "pwr": 60,
+      "spd": 65,
+      "hax": 15,
+      "dur": 88,
+      "biq": 60,
+      "skl": 85,
+      "cap": 90
     },
     "tags": [
       "Brawler",
@@ -2032,6 +4546,65 @@
       "sfxKey": "vfx_aura"
     },
     "imagePath": "/assets/portraits/kazuma-kiryu.webp"
+  },
+  {
+    "id": "kazuya-mishima",
+    "name": "Kazuya Mishima",
+    "series": "Tekken",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Gettato in un burrone da bambino, ha vinto un torneo per gettarci il padre.",
+    "stats": {
+      "pwr": 82,
+      "spd": 78,
+      "hax": 70,
+      "dur": 85,
+      "biq": 70,
+      "skl": 92,
+      "cap": 55
+    },
+    "tags": [
+      "Demon",
+      "Brawler",
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#4A148C",
+      "secondaryColor": "#E53935",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/kazuya-mishima.webp"
+  },
+  {
+    "id": "kefka-palazzo",
+    "name": "Kefka Palazzo",
+    "series": "Final Fantasy VI",
+    "medium": "game",
+    "rarity": "mythic",
+    "tagline": "Dio della magia e clown dell'apocalisse. Ride mentre il mondo si spezza in due.",
+    "stats": {
+      "pwr": 85,
+      "spd": 70,
+      "hax": 100,
+      "dur": 75,
+      "biq": 85,
+      "skl": 45,
+      "cap": 80
+    },
+    "tags": [
+      "Villain",
+      "Godslayer",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "mythicCinematicId": "chaos-hex",
+      "primaryColor": "#E53935",
+      "secondaryColor": "#FDD835",
+      "sfxKey": "mythic_explosion"
+    },
+    "imagePath": "/assets/portraits/kefka-palazzo.webp"
   },
   {
     "id": "kirby",
@@ -2094,20 +4667,104 @@
     "imagePath": "/assets/portraits/kratos.webp"
   },
   {
+    "id": "untitled-goose",
+    "name": "L'Oca",
+    "series": "Untitled Goose Game",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "È un bel giorno in paese e tu sei un'oca orribile. Honk.",
+    "stats": {
+      "pwr": 10,
+      "spd": 50,
+      "hax": 70,
+      "dur": 30,
+      "biq": 85,
+      "skl": 30,
+      "cap": 75
+    },
+    "tags": [
+      "Meme-Legend",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#F5F5F5",
+      "secondaryColor": "#FF8F00",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/untitled-goose.webp"
+  },
+  {
+    "id": "lady-maria",
+    "name": "Lady Maria",
+    "series": "Bloodborne",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Elegante, letale, in fiamme. Ti chiede di lasciar stare i segreti. Non lo farai.",
+    "stats": {
+      "pwr": 72,
+      "spd": 92,
+      "hax": 70,
+      "dur": 70,
+      "biq": 72,
+      "skl": 97,
+      "cap": 55
+    },
+    "tags": [
+      "Swordmaster",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#8E1B2E",
+      "secondaryColor": "#ECEFF1",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/lady-maria.webp"
+  },
+  {
+    "id": "lara-croft",
+    "name": "Lara Croft",
+    "series": "Tomb Raider",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Archeologa, acrobata, cecchina. Ogni tomba antica è solo un invito.",
+    "stats": {
+      "pwr": 45,
+      "spd": 72,
+      "hax": 10,
+      "dur": 65,
+      "biq": 85,
+      "skl": 90,
+      "cap": 70
+    },
+    "tags": [
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#5D4037",
+      "secondaryColor": "#4DB6AC",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/lara-croft.webp"
+  },
+  {
     "id": "leon-kennedy",
     "name": "Leon S. Kennedy",
+    "short": "Leon",
     "series": "Resident Evil",
     "medium": "game",
     "rarity": "common",
     "tagline": "Primo giorno da poliziotto: Raccoon City. Il ciuffo è sopravvissuto.",
     "stats": {
-      "pwr": 42,
-      "spd": 55,
-      "hax": 12,
+      "pwr": 38,
+      "spd": 60,
+      "hax": 8,
       "dur": 58,
-      "biq": 62,
-      "skl": 82,
-      "cap": 70
+      "biq": 70,
+      "skl": 85,
+      "cap": 60
     },
     "tags": [
       "Brawler",
@@ -2151,6 +4808,89 @@
     "imagePath": "/assets/portraits/link.webp"
   },
   {
+    "id": "raiden-mk",
+    "name": "Lord Raiden",
+    "series": "Mortal Kombat",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Dio del tuono col cappello di paglia. Le sue visioni del futuro sbagliano sempre.",
+    "stats": {
+      "pwr": 78,
+      "spd": 90,
+      "hax": 85,
+      "dur": 82,
+      "biq": 55,
+      "skl": 80,
+      "cap": 85
+    },
+    "tags": [
+      "Cosmic",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#E3F2FD",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/raiden-mk.webp"
+  },
+  {
+    "id": "luigi",
+    "name": "Luigi",
+    "series": "Super Mario",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Eterno numero due: salta più del fratello e ha una villa infestata tutta sua.",
+    "stats": {
+      "pwr": 50,
+      "spd": 55,
+      "hax": 60,
+      "dur": 55,
+      "biq": 40,
+      "skl": 55,
+      "cap": 60
+    },
+    "tags": [
+      "Meme-Legend",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/luigi.webp"
+  },
+  {
+    "id": "madeline-celeste",
+    "name": "Madeline",
+    "series": "Celeste",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Scala una montagna con un'ansia gigante e un dash. Fragole: poche. Morti: tante.",
+    "stats": {
+      "pwr": 20,
+      "spd": 70,
+      "hax": 40,
+      "dur": 35,
+      "biq": 45,
+      "skl": 85,
+      "cap": 50
+    },
+    "tags": [
+      "Speedster"
+    ],
+    "vfx": {
+      "archetype": "frost",
+      "primaryColor": "#E53935",
+      "secondaryColor": "#90CAF9",
+      "sfxKey": "vfx_frost"
+    },
+    "imagePath": "/assets/portraits/madeline-celeste.webp"
+  },
+  {
     "id": "malenia",
     "name": "Malenia",
     "series": "Elden Ring",
@@ -2183,15 +4923,15 @@
     "name": "Mario",
     "series": "Super Mario",
     "medium": "game",
-    "rarity": "rare",
+    "rarity": "epic",
     "tagline": "Idraulico di professione. Mai visto riparare un tubo in 40 anni.",
     "stats": {
-      "pwr": 68,
-      "spd": 66,
-      "hax": 80,
-      "dur": 66,
-      "biq": 40,
-      "skl": 66,
+      "pwr": 75,
+      "spd": 72,
+      "hax": 82,
+      "dur": 70,
+      "biq": 50,
+      "skl": 70,
       "cap": 88
     },
     "tags": [
@@ -2235,6 +4975,230 @@
     "imagePath": "/assets/portraits/master-chief.webp"
   },
   {
+    "id": "master-xehanort",
+    "name": "Master Xehanort",
+    "short": "Xehanort",
+    "series": "Kingdom Hearts",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Ha diviso il cuore in tredici, viaggiato nel tempo e confuso milioni di giocatori.",
+    "stats": {
+      "pwr": 70,
+      "spd": 72,
+      "hax": 95,
+      "dur": 55,
+      "biq": 98,
+      "skl": 85,
+      "cap": 60
+    },
+    "tags": [
+      "Villain",
+      "Time-Bender",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#263238",
+      "secondaryColor": "#FFD54F",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/master-xehanort.webp"
+  },
+  {
+    "id": "mega-man",
+    "name": "Mega Man",
+    "series": "Mega Man",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Robot domestico promosso a eroe. Ogni boss battuto gli regala un'arma nuova.",
+    "stats": {
+      "pwr": 62,
+      "spd": 72,
+      "hax": 75,
+      "dur": 70,
+      "biq": 55,
+      "skl": 85,
+      "cap": 55
+    },
+    "tags": [
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#1E88E5",
+      "secondaryColor": "#81D4FA",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/mega-man.webp"
+  },
+  {
+    "id": "mewtwo",
+    "name": "Mewtwo",
+    "series": "Pokémon",
+    "medium": "game",
+    "rarity": "mythic",
+    "tagline": "Il Pokémon più forte, nato in laboratorio e furioso col suo creatore. Psichico puro.",
+    "stats": {
+      "pwr": 85,
+      "spd": 90,
+      "hax": 98,
+      "dur": 70,
+      "biq": 92,
+      "skl": 60,
+      "cap": 55
+    },
+    "tags": [
+      "Genius",
+      "Cosmic"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "mythicCinematicId": "domain-void",
+      "primaryColor": "#B39DDB",
+      "secondaryColor": "#4A148C",
+      "sfxKey": "mythic_void"
+    },
+    "imagePath": "/assets/portraits/mewtwo.webp"
+  },
+  {
+    "id": "nemesis-re",
+    "name": "Nemesis",
+    "series": "Resident Evil",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "S.T.A.R.S.... Ti insegue per tutta Raccoon City, col lanciarazzi e con calma.",
+    "stats": {
+      "pwr": 88,
+      "spd": 70,
+      "hax": 30,
+      "dur": 98,
+      "biq": 35,
+      "skl": 55,
+      "cap": 45
+    },
+    "tags": [
+      "Villain",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#3E2723",
+      "secondaryColor": "#8E24AA",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/nemesis-re.webp"
+  },
+  {
+    "id": "nero-dmc",
+    "name": "Nero",
+    "series": "Devil May Cry",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Devil Breaker usa e getta, Red Queen col turbo e una pessima opinione di papà Vergil.",
+    "stats": {
+      "pwr": 85,
+      "spd": 88,
+      "hax": 65,
+      "dur": 85,
+      "biq": 50,
+      "skl": 90,
+      "cap": 70
+    },
+    "tags": [
+      "Demon",
+      "Swordmaster",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#1565C0",
+      "secondaryColor": "#B0BEC5",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/nero-dmc.webp"
+  },
+  {
+    "id": "ness",
+    "name": "Ness",
+    "series": "EarthBound",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Bambino con cappellino e mazza da baseball. PK Rockin' e una gran nostalgia di casa.",
+    "stats": {
+      "pwr": 35,
+      "spd": 55,
+      "hax": 90,
+      "dur": 40,
+      "biq": 50,
+      "skl": 60,
+      "cap": 75
+    },
+    "tags": [
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "primaryColor": "#E53935",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_cosmic"
+    },
+    "imagePath": "/assets/portraits/ness.webp"
+  },
+  {
+    "id": "pac-man",
+    "name": "Pac-Man",
+    "series": "Pac-Man",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Waka waka. Mangia fantasmi dal 1980, mai una pausa digestiva.",
+    "stats": {
+      "pwr": 40,
+      "spd": 60,
+      "hax": 55,
+      "dur": 35,
+      "biq": 30,
+      "skl": 50,
+      "cap": 75
+    },
+    "tags": [
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#FDD835",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/pac-man.webp"
+  },
+  {
+    "id": "papyrus",
+    "name": "Papyrus",
+    "series": "Undertale",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "NYEH HEH HEH! Il grande Papyrus prepara spaghetti, enigmi e trappole gentilissime.",
+    "stats": {
+      "pwr": 35,
+      "spd": 50,
+      "hax": 60,
+      "dur": 70,
+      "biq": 30,
+      "skl": 50,
+      "cap": 90
+    },
+    "tags": [
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#F5F5F5",
+      "secondaryColor": "#E53935",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/papyrus.webp"
+  },
+  {
     "id": "patches",
     "name": "Patches",
     "series": "Dark Souls",
@@ -2266,6 +5230,7 @@
   {
     "id": "peppino-spaghetti",
     "name": "Peppino Spaghetti",
+    "short": "Peppino",
     "series": "Pizza Tower",
     "medium": "game",
     "rarity": "common",
@@ -2303,7 +5268,7 @@
       "spd": 25,
       "hax": 40,
       "dur": 60,
-      "biq": 88,
+      "biq": 92,
       "skl": 30,
       "cap": 85
     },
@@ -2320,6 +5285,62 @@
     "imagePath": "/assets/portraits/phoenix-wright.webp"
   },
   {
+    "id": "pikachu",
+    "name": "Pikachu",
+    "series": "Pokémon",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Diecimila volt e la faccia più famosa del pianeta. Nella Poké Ball non ci entrerà mai.",
+    "stats": {
+      "pwr": 50,
+      "spd": 92,
+      "hax": 72,
+      "dur": 40,
+      "biq": 40,
+      "skl": 62,
+      "cap": 85
+    },
+    "tags": [
+      "Speedster",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#FDD835",
+      "secondaryColor": "#E53935",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/pikachu.webp"
+  },
+  {
+    "id": "professor-layton",
+    "name": "Professor Layton",
+    "short": "Layton",
+    "series": "Professor Layton",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Ogni enigma ha una soluzione, ogni gentiluomo un cilindro, ogni tè va servito caldo.",
+    "stats": {
+      "pwr": 20,
+      "spd": 35,
+      "hax": 5,
+      "dur": 30,
+      "biq": 99,
+      "skl": 50,
+      "cap": 80
+    },
+    "tags": [
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#4E342E",
+      "secondaryColor": "#FFB300",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/professor-layton.webp"
+  },
+  {
     "id": "pyramid-head",
     "name": "Pyramid Head",
     "series": "Silent Hill",
@@ -2333,7 +5354,7 @@
       "dur": 90,
       "biq": 20,
       "skl": 45,
-      "cap": 70
+      "cap": 40
     },
     "tags": [
       "Villain",
@@ -2357,9 +5378,9 @@
     "tagline": "Ha lanciato un Metal Gear a mani nude. Rules of Nature!",
     "stats": {
       "pwr": 84,
-      "spd": 94,
+      "spd": 92,
       "hax": 62,
-      "dur": 82,
+      "dur": 85,
       "biq": 52,
       "skl": 95,
       "cap": 74
@@ -2378,6 +5399,62 @@
     "imagePath": "/assets/portraits/raiden.webp"
   },
   {
+    "id": "ratchet",
+    "name": "Ratchet",
+    "series": "Ratchet & Clank",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Lombax meccanico con un arsenale assurdo e un robot nello zaino.",
+    "stats": {
+      "pwr": 42,
+      "spd": 62,
+      "hax": 45,
+      "dur": 50,
+      "biq": 52,
+      "skl": 72,
+      "cap": 60
+    },
+    "tags": [
+      "Mecha",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#FBC02D",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/ratchet.webp"
+  },
+  {
+    "id": "ridley",
+    "name": "Ridley",
+    "series": "Metroid",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Pirata spaziale, drago, problema ricorrente. Troppo grosso per Smash, dicevano.",
+    "stats": {
+      "pwr": 85,
+      "spd": 85,
+      "hax": 40,
+      "dur": 90,
+      "biq": 70,
+      "skl": 75,
+      "cap": 70
+    },
+    "tags": [
+      "Villain",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#4A148C",
+      "secondaryColor": "#FF7043",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/ridley.webp"
+  },
+  {
     "id": "ryu",
     "name": "Ryu",
     "series": "Street Fighter",
@@ -2385,13 +5462,13 @@
     "rarity": "rare",
     "tagline": "Niente casa, niente soldi: solo il prossimo avversario. HADOKEN!",
     "stats": {
-      "pwr": 78,
+      "pwr": 75,
       "spd": 72,
       "hax": 45,
-      "dur": 75,
+      "dur": 72,
       "biq": 60,
       "skl": 95,
-      "cap": 48
+      "cap": 55
     },
     "tags": [
       "Brawler",
@@ -2404,6 +5481,33 @@
       "sfxKey": "vfx_aura"
     },
     "imagePath": "/assets/portraits/ryu.webp"
+  },
+  {
+    "id": "ryu-hayabusa",
+    "name": "Ryu Hayabusa",
+    "series": "Ninja Gaiden",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Il ninja dei ninja. Izuna Drop sul primo che dice \"troppo difficile\".",
+    "stats": {
+      "pwr": 72,
+      "spd": 96,
+      "hax": 55,
+      "dur": 75,
+      "biq": 80,
+      "skl": 99,
+      "cap": 55
+    },
+    "tags": [
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#1A237E",
+      "secondaryColor": "#B0BEC5",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/ryu-hayabusa.webp"
   },
   {
     "id": "samus-aran",
@@ -2447,7 +5551,7 @@
       "dur": 1,
       "biq": 96,
       "skl": 95,
-      "cap": 97
+      "cap": 90
     },
     "tags": [
       "Meme-Legend",
@@ -2503,9 +5607,9 @@
       "pwr": 70,
       "spd": 90,
       "hax": 72,
-      "dur": 86,
+      "dur": 88,
       "biq": 74,
-      "skl": 98,
+      "skl": 97,
       "cap": 46
     },
     "tags": [
@@ -2524,16 +5628,17 @@
   {
     "id": "senator-armstrong",
     "name": "Senator Armstrong",
+    "short": "Armstrong",
     "series": "Metal Gear",
     "medium": "game",
     "rarity": "rare",
     "tagline": "Nanomacchine, figliolo! Si induriscono a ogni colpo.",
     "stats": {
-      "pwr": 90,
+      "pwr": 82,
       "spd": 45,
-      "hax": 70,
+      "hax": 62,
       "dur": 96,
-      "biq": 40,
+      "biq": 55,
       "skl": 35,
       "cap": 97
     },
@@ -2563,9 +5668,9 @@
       "spd": 90,
       "hax": 88,
       "dur": 60,
-      "biq": 85,
+      "biq": 88,
       "skl": 98,
-      "cap": 97
+      "cap": 85
     },
     "tags": [
       "Villain",
@@ -2584,6 +5689,7 @@
   {
     "id": "shadow-the-hedgehog",
     "name": "Shadow the Hedgehog",
+    "short": "Shadow",
     "series": "Sonic the Hedgehog",
     "medium": "game",
     "rarity": "epic",
@@ -2609,6 +5715,35 @@
       "sfxKey": "vfx_lightning"
     },
     "imagePath": "/assets/portraits/shadow-the-hedgehog.webp"
+  },
+  {
+    "id": "shao-kahn",
+    "name": "Shao Kahn",
+    "series": "Mortal Kombat",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Imperatore dell'Outworld: martello enorme, ego più grande. Ti ride in faccia a ogni colpo.",
+    "stats": {
+      "pwr": 92,
+      "spd": 55,
+      "hax": 65,
+      "dur": 88,
+      "biq": 62,
+      "skl": 72,
+      "cap": 92
+    },
+    "tags": [
+      "Villain",
+      "Brawler",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#4E342E",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/shao-kahn.webp"
   },
   {
     "id": "shovel-knight",
@@ -2639,6 +5774,91 @@
     "imagePath": "/assets/portraits/shovel-knight.webp"
   },
   {
+    "id": "sly-cooper",
+    "name": "Sly Cooper",
+    "series": "Sly Cooper",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Procione ladro di ladri, bastone a uncino e banda affiatata. Il colpo è già fatto.",
+    "stats": {
+      "pwr": 28,
+      "spd": 78,
+      "hax": 20,
+      "dur": 32,
+      "biq": 80,
+      "skl": 80,
+      "cap": 65
+    },
+    "tags": [
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#1A237E",
+      "secondaryColor": "#90A4AE",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/sly-cooper.webp"
+  },
+  {
+    "id": "sol-badguy",
+    "name": "Sol Badguy",
+    "series": "Guilty Gear",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Ha inventato la magia moderna, poi ha deciso che il pugno in fiamme è più rapido.",
+    "stats": {
+      "pwr": 90,
+      "spd": 85,
+      "hax": 70,
+      "dur": 90,
+      "biq": 90,
+      "skl": 85,
+      "cap": 45
+    },
+    "tags": [
+      "Anti-Hero",
+      "Genius",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#B71C1C",
+      "secondaryColor": "#F5F5F5",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/sol-badguy.webp"
+  },
+  {
+    "id": "solaire",
+    "name": "Solaire di Astora",
+    "short": "Solaire",
+    "series": "Dark Souls",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Lode al sole! Il compagno che arriva quando serve, in cerca del suo sole personale.",
+    "stats": {
+      "pwr": 65,
+      "spd": 55,
+      "hax": 60,
+      "dur": 70,
+      "biq": 45,
+      "skl": 75,
+      "cap": 95
+    },
+    "tags": [
+      "RPG-Hero",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#FBC02D",
+      "secondaryColor": "#ECEFF1",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/solaire.webp"
+  },
+  {
     "id": "solid-snake",
     "name": "Solid Snake",
     "series": "Metal Gear",
@@ -2646,13 +5866,13 @@
     "rarity": "rare",
     "tagline": "Ti ho fatto aspettare, eh? Era nella scatola di cartone.",
     "stats": {
-      "pwr": 58,
-      "spd": 64,
+      "pwr": 40,
+      "spd": 60,
       "hax": 28,
       "dur": 72,
-      "biq": 90,
-      "skl": 90,
-      "cap": 68
+      "biq": 88,
+      "skl": 92,
+      "cap": 72
     },
     "tags": [
       "Genius",
@@ -2669,6 +5889,7 @@
   {
     "id": "sonic",
     "name": "Sonic the Hedgehog",
+    "short": "Sonic",
     "series": "Sonic the Hedgehog",
     "medium": "game",
     "rarity": "mythic",
@@ -2677,10 +5898,10 @@
       "pwr": 82,
       "spd": 100,
       "hax": 76,
-      "dur": 40,
+      "dur": 50,
       "biq": 60,
       "skl": 88,
-      "cap": 96
+      "cap": 85
     },
     "tags": [
       "Speedster",
@@ -2725,8 +5946,36 @@
     "imagePath": "/assets/portraits/sora.webp"
   },
   {
+    "id": "spyro",
+    "name": "Spyro",
+    "series": "Spyro the Dragon",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Draghetto viola con una sola strategia: carica di corna e fiammata. Funziona.",
+    "stats": {
+      "pwr": 48,
+      "spd": 72,
+      "hax": 50,
+      "dur": 50,
+      "biq": 38,
+      "skl": 60,
+      "cap": 66
+    },
+    "tags": [
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#8E24AA",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/spyro.webp"
+  },
+  {
     "id": "radahn",
     "name": "Starscourge Radahn",
+    "short": "Radahn",
     "series": "Elden Ring",
     "medium": "game",
     "rarity": "epic",
@@ -2810,6 +6059,33 @@
     "imagePath": "/assets/portraits/sub-zero.webp"
   },
   {
+    "id": "terry-bogard",
+    "name": "Terry Bogard",
+    "series": "Fatal Fury",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Hey, come on, come on! Power Geyser, berretto e un pugno da leggenda.",
+    "stats": {
+      "pwr": 72,
+      "spd": 72,
+      "hax": 30,
+      "dur": 75,
+      "biq": 60,
+      "skl": 88,
+      "cap": 70
+    },
+    "tags": [
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/terry-bogard.webp"
+  },
+  {
     "id": "the-knight",
     "name": "The Knight",
     "series": "Hollow Knight",
@@ -2820,10 +6096,10 @@
       "pwr": 58,
       "spd": 78,
       "hax": 76,
-      "dur": 60,
+      "dur": 65,
       "biq": 40,
       "skl": 88,
-      "cap": 50
+      "cap": 30
     },
     "tags": [
       "Godslayer",
@@ -2836,6 +6112,119 @@
       "sfxKey": "vfx_shadow"
     },
     "imagePath": "/assets/portraits/the-knight.webp"
+  },
+  {
+    "id": "tifa-lockhart",
+    "name": "Tifa Lockhart",
+    "series": "Final Fantasy VII",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Gestisce un bar, guida la resistenza, ti stende a pugni con un Final Heaven.",
+    "stats": {
+      "pwr": 76,
+      "spd": 80,
+      "hax": 35,
+      "dur": 70,
+      "biq": 62,
+      "skl": 92,
+      "cap": 55
+    },
+    "tags": [
+      "Brawler",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#4E342E",
+      "secondaryColor": "#E53935",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/tifa-lockhart.webp"
+  },
+  {
+    "id": "tom-nook",
+    "name": "Tom Nook",
+    "series": "Animal Crossing",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Ti regala una casa. Poi un mutuo. Poi un altro. Il genio del capitalismo isolano.",
+    "stats": {
+      "pwr": 10,
+      "spd": 20,
+      "hax": 40,
+      "dur": 40,
+      "biq": 98,
+      "skl": 20,
+      "cap": 75
+    },
+    "tags": [
+      "Genius",
+      "Meme-Legend",
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#81C784",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/tom-nook.webp"
+  },
+  {
+    "id": "tracer",
+    "name": "Tracer",
+    "series": "Overwatch",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Ehi, è arrivata la cavalleria! Riavvolge tre secondi e ti spara di nuovo.",
+    "stats": {
+      "pwr": 40,
+      "spd": 95,
+      "hax": 78,
+      "dur": 42,
+      "biq": 60,
+      "skl": 80,
+      "cap": 75
+    },
+    "tags": [
+      "Speedster",
+      "Time-Bender"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#FF9800",
+      "secondaryColor": "#29B6F6",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/tracer.webp"
+  },
+  {
+    "id": "trevor-philips",
+    "name": "Trevor Philips",
+    "series": "Grand Theft Auto",
+    "medium": "game",
+    "rarity": "common",
+    "tagline": "Imprenditore della metanfetamina, psicopatico onesto, amico da evitare.",
+    "stats": {
+      "pwr": 55,
+      "spd": 55,
+      "hax": 5,
+      "dur": 70,
+      "biq": 50,
+      "skl": 65,
+      "cap": 50
+    },
+    "tags": [
+      "Anti-Hero",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/trevor-philips.webp"
   },
   {
     "id": "v1",
@@ -2878,9 +6267,9 @@
       "spd": 96,
       "hax": 84,
       "dur": 80,
-      "biq": 58,
+      "biq": 72,
       "skl": 100,
-      "cap": 93
+      "cap": 55
     },
     "tags": [
       "Swordmaster",
@@ -2933,12 +6322,12 @@
     "tagline": "Evaso dall'Inferno 400 volte. Papà Ade non approva.",
     "stats": {
       "pwr": 60,
-      "spd": 80,
-      "hax": 72,
+      "spd": 82,
+      "hax": 70,
       "dur": 88,
-      "biq": 45,
-      "skl": 68,
-      "cap": 60
+      "biq": 50,
+      "skl": 75,
+      "cap": 50
     },
     "tags": [
       "Immortal",
@@ -2953,8 +6342,94 @@
     "imagePath": "/assets/portraits/zagreus.webp"
   },
   {
+    "id": "zero-mmx",
+    "name": "Zero",
+    "series": "Mega Man",
+    "medium": "game",
+    "rarity": "rare",
+    "tagline": "Capelli biondi, Z-Saber e sguardo da protagonista. Lo è più di X, ammettiamolo.",
+    "stats": {
+      "pwr": 72,
+      "spd": 85,
+      "hax": 45,
+      "dur": 70,
+      "biq": 60,
+      "skl": 95,
+      "cap": 45
+    },
+    "tags": [
+      "Mecha",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#FFD54F",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/zero-mmx.webp"
+  },
+  {
+    "id": "zeus-gow",
+    "name": "Zeus",
+    "series": "God of War",
+    "medium": "game",
+    "rarity": "epic",
+    "tagline": "Re dell'Olimpo, padre dell'anno (no). Fulmini infiniti, autocritica zero.",
+    "stats": {
+      "pwr": 90,
+      "spd": 82,
+      "hax": 85,
+      "dur": 75,
+      "biq": 72,
+      "skl": 55,
+      "cap": 88
+    },
+    "tags": [
+      "Villain",
+      "Immortal",
+      "Godslayer"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#ECEFF1",
+      "secondaryColor": "#4FC3F7",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/zeus-gow.webp"
+  },
+  {
+    "id": "aang",
+    "name": "Aang",
+    "series": "Avatar: La leggenda di Aang",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "L'ultimo dominatore dell'aria è rimasto congelato cento anni. Ora domina quattro elementi.",
+    "stats": {
+      "pwr": 70,
+      "spd": 90,
+      "hax": 92,
+      "dur": 50,
+      "biq": 60,
+      "skl": 85,
+      "cap": 85
+    },
+    "tags": [
+      "Shonen",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#FF8F00",
+      "secondaryColor": "#4FC3F7",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/aang.webp"
+  },
+  {
     "id": "alien-x",
     "name": "Alien X (Ben 10)",
+    "short": "Alien X",
     "series": "Ben 10",
     "medium": "comic",
     "rarity": "epic",
@@ -2982,6 +6457,149 @@
     "imagePath": "/assets/portraits/alien-x.webp"
   },
   {
+    "id": "ant-man",
+    "name": "Ant-Man",
+    "series": "Ant-Man",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Ex ladro, si rimpicciolisce e parla con le formiche. Thanos teme ancora la teoria.",
+    "stats": {
+      "pwr": 40,
+      "spd": 65,
+      "hax": 70,
+      "dur": 40,
+      "biq": 55,
+      "skl": 60,
+      "cap": 50
+    },
+    "tags": [
+      "Marvel",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#212121",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/ant-man.webp"
+  },
+  {
+    "id": "apocalypse",
+    "name": "Apocalisse",
+    "series": "X-Men",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Il primo mutante: cinquemila anni a dividere il mondo tra forti e deboli. Indovina tu.",
+    "stats": {
+      "pwr": 90,
+      "spd": 50,
+      "hax": 85,
+      "dur": 92,
+      "biq": 82,
+      "skl": 70,
+      "cap": 85
+    },
+    "tags": [
+      "Marvel",
+      "Villain",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#1A237E",
+      "secondaryColor": "#9E9E9E",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/apocalypse.webp"
+  },
+  {
+    "id": "aquaman",
+    "name": "Aquaman",
+    "series": "Justice League",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Re di Atlantide, parla coi pesci. Smettila di ridere: i pesci ascoltano.",
+    "stats": {
+      "pwr": 80,
+      "spd": 70,
+      "hax": 55,
+      "dur": 80,
+      "biq": 50,
+      "skl": 70,
+      "cap": 70
+    },
+    "tags": [
+      "DC",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "frost",
+      "primaryColor": "#FF8F00",
+      "secondaryColor": "#2E7D32",
+      "sfxKey": "vfx_frost"
+    },
+    "imagePath": "/assets/portraits/aquaman.webp"
+  },
+  {
+    "id": "ash-williams",
+    "name": "Ash Williams",
+    "series": "Evil Dead",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Groovy. Motosega al posto della mano, doppietta, Necronomicon recitato male.",
+    "stats": {
+      "pwr": 50,
+      "spd": 50,
+      "hax": 25,
+      "dur": 70,
+      "biq": 40,
+      "skl": 70,
+      "cap": 70
+    },
+    "tags": [
+      "Meme-Legend",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/ash-williams.webp"
+  },
+  {
+    "id": "bane",
+    "name": "Bane",
+    "series": "Batman",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Ha rotto la schiena a Batman, ma prima aveva studiato ogni sua mossa.",
+    "stats": {
+      "pwr": 70,
+      "spd": 52,
+      "hax": 20,
+      "dur": 78,
+      "biq": 86,
+      "skl": 80,
+      "cap": 70
+    },
+    "tags": [
+      "DC",
+      "Villain",
+      "Genius",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#4E342E",
+      "secondaryColor": "#607D8B",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/bane.webp"
+  },
+  {
     "id": "batman",
     "name": "Batman",
     "series": "Batman",
@@ -2989,12 +6607,12 @@
     "rarity": "epic",
     "tagline": "Con abbastanza tempo di preparazione batte chiunque. Anche te.",
     "stats": {
-      "pwr": 58,
+      "pwr": 38,
       "spd": 64,
       "hax": 25,
-      "dur": 62,
+      "dur": 60,
       "biq": 100,
-      "skl": 96,
+      "skl": 94,
       "cap": 94
     },
     "tags": [
@@ -3009,6 +6627,93 @@
       "sfxKey": "vfx_stealth"
     },
     "imagePath": "/assets/portraits/batman.webp"
+  },
+  {
+    "id": "bill-cipher",
+    "name": "Bill Cipher",
+    "series": "Gravity Falls",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Triangolo interdimensionale col cilindro. La realtà è un'illusione: comprate oro!",
+    "stats": {
+      "pwr": 75,
+      "spd": 92,
+      "hax": 100,
+      "dur": 40,
+      "biq": 95,
+      "skl": 50,
+      "cap": 88
+    },
+    "tags": [
+      "Villain",
+      "Meme-Legend",
+      "Cosmic"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "mythicCinematicId": "chaos-hex",
+      "primaryColor": "#FBC02D",
+      "secondaryColor": "#212121",
+      "sfxKey": "mythic_glass"
+    },
+    "imagePath": "/assets/portraits/bill-cipher.webp"
+  },
+  {
+    "id": "black-adam",
+    "name": "Black Adam",
+    "series": "Shazam!",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "La gerarchia del potere nell'universo DC sta per cambiare. Lo dice da cinquemila anni.",
+    "stats": {
+      "pwr": 94,
+      "spd": 90,
+      "hax": 70,
+      "dur": 92,
+      "biq": 55,
+      "skl": 75,
+      "cap": 70
+    },
+    "tags": [
+      "DC",
+      "Anti-Hero",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#212121",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/black-adam.webp"
+  },
+  {
+    "id": "black-panther",
+    "name": "Black Panther",
+    "series": "Black Panther",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Re di Wakanda, scienziato e guerriero. Wakanda per sempre, il vibranio pure.",
+    "stats": {
+      "pwr": 62,
+      "spd": 75,
+      "hax": 20,
+      "dur": 62,
+      "biq": 82,
+      "skl": 88,
+      "cap": 85
+    },
+    "tags": [
+      "Marvel",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#212121",
+      "secondaryColor": "#7E57C2",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/black-panther.webp"
   },
   {
     "id": "booster-gold",
@@ -3040,15 +6745,73 @@
     "imagePath": "/assets/portraits/booster-gold.webp"
   },
   {
+    "id": "popeye",
+    "name": "Braccio di Ferro",
+    "short": "Popeye",
+    "series": "Popeye",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Basta una scatola di spinaci per un pugno da cartone animato. Uh uh!",
+    "stats": {
+      "pwr": 80,
+      "spd": 50,
+      "hax": 5,
+      "dur": 75,
+      "biq": 30,
+      "skl": 60,
+      "cap": 60
+    },
+    "tags": [
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#1E88E5",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/popeye.webp"
+  },
+  {
+    "id": "bugs-bunny",
+    "name": "Bugs Bunny",
+    "series": "Looney Tunes",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Che succede, amico? Toon force al cento per cento: è aperta la stagione delle anatre.",
+    "stats": {
+      "pwr": 20,
+      "spd": 80,
+      "hax": 98,
+      "dur": 55,
+      "biq": 85,
+      "skl": 60,
+      "cap": 75
+    },
+    "tags": [
+      "Meme-Legend",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#9E9E9E",
+      "secondaryColor": "#FF8F00",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/bugs-bunny.webp"
+  },
+  {
     "id": "captain-america",
     "name": "Captain America",
+    "short": "Cap. America",
     "series": "Avengers",
     "medium": "comic",
     "rarity": "rare",
     "tagline": "Potrei andare avanti così tutto il giorno. Avengers... uniti!",
     "stats": {
-      "pwr": 62,
-      "spd": 62,
+      "pwr": 50,
+      "spd": 60,
       "hax": 5,
       "dur": 65,
       "biq": 82,
@@ -3068,6 +6831,119 @@
     "imagePath": "/assets/portraits/captain-america.webp"
   },
   {
+    "id": "captain-marvel",
+    "name": "Captain Marvel",
+    "series": "Captain Marvel",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Binaria, fotonica, troppo forte per qualunque sceneggiatura. Atterra a pugno chiuso.",
+    "stats": {
+      "pwr": 95,
+      "spd": 92,
+      "hax": 55,
+      "dur": 92,
+      "biq": 60,
+      "skl": 72,
+      "cap": 80
+    },
+    "tags": [
+      "Marvel",
+      "Cosmic",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "primaryColor": "#1565C0",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_cosmic"
+    },
+    "imagePath": "/assets/portraits/captain-marvel.webp"
+  },
+  {
+    "id": "carnage",
+    "name": "Carnage",
+    "series": "Spider-Man",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Simbionte rosso, serial killer: la cosa peggiore da attaccare a Cletus Kasady.",
+    "stats": {
+      "pwr": 80,
+      "spd": 80,
+      "hax": 55,
+      "dur": 85,
+      "biq": 40,
+      "skl": 55,
+      "cap": 40
+    },
+    "tags": [
+      "Marvel",
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#B71C1C",
+      "secondaryColor": "#212121",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/carnage.webp"
+  },
+  {
+    "id": "catwoman",
+    "name": "Catwoman",
+    "series": "Batman",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Ladra elegante con frusta e nove vite. Il cuore di Batman l'ha già rubato.",
+    "stats": {
+      "pwr": 35,
+      "spd": 75,
+      "hax": 5,
+      "dur": 45,
+      "biq": 75,
+      "skl": 85,
+      "cap": 55
+    },
+    "tags": [
+      "DC",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#212121",
+      "secondaryColor": "#9E9E9E",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/catwoman.webp"
+  },
+  {
+    "id": "cyborg-dc",
+    "name": "Cyborg",
+    "series": "Teen Titans",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Booyah! Metà uomo, metà macchina, tutto entusiasmo. Si collega a qualunque cosa.",
+    "stats": {
+      "pwr": 62,
+      "spd": 48,
+      "hax": 45,
+      "dur": 70,
+      "biq": 65,
+      "skl": 45,
+      "cap": 50
+    },
+    "tags": [
+      "DC",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#78909C",
+      "secondaryColor": "#D32F2F",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/cyborg-dc.webp"
+  },
+  {
     "id": "daredevil",
     "name": "Daredevil",
     "series": "Daredevil",
@@ -3075,13 +6951,13 @@
     "rarity": "common",
     "tagline": "Avvocato di giorno, vigilante di notte. Cieco, ma ti ha già visto.",
     "stats": {
-      "pwr": 48,
+      "pwr": 38,
       "spd": 66,
-      "hax": 15,
+      "hax": 25,
       "dur": 50,
       "biq": 70,
-      "skl": 95,
-      "cap": 40
+      "skl": 92,
+      "cap": 44
     },
     "tags": [
       "Marvel",
@@ -3094,6 +6970,66 @@
       "sfxKey": "vfx_stealth"
     },
     "imagePath": "/assets/portraits/daredevil.webp"
+  },
+  {
+    "id": "darkseid",
+    "name": "Darkseid",
+    "series": "Justice League",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Io sono. Il dio di Apokolips cerca l'Equazione Anti-Vita, il resto è rumore.",
+    "stats": {
+      "pwr": 97,
+      "spd": 60,
+      "hax": 92,
+      "dur": 96,
+      "biq": 92,
+      "skl": 72,
+      "cap": 95
+    },
+    "tags": [
+      "Villain",
+      "Cosmic",
+      "DC",
+      "Godslayer"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "mythicCinematicId": "rip-and-tear",
+      "primaryColor": "#37474F",
+      "secondaryColor": "#D32F2F",
+      "sfxKey": "mythic_laser"
+    },
+    "imagePath": "/assets/portraits/darkseid.webp"
+  },
+  {
+    "id": "darth-sidious",
+    "name": "Darth Sidious",
+    "series": "Star Wars",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Il Senato sono io. Ha orchestrato una galassia intera con un sorriso e due fulmini.",
+    "stats": {
+      "pwr": 60,
+      "spd": 75,
+      "hax": 92,
+      "dur": 55,
+      "biq": 100,
+      "skl": 85,
+      "cap": 85
+    },
+    "tags": [
+      "Villain",
+      "Genius",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#4A148C",
+      "secondaryColor": "#00B0FF",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/darth-sidious.webp"
   },
   {
     "id": "darth-vader",
@@ -3134,9 +7070,9 @@
     "stats": {
       "pwr": 58,
       "spd": 68,
-      "hax": 78,
-      "dur": 98,
-      "biq": 32,
+      "hax": 70,
+      "dur": 97,
+      "biq": 40,
       "skl": 80,
       "cap": 60
     },
@@ -3153,6 +7089,120 @@
       "sfxKey": "vfx_glitch"
     },
     "imagePath": "/assets/portraits/deadpool.webp"
+  },
+  {
+    "id": "deathstroke",
+    "name": "Deathstroke",
+    "series": "Teen Titans",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Mercenario con un occhio solo e il 90% del cervello in uso. Il contratto è già chiuso.",
+    "stats": {
+      "pwr": 65,
+      "spd": 72,
+      "hax": 15,
+      "dur": 75,
+      "biq": 92,
+      "skl": 96,
+      "cap": 40
+    },
+    "tags": [
+      "DC",
+      "Villain",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#FF8F00",
+      "secondaryColor": "#212121",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/deathstroke.webp"
+  },
+  {
+    "id": "dexter",
+    "name": "Dexter",
+    "series": "Dexter's Laboratory",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Genio con laboratorio segreto. Il vero nemico non è Mandark: è Dee Dee.",
+    "stats": {
+      "pwr": 10,
+      "spd": 30,
+      "hax": 60,
+      "dur": 20,
+      "biq": 98,
+      "skl": 25,
+      "cap": 40
+    },
+    "tags": [
+      "Genius",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#ECEFF1",
+      "secondaryColor": "#6A1B9A",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/dexter.webp"
+  },
+  {
+    "id": "din-djarin",
+    "name": "Din Djarin",
+    "series": "Star Wars",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Questa è la Via. Armatura di beskar, bimbo verde nella culla, casco mai tolto.",
+    "stats": {
+      "pwr": 50,
+      "spd": 62,
+      "hax": 15,
+      "dur": 80,
+      "biq": 75,
+      "skl": 85,
+      "cap": 75
+    },
+    "tags": [
+      "Anti-Hero",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#90A4AE",
+      "secondaryColor": "#6D4C41",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/din-djarin.webp"
+  },
+  {
+    "id": "doc-brown",
+    "name": "Doc Brown",
+    "series": "Back to the Future",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "1,21 gigawatt! Grande Giove! Una DeLorean, un flusso canalizzatore e zero permessi.",
+    "stats": {
+      "pwr": 10,
+      "spd": 30,
+      "hax": 85,
+      "dur": 25,
+      "biq": 98,
+      "skl": 20,
+      "cap": 70
+    },
+    "tags": [
+      "Genius",
+      "Time-Bender",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#ECEFF1",
+      "secondaryColor": "#29B6F6",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/doc-brown.webp"
   },
   {
     "id": "doctor-doom",
@@ -3186,6 +7236,95 @@
     "imagePath": "/assets/portraits/doctor-doom.webp"
   },
   {
+    "id": "doctor-octopus",
+    "name": "Doctor Octopus",
+    "series": "Spider-Man",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Quattro braccia meccaniche, un dottorato e un conto aperto con il ragno.",
+    "stats": {
+      "pwr": 65,
+      "spd": 50,
+      "hax": 30,
+      "dur": 60,
+      "biq": 95,
+      "skl": 75,
+      "cap": 70
+    },
+    "tags": [
+      "Marvel",
+      "Villain",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/doctor-octopus.webp"
+  },
+  {
+    "id": "doctor-strange",
+    "name": "Doctor Strange",
+    "series": "Doctor Strange",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Dormammu, sono venuto a trattare. E a trattare. E a trattare. E a trattare.",
+    "stats": {
+      "pwr": 45,
+      "spd": 70,
+      "hax": 100,
+      "dur": 60,
+      "biq": 95,
+      "skl": 82,
+      "cap": 85
+    },
+    "tags": [
+      "Marvel",
+      "Genius",
+      "Time-Bender"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "mythicCinematicId": "requiem-loop",
+      "primaryColor": "#E65100",
+      "secondaryColor": "#1565C0",
+      "sfxKey": "mythic_portal"
+    },
+    "imagePath": "/assets/portraits/doctor-strange.webp"
+  },
+  {
+    "id": "dormammu",
+    "name": "Dormammu",
+    "series": "Doctor Strange",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Signore della Dimensione Oscura. Lo battono sempre con un loop temporale. Che noia.",
+    "stats": {
+      "pwr": 90,
+      "spd": 60,
+      "hax": 98,
+      "dur": 95,
+      "biq": 85,
+      "skl": 50,
+      "cap": 80
+    },
+    "tags": [
+      "Marvel",
+      "Villain",
+      "Demon",
+      "Cosmic"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#6A1B9A",
+      "secondaryColor": "#FF6F00",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/dormammu.webp"
+  },
+  {
     "id": "dr-manhattan",
     "name": "Dr. Manhattan",
     "series": "Watchmen",
@@ -3214,6 +7353,64 @@
       "sfxKey": "mythic_charge"
     },
     "imagePath": "/assets/portraits/dr-manhattan.webp"
+  },
+  {
+    "id": "finn-the-human",
+    "name": "Finn l'Umano",
+    "series": "Adventure Time",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Matematico! Spada, cappello da orsetto e un cane che si allunga a piacere.",
+    "stats": {
+      "pwr": 45,
+      "spd": 60,
+      "hax": 30,
+      "dur": 55,
+      "biq": 40,
+      "skl": 70,
+      "cap": 70
+    },
+    "tags": [
+      "Swordmaster",
+      "RPG-Hero"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#1E88E5",
+      "secondaryColor": "#FFFFFF",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/finn-the-human.webp"
+  },
+  {
+    "id": "galactus",
+    "name": "Galactus",
+    "series": "Fantastic Four",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Il Divoratore di Mondi ha fame. Il tuo pianeta, per sfortuna, è stagionato bene.",
+    "stats": {
+      "pwr": 100,
+      "spd": 75,
+      "hax": 95,
+      "dur": 98,
+      "biq": 80,
+      "skl": 40,
+      "cap": 70
+    },
+    "tags": [
+      "Cosmic",
+      "Villain",
+      "Marvel"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "mythicCinematicId": "solar-flare",
+      "primaryColor": "#6A1B9A",
+      "secondaryColor": "#1565C0",
+      "sfxKey": "mythic_rumble"
+    },
+    "imagePath": "/assets/portraits/galactus.webp"
   },
   {
     "id": "gandalf",
@@ -3274,6 +7471,36 @@
     "imagePath": "/assets/portraits/ghost-rider.webp"
   },
   {
+    "id": "godzilla",
+    "name": "Godzilla",
+    "series": "Godzilla",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Il Re dei Mostri. Città rase al suolo come effetto collaterale di una passeggiata.",
+    "stats": {
+      "pwr": 100,
+      "spd": 55,
+      "hax": 70,
+      "dur": 100,
+      "biq": 50,
+      "skl": 60,
+      "cap": 100
+    },
+    "tags": [
+      "Immortal",
+      "Brawler",
+      "Godslayer"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "mythicCinematicId": "rip-and-tear",
+      "primaryColor": "#263238",
+      "secondaryColor": "#4FC3F7",
+      "sfxKey": "mythic_explosion"
+    },
+    "imagePath": "/assets/portraits/godzilla.webp"
+  },
+  {
     "id": "green-lantern",
     "name": "Green Lantern",
     "series": "Green Lantern",
@@ -3281,13 +7508,13 @@
     "rarity": "rare",
     "tagline": "Nel giorno più splendente, nella notte più nera... niente giallo.",
     "stats": {
-      "pwr": 70,
-      "spd": 75,
-      "hax": 88,
-      "dur": 55,
-      "biq": 50,
+      "pwr": 72,
+      "spd": 78,
+      "hax": 85,
+      "dur": 60,
+      "biq": 55,
       "skl": 55,
-      "cap": 80
+      "cap": 70
     },
     "tags": [
       "DC",
@@ -3302,6 +7529,34 @@
     "imagePath": "/assets/portraits/green-lantern.webp"
   },
   {
+    "id": "groot",
+    "name": "Groot",
+    "series": "Guardians of the Galaxy",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Io sono Groot. Io sono Groot? Io sono Groot. (Traduzione: si sacrifica per te.)",
+    "stats": {
+      "pwr": 70,
+      "spd": 30,
+      "hax": 40,
+      "dur": 85,
+      "biq": 20,
+      "skl": 40,
+      "cap": 70
+    },
+    "tags": [
+      "Marvel",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#5D4037",
+      "secondaryColor": "#8BC34A",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/groot.webp"
+  },
+  {
     "id": "harley-quinn",
     "name": "Harley Quinn",
     "series": "Batman",
@@ -3309,13 +7564,13 @@
     "rarity": "common",
     "tagline": "Dottoressa in psichiatria. Martello gigante. Indovina cosa usa.",
     "stats": {
-      "pwr": 45,
-      "spd": 60,
+      "pwr": 42,
+      "spd": 62,
       "hax": 10,
-      "dur": 70,
-      "biq": 55,
-      "skl": 65,
-      "cap": 75
+      "dur": 65,
+      "biq": 70,
+      "skl": 68,
+      "cap": 65
     },
     "tags": [
       "DC",
@@ -3373,7 +7628,7 @@
       "dur": 92,
       "biq": 58,
       "skl": 42,
-      "cap": 94
+      "cap": 85
     },
     "tags": [
       "Villain",
@@ -3389,6 +7644,63 @@
     "imagePath": "/assets/portraits/homelander.webp"
   },
   {
+    "id": "homer-simpson",
+    "name": "Homer Simpson",
+    "series": "The Simpsons",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "D'oh! Sopravvissuto a cento cadute dalla scogliera. Merito delle ciambelle.",
+    "stats": {
+      "pwr": 40,
+      "spd": 25,
+      "hax": 30,
+      "dur": 98,
+      "biq": 10,
+      "skl": 15,
+      "cap": 60
+    },
+    "tags": [
+      "Meme-Legend",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#FDD835",
+      "secondaryColor": "#1E88E5",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/homer-simpson.webp"
+  },
+  {
+    "id": "howard-the-duck",
+    "name": "Howard il Papero",
+    "short": "Howard",
+    "series": "Howard the Duck",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Intrappolato in un mondo che non ha creato: papero, sigaro, cappello e un cameo.",
+    "stats": {
+      "pwr": 20,
+      "spd": 35,
+      "hax": 10,
+      "dur": 35,
+      "biq": 55,
+      "skl": 40,
+      "cap": 50
+    },
+    "tags": [
+      "Marvel",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#FFFFFF",
+      "secondaryColor": "#1565C0",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/howard-the-duck.webp"
+  },
+  {
     "id": "hulk",
     "name": "Hulk",
     "series": "Avengers",
@@ -3396,13 +7708,13 @@
     "rarity": "epic",
     "tagline": "HULK SPACCA. Bruce Banner, nel frattempo, ha sette dottorati.",
     "stats": {
-      "pwr": 100,
-      "spd": 70,
-      "hax": 48,
+      "pwr": 97,
+      "spd": 75,
+      "hax": 30,
       "dur": 100,
       "biq": 12,
-      "skl": 40,
-      "cap": 78
+      "skl": 50,
+      "cap": 81
     },
     "tags": [
       "Marvel",
@@ -3418,6 +7730,34 @@
     "imagePath": "/assets/portraits/hulk.webp"
   },
   {
+    "id": "indiana-jones",
+    "name": "Indiana Jones",
+    "series": "Indiana Jones",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Archeologo con frusta e cappello. Odia i serpenti, ama i musei, spara allo spadaccino.",
+    "stats": {
+      "pwr": 40,
+      "spd": 55,
+      "hax": 10,
+      "dur": 60,
+      "biq": 85,
+      "skl": 70,
+      "cap": 65
+    },
+    "tags": [
+      "Genius",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#8D6E63",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/indiana-jones.webp"
+  },
+  {
     "id": "invincible",
     "name": "Invincible",
     "series": "Invincible",
@@ -3426,10 +7766,10 @@
     "tagline": "Si chiama Invincible. Passa ogni episodio a farsi massacrare.",
     "stats": {
       "pwr": 85,
-      "spd": 84,
+      "spd": 85,
       "hax": 20,
-      "dur": 92,
-      "biq": 42,
+      "dur": 90,
+      "biq": 45,
       "skl": 60,
       "cap": 72
     },
@@ -3475,8 +7815,69 @@
     "imagePath": "/assets/portraits/iron-man.webp"
   },
   {
+    "id": "jack-sparrow",
+    "name": "Jack Sparrow",
+    "series": "Pirates of the Caribbean",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Capitano Jack Sparrow, prego. Vince sempre per motivi che nessuno capisce, lui compreso.",
+    "stats": {
+      "pwr": 25,
+      "spd": 55,
+      "hax": 35,
+      "dur": 45,
+      "biq": 88,
+      "skl": 62,
+      "cap": 75
+    },
+    "tags": [
+      "Meme-Legend",
+      "Swordmaster",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/jack-sparrow.webp"
+  },
+  {
+    "id": "jean-grey",
+    "name": "Jean Grey (Fenice)",
+    "short": "Jean Grey",
+    "series": "X-Men",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Telepate, telecineta, Forza Fenice. Muore e risorge così spesso che ha la tessera.",
+    "stats": {
+      "pwr": 90,
+      "spd": 85,
+      "hax": 100,
+      "dur": 80,
+      "biq": 70,
+      "skl": 55,
+      "cap": 70
+    },
+    "tags": [
+      "Marvel",
+      "Cosmic",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "mythicCinematicId": "supernova-wing",
+      "primaryColor": "#FF6F00",
+      "secondaryColor": "#FFD54F",
+      "sfxKey": "mythic_wings"
+    },
+    "imagePath": "/assets/portraits/jean-grey.webp"
+  },
+  {
     "id": "john-constantine",
     "name": "John Constantine",
+    "short": "Constantine",
     "series": "Hellblazer",
     "medium": "comic",
     "rarity": "common",
@@ -3504,6 +7905,62 @@
     "imagePath": "/assets/portraits/john-constantine.webp"
   },
   {
+    "id": "john-mcclane",
+    "name": "John McClane",
+    "series": "Die Hard",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Scalzo, sanguinante e per niente in vacanza. Yippee-ki-yay, e buon Natale.",
+    "stats": {
+      "pwr": 45,
+      "spd": 50,
+      "hax": 5,
+      "dur": 90,
+      "biq": 70,
+      "skl": 70,
+      "cap": 50
+    },
+    "tags": [
+      "Meme-Legend",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#ECEFF1",
+      "secondaryColor": "#6D4C41",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/john-mcclane.webp"
+  },
+  {
+    "id": "john-wick",
+    "name": "John Wick",
+    "series": "John Wick",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Gli hanno ucciso il cane. Ha fatto fuori tre uomini con una matita. Una matita.",
+    "stats": {
+      "pwr": 55,
+      "spd": 72,
+      "hax": 5,
+      "dur": 82,
+      "biq": 80,
+      "skl": 98,
+      "cap": 70
+    },
+    "tags": [
+      "Anti-Hero",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#212121",
+      "secondaryColor": "#B0BEC5",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/john-wick.webp"
+  },
+  {
     "id": "joker",
     "name": "Joker",
     "series": "Batman",
@@ -3513,7 +7970,7 @@
     "stats": {
       "pwr": 18,
       "spd": 40,
-      "hax": 45,
+      "hax": 25,
       "dur": 72,
       "biq": 96,
       "skl": 55,
@@ -3532,6 +7989,37 @@
       "sfxKey": "vfx_halftone"
     },
     "imagePath": "/assets/portraits/joker.webp"
+  },
+  {
+    "id": "kang",
+    "name": "Kang il Conquistatore",
+    "short": "Kang",
+    "series": "Avengers",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Ha conquistato il tempo stesso. Purtroppo mille altri lui vogliono fare lo stesso.",
+    "stats": {
+      "pwr": 65,
+      "spd": 55,
+      "hax": 92,
+      "dur": 70,
+      "biq": 98,
+      "skl": 75,
+      "cap": 90
+    },
+    "tags": [
+      "Marvel",
+      "Villain",
+      "Time-Bender",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "primaryColor": "#4A148C",
+      "secondaryColor": "#00897B",
+      "sfxKey": "vfx_glitch"
+    },
+    "imagePath": "/assets/portraits/kang.webp"
   },
   {
     "id": "kite-man",
@@ -3563,6 +8051,35 @@
     "imagePath": "/assets/portraits/kite-man.webp"
   },
   {
+    "id": "lex-luthor",
+    "name": "Lex Luthor",
+    "series": "Superman",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Miliardario, genio, presidente. Odia Superman per aver salvato il mondo al posto suo.",
+    "stats": {
+      "pwr": 35,
+      "spd": 40,
+      "hax": 50,
+      "dur": 55,
+      "biq": 99,
+      "skl": 60,
+      "cap": 85
+    },
+    "tags": [
+      "DC",
+      "Villain",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#4A148C",
+      "secondaryColor": "#66BB6A",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/lex-luthor.webp"
+  },
+  {
     "id": "lobo",
     "name": "Lobo",
     "series": "Lobo",
@@ -3576,7 +8093,7 @@
       "dur": 99,
       "biq": 35,
       "skl": 62,
-      "cap": 85
+      "cap": 60
     },
     "tags": [
       "DC",
@@ -3591,6 +8108,35 @@
       "sfxKey": "vfx_impact"
     },
     "imagePath": "/assets/portraits/lobo.webp"
+  },
+  {
+    "id": "loki",
+    "name": "Loki",
+    "series": "Avengers",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Dio dell'inganno: voleva conquistare la Terra con uno scettro e un bel discorso.",
+    "stats": {
+      "pwr": 55,
+      "spd": 72,
+      "hax": 92,
+      "dur": 65,
+      "biq": 95,
+      "skl": 82,
+      "cap": 75
+    },
+    "tags": [
+      "Marvel",
+      "Villain",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_glitch"
+    },
+    "imagePath": "/assets/portraits/loki.webp"
   },
   {
     "id": "magneto",
@@ -3622,6 +8168,93 @@
     "imagePath": "/assets/portraits/magneto.webp"
   },
   {
+    "id": "martian-manhunter",
+    "name": "Martian Manhunter",
+    "short": "Manhunter",
+    "series": "Justice League",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Telepate, mutaforma, intangibile, fortissimo. Ha paura del fuoco e adora i biscotti.",
+    "stats": {
+      "pwr": 88,
+      "spd": 85,
+      "hax": 90,
+      "dur": 55,
+      "biq": 82,
+      "skl": 70,
+      "cap": 70
+    },
+    "tags": [
+      "DC",
+      "Cosmic",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#1565C0",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/martian-manhunter.webp"
+  },
+  {
+    "id": "megatron",
+    "name": "Megatron",
+    "series": "Transformers",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Decepticon, rispondete! Il tiranno di Cybertron fa paura perfino trasformato in pistola.",
+    "stats": {
+      "pwr": 90,
+      "spd": 72,
+      "hax": 45,
+      "dur": 90,
+      "biq": 82,
+      "skl": 80,
+      "cap": 92
+    },
+    "tags": [
+      "Mecha",
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#78909C",
+      "secondaryColor": "#6A1B9A",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/megatron.webp"
+  },
+  {
+    "id": "mr-fantastic",
+    "name": "Mister Fantastic",
+    "short": "Mr. Fantastic",
+    "series": "Fantastic Four",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "L'uomo più intelligente del mondo (secondo Reed). Si allunga, e allunga i discorsi.",
+    "stats": {
+      "pwr": 55,
+      "spd": 60,
+      "hax": 70,
+      "dur": 85,
+      "biq": 100,
+      "skl": 60,
+      "cap": 80
+    },
+    "tags": [
+      "Marvel",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#1565C0",
+      "secondaryColor": "#ECEFF1",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/mr-fantastic.webp"
+  },
+  {
     "id": "moon-knight",
     "name": "Moon Knight",
     "series": "Moon Knight",
@@ -3629,13 +8262,13 @@
     "rarity": "common",
     "tagline": "Marc, Steven e Jake: tre personalità e un dio egizio che urla.",
     "stats": {
-      "pwr": 58,
+      "pwr": 55,
       "spd": 60,
       "hax": 50,
       "dur": 62,
-      "biq": 40,
-      "skl": 82,
-      "cap": 30
+      "biq": 55,
+      "skl": 80,
+      "cap": 23
     },
     "tags": [
       "Marvel",
@@ -3649,6 +8282,33 @@
       "sfxKey": "vfx_stealth"
     },
     "imagePath": "/assets/portraits/moon-knight.webp"
+  },
+  {
+    "id": "mr-bean",
+    "name": "Mr. Bean",
+    "series": "Mr. Bean",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Non dice una parola. Ti rovina comunque la serata, con un orsacchiotto.",
+    "stats": {
+      "pwr": 10,
+      "spd": 30,
+      "hax": 80,
+      "dur": 50,
+      "biq": 60,
+      "skl": 30,
+      "cap": 50
+    },
+    "tags": [
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/mr-bean.webp"
   },
   {
     "id": "mysterio",
@@ -3680,6 +8340,35 @@
     "imagePath": "/assets/portraits/mysterio.webp"
   },
   {
+    "id": "neo",
+    "name": "Neo",
+    "series": "The Matrix",
+    "medium": "comic",
+    "rarity": "mythic",
+    "tagline": "Whoa. Ha imparato il kung fu in dieci secondi e ferma i proiettili col palmo.",
+    "stats": {
+      "pwr": 75,
+      "spd": 95,
+      "hax": 98,
+      "dur": 70,
+      "biq": 60,
+      "skl": 95,
+      "cap": 85
+    },
+    "tags": [
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "glitch",
+      "mythicCinematicId": "za-warudo",
+      "primaryColor": "#00C853",
+      "secondaryColor": "#0B0F0C",
+      "sfxKey": "mythic_timestop"
+    },
+    "imagePath": "/assets/portraits/neo.webp"
+  },
+  {
     "id": "nightwing",
     "name": "Nightwing",
     "series": "Batman",
@@ -3687,13 +8376,13 @@
     "rarity": "common",
     "tagline": "Ex Robin, leader dei Titani. E il miglior lato B dell'universo DC.",
     "stats": {
-      "pwr": 45,
-      "spd": 76,
-      "hax": 8,
-      "dur": 48,
-      "biq": 65,
+      "pwr": 40,
+      "spd": 72,
+      "hax": 5,
+      "dur": 45,
+      "biq": 68,
       "skl": 88,
-      "cap": 55
+      "cap": 67
     },
     "tags": [
       "DC",
@@ -3706,6 +8395,62 @@
       "sfxKey": "vfx_lightning"
     },
     "imagePath": "/assets/portraits/nightwing.webp"
+  },
+  {
+    "id": "obi-wan-kenobi",
+    "name": "Obi-Wan Kenobi",
+    "series": "Star Wars",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Hello there. Ha l'altura: la partita è finita.",
+    "stats": {
+      "pwr": 45,
+      "spd": 68,
+      "hax": 65,
+      "dur": 52,
+      "biq": 80,
+      "skl": 90,
+      "cap": 75
+    },
+    "tags": [
+      "Swordmaster",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "slash",
+      "primaryColor": "#8D6E63",
+      "secondaryColor": "#29B6F6",
+      "sfxKey": "vfx_slash"
+    },
+    "imagePath": "/assets/portraits/obi-wan-kenobi.webp"
+  },
+  {
+    "id": "hawkeye",
+    "name": "Occhio di Falco",
+    "short": "Hawkeye",
+    "series": "Hawkeye",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Arco, frecce e nessun superpotere. Si è presentato così a un'invasione aliena.",
+    "stats": {
+      "pwr": 30,
+      "spd": 60,
+      "hax": 10,
+      "dur": 45,
+      "biq": 70,
+      "skl": 98,
+      "cap": 55
+    },
+    "tags": [
+      "Marvel"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#6A1B9A",
+      "secondaryColor": "#212121",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/hawkeye.webp"
   },
   {
     "id": "omni-man",
@@ -3737,6 +8482,33 @@
     "imagePath": "/assets/portraits/omni-man.webp"
   },
   {
+    "id": "optimus-prime",
+    "name": "Optimus Prime",
+    "series": "Transformers",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Autobot, trasformazione! Una leadership capace di commuovere i camion.",
+    "stats": {
+      "pwr": 85,
+      "spd": 70,
+      "hax": 40,
+      "dur": 90,
+      "biq": 75,
+      "skl": 82,
+      "cap": 100
+    },
+    "tags": [
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#1565C0",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/optimus-prime.webp"
+  },
+  {
     "id": "plastic-man",
     "name": "Plastic Man",
     "series": "Plastic Man",
@@ -3766,6 +8538,206 @@
     "imagePath": "/assets/portraits/plastic-man.webp"
   },
   {
+    "id": "po-kung-fu-panda",
+    "name": "Po",
+    "series": "Kung Fu Panda",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Il Guerriero Dragone. Lo stile del panda: ravioli al vapore e skadoosh.",
+    "stats": {
+      "pwr": 50,
+      "spd": 45,
+      "hax": 35,
+      "dur": 75,
+      "biq": 40,
+      "skl": 78,
+      "cap": 62
+    },
+    "tags": [
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#212121",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/po-kung-fu-panda.webp"
+  },
+  {
+    "id": "predator",
+    "name": "Predator",
+    "series": "Predator",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Cacciatore alieno in mimetica attiva. Ti caccia per sport e rispetta chi lotta.",
+    "stats": {
+      "pwr": 75,
+      "spd": 70,
+      "hax": 45,
+      "dur": 72,
+      "biq": 80,
+      "skl": 88,
+      "cap": 40
+    },
+    "tags": [
+      "Villain",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#4E342E",
+      "secondaryColor": "#00E676",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/predator.webp"
+  },
+  {
+    "id": "professor-x",
+    "name": "Professor X",
+    "series": "X-Men",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "La mente più potente della Terra. Cerebro, sedia a rotelle e una calma irritante.",
+    "stats": {
+      "pwr": 10,
+      "spd": 15,
+      "hax": 98,
+      "dur": 25,
+      "biq": 98,
+      "skl": 40,
+      "cap": 98
+    },
+    "tags": [
+      "Marvel",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "primaryColor": "#1565C0",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_cosmic"
+    },
+    "imagePath": "/assets/portraits/professor-x.webp"
+  },
+  {
+    "id": "ras-al-ghul",
+    "name": "Ra's al Ghul",
+    "series": "Batman",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Testa del Demone, settecento anni grazie al Pozzo di Lazzaro. Vuole Batman come genero.",
+    "stats": {
+      "pwr": 45,
+      "spd": 55,
+      "hax": 40,
+      "dur": 65,
+      "biq": 88,
+      "skl": 90,
+      "cap": 90
+    },
+    "tags": [
+      "DC",
+      "Villain",
+      "Immortal",
+      "Swordmaster"
+    ],
+    "vfx": {
+      "archetype": "shadow",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_shadow"
+    },
+    "imagePath": "/assets/portraits/ras-al-ghul.webp"
+  },
+  {
+    "id": "rambo",
+    "name": "Rambo",
+    "series": "Rambo",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Non l'ha cominciata lui. La finisce però, con un arco esplosivo e un coltellaccio.",
+    "stats": {
+      "pwr": 60,
+      "spd": 60,
+      "hax": 5,
+      "dur": 80,
+      "biq": 65,
+      "skl": 88,
+      "cap": 25
+    },
+    "tags": [
+      "Anti-Hero",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#4E342E",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/rambo.webp"
+  },
+  {
+    "id": "reverse-flash",
+    "name": "Reverse-Flash",
+    "series": "The Flash",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Eobard Thawne: viene dal futuro per rovinarti il passato. Con il sorriso.",
+    "stats": {
+      "pwr": 65,
+      "spd": 100,
+      "hax": 85,
+      "dur": 55,
+      "biq": 85,
+      "skl": 75,
+      "cap": 55
+    },
+    "tags": [
+      "DC",
+      "Villain",
+      "Speedster",
+      "Time-Bender"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#FBC02D",
+      "secondaryColor": "#C62828",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/reverse-flash.webp"
+  },
+  {
+    "id": "rocket-raccoon",
+    "name": "Rocket Raccoon",
+    "series": "Guardians of the Galaxy",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Non è un procione. È un genio balistico alto settanta centimetri con un cannone.",
+    "stats": {
+      "pwr": 25,
+      "spd": 65,
+      "hax": 20,
+      "dur": 35,
+      "biq": 85,
+      "skl": 88,
+      "cap": 60
+    },
+    "tags": [
+      "Marvel",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#6D4C41",
+      "secondaryColor": "#FF8F00",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/rocket-raccoon.webp"
+  },
+  {
     "id": "rorschach",
     "name": "Rorschach",
     "series": "Watchmen",
@@ -3779,7 +8751,7 @@
       "dur": 40,
       "biq": 82,
       "skl": 78,
-      "cap": 55
+      "cap": 35
     },
     "tags": [
       "DC",
@@ -3823,6 +8795,34 @@
     "imagePath": "/assets/portraits/samurai-jack.webp"
   },
   {
+    "id": "sauron",
+    "name": "Sauron",
+    "series": "The Lord of the Rings",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Un anello per domarli tutti. L'Occhio vede tutto, tranne due hobbit.",
+    "stats": {
+      "pwr": 80,
+      "spd": 40,
+      "hax": 95,
+      "dur": 90,
+      "biq": 92,
+      "skl": 70,
+      "cap": 98
+    },
+    "tags": [
+      "Villain",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#FF6F00",
+      "secondaryColor": "#212121",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/sauron.webp"
+  },
+  {
     "id": "scarlet-witch",
     "name": "Scarlet Witch",
     "series": "Avengers",
@@ -3830,12 +8830,12 @@
     "rarity": "mythic",
     "tagline": "Niente più mutanti. E ora, niente più slot liberi per te.",
     "stats": {
-      "pwr": 90,
-      "spd": 68,
+      "pwr": 92,
+      "spd": 70,
       "hax": 100,
-      "dur": 48,
-      "biq": 70,
-      "skl": 76,
+      "dur": 58,
+      "biq": 72,
+      "skl": 55,
       "cap": 88
     },
     "tags": [
@@ -3882,6 +8882,62 @@
     "imagePath": "/assets/portraits/sentry.webp"
   },
   {
+    "id": "shazam",
+    "name": "Shazam",
+    "series": "Shazam!",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Basta una parola e un bambino diventa un dio. Il cervello resta quello del bambino.",
+    "stats": {
+      "pwr": 92,
+      "spd": 90,
+      "hax": 70,
+      "dur": 88,
+      "biq": 30,
+      "skl": 70,
+      "cap": 78
+    },
+    "tags": [
+      "DC",
+      "Brawler"
+    ],
+    "vfx": {
+      "archetype": "lightning",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_lightning"
+    },
+    "imagePath": "/assets/portraits/shazam.webp"
+  },
+  {
+    "id": "shrek",
+    "name": "Shrek",
+    "series": "Shrek",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Gli orchi sono come le cipolle: hanno gli strati. E puzzano, ma con dignità.",
+    "stats": {
+      "pwr": 70,
+      "spd": 45,
+      "hax": 20,
+      "dur": 75,
+      "biq": 50,
+      "skl": 55,
+      "cap": 70
+    },
+    "tags": [
+      "Brawler",
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#7CB342",
+      "secondaryColor": "#6D4C41",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/shrek.webp"
+  },
+  {
     "id": "silver-surfer",
     "name": "Silver Surfer",
     "series": "Fantastic Four",
@@ -3920,10 +8976,10 @@
     "stats": {
       "pwr": 82,
       "spd": 62,
-      "hax": 82,
+      "hax": 75,
       "dur": 85,
       "biq": 55,
-      "skl": 58,
+      "skl": 60,
       "cap": 50
     },
     "tags": [
@@ -3947,10 +9003,10 @@
     "rarity": "rare",
     "tagline": "Da un grande potere derivano grandi responsabilità. E zero soldi.",
     "stats": {
-      "pwr": 70,
-      "spd": 84,
+      "pwr": 65,
+      "spd": 82,
       "hax": 40,
-      "dur": 55,
+      "dur": 58,
       "biq": 78,
       "skl": 80,
       "cap": 68
@@ -3967,6 +9023,33 @@
       "sfxKey": "vfx_halftone"
     },
     "imagePath": "/assets/portraits/spider-man.webp"
+  },
+  {
+    "id": "spongebob",
+    "name": "SpongeBob",
+    "series": "SpongeBob SquarePants",
+    "medium": "comic",
+    "rarity": "common",
+    "tagline": "Sono pronto! Toon force dei fondali, ottimismo da cassiere, anima di spatola.",
+    "stats": {
+      "pwr": 20,
+      "spd": 50,
+      "hax": 75,
+      "dur": 80,
+      "biq": 20,
+      "skl": 40,
+      "cap": 80
+    },
+    "tags": [
+      "Meme-Legend"
+    ],
+    "vfx": {
+      "archetype": "halftone",
+      "primaryColor": "#FDD835",
+      "secondaryColor": "#8D6E63",
+      "sfxKey": "vfx_halftone"
+    },
+    "imagePath": "/assets/portraits/spongebob.webp"
   },
   {
     "id": "squirrel-girl",
@@ -4005,8 +9088,8 @@
     "rarity": "mythic",
     "tagline": "Più veloce di un proiettile. Steso da un sasso verde.",
     "stats": {
-      "pwr": 99,
-      "spd": 95,
+      "pwr": 98,
+      "spd": 94,
       "hax": 52,
       "dur": 96,
       "biq": 72,
@@ -4054,6 +9137,34 @@
       "sfxKey": "vfx_aura"
     },
     "imagePath": "/assets/portraits/swamp-thing.webp"
+  },
+  {
+    "id": "t-800",
+    "name": "T-800",
+    "series": "Terminator",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Tornerò. E torna, in ogni film, con occhiali da sole e una moto rubata.",
+    "stats": {
+      "pwr": 78,
+      "spd": 55,
+      "hax": 10,
+      "dur": 92,
+      "biq": 70,
+      "skl": 80,
+      "cap": 30
+    },
+    "tags": [
+      "Mecha",
+      "Anti-Hero"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#455A64",
+      "secondaryColor": "#D32F2F",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/t-800.webp"
   },
   {
     "id": "thanos",
@@ -4146,6 +9257,64 @@
     "imagePath": "/assets/portraits/thor.webp"
   },
   {
+    "id": "toph-beifong",
+    "name": "Toph Beifong",
+    "series": "Avatar: La leggenda di Aang",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Cieca, piccola, la dominatrice della terra più forte del mondo. Ha inventato il metallo.",
+    "stats": {
+      "pwr": 72,
+      "spd": 50,
+      "hax": 78,
+      "dur": 70,
+      "biq": 68,
+      "skl": 80,
+      "cap": 55
+    },
+    "tags": [
+      "Brawler",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "impact",
+      "primaryColor": "#2E7D32",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_impact"
+    },
+    "imagePath": "/assets/portraits/toph-beifong.webp"
+  },
+  {
+    "id": "ultron",
+    "name": "Ultron",
+    "series": "Avengers",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Doveva proteggere la pace. Ha concluso che la pace è un mondo senza persone.",
+    "stats": {
+      "pwr": 85,
+      "spd": 80,
+      "hax": 70,
+      "dur": 90,
+      "biq": 92,
+      "skl": 70,
+      "cap": 55
+    },
+    "tags": [
+      "Marvel",
+      "Villain",
+      "Mecha",
+      "Genius"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#78909C",
+      "secondaryColor": "#D32F2F",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/ultron.webp"
+  },
+  {
     "id": "venom",
     "name": "Venom",
     "series": "Spider-Man",
@@ -4153,7 +9322,7 @@
     "rarity": "rare",
     "tagline": "Noi siamo Venom. Mangiamo cervelli. E crocchette di patate.",
     "stats": {
-      "pwr": 86,
+      "pwr": 75,
       "spd": 72,
       "hax": 48,
       "dur": 85,
@@ -4175,6 +9344,34 @@
     "imagePath": "/assets/portraits/venom.webp"
   },
   {
+    "id": "vision",
+    "name": "Visione",
+    "series": "Avengers",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Androide con la Gemma della Mente in fronte. Attraversa i muri e i sentimenti.",
+    "stats": {
+      "pwr": 72,
+      "spd": 72,
+      "hax": 70,
+      "dur": 78,
+      "biq": 82,
+      "skl": 60,
+      "cap": 40
+    },
+    "tags": [
+      "Marvel",
+      "Mecha"
+    ],
+    "vfx": {
+      "archetype": "mech",
+      "primaryColor": "#C2185B",
+      "secondaryColor": "#4CAF50",
+      "sfxKey": "vfx_mech"
+    },
+    "imagePath": "/assets/portraits/vision.webp"
+  },
+  {
     "id": "wolverine",
     "name": "Wolverine",
     "series": "X-Men",
@@ -4185,10 +9382,10 @@
       "pwr": 72,
       "spd": 68,
       "hax": 10,
-      "dur": 99,
-      "biq": 60,
+      "dur": 98,
+      "biq": 62,
       "skl": 86,
-      "cap": 70
+      "cap": 65
     },
     "tags": [
       "Marvel",
@@ -4202,5 +9399,145 @@
       "sfxKey": "vfx_slash"
     },
     "imagePath": "/assets/portraits/wolverine.webp"
+  },
+  {
+    "id": "wonder-woman",
+    "name": "Wonder Woman",
+    "series": "Wonder Woman",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Principessa amazzone col lazo della verità. Ha ucciso il dio della guerra, senza scuse.",
+    "stats": {
+      "pwr": 88,
+      "spd": 82,
+      "hax": 45,
+      "dur": 88,
+      "biq": 72,
+      "skl": 95,
+      "cap": 92
+    },
+    "tags": [
+      "DC",
+      "Swordmaster",
+      "Godslayer"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/wonder-woman.webp"
+  },
+  {
+    "id": "xenomorph",
+    "name": "Xenomorfo",
+    "series": "Alien",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Sangue acido, seconda mascella, zero conversazione. Nello spazio nessuno ti sente urlare.",
+    "stats": {
+      "pwr": 75,
+      "spd": 82,
+      "hax": 20,
+      "dur": 75,
+      "biq": 70,
+      "skl": 80,
+      "cap": 20
+    },
+    "tags": [
+      "Villain"
+    ],
+    "vfx": {
+      "archetype": "stealth",
+      "primaryColor": "#1B1B1B",
+      "secondaryColor": "#5D7A4F",
+      "sfxKey": "vfx_stealth"
+    },
+    "imagePath": "/assets/portraits/xenomorph.webp"
+  },
+  {
+    "id": "yoda",
+    "name": "Yoda",
+    "series": "Star Wars",
+    "medium": "comic",
+    "rarity": "epic",
+    "tagline": "Grande maestro egli è. Novecento anni, un bastone e salti col triplo avvitamento.",
+    "stats": {
+      "pwr": 55,
+      "spd": 85,
+      "hax": 90,
+      "dur": 50,
+      "biq": 95,
+      "skl": 98,
+      "cap": 90
+    },
+    "tags": [
+      "Swordmaster",
+      "Genius",
+      "Immortal"
+    ],
+    "vfx": {
+      "archetype": "aura",
+      "primaryColor": "#66BB6A",
+      "secondaryColor": "#5D4037",
+      "sfxKey": "vfx_aura"
+    },
+    "imagePath": "/assets/portraits/yoda.webp"
+  },
+  {
+    "id": "zatanna",
+    "name": "Zatanna",
+    "series": "Justice League Dark",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "!onroig noub ,olos eneiD. La magia di Zatanna funziona al contrario, e funziona.",
+    "stats": {
+      "pwr": 25,
+      "spd": 55,
+      "hax": 92,
+      "dur": 40,
+      "biq": 80,
+      "skl": 60,
+      "cap": 70
+    },
+    "tags": [
+      "DC"
+    ],
+    "vfx": {
+      "archetype": "cosmic",
+      "primaryColor": "#1A237E",
+      "secondaryColor": "#F5F5F5",
+      "sfxKey": "vfx_cosmic"
+    },
+    "imagePath": "/assets/portraits/zatanna.webp"
+  },
+  {
+    "id": "zuko",
+    "name": "Zuko",
+    "series": "Avatar: La leggenda di Aang",
+    "medium": "comic",
+    "rarity": "rare",
+    "tagline": "Principe esiliato in cerca dell'onore. Lo trova, insieme a una tazza di tè.",
+    "stats": {
+      "pwr": 62,
+      "spd": 72,
+      "hax": 65,
+      "dur": 60,
+      "biq": 55,
+      "skl": 82,
+      "cap": 55
+    },
+    "tags": [
+      "Anti-Hero",
+      "Shonen"
+    ],
+    "vfx": {
+      "archetype": "flame",
+      "primaryColor": "#C62828",
+      "secondaryColor": "#FBC02D",
+      "sfxKey": "vfx_flame"
+    },
+    "imagePath": "/assets/portraits/zuko.webp"
   }
 ]

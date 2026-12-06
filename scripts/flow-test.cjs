@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Phase-4 gate: headless full-flow test.
- *   node scripts/flow-test.cjs [outDir] [--base http://127.0.0.1:5173] [--seed 42] [--speed 4]
+ *   node scripts/flow-test.cjs [outDir] [--base http://127.0.0.1:5173] [--seed 42] [--speed 4] [--stall 120000]
  * 1. CPU vs CPU match (?autoplay): TITLE → MODIFIER → DRAFT ×14 → FINAL_SWAP → SHOWDOWN
  *    [→ SUDDEN_DEATH] → VICTORY, zero console errors, screenshots of every stage.
  * 2. Title screen + Archive Gallery (play one archetype and one mythic entrance).
@@ -17,6 +17,8 @@ const flag = (n, d) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const base = flag('--base', 'http://127.0.0.1:5173');
+/** No state change for this long = stuck (generous: software GL in CI renders a few fps). */
+const STALL_MS = Number(flag('--stall', '120000'));
 const seed = flag('--seed', '42');
 const speed = flag('--speed', '4');
 const outDir = args.find((a, i) => !a.startsWith('--') && !['--base', '--seed', '--speed'].includes(args[i - 1])) ?? '/tmp/flow-test';
@@ -42,9 +44,12 @@ const EXPECTED = ['MODIFIER', 'DRAFT_DRAW', 'DRAFT_REVEAL', 'DRAFT_PLACE'];
       const st = await page.evaluate(() => {
         const g = window.__GAME;
         const gs = g.director.gs;
-        return { phase: gs.phase, draw: gs.drawIndex, rounds: gs.rounds.length, errors: g.errors.length };
+        const swap = gs.phase === 'FINAL_SWAP' ? `${gs.swapTurn}${gs.players.map((p) => +p.swapDone).join('')}` : '';
+        return { phase: gs.phase, draw: gs.drawIndex, rounds: gs.rounds.length, swap, errors: g.errors.length };
       });
-      const key = `${st.phase}:${st.draw}:${st.rounds}`;
+      // every swap decision counts as progress: under software GL two CPU swaps + their slab
+      // animations can legitimately take longer than a single stall window
+      const key = `${st.phase}:${st.draw}:${st.rounds}${st.swap ? `:${st.swap}` : ''}`;
       if (key !== last) {
         last = key;
         lastChange = Date.now();
@@ -72,7 +77,7 @@ const EXPECTED = ['MODIFIER', 'DRAFT_DRAW', 'DRAFT_REVEAL', 'DRAFT_PLACE'];
         await page.screenshot({ path: path.join(outDir, 'g-victory.png') });
         break;
       }
-      if (Date.now() - lastChange > 60000) {
+      if (Date.now() - lastChange > STALL_MS) {
         report.problems.push(`flow stuck at ${key}`);
         await page.screenshot({ path: path.join(outDir, 'stuck.png') });
         break;

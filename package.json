@@ -6,10 +6,11 @@
   "description": "VERSUS // ARCHIVE — Draft Comparativo Multiversale 3D",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/lint-roster.mjs && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p api/tsconfig.json",
     "validate:roster": "node scripts/validate-roster.mjs",
+    "lint:roster": "node scripts/lint-roster.mjs",
     "fetch:portraits": "node scripts/fetch-portraits.mjs",
     "fetch:sfx": "node scripts/fetch-sfx.mjs",
     "audit": "node scripts/audit-assets.mjs",

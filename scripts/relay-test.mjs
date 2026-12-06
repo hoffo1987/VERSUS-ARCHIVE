@@ -149,10 +149,10 @@ try {
   /** two players in a fresh room: p0 on instance A, p1 on instance B */
   async function room() {
     const p0 = new Peer(A, 'p0');
-    await p0.send({ type: 'create', v: 1, name: 'Ann' });
+    await p0.send({ type: 'create', v: 2, name: 'Ann' });
     const w0 = await p0.next('welcome');
     const p1 = new Peer(B, 'p1');
-    await p1.send({ type: 'join', v: 1, room: w0.meta.code.toLowerCase(), name: 'Bob' });
+    await p1.send({ type: 'join', v: 2, room: w0.meta.code.toLowerCase(), name: 'Bob' });
     const w1 = await p1.next('welcome');
     const pres = await p0.next('presence', (m) => m.peers[0] && m.peers[1]);
     if (pres.names?.[1] !== 'Bob') throw new Error(`host presence should carry the guest's name: ${JSON.stringify(pres)}`);
@@ -234,13 +234,13 @@ try {
     await p0.send({ type: 'append', cid: 'a3', expect: 2, body: { k: 'act', a: { t: 'place', slot: 5 } } });
     await p0.next('ack', (m) => m.cid === 'a3');
     const back = new Peer(A, 'p1-back'); // the instance p0 is on, not the one p1 joined through
-    await back.send({ type: 'hello', v: 1, room: code, token: w1.token, since: 1 });
+    await back.send({ type: 'hello', v: 2, room: code, token: w1.token, since: 1 });
     eq((await back.next('welcome')).seat, 1, 'resumed seat');
     eq((await back.entriesUntil(2)).map((e) => e.seq), [1, 2], 'catch-up from cursor');
     eq((await p0.next('presence')).peers, [true, true], 'p0 sees p1 back');
     // the same seat from a third socket (other instance): the previous one is closed with 4003
     const again = new Peer(B, 'p1-again');
-    await again.send({ type: 'hello', v: 1, room: code, token: w1.token, since: 3 });
+    await again.send({ type: 'hello', v: 2, room: code, token: w1.token, since: 3 });
     await again.next('welcome');
     eq(await back.closed, 4003, 'replaced close code');
     // live delivery still works on the newest socket
@@ -261,9 +261,9 @@ try {
   await test('rejections: wrong token, full room, unknown room, bad version, junk before handshake', async () => {
     const { p0, p1, code } = await room();
     const cases = [
-      [{ type: 'hello', v: 1, room: code, token: 'nope', since: 0 }, 'unauthorized'],
-      [{ type: 'join', v: 1, room: code, name: 'Eve' }, 'full'],
-      [{ type: 'join', v: 1, room: 'ZZZZZ', name: 'Eve' }, 'not_found'],
+      [{ type: 'hello', v: 2, room: code, token: 'nope', since: 0 }, 'unauthorized'],
+      [{ type: 'join', v: 2, room: code, name: 'Eve' }, 'full'],
+      [{ type: 'join', v: 2, room: 'ZZZZZ', name: 'Eve' }, 'not_found'],
       [{ type: 'create', v: 99, name: 'Old' }, 'bad_version'],
       ['hello?', 'bad_message'],
     ];

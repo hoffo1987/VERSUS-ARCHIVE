@@ -1064,7 +1064,7 @@ async function onlineRun(page, ctx) {
       });
       ws.on('error', reject);
     });
-  const opp = await connect({ type: 'join', v: 1, room, name: WORST_NAMES[1] });
+  const opp = await connect({ type: 'join', v: 2, room, name: WORST_NAMES[1] });
   // the match starts on both seats: skip the modifier, auto-skip entrances, wait for this seat's decision
   await page.waitForFunction(() => window.__VA.director.gs.phase === 'MODIFIER', null, { timeout: 60000 });
   await page.evaluate(() => {
@@ -1088,7 +1088,7 @@ async function onlineRun(page, ctx) {
   }, null, { timeout: 90000 });
   await settle(page);
   await capture('online-remote', { targets: 'stage', prep: toast });
-  const back = await connect({ type: 'hello', v: 1, room, token: opp.token, since: 0 });
+  const back = await connect({ type: 'hello', v: 2, room, token: opp.token, since: 0 });
   await page.waitForTimeout(800);
   back.ws.send(JSON.stringify({ type: 'append', cid: 'audit-bye', body: { k: 'bye' } }));
   await page.waitForFunction(() => /INTERROTTA/.test(document.querySelector('.va-modal:not(.va-hidden)')?.textContent ?? ''), null, { timeout: 30000 });

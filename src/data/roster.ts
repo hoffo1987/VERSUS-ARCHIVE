@@ -36,7 +36,13 @@ export const ARCHETYPES: readonly EntranceArchetype[] = [
 
 export interface CharacterData {
   id: string;
+  /** Display name, ≤ 28 characters. */
   name: string;
+  /**
+   * Short name for tight HUD columns (swap columns, team table), ≤ 14 characters.
+   * Required when `name` is longer than 14 characters (enforced by scripts/lint-roster.mjs).
+   */
+  short?: string;
   series: string;
   medium: Medium;
   rarity: Rarity;

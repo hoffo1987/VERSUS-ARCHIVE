@@ -8,8 +8,12 @@
  * This file has no imports on purpose: it is compiled for the browser (Vite) and for Node (relay).
  */
 
-/** Bump on any wire-incompatible change; client and relay must match. */
-export const PROTOCOL = 1;
+/**
+ * Bump on any wire-incompatible change; client and relay must match. Also bumped when the lockstep
+ * game rules change (v2: 332-character archive + "weaker team swaps last"), so clients of an older
+ * build are turned away at create/join instead of desyncing mid-match.
+ */
+export const PROTOCOL = 2;
 /** WebSocket endpoint, served by api/relay.ts on Vercel and by the Vite plugin in dev/preview. */
 export const RELAY_PATH = '/api/relay';
 
