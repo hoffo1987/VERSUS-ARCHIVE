@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T02:41:56.826Z",
+  "updated": "2026-12-06T02:46:25.388Z",
   "results": {
     "alucard-hellsing": {
       "id": "alucard-hellsing",
@@ -1197,6 +1197,123 @@
       "srcH": 2048,
       "alpha": false,
       "bytes": 94116
+    },
+    "captain-america": {
+      "id": "captain-america",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/b1/Captain_America_Vol_6_2_Textless.jpg/revision/latest?cb=20110719042719",
+      "srcW": 900,
+      "srcH": 1367,
+      "alpha": false,
+      "bytes": 45500
+    },
+    "kite-man": {
+      "id": "kite-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/0/07/Kite_Man_PE_03.jpg/revision/latest?cb=20170719135032",
+      "srcW": 678,
+      "srcH": 1416,
+      "alpha": false,
+      "bytes": 73258
+    },
+    "harley-quinn": {
+      "id": "harley-quinn",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/9/9c/Harley_Quinn_0002.jpg/revision/latest?cb=20140924160126",
+      "srcW": 1500,
+      "srcH": 2260,
+      "alpha": false,
+      "bytes": 45512
+    },
+    "john-constantine": {
+      "id": "john-constantine",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/e/e8/Constantine_Vol_1_1_Textless_Variant.jpg/revision/latest?cb=20130321202356",
+      "srcW": 1372,
+      "srcH": 2084,
+      "alpha": false,
+      "bytes": 107262
+    },
+    "moon-knight": {
+      "id": "moon-knight",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/d/d2/Marc_Spector_%28Earth-616%29_from_Vengeance_of_the_Moon_Knight_Vol_2_8_Cappuccio_Variant_cover.jpg/revision/latest?cb=20240725140110",
+      "srcW": 950,
+      "srcH": 1461,
+      "alpha": false,
+      "bytes": 127410
+    },
+    "daredevil": {
+      "id": "daredevil",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/f/f4/Daredevil_Vol_7_14_Textless.jpg/revision/latest?cb=20240128082746",
+      "srcW": 1821,
+      "srcH": 2800,
+      "alpha": false,
+      "bytes": 105910
+    },
+    "nightwing": {
+      "id": "nightwing",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/4/41/Nightwing_Vol_4_105_Textless_Mora_Variant.jpg/revision/latest?cb=20251207094133",
+      "srcW": 1265,
+      "srcH": 1920,
+      "alpha": false,
+      "bytes": 69538
+    },
+    "rorschach": {
+      "id": "rorschach",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/a/a3/Before_Watchmen_Rorschach_Vol_1_1_Textless_Variant_B.jpg/revision/latest",
+      "srcW": 796,
+      "srcH": 1200,
+      "alpha": false,
+      "bytes": 62778
+    },
+    "plastic-man": {
+      "id": "plastic-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/2/28/Plastic_Man_No_More%21_Vol_1_1_Textless_Allred_Variant.jpg/revision/latest",
+      "srcW": 1254,
+      "srcH": 1902,
+      "alpha": false,
+      "bytes": 71396
+    },
+    "mysterio": {
+      "id": "mysterio",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/a2/Quentin_Beck_%28Earth-616%29_from_Spider-Man_Deadpool_Vol_1_2_001.jpg/revision/latest?cb=20260706232734",
+      "srcW": 1988,
+      "srcH": 3056,
+      "alpha": false,
+      "bytes": 148644
+    },
+    "squirrel-girl": {
+      "id": "squirrel-girl",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/3/30/Unbeatable_Squirrel_Girl_Vol_2_7_Classic_Variant_Textless.jpg/revision/latest?cb=20160119180039",
+      "srcW": 900,
+      "srcH": 1356,
+      "alpha": false,
+      "bytes": 76220
+    },
+    "samurai-jack": {
+      "id": "samurai-jack",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/samuraijack/images/f/fa/Samurai_Jack_Original_Render_1.png/revision/latest?cb=20260818033613",
+      "srcW": 1721,
+      "srcH": 3928,
+      "alpha": true,
+      "bytes": 19992
+    },
+    "booster-gold": {
+      "id": "booster-gold",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/7/76/Justice_League_The_Omega_Act_Special_Vol_1_1_Textless_Aguillo_Variant.jpg/revision/latest?cb=20251004032019",
+      "srcW": 3375,
+      "srcH": 5175,
+      "alpha": false,
+      "bytes": 61598
     }
   }
 }

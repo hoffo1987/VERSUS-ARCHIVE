@@ -532,55 +532,55 @@
     "page": "https://hellboy.fandom.com/wiki/Hellboy_(character)"
   },
   "captain-america": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/b1/Captain_America_Vol_6_2_Textless.jpg/revision/latest?cb=20110719042719",
     "page": "https://marvel.fandom.com/wiki/Steven_Rogers_(Earth-616)"
   },
   "kite-man": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/0/07/Kite_Man_PE_03.jpg/revision/latest?cb=20170719135032",
     "page": "https://dc.fandom.com/wiki/Charles_Brown_(Prime_Earth)"
   },
   "squirrel-girl": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/3/30/Unbeatable_Squirrel_Girl_Vol_2_7_Classic_Variant_Textless.jpg/revision/latest?cb=20160119180039",
     "page": "https://marvel.fandom.com/wiki/Doreen_Green_(Earth-616)"
   },
   "rorschach": {
-    "url": "",
-    "page": "https://watchmen.fandom.com/wiki/Rorschach"
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/a/a3/Before_Watchmen_Rorschach_Vol_1_1_Textless_Variant_B.jpg/revision/latest",
+    "page": "https://dc.fandom.com/wiki/Walter_Kovacs_(Watchmen)/Gallery"
   },
   "daredevil": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/f/f4/Daredevil_Vol_7_14_Textless.jpg/revision/latest?cb=20240128082746",
     "page": "https://marvel.fandom.com/wiki/Matthew_Murdock_(Earth-616)"
   },
   "nightwing": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/4/41/Nightwing_Vol_4_105_Textless_Mora_Variant.jpg/revision/latest?cb=20251207094133",
     "page": "https://dc.fandom.com/wiki/Richard_Grayson_(Prime_Earth)"
   },
   "harley-quinn": {
-    "url": "",
-    "page": "https://dc.fandom.com/wiki/Harleen_Quinzel_(Prime_Earth)"
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/9/9c/Harley_Quinn_0002.jpg/revision/latest?cb=20140924160126",
+    "page": "https://dc.fandom.com/wiki/Harleen_Quinzel_(New_Earth)"
   },
   "booster-gold": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/7/76/Justice_League_The_Omega_Act_Special_Vol_1_1_Textless_Aguillo_Variant.jpg/revision/latest?cb=20251004032019",
     "page": "https://dc.fandom.com/wiki/Michael_Carter_(Prime_Earth)"
   },
   "mysterio": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/a2/Quentin_Beck_%28Earth-616%29_from_Spider-Man_Deadpool_Vol_1_2_001.jpg/revision/latest?cb=20260706232734",
     "page": "https://marvel.fandom.com/wiki/Quentin_Beck_(Earth-616)"
   },
   "moon-knight": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/d/d2/Marc_Spector_%28Earth-616%29_from_Vengeance_of_the_Moon_Knight_Vol_2_8_Cappuccio_Variant_cover.jpg/revision/latest?cb=20240725140110",
     "page": "https://marvel.fandom.com/wiki/Marc_Spector_(Earth-616)"
   },
   "samurai-jack": {
-    "url": "",
-    "page": "https://samuraijack.fandom.com/wiki/Jack"
+    "url": "https://static.wikia.nocookie.net/samuraijack/images/f/fa/Samurai_Jack_Original_Render_1.png/revision/latest?cb=20260818033613",
+    "page": "https://samuraijack.fandom.com/wiki/Samurai_Jack_(character)"
   },
   "john-constantine": {
-    "url": "",
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/e/e8/Constantine_Vol_1_1_Textless_Variant.jpg/revision/latest?cb=20130321202356",
     "page": "https://dc.fandom.com/wiki/John_Constantine_(Prime_Earth)"
   },
   "plastic-man": {
-    "url": "",
-    "page": "https://dc.fandom.com/wiki/Patrick_O%27Brian_(Prime_Earth)"
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/2/28/Plastic_Man_No_More%21_Vol_1_1_Textless_Allred_Variant.jpg/revision/latest",
+    "page": "https://dc.fandom.com/wiki/Patrick_O%27Brian_(Prime_Earth)/Gallery"
   }
 }
