@@ -130,6 +130,8 @@ async function boot(): Promise<void> {
   });
   const entrance = new EntranceDirector(vfx);
   const hud = new HUDController(document.getElementById('hud')!, audio);
+  // the HUD lays out from the camera's destination pose and drives the table's diegetic labels
+  hud.attach({ rig: sm.rig, table: sm });
   const director = new MatchDirector({ rm, sm, vfx, audio, factory, entrance, hud });
   director.bindInput(rm.canvas);
   probe.director = director;

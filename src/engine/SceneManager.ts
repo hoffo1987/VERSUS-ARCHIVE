@@ -21,6 +21,8 @@ import {
   mx_noise_float,
   max,
   clamp,
+  color,
+  texture,
 } from 'three/tsl';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -43,12 +45,22 @@ import {
   PEDESTAL,
   SLOT_WELL,
   PLAYER_COLORS,
+  PLAYER_NAMES,
   slotCenter,
   panelBounds,
   scoreLedPosition,
   type PlayerId,
 } from './layout';
-import { engravingTexture, pedestalEmblemTexture, railNumeralTexture, toTexture, FONT_MONO } from './textures';
+import {
+  engravingTexture,
+  pedestalEmblemTexture,
+  sideDecalTexture,
+  railLabel,
+  ensureFonts,
+  fitFont,
+  toTexture,
+  FONT_MONO,
+} from './textures';
 import { CATEGORIES } from '../config/categories';
 import { CameraRig } from './CameraRig';
 import { Atmosphere, PanelSweep, pedestalSpillMaterial } from './atmosphere';
@@ -63,6 +75,49 @@ export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | '
  * grows its profile), so anything lower is buried under it: slot glow and well engravings never showed.
  */
 const WELL_FLOOR_Y = 0.033;
+
+/** Live prefers-reduced-motion query: `matches` follows the OS setting, so every read is current. */
+const REDUCED_MOTION: MediaQueryList | null =
+  typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+const calm = (): boolean => REDUCED_MOTION?.matches === true;
+
+/**
+ * `?diegetic=wells`: the optional well echo (a short preview engraved on an empty well's floor). Pure redundancy
+ * of the HUD numbers, off by default; without the flag `setEcho` is a no-op.
+ */
+const WELL_ECHO =
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).getAll('diegetic').some((v) => v.split(',').includes('wells'));
+
+/** Lit brass of a category engraving (showdown round): the #A68B5B inlay, brighter and emissive. */
+const ENGRAVE_LIT = color('#E2C07C');
+/** Emissive gain of the lit caption ink on the travertine (it has to read brighter than the lit stone). */
+const CAPTION_LIT_GAIN = 1.8;
+/** Emissive gain of the lit well-floor engraving (its brass is drawn at ≈ 0.4 alpha, in the shade of the well). */
+const FLOOR_LIT_GAIN = 2.6;
+const LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+/** Well-floor canvas (the floor plane's 1.08 × 1.68 aspect) and its layout: key digit, brass rule, category code. */
+const WELL_TEX_W = 256;
+const WELL_TEX_H = 400;
+const WELL_DIGIT_Y = 166;
+const WELL_DIGIT_SIZE = 200;
+const WELL_RULE_Y = 260;
+const WELL_CODE_Y = 296;
+const WELL_CODE_SIZE = 40;
+/** Echo fade (s) and its unlit gain: paper light from below the floor, kept under the bloom threshold. */
+const ECHO_FADE = 0.16;
+const ECHO_GAIN = 0.9;
+
+/** Canvas, texture and plane of a well echo, built on first use and then only redrawn. */
+interface WellEcho {
+  readonly ctx: CanvasRenderingContext2D;
+  readonly texture: THREE.CanvasTexture;
+  readonly material: THREE.MeshBasicNodeMaterial;
+  readonly mesh: THREE.Mesh;
+  /** Text currently drawn on the canvas (kept while faded out, so re-showing it costs no redraw). */
+  drawn: string | null;
+}
 
 export class SlotAnchor {
   readonly player: PlayerId;
@@ -80,6 +135,14 @@ export class SlotAnchor {
   private ledBase = 0.6;
   /** Resting glow level of the current state (flares decay back to it). */
   private glowBase = 0;
+  /** Pulse speeds the current state asks for (held at 0 under prefers-reduced-motion). */
+  private glowPulseBase = 0;
+  private ledPulseBase = 0;
+  /** Brass light in this slot's category engravings, 0..1 (the showdown round of its category). */
+  private readonly engraveGlow = uniform(0);
+  private readonly floorMat: THREE.MeshStandardNodeMaterial;
+  private echo: WellEcho | null = null;
+  private echoText: string | null = null;
 
   constructor(player: PlayerId, index: number, lipMaterial: THREE.Material) {
     this.player = player;
@@ -102,9 +165,9 @@ export class SlotAnchor {
     this.lip.castShadow = false;
     this.group.add(this.lip);
 
-    // well-floor engraving (large faint category code)
+    // well-floor engraving: the key digit large ("3" = key [3]), the category code small
     const cat = CATEGORIES[index]!;
-    const floorTex = wellFloorTexture(cat.code, String(index + 1).padStart(2, '0'));
+    const floorTex = wellFloorTexture(cat.code, String(index + 1));
     const floorMat = new THREE.MeshStandardNodeMaterial({
       map: floorTex,
       transparent: true,
@@ -112,6 +175,9 @@ export class SlotAnchor {
       metalness: 0.4,
       depthWrite: false,
     });
+    // the brass inlay lights up for its showdown round (the alpha blend already masks it to the engraving)
+    floorMat.emissiveNode = ENGRAVE_LIT.mul(this.engraveGlow).mul(FLOOR_LIT_GAIN);
+    this.floorMat = floorMat;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, H - 0.06), floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(this.center.x, WELL_FLOOR_Y, this.center.z);
@@ -129,6 +195,10 @@ export class SlotAnchor {
     // engraved caption on the travertine, below the well (toward camera)
     const capTex = engravingTexture(String(index + 1).padStart(2, '0'), cat.code, cat.label);
     const capMat = new THREE.MeshStandardNodeMaterial({ map: capTex, transparent: true, roughness: 0.8, depthWrite: false });
+    // lit for its showdown round: only the dark incision glows (the pale lip under it stays stone)
+    const capTexel = texture(capTex);
+    const ink = float(1).sub(dot(capTexel.rgb, LUMA));
+    capMat.emissiveNode = ENGRAVE_LIT.mul(ink).mul(this.engraveGlow).mul(CAPTION_LIT_GAIN);
     const cap = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.18), capMat);
     cap.rotation.x = -Math.PI / 2;
     cap.position.set(this.center.x - 0.04, PANEL_TOP + 0.0015, this.center.z + H / 2 + 0.14);
@@ -206,7 +276,9 @@ export class SlotAnchor {
         break;
     }
     this.glow.color.value.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
-    this.glow.pulse.value = pulse;
+    this.glowPulseBase = pulse;
+    this.ledPulseBase = ledPulse;
+    this.applyMotionPreference();
     this.glowBase = glowTarget;
     this.glowTween?.kill();
     if (entering && (state === 'hover' || state === 'swapPick')) {
@@ -225,7 +297,86 @@ export class SlotAnchor {
     this.ledBase = ledIntensity;
     this.led.color.value.set(ledColor);
     this.led.intensity.value = ledIntensity;
-    this.led.pulse.value = ledPulse;
+  }
+
+  /**
+   * The free-slot LED and the pickable glow pulse; under prefers-reduced-motion they hold steady (a fixed outline).
+   * Re-applied live when the OS setting changes.
+   */
+  applyMotionPreference(): void {
+    const still = calm();
+    this.glow.pulse.value = still ? 0 : this.glowPulseBase;
+    this.led.pulse.value = still ? 0 : this.ledPulseBase;
+  }
+
+  /** Showdown: this slot's category engravings (caption + well floor) light up in brass, or go back out. */
+  lightEngraving(on: boolean): void {
+    gsap.to(this.engraveGlow, {
+      value: on ? 1 : 0,
+      duration: on ? 0.35 : 0.5,
+      ease: on ? 'power2.out' : 'power2.inOut',
+      overwrite: true,
+    });
+  }
+
+  /**
+   * Diegetic well echo (`?diegetic=wells` only, otherwise a no-op): a short preview such as "115" engraved and
+   * backlit on the empty well's floor, in place of the key digit. `null` clears it. The canvas is redrawn only
+   * when the text changes; the floor engraving fades out under it and back when it clears.
+   */
+  setEcho(text: string | null): void {
+    if (!WELL_ECHO) return;
+    const next = text === null ? null : text.trim() || null;
+    if (next === this.echoText) return;
+    this.echoText = next;
+    const fade = { duration: ECHO_FADE, ease: 'power2.out', overwrite: true } as const;
+    if (next === null) {
+      const echo = this.echo;
+      if (echo) {
+        gsap.to(echo.material, {
+          opacity: 0,
+          ...fade,
+          onComplete: () => {
+            if (this.echoText === null) echo.mesh.visible = false;
+          },
+        });
+      }
+      gsap.to(this.floorMat, { opacity: 1, ...fade });
+      return;
+    }
+    const echo = (this.echo ??= this.buildEcho());
+    if (echo.drawn !== next) {
+      drawWellEcho(echo.ctx, next, CATEGORIES[this.index]!.code);
+      echo.texture.needsUpdate = true;
+      echo.drawn = next;
+    }
+    echo.mesh.visible = true;
+    gsap.to(echo.material, { opacity: 1, ...fade });
+    gsap.to(this.floorMat, { opacity: 0, ...fade });
+  }
+
+  /** The echo plane lies on the well floor, under the glow ring; one canvas + texture per slot, reused. */
+  private buildEcho(): WellEcho {
+    const canvas = document.createElement('canvas');
+    canvas.width = WELL_TEX_W;
+    canvas.height = WELL_TEX_H;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('2D canvas unavailable');
+    const tex = toTexture(canvas);
+    const material = new THREE.MeshBasicNodeMaterial({
+      map: tex,
+      color: new THREE.Color().setScalar(ECHO_GAIN),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_WELL.W - 0.06, SLOT_WELL.H - 0.06), material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(this.center.x, WELL_FLOOR_Y + 0.0015, this.center.z);
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    this.group.add(mesh);
+    return { ctx, texture: tex, material, mesh, drawn: null };
   }
 
   /** The brass-rimmed well flares (a slab lands, a winner is crowned) and decays back to the state's glow. */
@@ -514,7 +665,48 @@ export class KeyLight {
 /* ──────────────────────────────────────────────────────────────────────────
    Scene manager
    ────────────────────────────────────────────────────────────────────────── */
-export class SceneManager {
+/**
+ * What the HUD drives on the table (`hud.attach({ rig, table: sm })`). Structural: `SceneManager` implements it.
+ */
+export interface DiegeticTable {
+  /** Side decals "P1 · ALFA" / "P2 · BETA" (+ " · TU" on the local seat); `null` restores the defaults. */
+  setSideLabels(names: readonly [string, string] | null, localSeat?: PlayerId | null): void;
+  /** Light the engravings of showdown category `i` (0..6) on both sides; `null` puts them all out. */
+  highlightCategory(i: number | null): void;
+  /** Optional well echo (only with `?diegetic=wells`, otherwise a no-op); `null` clears it. */
+  setEcho(player: PlayerId, slot: number, text: string | null): void;
+  /** Exact duration (s) of `scoreWave(player, hex, laps)`. */
+  scoreWaveDuration(laps: number): number;
+}
+
+/** Per-side decal in front of a panel: its material, the default texture and the current custom one. */
+interface SideDecal {
+  readonly material: THREE.MeshStandardNodeMaterial;
+  readonly color: string;
+  readonly seat: string;
+  readonly defaultText: string;
+  readonly defaultTex: THREE.CanvasTexture;
+  /** Label currently shown (unclipped composition). */
+  text: string;
+  /** Texture drawn for a custom label (disposed when replaced); null while the default is shown. */
+  custom: THREE.CanvasTexture | null;
+}
+
+/** Default side names (the player colours), as the decals read outside a named match. */
+const SIDE_DEFAULT_NAMES: Record<PlayerId, string> = { 0: 'VERMIGLIO', 1: 'COBALTO' };
+
+/** Front-chamfer turn bar length (world units): its half covers one player's half of the chamfer. */
+const TURN_BAR_W = 4.2;
+const TURN_SLIDE = 0.6;
+
+/** scoreWave timing (s): a lap every WAVE_LAP, each flash decays over WAVE_FLASH, modules start WAVE_STAGGER apart. */
+const SCORE_LED_COUNT = 7;
+const WAVE_LAP = 0.62;
+const WAVE_FLASH = 0.5;
+const WAVE_STAGGER = 0.06;
+const WAVE_SETTLE = 0.3;
+
+export class SceneManager implements DiegeticTable {
   readonly scene = new THREE.Scene();
   readonly rig: CameraRig;
   readonly slots: [SlotAnchor[], SlotAnchor[]] = [[], []];
@@ -535,9 +727,17 @@ export class SceneManager {
   readonly atmosphere: Atmosphere;
   /** Pooled bar of light that sweeps a player's panel (victory). */
   readonly panelSweep = new PanelSweep();
+  /** True with `?diegetic=wells`: `setEcho` draws on the well floors (otherwise it is a no-op). */
+  readonly wellEchoEnabled: boolean = WELL_ECHO;
   private dust: THREE.Sprite | null = null;
   private ledIdleTl: gsap.core.Timeline | null = null;
   private readonly tmpColor = new THREE.Color();
+  /** The turn bar mesh: scaled to a half and slid to the active side. */
+  private readonly turnBarMesh: THREE.Mesh;
+  private readonly sideDecals: SideDecal[] = [];
+  /** Latest setSideLabels call: a stale async redraw (fonts) never overrides a newer label. */
+  private sideLabelToken = 0;
+  private litCategory: number | null = null;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly hitMeshes: THREE.Mesh[] = [];
@@ -573,7 +773,9 @@ export class SceneManager {
       travertine: this.mats.travertine,
     });
     scene.add(this.pedestal.group);
-    this.turnBar = this.buildFrontChamfer();
+    const turnBar = this.buildFrontChamfer();
+    this.turnBar = turnBar.handle;
+    this.turnBarMesh = turnBar.mesh;
     this.buildArchitecture();
     this.buildDust();
     this.atmosphere = new Atmosphere({ slitX: SLIT_X, wallZ: WALL_Z, floorY: TABLE.floorY });
@@ -612,6 +814,11 @@ export class SceneManager {
     scene.add(this.slabRoot, this.fxRoot);
     this.slabRoot.name = 'slabs';
     this.fxRoot.name = 'fx';
+
+    // the slot pulses follow the OS reduced-motion switch live
+    REDUCED_MOTION?.addEventListener('change', () => {
+      for (const row of this.slots) for (const s of row) s.applyMotionPreference();
+    });
   }
 
   /* ── table body ─────────────────────────────────────────────── */
@@ -734,21 +941,31 @@ export class SceneManager {
       line.position.set(outerX, 0.006, cz);
       this.scene.add(line);
 
-      // player tag decal in front of the panel
-      const tag = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.6, 0.65),
-        new THREE.MeshStandardNodeMaterial({
-          map: railNumeralTexture(player === 0 ? 'P1 · VERMIGLIO' : 'P2 · COBALTO', PLAYER_COLORS[player]),
-          transparent: true,
-          roughness: 0.5,
-          depthWrite: false,
-          emissive: new THREE.Color(PLAYER_COLORS[player]),
-          emissiveIntensity: 0.05,
-        }),
-      );
+      // player tag decal in front of the panel ("P1 · VERMIGLIO"; "P1 · ALFA · TU" in a named match)
+      const seat = PLAYER_NAMES[player];
+      const defaultTex = sideDecalTexture(seat, SIDE_DEFAULT_NAMES[player], '', PLAYER_COLORS[player]);
+      const tagMat = new THREE.MeshStandardNodeMaterial({
+        map: defaultTex,
+        transparent: true,
+        roughness: 0.5,
+        depthWrite: false,
+        emissive: new THREE.Color(PLAYER_COLORS[player]),
+        emissiveIntensity: 0.05,
+      });
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), tagMat);
       tag.rotation.x = -Math.PI / 2;
       tag.position.set(cx, 0.002, b.z1 + 0.34);
       this.scene.add(tag);
+      const defaultText = railLabel(seat, SIDE_DEFAULT_NAMES[player]);
+      this.sideDecals[player] = {
+        material: tagMat,
+        color: PLAYER_COLORS[player],
+        seat,
+        defaultText,
+        defaultTex,
+        text: defaultText,
+        custom: null,
+      };
 
       for (let i = 0; i < 7; i++) {
         const slot = new SlotAnchor(player, i, this.mats.brass);
@@ -761,12 +978,12 @@ export class SceneManager {
   }
 
   /* ── front chamfer: score LEDs + turn bar ───────────────────── */
-  private buildFrontChamfer(): EmissiveHandle {
+  private buildFrontChamfer(): { handle: EmissiveHandle; mesh: THREE.Mesh } {
     const angle = Math.atan2(TABLE.chamferDrop, TABLE.maxZ - TABLE.chamferZ); // slope
     const ledGeo = new RoundedBoxGeometry(0.44, 0.05, 0.13, 2, 0.02);
     const bezelGeo = new RoundedBoxGeometry(0.52, 0.04, 0.2, 2, 0.02);
     for (const player of [0, 1] as PlayerId[]) {
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < SCORE_LED_COUNT; i++) {
         const p = scoreLedPosition(player, i);
         const led = emissiveMaterial('#2A2018', 0.5);
         const m = new THREE.Mesh(ledGeo, led.material);
@@ -783,16 +1000,17 @@ export class SceneManager {
     }
     const mid = scoreLedPosition(0, 0).setX(0);
     const bar = emissiveMaterial('#F2EDE4', 1.2);
-    const barMesh = new THREE.Mesh(new RoundedBoxGeometry(4.2, 0.05, 0.08, 2, 0.02), bar.material);
+    const barMesh = new THREE.Mesh(new RoundedBoxGeometry(TURN_BAR_W, 0.05, 0.08, 2, 0.02), bar.material);
     barMesh.position.copy(mid);
     barMesh.rotation.x = angle;
     barMesh.translateY(0.012);
+    barMesh.name = 'turn-bar';
     this.scene.add(barMesh);
-    const barBezel = new THREE.Mesh(new RoundedBoxGeometry(4.36, 0.04, 0.17, 2, 0.02), this.mats.brass);
+    const barBezel = new THREE.Mesh(new RoundedBoxGeometry(TURN_BAR_W + 0.16, 0.04, 0.17, 2, 0.02), this.mats.brass);
     barBezel.position.copy(mid);
     barBezel.rotation.x = angle;
     this.scene.add(barBezel);
-    return bar;
+    return { handle: bar, mesh: barMesh };
   }
 
   /* ── brutalist vault architecture ───────────────────────────── */
@@ -952,7 +1170,7 @@ export class SceneManager {
 
   /**
    * A wave of `hex` light runs along a player's whole score rail `laps` times (showdown armed, victory chase),
-   * then every module returns to what the score says.
+   * then every module returns to what the score says. Lasts exactly `scoreWaveDuration(laps)`.
    */
   scoreWave(player: PlayerId, hex: string, laps = 1): void {
     const leds = this.scoreLeds[player];
@@ -960,14 +1178,31 @@ export class SceneManager {
     leds.forEach((l, i) => {
       const rest = { color: l.color.value.clone(), level: l.color.value.equals(this.tmpColor.set('#2A2018')) ? 0.5 : 2.2 };
       gsap.killTweensOf(l.intensity);
-      const tl = gsap.timeline({ delay: i * 0.06 });
+      const tl = gsap.timeline({ delay: i * WAVE_STAGGER });
       for (let k = 0; k < laps; k++) {
-        tl.call(() => l.color.value.copy(tint), [], k * 0.62);
-        tl.fromTo(l.intensity, { value: 9 }, { value: 1.2, duration: 0.5, ease: 'power2.out', immediateRender: false }, k * 0.62);
+        tl.call(() => l.color.value.copy(tint), [], k * WAVE_LAP);
+        tl.fromTo(
+          l.intensity,
+          { value: 9 },
+          { value: 1.2, duration: WAVE_FLASH, ease: 'power2.out', immediateRender: false },
+          k * WAVE_LAP,
+        );
       }
       tl.call(() => l.color.value.copy(rest.color));
-      tl.to(l.intensity, { value: rest.level, duration: 0.3 });
+      tl.to(l.intensity, { value: rest.level, duration: WAVE_SETTLE });
     });
+  }
+
+  /**
+   * Exact duration (s) of `scoreWave(player, hex, laps)`, from the same constants: the last module starts
+   * 6 × 0.06 s late, its last lap flashes at (laps − 1) × 0.62 s for 0.5 s, then it settles over 0.3 s
+   * (3 laps → 2.4 s). Pure: the HUD reads it to land the victory footer as the wave ends.
+   */
+  scoreWaveDuration(laps: number): number {
+    // scoreWave runs one lap per started unit (k < laps); a non-finite count runs none
+    const n = Number.isFinite(laps) ? Math.max(0, Math.ceil(laps)) : 0;
+    const flashes = n > 0 ? (n - 1) * WAVE_LAP + WAVE_FLASH : 0;
+    return (SCORE_LED_COUNT - 1) * WAVE_STAGGER + flashes + WAVE_SETTLE;
   }
 
   /** Title-screen idle: a slow brass tide breathing along both score rails. */
@@ -993,17 +1228,101 @@ export class SceneManager {
     this.setScore(1, 0);
   }
 
-  /** Turn bar colour: player colour or neutral paper. */
+  /**
+   * Turn bar: a half bar in the player's colour that slides to the active side (a cue of position, readable without
+   * colour); full, centred and paper-neutral with `null`. The slide is instant under prefers-reduced-motion.
+   */
   setTurn(player: PlayerId | null): void {
     const target = new THREE.Color(player === null ? '#F2EDE4' : PLAYER_COLORS[player]);
     gsap.to(this.turnBar.color.value, { r: target.r, g: target.g, b: target.b, duration: 0.6, ease: 'power2.inOut' });
     gsap.to(this.turnBar.intensity, { value: player === null ? 1.0 : 2.4, duration: 0.6 });
+    // the lit half covers exactly the active player's half of the chamfer slot (P1 left, P2 right)
+    const bar = this.turnBarMesh;
+    const scaleX = player === null ? 1 : 0.5;
+    const x = player === null ? 0 : (player === 0 ? -1 : 1) * (TURN_BAR_W / 4);
+    gsap.killTweensOf(bar.scale, 'x');
+    gsap.killTweensOf(bar.position, 'x');
+    if (calm()) {
+      bar.scale.x = scaleX;
+      bar.position.x = x;
+    } else {
+      gsap.to(bar.scale, { x: scaleX, duration: TURN_SLIDE, ease: 'power2.inOut' });
+      gsap.to(bar.position, { x, duration: TURN_SLIDE, ease: 'power2.inOut' });
+    }
     // side light emphasis
     const [l0, l1] = this.sideLights;
     const a = player === null ? 1 : player === 0 ? 1.18 : 0.82;
     const b = player === null ? 1 : player === 1 ? 1.18 : 0.82;
     gsap.to(l0, { intensity: this.baseSide * a * this.ambienceLevel, duration: 0.8 });
     gsap.to(l1, { intensity: this.baseSide * b * this.ambienceLevel, duration: 0.8 });
+  }
+
+  /**
+   * Side decals in front of the panels: "P1 · <NAME>" / "P2 · <NAME>", plus " · TU" on `localSeat` (uppercase).
+   * `null` restores "P1 · VERMIGLIO" / "P2 · COBALTO". A side is redrawn only when its label changes, after the
+   * webfonts are in (`ensureFonts`); the replaced custom texture is disposed.
+   */
+  setSideLabels(names: readonly [string, string] | null, localSeat: PlayerId | null = null): void {
+    const token = ++this.sideLabelToken;
+    if (!names) {
+      for (const d of this.sideDecals) this.applySideDecal(d, null, '');
+      return;
+    }
+    const label = (p: PlayerId) => ({
+      name: names[p].replace(/\s+/g, ' ').trim().toUpperCase() || SIDE_DEFAULT_NAMES[p],
+      tail: localSeat === p ? 'TU' : '',
+    });
+    const wanted = [label(0), label(1)] as const;
+    void ensureFonts()
+      .catch(() => undefined)
+      .then(() => {
+        if (token !== this.sideLabelToken) return; // a newer call owns the decals
+        wanted.forEach((l, p) => {
+          const d = this.sideDecals[p];
+          if (d) this.applySideDecal(d, l.name, l.tail);
+        });
+      });
+  }
+
+  private applySideDecal(d: SideDecal, name: string | null, tail: string): void {
+    const text = name === null ? d.defaultText : railLabel(d.seat, name, tail);
+    if (text === d.text) return;
+    d.text = text;
+    const old = d.custom;
+    if (name === null || text === d.defaultText) {
+      d.custom = null;
+      d.material.map = d.defaultTex;
+    } else {
+      d.custom = sideDecalTexture(d.seat, name, tail, d.color);
+      d.material.map = d.custom;
+    }
+    old?.dispose();
+  }
+
+  /**
+   * Showdown: the engravings of category `i` (0..6) light up in brass on both sides (the caption under the well and
+   * the well-floor engraving the lifted slab uncovers); `null` puts them all out. Uniform tweens only, no redraw.
+   */
+  highlightCategory(i: number | null): void {
+    const lit = i !== null && Number.isInteger(i) && i >= 0 && i < CATEGORIES.length ? i : null;
+    if (lit === this.litCategory) return;
+    this.litCategory = lit;
+    for (const row of this.slots) for (const s of row) s.lightEngraving(s.index === lit);
+  }
+
+  /**
+   * Optional diegetic well echo, active only with `?diegetic=wells` (see `wellEchoEnabled`), otherwise a no-op:
+   * a short text such as "115" engraved, backlit, on the floor of `player`'s empty well `slot`; `null` clears it.
+   */
+  setEcho(player: PlayerId, slot: number, text: string | null): void {
+    if (!WELL_ECHO) return;
+    this.slots[player][slot]?.setEcho(text);
+  }
+
+  /** Clear every well echo (a no-op without `?diegetic=wells`). */
+  clearEchoes(): void {
+    if (!WELL_ECHO) return;
+    for (const row of this.slots) for (const s of row) s.setEcho(null);
   }
 
   /**
@@ -1119,30 +1438,61 @@ function gearShape(outer: number, notch: number, inner: number, teeth: number): 
   return s;
 }
 
-/** Large faint brass engraving on the well floor (visible only when the slot is empty). */
-function wellFloorTexture(code: string, num: string): THREE.CanvasTexture {
-  const W = 256;
-  const H = 400;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, W, H);
+/** Dashed brass frame shared by the well floor and its echo (the echo replaces only the digit). */
+function wellFrame(ctx: CanvasRenderingContext2D): void {
+  const { width: W, height: H } = ctx.canvas;
   ctx.strokeStyle = 'rgba(166,139,91,0.35)';
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 8]);
   ctx.strokeRect(14, 14, W - 28, H - 28);
   ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(166,139,91,0.42)';
+}
+
+/**
+ * Faint brass engraving on the well floor (visible only when the slot is empty): the key digit large ("3" for
+ * key [3], which also settles P2's mirrored order), a short rule, the category code small ("HAX").
+ */
+function wellFloorTexture(code: string, digit: string): THREE.CanvasTexture {
+  const W = WELL_TEX_W;
+  const H = WELL_TEX_H;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, W, H);
+  wellFrame(ctx);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 30px ${FONT_MONO}`;
-  ctx.fillText(num, W / 2, H / 2 - 52);
-  ctx.font = `700 64px ${FONT_MONO}`;
-  ctx.fillText(code, W / 2, H / 2 + 8);
-  ctx.font = `400 16px ${FONT_MONO}`;
-  ctx.fillText('— SLOT LIBERO —', W / 2, H / 2 + 64);
+  ctx.fillStyle = 'rgba(166,139,91,0.38)';
+  ctx.font = `700 ${WELL_DIGIT_SIZE}px ${FONT_MONO}`;
+  ctx.fillText(digit, W / 2, WELL_DIGIT_Y);
+  ctx.fillStyle = 'rgba(166,139,91,0.46)';
+  ctx.fillRect(W / 2 - 18, WELL_RULE_Y - 1, 36, 2);
+  ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
+  ctx.fillText(code, W / 2, WELL_CODE_Y);
   return toTexture(c);
+}
+
+/**
+ * Well echo, on the echo's own clear canvas: `text` as a backlit engraving where the key digit sits (paper light
+ * inside a dark incision, never a neon sign), framed, ruled and coded like the floor it covers, in brass.
+ */
+function drawWellEcho(ctx: CanvasRenderingContext2D, text: string, code: string): void {
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  wellFrame(ctx);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  fitFont(ctx, text, '700', FONT_MONO, Math.round(WELL_DIGIT_SIZE * 0.72), 48, W - 52);
+  ctx.fillStyle = 'rgba(8,7,6,0.6)';
+  ctx.fillText(text, W / 2, WELL_DIGIT_Y + 3);
+  ctx.fillStyle = 'rgba(242,237,228,0.95)';
+  ctx.fillText(text, W / 2, WELL_DIGIT_Y);
+  ctx.fillStyle = 'rgba(214,186,128,0.85)';
+  ctx.fillRect(W / 2 - 18, WELL_RULE_Y - 1, 36, 2);
+  ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
+  ctx.fillText(code, W / 2, WELL_CODE_Y);
 }
 
 function centerPlaqueTexture(): THREE.CanvasTexture {

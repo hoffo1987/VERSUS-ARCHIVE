@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import './hud.css';
 import type { AudioManager } from '../engine/AudioManager';
+import type { CameraRig } from '../engine/CameraRig';
 import { PLAYER_COLORS, type PlayerId } from '../engine/layout';
 import { CATEGORIES, CAPTAIN_RULES, STAT_KEYS, TAG_SYNERGIES } from '../config/categories';
 import { RARITY, RARITY_ORDER, type Rarity } from '../config/rarity';
@@ -12,6 +13,7 @@ import type { SlotPreview } from '../game/MatchDirector';
 import { isSynergyTag, type SynergyLink } from '../game/synergy';
 import { statLine, teamSynergy } from '../game/rules';
 import type { MatchMode, MatchSummary, ModifierDef, RoundResult, SuddenDeathResult, Team } from '../game/types';
+import type { GameAction } from '../net/protocol';
 import { OnlineLobby } from './OnlineLobby';
 
 export interface HudHandlers {
@@ -29,6 +31,21 @@ export interface HudHandlers {
   slotKey(i: number): void;
   /** Pointer entered (index) / left (null) a dossier column. */
   slotHover(i: number | null): void;
+  /** Open the pause / quit dialog, exactly as Esc does (the menu button: touch screens have no Esc). */
+  pause?(): void;
+}
+
+/**
+ * What the HUD drives on the 3D table (implemented by SceneManager, wired by `attach()`):
+ * the diegetic side labels, the category engraving lit during the showdown, the LED wave timing,
+ * and the optional number echoed in a slot well (behind ?diegetic=wells).
+ */
+export interface TablePort {
+  setSideLabels(names: [string, string] | null, localSeat?: 0 | 1 | null): void;
+  highlightCategory(i: number | null): void;
+  /** Seconds a `scoreWave(player, color, laps)` takes to run its course. */
+  scoreWaveDuration(laps: number): number;
+  setEcho?(player: 0 | 1, slot: number, text: string | null): void;
 }
 
 const noop = () => {};
@@ -100,6 +117,8 @@ export class HUDController {
   localSeat: PlayerId | null = null;
   private onlineRoom: string | null = null;
   private readonly netChip: HTMLDivElement;
+  /** Engine ports from `attach()` (null in tests or with an older main): camera poses and the table. */
+  attached: { rig: CameraRig; table: TablePort } | null = null;
 
   constructor(host: HTMLElement, audio: AudioManager) {
     this.audio = audio;
@@ -242,6 +261,11 @@ export class HUDController {
       this.click();
       this.handlers.gallery();
     });
+  }
+
+  /** Wire the engine: camera pose changes (zone solver) and the table's diegetic ports. Optional. */
+  attach(deps: { rig: CameraRig; table: TablePort }): void {
+    this.attached = deps;
   }
 
   showTitle(_lastMode: MatchMode): void {
@@ -578,8 +602,8 @@ export class HUDController {
     this.setActions('');
   }
 
-  /** Online: this screen's choice is on its way to the relay (it applies when it comes back). */
-  sending(p: PlayerId): void {
+  /** Online: this screen's choice (`action`, when known) is on its way to the relay (it applies when it comes back). */
+  sending(p: PlayerId, _action?: GameAction): void {
     this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">inviato</b> · in attesa del tavolo…`, p);
     this.setActions('');
   }
@@ -937,8 +961,8 @@ export class HUDController {
     }
   }
 
-  /** Connection chip (bottom left, above the help line). */
-  netStatus(text: string, tone: 'ok' | 'warn' | 'bad'): void {
+  /** Connection chip (bottom left, above the help line). `side`: whose connection the text is about. */
+  netStatus(text: string, tone: 'ok' | 'warn' | 'bad', _side?: 'me' | 'opp'): void {
     this.netChip.innerHTML = `<i></i><span>${esc(text)}</span>`;
     this.netChip.dataset.tone = tone;
     this.show(this.netChip, true);

@@ -50,8 +50,8 @@ export function toTexture(canvas: HTMLCanvasElement, srgb = true): THREE.CanvasT
   return t;
 }
 
-/** Fit a single line of text into maxWidth by shrinking the font size. */
-function fitFont(
+/** Fit a single line of text into maxWidth by shrinking the font size (sets `ctx.font`, returns the size). */
+export function fitFont(
   ctx: CanvasRenderingContext2D,
   text: string,
   weight: string,
@@ -343,16 +343,54 @@ export function monogramPortrait(spec: MonogramSpec): THREE.CanvasTexture {
   return toTexture(c);
 }
 
-/** Bold vertical numeral used on the table rail (e.g. "P1", "P2"). Transparent bg. */
-export function railNumeralTexture(text: string, colorHex: string): THREE.CanvasTexture {
-  const W = 512;
-  const H = 128;
-  const [c, ctx] = makeCanvas(W, H);
-  ctx.clearRect(0, 0, W, H);
+/** Rail lettering canvas (512×128 ≈ the 2.6 × 0.65 decal plane) and its type range. */
+const RAIL_W = 512;
+const RAIL_H = 128;
+const RAIL_PAD = 12;
+const RAIL_MAX_SIZE = 96;
+/**
+ * Below this the decal stops shrinking and the name is ellipsized instead. Syne 800 is wide: the default
+ * "P1 · VERMIGLIO" needs ≈ 39.9 px to fit the 488 px line, so the floor must sit under that or it gets cut.
+ */
+const RAIL_MIN_SIZE = 36;
+
+/** Join rail label parts with the archive middot, skipping empty ones: ("P1", "ALFA", "TU") → "P1 · ALFA · TU". */
+export function railLabel(...parts: string[]): string {
+  return parts.filter((p) => p.length > 0).join(' · ');
+}
+
+/**
+ * Rail lettering in Syne 800, `parts` joined with middots, shrunk to fit the canvas. When even the minimum size
+ * overflows, only part `shrink` is ellipsized. Transparent bg.
+ */
+function railTexture(parts: readonly string[], shrink: number, colorHex: string): THREE.CanvasTexture {
+  const [c, ctx] = makeCanvas(RAIL_W, RAIL_H);
+  const maxW = RAIL_W - 2 * RAIL_PAD;
+  let text = railLabel(...parts);
+  fitFont(ctx, text, '800', FONT_DISPLAY, RAIL_MAX_SIZE, RAIL_MIN_SIZE, maxW);
+  const chars = Array.from(parts[shrink] ?? '');
+  while (chars.length > 1 && ctx.measureText(text).width > maxW) {
+    chars.pop();
+    const cut = `${chars.join('').trimEnd()}…`;
+    text = railLabel(...parts.map((p, i) => (i === shrink ? cut : p)));
+  }
+  ctx.clearRect(0, 0, RAIL_W, RAIL_H);
   ctx.fillStyle = colorHex;
-  ctx.font = `800 96px ${FONT_DISPLAY}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  ctx.fillText(text, W / 2, H / 2 + 4);
+  ctx.fillText(text, RAIL_W / 2, RAIL_H / 2 + 4);
   return toTexture(c);
+}
+
+/** Bold numeral / lettering used on the table rail (e.g. "P1", "P2"). Shrinks to fit the canvas. Transparent bg. */
+export function railNumeralTexture(text: string, colorHex: string): THREE.CanvasTexture {
+  return railTexture([text], 0, colorHex);
+}
+
+/**
+ * Side decal in front of a player's panel: "P1 · VERMIGLIO", "P2 · BETA · TU". Shrinks to fit the 512×128 canvas;
+ * past the minimum size only `name` is ellipsized, so the seat and the "TU" tag always survive. Transparent bg.
+ */
+export function sideDecalTexture(seat: string, name: string, tail: string, colorHex: string): THREE.CanvasTexture {
+  return railTexture([seat, name, tail], 1, colorHex);
 }

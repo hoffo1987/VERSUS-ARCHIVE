@@ -4,10 +4,59 @@ import { PEDESTAL } from './layout';
 
 /** Aspect every pose was framed for; narrower screens widen the vertical FOV to keep the same horizontal field. */
 const FRAME_ASPECT = 16 / 9;
+/** Clip planes of the game camera (also used by `poseProjection`). */
+const CAMERA_NEAR = 0.1;
+const CAMERA_FAR = 140;
+/** fittedFov weight per pose: overhead table poses fit the 16:9 horizontal field exactly, close-ups only partly. */
+export const fitWeight = (p: PoseName): number => (p === 'idle' || p === 'swap' ? 1 : 0.4);
+/**
+ * Pointer parallax: world-space camera offset at the edges of the screen (x right, y up). The pointer at the
+ * left/top edge moves the camera by (−x, +y), at the right/bottom edge by (+x, −y); the target never moves.
+ */
+export const PARALLAX = { x: 0.22, y: 0.11 } as const;
 /** prefers-reduced-motion: camera shake is toned down. */
-/** fitFov weight per pose: overhead table poses fit the 16:9 horizontal field exactly, close-ups only partly. */
-const fitWeight = (p: PoseName): number => (p === 'idle' || p === 'swap' ? 1 : 0.4);
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Vertical FOV that keeps a pose's authored (16:9) horizontal field on narrower screens, so both rows of
+ * slots stay in frame on 16:10 / 3:2 laptops and 4:3. `weight` 1 = exact fit (overhead table poses),
+ * lower = partial (close-ups keep some of their tightness). Wider screens keep the authored FOV.
+ */
+export function fittedFov(fov: number, weight: number, aspect: number): number {
+  if (aspect >= FRAME_ASPECT) return fov;
+  const half = THREE.MathUtils.degToRad(fov) / 2;
+  const fit = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(half) * FRAME_ASPECT) / aspect));
+  return Math.min(fov + (fit - fov) * weight, 80);
+}
+
+/**
+ * The camera of a named pose at rest, written into `out`: position, look-at target, fitted FOV, aspect and clip
+ * planes exactly as the rig frames that pose once its tween has landed, without breathing, shake, FOV punch,
+ * dolly, roll, kick or lens shift. `parallax` is a world-space offset of the camera position, as the rig applies
+ * for the pointer (see `PARALLAX` for its extremes). Lens shift is not part of the projection: a horizontal
+ * shift `s` (`CameraRig.lensShift`) moves every projected point by `s × viewport width` to the right.
+ * Pure: reads nothing from a live rig, so the HUD can project the pose a camera is still travelling to.
+ */
+export function poseProjection(
+  pose: PoseName,
+  aspect: number,
+  out: THREE.PerspectiveCamera,
+  parallax?: { x: number; y: number },
+): THREE.PerspectiveCamera {
+  const p = POSES[pose];
+  out.position.set(p.position[0] + (parallax?.x ?? 0), p.position[1] + (parallax?.y ?? 0), p.position[2]);
+  out.up.set(0, 1, 0);
+  out.lookAt(p.target[0], p.target[1], p.target[2]);
+  out.clearViewOffset();
+  out.zoom = 1;
+  out.near = CAMERA_NEAR;
+  out.far = CAMERA_FAR;
+  out.aspect = aspect;
+  out.fov = fittedFov(p.fov, fitWeight(pose), aspect);
+  out.updateMatrixWorld(true);
+  out.updateProjectionMatrix();
+  return out;
+}
 
 export interface CameraPose {
   position: [number, number, number];
@@ -85,10 +134,11 @@ export class CameraRig {
   /** Dip to black 0..1 requested by the attract programme (the renderer reads it every frame). */
   fade = 0;
   private attractTl: gsap.core.Timeline | null = null;
+  private readonly poseListeners = new Set<(pose: PoseName, duration: number) => void>();
 
   constructor(aspect: number) {
     const p = POSES.title;
-    this.camera = new THREE.PerspectiveCamera(p.fov, aspect, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(p.fov, aspect, CAMERA_NEAR, CAMERA_FAR);
     this.state = {
       px: p.position[0],
       py: p.position[1],
@@ -104,22 +154,42 @@ export class CameraRig {
     });
   }
 
+  /**
+   * Viewport aspect. The lens shift is a view offset in fractions of the frame (see `update()`), so the
+   * projection keeps this aspect while it is active as well.
+   */
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
 
+  /** The lens shift actually in the projection right now (eases towards `lensShift`, the target). */
+  get lensShiftNow(): number {
+    return this.shiftCur;
+  }
+
   /**
-   * Vertical FOV that keeps a pose's authored (16:9) horizontal field on narrower screens, so both rows of
-   * slots stay in frame on 16:10 / 3:2 laptops and 4:3. `weight` 1 = exact fit (overhead table poses),
-   * lower = partial (close-ups keep some of their tightness). Wider screens keep the authored FOV.
+   * Called by goTo() / snap() (and when attract mode starts, as 'title') with the DESTINATION pose and the
+   * move's duration in seconds (0 for a snap), as soon as the move starts: the HUD lays out for where the camera
+   * is going, not where it is. A custom CameraPose reports the rig's current pose name (the named pose it
+   * belongs to, e.g. 'mythic' during a cinematic). Returns the unsubscribe function.
    */
-  private fitFov(fov: number, weight: number): number {
-    const a = this.camera.aspect;
-    if (a >= FRAME_ASPECT) return fov;
-    const half = THREE.MathUtils.degToRad(fov) / 2;
-    const fit = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(half) * FRAME_ASPECT) / a));
-    return Math.min(fov + (fit - fov) * weight, 80);
+  onPose(cb: (pose: PoseName, duration: number) => void): () => void {
+    this.poseListeners.add(cb);
+    return () => {
+      this.poseListeners.delete(cb);
+    };
+  }
+
+  private emitPose(duration: number): void {
+    for (const cb of [...this.poseListeners]) {
+      // a broken listener must never stall the camera (or the match flow awaiting it)
+      try {
+        cb(this.current, duration);
+      } catch (err) {
+        console.error('[CameraRig] onPose listener failed', err);
+      }
+    }
   }
 
   /** Smoothly move to a named pose or a custom pose. */
@@ -132,7 +202,7 @@ export class CameraRig {
     this.stopAttract();
     this.tween?.kill();
     const duration = opts.duration ?? 1.2;
-    return new Promise((resolve) => {
+    const arrived = new Promise<void>((resolve) => {
       this.tween = gsap.to(this.state, {
         px: target.position[0],
         py: target.position[1],
@@ -148,6 +218,8 @@ export class CameraRig {
         onInterrupt: () => resolve(),
       });
     });
+    this.emitPose(duration);
+    return arrived;
   }
 
   /** Jump instantly. */
@@ -166,6 +238,7 @@ export class CameraRig {
       fov: t.fov,
       fit: fitWeight(this.current),
     });
+    this.emitPose(0);
   }
 
   /**
@@ -208,6 +281,8 @@ export class CameraRig {
     }
     if (order.length) tl.add(loop);
     this.attractTl = tl;
+    // the opening move above takes 1.8 s
+    this.emitPose(1.8);
   }
 
   stopAttract(): void {
@@ -292,9 +367,8 @@ export class CameraRig {
     pz += Math.sin(t * 0.17 + 2.1) * b * 0.6;
 
     // pointer parallax
-    const par = this.parallax * 0.22;
-    px += this.pointerSmooth.x * par;
-    py -= this.pointerSmooth.y * par * 0.5;
+    px += this.pointerSmooth.x * PARALLAX.x * this.parallax;
+    py -= this.pointerSmooth.y * PARALLAX.y * this.parallax;
 
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
@@ -312,7 +386,7 @@ export class CameraRig {
     this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll);
 
     this.fovPunch *= Math.exp(-dt * 5);
-    const fov = this.fitFov(s.fov, s.fit) + this.fovPunch;
+    const fov = fittedFov(s.fov, s.fit, this.camera.aspect) + this.fovPunch;
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
@@ -323,8 +397,13 @@ export class CameraRig {
     this.shiftCur += (this.lensShift - this.shiftCur) * (1 - Math.exp(-dt * 4));
     if (Math.abs(this.shiftCur - this.lensShift) < 1e-4) this.shiftCur = this.lensShift;
     if (this.shiftCur !== prev || (this.shiftCur !== 0) !== (this.camera.view?.enabled ?? false)) {
+      // setViewOffset() forces aspect = fullWidth / fullHeight (1 here) and clearViewOffset() never restores it:
+      // keep the viewport's aspect (the offset is in fractions of the frame, so the shift itself is unchanged)
+      const aspect = this.camera.aspect;
       if (Math.abs(this.shiftCur) < 1e-4) this.camera.clearViewOffset();
       else this.camera.setViewOffset(1, 1, -this.shiftCur, 0, 1, 1);
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
     }
   }
 }
