@@ -35,7 +35,7 @@ const flag = (n, d) => {
   const i = args.indexOf(n);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ['--base', '--axe', '--runs', '--vps', '--tag'];
+const VALUE_FLAGS = ['--base', '--axe', '--runs', '--vps', '--tag', '--only'];
 const outDir = args.find((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1])) ?? '/tmp/ui-audit';
 const base = flag('--base', 'http://127.0.0.1:5173');
 const axePath = flag('--axe', null);
@@ -45,6 +45,8 @@ const perfMode = args.includes('--perf');
 // --merge: combine every audit-*.json in outDir into audit.json + report.md + contact sheets.
 const tag = flag('--tag', null);
 const mergeMode = args.includes('--merge');
+// --only a,b,c: play the same scripted flow but capture only these states (re-take part of a run)
+const onlyStates = flag('--only', null)?.split(',') ?? null;
 fs.mkdirSync(outDir, { recursive: true });
 
 const ALL_VPS = [
@@ -704,6 +706,7 @@ function summarise(m) {
 
 function makeCapture(page, ctx) {
   return async function capture(name, opts = {}) {
+    if (onlyStates && !onlyStates.includes(name)) return;
     const t0 = Date.now();
     await page.evaluate(() => {
       window.__VA.gsap.globalTimeline.timeScale(0);
@@ -872,10 +875,13 @@ async function localMatch(page, ctx, cfg) {
   const done = new Set();
   // a capture freezes the game for minutes: the stuck clock restarts after each one
   let lastChange = Date.now();
+  let captureMs = 0; // the match timeout counts play time only
   const once = async (key, fn) => {
     if (done.has(key)) return false;
     done.add(key);
+    const c0 = Date.now();
     await fn();
+    captureMs += Date.now() - c0;
     lastChange = Date.now();
     return true;
   };
@@ -904,7 +910,7 @@ async function localMatch(page, ctx, cfg) {
       lastChange = Date.now();
     }
     if (Date.now() - lastChange > (st.phase === 'VICTORY' || st.phase === 'SHOWDOWN' || st.phase === 'SUDDEN_DEATH' ? 300000 : 120000)) throw new Error(`stuck at ${key}`);
-    if (Date.now() - t0 > 1500000) throw new Error('match timeout');
+    if (Date.now() - t0 - captureMs > 1500000) throw new Error('match timeout');
 
     if (st.phase === 'MODIFIER' && st.modal) {
       if (await once('modifier', () => capture('modifier', { targets: 'stage' }))) await page.click('.va-modal');
@@ -1300,13 +1306,19 @@ async function contactSheets(all) {
     const order = ['normal', 'worst', 'online'];
     for (const f of parts) {
       const a = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'));
-      all.runs.push(...a.runs);
+      for (const r of a.runs) if (!all.runs.includes(r)) all.runs.push(r);
       all.results.push(...a.results);
       all.errors.push(...a.errors);
       if (a.worst) all.worst = a.worst;
     }
     all.runs.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-    all.results.sort((a, b) => order.indexOf(a.run) - order.indexOf(b.run));
+    // a re-take (--only) of a state replaces the earlier capture of the same run/state
+    const byKey = new Map();
+    for (const e of all.results) byKey.set(`${e.run}/${e.state}`, e);
+    all.results = [...byKey.values()];
+    const flow = ['title', 'lobby-form', 'gallery-grid', 'gallery-detail', 'modifier', 'turn-banner', 'mythic', 'dossier-p1-early', 'dossier-hover', 'dossier-p2-early', 'quit', 'dossier-late', 'dossier-p2-late', 'swap', 'swap-picks', 'showdown', 'sudden', 'victory', 'lobby-waiting', 'online-dossier', 'online-warn', 'online-remote', 'online-notice'];
+    const fi = (st) => (flow.includes(st) ? flow.indexOf(st) : 99);
+    all.results.sort((a, b) => order.indexOf(a.run) - order.indexOf(b.run) || fi(a.state) - fi(b.state));
     fs.writeFileSync(path.join(outDir, 'audit.json'), JSON.stringify(all, null, 1));
     writeReport(all);
     await contactSheets(all).catch((e) => log('contact sheet error', e.message));
