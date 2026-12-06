@@ -1,0 +1,477 @@
+/* ───────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — Masthead (.va-top) and network line (.va-net)
+   docs/UI-DESIGN.md §1 «Turno» / «Rete», §2, §3.1, §3.5, §3.5.1, §3.6.6, §6, §7.2.
+   Zone T: three separate plates on the 12-column row — P1 seat 1 / 4 · rail 5 / 9 · P2 seat 10 / 13 —
+   each sized to its content inside its columns; row 2 holds the MOD description on demand.
+   Zone N: one line under the seat concerned (columns 1–2 / 11–12).
+   P1 / P2 never by colour alone: position, ■ / ● seal, 4 px bar on the outer edge, solid vs hatched ticks,
+   ◀ / ▶ arrows, inverted paper for the active seat. No text in a player colour.
+   Requires tokens.css + base.css.
+   ─────────────────────────────────────────────────────────────── */
+
+/* ── root ─────────────────────────────────────────────────────── */
+.va-top {
+  top: var(--edge);
+  grid-template-rows: var(--mast-h) auto;
+  align-items: stretch;
+  contain: layout paint;
+  /* draft ticks: 14 × 5 px + 13 × 3 px = 109 px at 720p */
+  --tick-w: max(5px, calc(0.6944 * var(--u)));
+  --tick-gap: max(3px, calc(0.4167 * var(--u)));
+  --tick-h: calc(3 * var(--bl));
+}
+
+/* ── seats ────────────────────────────────────────────────────── */
+.va-top .va-seat {
+  grid-row: 1;
+  grid-column: 1 / 4;
+  justify-self: start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto auto;
+  grid-template-rows: var(--lh-name) var(--lh-label);
+  grid-template-areas:
+    'g name tag score'
+    '. chips chips score';
+  align-content: center;
+  align-items: center;
+  padding-inline: var(--gut);
+  transition:
+    background-color var(--dur-state) var(--ease-enter),
+    border-color var(--dur-state) var(--ease-enter),
+    color var(--dur-state) var(--ease-enter);
+}
+/* the 4 px player bar on the outer edge (a mark, ≥ 3:1 on graphite and on paper) */
+.va-top .va-seat[data-side='0'] {
+  border-inline-start: 4px solid var(--pc);
+}
+.va-top .va-seat[data-side='1'] {
+  grid-column: 10 / 13;
+  justify-self: end;
+  grid-template-columns: auto auto minmax(0, auto) auto;
+  grid-template-areas:
+    'score tag name g'
+    'score chips chips .';
+  border-inline-end: 4px solid var(--pc);
+}
+
+/* seal: sized on --t-name (Masthead.ts reads its font size as the name's starting size) */
+.va-top .va-seat > .va-g {
+  grid-area: g;
+  font-size: var(--t-name);
+  margin-inline-end: var(--bl);
+}
+.va-top .va-seat[data-side='1'] > .va-g {
+  margin-inline: var(--bl) 0;
+}
+
+/* name: Oswald 600, fitted once (--fs-draft / --fs-show) down to 12 px, never an ellipsis */
+.va-top .va-seat__name {
+  grid-area: name;
+  min-inline-size: 0;
+  font-family: var(--f-cond);
+  font-weight: 600;
+  font-size: var(--fs-draft, var(--t-name));
+  line-height: var(--lh-name);
+  letter-spacing: var(--tr-name);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-ink-1);
+}
+.va-top .va-seat[data-side='1'] .va-seat__name {
+  justify-self: end;
+  text-align: end;
+}
+.va-top[data-mode='draft'] .va-seat__name.is-wrap,
+.va-top[data-mode='showdown'] .va-seat__name.is-wrap-sd {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: var(--lh-label);
+}
+
+/* «TU» / «CPU»: a small framed label after the name (before it on P2, mirrored) */
+.va-top .va-seat__tag {
+  grid-area: tag;
+  margin-inline-start: var(--bl);
+  padding-inline: var(--hb);
+  border: 1px solid var(--c-rule);
+  line-height: calc(var(--lh-label) - 2px);
+  color: var(--c-ink-2);
+  white-space: nowrap;
+}
+.va-top .va-seat[data-side='1'] .va-seat__tag {
+  margin-inline: 0 var(--bl);
+}
+
+/* status chips «REROLL ×1» «SWAP ×1» (state, for both players; the command lives in the Scheda) */
+.va-top .va-seat__chips {
+  grid-area: chips;
+  display: flex;
+  gap: var(--bl);
+  min-inline-size: 0;
+}
+.va-top .va-seat[data-side='1'] .va-seat__chips {
+  justify-content: flex-end;
+}
+.va-top .va-seat__chip {
+  padding-inline: var(--hb);
+  border: 1px solid var(--c-rule);
+  line-height: calc(var(--lh-label) - 2px);
+  color: var(--c-ink-1);
+  white-space: nowrap;
+}
+.va-top .va-seat__chip.is-spent {
+  color: var(--c-ink-3);
+  border-style: dashed;
+}
+.va-top .va-seat__n {
+  font-weight: 700;
+}
+
+/* score (showdown only): Mono 700 in a fixed 2ch box, towards the centre of the screen */
+.va-top .va-seat__score {
+  grid-area: score;
+  display: none;
+  inline-size: 2ch;
+  margin-inline-start: var(--gut);
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: var(--t-num-m);
+  line-height: var(--lh-num-m);
+  letter-spacing: 0;
+  text-align: center;
+  color: var(--c-ink-1);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.va-top .va-seat[data-side='1'] .va-seat__score {
+  margin-inline: 0 var(--gut);
+}
+
+/* showdown: chips out, digits in; one row, name fitted to the narrower width */
+.va-top[data-mode='showdown'] .va-seat {
+  grid-template-rows: auto;
+  grid-template-areas: 'g name tag score';
+}
+.va-top[data-mode='showdown'] .va-seat[data-side='1'] {
+  grid-template-areas: 'score tag name g';
+}
+.va-top[data-mode='showdown'] .va-seat__chips {
+  display: none;
+}
+.va-top[data-mode='showdown'] .va-seat__score {
+  display: block;
+}
+.va-top[data-mode='showdown'] .va-seat__name {
+  font-size: var(--fs-show, var(--fs-draft, var(--t-name)));
+}
+
+/* ── rail ─────────────────────────────────────────────────────── */
+.va-top .va-rail {
+  grid-row: 1;
+  grid-column: 5 / 9;
+  justify-self: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--gut);
+  padding-inline: var(--gut);
+}
+
+/* «03/14» Mono 700 (the word «ESTRAZIONE» is in the turn Targa's kicker and in the accessible name) */
+.va-top .va-rail__label {
+  display: block;
+  flex: none;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--c-ink-1);
+}
+.va-top .va-rail:is([data-label='phase'], [data-label='fallback']) .va-rail__label {
+  flex: 0 1 auto;
+  max-inline-size: 22ch;
+  white-space: normal;
+  text-wrap: balance;
+}
+.va-top .va-rail__label .va-g {
+  margin-inline-end: 0.3em;
+}
+/* held while the Targa says the same thing (§2), still laid out for the FLIP rectangle */
+.va-top .va-rail__label.is-held {
+  visibility: hidden;
+}
+
+/* 14 ticks: P1 solid, P2 hatched 45°, future = ink-4 outline, current = ink-1 outline + pulse */
+.va-top .va-rail__ticks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--tick-gap);
+}
+.va-top .va-rail:is([data-label='phase'], [data-label='fallback']) .va-rail__ticks {
+  display: none;
+}
+.va-top .va-tick {
+  position: relative;
+  inline-size: var(--tick-w);
+  block-size: var(--tick-h);
+  box-shadow: inset 0 0 0 1px var(--c-ink-4);
+}
+.va-top .va-tick::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.va-top .va-tick[data-owner='0']::before {
+  background-color: var(--c-p1);
+}
+.va-top .va-tick[data-owner='1']::before {
+  background-image: repeating-linear-gradient(45deg, var(--c-p2) 0 2px, transparent 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--c-p2);
+}
+.va-top .va-tick[data-t='done'] {
+  box-shadow: none;
+}
+.va-top .va-tick[data-t='done']::before {
+  opacity: 1;
+}
+.va-top .va-tick[data-t='now'] {
+  box-shadow: inset 0 0 0 1px var(--c-ink-1);
+}
+.va-top .va-tick[data-t='now']::before {
+  opacity: 1;
+  animation: va-tick-pulse 1.2s var(--ease-move) infinite alternate;
+}
+@keyframes va-tick-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* showdown strip: 7 cells, code + outcome (◀ towards P1, ▶ towards P2, = tie; ◀◀ / ▶▶ for the ×2 round) */
+.va-top .va-strip {
+  display: none;
+  flex: none;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.va-top[data-mode='showdown'] .va-strip {
+  display: flex;
+}
+.va-top[data-mode='showdown'] .va-rail__ticks,
+.va-top[data-mode='showdown'] .va-rail:not([data-label='fallback']) .va-rail__label {
+  display: none;
+}
+.va-top .va-cell {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--hb);
+  border-inline-start: 1px solid var(--c-rule);
+  color: var(--c-ink-2);
+}
+.va-top .va-cell:first-child {
+  border-inline-start: 0;
+}
+.va-top .va-cell__vis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.va-top .va-cell__code {
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-label);
+  line-height: var(--lh-label);
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  /* the tracking after the last letter would push the code off-centre */
+  margin-inline-end: calc(-1 * var(--tr-label));
+}
+.va-top .va-cell__mark {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  block-size: calc(3 * var(--bl));
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: var(--t-label);
+  line-height: 1;
+  color: var(--c-ink-1);
+}
+.va-top .va-cell:not([data-t='done']) .va-cell__mark .va-g {
+  visibility: hidden;
+}
+.va-top .va-cell__x2 {
+  color: var(--c-accent);
+}
+.va-top .va-cell[data-t='now'] {
+  color: var(--c-ink-1);
+  box-shadow: inset 0 0 0 1px var(--c-ink-1);
+}
+.va-top .va-cell[data-t='now'] .va-cell__code {
+  font-weight: 700;
+}
+.va-top .va-cell[data-t='done'] {
+  color: var(--c-ink-1);
+}
+
+/* «S»: Squadra (one 24 px target, 44 on touch); inverted paper while the Squadra is open */
+.va-top .va-rail__team {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: var(--hit);
+  min-block-size: var(--hit);
+  border: 1px solid var(--c-rule);
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: var(--t-label);
+  line-height: var(--lh-label);
+  color: var(--c-ink-1);
+  transition:
+    background-color var(--dur-tap) var(--ease-enter),
+    border-color var(--dur-tap) var(--ease-enter);
+}
+.va-top .va-rail__team[aria-expanded='true'] {
+  background-color: var(--c-paper);
+  border-color: var(--c-paper);
+  color: var(--c-ground);
+}
+
+/* MOD chip: the modifier label (Oswald --t-word), its colour only as the leading bar */
+.va-top .va-rail__mod {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--hit);
+  padding-inline: var(--bl);
+  border: 1px solid var(--c-rule);
+  border-inline-start: max(3px, var(--hb)) solid var(--mc, var(--c-ink-2));
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-word);
+  line-height: var(--lh-word);
+  letter-spacing: var(--tr-word);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-ink-1);
+  transition: border-color var(--dur-tap) var(--ease-enter);
+}
+.va-top .va-rail__mod.is-held {
+  visibility: hidden;
+}
+.va-top .va-rail__mod[aria-expanded='true'] {
+  border-block-color: var(--c-ink-2);
+  border-inline-end-color: var(--c-ink-2);
+}
+@media (hover: hover) {
+  .va-top .va-rail__team:hover,
+  .va-top .va-rail__mod:hover {
+    border-block-color: var(--c-ink-2);
+    border-inline-end-color: var(--c-ink-2);
+  }
+  .va-top .va-rail__team:hover {
+    border-inline-start-color: var(--c-ink-2);
+  }
+}
+
+/* MOD description (row 2 under the rail): hover, focus or tap; one Oswald sentence on an opaque plate */
+.va-top .va-top__desc {
+  grid-row: 2;
+  grid-column: 5 / 9;
+  justify-self: center;
+  max-inline-size: 100%;
+  margin-block-start: var(--bl);
+  padding: var(--hb) var(--gut);
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  text-wrap: pretty;
+  color: var(--c-ink-1);
+}
+
+/* ── network line (zone N) ────────────────────────────────────── */
+.va-net {
+  position: absolute;
+  top: calc(var(--mast-bot) + var(--bl));
+  max-inline-size: calc(2 * var(--col) + var(--gut));
+  display: flex;
+  align-items: baseline;
+  gap: var(--bl);
+  padding: var(--hb) var(--bl);
+  contain: layout paint;
+  --tc: var(--c-ok);
+}
+.va-net[data-side='0'] {
+  left: calc(var(--frame-x) + var(--edge));
+  border-inline-start: 2px solid var(--tc);
+}
+.va-net[data-side='1'] {
+  right: calc(var(--frame-x) + var(--edge));
+  border-inline-end: 2px solid var(--tc);
+}
+.va-net[data-tone='warn'] {
+  --tc: var(--c-warn);
+}
+.va-net[data-tone='bad'] {
+  --tc: var(--c-bad);
+}
+.va-net > .va-g {
+  font-size: var(--t-meta);
+}
+/* Mono 12 / 16: 20 px tall on one line, 36 when it wraps (§3.5); words in ink-1, sentence case on screen */
+.va-net__text {
+  display: block;
+  min-inline-size: 0;
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-meta);
+  line-height: var(--lh-meta);
+  color: var(--c-ink-1);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.va-net__text::first-letter {
+  text-transform: uppercase;
+}
+
+/* ── reduced motion (§7.4): the current tick does not pulse (fixed outline) ── */
+@media (prefers-reduced-motion: reduce) {
+  .va-top .va-tick[data-t='now']::before {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+/* ── forced colours (§6.6): marks become system ink, the hatch and the dashes stay ── */
+@media (forced-colors: active) {
+  .va-top .va-seat,
+  .va-top .va-seat__tag,
+  .va-top .va-seat__chip,
+  .va-top .va-rail__team,
+  .va-top .va-rail__mod,
+  .va-net {
+    border-color: CanvasText;
+  }
+  .va-top .va-tick,
+  .va-top .va-tick::before {
+    forced-color-adjust: none;
+  }
+  .va-top .va-tick[data-owner='0']::before {
+    background-color: CanvasText;
+  }
+  .va-top .va-tick[data-owner='1']::before {
+    background-image: repeating-linear-gradient(45deg, CanvasText 0 2px, transparent 2px 4px);
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .va-top .va-tick {
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+}
