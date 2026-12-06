@@ -434,10 +434,15 @@ function measureInPage(opts) {
     const rects = [...rg.getClientRects()];
     const vis = rects.map((r) => clip(r, cc)).filter(Boolean);
     if (!vis.length) continue;
+    // cut text: a line hidden by a clamp, or a line shortened sideways (ellipsis, overflow). A glyph box
+    // taller than a tight line-height is not a cut.
+    const cut = rects.some((r) => {
+      const k = clip(r, cc);
+      if (!k) return r.width > 1;
+      return r.width - (k.r - k.l) > 1.5 || r.height - (k.b - k.t) > r.height * 0.45;
+    });
     const s = cs(el);
     const tops = new Set(rects.map((r) => Math.round(r.top)));
-    const full = rects.reduce((a, r) => a + r.width * r.height, 0);
-    const shown = vis.reduce((a, r) => a + (r.r - r.l) * (r.b - r.t), 0);
     const upper = s.textTransform === 'uppercase' || raw === raw.toUpperCase();
     const fam = s.fontFamily.toLowerCase();
     const px = parseFloat(s.fontSize);
@@ -456,7 +461,7 @@ function measureInPage(opts) {
       min,
       below: px < min - 0.05,
       lines: tops.size,
-      clipped: shown < full * 0.98,
+      clipped: cut,
       color: col(s.color),
       op: Math.round(op * 1000) / 1000,
       rect: { x: u.l, y: u.t, w: u.r - u.l, h: u.b - u.t },
@@ -514,7 +519,10 @@ function measureInPage(opts) {
     if (!seen.has(k)) seen.set(k, new Set());
     seen.get(k).add(t.panel);
   }
-  const duplicates = [...seen].filter(([, s]) => s.size > 1).map(([text, s]) => ({ text, panels: [...s] }));
+  // the two players' mirrored panels share their labels by design (PWR, SQUADRA…): only a third panel repeats
+  const MIRROR = [['ledger P1', 'ledger P2'], ['duel P1', 'duel P2']];
+  const isMirror = (set) => set.size === 2 && MIRROR.some(([a, b]) => set.has(a) && set.has(b));
+  const duplicates = [...seen].filter(([, s]) => s.size > 1 && !isMirror(s)).map(([text, s]) => ({ text, panels: [...s] }));
 
   /* interactive targets (pointer / touch) */
   const interactive = [];
