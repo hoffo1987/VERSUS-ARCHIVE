@@ -27,7 +27,8 @@
 .va-hud [data-interactive] {
   pointer-events: auto;
 }
-.va-hud button {
+/* reset at zero specificity so single-class button styles (.va-btn…) always win */
+:where(.va-hud) button {
   font: inherit;
   color: inherit;
   background: none;
@@ -443,6 +444,7 @@
   cursor: pointer;
 }
 .va-stat.is-free:hover,
+.va-stat.is-hover,
 .va-stat.is-focus {
   background: color-mix(in srgb, var(--pc, #f2ede4) 20%, transparent);
 }
@@ -580,8 +582,9 @@
 }
 
 .va-toasts {
+  /* own lane just above the dossier: never under the turn banner or the pedestal */
   position: absolute;
-  top: calc(124px * var(--va-s));
+  bottom: calc(262px * var(--va-s));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -637,6 +640,8 @@
   transform: translate(-50%, 0);
   text-align: center;
   will-change: transform;
+  /* follows a projected 3D anchor every frame: fade only, never animate the position */
+  transition: opacity 420ms var(--va-ease);
 }
 .va-duel__num {
   font-size: calc(76px * var(--va-s));
@@ -897,6 +902,9 @@
   position: absolute;
   left: calc(18px * var(--va-s));
   bottom: calc(14px * var(--va-s));
+}
+.va-hud--dossier .va-help {
+  opacity: 0;
 }
 
 @media (max-width: 1280px) {

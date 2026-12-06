@@ -60,10 +60,11 @@ function pickWeighted(pool: CharacterEntry[], rng: Rng): CharacterEntry {
 /**
  * Balanced-but-unpredictable deck:
  * - 2–3 MYTHIC guaranteed, 3–4 EPIC, 4–5 RARE, the rest CULT;
- * - with 2 mythics each player gets one; there is a mythic in each half of the draft
- *   and never two in a row;
+ * - mythics are split between the players (1–1 or 2–1, never 3–0); there is a mythic
+ *   in each half of the draft and never two in a row;
  * - the remaining draws are shuffled several times and one of the fairest
- *   orders (rarity tiers split evenly between the players) is kept.
+ *   orders (rarity tiers split evenly between the players, mythics included) is kept,
+ *   so the player with fewer mythics tends to get the stronger rest of the deck.
  */
 export function buildDeck(seed: number, roster: readonly CharacterEntry[] = ROSTER): MatchDeck {
   const rng = mulberry32(seed);
@@ -86,7 +87,8 @@ export function buildDeck(seed: number, roster: readonly CharacterEntry[] = ROST
     const cand = shuffle(Array.from({ length: DRAFT_PICKS }, (_, i) => i), rng).slice(0, mythic).sort((a, b) => a - b);
     const noAdjacent = cand.every((p, i) => i === 0 || p - cand[i - 1]! > 1);
     const bothHalves = mythic < 2 || (cand.some((p) => p < 7) && cand.some((p) => p >= 7));
-    const parity = mythic !== 2 || cand[0]! % 2 !== cand[1]! % 2;
+    // both players must get at least one mythic (2 → 1–1, 3 → 2–1)
+    const parity = mythic < 2 || new Set(cand.map((p) => p % 2)).size === 2;
     const notFirst = cand[0]! > 0; // let the vault warm up before the first OP drop
     if (noAdjacent && bothHalves && parity && notFirst) {
       mPos = cand;
@@ -99,12 +101,19 @@ export function buildDeck(seed: number, roster: readonly CharacterEntry[] = ROST
   const free = Array.from({ length: DRAFT_PICKS }, (_, i) => i).filter((i) => !mPos.includes(i));
   let bestOrder = others.slice();
   let bestScore = Infinity;
+  const weight = (c: CharacterEntry) => RARITY[c.rarity].tier * 10 + c.overall / 10;
+  let mEven = 0;
+  let mOdd = 0;
+  mPos.forEach((p, i) => {
+    if (p % 2 === 0) mEven += weight(mythics[i]!);
+    else mOdd += weight(mythics[i]!);
+  });
   for (let k = 0; k < 24; k++) {
     const order = shuffle(others.slice(), rng);
-    let even = 0;
-    let odd = 0;
+    let even = mEven;
+    let odd = mOdd;
     order.forEach((c, j) => {
-      const w = RARITY[c.rarity].tier * 10 + c.overall / 10;
+      const w = weight(c);
       if (free[j]! % 2 === 0) even += w;
       else odd += w;
     });

@@ -57,6 +57,9 @@ export function flyToSlot(
   const p = new THREE.Vector3();
   return new Promise((resolve) => {
     const tl = gsap.timeline({ onComplete: () => resolve() });
+    // settle any idle-bob / hover offset on the body while flying
+    tl.to(slab.body.position, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, 0);
+    tl.to(slab.body.rotation, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, 0);
     tl.to(st, {
       t: 1,
       duration: dur,
@@ -77,11 +80,14 @@ export function flyToSlot(
         g.rotation.y = startRot.y * (1 - e) + Math.sin(t * Math.PI) * spin;
         g.rotation.z = startRot.z * (1 - e) + Math.sin(t * Math.PI) * spin * 0.6;
       },
-    });
+    }, 0);
     tl.call(() => {
       g.position.copy(to);
       g.rotation.set(FLAT, 0, 0);
-      o.onLand?.();
+      slab.body.position.set(0, 0, 0);
+      slab.body.rotation.set(0, 0, 0);
+      // a slab removed from the table meanwhile (quit / new match) lands silently
+      if (g.parent) o.onLand?.();
     });
     // squash on contact (body scale in local z = vertical when flat)
     tl.to(slab.body.scale, { x: 1.04, y: 1.03, z: 0.7, duration: 0.05, ease: 'power2.out' });

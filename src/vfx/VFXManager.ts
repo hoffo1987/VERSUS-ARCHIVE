@@ -207,6 +207,7 @@ export class VFXManager {
     this.sm.setAmbience(b.ambience, duration);
     this.sm.key.setIntensity(b.keyIntensity, duration);
     this.sm.key.setAngle(b.keyAngle, duration);
+    this.sm.key.resetAim();
     this.sm.rig.parallax = 1;
     this.sm.rig.breathing = 1;
     this.timeScale = 1;

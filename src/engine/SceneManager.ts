@@ -447,6 +447,11 @@ export class KeyLight {
     this.aimTarget.copy(p);
   }
 
+  /** Aim back at the pedestal (the key light's home). */
+  resetAim(): void {
+    this.aimTarget.set(PEDESTAL.x, PEDESTAL.discTopY, PEDESTAL.z);
+  }
+
   update(dt: number): void {
     this.aimSmooth.lerp(this.aimTarget, 1 - Math.exp(-dt * 4));
     this.spot.target.position.copy(this.aimSmooth);

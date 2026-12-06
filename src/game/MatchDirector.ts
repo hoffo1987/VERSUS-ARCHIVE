@@ -75,6 +75,8 @@ export class MatchDirector {
   cpuPace = 1;
   /** Autoplay: skip each entrance shortly after it starts. */
   autoSkipEntrances = false;
+  /** Autoplay settings (?autoplay&speed=N&skip): applied to CPU-vs-CPU demo matches only. */
+  demo = { speed: 1, skip: false };
   /** Phase log (tests / debugging). */
   readonly phaseLog: string[] = [];
 
@@ -96,7 +98,11 @@ export class MatchDirector {
       swapConfirm: () => this.confirmSwap(),
       swapPass: () => this.passSwap(),
       // rematch: the winner draws first, so the loser gets the last word in the final swap
-      rematch: () => void this.startMatch(this.lastMode, { first: this.gs.summary ? this.gs.summary.winner : 0 }),
+      rematch: () => {
+        // ignore a double click: the first one already left VICTORY synchronously
+        if (this.gs.phase !== 'VICTORY' || !this.gs.summary) return;
+        void this.startMatch(this.lastMode, { first: this.gs.summary.winner });
+      },
       title: () => this.toTitle(),
       quit: () => this.toTitle(),
       slotKey: (i) => this.slotKey(i),
@@ -140,8 +146,9 @@ export class MatchDirector {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (e.target instanceof HTMLInputElement) {
-      if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+    // text fields own their keys; the volume slider must not swallow the hotkeys
+    if (e.target instanceof HTMLInputElement && e.target.type !== 'range') {
+      if (e.key === 'Escape') e.target.blur();
       return;
     }
     const k = e.key.toLowerCase();
@@ -156,7 +163,10 @@ export class MatchDirector {
         active.skip();
         return;
       }
-      if (k === 'enter' && this.input.kind === 'swap') this.confirmSwap();
+      if (k === 'enter' && this.input.kind === 'swap') {
+        e.preventDefault();
+        this.confirmSwap();
+      }
       return;
     }
     if (k === 'escape') {
@@ -368,6 +378,7 @@ export class MatchDirector {
   /** Back to the title screen (cancels any match in progress). */
   toTitle(): void {
     this.session++;
+    gsap.globalTimeline.timeScale(1);
     this.cancelInput();
     this.d.entrance.skipActive();
     this.inGallery = false;
@@ -393,6 +404,7 @@ export class MatchDirector {
     this.session++;
     this.cancelInput();
     this.inGallery = true;
+    gsap.globalTimeline.timeScale(1);
     this.removeShowcase();
     this.clearTable();
     this.sm.rig.orbitSpeed = 0;
@@ -457,6 +469,10 @@ export class MatchDirector {
     this.sm.rig.lensShift = 0;
     this.d.hud.closeGallery();
     this.lastMode = mode;
+    // autoplay speed / auto-skip belong to the demo only, never to a human match
+    const isDemo = mode === 'demo';
+    gsap.globalTimeline.timeScale(isDemo ? this.demo.speed : 1);
+    this.autoSkipEntrances = isDemo && this.demo.skip;
     this.removeShowcase();
     this.clearTable();
     this.d.vfx.restoreEnv(0.4);
@@ -673,7 +689,7 @@ export class MatchDirector {
       }
       this.setHover(null, true);
       if (decision.kind === 'swap') {
-        await this.animateSwap(p, decision.a, decision.b);
+        await this.animateSwap(p, decision.a, decision.b, live);
         live();
         gs.swap(p, decision.a, decision.b);
         this.synergy.sync(p, gs.synergy(p), true);
@@ -693,7 +709,7 @@ export class MatchDirector {
     for (const pl of [0, 1] as PlayerId[]) this.sm.slots[pl].forEach((s) => s.setState(pl === p ? 'available' : 'locked'));
   }
 
-  private async animateSwap(p: PlayerId, a: number, b: number): Promise<void> {
+  private async animateSwap(p: PlayerId, a: number, b: number, live: () => void): Promise<void> {
     const sa = this.slabs[p][a]!;
     const sb = this.slabs[p][b]!;
     this.d.audio.play('ui_swap', { volume: 0.9, pan: p === 0 ? -0.4 : 0.4 });
@@ -702,6 +718,7 @@ export class MatchDirector {
       flyToSlot(sa, p, b, { duration: 0.75, apex: 1.7, spin: 0.5, onLand: () => landingFx(this.d.vfx, p, b, '#E6B84C', 0.8) }),
       flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, '#E6B84C', 0.8) }),
     ]);
+    live();
     this.slabs[p][a] = sb;
     this.slabs[p][b] = sa;
     this.refreshSwapSlotsFor(p);
@@ -710,6 +727,7 @@ export class MatchDirector {
   /* ── showdown ───────────────────────────────────────────────── */
   private async runShowdown(live: () => void): Promise<void> {
     const gs = this.gs;
+    this.showdown.live = live;
     this.d.hud.showdownStart(gs);
     await this.showdown.intro();
     live();

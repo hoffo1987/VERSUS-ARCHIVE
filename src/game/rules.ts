@@ -129,7 +129,7 @@ export function simulateShowdown(teams: [Team, Team], mod: ModifierId): { points
   return { points, margin, rounds };
 }
 
-/** Sudden death between captains: OVERALL + CAP/4 (+ aura of their own synergy web); coin if still tied. */
+/** Sudden death between captains: OVERALL + CAP/4 + the captain's own aura (+0…+5); coin if still tied. */
 export function resolveSuddenDeath(teams: [Team, Team], mod: ModifierId, coin: () => number): SuddenDeathResult {
   const c0 = teams[0][CAPTAIN_SLOT];
   const c1 = teams[1][CAPTAIN_SLOT];

@@ -22,6 +22,11 @@ export class Showdown {
   private readonly hud: HUDController;
   private readonly synergy: SynergyEngine;
   private readonly slabs: [(Slab | null)[], (Slab | null)[]];
+  /**
+   * Session guard set by the director for the running match: throws `Cancelled`
+   * once the match was quit, so a running round stops before touching HUD or table.
+   */
+  live: () => void = () => {};
 
   constructor(vfx: VFXManager, hud: HUDController, synergy: SynergyEngine, slabs: [(Slab | null)[], (Slab | null)[]]) {
     this.vfx = vfx;
@@ -32,6 +37,16 @@ export class Showdown {
 
   private get sm() {
     return this.vfx.sm;
+  }
+
+  /** True while the match this showdown belongs to is still running. */
+  private alive(): boolean {
+    try {
+      this.live();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async intro(): Promise<void> {
@@ -46,13 +61,18 @@ export class Showdown {
     this.sm.pedestal.setGlow('#3A2E22', 0.4, 0.6);
     for (const p of [0, 1] as PlayerId[]) for (const s of this.sm.slots[p]) s.setState('idle');
     void this.sm.rig.goTo('showdown', { duration: 1.4, ease: 'power3.inOut' });
-    await this.hud.showdownIntro();
     gsap.delayedCall(2, () => fx.dispose());
+    await this.hud.showdownIntro();
+    this.live();
   }
 
   /** Lift both slabs of a category to the duel stage. */
   private async rise(index: number): Promise<[Slab, Slab]> {
-    const pair = [this.slabs[0][index]!, this.slabs[1][index]!] as [Slab, Slab];
+    this.live();
+    const a = this.slabs[0][index];
+    const b = this.slabs[1][index];
+    if (!a || !b) throw new Error(`showdown: empty slot ${index}`);
+    const pair: [Slab, Slab] = [a, b];
     const fx = this.vfx.scope();
     fx.sfx('card_whoosh', { volume: 0.55 });
     await Promise.all(
@@ -89,6 +109,7 @@ export class Showdown {
       }),
     );
     gsap.delayedCall(1.5, () => fx.dispose());
+    this.live();
     return pair;
   }
 
@@ -96,12 +117,16 @@ export class Showdown {
   private async settle(index: number, winner: PlayerId | null): Promise<void> {
     await Promise.all(
       ([0, 1] as PlayerId[]).map((p) => {
-        const slab = this.slabs[p][index]!;
+        const slab = this.slabs[p][index];
+        if (!slab) return Promise.resolve();
         return flyToSlot(slab, p, index, {
           duration: 0.55,
           apex: 2.0,
-          onLand: () => landingFx(this.vfx, p, index, PLAYER_COLORS[p], 0.55),
+          onLand: () => {
+            if (this.alive()) landingFx(this.vfx, p, index, PLAYER_COLORS[p], 0.55);
+          },
         }).then(() => {
+          if (!this.alive()) return;
           const slot = this.sm.slots[p][index]!;
           slot.setState(winner === null ? 'filled' : winner === p ? 'win' : 'lose');
           if (winner !== null && winner !== p) slab.setDim(0.5, 0.6);
@@ -122,6 +147,8 @@ export class Showdown {
     const wCol = w.spec.vfx.primaryColor;
     const fx = this.vfx.scope();
     const tl = fx.timeline();
+    const unSlow = this.vfx.registerSlowable(tl);
+    fx.onDispose(unSlow);
     // wind-up
     tl.to(w.group.position, { x: wFrom.x - sign * 0.34, z: wFrom.z + 0.12, duration: 0.2, ease: 'power2.out' }, 0);
     tl.to(w.group.rotation, { z: sign * 0.16, y: (winner === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.18, duration: 0.2, ease: 'power2.out' }, 0);
@@ -184,6 +211,7 @@ export class Showdown {
       w.sweep(0.7, 1.8);
     }, [], 0.55);
     await new Promise<void>((r) => tl.eventCallback('onComplete', () => r()));
+    unSlow();
     gsap.delayedCall(1.6, () => fx.dispose());
   }
 
@@ -191,6 +219,8 @@ export class Showdown {
   private async standoff(pair: [Slab, Slab]): Promise<void> {
     const fx = this.vfx.scope();
     const tl = fx.timeline();
+    const unSlow = this.vfx.registerSlowable(tl);
+    fx.onDispose(unSlow);
     const mid = new THREE.Vector3(0, 1.38, 0.5);
     pair.forEach((s, p) => {
       const a = duelAnchor(p as PlayerId);
@@ -221,6 +251,7 @@ export class Showdown {
       fx.hitStop(0.06, 0.05);
     }, [], 0.34);
     await new Promise<void>((r) => tl.eventCallback('onComplete', () => r()));
+    unSlow();
     gsap.delayedCall(1.5, () => fx.dispose());
   }
 
@@ -230,15 +261,20 @@ export class Showdown {
     const platePromise = this.hud.roundPlate(r.index, cat.code, cat.label);
     const pair = await this.rise(r.index);
     await platePromise;
+    this.live();
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
     // synergy filaments of each slab flare as their bonus is counted
     await this.hud.duelCount(r, (side, part) => {
+      if (!this.alive()) return;
       if (part === 'synergy') this.synergy.flare(side, r.index);
       if (part === 'captain') this.slabs[side][CAPTAIN_SLOT]?.pulse(2.2, 0.6);
     });
+    this.live();
     await wait(0.22);
+    this.live();
     if (r.winner === null) await this.standoff(pair);
     else await this.clash(pair, r.winner);
+    this.live();
     this.hud.duelOutcome(r);
     if (r.winner !== null) {
       this.sm.setScore(r.winner, Math.min(7, scores[r.winner]));
@@ -246,8 +282,10 @@ export class Showdown {
       this.sm.hazePulse(PLAYER_COLORS[r.winner], 0.5, 0.9);
     }
     await wait(0.35);
+    this.live();
     this.hud.clearDuel();
     await this.settle(r.index, r.winner);
+    this.live();
     pair.forEach((s) => s.setDim(r.winner === null ? 0 : s === pair[r.winner] ? 0 : 0.5, 0.4));
   }
 
@@ -256,6 +294,7 @@ export class Showdown {
     fx.sfx('rarity_mythic_alert', { volume: 0.85 });
     this.sm.setAmbience(0.35, 0.6);
     this.sm.key.setColor('#FFD9A0', 0.5);
+    gsap.delayedCall(6, () => fx.dispose());
     await this.hud.suddenDeathIntro();
     const pair = await this.rise(CAPTAIN_SLOT);
     pair.forEach((s) => s.setDim(0, 0.3));
@@ -280,14 +319,18 @@ export class Showdown {
     fx.sfx('vfx_aura', { volume: 0.7 });
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
     await this.hud.suddenDeathCount(r);
+    this.live();
     await wait(0.25);
+    this.live();
     await this.clash(pair, r.winner, true);
+    this.live();
     this.hud.suddenDeathOutcome(r);
     await wait(0.6);
+    this.live();
     this.hud.clearDuel();
     await this.settle(CAPTAIN_SLOT, r.winner);
+    this.live();
     this.sm.setAmbience(0.72, 0.6);
-    gsap.delayedCall(2, () => fx.dispose());
   }
 
   async victory(s: MatchSummary): Promise<void> {
@@ -314,6 +357,7 @@ export class Showdown {
       tl.to(slab.group.position, { y: base.y + 0.55, duration: 0.32, ease: 'power2.out' });
       tl.to(slab.group.rotation, { x: FLAT + 0.55, duration: 0.32, ease: 'power2.out' }, '<');
       tl.call(() => {
+        if (!this.alive()) return;
         slab.sweep(0.8, 2);
         slab.pulse(2.6, 0.8);
         const c = slotCenter(w, i);
@@ -340,6 +384,7 @@ export class Showdown {
       const slab = row[s.mvp.slot];
       if (slab) {
         gsap.delayedCall(1.6, () => {
+          if (!this.alive()) return;
           const c = slotCenter(w, s.mvp!.slot);
           gsap.to(slab.group.position, { y: c.y + 0.9, duration: 0.8, ease: 'power3.out' });
           gsap.to(slab.group.rotation, { x: -0.5, duration: 0.8, ease: 'power3.out' });
@@ -348,7 +393,8 @@ export class Showdown {
         });
       }
     }
-    await wait(1.1);
     gsap.delayedCall(3, () => fx.dispose());
+    await wait(1.1);
+    this.live();
   }
 }

@@ -87,6 +87,7 @@ export class HUDController {
   private gallerySel: string | null = null;
   private focusRow: [number | null, number | null] = [null, null];
   private roundResults: (RoundResult | null)[] = [];
+  private quitDone: ((v: boolean) => void) | null = null;
 
   constructor(host: HTMLElement, audio: AudioManager) {
     this.audio = audio;
@@ -117,6 +118,7 @@ export class HUDController {
     this.stampLayer = el('div');
     this.victoryEl = el('div', 'va-victory va-fade va-hidden');
     this.gallery = el('div', 'va-gallery va-fade va-hidden');
+    this.gallery.dataset.interactive = ''; // the panel itself catches clicks/scroll (never the canvas below)
     this.modal = el('div', 'va-modal va-fade va-hidden');
     this.help = el('div', 'va-help va-mono va-dim va-fade va-hidden');
     this.root.append(
@@ -154,7 +156,11 @@ export class HUDController {
   }
 
   private show(e: HTMLElement, on: boolean): void {
+    // a hidden panel must not keep keyboard focus (Space/Enter would click an invisible button)
+    if (!on && e.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    e.inert = !on;
     e.classList.toggle('va-hidden', !on);
+    if (e === this.dossierEl) this.root.classList.toggle('va-hud--dossier', on);
   }
 
   /* ──────────────────────────────────────────────────────────────
@@ -226,6 +232,7 @@ export class HUDController {
   }
 
   private hideMatch(): void {
+    this.settleQuit();
     for (const e of [this.top, ...this.ledgers, this.dossierEl, this.banner, this.plate, ...this.duel, this.victoryEl, this.mythic, this.help, this.modal])
       this.show(e, false);
     this.stampLayer.innerHTML = '';
@@ -365,6 +372,7 @@ export class HUDController {
      Modifier announcement
      ────────────────────────────────────────────────────────────── */
   showModifier(def: ModifierDef, seed: number): Promise<void> {
+    this.settleQuit();
     this.modal.innerHTML = `
       <div class="va-card" style="--cc:${def.color}" data-interactive>
         <div class="va-mono va-dim" style="display:flex;justify-content:space-between"><span>Modificatore di match</span><span>archivio #${seed.toString(16).toUpperCase()}</span></div>
@@ -373,6 +381,7 @@ export class HUDController {
         <div class="va-mono va-dim" style="margin-top:18px">clic per iniziare il draft</div>
       </div>`;
     this.show(this.modal, true);
+    const card = this.modal.firstElementChild;
     return new Promise((resolve) => {
       let done = false;
       const finish = () => {
@@ -380,7 +389,8 @@ export class HUDController {
         done = true;
         this.modal.removeEventListener('click', finish);
         timer.kill();
-        this.show(this.modal, false);
+        // the quit dialog may have taken over the modal meanwhile: leave it alone
+        if (this.modal.firstElementChild === card) this.show(this.modal, false);
         resolve();
       };
       const timer = gsap.delayedCall(2.8, finish);
@@ -388,7 +398,13 @@ export class HUDController {
     });
   }
 
+  /** Resolve a pending quit dialog as "continue" (another screen is taking over). */
+  private settleQuit(): void {
+    this.quitDone?.(false);
+  }
+
   confirmQuit(): Promise<boolean> {
+    this.settleQuit();
     this.modal.innerHTML = `
       <div class="va-card" style="--cc:var(--color-vermilion)" data-interactive>
         <div class="va-mono va-dim">Archivio</div>
@@ -398,10 +414,13 @@ export class HUDController {
     this.show(this.modal, true);
     return new Promise((resolve) => {
       const done = (v: boolean) => {
-        this.show(this.modal, false);
+        if (this.quitDone !== done) return;
+        this.quitDone = null;
         window.removeEventListener('keydown', onKey, true);
+        this.show(this.modal, false);
         resolve(v);
       };
+      this.quitDone = done;
       const onKey = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           e.stopPropagation();
@@ -424,6 +443,8 @@ export class HUDController {
 
   mythicTitle(card: { title: string; subtitle: string } | null): void {
     if (card) {
+      this.bannerTimer?.kill();
+      this.show(this.banner, false);
       this.mythic.innerHTML = `<div class="va-mono" style="color:var(--color-kintsugi)">MYTHIC · SEQUENZA OP</div><div class="va-display va-mythic__title">${esc(card.title)}</div><div class="va-mono va-dim" style="margin-top:8px">${esc(card.subtitle)}</div>`;
       this.show(this.mythic, true);
     } else this.show(this.mythic, false);
@@ -517,7 +538,7 @@ export class HUDController {
 
   /** Highlight a category column (hovered slot). */
   previewSlot(i: number | null): void {
-    this.dossierEl.querySelectorAll<HTMLElement>('.va-stat').forEach((c) => c.classList.toggle('is-focus', Number(c.dataset.col) === i));
+    this.dossierEl.querySelectorAll<HTMLElement>('.va-stat').forEach((c) => c.classList.toggle('is-hover', Number(c.dataset.col) === i));
     const p = this.dossierPlayer;
     if (this.focusRow[p] !== i) {
       this.focusRow[p] = i;

@@ -41,7 +41,7 @@ export function captainAura(cap: number): number {
 export const CAPTAIN_RULES = {
   aura: 'Il Capitano dona +1…+5 (in base al suo CAP) a tutte le altre 6 categorie della squadra.',
   suddenDeath:
-    'Parità finale? SUDDEN DEATH tra i Capitani: OVERALL (media delle 7 stat) + aura finale (CAP/4). Se ancora pari: lancio della moneta d\'archivio.',
+    'Parità finale? SUDDEN DEATH tra i Capitani: OVERALL (media delle 7 stat) + CAP/4 + aura del Capitano (+0…+5). Se ancora pari: lancio della moneta d\'archivio.',
 } as const;
 
 /** Sudden-death score for a captain. */

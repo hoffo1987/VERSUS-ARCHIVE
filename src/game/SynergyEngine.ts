@@ -208,6 +208,9 @@ export class SynergyEngine {
   }
 
   clear(): void {
+    // a quit mid-showdown may leave the filaments dimmed: back to full level
+    gsap.killTweensOf(this.globalLevel);
+    this.globalLevel.value = 1;
     for (const f of [...this.filaments.values()]) this.fadeOut(f);
     this.links[0].clear();
     this.links[1].clear();

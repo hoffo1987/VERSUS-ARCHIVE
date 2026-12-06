@@ -104,13 +104,13 @@ async function boot(): Promise<void> {
 
   const autoplay = params.has('autoplay');
   const speed = autoplay ? Math.max(0.25, Math.min(8, Number(params.get('speed') ?? '1') || 1)) : 1;
-  if (speed !== 1) gsap.globalTimeline.timeScale(speed);
-  if (autoplay && params.has('skip')) director.autoSkipEntrances = true;
+  director.demo = { speed, skip: autoplay && params.has('skip') };
 
   let last = performance.now();
   let t = 0;
   rm.setAnimationLoop((now) => {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) * speed;
+    // the frame clock follows gsap's global time scale (autoplay demo speed)
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) * gsap.globalTimeline.timeScale();
     last = now;
     t += dt;
     vfx.update(dt, t);
