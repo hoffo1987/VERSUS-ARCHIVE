@@ -1,0 +1,218 @@
+/* ───────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — duel numbers and outcome stamp (zone A)
+   (docs/UI-DESIGN.md §1 «Showdown», «Sudden death», §3.3, §3.5, §5, §6 pt 5, §7.2 «Round», §7.4, §8.4)
+   .va-duel ×2  graphite plates under the duel slabs: number (Mono 700, fixed --digits ch box), bonus chips,
+                full character name. Placed by CSS at --z-bot-hard + 1u (y ≈ 540 at 720p); Duel.ts writes only
+                `transform` (x on the slab, y = camera drift), so no transition on transform here.
+   .va-stamp    inverted paper between the two plates, created on the outcome and removed by clearDuel.
+   Numbers in ink-1, winner in accent gold, loser in ink-2; the player colour is only the bar on top / at the side.
+   Requires tokens.css + base.css. Never: backdrop-filter, glows, text in a player colour.
+   ─────────────────────────────────────────────────────────────── */
+
+/* ── duel plate ───────────────────────────────────────────────── */
+.va-duel {
+  position: absolute;
+  left: 0;
+  top: calc(var(--z-bot-hard) + var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  row-gap: var(--hb);
+  /* ≈ 186 px at 720p; wider only when the number box needs it (sudden death «135,5» at the 48 px floor) */
+  inline-size: max-content;
+  min-inline-size: calc(25.8 * var(--u));
+  padding: var(--bl) calc(3 * var(--bl));
+  text-align: center;
+  pointer-events: none;
+  contain: layout paint;
+  transition:
+    opacity var(--dur-swap) var(--ease-enter),
+    visibility 0s linear 0s;
+}
+/* the player colour: a bar of one baseline on top (4 px at 720p), a sign only */
+.va-duel.va-plate-bg {
+  border-block-start: var(--bl) solid var(--pc, var(--c-ink-4));
+}
+.va-duel.va-hidden {
+  transition:
+    opacity var(--dur-state) var(--ease-exit),
+    visibility 0s linear var(--dur-state);
+}
+
+/* number: fixed box aligned right, so its width never moves while counting (G13) */
+.va-duel__num {
+  display: block;
+  inline-size: calc(var(--digits, 3) * 1ch);
+  text-align: end;
+  white-space: nowrap;
+  color: var(--c-ink-1);
+  transition: color var(--dur-state) var(--ease-enter);
+}
+.va-duel.is-win .va-duel__num {
+  color: var(--c-accent);
+}
+.va-duel.is-lose .va-duel__num {
+  color: var(--c-ink-2);
+}
+
+/* bonus chips, pre-built in arrival order (synergy → captain → modifier); the row keeps its height */
+.va-duel__parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--gut);
+  align-self: stretch;
+  min-block-size: var(--lh-label);
+}
+.va-duel__chip {
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: var(--t-label);
+  line-height: var(--lh-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-accent);
+  opacity: 0;
+  scale: 0.6;
+  transition:
+    opacity var(--dur-state) var(--ease-enter),
+    scale var(--dur-state) var(--ease-snap);
+}
+.va-duel__chip.is-on {
+  opacity: 1;
+  scale: 1;
+}
+.va-duel__chip.is-neg {
+  color: var(--c-ink-2);
+}
+
+/* full name: never truncated. Fitted down to the --t-body floor (--fit, Duel.ts), else two balanced lines */
+.va-duel__id {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: var(--hb);
+  align-self: stretch;
+  /* the name never widens the plate: it wraps inside the width the number gives */
+  contain: inline-size;
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  color: var(--c-ink-2);
+}
+.va-duel__name {
+  min-inline-size: 0;
+  font-size: var(--fit, var(--t-body));
+  white-space: nowrap;
+}
+.va-duel.is-wrap .va-duel__name {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.va-duel__seal {
+  flex: none;
+}
+/* measurement pass (one per count): natural width from the start edge */
+.va-duel.is-measure .va-duel__id {
+  justify-content: flex-start;
+}
+.va-duel.is-measure .va-duel__name {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ── stamp: inverted paper between the numbers (§3.5) ─────────── */
+.va-stamp {
+  position: absolute;
+  left: var(--stamp-x, 50%);
+  top: var(--stamp-y, calc(var(--z-bot-hard) + var(--u)));
+  translate: -50% 0;
+  rotate: -3deg;
+  inline-size: max-content;
+  max-inline-size: var(--stamp-max, calc(32.8 * var(--u)));
+  padding: var(--bl) calc(3 * var(--bl));
+  text-align: center;
+  pointer-events: none;
+  contain: layout paint;
+}
+/* side bar towards the seat that took the point (a sign, ≥ 3:1 on paper); the coin is gold on top */
+.va-stamp[data-side='0'] {
+  border-inline-start: var(--bl) solid var(--pc);
+}
+.va-stamp[data-side='1'] {
+  border-inline-end: var(--bl) solid var(--pc);
+}
+.va-stamp[data-kind='coin'] {
+  border-block-start: var(--bl) solid var(--c-accent);
+}
+.va-stamp__title {
+  display: block;
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: var(--fit, var(--t-title-s));
+  line-height: var(--lh-title-s);
+  letter-spacing: var(--tr-title-s);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--c-ink-1);
+}
+.va-stamp.is-wrap .va-stamp__title {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+.va-stamp__title .va-g {
+  margin-inline: 0.04em;
+}
+.va-stamp__sub {
+  display: block;
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: var(--t-label);
+  line-height: var(--lh-label);
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-ink-2);
+}
+
+/* ── reduced motion (§7.4): fades only; the stamp does not rotate, chips do not scale ── */
+@media (prefers-reduced-motion: reduce) {
+  .va-duel {
+    transition:
+      opacity var(--dur-state) var(--ease-enter),
+      visibility 0s linear 0s;
+  }
+  .va-duel__num {
+    transition: none;
+  }
+  .va-duel__chip,
+  .va-duel__chip.is-on {
+    scale: none;
+    transition: opacity var(--dur-state) linear;
+  }
+  .va-stamp {
+    rotate: none;
+  }
+}
+
+/* ── forced colours (§6.6): bars stay visible signs ───────────── */
+@media (forced-colors: active) {
+  .va-duel.va-plate-bg {
+    border-block-start-color: CanvasText;
+  }
+  .va-stamp[data-side='0'] {
+    border-inline-start-color: CanvasText;
+  }
+  .va-stamp[data-side='1'] {
+    border-inline-end-color: CanvasText;
+  }
+  .va-stamp[data-kind='coin'] {
+    border-block-start-color: CanvasText;
+  }
+}

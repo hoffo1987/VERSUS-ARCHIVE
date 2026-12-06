@@ -4,7 +4,11 @@
  * («Tastiera senza conflitti») and the Tab orders of §10.
  *
  *   NODE_PATH=$(npm root -g) node scripts/kbd-flow.cjs [--out /tmp/kbd-flow] [--base http://127.0.0.1:5173]
- *        [--vp 1280x720] [--seed 7|random] [--matches A,B,C] [--fast] [--timeout 900]
+ *        [--vp 1280x720] [--seed 7|random] [--matches A,B,C] [--fast] [--timeout 2400] [--q high] [--cpu-entrances]
+ *
+ *   --timeout  seconds of game time per match (time spent recording / probing is not counted)
+ *   --q        quality passed in the URL (?q=…), default high as ui-audit
+ *   --cpu-entrances  match A plays the CPU's entrances in full (default: auto-skipped — not judged, minutes under swiftshader)
  *
  * Works on a static build too (`npx vite preview`): nothing is imported from /src.
  *
@@ -48,7 +52,7 @@ const flag = (n, d) => {
   const i = args.indexOf(n);
   return i >= 0 && i + 1 < args.length ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ['--base', '--vp', '--out', '--seed', '--matches', '--timeout'];
+const VALUE_FLAGS = ['--base', '--vp', '--out', '--seed', '--matches', '--timeout', '--q'];
 const positional = args.find((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1]));
 const outDir = flag('--out', positional ?? '/tmp/kbd-flow');
 const base = flag('--base', 'http://127.0.0.1:5173').replace(/\/$/, '');
@@ -62,8 +66,11 @@ const seedArg = flag('--seed', '7');
 const SEED = seedArg === 'random' ? null : Number(seedArg) >>> 0;
 const MATCHES = flag('--matches', 'A,B,C').toUpperCase().split(',').map((s) => s.trim()).filter(Boolean);
 const FAST = args.includes('--fast');
-const TIMEOUT_S = Number(flag('--timeout', '900'));
-const URL_ = `${base}/?webgl&q=high&audit`;
+// match A: play the CPU's entrances in full too (default: auto-skipped, they are not judged and cost minutes)
+const CPU_ENTRANCES = args.includes('--cpu-entrances');
+const QUALITY = flag('--q', 'high');
+const TIMEOUT_S = Number(flag('--timeout', '2400'));
+const URL_ = `${base}/?webgl&q=${encodeURIComponent(QUALITY)}&audit`;
 const LAUNCH = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 fs.mkdirSync(outDir, { recursive: true });
 
@@ -82,6 +89,9 @@ function installKbdLib() {
   const K = {
     log: [],
     ev: [],
+    cpuSkip: false,
+    paceNext: 0,
+    pacedDraw: null,
     seq: 0,
     lastKey: null,
     lastPointer: -1e9,
@@ -395,6 +405,7 @@ function installKbdLib() {
       active: K.classify(document.activeElement),
       ev: K.ev.length,
       errors: window.__GAME ? window.__GAME.errors.length : 0,
+      paced: K.pacedDraw,
     };
   };
   /** game events (placed, rerolled, swapped…), counted from the GameState emitter */
@@ -403,6 +414,17 @@ function installKbdLib() {
     const d = window.__VA && window.__VA.director;
     if (!d) return false;
     d.gs.on((e) => {
+      // match A: CPU entrances auto-skipped (not judged), the human's played in full; one CPU turn slowed down
+      if (e.type === 'draw') {
+        const pl = d.gs.players[e.player];
+        if (K.cpuSkip) d.autoSkipEntrances = !!(pl && pl.isCpu);
+        if (K.paceNext && pl && pl.isCpu) {
+          d.cpuPace = K.paceNext;
+          K.pacedDraw = d.gs.drawIndex;
+          K.paceNext = 0;
+        }
+      }
+      if (e.type === 'placed' && K.pacedDraw !== null && d.cpuPace !== 1 && d.gs.players[e.player] && d.gs.players[e.player].isCpu) d.cpuPace = 1;
       if (!['placed', 'rerolled', 'swapped', 'swapPassed', 'phase', 'victory'].includes(e.type)) return;
       K.ev.push({
         type: e.type,
@@ -580,6 +602,7 @@ const setCpuPace = (page, p) =>
   }, p);
 const setAutoSkip = (page, on) =>
   page.evaluate((x) => {
+    window.__KBD.cpuSkip = false;
     window.__VA.director.autoSkipEntrances = x;
   }, on);
 const ctxOf = (page) =>
@@ -646,6 +669,19 @@ async function toBody(page, max = 16) {
   return r.ok;
 }
 
+/**
+ * Tab until the focus wraps past the end of the document (at least one Tab): the browser's sequential-navigation
+ * starting point is then the top of the document, so the next Tab lands on the first stop of §10.
+ */
+async function toDocStart(page, max = 20) {
+  for (let i = 0; i < max; i++) {
+    await page.keyboard.press('Tab');
+    await sleep(110);
+    if ((await desc(page)).token === 'body') return true;
+  }
+  return false;
+}
+
 /** one Tab cycle of the current state, classified and checked against `expected` */
 async function tabCycle(page, name, expected, opts = {}) {
   const trap = !!opts.trap;
@@ -677,8 +713,11 @@ async function tabCycle(page, name, expected, opts = {}) {
     const bodies = raw.map((d, k) => (d.token === 'body' ? k : -1)).filter((k) => k >= 0);
     const cur = r.cur;
     if (startKey === null) {
-      if (cur.token === 'body') break;
+      // from body: the browser's sequential-navigation starting point may sit mid-document (e.g. where a button
+      // that was activated and then hidden used to be), so go on past the body until the first stop comes back
+      if (bodies.length >= 2) break;
       if (raw.length > 1 && cur.key === raw[0].key) break;
+      if (bodies.length === 1 && bodies[0] === 0 && raw.length > 1 && cur.token === 'body') break;
     } else {
       if (bodies.length >= 2) break;
       if (cur.key === startKey && (bodies.length === 0 || raw.length - 1 > bodies[0])) break;
@@ -689,9 +728,17 @@ async function tabCycle(page, name, expected, opts = {}) {
   let cycle;
   let linear = true;
   if (startKey === null) {
-    const end = bodies.length ? bodies[0] : raw.findIndex((d, k) => k > 0 && d.key === raw[0].key);
-    cycle = end >= 0 ? raw.slice(0, end) : raw.slice();
-    if (!bodies.length) linear = false;
+    if (bodies.length) {
+      // document order: what follows the body (until the first stop returns or a 2nd body) + what preceded it
+      const b = bodies[0];
+      let end = raw.findIndex((d, k) => k > b && (d.token === 'body' || (b > 0 && d.key === raw[0].key)));
+      if (end < 0) end = raw.length;
+      cycle = raw.slice(b + 1, end).concat(raw.slice(0, b));
+    } else {
+      const end = raw.findIndex((d, k) => k > 0 && d.key === raw[0].key);
+      cycle = end >= 0 ? raw.slice(0, end) : raw.slice();
+      linear = false;
+    }
   } else if (bodies.length >= 2) cycle = raw.slice(bodies[0] + 1, bodies[1]);
   else if (bodies.length === 1) {
     // start … body … start: s1…start (after the body) then what followed the start before the body
@@ -902,15 +949,17 @@ async function spaceHeldProbe(page) {
     await sleep(40);
     await page.keyboard.down('Space'); // auto-repeat: Playwright sends keydown with repeat = true
     repeats++;
-    const q = await page.evaluate(() => {
+    const q = await page.evaluate((n) => {
       const d = window.__VA.director;
-      return { e: !!window.__VA.entrance.active, input: d.input.kind, draw: d.gs.drawIndex, ev: window.__KBD.ev.length };
-    });
+      const acts = window.__KBD.ev.slice(n).filter((e) => ['placed', 'rerolled', 'swapped', 'swapPassed'].includes(e.type)).length;
+      return { e: !!window.__VA.entrance.active, input: d.input.kind, draw: d.gs.drawIndex, acts };
+    }, pre.snap.ev);
     const el = Date.now() - t0;
     if (!q.e && skippedAt === null) skippedAt = el;
     if (q.input === 'place' && decisionAt === null) decisionAt = el;
-    if (q.draw !== pre.snap.draw || q.ev !== pre.snap.ev) {
-      broke = 'lo stato è cambiato durante la pressione';
+    // 'phase' events (DRAFT_REVEAL → DRAFT_PLACE) are expected: only an action or a new draw ends the hold early
+    if (q.acts > 0 || q.draw !== pre.snap.draw) {
+      broke = q.acts > 0 ? 'azione durante la pressione' : 'nuova estrazione durante la pressione';
       break;
     }
     if (decisionAt !== null && el - decisionAt >= 800) break;
@@ -926,7 +975,10 @@ async function spaceHeldProbe(page) {
   const post = await page.evaluate(() => ({ snap: window.__KBD.snap(), st: window.__KBD.status(), focus: window.__KBD.describe(), sfx: window.__KBD.sfxState() }));
   const evs = (await evSince(page, pre.snap.ev)).filter((e) => e.type !== 'phase');
   const acted = evs.filter((e) => ['placed', 'rerolled', 'swapped', 'swapPassed'].includes(e.type));
-  res.valid = decisionAt !== null || acted.length > 0;
+  // valid: the hold spanned the opening of the decision by ≥ 800 ms, or something was triggered meanwhile
+  res.heldAfterDecisionMs = decisionAt !== null ? holdMs - decisionAt : null;
+  res.valid = (decisionAt !== null && holdMs - decisionAt >= 800) || acted.length > 0 || post.snap.draw !== pre.snap.draw;
+  if (!res.valid && !res.reason) res.reason = broke ?? (decisionAt === null ? 'la decisione non si è aperta durante la pressione' : 'pressione troppo breve dopo l’apertura della decisione');
   res.evidence = {
     repeats,
     holdMs,
@@ -1009,7 +1061,7 @@ async function teamProbe(page, where, mode) {
   const s1 = await snap(page);
   r.stateUnchanged = eq({ ...s0, ev: 0 }, { ...s1, ev: 0 }) && s1.ev === s0.ev;
   r.pass = !!(r.openAfterS && r.closedAfterS && (mode !== 'full' || (r.reopened && r.closedByEsc && !r.pauseAfterEsc)) && r.stateUnchanged);
-  r.summary = `${where}: S ${r.openAfterS ? 'apre' : 'NON apre'}, S ${r.closedAfterS ? 'chiude' : 'NON chiude'}${mode === 'full' ? `; Esc ${r.closedByEsc ? 'chiude' : 'NON chiude'}${r.pauseAfterEsc ? ' e APRE la pausa' : ' senza pausa'}` : ''}${r.stateUnchanged ? '' : '; stato cambiato'}${exists ? '' : ' (.va-team assente)'}`;
+  r.summary = `${where}: S ${r.openAfterS ? 'apre' : 'NON apre'}, S ${!r.openAfterS ? '(niente da chiudere)' : r.closedAfterS ? 'chiude' : 'NON chiude'}${mode === 'full' ? `; Esc ${r.closedByEsc ? 'chiude' : 'NON chiude'}${r.pauseAfterEsc ? ' e APRE la pausa' : ' senza pausa'}` : ''}${r.stateUnchanged ? '' : '; stato cambiato'}${exists ? '' : ' (.va-team assente)'}`;
   log(`g · ${r.summary} ${r.pass ? 'ok' : 'FAIL'}`);
   return r;
 }
@@ -1076,7 +1128,7 @@ async function keys13Enter(page, p) {
   r.picks = (await snap(page)).picks;
   r.focusAtEnter = (await desc(page)).token;
   await page.keyboard.press('Enter');
-  await until(page, (x) => window.__VA.director.gs.players[x].swapDone || window.__VA.director.gs.phase !== 'FINAL_SWAP', p, 9000);
+  await until(page, (x) => window.__VA.director.gs.players[x].swapDone || window.__VA.director.gs.phase !== 'FINAL_SWAP', p, 20000);
   await sleep(900);
   const s1 = await snap(page);
   const evs = await evSince(page, s0.ev);
@@ -1095,7 +1147,7 @@ async function keys13Enter(page, p) {
 async function swapTabSpace(page, p) {
   const A = 1;
   const B = 4;
-  await toBody(page);
+  await toDocStart(page);
   const s0 = await snap(page);
   const r = { a: A + 1, b: B + 1, path: [] };
   await page.keyboard.press('Tab');
@@ -1129,7 +1181,7 @@ async function swapTabSpace(page, p) {
   }
   r.focusAtEnter = (await desc(page)).token;
   await page.keyboard.press('Enter');
-  await until(page, (x) => window.__VA.director.gs.players[x].swapDone || window.__VA.director.gs.phase !== 'FINAL_SWAP', p, 9000);
+  await until(page, (x) => window.__VA.director.gs.players[x].swapDone || window.__VA.director.gs.phase !== 'FINAL_SWAP', p, 20000);
   await sleep(900);
   const s1 = await snap(page);
   const evs = await evSince(page, s0.ev);
@@ -1169,7 +1221,7 @@ async function clickClickEnter(page, p) {
   r.focusAfterSecondCol = fd.col ?? null;
   r.picksAfterSecond = (await snap(page)).picks;
   await page.keyboard.press('Enter');
-  await until(page, (x) => window.__VA.director.gs.players[x].swapDone || window.__VA.director.gs.phase !== 'FINAL_SWAP', p, 9000);
+  await until(page, (x) => window.__VA.director.gs.players[x].swapDone || window.__VA.director.gs.phase !== 'FINAL_SWAP', p, 20000);
   await sleep(1000);
   await page.mouse.move(2, VH - 2);
   const s1 = await snap(page);
@@ -1313,6 +1365,7 @@ async function skipEntrance(page, R, match, key) {
    ══════════════════════════════════════════════════════════════════════════ */
 async function drive(page, label, handler) {
   const t0 = Date.now();
+  let inHandler = 0;
   let lastKey = '';
   let lastChange = Date.now();
   for (;;) {
@@ -1324,8 +1377,11 @@ async function drive(page, label, handler) {
     }
     const stuck = ['SHOWDOWN', 'SUDDEN_DEATH', 'VICTORY'].includes(s.phase) ? 240000 : 120000;
     if (Date.now() - lastChange > stuck) throw new Error(`${label}: fermo a ${key}`);
-    if (Date.now() - t0 > TIMEOUT_S * 1000) throw new Error(`${label}: timeout della partita (${TIMEOUT_S} s)`);
+    // the match timeout counts the game's own time only, not the time spent recording / probing in the handler
+    if (Date.now() - t0 - inHandler > TIMEOUT_S * 1000) throw new Error(`${label}: timeout della partita (${TIMEOUT_S} s)`);
+    const th = Date.now();
     const r = await handler(s);
+    if (r) inHandler += Date.now() - th;
     if (r === 'done') return s;
     if (r) lastChange = Date.now();
     else await sleep(80);
@@ -1334,7 +1390,7 @@ async function drive(page, label, handler) {
 
 /* ── A: 1P vs CPU, keyboard only, complete ── */
 async function matchA(page, R) {
-  const M = { reveals: new Set(), decided: new Set(), markLabel: null, watchDraw: null, watchTries: 0, watchSettled: false, spaceTries: 0, spaceDone: false, spacePrepDraw: null, rerollAt: null, swapMarked: false, swapHandled: false, gShow: false, fastOn: false, victoryMarked: false, mod: false };
+  const M = { reveals: new Set(), decided: new Set(), markLabel: null, watchArmed: false, watchTries: 0, watchSettled: false, spaceTries: 0, spaceDone: false, spacePrepDraw: null, rerollAt: null, swapMarked: false, swapHandled: false, gShow: false, fastOn: false, victoryMarked: false, mod: false };
   R.matchInfo.A = { started: false, completed: false };
   await waitTitle(page);
   await toBody(page);
@@ -1349,6 +1405,11 @@ async function matchA(page, R) {
   step(R, 'A', 'titolo → 1P vs CPU (Tab + Invio)', t.ok && started, { presses: t.presses, path: t.path, note: t.ok ? `${t.presses} Tab` : 'voce non raggiungibile con Tab: clic di ripiego' });
   if (!started) throw new Error('A: la partita non parte');
   R.matchInfo.A.started = true;
+  R.matchInfo.A.cpuEntrances = CPU_ENTRANCES ? 'full' : 'auto-skipped';
+  if (!CPU_ENTRANCES)
+    await page.evaluate(() => {
+      window.__KBD.cpuSkip = true;
+    });
   const h = 0;
 
   await drive(page, 'A', async (s) => {
@@ -1387,15 +1448,18 @@ async function matchA(page, R) {
       await skipEntrance(page, R, 'A', k % 2 ? 'Space' : 'Enter');
       return true;
     }
-    // CPU reveal: slow the CPU down once, to record the «watch» Tab order while it thinks
-    if (s.phase === 'DRAFT_REVEAL' && !s.turnHuman && !M.watchSettled && s.filled[h] >= 2 && M.watchDraw === null) {
-      M.watchDraw = s.draw;
-      await setCpuPace(page, 10);
+    // arm one slowed-down CPU turn (cpuPace 10 from its draw, in-page) to record the «watch» Tab order while it thinks
+    if (!M.watchSettled && !M.watchArmed && s.filled[h] >= 2 && s.phase.startsWith('DRAFT')) {
+      M.watchArmed = true;
+      await page.evaluate(() => {
+        window.__KBD.paceNext = 10;
+        window.__KBD.pacedDraw = null;
+      });
       return true;
     }
     // CPU decision
     if (s.phase === 'DRAFT_PLACE' && !s.turnHuman && s.input === 'none' && !s.entrance) {
-      if (M.watchDraw === s.draw && !M.watchSettled) {
+      if (M.watchArmed && !M.watchSettled && s.paced === s.draw) {
         await sleep(480);
         const ctx = await ctxOf(page);
         const res = await tabCycle(page, 'watch', EXPECT.watch(ctx), { guard: true });
@@ -1404,7 +1468,7 @@ async function matchA(page, R) {
         R.tabs.watch = res;
         // interrupted (the CPU placed mid-recording): one more try on the next CPU turn
         if (!res.interrupted || M.watchTries >= 2) M.watchSettled = true;
-        else M.watchDraw = null;
+        else M.watchArmed = false;
         M.spacePrepDraw = s.draw;
         const c = await tabTo(page, 'cols', 10);
         if (!c.ok) await toBody(page);
@@ -1444,9 +1508,11 @@ async function matchA(page, R) {
       }
       if (k === 1 && M.rerollAt === null && st.canReroll[h]) {
         M.rerollAt = s.draw;
+        const tR = Date.now();
         await page.keyboard.press('r');
-        const ok = await until(page, (n) => window.__KBD.ev.slice(n).some((e) => e.type === 'rerolled'), st.ev, 5000);
-        step(R, 'A', 'reroll con R', ok, {});
+        // the 'rerolled' event comes after the ejection animation (slow under swiftshader): wait generously
+        const ok = await until(page, (n) => window.__KBD.ev.slice(n).some((e) => e.type === 'rerolled'), st.ev, 20000);
+        step(R, 'A', 'reroll con R', ok, { ms: Date.now() - tR });
         return true;
       }
       if (M.rerollAt === s.draw && !R.tabs['place-after-reroll']) {
@@ -1463,6 +1529,7 @@ async function matchA(page, R) {
     // final swap
     if (s.phase === 'FINAL_SWAP' && !M.swapMarked) {
       M.swapMarked = true;
+      await setAutoSkip(page, false); // the draft is over: back to plain entrances (none until the rematch)
       await toBody(page);
       await page.evaluate(() => window.__KBD.mark());
       return true;

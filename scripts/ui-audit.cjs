@@ -1123,7 +1123,10 @@ function hooksInPage() {
       return orig.apply(this, a);
     };
   }
+  // a custom CameraPose leaves rig.current on the previous named pose: only moves through goTo(<name>) count.
+  // A build that calls a goTo captured before this wrapper never sets the flag: then every pose event counts.
   let namedMove = false;
+  let goToSeen = false;
   const armIdle = (pose, duration) => {
     if (!H.armIdle || pose !== 'idle' || !(duration > 0)) return;
     H.armIdle = false;
@@ -1135,6 +1138,7 @@ function hooksInPage() {
   H.poseVia = typeof rig.onPose === 'function' ? 'onPose' : 'goTo';
   rig.goTo = function (pose, o = {}) {
     namedMove = typeof pose === 'string';
+    goToSeen = true;
     const ret = goTo.call(this, pose, o);
     namedMove = false;
     if (H.poseVia === 'goTo' && typeof pose === 'string') armIdle(pose, o.duration ?? 1.2);
@@ -1142,7 +1146,7 @@ function hooksInPage() {
   };
   if (H.poseVia === 'onPose')
     rig.onPose((pose, duration) => {
-      if (namedMove) armIdle(pose, duration);
+      if (namedMove || !goToSeen) armIdle(pose, duration);
     });
 
   /* director.slotKey (touch: a tap on a taken column must not reach it) */
@@ -2095,6 +2099,7 @@ function galleryTimersInPage() {
   );
   const hud = window.__VA.hud;
   const orig = hud.openGallery;
+  if (typeof orig !== 'function') return false;
   hud.openGallery = function (...a) {
     const t0 = performance.now();
     const r = orig.apply(this, a);
@@ -2115,12 +2120,20 @@ async function galleryOpenTimed(page) {
   return page.evaluate(() => {
     const T = window.__galT;
     const end = (T.ready ?? T.click) + 1000;
-    const lt = (window.__longTasks || []).filter((e) => e.start >= T.click - 5 && e.start <= end);
+    const all = window.__longTasks || [];
+    const lt = all.filter((e) => e.start >= T.click - 5 && e.start <= end);
+    // a software-rendered WebGL frame is itself a long task: the median one of the 3 s before the click is the
+    // floor, and only what the opening adds on top of it counts
+    const before = all.filter((e) => e.start >= T.click - 3000 && e.start < T.click - 5).map((e) => e.ms).sort((a, b) => a - b);
+    const frameTaskMs = before.length ? before[Math.floor(before.length / 2)] : 0;
+    const longestTaskMs = lt.length ? Math.max(...lt.map((e) => e.ms)) : 0;
     return {
       clickToReadyMs: T.ready !== null ? Math.round(T.ready - T.click) : null,
       openGallerySyncMs: T.sync.length ? Math.max(...T.sync) : null,
       longTasks: lt,
-      longestTaskMs: lt.length ? Math.max(...lt.map((e) => e.ms)) : 0,
+      longestTaskMs,
+      frameTaskMs,
+      excessTaskMs: Math.max(0, longestTaskMs - frameTaskMs),
       nodes: document.querySelectorAll('#hud .va-gallery [data-id]').length,
     };
   });
@@ -2131,9 +2144,19 @@ async function galleryFilterTimed(page, q) {
     const g = document.querySelector('#hud .va-gallery') || document.getElementById('hud');
     const F = { input: null, inputEnd: null, mut: [], timers: [], syncMs: null };
     window.__filtT = F;
+    // records delivered while the input event is still being dispatched: the filter ran in the handler itself
+    // (a native event runs a microtask checkpoint after every listener, so the observer, not a later listener,
+    // is the first to see them)
     const mo = new MutationObserver((rs) => {
       const n = rs.filter((r) => r.type === 'childList').length;
-      if (n) F.mut.push({ at: performance.now(), n });
+      if (!n) return;
+      const at = performance.now();
+      const sync = F.input !== null && F.inputEnd === null;
+      if (sync) {
+        void document.body.offsetHeight;
+        F.syncMs = Math.round((performance.now() - F.input) * 10) / 10;
+      }
+      F.mut.push({ at, n, sync });
     });
     mo.observe(g, { subtree: true, childList: true });
     F.mo = mo;
@@ -2250,7 +2273,8 @@ async function galleryProbeRun(browser) {
       scale: out.openProbed ? `×${out.factor}` : '×1 (no galleryProbe in this build)',
       openLongestTaskMs: o.longestTaskMs,
       openSyncMs: o.openGallerySyncMs,
-      openOk: (o.openGallerySyncMs ?? 0) <= 150 && o.longestTaskMs <= 150,
+      openExcessTaskMs: o.excessTaskMs,
+      openOk: (o.openGallerySyncMs ?? 0) <= 150 && o.excessTaskMs <= 150,
       filterDebounceMs: f.debounceMs,
       filterWorkMs: f.workMs,
       filterOk: f.workMs !== null && f.workMs <= 16 && (f.debounceMs === null || f.debounceMs <= 80 + 40),
@@ -2794,7 +2818,7 @@ function writeReport(all) {
   }
   if (all.gallery) {
     const G = all.gallery;
-    const fo = (o) => (o ? `clic→pronta ${o.clickToReadyMs ?? '·'} ms, \`openGallery\` ${o.openGallerySyncMs ?? '·'} ms, attività lunga max ${o.longestTaskMs} ms, ${o.nodes} nodi` : '·');
+    const fo = (o) => (o ? `clic→pronta ${o.clickToReadyMs ?? '·'} ms, \`openGallery\` ${o.openGallerySyncMs ?? '·'} ms, attività lunga max ${o.longestTaskMs} ms (+${o.excessTaskMs ?? '·'} sul frame), ${o.nodes} nodi` : '·');
     const ff = (f) => (f ? `debounce ${f.debounceMs ?? '·'} ms, lavoro ${f.workMs ?? '·'} ms, ${f.results} risultati` : '·');
     L.push('## Galleria (G15)', '');
     L.push(`- Roster ${G.roster?.length ?? '·'} (${G.roster?.source ?? '·'}); \`[data-id]\` senza filtro ${G.dataId?.count ?? '·'} ${yes(G.dataId?.ok)}`);
