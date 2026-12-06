@@ -245,9 +245,19 @@ export class Slab {
     const u = uv();
     const edge = min(min(u.x, float(1).sub(u.x)), min(u.y, float(1).sub(u.y)));
     const inset = smoothstep(0.0, 0.07, edge).mul(0.4).add(0.6);
+    // Transparent wiki cut-outs are composited on a typographic backdrop in the character's colours.
+    const top = color(spec.vfx.primaryColor).mul(0.5);
+    const bottom = color(spec.vfx.secondaryColor).mul(0.18);
+    const grad = mix(bottom, top, u.y.pow(1.4));
+    const glow = smoothstep(0.75, 0.0, length(u.sub(vec2(0.5, 0.7)).mul(vec2(1.0, 1.35)))).mul(0.55);
+    const cell = fract(u.mul(vec2(34.0, 40.0))).sub(0.5);
+    const dotR = mix(float(0.06), float(0.36), float(1).sub(u.y));
+    const dots = smoothstep(dotR, dotR.sub(0.06), length(cell)).mul(0.07);
+    const backdrop = grad.add(top.mul(glow)).add(vec3(dots, dots, dots));
+    const pic = mix(backdrop, portraitTex.rgb, portraitTex.a);
     const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 });
-    portraitMat.colorNode = portraitTex.rgb.mul(inset).mul(dimFactor);
-    portraitMat.emissiveNode = portraitTex.rgb.mul(0.42).mul(inset).mul(this.portraitGlow).mul(dimFactor);
+    portraitMat.colorNode = pic.mul(inset).mul(dimFactor);
+    portraitMat.emissiveNode = pic.mul(0.42).mul(inset).mul(this.portraitGlow).mul(dimFactor);
     const win = new THREE.Mesh(g.window, portraitMat);
     win.position.set(0, WINDOW.y, FACE_Z + 0.0016);
     this.body.add(win);
