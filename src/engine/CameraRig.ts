@@ -323,8 +323,11 @@ export class CameraRig {
     this.shiftCur += (this.lensShift - this.shiftCur) * (1 - Math.exp(-dt * 4));
     if (Math.abs(this.shiftCur - this.lensShift) < 1e-4) this.shiftCur = this.lensShift;
     if (this.shiftCur !== prev || (this.shiftCur !== 0) !== (this.camera.view?.enabled ?? false)) {
+      const aspect = this.camera.aspect;
       if (Math.abs(this.shiftCur) < 1e-4) this.camera.clearViewOffset();
       else this.camera.setViewOffset(1, 1, -this.shiftCur, 0, 1, 1);
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
     }
   }
 }

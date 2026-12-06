@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { float, fract, smoothstep, uniform, uv, max } from 'three/tsl';
+import { attribute, float, fract, max, mix, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { slotCenter, SLAB, type PlayerId } from '../engine/layout';
 import type { AudioManager } from '../engine/AudioManager';
 import type { SynergyLink, TeamSynergy } from './synergy';
@@ -15,7 +16,7 @@ interface Filament {
   player: PlayerId;
   linkId: string;
   slots: [number, number];
-  mesh: THREE.Mesh<THREE.TubeGeometry, THREE.MeshBasicNodeMaterial>;
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicNodeMaterial>;
   progress: FloatU;
   opacity: FloatU;
   emphasis: FloatU;
@@ -50,10 +51,44 @@ function chain(player: PlayerId, slots: number[]): number[] {
   return out;
 }
 
+/** Tag every vertex of `geo` with a constant `shell` float attribute (0 = core, 1 = sheath, 0.5 = socket). */
+function tagShell(geo: THREE.BufferGeometry, shellValue: number, fixedS?: number): THREE.BufferGeometry {
+  const count = geo.attributes.position!.count;
+  const shell = new Float32Array(count).fill(shellValue);
+  geo.setAttribute('shell', new THREE.BufferAttribute(shell, 1));
+  if (fixedS !== undefined) {
+    const uvs = geo.attributes.uv as THREE.BufferAttribute | undefined;
+    if (uvs) {
+      for (let i = 0; i < count; i++) uvs.setX(i, fixedS);
+    } else {
+      const uvArr = new Float32Array(count * 2);
+      for (let i = 0; i < count; i++) uvArr[i * 2] = fixedS;
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+    }
+  }
+  return geo;
+}
+
+/** Build a small 3D faceted terminal socket + collar ring at an endpoint `at` oriented towards `dir`. */
+function buildSocketGeometry(at: THREE.Vector3, dir: THREE.Vector3, sValue: number): THREE.BufferGeometry {
+  // Indexed 6-faceted bipyramid crystal + flat collar ring
+  const gem = new THREE.SphereGeometry(0.032, 6, 2);
+  gem.scale(1, 0.55, 1);
+  const ring = new THREE.TorusGeometry(0.044, 0.007, 6, 16);
+  ring.rotateX(Math.PI / 2);
+  const merged = mergeGeometries([gem, ring], false)!;
+  gem.dispose();
+  ring.dispose();
+  const yaw = Math.atan2(dir.x, dir.z);
+  merged.rotateY(yaw);
+  merged.translate(at.x, at.y, at.z);
+  return tagShell(merged, 0.5, sValue);
+}
+
 /**
- * "Sinergie d'Archivio" on the table: every active synergy becomes a chain of luminous
- * filaments arcing between the linked slabs, drawn on when the link forms, with energy
- * packets travelling along them. Pure team maths lives in ./synergy.
+ * "Sinergie d'Archivio" on the table: every active synergy becomes a chain of dual-shell luminous
+ * conduits (white-hot inner core + helical energy sheath + 3D faceted rim terminal sockets) arcing
+ * between the linked slabs, drawn on when the link forms, with energy packets travelling along them.
  */
 export class SynergyEngine {
   readonly root = new THREE.Group();
@@ -124,7 +159,8 @@ export class SynergyEngine {
       if (animate && isFresh) {
         const delay = 0.12 * n++;
         const { link, a, b } = w;
-        f.tween = gsap.timeline({ delay })
+        f.tween = gsap
+          .timeline({ delay })
           .to(f.opacity, { value: 1, duration: 0.15 }, 0)
           .to(f.progress, { value: 1.04, duration: 0.55, ease: 'power2.inOut' }, 0)
           .call(() => this.onLinkUp?.(player, a, b, link.color), [], 0.5)
@@ -152,11 +188,22 @@ export class SynergyEngine {
     const pb = rimPoint(cb, dir.clone().negate(), new THREE.Vector3());
     const dist = pa.distanceTo(pb);
     const side = new THREE.Vector3().crossVectors(dir, UP).multiplyScalar((lane % 2 === 0 ? 1 : -1) * Math.ceil(lane / 2) * 0.16);
-    const h = 0.22 + dist * 0.07 + lane * 0.09;
+    const h = 0.24 + dist * 0.075 + lane * 0.095;
     const c1 = pa.clone().lerp(pb, 0.28).add(side).addScaledVector(UP, h);
     const c2 = pa.clone().lerp(pb, 0.72).add(side).addScaledVector(UP, h);
     const curve = new THREE.CubicBezierCurve3(pa, c1, c2, pb);
-    const geo = new THREE.TubeGeometry(curve, 48, 0.014 + (lane === 0 ? 0.004 : 0), 6, false);
+
+    const coreR = 0.009 + (lane === 0 ? 0.0025 : 0);
+    const sheathR = 0.026 + (lane === 0 ? 0.006 : 0);
+    const coreGeo = tagShell(new THREE.TubeGeometry(curve, 56, coreR, 6, false), 0);
+    const sheathGeo = tagShell(new THREE.TubeGeometry(curve, 56, sheathR, 8, false), 1);
+    const sockA = buildSocketGeometry(pa, dir, 0.02);
+    const sockB = buildSocketGeometry(pb, dir.clone().negate(), 0.98);
+    const geo = mergeGeometries([coreGeo, sheathGeo, sockA, sockB], false)!;
+    coreGeo.dispose();
+    sheathGeo.dispose();
+    sockA.dispose();
+    sockB.dispose();
 
     const progress = floatUniform(0);
     const opacity = floatUniform(0);
@@ -173,20 +220,34 @@ export class SynergyEngine {
       fog: false,
     });
     const s = uv().x;
+    const v = uv().y;
+    const sh = attribute<'float'>('shell', 'float');
+    const isCore = step(sh, 0.25);
+    const isSheath = step(0.75, sh);
+    const isSocket = float(1.0).sub(isCore).sub(isSheath).max(0.0);
+
     const draw = smoothstep(progress, progress.sub(0.05), s);
     const head = smoothstep(0.09, 0.0, progress.sub(s).abs()).mul(smoothstep(1.0, 0.96, progress));
-    const packets = smoothstep(0.82, 1.0, fract(s.mul(density).sub(this.clock.mul(speed))));
-    const ends = smoothstep(0.0, 0.06, s).mul(smoothstep(1.0, 0.94, s));
+    const packets = smoothstep(0.78, 1.0, fract(s.mul(density).sub(this.clock.mul(speed))));
+    const ends = mix(smoothstep(0.0, 0.05, s).mul(smoothstep(1.0, 0.95, s)), float(1.0), isSocket);
     const wave = smoothstep(0.14, 0.0, s.sub(surge).abs());
-    // a slow breath so idle filaments feel alive rather than drawn on
+    // Helical braided energy ribbons spiralling around the outer sheath
+    const helix = sin(s.mul(26.0).add(v.mul(Math.PI * 4)).sub(this.clock.mul(3.4))).mul(0.5).add(0.5);
+    const sheathMask = helix.pow(2.2).mul(0.55).add(0.16);
     const breath = this.clock.mul(1.7).add(s.mul(5)).sin().mul(0.12).add(0.88);
-    const glow = float(0.55).mul(breath).add(packets.mul(1.6)).add(head.mul(3.5)).add(wave.mul(4.5));
-    mat.colorNode = color.mul(glow).mul(emphasis).mul(1.6);
+    const sockPulse = this.clock.mul(2.8).sin().mul(0.2).add(0.95);
+
+    const baseGlow = float(0.6).mul(breath).add(packets.mul(1.75)).add(head.mul(3.8)).add(wave.mul(4.8));
+    const hotWhite = vec3(1.0, 0.97, 0.92).mul(isCore.mul(0.55).add(packets.mul(0.45)).add(wave.mul(0.7)).add(isSocket.mul(0.35)));
+    const shellGain = isCore.mul(1.25).add(isSheath.mul(sheathMask.mul(0.85))).add(isSocket.mul(sockPulse.mul(1.15)));
+
+    mat.colorNode = color.mul(baseGlow).add(hotWhite).mul(shellGain).mul(emphasis).mul(1.55);
     mat.opacityNode = max(draw, head)
       .mul(ends)
       .mul(opacity)
       .mul(this.globalLevel)
-      .mul(float(0.55).add(packets.mul(0.45)).add(wave.mul(0.6)).clamp(0, 1));
+      .mul(isCore.mul(0.92).add(isSheath.mul(0.42)).add(isSocket.mul(0.95)))
+      .mul(float(0.58).add(packets.mul(0.42)).add(wave.mul(0.6)).clamp(0, 1));
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 3;

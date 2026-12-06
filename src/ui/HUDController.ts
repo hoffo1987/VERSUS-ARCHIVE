@@ -29,6 +29,7 @@ export interface HudHandlers {
   slotKey(i: number): void;
   /** Pointer entered (index) / left (null) a dossier column. */
   slotHover(i: number | null): void;
+  pause?(): void;
 }
 
 const noop = () => {};
@@ -579,7 +580,7 @@ export class HUDController {
   }
 
   /** Online: this screen's choice is on its way to the relay (it applies when it comes back). */
-  sending(p: PlayerId): void {
+  sending(p: PlayerId, _action?: unknown): void {
     this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">inviato</b> · in attesa del tavolo…`, p);
     this.setActions('');
   }
@@ -938,7 +939,7 @@ export class HUDController {
   }
 
   /** Connection chip (bottom left, above the help line). */
-  netStatus(text: string, tone: 'ok' | 'warn' | 'bad'): void {
+  netStatus(text: string, tone: 'ok' | 'warn' | 'bad', _side?: 'me' | 'opp'): void {
     this.netChip.innerHTML = `<i></i><span>${esc(text)}</span>`;
     this.netChip.dataset.tone = tone;
     this.show(this.netChip, true);

@@ -135,9 +135,11 @@ export class Showdown {
             },
             onComplete: () => {
               stopTrail(0.3);
-              slab.sweep(0.7, 1.2);
-              // each contender arrives in its own colour: a rim flash from its side of the table
+              slab.sweep(0.7, 1.35);
+              slab.pulse(2.0, 0.6);
+              // each contender arrives in its own colour: a rim flash + ground duel ring beneath its hover mark
               fx.light([to.x * 2.1, to.y + 0.3, to.z + 0.9], { color: col, intensity: 16, duration: 0.8, attack: 0.08, distance: 7 });
+              fx.shockwave([to.x, 0.05, to.z], { color: col, radius: 1.35, duration: 0.65, facing: 'y', intensity: 1.5, thickness: 0.06 });
               resolve();
             },
           });
@@ -291,6 +293,10 @@ export class Showdown {
       fx.shockwave(contact, { color: wCol, radius: big ? 2.6 : heavy ? 2.1 : 1.7, duration: 0.42, facing: 'camera', intensity: 2.4 });
       fx.shockwave(contact, { color: '#FFF4E4', radius: big ? 1.3 : 0.9, duration: 0.22, facing: 'camera', intensity: 3, thickness: 0.16 });
       fx.shockwave([contact.x, 0.06, contact.z], { color: wCol, radius: big ? 4.6 : heavy ? 3.8 : 2.9, duration: 0.65, facing: 'y', intensity: 1.3, thickness: 0.05 });
+      // Razor X-flare & star burst right on the crystal contact point
+      fx.slash(contact, { angle: 0.52 * sign, length: big ? 3.2 : 2.3, width: 0.055, color: '#FFF4E4', duration: 0.22, intensity: 3.8 });
+      fx.slash(contact, { angle: -0.68 * sign, length: big ? 2.6 : 1.8, width: 0.04, color: wCol, duration: 0.26, intensity: 3.2 });
+      fx.burst({ count: 1, at: contact, life: 0.24, size: big ? 0.78 : 0.56, endScale: 0.15, color: '#FFFFFF', shape: 'star', intensity: 5.5, spin: 3 });
       fx.light(contact, { color: wCol, intensity: big ? 64 : heavy ? 46 : 36, duration: 0.55, distance: 9 });
       fx.flash(wCol, big ? 0.55 : heavy ? 0.42 : 0.32, 0.3);
       fx.shake(big ? 0.62 : heavy ? 0.52 : 0.42);
