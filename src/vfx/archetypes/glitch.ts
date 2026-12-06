@@ -186,7 +186,7 @@ function moshLayer(ctx: EntranceContext, parent: THREE.Object3D, a: string, b: s
   const cellUv = cell.add(0.5).div(vec2(BLOCKS_X, BLOCKS_Y));
   const su = mix(u, cellUv, blockOn);
   const x = su.x.add(rowShift);
-  const sample = (dxs: number | FU): THREE.TextureNode => {
+  const sample = (dxs: number | FU | ReturnType<FU['negate']>): THREE.TextureNode => {
     const t = texture(tex, vec2(fract(x.add(dxs)), su.y).mul(rep).add(off));
     taps.push(t);
     return t;

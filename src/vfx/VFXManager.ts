@@ -30,6 +30,18 @@ import {
   type TrailOptions,
   type GlowMaterialHandle,
 } from './meshFx';
+import { CrackDecals } from './crackDecals';
+
+/** prefers-reduced-motion: screen-space distortion is toned down. */
+const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export interface ShockOptions {
+  /** Refraction strength in UV units (0.03 = a solid hit). */
+  strength?: number;
+  duration?: number;
+  /** Final ring radius in screen heights. */
+  radius?: number;
+}
 
 /* ──────────────────────────────────────────────────────────────────────────
    Light pool — a fixed set of PointLights created once (never added/removed at
@@ -91,7 +103,20 @@ export class LightPool {
    Environment baseline (what restoreEnv() returns to)
    ────────────────────────────────────────────────────────────────────────── */
 type PostKey = keyof PostUniforms;
-const POST_SCALARS: PostKey[] = ['bloomStrength', 'bloomThreshold', 'flash', 'saturation', 'vignette', 'grain', 'chroma', 'exposure', 'invert'];
+type PostScalarKey = Exclude<PostKey, 'flashColor' | 'shockCenter' | 'edgeColor' | 'shockRadius' | 'curtain'>;
+const POST_SCALARS: PostScalarKey[] = [
+  'bloomStrength',
+  'bloomThreshold',
+  'flash',
+  'saturation',
+  'vignette',
+  'grain',
+  'chroma',
+  'exposure',
+  'invert',
+  'shock',
+  'edgeGlow',
+];
 
 export interface EnvBaseline {
   post: Record<string, number>;
@@ -117,8 +142,14 @@ export class VFXManager {
   readonly alpha: ParticlePool;
   readonly lights: LightPool;
   readonly baseline: EnvBaseline;
+  /** Pooled glass fractures for slabs that lose a clash. */
+  readonly cracks: CrackDecals;
   /** Global slow-motion for particles (1 = normal). */
   timeScale = 1;
+  /** Particle count multiplier (1 = full; lowered on the low quality tier). */
+  density = 1;
+  private readonly projected = new THREE.Vector3();
+  private warmRibbon: Ribbon | null = null;
   private readonly updatables = new Set<(dt: number, t: number) => void>();
   private hitStopLeft = 0;
   private hitStopScale = 1;
@@ -135,8 +166,9 @@ export class VFXManager {
     this.alpha = new ParticlePool(2400, 'alpha', this.simTime);
     this.root.add(this.alpha.sprite, this.additive.sprite);
     this.lights = new LightPool(sm.scene, 4);
+    this.cracks = new CrackDecals(sm.scene);
     const post: Record<string, number> = {};
-    for (const k of POST_SCALARS) post[k] = (rm.post[k] as THREE.UniformNode<'float', number>).value;
+    for (const k of POST_SCALARS) post[k] = rm.post[k].value;
     this.baseline = {
       post,
       flashColor: rm.post.flashColor.value.clone(),
@@ -154,7 +186,43 @@ export class VFXManager {
   /** Spawn a particle burst (world space). */
   burst(o: BurstOptions): void {
     const pool = (o.blend ?? 'add') === 'add' ? this.additive : this.alpha;
-    for (const rec of expandBurst(o)) pool.emit(rec);
+    const spec = this.density < 1 && o.count > 1 ? { ...o, count: Math.max(1, Math.round(o.count * this.density)) } : o;
+    for (const rec of expandBurst(spec)) pool.emit(rec);
+  }
+
+  /**
+   * Screen-space shockwave: a ring of refracted air expands from the screen position of `at` (world space).
+   * One ring at a time (a new one replaces the old); costs nothing while idle.
+   */
+  screenShock(at: Vec3In, o: ShockOptions = {}): void {
+    const p = this.rm.post;
+    const v = toVec3(at, this.projected).project(this.camera);
+    p.shockCenter.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5);
+    const duration = o.duration ?? 0.5;
+    gsap.killTweensOf(p.shock);
+    gsap.killTweensOf(p.shockRadius);
+    p.shock.value = (o.strength ?? 0.03) * (CALM ? 0.35 : 1);
+    p.shockRadius.value = 0.03;
+    gsap.to(p.shockRadius, { value: o.radius ?? 0.85, duration, ease: 'power2.out' });
+    gsap.to(p.shock, { value: 0, duration, ease: 'power1.in' });
+  }
+
+  /**
+   * Boot warm-up: effects whose materials are only built on demand, staged once so their programs exist
+   * before a match (three keeps them for the session). Add the group to the scene before the boot precompile,
+   * call `endWarmup()` once the curtain lifts.
+   */
+  warmup(): THREE.Group {
+    const g = new THREE.Group();
+    g.name = 'vfx-warmup';
+    if (!this.warmRibbon) this.warmRibbon = new Ribbon(g, {});
+    g.add(this.warmRibbon.mesh);
+    return g;
+  }
+
+  endWarmup(): void {
+    this.warmRibbon?.dispose();
+    this.warmRibbon = null;
   }
 
   /** Register a per-frame callback; returns an unsubscribe function. */
@@ -198,10 +266,12 @@ export class VFXManager {
   restoreEnv(duration = 0.6): void {
     const b = this.baseline;
     for (const k of POST_SCALARS) {
-      const u = this.rm.post[k] as THREE.UniformNode<'float', number>;
+      const u = this.rm.post[k];
       gsap.killTweensOf(u);
       gsap.to(u, { value: b.post[k]!, duration, ease: 'power2.out' });
     }
+    this.sm.rig.dutch(0, duration);
+    this.sm.rig.push(0, duration);
     gsap.killTweensOf(this.rm.post.flashColor.value);
     this.rm.post.flashColor.value.copy(b.flashColor);
     this.sm.setAmbience(b.ambience, duration);
@@ -219,6 +289,7 @@ export class VFXManager {
     this.additive.clear();
     this.alpha.clear();
     this.lights.clear();
+    this.cracks.clear();
   }
 
   /** Call once per frame with real (unscaled) dt. */
@@ -229,6 +300,8 @@ export class VFXManager {
     }
     const scale = (this.hitStopLeft > 0 ? this.hitStopScale : 1) * this.timeScale;
     this.simTime.value += dt * scale;
+    // attract-mode cuts: the camera rig asks for the dip to black, the post chain draws it
+    this.rm.post.curtain.value = this.sm.rig.fade;
     for (const fn of this.updatables) fn(dt * scale, t);
     this.additive.flush();
     this.alpha.flush();
@@ -454,14 +527,25 @@ export class FxScope {
   }
 
   /** Tween a post-processing knob (restored by the director at the end). */
-  post(key: Exclude<PostKey, 'flashColor'>, value: number, duration = 0.3, ease = 'power2.out'): gsap.core.Tween {
-    const u = this.vfx.rm.post[key] as THREE.UniformNode<'float', number>;
+  post(key: PostScalarKey, value: number, duration = 0.3, ease = 'power2.out'): gsap.core.Tween {
+    const u = this.vfx.rm.post[key];
     gsap.killTweensOf(u);
     return this.tween(u, { value, duration, ease });
   }
 
   shake(trauma = 0.5): void {
     this.vfx.sm.rig.addTrauma(trauma);
+  }
+
+  /** Screen-space shock ring (refraction) expanding from a world position. */
+  shock(at: Vec3In, o?: ShockOptions): void {
+    if (!this.disposed) this.vfx.screenShock(at, o);
+  }
+
+  /** Light pooling at the edges of the frame in `color` (restored by the director). */
+  edgeGlow(color: THREE.ColorRepresentation, value: number, duration = 0.3, ease = 'power2.out'): gsap.core.Tween {
+    this.vfx.rm.post.edgeColor.value.set(color);
+    return this.post('edgeGlow', value, duration, ease);
   }
 
   fov(delta = 4): void {

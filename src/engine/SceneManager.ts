@@ -51,6 +51,7 @@ import {
 import { engravingTexture, pedestalEmblemTexture, railNumeralTexture, toTexture, FONT_MONO } from './textures';
 import { CATEGORIES } from '../config/categories';
 import { CameraRig } from './CameraRig';
+import { Atmosphere, PanelSweep, pedestalSpillMaterial } from './atmosphere';
 
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
 
@@ -77,6 +78,8 @@ export class SlotAnchor {
   private glowTween: gsap.core.Tween | null = null;
   /** Resting LED level of the current state (impact flashes decay back to it). */
   private ledBase = 0.6;
+  /** Resting glow level of the current state (flares decay back to it). */
+  private glowBase = 0;
 
   constructor(player: PlayerId, index: number, lipMaterial: THREE.Material) {
     this.player = player;
@@ -204,6 +207,7 @@ export class SlotAnchor {
     }
     this.glow.color.value.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
     this.glow.pulse.value = pulse;
+    this.glowBase = glowTarget;
     this.glowTween?.kill();
     if (entering && (state === 'hover' || state === 'swapPick')) {
       // tactile pop: the glow flares past its target and settles
@@ -222,6 +226,13 @@ export class SlotAnchor {
     this.led.color.value.set(ledColor);
     this.led.intensity.value = ledIntensity;
     this.led.pulse.value = ledPulse;
+  }
+
+  /** The brass-rimmed well flares (a slab lands, a winner is crowned) and decays back to the state's glow. */
+  flare(peak = 1.8, duration = 0.6): void {
+    this.glowTween?.kill();
+    this.glow.opacity.value = Math.max(this.glow.opacity.value, peak);
+    this.glowTween = gsap.to(this.glow.opacity, { value: this.glowBase, duration, ease: 'power2.out' });
   }
 
   /** Impact flash of the status LED, decaying back to the current state's level. */
@@ -296,6 +307,13 @@ export class Pedestal {
     channel.rotation.x = -Math.PI / 2;
     channel.position.y = 0.222;
     this.group.add(channel);
+
+    // the channel light spills on the basalt around the base
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 6.6), pedestalSpillMaterial(this.channel.color, this.channel.intensity));
+    spill.rotation.x = -Math.PI / 2;
+    spill.position.y = 0.036;
+    spill.renderOrder = 1;
+    this.group.add(spill);
 
     // inner travertine drum
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, PEDESTAL.discTopY, 96), mats.travertine);
@@ -513,6 +531,13 @@ export class SceneManager {
   readonly fxRoot = new THREE.Group();
   readonly slabRoot = new THREE.Group();
   readonly dustColor = uniform(new THREE.Color('#FFE6C4'));
+  /** Light shafts, floor pools and mist. */
+  readonly atmosphere: Atmosphere;
+  /** Pooled bar of light that sweeps a player's panel (victory). */
+  readonly panelSweep = new PanelSweep();
+  private dust: THREE.Sprite | null = null;
+  private ledIdleTl: gsap.core.Timeline | null = null;
+  private readonly tmpColor = new THREE.Color();
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly hitMeshes: THREE.Mesh[] = [];
@@ -551,6 +576,9 @@ export class SceneManager {
     this.turnBar = this.buildFrontChamfer();
     this.buildArchitecture();
     this.buildDust();
+    this.atmosphere = new Atmosphere({ slitX: SLIT_X, wallZ: WALL_Z, floorY: TABLE.floorY });
+    scene.add(this.atmosphere.group);
+    scene.add(this.panelSweep.mesh);
 
     // ── lights
     this.hemi = new THREE.HemisphereLight('#C9C2B6', '#0A0A0C', this.baseHemi);
@@ -775,7 +803,7 @@ export class SceneManager {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const wallZ = -17;
+    const wallZ = WALL_Z;
     const wall = new THREE.Mesh(new THREE.BoxGeometry(70, 30, 1), this.mats.concrete);
     wall.position.set(0, TABLE.floorY + 15, wallZ - 0.5);
     this.scene.add(wall);
@@ -811,8 +839,7 @@ export class SceneManager {
     }
 
     // light slits in the back wall (raking light fissures)
-    const slitX = [-12.25, 0, 12.25];
-    for (const x of slitX) {
+    for (const x of SLIT_X) {
       const h = emissiveMaterial('#FFE7C6', x === 0 ? 3.2 : 2.2);
       const slit = new THREE.Mesh(new THREE.BoxGeometry(x === 0 ? 0.12 : 0.08, 22, 0.2), h.material);
       slit.position.set(x, TABLE.floorY + 11 + 2, wallZ + 0.02);
@@ -860,6 +887,13 @@ export class SceneManager {
     dust.frustumCulled = false;
     dust.renderOrder = 11;
     this.scene.add(dust);
+    this.dust = dust;
+  }
+
+  /** Low tier: half the dust motes, single-sheet light shafts, one mist layer. */
+  setQuality(low: boolean): void {
+    this.atmosphere.setQuality(low);
+    if (this.dust) this.dust.count = low ? 260 : 520;
   }
 
   /* ── public API ─────────────────────────────────────────────── */
@@ -892,7 +926,69 @@ export class SceneManager {
     gsap.delayedCall(0.18, () => l.color.value.set(PLAYER_COLORS[player]));
   }
 
+  /**
+   * A point is scored: a chase of light runs up the player's rail to the module(s) just won, which flare.
+   * `top` is the index of the last lit module, `points` how many were lit by this round.
+   */
+  scoreCascade(player: PlayerId, top: number, points = 1): void {
+    const leds = this.scoreLeds[player];
+    const last = Math.min(6, top);
+    for (let i = 0; i <= last; i++) {
+      const l = leds[i];
+      if (!l) continue;
+      const fresh = i > last - points;
+      gsap.killTweensOf(l.intensity);
+      gsap.fromTo(
+        l.intensity,
+        { value: fresh ? 16 : 7 },
+        { value: 2.2, duration: fresh ? 1.0 : 0.45, delay: i * 0.05, ease: 'power2.out', immediateRender: false },
+      );
+      if (fresh) {
+        gsap.delayedCall(i * 0.05, () => l.color.value.set('#FFF4E0'));
+        gsap.delayedCall(i * 0.05 + 0.2, () => l.color.value.set(PLAYER_COLORS[player]));
+      }
+    }
+  }
+
+  /**
+   * A wave of `hex` light runs along a player's whole score rail `laps` times (showdown armed, victory chase),
+   * then every module returns to what the score says.
+   */
+  scoreWave(player: PlayerId, hex: string, laps = 1): void {
+    const leds = this.scoreLeds[player];
+    const tint = new THREE.Color(hex);
+    leds.forEach((l, i) => {
+      const rest = { color: l.color.value.clone(), level: l.color.value.equals(this.tmpColor.set('#2A2018')) ? 0.5 : 2.2 };
+      gsap.killTweensOf(l.intensity);
+      const tl = gsap.timeline({ delay: i * 0.06 });
+      for (let k = 0; k < laps; k++) {
+        tl.call(() => l.color.value.copy(tint), [], k * 0.62);
+        tl.fromTo(l.intensity, { value: 9 }, { value: 1.2, duration: 0.5, ease: 'power2.out', immediateRender: false }, k * 0.62);
+      }
+      tl.call(() => l.color.value.copy(rest.color));
+      tl.to(l.intensity, { value: rest.level, duration: 0.3 });
+    });
+  }
+
+  /** Title-screen idle: a slow brass tide breathing along both score rails. */
+  ledIdle(on: boolean): void {
+    this.ledIdleTl?.kill();
+    this.ledIdleTl = null;
+    if (!on) return;
+    const tl = gsap.timeline({ repeat: -1, repeatDelay: 2.4 });
+    for (const player of [0, 1] as PlayerId[]) {
+      this.scoreLeds[player].forEach((l, i) => {
+        tl.call(() => l.color.value.set('#A68B5B'), [], (6 - i) * 0.11);
+        tl.fromTo(l.intensity, { value: 0.5 }, { value: 2.4, duration: 0.5, ease: 'sine.out', immediateRender: false }, (6 - i) * 0.11);
+        tl.to(l.intensity, { value: 0.5, duration: 1.1, ease: 'sine.inOut' }, (6 - i) * 0.11 + 0.5);
+      });
+    }
+    this.ledIdleTl = tl;
+  }
+
   resetScore(): void {
+    this.ledIdle(false);
+    for (const row of this.scoreLeds) for (const l of row) gsap.killTweensOf(l.intensity);
     this.setScore(0, 0);
     this.setScore(1, 0);
   }
@@ -919,6 +1015,7 @@ export class SceneManager {
     gsap.to(this.hemi, { intensity: this.baseHemi * level, duration, overwrite: true });
     for (const s of this.sideLights) gsap.to(s, { intensity: this.baseSide * level, duration, overwrite: true });
     for (const u of this.uplights) gsap.to(u, { intensity: 90 * level, duration, overwrite: true });
+    gsap.to(this.atmosphere.level, { value: Math.max(0.1, level), duration, overwrite: true });
     this.slits.forEach((h, i) =>
       gsap.to(h.intensity, { value: (i === 1 ? 3.2 : 2.2) * Math.max(0.15, level), duration, overwrite: true }),
     );
@@ -931,6 +1028,11 @@ export class SceneManager {
     this.fog.density = this.baseFogDensity * (1 + 0.8 * strength);
     gsap.to(this.fog.color, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out', overwrite: true });
     gsap.to(this.fog, { density: this.baseFogDensity, duration, ease: 'power2.out', overwrite: true });
+    // shafts and mist catch the flash too
+    const at = this.atmosphere;
+    at.pulseColor.value.set(hex);
+    at.pulse.value = Math.min(1.5, 0.55 * strength);
+    gsap.to(at.pulse, { value: 0, duration, ease: 'power2.out', overwrite: true });
     const bg = this.scene.background as THREE.Color;
     bg.copy(c);
     gsap.to(bg, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out', overwrite: true });
@@ -946,6 +1048,10 @@ export class SceneManager {
 /* ──────────────────────────────────────────────────────────────────────────
    helpers
    ────────────────────────────────────────────────────────────────────────── */
+/** Back wall plane and the light fissures cut into it. */
+const WALL_Z = -17;
+const SLIT_X = [-12.25, 0, 12.25] as const;
+
 function createSceneMaterials() {
   return {
     basalt: basaltMaterial(),

@@ -27,6 +27,7 @@ import { MatchDirector } from './game/MatchDirector';
  *     &speed=3          global time scale for autoplay
  *     &skip             skip every entrance after a beat
  *   ?seed=1234          reproducible match deck
+ *   ?q=low|high         pin the render quality tier (default: high, steps down by itself on slow machines)
  */
 
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {
@@ -119,6 +120,11 @@ async function boot(): Promise<void> {
     upload: (tex) => rm.renderer.initTexture(tex),
   });
   const vfx = new VFXManager(rm, sm, audio);
+  // quality tier: fewer atmospheric layers and particles when the machine cannot hold the frame rate
+  rm.onQuality((q) => {
+    sm.setQuality(q === 'low');
+    vfx.density = q === 'low' ? 0.6 : 1;
+  });
   const entrance = new EntranceDirector(vfx);
   const hud = new HUDController(document.getElementById('hud')!, audio);
   const director = new MatchDirector({ rm, sm, vfx, audio, factory, entrance, hud });
@@ -132,6 +138,8 @@ async function boot(): Promise<void> {
 
   // shader warm-up behind the curtain: the whole vault (was a multi-second first frame), then one slab per rarity
   curtain.set(0.93, 'shader');
+  const fxWarm = vfx.warmup();
+  sm.scene.add(fxWarm);
   await rm.precompile(sm.scene, sm.scene, sm.rig.camera);
   const warmStage = await factory.warmup();
   // drawn only in the frames hidden by the curtain (warms the shadow-pass variants too), removed below
@@ -142,8 +150,10 @@ async function boot(): Promise<void> {
   let framesDrawn = 0;
   rm.setAnimationLoop((now) => {
     // the frame clock follows gsap's global time scale (autoplay demo speed)
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) * gsap.globalTimeline.timeScale();
+    const raw = now - last;
+    const dt = Math.min(0.05, Math.max(0, raw / 1000)) * gsap.globalTimeline.timeScale();
     last = now;
+    rm.sample(raw);
     t += dt;
     vfx.update(dt, t);
     director.update(dt, t);
@@ -161,6 +171,8 @@ async function boot(): Promise<void> {
     check();
   });
   warmStage?.removeFromParent();
+  fxWarm.removeFromParent();
+  vfx.endWarmup();
   curtain.set(1, backend === 'webgpu' ? 'pronto · webgpu' : 'pronto · webgl2');
   curtain.done();
   const seed = params.has('seed') ? Number(params.get('seed')) >>> 0 : undefined;
