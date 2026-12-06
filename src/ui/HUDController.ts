@@ -619,7 +619,7 @@ export class HUDController {
      ────────────────────────────────────────────────────────────── */
   async swapIntro(): Promise<void> {
     this.show(this.dossierEl, false);
-    this.flashBanner(`<div class="va-mono va-dim">draft completato · finestra tattica</div><div class="va-display va-banner__big">FINAL SWAP</div><div class="va-mono va-dim" style="margin-top:6px">scambia 2 lastre della tua squadra, oppure passa · chi ha pescato per secondo ha l’ultima parola</div>`, 1.8);
+    this.flashBanner(`<div class="va-mono va-dim">draft completato · finestra tattica</div><div class="va-display va-banner__big">FINAL SWAP</div><div class="va-mono va-dim" style="margin-top:6px">scambia 2 lastre della tua squadra, oppure passa · l’ultima parola spetta alla squadra più debole</div>`, 1.8);
     await delay(1.2);
   }
 
