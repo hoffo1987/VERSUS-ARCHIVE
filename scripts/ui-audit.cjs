@@ -950,7 +950,8 @@ async function localMatch(page, ctx, cfg) {
         await page.keyboard.press('3');
         await page.waitForTimeout(250);
         await once('swap-picks', () => capture('swap-picks', { targets: 'swap', decision: true }));
-        await page.keyboard.press('Enter');
+        // mirrored teams must stay mirrored (every category tied → sudden death): pass instead of swapping
+        await page.keyboard.press(cfg.mirror ? 'p' : 'Enter');
       } else await page.keyboard.press('p');
       await page.waitForTimeout(300);
       ctx.speed = 1.2;
@@ -1296,7 +1297,7 @@ async function contactSheets(all) {
           await titleAndGallery(page, ctx, { lobbyName: WORST_NAMES[0], galleryId: w.longName });
           const deck = [];
           for (const id of w.team) deck.push(id, id);
-          await localMatch(page, ctx, { seed: 11, deck, names: WORST_NAMES, modifier: w.modifier, plan: [0, 1, 2, 3, 4, 5, 6], mythicFirst: true });
+          await localMatch(page, ctx, { seed: 11, deck, names: WORST_NAMES, modifier: w.modifier, plan: [0, 1, 2, 3, 4, 5, 6], mythicFirst: true, mirror: true });
         } else if (run === 'online') {
           await onlineRun(page, ctx);
         }
