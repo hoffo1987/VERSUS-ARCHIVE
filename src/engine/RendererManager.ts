@@ -147,7 +147,8 @@ export class RendererManager {
     const backend = r.backend as unknown as { isWebGPUBackend?: boolean };
     this.backend = backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
 
-    r.domElement.setAttribute('tabindex', '0');
+    // out of the Tab order: every game key listens on window, so a focused canvas would only be a stop without a ring
+    r.domElement.setAttribute('tabindex', '-1');
     r.domElement.setAttribute('aria-label', 'VERSUS // ARCHIVE — tavolo 3D');
     this.container.appendChild(r.domElement);
 

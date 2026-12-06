@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import type { Slab } from '../engine/SlabFactory';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
-import { PEDESTAL, pedestalAnchor } from '../engine/layout';
+import { PEDESTAL, REST_TILT, pedestalAnchor } from '../engine/layout';
 import { RARITY } from '../config/rarity';
 import type { CharacterData } from '../data/roster';
 import type { VFXManager } from './VFXManager';
@@ -34,7 +34,6 @@ export interface EntranceHandle {
   skip(): void;
 }
 
-const REST_TILT = -0.12;
 const WARM = new THREE.Color('#FFE9CF');
 
 /**

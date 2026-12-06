@@ -66,6 +66,47 @@ export function pedestalAnchor(out = new THREE.Vector3()): THREE.Vector3 {
   return out.set(PEDESTAL.x, PEDESTAL.slabY, PEDESTAL.z);
 }
 
+/*
+ * Slab rest poses shared by the staging code (MatchDirector, EntranceDirector, Showdown, tableFx) and by the
+ * HUD zone solver, which projects the same boxes to keep its panels off them. Change a value here and both follow.
+ */
+
+/** Pitch of a revealed slab at rest above the pedestal (end of every entrance), tilted towards the camera. */
+export const REST_TILT = -0.12;
+
+/**
+ * Pitch of the slab presented on the pedestal while a player decides (tilted towards the overhead camera).
+ * -0.8 ≈ square to the idle camera. Keep clear of ~-0.55…-0.72: there the glass mirrors the room's
+ * front softbox (env) and the front fill light straight into the lens (white veil + glare spot).
+ */
+export const PRESENT_TILT = -0.8;
+/** The presented slab floats this far above `pedestalAnchor()`. */
+export const PRESENT_LIFT = 0.18;
+/** …and bobs by this much along its own up axis (body-local y, yoyo). */
+export const PRESENT_BOB = 0.045;
+/**
+ * The presented slab leans towards the hovered slot (dx, dz = slot centre − pedestal anchor):
+ * yaw = clamp(atan2(dx, reach) · yawGain, ±yawMax), pitch = PRESENT_TILT − dz · pitch, roll = −sign(dx) · roll,
+ * drift x + dx · driftX, z + dz · driftZ.
+ */
+export const PRESENT_LEAN = { reach: 9, yawGain: 0.85, yawMax: 0.55, pitch: 0.05, roll: 0.05, driftX: 0.025, driftZ: 0.04 } as const;
+
+/** Showdown: each duelling slab turns towards its rival by this yaw (P1 +FACE_YAW, P2 −FACE_YAW). */
+export const FACE_YAW = 0.36;
+
+/*
+ * Showdown clash, as offsets from the duel anchors. `sign` is the direction of the charge along x
+ * (+1 when P1 wins, −1 when P2 wins): the loser is thrown outwards along it, the winner recoils inwards along it.
+ * x and yaw are multiplied by `sign`, roll by `−sign`; y, z and pitch are absolute offsets.
+ */
+
+/** Peak of the loser's knockback (0.24 s out, then it eases to `LOSER_REST`); `x` and `roll` are indexed by clash level 0 | 1 | 2. */
+export const LOSER_KNOCK = { x: [0.9, 1.2, 1.6], y: 0.18, z: -0.25, pitch: -0.18, yaw: 0.75, roll: [0.38, 0.52, 0.7] } as const;
+/** Where the loser comes to rest after the knockback (until both slabs fly back to their slots). */
+export const LOSER_REST = { x: 0.42, y: -0.05, z: -0.1, pitch: -0.08, yaw: 0.25, roll: 0.12 } as const;
+/** Where the winner comes to rest after the strike (its height, pitch and roll are those of its duel anchor pose). */
+export const WINNER_REST = { x: 0.2, z: 0.08 } as const;
+
 /** Showdown duel stage: slabs face each other above the table centre. */
 export function duelAnchor(player: PlayerId, out = new THREE.Vector3()): THREE.Vector3 {
   return out.set(player === 0 ? -1.15 : 1.15, 1.35, 0.45);

@@ -4,7 +4,17 @@ import type { RendererManager } from '../engine/RendererManager';
 import type { SceneManager, SlotAnchor } from '../engine/SceneManager';
 import type { SlabFactory, Slab } from '../engine/SlabFactory';
 import type { AudioManager } from '../engine/AudioManager';
-import { PEDESTAL, PLAYER_COLORS, pedestalAnchor, slotCenter, type PlayerId } from '../engine/layout';
+import {
+  PEDESTAL,
+  PLAYER_COLORS,
+  PRESENT_BOB,
+  PRESENT_LEAN,
+  PRESENT_LIFT,
+  PRESENT_TILT,
+  pedestalAnchor,
+  slotCenter,
+  type PlayerId,
+} from '../engine/layout';
 import { ROSTER, getCharacter, type CharacterEntry } from '../data/roster';
 import type { VFXManager } from '../vfx/VFXManager';
 import type { EntranceDirector } from '../vfx/EntranceDirector';
@@ -84,11 +94,6 @@ const FATAL_TEXT: Record<string, string> = {
 };
 const fatalText = (code: string): string => FATAL_TEXT[code] ?? `Connessione chiusa (${code}).`;
 
-/** Pitch of the slab presented on the pedestal (tilted towards the overhead camera). */
-// -0.8 ≈ square to the idle camera. Keep clear of ~-0.55…-0.72: there the glass mirrors the room's
-// front softbox (env) and the front fill light straight into the lens (white veil + glare spot).
-const PRESENT_TILT = -0.8;
-
 /**
  * Orchestrates a whole match on the Monolith Table: drives the GameState from player
  * input / CPU decisions and stages every step (reveals, flights, rerolls, swaps,
@@ -117,6 +122,8 @@ export class MatchDirector {
   private idleTween: gsap.core.Animation | null = null;
   private lastMode: MatchMode = 'cpu';
   private inGallery = false;
+  /** The pause / quit dialog is open (Esc or the HUD's menu button): a second request is ignored. */
+  private pauseOpen = false;
   /** Seconds the CPU "thinks" are multiplied by this (autoplay runs faster). */
   cpuPace = 1;
   /** Autoplay: skip each entrance shortly after it starts. */
@@ -181,6 +188,8 @@ export class MatchDirector {
       quit: () => this.toTitle(),
       slotKey: (i) => this.slotKey(i),
       slotHover: (i) => this.hoverFromHud(i),
+      // the HUD's menu button opens the same dialog as Esc (touch screens have no Esc)
+      pause: () => this.openPause(),
     };
   }
 
@@ -259,15 +268,7 @@ export class MatchDirector {
     }
     if (k === 'escape') {
       if (this.inGallery) this.toTitle();
-      else if (this.gs.phase !== 'TITLE') {
-        // the quit dialog doubles as a pause: choreography, CPU and showdown freeze until it closes
-        const scale = gsap.globalTimeline.timeScale();
-        gsap.globalTimeline.timeScale(0);
-        void this.d.hud.confirmQuit().then((yes) => {
-          if (gsap.globalTimeline.timeScale() === 0) gsap.globalTimeline.timeScale(scale);
-          if (yes) this.toTitle();
-        });
-      }
+      else this.openPause();
       return;
     }
     if (k === 'r') {
@@ -280,6 +281,22 @@ export class MatchDirector {
     }
     const n = Number(k);
     if (n >= 1 && n <= 7) this.slotKey(n - 1);
+  }
+
+  /**
+   * Esc in a match (or the HUD's menu button): the quit dialog doubles as a pause, so choreography, CPU and
+   * showdown freeze until it closes. Ignored on the title and while the dialog is already open.
+   */
+  private openPause(): void {
+    if (this.inGallery || this.gs.phase === 'TITLE' || this.pauseOpen) return;
+    this.pauseOpen = true;
+    const scale = gsap.globalTimeline.timeScale();
+    gsap.globalTimeline.timeScale(0);
+    void this.d.hud.confirmQuit().then((yes) => {
+      this.pauseOpen = false;
+      if (gsap.globalTimeline.timeScale() === 0) gsap.globalTimeline.timeScale(scale);
+      if (yes) this.toTitle();
+    });
   }
 
   private slotKey(i: number): void {
@@ -377,7 +394,8 @@ export class MatchDirector {
       const tracking = this.pointerActive && !this.touchAim;
       if (!tracking || this.d.entrance.active) {
         if (this.hovered && !tracking && !this.hudHover) this.setHover(null);
-      } else this.syncHover();
+      } else if (!this.hudHover) this.syncHover();
+      // a hover from the HUD (keyboard focus on a column) holds until the pointer moves over the table again
     }
     this.attract.update(t);
     this.d.hud.frame(this.sm.rig.camera);
@@ -423,10 +441,11 @@ export class MatchDirector {
         const base = pedestalAnchor();
         const dx = slot.center.x - base.x;
         const dz = slot.center.z - base.z;
-        const yaw = THREE.MathUtils.clamp(Math.atan2(dx, 9) * 0.85, -0.55, 0.55);
+        const L = PRESENT_LEAN;
+        const yaw = THREE.MathUtils.clamp(Math.atan2(dx, L.reach) * L.yawGain, -L.yawMax, L.yawMax);
         const lean = { duration: 0.35, ease: 'power2.out', overwrite: 'auto' as const };
-        gsap.to(ps.group.rotation, { x: PRESENT_TILT - dz * 0.05, y: yaw, z: -Math.sign(dx) * 0.05, ...lean });
-        gsap.to(ps.group.position, { x: base.x + dx * 0.025, z: base.z + dz * 0.04, ...lean });
+        gsap.to(ps.group.rotation, { x: PRESENT_TILT - dz * L.pitch, y: yaw, z: -Math.sign(dx) * L.roll, ...lean });
+        gsap.to(ps.group.position, { x: base.x + dx * L.driftX, z: base.z + dz * L.driftZ, ...lean });
       }
     } else {
       this.synergy.highlight(null, null);
@@ -763,10 +782,10 @@ export class MatchDirector {
   private presentOnPedestal(slab: Slab): void {
     killSlabTweens(slab);
     const base = pedestalAnchor();
-    gsap.to(slab.group.position, { x: base.x, y: base.y + 0.18, z: base.z, duration: 0.6, ease: 'power2.out' });
+    gsap.to(slab.group.position, { x: base.x, y: base.y + PRESENT_LIFT, z: base.z, duration: 0.6, ease: 'power2.out' });
     gsap.to(slab.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
     this.idleTween?.kill();
-    this.idleTween = gsap.to(slab.body.position, { y: 0.045, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.6 });
+    this.idleTween = gsap.to(slab.body.position, { y: PRESENT_BOB, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.6 });
   }
 
   private async draftTurn(live: () => void): Promise<void> {
@@ -1145,7 +1164,7 @@ export class MatchDirector {
         live();
         run.pending = { cid: run.net.act(a), a };
         run.nacked = false;
-        this.d.hud.sending(seat);
+        this.d.hud.sending(seat, a);
       } else if (run.nacked) await this.resend(run, live);
       const e = await run.net.takeAct();
       live();
@@ -1257,12 +1276,13 @@ export class MatchDirector {
     const opp = (run.seat === 0 ? 1 : 0) as PlayerId;
     const name = this.gs.player(opp).name;
     const oppOnline = net.opponentOnline;
-    if (run.desync) hud.netStatus('tavoli non allineati · ricaricate la pagina', 'bad');
-    else if (net.status === 'connecting' || net.status === 'reconnecting') hud.netStatus('linea persa · riconnessione…', 'warn');
-    else if (net.status === 'closed') hud.netStatus('disconnesso', 'bad');
-    else if (net.left[opp]) hud.netStatus(`${name} ha lasciato la stanza`, 'bad');
-    else if (!oppOnline) hud.netStatus(`${name} offline · la partita aspetta`, 'warn');
-    else hud.netStatus(`online · stanza ${net.room ?? ''} · ${name} connesso`, 'ok');
+    // side: whose line the message is about ('me' = this screen's connection, 'opp' = the other player's)
+    if (run.desync) hud.netStatus('tavoli non allineati · ricaricate la pagina', 'bad', 'me');
+    else if (net.status === 'connecting' || net.status === 'reconnecting') hud.netStatus('linea persa · riconnessione…', 'warn', 'me');
+    else if (net.status === 'closed') hud.netStatus('disconnesso', 'bad', 'me');
+    else if (net.left[opp]) hud.netStatus(`${name} ha lasciato la stanza`, 'bad', 'opp');
+    else if (!oppOnline) hud.netStatus(`${name} offline · la partita aspetta`, 'warn', 'opp');
+    else hud.netStatus(`online · stanza ${net.room ?? ''} · ${name} connesso`, 'ok', 'me');
     if (net.status === 'online' && oppOnline !== run.oppOnline && !net.left[opp]) {
       run.oppOnline = oppOnline;
       hud.toast(

@@ -1,7 +1,18 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { CAPTAIN_SLOT, CATEGORIES } from '../config/categories';
-import { PLAYER_COLORS, SLAB, duelAnchor, panelBounds, slotCenter, type PlayerId } from '../engine/layout';
+import {
+  FACE_YAW,
+  LOSER_KNOCK,
+  LOSER_REST,
+  PLAYER_COLORS,
+  SLAB,
+  WINNER_REST,
+  duelAnchor,
+  panelBounds,
+  slotCenter,
+  type PlayerId,
+} from '../engine/layout';
 import type { Slab } from '../engine/SlabFactory';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
 import type { HUDController } from '../ui/HUDController';
@@ -9,7 +20,6 @@ import type { SynergyEngine } from './SynergyEngine';
 import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
 import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
 
-const FACE_YAW = 0.36;
 const WARM = '#FFE9CF';
 const GOLD = '#E6B84C';
 
@@ -308,14 +318,17 @@ export class Showdown {
       rig.dutch(0, 1.0, 'elastic.out(1, 0.55)');
       key.setIntensity(1.15, 0.5);
     }, [], 0.46);
-    // knockback
-    tl.to(l.group.position, { x: lAt.x + sign * (big ? 1.6 : heavy ? 1.2 : 0.9), y: lAt.y + 0.18, z: lAt.z - 0.25, duration: 0.24, ease: 'power3.out' }, 0.38);
-    tl.to(l.group.rotation, { z: -sign * (big ? 0.7 : heavy ? 0.52 : 0.38), y: (loser === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.75, x: -0.18, duration: 0.24, ease: 'power3.out' }, 0.38);
-    tl.to(l.group.position, { x: lAt.x + sign * 0.42, y: lAt.y - 0.05, z: lAt.z - 0.1, duration: 0.42, ease: 'power2.inOut' }, 0.62);
-    tl.to(l.group.rotation, { z: -sign * 0.12, y: (loser === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.25, x: -0.08, duration: 0.42, ease: 'power2.inOut' }, 0.62);
+    // knockback (offsets shared with the HUD zone solver: layout.ts)
+    const knock = LOSER_KNOCK;
+    const lRest = LOSER_REST;
+    const lYaw = loser === 0 ? FACE_YAW : -FACE_YAW;
+    tl.to(l.group.position, { x: lAt.x + sign * knock.x[level], y: lAt.y + knock.y, z: lAt.z + knock.z, duration: 0.24, ease: 'power3.out' }, 0.38);
+    tl.to(l.group.rotation, { z: -sign * knock.roll[level], y: lYaw + sign * knock.yaw, x: knock.pitch, duration: 0.24, ease: 'power3.out' }, 0.38);
+    tl.to(l.group.position, { x: lAt.x + sign * lRest.x, y: lAt.y + lRest.y, z: lAt.z + lRest.z, duration: 0.42, ease: 'power2.inOut' }, 0.62);
+    tl.to(l.group.rotation, { z: -sign * lRest.roll, y: lYaw + sign * lRest.yaw, x: lRest.pitch, duration: 0.42, ease: 'power2.inOut' }, 0.62);
     tl.call(() => l.setDim(0.35, 0.4), [], 0.5);
     // winner recoils to its mark
-    tl.to(w.group.position, { x: wFrom.x + sign * 0.2, z: wFrom.z + 0.08, duration: 0.4, ease: 'power2.out' }, 0.42);
+    tl.to(w.group.position, { x: wFrom.x + sign * WINNER_REST.x, z: wFrom.z + WINNER_REST.z, duration: 0.4, ease: 'power2.out' }, 0.42);
     tl.to(w.group.rotation, { z: 0, y: winner === 0 ? FACE_YAW : -FACE_YAW, duration: 0.4, ease: 'power2.out' }, 0.42);
     tl.call(() => {
       fx.sfx('round_win', { volume: 0.8, pan: winner === 0 ? -0.5 : 0.5 });

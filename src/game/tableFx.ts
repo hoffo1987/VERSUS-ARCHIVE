@@ -1,8 +1,11 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import type { Slab } from '../engine/SlabFactory';
-import { SLOT_WELL, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
+import { REST_TILT, SLOT_WELL, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
+
+// the rest pitch lives in layout.ts (shared with the HUD zone solver); re-exported for the staging code
+export { REST_TILT };
 
 /** Promise that resolves after `s` seconds of gsap time (honours global time scale & step mode). */
 export function wait(s: number): Promise<void> {
@@ -20,7 +23,6 @@ export function killSlabTweens(slab: Slab): void {
 }
 
 export const FLAT = -Math.PI / 2;
-export const REST_TILT = -0.12;
 
 /** Pose a slab flat in its slot. */
 export function snapToSlot(slab: Slab, player: PlayerId, slot: number): void {
