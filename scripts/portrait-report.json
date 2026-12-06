@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T02:41:27.548Z",
+  "updated": "2026-12-06T02:41:56.826Z",
   "results": {
     "alucard-hellsing": {
       "id": "alucard-hellsing",
@@ -774,6 +774,429 @@
       "srcH": 423,
       "alpha": true,
       "bytes": 95306
+    },
+    "cuphead": {
+      "id": "cuphead",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/cuphead/images/c/c4/Cuphead.png/revision/latest?cb=20220701220957",
+      "srcW": 344,
+      "srcH": 654,
+      "alpha": true,
+      "bytes": 41384
+    },
+    "ezio-auditore": {
+      "id": "ezio-auditore",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/assassinscreed/images/6/66/ACI-Ezio.png/revision/latest?cb=20250725015309",
+      "srcW": 350,
+      "srcH": 720,
+      "alpha": true,
+      "bytes": 59302
+    },
+    "commander-shepard": {
+      "id": "commander-shepard",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/masseffect/images/9/97/MassEffect3_Shepard.jpg/revision/latest?cb=20120424163128&path-prefix=de",
+      "srcW": 1024,
+      "srcH": 576,
+      "alpha": false,
+      "bytes": 16496
+    },
+    "goro-majima": {
+      "id": "goro-majima",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/yakuza/images/f/f1/LADPYIH_-_Character_Profile_-_Goro_Majima.jpg/revision/latest?cb=20241102212057",
+      "srcW": 1120,
+      "srcH": 630,
+      "alpha": false,
+      "bytes": 82524
+    },
+    "gordon-freeman": {
+      "id": "gordon-freeman",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/half-life/images/8/82/FreemanAlyx.png/revision/latest?cb=20230216211828&path-prefix=en",
+      "srcW": 512,
+      "srcH": 512,
+      "alpha": true,
+      "bytes": 57288
+    },
+    "kazuma-kiryu": {
+      "id": "kazuma-kiryu",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/yakuza/images/2/22/LADIW_-_Character_Profile_-_Kazuma_Kiryu.png/revision/latest?cb=20250806193501",
+      "srcW": 1920,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 31922
+    },
+    "patches": {
+      "id": "patches",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/darksouls/images/b/b4/DS1R_Patches_in_Tomb_of_the_Giants_%28half_body%29.webp/revision/latest?cb=20231114201947",
+      "srcW": 1152,
+      "srcH": 1440,
+      "alpha": false,
+      "bytes": 62562
+    },
+    "phoenix-wright": {
+      "id": "phoenix-wright",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/aceattorney/images/9/95/Phoenix_Wright_Portrait_AJ_Trilogy.png/revision/latest?cb=20260903162643",
+      "srcW": 400,
+      "srcH": 600,
+      "alpha": true,
+      "bytes": 42010
+    },
+    "pyramid-head": {
+      "id": "pyramid-head",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/silent/images/c/c9/Red_Pyramid.png/revision/latest?cb=20241231221947",
+      "srcW": 529,
+      "srcH": 759,
+      "alpha": true,
+      "bytes": 54946
+    },
+    "jin-sakai": {
+      "id": "jin-sakai",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ghostoftsushima/images/9/94/Jin_Sakai_key_art_cropped.png/revision/latest?cb=20200802081711",
+      "srcW": 1420,
+      "srcH": 1420,
+      "alpha": false,
+      "bytes": 94230
+    },
+    "dan-hibiki": {
+      "id": "dan-hibiki",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/streetfighter/images/e/ef/Dan_Hibiki_%28SFV%29.png/revision/latest?cb=20251024025445",
+      "srcW": 1817,
+      "srcH": 2201,
+      "alpha": true,
+      "bytes": 57894
+    },
+    "scorpion": {
+      "id": "scorpion",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mkwikia/images/0/0f/Scorpion_MK1_Render.png/revision/latest?cb=20250512004816",
+      "srcW": 480,
+      "srcH": 520,
+      "alpha": true,
+      "bytes": 72806
+    },
+    "sekiro": {
+      "id": "sekiro",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/sekiro/images/4/41/Sekiro.png/revision/latest?cb=20190422172934&path-prefix=es",
+      "srcW": 480,
+      "srcH": 650,
+      "alpha": false,
+      "bytes": 38110
+    },
+    "ryu": {
+      "id": "ryu",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/streetfighter/images/3/3a/Sf6-ryu.png/revision/latest?cb=20220603010542",
+      "srcW": 1013,
+      "srcH": 1408,
+      "alpha": true,
+      "bytes": 146444
+    },
+    "shovel-knight": {
+      "id": "shovel-knight",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/shovelknight/images/b/b8/Shovel_Knight_Treasure_Trove.png/revision/latest?cb=20180901211211",
+      "srcW": 1200,
+      "srcH": 1308,
+      "alpha": true,
+      "bytes": 55336
+    },
+    "sub-zero": {
+      "id": "sub-zero",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mkwikia/images/7/77/Sub-Zero_MK1_Render.png/revision/latest?cb=20250407002023",
+      "srcW": 750,
+      "srcH": 1280,
+      "alpha": true,
+      "bytes": 77942
+    },
+    "alien-x": {
+      "id": "alien-x",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ben10/images/d/d2/Alien_X_One_Omnitrix.png/revision/latest?cb=20250402070923",
+      "srcW": 947,
+      "srcH": 1047,
+      "alpha": false,
+      "bytes": 23948
+    },
+    "batman": {
+      "id": "batman",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/0/08/Batman_Vol_3_131_Textless_Fabok_Variant.jpg/revision/latest?cb=20230106222502",
+      "srcW": 1032,
+      "srcH": 1566,
+      "alpha": false,
+      "bytes": 136288
+    },
+    "darth-vader": {
+      "id": "darth-vader",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/starwars/images/9/9d/Darth_Vader_Dark_Lord_of_the_Sith_13_Textless.jpg/revision/latest?cb=20171219195254",
+      "srcW": 1800,
+      "srcH": 2733,
+      "alpha": false,
+      "bytes": 40998
+    },
+    "doctor-doom": {
+      "id": "doctor-doom",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/2/24/Fantastic_Four_Vol_3_537_Textless.jpg/revision/latest?cb=20091011162400",
+      "srcW": 600,
+      "srcH": 900,
+      "alpha": false,
+      "bytes": 89842
+    },
+    "deadpool": {
+      "id": "deadpool",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/d/d8/Deadpool_Vol_9_1_Textless.jpg/revision/latest?cb=20231219070549",
+      "srcW": 1448,
+      "srcH": 2048,
+      "alpha": false,
+      "bytes": 80732
+    },
+    "gandalf": {
+      "id": "gandalf",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lotr/images/4/47/Gandalf_by_Damiani.png/revision/latest?cb=20230617183640",
+      "srcW": 640,
+      "srcH": 970,
+      "alpha": false,
+      "bytes": 28080
+    },
+    "dr-manhattan": {
+      "id": "dr-manhattan",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/watchmen/images/4/40/Drmanhattanfrenchportfolio.jpg/revision/latest?cb=20250503134052",
+      "srcW": 913,
+      "srcH": 1281,
+      "alpha": false,
+      "bytes": 75012
+    },
+    "hellboy": {
+      "id": "hellboy",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hellboy/images/c/c7/Seed_of_Destruction_1_25th_anniversary.jpg/revision/latest?cb=20181125070521",
+      "srcW": 1174,
+      "srcH": 1800,
+      "alpha": false,
+      "bytes": 28826
+    },
+    "ghost-rider": {
+      "id": "ghost-rider",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/8/89/Ghost_Rider_Vol_10_1_Virgin_Exclusive_Variant.jpg/revision/latest?cb=20220111000114",
+      "srcW": 1000,
+      "srcH": 1518,
+      "alpha": false,
+      "bytes": 98832
+    },
+    "homelander": {
+      "id": "homelander",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazons-the-boys/images/d/d4/The_Homelander_S5.png/revision/latest?cb=20260408014531",
+      "srcW": 700,
+      "srcH": 700,
+      "alpha": true,
+      "bytes": 40854
+    },
+    "green-lantern": {
+      "id": "green-lantern",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/2/2d/The_Green_Lantern_Vol_1_1_Textless.jpg/revision/latest?cb=20181108024532",
+      "srcW": 1186,
+      "srcH": 1800,
+      "alpha": false,
+      "bytes": 154258
+    },
+    "waluigi": {
+      "id": "waluigi",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mario/images/2/27/SuperMarioParty_Waluigi.png/revision/latest?cb=20260110155652",
+      "srcW": 2445,
+      "srcH": 3491,
+      "alpha": true,
+      "bytes": 44164
+    },
+    "hulk": {
+      "id": "hulk",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/e/e9/Hulk_Vol_5_1_Carnivore_Comics_Exclusive_Virgin_Variant.jpg/revision/latest?cb=20211124211653",
+      "srcW": 863,
+      "srcH": 1325,
+      "alpha": false,
+      "bytes": 155978
+    },
+    "iron-man": {
+      "id": "iron-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/6/65/Iron_Man_Vol_7_10_Lee_Variant_Textless.jpg/revision/latest?cb=20261022031515",
+      "srcW": 1000,
+      "srcH": 1518,
+      "alpha": false,
+      "bytes": 102550
+    },
+    "invincible": {
+      "id": "invincible",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazon-invincible/images/a/a3/Invincible_%28Mark_Grayson%29.png/revision/latest?cb=20260714054306",
+      "srcW": 1210,
+      "srcH": 3780,
+      "alpha": true,
+      "bytes": 35410
+    },
+    "magneto": {
+      "id": "magneto",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/d/d8/X-Men_Vol_7_15_Unknown_Comic_Books_Exclusive_Virgin_Variant.jpg/revision/latest?cb=20250726002256",
+      "srcW": 781,
+      "srcH": 1200,
+      "alpha": false,
+      "bytes": 44172
+    },
+    "omni-man": {
+      "id": "omni-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/comic-invincible/images/e/ee/Omni-man.jpeg/revision/latest?cb=20230103124014",
+      "srcW": 422,
+      "srcH": 640,
+      "alpha": false,
+      "bytes": 34428
+    },
+    "joker": {
+      "id": "joker",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/4/41/Batman_Vol_2_23.1_The_Joker_Textless.jpg/revision/latest?cb=20130904201016",
+      "srcW": 1500,
+      "srcH": 2336,
+      "alpha": false,
+      "bytes": 126942
+    },
+    "scarlet-witch": {
+      "id": "scarlet-witch",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/f/fb/Sorcerer_Supreme_Vol_1_10_Dauterman_Variant_Textless.jpg/revision/latest?cb=20260728152219",
+      "srcW": 830,
+      "srcH": 1260,
+      "alpha": false,
+      "bytes": 91514
+    },
+    "lobo": {
+      "id": "lobo",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/9/90/Justice_League_Vol_2_23.2_Lobo_Textless.jpg/revision/latest?cb=20130911185531",
+      "srcW": 1500,
+      "srcH": 2336,
+      "alpha": false,
+      "bytes": 136290
+    },
+    "spawn": {
+      "id": "spawn",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/imagecomics/images/d/d9/Spawn_Classic.jpg/revision/latest?cb=20190310165851",
+      "srcW": 600,
+      "srcH": 900,
+      "alpha": false,
+      "bytes": 79414
+    },
+    "silver-surfer": {
+      "id": "silver-surfer",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/8/8c/Silver_Surfer_The_Best_Defense_Vol_1_1_Skan_Variant_Textless.jpg/revision/latest?cb=20180918172607",
+      "srcW": 936,
+      "srcH": 1400,
+      "alpha": false,
+      "bytes": 71598
+    },
+    "sentry": {
+      "id": "sentry",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/b4/Sentry_Vol_5_1_Virgin_Variant.jpg/revision/latest?cb=20260407222506",
+      "srcW": 1265,
+      "srcH": 1920,
+      "alpha": false,
+      "bytes": 58574
+    },
+    "spider-man": {
+      "id": "spider-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/7/71/Peter_Parker_%28Earth-616%29_from_Amazing_Spider-Man_Vol_5_15_Cover.jpg/revision/latest?cb=20261121040707",
+      "srcW": 836,
+      "srcH": 1285,
+      "alpha": false,
+      "bytes": 51262
+    },
+    "superman": {
+      "id": "superman",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/0/08/Summer_of_Superman_Special_Vol_1_1_Textless.jpg/revision/latest?cb=20250416152204",
+      "srcW": 1200,
+      "srcH": 1822,
+      "alpha": false,
+      "bytes": 91548
+    },
+    "thor": {
+      "id": "thor",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/f/f2/Immortal_Thor_Vol_1_4_D%C3%A1vila_Variant_Textless.jpg/revision/latest?cb=20250614002031",
+      "srcW": 796,
+      "srcH": 1212,
+      "alpha": false,
+      "bytes": 96398
+    },
+    "the-flash": {
+      "id": "the-flash",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/7/74/Flash_0006.jpg/revision/latest?cb=20120215162619",
+      "srcW": 1375,
+      "srcH": 2087,
+      "alpha": false,
+      "bytes": 124008
+    },
+    "wolverine": {
+      "id": "wolverine",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/3/35/Wolverine_Vol_8_8_Ope%C3%B1a_Virgin_Variant.jpg/revision/latest?cb=20260909095728",
+      "srcW": 751,
+      "srcH": 1073,
+      "alpha": false,
+      "bytes": 35170
+    },
+    "thanos": {
+      "id": "thanos",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/6/6f/Thanos_Vol_4_1_Lim_Virgin_Variant.jpg/revision/latest?cb=20231110201203",
+      "srcW": 1821,
+      "srcH": 2800,
+      "alpha": false,
+      "bytes": 66056
+    },
+    "swamp-thing": {
+      "id": "swamp-thing",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/0/0b/Swamp_Thing_Vol_5_25_Textless.jpg/revision/latest?cb=20131106222450",
+      "srcW": 1500,
+      "srcH": 2274,
+      "alpha": false,
+      "bytes": 185244
+    },
+    "venom": {
+      "id": "venom",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/0/05/Venom_Vol_7_1_Textess.jpg/revision/latest?cb=20261014133823",
+      "srcW": 1338,
+      "srcH": 2048,
+      "alpha": false,
+      "bytes": 94116
     }
   }
 }
