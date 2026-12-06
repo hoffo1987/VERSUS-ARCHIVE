@@ -19,6 +19,8 @@ interface Filament {
   progress: FloatU;
   opacity: FloatU;
   emphasis: FloatU;
+  /** Position (0..1 along the filament) of a travelling surge of light; parked off the end when idle. */
+  surge: FloatU;
   tween: gsap.core.Animation | null;
 }
 
@@ -60,11 +62,18 @@ export class SynergyEngine {
   private readonly clock = uniform(0);
   private readonly globalLevel = uniform(1);
   private readonly audio: AudioManager | null;
+  /** Called when a freshly drawn filament reaches its far end (cosmetic hook: sparks, slab pulse). */
+  onLinkUp: ((player: PlayerId, a: number, b: number, color: string) => void) | null = null;
 
   constructor(parent: THREE.Object3D, audio: AudioManager | null = null) {
     this.root.name = 'synergy-filaments';
     parent.add(this.root);
     this.audio = audio;
+    // one filament parked under the floor: its program is compiled with the vault at boot, so the first
+    // synergy of a match never hitches (every filament shares that one program)
+    const warm = this.build('warm', 0, { id: 'warm', color: '#E6B84C' } as SynergyLink, 0, 1, 0);
+    warm.mesh.position.y = -60;
+    warm.mesh.frustumCulled = true;
   }
 
   /** Links currently drawn for a player (as of the last sync). */
@@ -114,10 +123,14 @@ export class SynergyEngine {
       const isFresh = fresh.some((l) => l.id === w.link.id);
       if (animate && isFresh) {
         const delay = 0.12 * n++;
+        const { link, a, b } = w;
         f.tween = gsap.timeline({ delay })
           .to(f.opacity, { value: 1, duration: 0.15 }, 0)
           .to(f.progress, { value: 1.04, duration: 0.55, ease: 'power2.inOut' }, 0)
-          .fromTo(f.emphasis, { value: 2.6 }, { value: 1, duration: 0.9, ease: 'power2.out' }, 0.35);
+          .call(() => this.onLinkUp?.(player, a, b, link.color), [], 0.5)
+          .fromTo(f.emphasis, { value: 3.4 }, { value: 1, duration: 1.1, ease: 'power2.out' }, 0.35)
+          // the circuit closes: a surge runs back along the filament
+          .fromTo(f.surge, { value: 1.15 }, { value: -0.2, duration: 0.5, ease: 'power1.inOut' }, 0.55);
       } else {
         f.progress.value = 1.04;
         f.opacity.value = 1;
@@ -148,6 +161,10 @@ export class SynergyEngine {
     const progress = floatUniform(0);
     const opacity = floatUniform(0);
     const emphasis = floatUniform(1);
+    const surge = floatUniform(-1);
+    // per-filament numbers are uniforms (not baked constants): one shader program serves every filament
+    const density = floatUniform(Math.max(1.5, dist * 0.9));
+    const speed = floatUniform(0.35 + (lane % 3) * 0.07);
     const color = uniform(new THREE.Color(link.color));
     const mat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
@@ -158,18 +175,24 @@ export class SynergyEngine {
     const s = uv().x;
     const draw = smoothstep(progress, progress.sub(0.05), s);
     const head = smoothstep(0.09, 0.0, progress.sub(s).abs()).mul(smoothstep(1.0, 0.96, progress));
-    const speed = 0.35 + (lane % 3) * 0.07;
-    const packets = smoothstep(0.82, 1.0, fract(s.mul(Math.max(1.5, dist * 0.9)).sub(this.clock.mul(speed))));
+    const packets = smoothstep(0.82, 1.0, fract(s.mul(density).sub(this.clock.mul(speed))));
     const ends = smoothstep(0.0, 0.06, s).mul(smoothstep(1.0, 0.94, s));
-    const glow = float(0.55).add(packets.mul(1.6)).add(head.mul(3.5));
+    const wave = smoothstep(0.14, 0.0, s.sub(surge).abs());
+    // a slow breath so idle filaments feel alive rather than drawn on
+    const breath = this.clock.mul(1.7).add(s.mul(5)).sin().mul(0.12).add(0.88);
+    const glow = float(0.55).mul(breath).add(packets.mul(1.6)).add(head.mul(3.5)).add(wave.mul(4.5));
     mat.colorNode = color.mul(glow).mul(emphasis).mul(1.6);
-    mat.opacityNode = max(draw, head).mul(ends).mul(opacity).mul(this.globalLevel).mul(float(0.55).add(packets.mul(0.45)));
+    mat.opacityNode = max(draw, head)
+      .mul(ends)
+      .mul(opacity)
+      .mul(this.globalLevel)
+      .mul(float(0.55).add(packets.mul(0.45)).add(wave.mul(0.6)).clamp(0, 1));
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 3;
     mesh.frustumCulled = false;
     this.root.add(mesh);
-    return { key, player, linkId: link.id, slots: [a, b], mesh, progress, opacity, emphasis, tween: null };
+    return { key, player, linkId: link.id, slots: [a, b], mesh, progress, opacity, emphasis, surge, tween: null };
   }
 
   private fadeOut(f: Filament): void {
@@ -204,6 +227,13 @@ export class SynergyEngine {
     for (const f of this.filaments.values()) {
       if (f.player !== player || (slot !== undefined && !f.slots.includes(slot))) continue;
       gsap.fromTo(f.emphasis, { value: 3 }, { value: 1, duration: 0.8, ease: 'power2.out', overwrite: true });
+      // energy runs towards the slab that is fighting (or outwards when the whole team flares)
+      const towardsB = slot === undefined || f.slots[1] === slot;
+      gsap.fromTo(
+        f.surge,
+        { value: towardsB ? -0.15 : 1.15 },
+        { value: towardsB ? 1.15 : -0.15, duration: 0.55, ease: 'power1.inOut', overwrite: true },
+      );
     }
   }
 

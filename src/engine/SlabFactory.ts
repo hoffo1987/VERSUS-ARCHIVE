@@ -29,6 +29,8 @@ import {
   cos,
   exp,
   output,
+  cameraPosition,
+  modelWorldMatrixInverse,
 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RARITY, type Rarity } from '../config/rarity';
@@ -158,7 +160,10 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       );
       const fres = fresnelNode();
       const hue = fract(time.mul(0.06).add(p.y.mul(0.45)).add(fres.mul(0.5)));
-      m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0)).mul(fres.mul(0.55).add(0.03)).mul(boost);
+      // a band of dichroic colour drifts slowly across the steel, like light walking over a coated lens
+      const drift = smoothstep(0.16, 0.0, abs(fract(p.y.mul(0.32).add(p.x.mul(0.21)).sub(time.mul(0.09))).sub(0.5)));
+      const sheen = mx_hsvtorgb(vec3(fract(hue.add(0.33)), 0.6, 1.0)).mul(drift).mul(0.16);
+      m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0)).mul(fres.mul(0.55).add(0.03)).add(sheen).mul(boost);
       return m;
     }
     case 'mythic':
@@ -178,7 +183,12 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       m.metalnessNode = mix(float(0.25), float(1.0), vein);
       m.roughnessNode = mix(float(0.07), float(0.24), vein);
       const pulse = sin(time.mul(2.0).sub(p.y.mul(3.2))).mul(0.5).add(0.5);
-      m.emissiveNode = color('#E6B84C').mul(vein).mul(pulse.mul(1.8).add(0.7)).mul(boost);
+      // molten gold creeping through the seams: slow hot fronts on top of the pulse
+      const flow = smoothstep(0.5, 0.95, mx_noise_float(q.mul(0.55).add(vec3(0, time.mul(0.3).negate(), 0))).mul(0.5).add(0.5));
+      m.emissiveNode = mix(color('#E6B84C'), color('#FFE9B0'), flow)
+        .mul(vein)
+        .mul(pulse.mul(1.8).add(0.7).add(flow.mul(1.7)))
+        .mul(boost);
       return m;
     }
   }
@@ -254,7 +264,13 @@ export class Slab {
     this.body.add(backing);
 
     // portrait (cover-fit UV, inset vignette, mild self-illumination so it reads in the vault)
-    const pUv = uv().mul(this.portraitRepeat).add(this.portraitOffset);
+    // Subtle parallax: the print sits behind the glass, so it slides against the frame as the view angle
+    // changes (camera position in the slab's own space → tangent-plane offset, clamped inside a 6% over-scan).
+    const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
+    const eyeDir = eye.div(length(eye));
+    const lean = eyeDir.xy.div(max(eyeDir.z, float(0.35)));
+    const parallax = lean.mul(-0.016).clamp(-0.027, 0.027);
+    const pUv = uv().sub(0.5).div(1.06).add(0.5).add(parallax).mul(this.portraitRepeat).add(this.portraitOffset);
     const portraitTex = texture(portrait, pUv);
     this.portraitNode = portraitTex;
     const u = uv();
@@ -327,9 +343,17 @@ export class Slab {
     const gu = uv();
     const band = smoothstep(0.085, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(this.sweepPos)));
     const scratches = smoothstep(0.82, 1.0, mx_noise_float(vec3(gu.x.mul(3.0), gu.y.mul(260.0), 0.0))).mul(0.015);
+    // a soft window reflection that walks across the pane with the view angle (the room in the glass)
+    const gEye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
+    const gDir = gEye.div(length(gEye));
+    const walk = gDir.x.mul(0.9).add(gDir.y.mul(0.5));
+    const reflA = smoothstep(0.2, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(walk.add(0.95))));
+    const reflB = smoothstep(0.05, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(walk.add(0.62))));
+    const refl = reflA.mul(0.028).add(reflB.mul(0.02));
     glassMat.emissiveNode = vec3(1.0, 0.96, 0.88)
       .mul(band.mul(this.sweepIntensity))
       .add(vec3(scratches, scratches, scratches))
+      .add(vec3(0.92, 0.95, 1.0).mul(refl))
       .add(color('#FFF4E0').mul(fresnelNode()).mul(0.05));
     const glass = new THREE.Mesh(g.glass, glassMat);
     glass.position.z = FACE_Z + 0.0125;

@@ -1,27 +1,34 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { CAPTAIN_SLOT, CATEGORIES } from '../config/categories';
-import { PLAYER_COLORS, duelAnchor, slotCenter, type PlayerId } from '../engine/layout';
+import { PLAYER_COLORS, SLAB, duelAnchor, panelBounds, slotCenter, type PlayerId } from '../engine/layout';
 import type { Slab } from '../engine/SlabFactory';
-import type { VFXManager } from '../vfx/VFXManager';
+import type { FxScope, VFXManager } from '../vfx/VFXManager';
 import type { HUDController } from '../ui/HUDController';
 import type { SynergyEngine } from './SynergyEngine';
 import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
-import { FLAT, flyToSlot, glassCrack, killSlabTweens, landingFx, wait } from './tableFx';
+import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
 
 const FACE_YAW = 0.36;
 const WARM = '#FFE9CF';
+const GOLD = '#E6B84C';
+
+/** How hard a clash lands: an ordinary category, the one that decides the match, the sudden death. */
+type ClashLevel = 0 | 1 | 2;
 
 /**
  * The 3D showdown: per category the two rival slabs rise from their slots, face off under
  * the key light, the numbers tick up, the winner charges and strikes, the loser's glass cracks,
  * then both return to the table. Sudden death between captains and the victory wave.
+ * Everything here is staging: results come from the GameState, nothing is decided in this file.
  */
 export class Showdown {
   private readonly vfx: VFXManager;
   private readonly hud: HUDController;
   private readonly synergy: SynergyEngine;
   private readonly slabs: [(Slab | null)[], (Slab | null)[]];
+  private victoryFx: FxScope | null = null;
+  private readonly aim = new THREE.Vector3();
   /**
    * Session guard set by the director for the running match: throws `Cancelled`
    * once the match was quit, so a running round stops before touching HUD or table.
@@ -49,6 +56,13 @@ export class Showdown {
     }
   }
 
+  /** Drop whatever the victory scene left running (table cleared, new match, back to the title). */
+  reset(): void {
+    this.victoryFx?.dispose();
+    this.victoryFx = null;
+    this.sm.panelSweep.park();
+  }
+
   async intro(): Promise<void> {
     const fx = this.vfx.scope();
     fx.sfx('rarity_epic', { volume: 0.6 });
@@ -60,6 +74,11 @@ export class Showdown {
     this.sm.key.aimAt(new THREE.Vector3(0, 1.2, 0.45));
     this.sm.pedestal.setGlow('#3A2E22', 0.4, 0.6);
     for (const p of [0, 1] as PlayerId[]) for (const s of this.sm.slots[p]) s.setState('idle');
+    // the table arms itself: both score rails run a brass chase, the vault exhales
+    this.sm.scoreWave(0, GOLD);
+    this.sm.scoreWave(1, GOLD);
+    this.sm.hazePulse(WARM, 0.7, 1.6);
+    fx.shock([0, 0.4, 0.2], { strength: 0.022, duration: 0.9, radius: 1.1 });
     void this.sm.rig.goTo('showdown', { duration: 1.4, ease: 'power3.inOut' });
     gsap.delayedCall(2, () => fx.dispose());
     await this.hud.showdownIntro();
@@ -76,14 +95,18 @@ export class Showdown {
     const fx = this.vfx.scope();
     fx.sfx('card_whoosh', { volume: 0.55 });
     await Promise.all(
-      pair.map((slab, p) => {
+      pair.map((slab, i) => {
+        const p = i as PlayerId;
         killSlabTweens(slab);
-        const to = duelAnchor(p as PlayerId);
+        const to = duelAnchor(p);
         const g = slab.group;
         const from = g.position.clone();
         const ctrl = from.clone().lerp(to, 0.5).setY(2.4);
         const st = { t: 0 };
         const yaw = p === 0 ? FACE_YAW : -FACE_YAW;
+        const col = PLAYER_COLORS[p];
+        liftOffFx(fx, p, index, col);
+        const stopTrail = fx.trail(slab.body, { color: col, width: 0.07, length: 20, intensity: 2.6 });
         return new Promise<void>((resolve) => {
           gsap.to(st, {
             t: 1,
@@ -101,7 +124,10 @@ export class Showdown {
               g.rotation.set(FLAT * (1 - t), yaw * t, 0);
             },
             onComplete: () => {
+              stopTrail(0.3);
               slab.sweep(0.7, 1.2);
+              // each contender arrives in its own colour: a rim flash from its side of the table
+              fx.light([to.x * 2.1, to.y + 0.3, to.z + 0.9], { color: col, intensity: 16, duration: 0.8, attack: 0.08, distance: 7 });
               resolve();
             },
           });
@@ -136,7 +162,9 @@ export class Showdown {
   }
 
   /** Winner winds up, charges, strikes. */
-  private async clash(pair: [Slab, Slab], winner: PlayerId, big = false): Promise<void> {
+  private async clash(pair: [Slab, Slab], winner: PlayerId, level: ClashLevel = 0): Promise<void> {
+    const big = level === 2;
+    const heavy = level >= 1;
     const loser = (winner === 0 ? 1 : 0) as PlayerId;
     const w = pair[winner];
     const l = pair[loser];
@@ -145,29 +173,61 @@ export class Showdown {
     const lAt = duelAnchor(loser);
     const contact = new THREE.Vector3(lAt.x - sign * 0.52, lAt.y + 0.05, lAt.z + 0.06);
     const wCol = w.spec.vfx.primaryColor;
+    const rig = this.sm.rig;
+    const key = this.sm.key;
     const fx = this.vfx.scope();
     const tl = fx.timeline();
     const unSlow = this.vfx.registerSlowable(tl);
     fx.onDispose(unSlow);
+    let stopTrail: ((fade?: number) => void) | null = null;
+
+    // anticipation: the camera leans into the charge, the key light tightens on the stage
+    tl.call(() => {
+      rig.dutch(-sign * (heavy ? 0.055 : 0.03), 0.3, 'power2.out');
+      if (heavy) rig.push(big ? 0.15 : 0.1, 0.34);
+      key.setAngle(0.25, 0.25);
+    }, [], 0);
     // wind-up
     tl.to(w.group.position, { x: wFrom.x - sign * 0.34, z: wFrom.z + 0.12, duration: 0.2, ease: 'power2.out' }, 0);
     tl.to(w.group.rotation, { z: sign * 0.16, y: (winner === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.18, duration: 0.2, ease: 'power2.out' }, 0);
+    tl.to(l.group.position, { x: lAt.x + sign * 0.06, duration: 0.2, ease: 'power1.out' }, 0);
     tl.call(() => {
       fx.sfx('card_whoosh', { volume: 0.7, rate: 1.15, pan: sign * 0.3 });
-      w.pulse(2.4, 0.5);
+      w.pulse(heavy ? 3.2 : 2.4, 0.5);
+      stopTrail = fx.trail(w.body, { color: wCol, width: 0.3, length: 14, intensity: 1.7 });
+      // charge-up: the air is pulled into the winner
+      fx.burst({
+        count: heavy ? 34 : 20,
+        at: [wFrom.x - sign * 0.34, wFrom.y, wFrom.z + 0.2],
+        ring: { radius: [0.9, 1.5], axis: 'x' },
+        velocity: { radial: [-5.5, -3.5] },
+        life: [0.14, 0.24],
+        size: [0.018, 0.04],
+        color: [wCol, '#FFF2DC'],
+        shape: 'spark',
+        stretch: 0.06,
+        intensity: [2, 3],
+      });
     }, [], 0.16);
     // dash
     tl.to(w.group.position, { x: lAt.x - sign * 1.0, z: lAt.z + 0.05, duration: 0.15, ease: 'power3.in' }, 0.22);
     tl.to(w.group.rotation, { z: -sign * 0.08, y: 0, duration: 0.15, ease: 'power3.in' }, 0.22);
+    for (const t of [0.27, 0.32]) {
+      tl.call(() => {
+        const g = fx.ghost(w, { color: wCol, opacity: 0.5, intensity: 1.3, portrait: 0.6, duration: 0.26 });
+        fx.tween(g.opacity, { value: 0, duration: 0.24, ease: 'power1.in' });
+      }, [], t);
+    }
     // impact
     tl.call(() => {
+      stopTrail?.(0.22);
       fx.sfx('clash_hit', { volume: big ? 1 : 0.9, pan: lAt.x > 0 ? 0.4 : -0.4 });
       fx.sfx('clash_crack', { volume: 0.75, delay: 0.05 });
       fx.burst({
-        count: big ? 90 : 55,
+        count: big ? 110 : heavy ? 80 : 60,
         at: contact,
-        velocity: { dir: [sign, 0.35, 0.4], cone: 1.1, speed: [3, 8] },
-        life: [0.25, 0.6],
+        velocity: { dir: [sign, 0.35, 0.4], cone: 1.1, speed: [3, 8.5] },
+        life: [0.25, 0.65],
         size: [0.02, 0.05],
         color: [wCol, '#FFF2DC', '#FFC46B'],
         gravity: 7,
@@ -175,31 +235,82 @@ export class Showdown {
         stretch: 5,
         intensity: [2, 3.2],
       });
+      // glass shards thrown clear of the loser, tumbling down to the table
       fx.burst({
-        count: 18,
+        count: big ? 44 : heavy ? 32 : 22,
         at: contact,
-        spread: 0.15,
-        velocity: { dir: [sign, 0.2, 0.3], cone: 0.9, speed: [1.5, 3.5] },
-        life: [0.4, 0.8],
-        size: [0.03, 0.08],
-        color: ['#DDE6EE', '#FFFFFF'],
-        gravity: 9,
+        spread: 0.18,
+        velocity: { dir: [sign, 0.45, 0.3], cone: 1.0, speed: [1.5, 4.6] },
+        life: [0.6, 1.15],
+        size: [0.03, 0.09],
+        endScale: 0.7,
+        color: ['#DDE6EE', '#FFFFFF', '#AEBBC8'],
+        gravity: 9.5,
+        drag: 0.6,
         shape: 'shard',
-        spin: [-12, 12],
-        intensity: [1.2, 1.8],
+        spin: [-14, 14],
+        intensity: [1.2, 1.9],
       });
-      fx.shockwave(contact, { color: wCol, radius: big ? 2.4 : 1.6, duration: 0.42, facing: 'camera', intensity: 2.4 });
-      fx.light(contact, { color: wCol, intensity: big ? 60 : 34, duration: 0.55, distance: 9 });
-      fx.flash(wCol, big ? 0.55 : 0.32, 0.3);
-      fx.shake(big ? 0.62 : 0.42);
-      fx.fov(big ? -3 : -1.6);
-      fx.hitStop(big ? 0.12 : 0.075, 0.04);
-      fx.haze(wCol, big ? 1.2 : 0.6, 1);
-      glassCrack(l, { color: '#FFF4E4', at: [0.18 * -sign, 0.12], duration: big ? 2.2 : 1.6 });
+      // back-spray on the winner's side and a breath of dust rolling over the basalt under the hit
+      fx.burst({
+        count: 14,
+        at: contact,
+        velocity: { dir: [-sign, 0.5, 0.2], cone: 0.7, speed: [1.2, 3.2] },
+        life: [0.2, 0.45],
+        size: [0.018, 0.035],
+        color: ['#FFF2DC', wCol],
+        gravity: 6,
+        shape: 'spark',
+        stretch: 4,
+        intensity: [1.6, 2.4],
+      });
+      fx.burst({
+        count: heavy ? 18 : 10,
+        at: [contact.x, 0.12, contact.z],
+        ring: { radius: [0.3, 0.9] },
+        velocity: { radial: [1.2, 2.8] },
+        life: [0.6, 1.1],
+        size: [0.3, 0.5],
+        endScale: 2.2,
+        color: ['#8E877B', '#6E675D'],
+        drag: 3,
+        shape: 'smoke',
+        blend: 'alpha',
+        intensity: [0.14, 0.24],
+      });
+      fx.shockwave(contact, { color: wCol, radius: big ? 2.6 : heavy ? 2.1 : 1.7, duration: 0.42, facing: 'camera', intensity: 2.4 });
+      fx.shockwave(contact, { color: '#FFF4E4', radius: big ? 1.3 : 0.9, duration: 0.22, facing: 'camera', intensity: 3, thickness: 0.16 });
+      fx.shockwave([contact.x, 0.06, contact.z], { color: wCol, radius: big ? 4.6 : heavy ? 3.8 : 2.9, duration: 0.65, facing: 'y', intensity: 1.3, thickness: 0.05 });
+      fx.light(contact, { color: wCol, intensity: big ? 64 : heavy ? 46 : 36, duration: 0.55, distance: 9 });
+      fx.flash(wCol, big ? 0.55 : heavy ? 0.42 : 0.32, 0.3);
+      fx.shake(big ? 0.62 : heavy ? 0.52 : 0.42);
+      fx.fov(big ? -3 : heavy ? -2.3 : -1.6);
+      fx.hitStop(big ? 0.13 : heavy ? 0.1 : 0.075, 0.04);
+      fx.haze(wCol, big ? 1.2 : heavy ? 0.9 : 0.6, 1);
+      // the hit bends the air: refraction ring + a blink of chromatic split, camera thrown off level
+      fx.shock(contact, { strength: big ? 0.055 : heavy ? 0.042 : 0.03, duration: 0.55, radius: 0.85 });
+      fx.post('chroma', big ? 0.013 : heavy ? 0.01 : 0.007, 0.03, 'none');
+      rig.dutch(sign * (big ? 0.11 : heavy ? 0.085 : 0.055), 0.05, 'power2.out');
+      rig.kick(sign * (heavy ? 0.16 : 0.1), 0.03, 0);
+      key.setIntensity(heavy ? 2.1 : 1.7, 0.04);
+      this.vfx.cracks.strike(l, { color: '#FFF4E4', at: [0.18 * -sign, 0.12], duration: big ? 2.2 : 1.6, scar: big ? 0.32 : 0.22 });
+      // the whole table feels it
+      for (const p of [0, 1] as PlayerId[]) {
+        this.slabs[p].forEach((s, i) => {
+          if (!s || s === w || s === l) return;
+          const d = Math.abs(slotCenter(p, i).x - contact.x);
+          hopSlab(s, (heavy ? 0.05 : 0.028) * Math.max(0.35, 1 - d / 9), 0.02 + d * 0.022);
+        });
+      }
     }, [], 0.37);
+    tl.call(() => {
+      fx.post('chroma', 0, 0.45);
+      rig.dutch(0, 1.0, 'elastic.out(1, 0.55)');
+      key.setIntensity(1.15, 0.5);
+    }, [], 0.46);
     // knockback
-    tl.to(l.group.position, { x: lAt.x + sign * (big ? 1.6 : 0.9), y: lAt.y + 0.18, z: lAt.z - 0.25, duration: 0.24, ease: 'power3.out' }, 0.38);
-    tl.to(l.group.rotation, { z: -sign * (big ? 0.7 : 0.38), y: (loser === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.75, x: -0.18, duration: 0.24, ease: 'power3.out' }, 0.38);
+    tl.to(l.group.position, { x: lAt.x + sign * (big ? 1.6 : heavy ? 1.2 : 0.9), y: lAt.y + 0.18, z: lAt.z - 0.25, duration: 0.24, ease: 'power3.out' }, 0.38);
+    tl.to(l.group.rotation, { z: -sign * (big ? 0.7 : heavy ? 0.52 : 0.38), y: (loser === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.75, x: -0.18, duration: 0.24, ease: 'power3.out' }, 0.38);
     tl.to(l.group.position, { x: lAt.x + sign * 0.42, y: lAt.y - 0.05, z: lAt.z - 0.1, duration: 0.42, ease: 'power2.inOut' }, 0.62);
     tl.to(l.group.rotation, { z: -sign * 0.12, y: (loser === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.25, x: -0.08, duration: 0.42, ease: 'power2.inOut' }, 0.62);
     tl.call(() => l.setDim(0.35, 0.4), [], 0.5);
@@ -209,6 +320,26 @@ export class Showdown {
     tl.call(() => {
       fx.sfx('round_win', { volume: 0.8, pan: winner === 0 ? -0.5 : 0.5 });
       w.sweep(0.7, 1.8);
+      w.pulse(heavy ? 3.4 : 2.6, 0.9);
+      // embers lift off the winner
+      fx.burst({
+        count: heavy ? 30 : 18,
+        at: [wFrom.x + sign * 0.2, wFrom.y - 0.3, wFrom.z + 0.15],
+        spread: [0.45, 0.6, 0.1],
+        velocity: { dir: [0, 1, 0], cone: 0.3, speed: [0.6, 1.8] },
+        life: [0.6, 1.1],
+        size: [0.018, 0.04],
+        color: [wCol, PLAYER_COLORS[winner], '#FFE7A8'],
+        gravity: -0.8,
+        drag: 0.8,
+        shape: 'ember',
+        intensity: [1.6, 2.6],
+      });
+      if (heavy) {
+        rig.push(0, 0.7);
+        this.sm.hazePulse(PLAYER_COLORS[winner], 1, 1.4);
+      }
+      key.setAngle(0.3, 0.5);
     }, [], 0.55);
     await new Promise<void>((r) => tl.eventCallback('onComplete', () => r()));
     unSlow();
@@ -234,7 +365,7 @@ export class Showdown {
     tl.call(() => {
       fx.sfx('clash_hit', { volume: 0.75, rate: 0.92 });
       fx.burst({
-        count: 60,
+        count: 70,
         at: mid,
         velocity: { dir: [0, 1, 0.3], cone: Math.PI * 0.55, speed: [2.5, 6] },
         life: [0.25, 0.55],
@@ -245,10 +376,13 @@ export class Showdown {
         stretch: 4,
         intensity: [2, 3],
       });
-      fx.shockwave(mid, { color: '#FFF2DC', radius: 1.4, duration: 0.4, facing: 'camera', intensity: 2 });
-      fx.light(mid, { color: '#FFE9CF', intensity: 26, duration: 0.45, distance: 8 });
+      fx.shockwave(mid, { color: '#FFF2DC', radius: 1.5, duration: 0.4, facing: 'camera', intensity: 2 });
+      fx.shockwave([mid.x, 0.06, mid.z], { color: '#FFF2DC', radius: 2.8, duration: 0.6, facing: 'y', intensity: 1.1, thickness: 0.05 });
+      fx.light(mid, { color: '#FFE9CF', intensity: 28, duration: 0.45, distance: 8 });
       fx.shake(0.35);
       fx.hitStop(0.06, 0.05);
+      fx.shock(mid, { strength: 0.024, duration: 0.5, radius: 0.7 });
+      this.sm.rig.kick(0, -0.05, 0);
     }, [], 0.34);
     await new Promise<void>((r) => tl.eventCallback('onComplete', () => r()));
     unSlow();
@@ -272,14 +406,17 @@ export class Showdown {
     this.live();
     await wait(0.22);
     this.live();
+    // staging only: the blow that takes the majority of the seven categories (or the captains' duel) lands harder
+    const decisive = r.winner !== null && (r.index === CAPTAIN_SLOT || (scores[r.winner] >= 4 && scores[r.winner] - r.points < 4));
     if (r.winner === null) await this.standoff(pair);
-    else await this.clash(pair, r.winner);
+    else await this.clash(pair, r.winner, decisive ? 1 : 0);
     this.live();
     this.hud.duelOutcome(r);
     if (r.winner !== null) {
-      this.sm.setScore(r.winner, Math.min(7, scores[r.winner]));
-      for (let i = 0; i < r.points; i++) this.sm.flashScoreLed(r.winner, Math.min(6, scores[r.winner] - 1 - i));
-      this.sm.hazePulse(PLAYER_COLORS[r.winner], 0.5, 0.9);
+      const lit = Math.min(7, scores[r.winner]);
+      this.sm.setScore(r.winner, lit);
+      this.sm.scoreCascade(r.winner, lit - 1, r.points);
+      this.sm.hazePulse(PLAYER_COLORS[r.winner], decisive ? 0.8 : 0.5, 0.9);
     }
     await wait(0.35);
     this.live();
@@ -291,11 +428,20 @@ export class Showdown {
 
   async suddenDeath(r: SuddenDeathResult): Promise<void> {
     const fx = this.vfx.scope();
+    const post = this.vfx.rm.post;
+    const rig = this.sm.rig;
     fx.sfx('rarity_mythic_alert', { volume: 0.85 });
     // the dedicated heartbeat stinger (sudden_death.mp3) was loaded but never played
     fx.sfx('sudden_death', { volume: 1, delay: 0.3 });
     this.sm.setAmbience(0.35, 0.6);
     this.sm.key.setColor('#FFD9A0', 0.5);
+    // the vault closes in: colour drains, the frame tilts and creeps forward, the edges beat in brass
+    fx.post('saturation', 0.72, 0.8);
+    fx.post('vignette', 1, 0.8);
+    post.edgeColor.value.set(GOLD);
+    fx.timeline({ repeat: 6, repeatDelay: 0.42 }).fromTo(post.edgeGlow, { value: 0.8 }, { value: 0, duration: 0.5, ease: 'power2.out' });
+    rig.dutch(0.045, 2.6, 'sine.inOut');
+    rig.push(0.07, 2.6, 'sine.inOut');
     gsap.delayedCall(6, () => fx.dispose());
     await this.hud.suddenDeathIntro();
     const pair = await this.rise(CAPTAIN_SLOT);
@@ -303,7 +449,7 @@ export class Showdown {
     // brass auras
     pair.forEach((s, p) => {
       const a = duelAnchor(p as PlayerId);
-      fx.shockwave([a.x, 0.08, a.z], { color: '#E6B84C', radius: 1.6, duration: 0.8, facing: 'y', intensity: 2 });
+      fx.shockwave([a.x, 0.08, a.z], { color: GOLD, radius: 1.6, duration: 0.8, facing: 'y', intensity: 2 });
       fx.burst({
         count: 40,
         at: [a.x, 0.4, a.z],
@@ -311,8 +457,23 @@ export class Showdown {
         velocity: { dir: [0, 1, 0], cone: 0.25, speed: [1.2, 2.6] },
         life: [0.6, 1.1],
         size: [0.02, 0.05],
-        color: ['#E6B84C', PLAYER_COLORS[p as PlayerId]],
+        color: [GOLD, PLAYER_COLORS[p as PlayerId]],
         gravity: -1,
+        shape: 'ember',
+        intensity: [1.6, 2.4],
+      });
+      // each captain keeps a slow crown of embers in its own colour while the totals are read
+      fx.stream({
+        rate: 22,
+        duration: 3.2,
+        count: 0,
+        at: [a.x, a.y - 0.75, a.z],
+        ring: { radius: [0.6, 0.78] },
+        velocity: { dir: [0, 1, 0], cone: 0.12, speed: [0.5, 1.1], swirl: [0.9, 1.5] },
+        life: [0.7, 1.2],
+        size: [0.016, 0.034],
+        color: [GOLD, PLAYER_COLORS[p as PlayerId]],
+        gravity: -0.4,
         shape: 'ember',
         intensity: [1.6, 2.4],
       });
@@ -324,48 +485,82 @@ export class Showdown {
     this.live();
     await wait(0.25);
     this.live();
-    await this.clash(pair, r.winner, true);
+    await this.clash(pair, r.winner, 2);
     this.live();
     this.hud.suddenDeathOutcome(r);
+    this.sm.scoreWave(r.winner, GOLD);
     await wait(0.6);
     this.live();
     this.hud.clearDuel();
+    rig.push(0, 0.6);
     await this.settle(CAPTAIN_SLOT, r.winner);
     this.live();
     this.sm.setAmbience(0.72, 0.6);
   }
 
   async victory(s: MatchSummary): Promise<void> {
-    const fx = this.vfx.scope();
+    this.reset();
+    const fx = (this.victoryFx = this.vfx.scope());
     const w = s.winner;
     const col = PLAYER_COLORS[w];
+    const rig = this.sm.rig;
     this.vfx.restoreEnv(0.6);
     this.synergy.setLevel(1, 0.8);
     this.sm.setTurn(w);
     this.sm.setScore(w, Math.min(7, s.scores[w]));
-    void this.sm.rig.goTo('victory', { duration: 1.6, ease: 'power3.inOut' });
+    void rig.goTo('victory', { duration: 1.6, ease: 'power3.inOut' });
     fx.sfx('match_victory', { volume: 1 });
     fx.haze(col, 1.4, 2.2);
     fx.flash(col, 0.35, 0.6);
+    fx.shock(slotCenter(w, 5), { strength: 0.03, duration: 1.0, radius: 1.2 });
     this.sm.key.setColor(col, 0.8);
-    this.sm.key.aimAt(slotCenter(w, 3));
-    // winner's slabs rise in a wave, losers sink a little in the dark
+    this.sm.key.setIntensity(1.35, 0.8);
+
+    // the winner's score rail runs a victory chase, the loser's goes dark
+    this.sm.scoreWave(w, '#FFE7A8', 3);
+
+    // a bar of light sweeps the winner's panel, outer edge → centre, twice; the key spot follows it
+    const b = panelBounds(w);
+    const sweep = this.sm.panelSweep;
+    sweep.color.value.set(col).lerp(new THREE.Color('#FFE7A8'), 0.55);
+    sweep.place(b.x0, b.x1, b.z0, b.z1, SLAB.D + 0.03, w === 1);
+    fx.onDispose(() => sweep.park());
+    fx.timeline({ delay: 0.3 })
+      .set(sweep.opacity, { value: 0.85 })
+      .fromTo(sweep.pos, { value: -0.3 }, { value: 1.3, duration: 1.1, ease: 'power2.inOut' })
+      .fromTo(sweep.pos, { value: -0.3 }, { value: 1.3, duration: 1.6, ease: 'power1.inOut' }, '+=0.45')
+      .to(sweep.opacity, { value: 0, duration: 0.5 }, '-=0.5')
+      .call(() => sweep.park());
+    const outer = w === 0 ? b.x0 + 0.6 : b.x1 - 0.6;
+    const inner = w === 0 ? b.x1 - 0.6 : b.x0 + 0.6;
+    const mid = (b.x0 + b.x1) / 2;
+    const beam = { x: outer };
+    const aim = this.aim;
+    const track = (): void => this.sm.key.aimAt(aim.set(beam.x, 0.1, -0.05));
+    track();
+    fx.timeline({ delay: 0.3 })
+      .to(beam, { x: inner, duration: 1.4, ease: 'power2.inOut', onUpdate: track })
+      .to(beam, { x: mid, duration: 1.6, ease: 'sine.inOut', onUpdate: track });
+
+    // winner's slabs rise in a wave and stay levitating over their slots, losers sink a little in the dark
     const row = this.slabs[w];
+    const mvpSlot = s.mvp && s.mvp.player === w ? s.mvp.slot : -1;
     row.forEach((slab, i) => {
       if (!slab) return;
       slab.setDim(0, 0.4);
-      const base = slab.group.position.clone();
-      const tl = gsap.timeline({ delay: 0.25 + i * 0.09 });
-      tl.to(slab.group.position, { y: base.y + 0.55, duration: 0.32, ease: 'power2.out' });
+      const base = slotCenter(w, i);
+      const hover = i === mvpSlot ? 0.9 : 0.34 + (i % 2) * 0.05;
+      const tl = fx.timeline({ delay: 0.25 + i * 0.09 });
+      tl.to(slab.group.position, { y: base.y + 0.58, duration: 0.32, ease: 'power2.out' });
       tl.to(slab.group.rotation, { x: FLAT + 0.55, duration: 0.32, ease: 'power2.out' }, '<');
       tl.call(() => {
         if (!this.alive()) return;
         slab.sweep(0.8, 2);
         slab.pulse(2.6, 0.8);
-        const c = slotCenter(w, i);
+        this.sm.slots[w][i]!.flare(2, 0.9);
         fx.burst({
-          count: 16,
-          at: [c.x, 0.3, c.z],
+          count: 18,
+          at: [base.x, 0.3, base.z],
           velocity: { dir: [0, 1, 0], cone: 0.5, speed: [2, 4] },
           life: [0.5, 0.9],
           size: [0.02, 0.05],
@@ -375,27 +570,47 @@ export class Showdown {
           stretch: 3,
           intensity: [1.8, 2.6],
         });
+        fx.shockwave([base.x, 0.07, base.z], { color: col, radius: 1.1, duration: 0.5, facing: 'y', intensity: 1.4, thickness: 0.06 });
       });
-      tl.to(slab.group.position, { y: base.y, duration: 0.5, ease: 'bounce.out' }, '+=0.25');
-      tl.to(slab.group.rotation, { x: FLAT, duration: 0.5, ease: 'power2.inOut' }, '<');
+      // magnetic levitation: the slab settles on a cushion above its slot, tilted to the camera, and breathes
+      tl.to(slab.group.position, { y: base.y + hover, duration: 0.7, ease: 'sine.inOut' }, '+=0.12');
+      tl.to(slab.group.rotation, { x: i === mvpSlot ? -0.5 : FLAT + 0.42, duration: 0.7, ease: 'sine.inOut' }, '<');
+      tl.to(slab.body.position, { z: 0.05, duration: 1.5 + (i % 3) * 0.17, ease: 'sine.inOut', yoyo: true, repeat: -1 });
     });
     const lose = (w === 0 ? 1 : 0) as PlayerId;
     this.slabs[lose].forEach((slab) => slab?.setDim(0.55, 1.2));
-    // the MVP hovers above its slot
-    if (s.mvp && s.mvp.player === w) {
-      const slab = row[s.mvp.slot];
-      if (slab) {
-        gsap.delayedCall(1.6, () => {
-          if (!this.alive()) return;
-          const c = slotCenter(w, s.mvp!.slot);
-          gsap.to(slab.group.position, { y: c.y + 0.9, duration: 0.8, ease: 'power3.out' });
-          gsap.to(slab.group.rotation, { x: -0.5, duration: 0.8, ease: 'power3.out' });
-          slab.pulse(3, 1.2);
-          fx.light([c.x, 1.6, c.z], { color: '#E6B84C', intensity: 18, duration: 1.4, distance: 6 });
-        });
-      }
+    // the MVP hovers highest, under its own brass light
+    if (mvpSlot >= 0 && row[mvpSlot]) {
+      const slab = row[mvpSlot]!;
+      const c = slotCenter(w, mvpSlot);
+      fx.timeline({ delay: 1.6 }).call(() => {
+        if (!this.alive()) return;
+        slab.pulse(3, 1.2);
+        slab.sweep(1, 2);
+        fx.light([c.x, 1.6, c.z], { color: GOLD, intensity: 18, duration: 1.4, distance: 6 });
+        fx.shockwave([c.x, 0.07, c.z], { color: GOLD, radius: 1.7, duration: 0.8, facing: 'y', intensity: 1.8, thickness: 0.05 });
+      });
     }
-    gsap.delayedCall(3, () => fx.dispose());
+    // embers keep lifting off the winning panel while the result is read
+    fx.stream({
+      rate: 24,
+      duration: 8,
+      count: 0,
+      at: [mid, 0.2, (b.z0 + b.z1) / 2],
+      spread: [(b.x1 - b.x0) / 2, 0.05, (b.z1 - b.z0) / 2],
+      velocity: { dir: [0, 1, 0], cone: 0.22, speed: [0.4, 1.3] },
+      life: [1.6, 2.8],
+      size: [0.016, 0.038],
+      color: [col, '#FFE7A8', GOLD],
+      gravity: -0.25,
+      drag: 0.4,
+      shape: 'ember',
+      intensity: [1.3, 2.3],
+    });
+    // and the camera never quite stops: a slow drift around the table
+    fx.timeline({ delay: 1.7 }).call(() => {
+      if (this.alive()) rig.orbitSpeed = 0.011;
+    });
     await wait(1.1);
     this.live();
   }

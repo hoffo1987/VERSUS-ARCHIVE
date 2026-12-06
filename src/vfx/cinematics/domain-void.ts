@@ -7,7 +7,8 @@ import { reveal, enterFrom, settle, slabPoint } from '../choreo';
  * A pin-point of light swallows the vault into an expanding black sphere; the image inverts
  * to white/cyan while debris floats at zero gravity inside "infinite information"; the void
  * collapses into the slab, which lands with a cold ring and two six-eyed glints.
- * ~2.55 s.
+ * Inside the domain gravity is suspended: the slabs already on the table drift up from their slots and
+ * drop back when reality returns. ~2.55 s.
  */
 const CYAN = '#7FE3FF';
 const ICE = '#E8FBFF';
@@ -21,6 +22,14 @@ const domainVoid: CinematicDef = {
     const core = rest.position.clone();
     let voidSphere: ReturnType<typeof fx.sphere> | null = null;
     let floatStop: (() => void) | null = null;
+    // slabs on the table, with the exact pose they must return to
+    const adrift = ctx.tableSlabs.map((s) => ({ g: s.group, p0: s.group.position.clone(), r0: s.group.rotation.clone() }));
+    fx.onDispose(() => {
+      for (const a of adrift) {
+        a.g.position.copy(a.p0);
+        a.g.rotation.copy(a.r0);
+      }
+    });
 
     // 0.00 — pin-point of light, the room holds its breath
     tl.call(() => {
@@ -50,6 +59,28 @@ const domainVoid: CinematicDef = {
       fx.shake(0.3);
       fx.haze(CYAN, 1.4, 1.6);
       fx.post('chroma', 0.008, 0.2);
+      // the domain's boundary bends the air as it passes
+      fx.shock(core, { strength: 0.034, duration: 0.9, radius: 1.1 });
+      fx.edgeGlow(CYAN, 0.55, 0.5);
+      // gravity lets go of the table
+      for (const a of adrift) {
+        const lift = 0.2 + Math.random() * 0.24;
+        const delay = Math.random() * 0.14;
+        fx.tween(a.g.position, { y: a.p0.y + lift, duration: 0.95, delay, ease: 'sine.out' });
+        fx.tween(a.g.rotation, {
+          x: a.r0.x + (Math.random() - 0.5) * 0.3,
+          z: a.r0.z + (Math.random() - 0.5) * 0.26,
+          duration: 0.95,
+          delay,
+          ease: 'sine.out',
+        });
+      }
+      // lines of "infinite information" converging on the core
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + 0.3;
+        const from: [number, number, number] = [core.x + Math.cos(a) * 4.6, core.y + Math.sin(a) * 2.5, core.z - 0.4];
+        fx.beam(from, core, { color: i % 2 ? CYAN : ICE, width: 0.022, duration: 0.5, intensity: 3, delay: 0.1 + i * 0.07, attack: 0.08 });
+      }
       // zero-gravity debris drifting inside the domain
       floatStop = fx.stream({
         rate: 70,
@@ -102,12 +133,15 @@ const domainVoid: CinematicDef = {
       });
       fx.sphere(core, { mode: 'shell', radius: 2.6, color: ICE, intensity: 2, duration: 0.6 });
       fx.sfx('mythic_glass', { volume: 0.35, rate: 1.3 });
+      fx.shock(core, { strength: 0.05, duration: 0.42, radius: 1.3 });
+      fx.shockwave(core, { color: ICE, radius: 5.5, duration: 0.45, facing: 'camera', intensity: 2.2, thickness: 0.02 });
     }, [], 0.8);
 
     // 1.22 — reality snaps back, the void collapses into the slab
     tl.call(() => {
       fx.post('invert', 0, 0.12, 'power2.out');
       fx.post('saturation', 1.15, 0.2);
+      fx.post('edgeGlow', 0, 0.3);
       if (voidSphere) fx.tween(voidSphere.object.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.3, ease: 'expo.in', onComplete: () => voidSphere?.dispose() });
       fx.burst({
         count: 90,
@@ -135,6 +169,15 @@ const domainVoid: CinematicDef = {
       fx.shake(0.35);
       fx.hitStop(0.06, 0.05);
       fx.post('chroma', 0, 0.4);
+      fx.shock(core, { strength: 0.03, duration: 0.5, radius: 0.8 });
+      fx.pillar(ctx.pedestalTop, { color: CYAN, radius: 0.5, height: 6, duration: 0.55, intensity: 2.2, swirl: 2 });
+      fx.shockwave(ctx.pedestalTop.clone().setY(ctx.pedestalTop.y + 0.03), { color: ICE, radius: 6.5, duration: 1.0, facing: 'y', intensity: 1.2, thickness: 0.02, delay: 0.06 });
+      // gravity returns: everything adrift drops back into its slot
+      for (const a of adrift) {
+        const delay = Math.random() * 0.1;
+        fx.tween(a.g.position, { y: a.p0.y, duration: 0.42, delay, ease: 'bounce.out' });
+        fx.tween(a.g.rotation, { x: a.r0.x, z: a.r0.z, duration: 0.42, delay, ease: 'power2.out' });
+      }
       fx.burst({
         count: 40,
         at: core,

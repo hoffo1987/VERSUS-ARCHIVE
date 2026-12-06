@@ -28,6 +28,13 @@ export const POSES: Record<PoseName, CameraPose> = {
   swap: { position: [0, 13.5, 6.0], target: [0, -0.2, 0.05], fov: 40 },
 };
 
+/** One shot of an attract programme: a slow dolly from `from` to `to` lasting `hold` seconds. */
+export interface AttractShot {
+  from: CameraPose;
+  to: CameraPose;
+  hold: number;
+}
+
 interface PoseState {
   px: number;
   py: number;
@@ -68,6 +75,16 @@ export class CameraRig {
   lensShift = 0;
   private shiftCur = 0;
   current: PoseName = 'idle';
+  /** Dutch angle in radians (camera roll), tweened by `dutch()`. */
+  private roll = 0;
+  /** Dolly towards the target as a fraction of the distance (0 = authored pose), tweened by `push()`. */
+  private dolly = 0;
+  /** Impulse offset (table thumps, clash recoil): a damped spring back to zero. */
+  private readonly kickPos = new THREE.Vector3();
+  private readonly kickVel = new THREE.Vector3();
+  /** Dip to black 0..1 requested by the attract programme (the renderer reads it every frame). */
+  fade = 0;
+  private attractTl: gsap.core.Timeline | null = null;
 
   constructor(aspect: number) {
     const p = POSES.title;
@@ -112,6 +129,7 @@ export class CameraRig {
   ): Promise<void> {
     const target = typeof pose === 'string' ? POSES[pose] : pose;
     if (typeof pose === 'string') this.current = pose;
+    this.stopAttract();
     this.tween?.kill();
     const duration = opts.duration ?? 1.2;
     return new Promise((resolve) => {
@@ -136,6 +154,7 @@ export class CameraRig {
   snap(pose: PoseName | CameraPose): void {
     const t = typeof pose === 'string' ? POSES[pose] : pose;
     if (typeof pose === 'string') this.current = pose;
+    this.stopAttract();
     this.tween?.kill();
     Object.assign(this.state, {
       px: t.position[0],
@@ -147,6 +166,73 @@ export class CameraRig {
       fov: t.fov,
       fit: fitWeight(this.current),
     });
+  }
+
+  /**
+   * Attract mode: loop through `shots`, each a slow dolly, cut together with a dip to black.
+   * The first shot is reached with an ordinary move from wherever the camera is. Any goTo()/snap() ends it.
+   */
+  startAttract(shots: readonly AttractShot[]): void {
+    this.stopAttract();
+    this.tween?.kill();
+    if (!shots.length) return;
+    this.current = 'title';
+    const vars = (p: CameraPose): gsap.TweenVars => ({
+      px: p.position[0],
+      py: p.position[1],
+      pz: p.position[2],
+      tx: p.target[0],
+      ty: p.target[1],
+      tz: p.target[2],
+      fov: p.fov,
+      fit: fitWeight('title'),
+    });
+    const s = this.state;
+    const cut = { immediateRender: false };
+    const fadeOut = (t: gsap.core.Timeline): void => {
+      t.fromTo(this, { fade: 0 }, { fade: 1, duration: 0.45, ease: 'power2.in', ...cut }, '>-0.45');
+    };
+    const tl = gsap.timeline();
+    // opening: an ordinary move to the first shot, which then plays without a dip
+    tl.to(s, { ...vars(shots[0]!.from), duration: 1.8, ease: 'power3.inOut' });
+    tl.to(s, { ...vars(shots[0]!.to), duration: shots[0]!.hold, ease: 'sine.inOut' });
+    if (shots.length > 1) fadeOut(tl);
+    // then the programme loops: 2nd … last shot, back to the first
+    const loop = gsap.timeline({ repeat: -1 });
+    const order = shots.length > 1 ? [...shots.slice(1), shots[0]!] : [];
+    for (const shot of order) {
+      loop.set(s, { ...vars(shot.from), ...cut });
+      loop.fromTo(this, { fade: 1 }, { fade: 0, duration: 0.7, ease: 'power2.out', ...cut });
+      loop.fromTo(s, vars(shot.from), { ...vars(shot.to), duration: shot.hold, ease: 'sine.inOut', ...cut }, '<');
+      fadeOut(loop);
+    }
+    if (order.length) tl.add(loop);
+    this.attractTl = tl;
+  }
+
+  stopAttract(): void {
+    if (!this.attractTl) return;
+    this.attractTl.kill();
+    this.attractTl = null;
+    gsap.to(this, { fade: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
+  }
+
+  /** Dutch angle: roll the camera to `angle` radians (0 = level). */
+  dutch(angle: number, duration = 0.4, ease = 'power2.out'): void {
+    gsap.to(this, { roll: CALM ? angle * 0.3 : angle, duration, ease, overwrite: 'auto' });
+  }
+
+  /** Push in: dolly towards the target by `amount` of the distance (0 = back to the authored pose). */
+  push(amount: number, duration = 0.5, ease = 'power2.inOut'): void {
+    gsap.to(this, { dolly: amount, duration, ease, overwrite: 'auto' });
+  }
+
+  /** Positional impulse in world units (decays through a damped spring): the table kicks the camera. */
+  kick(x: number, y: number, z: number): void {
+    const k = CALM ? 3 : 9;
+    this.kickVel.x += x * k;
+    this.kickVel.y += y * k;
+    this.kickVel.z += z * k;
   }
 
   /** Add camera shake trauma (0..1). Shake magnitude scales with trauma². */
@@ -178,6 +264,27 @@ export class CameraRig {
       this.orbitAngle *= Math.exp(-dt * 2);
     }
 
+    // push-in along the line of sight
+    if (this.dolly !== 0) {
+      px += (s.tx - px) * this.dolly;
+      py += (s.ty - py) * this.dolly;
+      pz += (s.tz - pz) * this.dolly;
+    }
+
+    // impulse spring (semi-implicit Euler, critically damped-ish)
+    const kp = this.kickPos;
+    const kv = this.kickVel;
+    if (kp.lengthSq() + kv.lengthSq() > 1e-10) {
+      const h = Math.min(dt, 1 / 30);
+      kv.x += (-150 * kp.x - 17 * kv.x) * h;
+      kv.y += (-150 * kp.y - 17 * kv.y) * h;
+      kv.z += (-150 * kp.z - 17 * kv.z) * h;
+      kp.addScaledVector(kv, h);
+      px += kp.x;
+      py += kp.y;
+      pz += kp.z;
+    }
+
     // breathing: two incommensurate sines, tiny amplitude
     const b = this.breathing * 0.035;
     px += Math.sin(t * 0.31) * b;
@@ -200,9 +307,9 @@ export class CameraRig {
     pz += n(19, 3.3) * shakeAmp * 0.5;
 
     this.camera.position.set(px, py, pz);
-    this.tmpTarget.set(s.tx + n(21, 5.1) * shakeAmp * 0.4, s.ty + n(25, 2.2) * shakeAmp * 0.4, s.tz);
+    this.tmpTarget.set(s.tx + kp.x + n(21, 5.1) * shakeAmp * 0.4, s.ty + kp.y + n(25, 2.2) * shakeAmp * 0.4, s.tz + kp.z);
     this.camera.lookAt(this.tmpTarget);
-    this.camera.rotateZ(n(17, 4.4) * sh * 0.03);
+    this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll);
 
     this.fovPunch *= Math.exp(-dt * 5);
     const fov = this.fitFov(s.fov, s.fit) + this.fovPunch;

@@ -1,9 +1,8 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { float, mx_worley_noise_vec2, smoothstep, uniform, uv, vec2, length, max } from 'three/tsl';
 import type { Slab } from '../engine/SlabFactory';
-import { SLAB, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
-import type { VFXManager } from '../vfx/VFXManager';
+import { SLOT_WELL, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
+import type { FxScope, VFXManager } from '../vfx/VFXManager';
 
 /** Promise that resolves after `s` seconds of gsap time (honours global time scale & step mode). */
 export function wait(s: number): Promise<void> {
@@ -42,7 +41,14 @@ export function flyToSlot(
   slab: Slab,
   player: PlayerId,
   slot: number,
-  o: { duration?: number; apex?: number; spin?: number; onLand?: () => void } = {},
+  o: {
+    duration?: number;
+    apex?: number;
+    spin?: number;
+    onLand?: () => void;
+    /** Draws a ribbon of light behind the slab for the flight (owned by `fx`). */
+    trail?: { fx: FxScope; color: string; width?: number };
+  } = {},
 ): Promise<void> {
   killSlabTweens(slab);
   const g = slab.group;
@@ -55,6 +61,9 @@ export function flyToSlot(
   const spin = o.spin ?? (player === 0 ? 1 : -1) * 0.18;
   const st = { t: 0 };
   const p = new THREE.Vector3();
+  const stopTrail = o.trail
+    ? o.trail.fx.trail(slab.body, { color: o.trail.color, width: o.trail.width ?? 0.06, length: 22, intensity: 2.6 })
+    : null;
   return new Promise((resolve) => {
     const tl = gsap.timeline({ onComplete: () => resolve() });
     // settle any idle-bob / hover offset on the body while flying
@@ -86,6 +95,7 @@ export function flyToSlot(
       g.rotation.set(FLAT, 0, 0);
       slab.body.position.set(0, 0, 0);
       slab.body.rotation.set(0, 0, 0);
+      stopTrail?.(0.22);
       // a slab removed from the table meanwhile (quit / new match) lands silently
       if (g.parent) o.onLand?.();
     });
@@ -129,12 +139,94 @@ export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color
     stretch: 4,
     intensity: [1.6, 2.4],
   });
-  vfx.sm.rig.addTrauma(0.16 * strength);
-  // weight: a tiny zoom-in thump (trauma 0.16 alone is ~0.007 units of shake, sub-pixel from overhead)
-  vfx.sm.rig.punchFov(-0.5 * strength);
-  vfx.sm.slots[player][slot]!.flashLed(9);
+  // the brass lip takes the hit: sparks skitter out along the four edges of the well
+  const hx = SLOT_WELL.W / 2;
+  const hz = SLOT_WELL.H / 2;
+  for (let e = 0; e < 4; e++) {
+    const ax = e < 2 ? (e === 0 ? -hx : hx) : 0;
+    const az = e < 2 ? 0 : e === 2 ? -hz : hz;
+    fx.burst({
+      count: Math.round(5 * strength),
+      at: [c.x + ax, 0.09, c.z + az],
+      spread: e < 2 ? [0.02, 0.01, hz * 0.9] : [hx * 0.9, 0.01, 0.02],
+      velocity: { dir: [Math.sign(ax), 0.35, Math.sign(az)], cone: 0.5, speed: [1.6, 3.8] },
+      life: [0.18, 0.4],
+      size: [0.016, 0.034],
+      color: ['#FFD9A0', '#E6B84C', color],
+      gravity: 6,
+      drag: 1.2,
+      shape: 'spark',
+      stretch: 5,
+      intensity: [1.8, 2.8],
+    });
+  }
+  // a second, slower pressure ring hugging the basalt
+  fx.shockwave([c.x, 0.05, c.z], { color: '#CFC7B8', radius: 2.3 * strength, duration: 0.7, facing: 'y', intensity: 0.5, thickness: 0.1 });
+  fx.light([c.x, 0.7, c.z], { color, intensity: 5 * strength, distance: 5, duration: 0.4 });
+  if (strength >= 0.75) vfx.screenShock([c.x, 0.1, c.z], { strength: 0.007 * strength, duration: 0.42, radius: 0.34 });
+  const rig = vfx.sm.rig;
+  rig.addTrauma(0.2 * strength);
+  // weight: the table takes the blow (a damped dip of the camera) plus a tiny zoom-in thump
+  rig.kick(0, -0.07 * strength, 0);
+  rig.punchFov(-0.6 * strength);
+  const anchor = vfx.sm.slots[player][slot]!;
+  anchor.flashLed(9);
+  anchor.flare(1.5 + strength * 0.6, 0.7);
   gsap.delayedCall(2, () => fx.dispose());
 }
+
+/**
+ * A slab resting in its slot jumps as the table takes a hit, then drops back (body-local, so it composes with
+ * whatever the group is doing). Leaves the body exactly at rest.
+ */
+export function hopSlab(slab: Slab, height = 0.04, delay = 0): void {
+  const b = slab.body;
+  gsap.killTweensOf(b.position, 'z');
+  gsap.killTweensOf(b.rotation, 'x,y');
+  const tilt = (height * 1.4) * (slab.group.position.x < 0 ? 1 : -1);
+  gsap
+    .timeline({ delay })
+    .to(b.position, { z: height, duration: 0.07, ease: 'power2.out' }, 0)
+    .to(b.rotation, { y: tilt, duration: 0.07, ease: 'power2.out' }, 0)
+    .to(b.position, { z: 0, duration: 0.3, ease: 'bounce.out' }, 0.07)
+    .to(b.rotation, { y: 0, duration: 0.3, ease: 'power2.out' }, 0.07);
+}
+
+/** A slab leaves its slot for the duel: the well exhales dust and a rim of light. */
+export function liftOffFx(fx: FxScope, player: PlayerId, slot: number, color: string): void {
+  const c = slotCenter(player, slot);
+  fx.shockwave([c.x, 0.06, c.z], { color, radius: 0.95, duration: 0.4, facing: 'y', intensity: 1.1 });
+  fx.burst({
+    count: 10,
+    at: [c.x, 0.12, c.z],
+    ring: { radius: [0.45, 0.7] },
+    velocity: { dir: [0, 1, 0], speed: [0.3, 0.9], radial: [0.2, 0.6] },
+    life: [0.4, 0.7],
+    size: [0.14, 0.24],
+    endScale: 1.8,
+    color: ['#B8AE9E', '#8E877B'],
+    drag: 3,
+    shape: 'smoke',
+    blend: 'alpha',
+    intensity: [0.16, 0.28],
+  });
+  fx.burst({
+    count: 8,
+    at: [c.x, 0.1, c.z],
+    ring: { radius: [0.4, 0.62] },
+    velocity: { dir: [0, 1, 0], cone: 0.4, speed: [1.2, 2.6] },
+    life: [0.25, 0.5],
+    size: [0.016, 0.032],
+    color: [color, '#FFE9CF'],
+    gravity: 2,
+    shape: 'spark',
+    stretch: 4,
+    intensity: [1.4, 2.2],
+  });
+  fx.vfx.sm.slots[player][slot]!.flare(1.4, 0.5);
+}
+
+
 
 /** Reroll: the slab is kicked off the pedestal, tumbling into the dark. */
 export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
@@ -176,39 +268,4 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
     tl.to(g.scale, { x: 0.6, y: 0.6, z: 0.6, duration: 0.65, ease: 'power2.in' }, 0.12);
     tl.call(() => slab.setDim(1, 0.3), [], 0.3);
   });
-}
-
-/* ──────────────────────────────────────────────────────────────────────────
-   Glass micro-crack: an emissive fissure network on the face of a slab that
-   flares on impact and fades away (temporary, as per the showdown brief).
-   ────────────────────────────────────────────────────────────────────────── */
-export function glassCrack(slab: Slab, o: { color?: string; at?: [number, number]; duration?: number; intensity?: number } = {}): void {
-  const grow = uniform(0);
-  const heat = uniform(1);
-  const col = uniform(new THREE.Color(o.color ?? '#FFF2DC'));
-  const center = uniform(new THREE.Vector2(...(o.at ?? [0.2 * (Math.random() - 0.5), 0.15])));
-  const mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const p = uv().sub(0.5).mul(vec2(SLAB.W, SLAB.H));
-  const d = length(p.sub(center));
-  const cells = mx_worley_noise_vec2(p.mul(7.5).add(center.mul(3)));
-  const edge = smoothstep(0.075, 0.0, cells.y.sub(cells.x));
-  const radial = smoothstep(grow.mul(0.9), grow.mul(0.9).sub(0.25), d);
-  const star = smoothstep(0.03, 0.0, max(d.sub(0.02), float(0))).mul(2);
-  mat.colorNode = col.mul(heat.mul(3).add(0.4));
-  mat.opacityNode = edge.mul(radial).add(star.mul(radial)).mul(heat.add(0.15)).clamp(0, 1);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.W * 0.92, SLAB.H * 0.94), mat);
-  mesh.position.z = SLAB.D / 2 + 0.006;
-  mesh.renderOrder = 6;
-  slab.body.add(mesh);
-  const dur = o.duration ?? 1.6;
-  gsap.timeline({
-    onComplete: () => {
-      mesh.removeFromParent();
-      mesh.geometry.dispose();
-      mat.dispose();
-    },
-  })
-    .to(grow, { value: 1, duration: 0.16, ease: 'power3.out' }, 0)
-    .to(heat, { value: 0.25, duration: 0.4, ease: 'power2.out' }, 0.05)
-    .to(heat, { value: 0, duration: dur - 0.45, ease: 'power1.in' }, 0.45);
 }
