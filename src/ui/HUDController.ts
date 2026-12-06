@@ -896,10 +896,12 @@ export class HUDController {
   openGallery(): void {
     this.hideMatch();
     this.renderGrid();
+    this.root.classList.add('va-hud--gallery');
     this.show(this.gallery, true);
   }
 
   closeGallery(): void {
+    this.root.classList.remove('va-hud--gallery');
     this.show(this.gallery, false);
     this.show(this.mythic, false);
   }

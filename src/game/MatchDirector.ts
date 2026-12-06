@@ -371,6 +371,7 @@ export class MatchDirector {
     this.cancelInput();
     this.d.entrance.skipActive();
     this.inGallery = false;
+    this.sm.rig.lensShift = 0;
     this.d.hud.closeGallery();
     if (this.gs.phase !== 'TITLE') this.gs.quit();
     this.clearTable();
@@ -395,6 +396,8 @@ export class MatchDirector {
     this.removeShowcase();
     this.clearTable();
     this.sm.rig.orbitSpeed = 0;
+    // keep the pedestal centred in the space right of the gallery panel
+    this.sm.rig.lensShift = Math.min(470, window.innerWidth * 0.4) / window.innerWidth / 2;
     void this.sm.rig.goTo('gallery', { duration: 1.4, ease: 'power3.inOut' });
     this.d.hud.hideTitle();
     this.d.hud.openGallery();
@@ -451,6 +454,7 @@ export class MatchDirector {
     this.cancelInput();
     this.d.entrance.skipActive();
     this.inGallery = false;
+    this.sm.rig.lensShift = 0;
     this.d.hud.closeGallery();
     this.lastMode = mode;
     this.removeShowcase();

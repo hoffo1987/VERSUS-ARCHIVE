@@ -51,6 +51,13 @@ export class CameraRig {
   /** Optional orbit (title screen). Radians/sec around the target. */
   orbitSpeed = 0;
   private orbitAngle = 0;
+  /**
+   * Horizontal lens shift as a fraction of the screen width (0 = centred).
+   * Positive values move the framed subject to the right, e.g. to keep the
+   * pedestal centred in the space left free by a side panel.
+   */
+  lensShift = 0;
+  private shiftCur = 0;
   current: PoseName = 'idle';
 
   constructor(aspect: number) {
@@ -180,6 +187,15 @@ export class CameraRig {
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
+    }
+
+    // lens shift (projection offset, so HUD projections stay consistent)
+    const prev = this.shiftCur;
+    this.shiftCur += (this.lensShift - this.shiftCur) * (1 - Math.exp(-dt * 4));
+    if (Math.abs(this.shiftCur - this.lensShift) < 1e-4) this.shiftCur = this.lensShift;
+    if (this.shiftCur !== prev || (this.shiftCur !== 0) !== (this.camera.view?.enabled ?? false)) {
+      if (Math.abs(this.shiftCur) < 1e-4) this.camera.clearViewOffset();
+      else this.camera.setViewOffset(1, 1, -this.shiftCur, 0, 1, 1);
     }
   }
 }

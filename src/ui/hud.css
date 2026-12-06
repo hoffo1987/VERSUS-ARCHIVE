@@ -537,6 +537,11 @@
   text-align: center;
   text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
 }
+.va-hud--gallery .va-mythic {
+  /* centred in the space right of the gallery panel */
+  left: calc(50% + min(470px, 40vw) / 2);
+  width: calc(100vw - min(470px, 40vw) - 48px);
+}
 .va-mythic__title {
   font-size: calc(64px * var(--va-s));
   color: var(--color-paper);

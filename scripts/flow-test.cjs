@@ -62,7 +62,13 @@ const EXPECTED = ['MODIFIER', 'DRAFT_DRAW', 'DRAFT_REVEAL', 'DRAFT_PLACE'];
         await page.screenshot({ path: path.join(outDir, `${shotName}.png`) });
       }
       if (st.phase === 'VICTORY') {
-        await page.waitForTimeout(2500);
+        // the victory overlay lands after the slab wave; software GL is slow, so wait for it
+        const shown = await page
+          .waitForSelector('.va-victory:not(.va-hidden) [data-rematch]', { timeout: 60000 })
+          .then(() => true)
+          .catch(() => false);
+        if (!shown) report.problems.push('victory overlay never appeared');
+        await page.waitForTimeout(700);
         await page.screenshot({ path: path.join(outDir, 'g-victory.png') });
         break;
       }
@@ -93,6 +99,21 @@ const EXPECTED = ['MODIFIER', 'DRAFT_DRAW', 'DRAFT_REVEAL', 'DRAFT_PLACE'];
       };
     });
     match.seconds = Math.round((Date.now() - t0) / 1000);
+    // rematch: the winner draws first, so the loser swaps last
+    if (match.summary) {
+      await page.click('.va-victory [data-rematch]').catch((e) => report.problems.push(`rematch click: ${e.message}`));
+      const re = await page
+        .waitForFunction(() => {
+          const gs = window.__GAME.director.gs;
+          return gs.phase !== 'VICTORY' && gs.drawIndex === 0 ? { phase: gs.phase, first: gs.first, scores: gs.players.map((p) => p.score) } : null;
+        }, null, { timeout: 30000 })
+        .then((h) => h.jsonValue())
+        .catch(() => null);
+      match.rematch = re;
+      if (!re) report.problems.push('rematch did not start a new match');
+      else if (re.first !== match.summary.winner) report.problems.push(`rematch: expected first=${match.summary.winner}, got ${re.first}`);
+      else if (re.scores.some((x) => x !== 0)) report.problems.push('rematch: scores not reset');
+    }
     match.pageErrors = consoleErrors;
     report.match = match;
     const seq = match.phases;
