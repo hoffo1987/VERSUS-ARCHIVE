@@ -1,0 +1,387 @@
+{
+ "1280x720": {
+  "captures": 39,
+  "decisionCaptures": 18,
+  "coverageDecisionMax": {
+   "st": "normal/dossier-p2-late",
+   "v": 29.5
+  },
+  "coverageDecisionMean": 27.7,
+  "coverageAllMax": 49.6,
+  "tableCoveredDecisionMax": 24.1,
+  "activeTargetCoveredDecisionMax": {
+   "st": "normal/swap-picks",
+   "v": 14.8
+  },
+  "activeTargetCoveredAnyMax": 100,
+  "statesWithCollisions": [
+   "worst/sudden(2)",
+   "worst/victory(2)",
+   "online/online-remote(2)",
+   "online/online-notice(2)"
+  ],
+  "decisionStatesWithCollisions": 1,
+  "textsBelowUnique": 434,
+  "textsBelowMaxPerState": 149,
+  "minPx": 6.6,
+  "lowContrastUnique": 132,
+  "minContrast": 1.16,
+  "truncatedUnique": 13,
+  "truncatedSample": [
+   "Satoru Gojo",
+   "Scarlet Witch",
+   "John Constantine",
+   "Moon Knight",
+   "Sonic the Hedgehog",
+   "Sonic the Hedgehog",
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog"
+  ],
+  "duplicatesUnique": 47,
+  "smallTargets": 13,
+  "touchTargets": 29
+ },
+ "1366x768": {
+  "captures": 39,
+  "decisionCaptures": 18,
+  "coverageDecisionMax": {
+   "st": "worst/dossier-late",
+   "v": 27.9
+  },
+  "coverageDecisionMean": 26.1,
+  "coverageAllMax": 44.8,
+  "tableCoveredDecisionMax": 20.7,
+  "activeTargetCoveredDecisionMax": {
+   "st": "normal/swap",
+   "v": 29.9
+  },
+  "activeTargetCoveredAnyMax": 100,
+  "statesWithCollisions": [
+   "worst/victory(2)",
+   "online/online-remote(2)",
+   "online/online-notice(2)"
+  ],
+  "decisionStatesWithCollisions": 1,
+  "textsBelowUnique": 435,
+  "textsBelowMaxPerState": 149,
+  "minPx": 6.6,
+  "lowContrastUnique": 129,
+  "minContrast": 1,
+  "truncatedUnique": 4,
+  "truncatedSample": [
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog",
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog"
+  ],
+  "duplicatesUnique": 47,
+  "smallTargets": 13,
+  "touchTargets": 29
+ },
+ "1920x1080": {
+  "captures": 39,
+  "decisionCaptures": 18,
+  "coverageDecisionMax": {
+   "st": "worst/swap",
+   "v": 21.5
+  },
+  "coverageDecisionMean": 19.3,
+  "coverageAllMax": 35.6,
+  "tableCoveredDecisionMax": 13,
+  "activeTargetCoveredDecisionMax": {
+   "st": "normal/swap",
+   "v": 6.1
+  },
+  "activeTargetCoveredAnyMax": 100,
+  "statesWithCollisions": [
+   "worst/victory(3)",
+   "online/online-remote(2)",
+   "online/online-notice(2)"
+  ],
+  "decisionStatesWithCollisions": 1,
+  "textsBelowUnique": 298,
+  "textsBelowMaxPerState": 90,
+  "minPx": 8.5,
+  "lowContrastUnique": 131,
+  "minContrast": 1,
+  "truncatedUnique": 4,
+  "truncatedSample": [
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog",
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog"
+  ],
+  "duplicatesUnique": 47,
+  "smallTargets": 13,
+  "touchTargets": 27
+ },
+ "2560x1440": {
+  "captures": 39,
+  "decisionCaptures": 18,
+  "coverageDecisionMax": {
+   "st": "worst/victory",
+   "v": 17.9
+  },
+  "coverageDecisionMean": 13.9,
+  "coverageAllMax": 25.2,
+  "tableCoveredDecisionMax": 6.2,
+  "activeTargetCoveredDecisionMax": {
+   "st": "normal/dossier-p1-early",
+   "v": 0
+  },
+  "activeTargetCoveredAnyMax": 100,
+  "statesWithCollisions": [
+   "worst/victory(2)",
+   "online/online-remote(2)",
+   "online/online-notice(2)"
+  ],
+  "decisionStatesWithCollisions": 1,
+  "textsBelowUnique": 106,
+  "textsBelowMaxPerState": 44,
+  "minPx": 9.5,
+  "lowContrastUnique": 129,
+  "minContrast": 1,
+  "truncatedUnique": 4,
+  "truncatedSample": [
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog",
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog"
+  ],
+  "duplicatesUnique": 47,
+  "smallTargets": 13,
+  "touchTargets": 27
+ },
+ "3440x1440": {
+  "captures": 39,
+  "decisionCaptures": 18,
+  "coverageDecisionMax": {
+   "st": "worst/victory",
+   "v": 17.1
+  },
+  "coverageDecisionMean": 10.6,
+  "coverageAllMax": 18.8,
+  "tableCoveredDecisionMax": 4.7,
+  "activeTargetCoveredDecisionMax": {
+   "st": "normal/dossier-p1-early",
+   "v": 0
+  },
+  "activeTargetCoveredAnyMax": 100,
+  "statesWithCollisions": [
+   "worst/victory(2)"
+  ],
+  "decisionStatesWithCollisions": 1,
+  "textsBelowUnique": 106,
+  "textsBelowMaxPerState": 44,
+  "minPx": 9.5,
+  "lowContrastUnique": 126,
+  "minContrast": 1.14,
+  "truncatedUnique": 4,
+  "truncatedSample": [
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog",
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog"
+  ],
+  "duplicatesUnique": 47,
+  "smallTargets": 13,
+  "touchTargets": 27
+ },
+ "tablet-1180x820": {
+  "captures": 39,
+  "decisionCaptures": 18,
+  "coverageDecisionMax": {
+   "st": "online/online-dossier",
+   "v": 28.4
+  },
+  "coverageDecisionMean": 25.4,
+  "coverageAllMax": 48.3,
+  "tableCoveredDecisionMax": 20.3,
+  "activeTargetCoveredDecisionMax": {
+   "st": "normal/swap",
+   "v": 11.7
+  },
+  "activeTargetCoveredAnyMax": 100,
+  "statesWithCollisions": [
+   "worst/victory(2)",
+   "online/online-remote(3)",
+   "online/online-notice(3)"
+  ],
+  "decisionStatesWithCollisions": 1,
+  "textsBelowUnique": 438,
+  "textsBelowMaxPerState": 149,
+  "minPx": 6.6,
+  "lowContrastUnique": 131,
+  "minContrast": 1.33,
+  "truncatedUnique": 13,
+  "truncatedSample": [
+   "Satoru Gojo",
+   "Scarlet Witch",
+   "John Constantine",
+   "Moon Knight",
+   "Sonic the Hedgehog",
+   "Sonic the Hedgehog",
+   "Saber (Artoria Pendragon)",
+   "Shadow the Hedgehog"
+  ],
+  "duplicatesUnique": 47,
+  "smallTargets": 13,
+  "touchTargets": 29
+ },
+ "axe": [
+  {
+   "id": "label-content-name-mismatch",
+   "impact": "serious",
+   "states": 39
+  }
+ ],
+ "keyboard": [
+  {
+   "st": "normal/title@1280x720",
+   "steps": 10,
+   "noRing": [
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "normal/lobby-form@1280x720",
+   "steps": 10,
+   "noRing": [
+    "Codice stanza",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "ARCHIVISTA",
+    "Codice stanza"
+   ]
+  },
+  {
+   "st": "normal/gallery-grid@1280x720",
+   "steps": 10,
+   "noRing": [
+    "cerca nome, serie, tag…"
+   ]
+  },
+  {
+   "st": "normal/dossier-p1-early@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "normal/quit@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY"
+   ]
+  },
+  {
+   "st": "normal/swap@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "normal/victory@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "worst/title@1280x720",
+   "steps": 10,
+   "noRing": [
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "worst/lobby-form@1280x720",
+   "steps": 10,
+   "noRing": [
+    "Codice stanza",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "ARCHIVISTA",
+    "Codice stanza"
+   ]
+  },
+  {
+   "st": "worst/dossier-p1-early@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "worst/quit@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY"
+   ]
+  },
+  {
+   "st": "worst/swap@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "worst/victory@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "online/lobby-waiting@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  },
+  {
+   "st": "online/online-notice@1280x720",
+   "steps": 10,
+   "noRing": [
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D",
+    "BODY",
+    "VERSUS // ARCHIVE — tavolo 3D"
+   ]
+  }
+ ],
+ "errors": [
+  "normal: match timeout",
+  "worst: match timeout"
+ ]
+}
