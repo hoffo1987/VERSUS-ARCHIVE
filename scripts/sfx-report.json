@@ -1,0 +1,320 @@
+{
+  "updated": "2026-12-06T02:38:57.282Z",
+  "results": {
+    "ui_hover": {
+      "key": "ui_hover",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/384/384187_6712901-hq.mp3",
+      "duration": 0.130612,
+      "gainDb": 10.9
+    },
+    "ui_click": {
+      "key": "ui_click",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/423/423957_6164481-hq.mp3",
+      "duration": 0.182857,
+      "gainDb": 3
+    },
+    "ui_reroll": {
+      "key": "ui_reroll",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/481/481789_3544425-hq.mp3",
+      "duration": 0.444082,
+      "gainDb": 1
+    },
+    "ui_swap": {
+      "key": "ui_swap",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/60/60025_71257-hq.mp3",
+      "duration": 0.940408,
+      "gainDb": -0.4
+    },
+    "card_draw": {
+      "key": "card_draw",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/676/676350_14687392-hq.mp3",
+      "duration": 1.097143,
+      "gainDb": 3.4
+    },
+    "card_place": {
+      "key": "card_place",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/666/666673_11885204-hq.mp3",
+      "duration": 0.496327,
+      "gainDb": -0.9
+    },
+    "card_whoosh": {
+      "key": "card_whoosh",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/60/60026_71257-hq.mp3",
+      "duration": 0.522449,
+      "gainDb": 6.3
+    },
+    "rarity_rare": {
+      "key": "rarity_rare",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/218/218851_4026784-hq.mp3",
+      "duration": 1.227755,
+      "gainDb": -0.5
+    },
+    "rarity_epic": {
+      "key": "rarity_epic",
+      "status": "ok",
+      "url": "https://bigsoundbank.com/UPLOAD/mp3/2554.mp3",
+      "duration": 2.246531,
+      "gainDb": 18
+    },
+    "rarity_mythic_alert": {
+      "key": "rarity_mythic_alert",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/512/512389_3997858-hq.mp3",
+      "duration": 3.030204,
+      "gainDb": 2.3
+    },
+    "stat_tick": {
+      "key": "stat_tick",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/422/422642_6227951-hq.mp3",
+      "duration": 0.10449,
+      "gainDb": 12.3
+    },
+    "clash_hit": {
+      "key": "clash_hit",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/244/244983_3008343-hq.mp3",
+      "duration": 0.835918,
+      "gainDb": -0.2
+    },
+    "clash_crack": {
+      "key": "clash_crack",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/262/262635_3175560-hq.mp3",
+      "duration": 0.600816,
+      "gainDb": 5.7
+    },
+    "synergy_link": {
+      "key": "synergy_link",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/274/274094_3095330-hq.mp3",
+      "duration": 0.809796,
+      "gainDb": -1
+    },
+    "round_win": {
+      "key": "round_win",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/243/243701_3752922-hq.mp3",
+      "duration": 0.339592,
+      "gainDb": 4.6
+    },
+    "match_victory": {
+      "key": "match_victory",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/267/267248_5052946-hq.mp3",
+      "duration": 3.526531,
+      "gainDb": 2.1
+    },
+    "sudden_death": {
+      "key": "sudden_death",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/276/276578_3411936-hq.mp3",
+      "duration": 1.044898,
+      "gainDb": 2.3
+    },
+    "vfx_slash": {
+      "key": "vfx_slash",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/370/370204_4682356-hq.mp3",
+      "duration": 0.626939,
+      "gainDb": -1
+    },
+    "vfx_impact": {
+      "key": "vfx_impact",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/397/397596_3302499-hq.mp3",
+      "duration": 1.227755,
+      "gainDb": 3.1
+    },
+    "vfx_glitch": {
+      "key": "vfx_glitch",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/348/348585_5048136-hq.mp3",
+      "duration": 1.044898,
+      "gainDb": -0.8
+    },
+    "vfx_flame": {
+      "key": "vfx_flame",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/539/539972_12029332-hq.mp3",
+      "duration": 0.809796,
+      "gainDb": 5.4
+    },
+    "vfx_frost": {
+      "key": "vfx_frost",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/723/723192_15555277-hq.mp3",
+      "duration": 1.28,
+      "gainDb": 18
+    },
+    "vfx_shadow": {
+      "key": "vfx_shadow",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/446/446010_7079899-hq.mp3",
+      "duration": 0.626939,
+      "gainDb": 16.7
+    },
+    "vfx_cosmic": {
+      "key": "vfx_cosmic",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/453/453390_9159316-hq.mp3",
+      "duration": 2.037551,
+      "gainDb": -0.3
+    },
+    "vfx_lightning": {
+      "key": "vfx_lightning",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/657/657823_685248-hq.mp3",
+      "duration": 0.835918,
+      "gainDb": 0.6
+    },
+    "vfx_halftone": {
+      "key": "vfx_halftone",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/401/401542_2331641-hq.mp3",
+      "duration": 0.20898,
+      "gainDb": 6.3
+    },
+    "vfx_aura": {
+      "key": "vfx_aura",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/558/558679_6135165-hq.mp3",
+      "duration": 1.253878,
+      "gainDb": 6.8
+    },
+    "vfx_stealth": {
+      "key": "vfx_stealth",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/559/559976_5669183-hq.mp3",
+      "duration": 0.600816,
+      "gainDb": 4.3
+    },
+    "vfx_mech": {
+      "key": "vfx_mech",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/612/612274_13578264-hq.mp3",
+      "duration": 1.253878,
+      "gainDb": 17.9
+    },
+    "mythic_void": {
+      "key": "mythic_void",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/649/649826_8698658-hq.mp3",
+      "duration": 2.533878,
+      "gainDb": -0.9
+    },
+    "mythic_timestop": {
+      "key": "mythic_timestop",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/403/403001_4381068-hq.mp3",
+      "duration": 1.645714,
+      "gainDb": 4.8
+    },
+    "mythic_snap": {
+      "key": "mythic_snap",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/106/106095_1554918-hq.mp3",
+      "duration": 0.235102,
+      "gainDb": -1
+    },
+    "mythic_coin": {
+      "key": "mythic_coin",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/485/485725_6150892-hq.mp3",
+      "duration": 0.522449,
+      "gainDb": 1.1
+    },
+    "mythic_laser": {
+      "key": "mythic_laser",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/375/375921_3294528-hq.mp3",
+      "duration": 0.757551,
+      "gainDb": 8.9
+    },
+    "mythic_drill": {
+      "key": "mythic_drill",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/551/551504_1282865-hq.mp3",
+      "duration": 1.097143,
+      "gainDb": 1.9
+    },
+    "mythic_punch": {
+      "key": "mythic_punch",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/322/322250_2971294-hq.mp3",
+      "duration": 1.044898,
+      "gainDb": 0.5
+    },
+    "mythic_wings": {
+      "key": "mythic_wings",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/561/561364_4582672-hq.mp3",
+      "duration": 1.227755,
+      "gainDb": -0.7
+    },
+    "mythic_portal": {
+      "key": "mythic_portal",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/735/735062_8908475-hq.mp3",
+      "duration": 1.044898,
+      "gainDb": -1
+    },
+    "mythic_glass": {
+      "key": "mythic_glass",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/444/444134_1744434-hq.mp3",
+      "duration": 1.645714,
+      "gainDb": -1
+    },
+    "mythic_thunder": {
+      "key": "mythic_thunder",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/195/195439_3634316-hq.mp3",
+      "duration": 2.533878,
+      "gainDb": 0.6
+    },
+    "mythic_charge": {
+      "key": "mythic_charge",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/375/375925_3294528-hq.mp3",
+      "duration": 2.246531,
+      "gainDb": -0.9
+    },
+    "mythic_rumble": {
+      "key": "mythic_rumble",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/431/431859_4434681-hq.mp3",
+      "duration": 2.533878,
+      "gainDb": -1
+    },
+    "mythic_sword_draw": {
+      "key": "mythic_sword_draw",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/107/107589_1855536-hq.mp3",
+      "duration": 0.940408,
+      "gainDb": 4.7
+    },
+    "mythic_star": {
+      "key": "mythic_star",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/462/462095_6142149-hq.mp3",
+      "duration": 1.436735,
+      "gainDb": 2.3
+    },
+    "mythic_explosion": {
+      "key": "mythic_explosion",
+      "status": "ok",
+      "url": "https://cdn.freesound.org/previews/654/654171_3475745-hq.mp3",
+      "duration": 2.533878,
+      "gainDb": -1
+    }
+  }
+}

@@ -65,13 +65,18 @@ async function processImage(buf, outPath) {
   if (!probe.width || !probe.height || probe.width < 120 || probe.height < 120)
     throw new Error(`image too small ${probe.width}x${probe.height}`);
   let img = sharp(buf, { animated: false }).rotate();
-  let position = sharp.strategy.attention;
-  if (probe.hasAlpha) {
-    // transparent cut-outs (wiki renders): trim the empty margin, keep the head (top) in frame
-    const trimmed = await img.trim({ threshold: 2 }).toBuffer();
-    img = sharp(trimmed);
-    position = 'north';
+  // Trim empty margins: transparent cut-outs (wiki renders) by alpha, opaque art by its flat background colour.
+  try {
+    const { data, info } = await img.trim({ threshold: probe.hasAlpha ? 2 : 14 }).toBuffer({ resolveWithObject: true });
+    if (info.width >= 120 && info.height >= 120) img = sharp(data);
+  } catch {
+    /* uniform image or trim failure: keep the original */
   }
+  const meta = await img.metadata();
+  const ratio = (meta.height ?? H) / (meta.width ?? W);
+  // Character art puts the face in the upper part of the frame: tall images keep the top (head + torso),
+  // images close to the 5:6 target are centre-cropped. Saliency ("attention") tends to lock onto hands/legs.
+  const position = probe.hasAlpha || ratio >= 1.3 ? 'north' : 'centre';
   await img
     .resize(W, H, { fit: 'cover', position })
     .webp({ quality: 86, alphaQuality: 92, effort: 5 })

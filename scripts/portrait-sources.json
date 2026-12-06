@@ -1,0 +1,586 @@
+{
+  "goku": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/b/ba/Goku_anime_profile.png/revision/latest?cb=20250723190513",
+    "page": "https://dragonball.fandom.com/wiki/Goku"
+  },
+  "gojo-satoru": {
+    "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/e/ef/Satoru_Gojo_%28Anime_2%29.png/revision/latest?cb=20250726003655",
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Satoru_Gojo"
+  },
+  "saitama": {
+    "url": "https://static.wikia.nocookie.net/onepunchman/images/f/ff/Saitama_Manga_Profile.png/revision/latest?cb=20220825051134",
+    "page": "https://onepunchman.fandom.com/wiki/Saitama"
+  },
+  "giorno-giovanna": {
+    "url": "https://static.wikia.nocookie.net/jjba/images/c/c3/Screen_Shot_2020-01-10_at_9.23.23_am.png/revision/latest?cb=20230528225838",
+    "page": "https://jojo.fandom.com/wiki/Giorno_Giovanna"
+  },
+  "dio-brando": {
+    "url": "https://static.wikia.nocookie.net/jjba/images/1/17/DioBPflww.png/revision/latest?cb=20241115011651",
+    "page": "https://jojo.fandom.com/wiki/Dio_Brando"
+  },
+  "sukuna": {
+    "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/7/74/Sukuna_%28Volume_29%29.png/revision/latest?cb=20250726003512",
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Sukuna"
+  },
+  "sosuke-aizen": {
+    "url": "https://static.wikia.nocookie.net/villains/images/4/46/ShinigamiAizen.png/revision/latest?cb=20220406200430",
+    "page": "https://villains.fandom.com/wiki/S%C5%8Dsuke_Aizen"
+  },
+  "simon-the-digger": {
+    "url": "https://static.wikia.nocookie.net/gurennlagann/images/8/8e/Simon_the_Digger_001.jpeg/revision/latest?cb=20150803204959",
+    "page": "https://gurrenlagann.fandom.com/wiki/Simon"
+  },
+  "gilgamesh": {
+    "url": "https://static.wikia.nocookie.net/typemoon/images/6/63/Gilfull.png/revision/latest?cb=20130523232436",
+    "page": "https://typemoon.fandom.com/wiki/Gilgamesh"
+  },
+  "monkey-d-luffy": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/6/6d/Monkey_D._Luffy_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260611004637",
+    "page": "https://onepiece.fandom.com/wiki/Monkey_D._Luffy"
+  },
+  "naruto-uzumaki": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/7/7d/Naruto_Part_II.png/revision/latest?cb=20210811111154",
+    "page": "https://naruto.fandom.com/wiki/Naruto_Uzumaki"
+  },
+  "ichigo-kurosaki": {
+    "url": "https://static.wikia.nocookie.net/p__/images/2/22/Ichigo_Pre-Timeskip.png/revision/latest?cb=20200617153405&path-prefix=protagonist",
+    "page": "https://hero.fandom.com/wiki/Ichigo_Kurosaki"
+  },
+  "jotaro-kujo": {
+    "url": "https://static.wikia.nocookie.net/jjba/images/0/01/JotaroProfile.png/revision/latest?cb=20191125014406",
+    "page": "https://jojo.fandom.com/wiki/Jotaro_Kujo"
+  },
+  "guts": {
+    "url": "https://static.wikia.nocookie.net/berserk/images/4/40/Manga_V38_Guts.png/revision/latest?cb=20170919104357",
+    "page": "https://berserk.fandom.com/wiki/Guts"
+  },
+  "griffith": {
+    "url": "https://static.wikia.nocookie.net/berserk/images/b/b0/BTCG_Griffith_Holding_Sabre.png/revision/latest?cb=20170930052614",
+    "page": "https://berserk.fandom.com/wiki/Griffith"
+  },
+  "makima": {
+    "url": "https://static.wikia.nocookie.net/chainsaw-man/images/5/54/Makima_Reze_Arc_anime_design.png/revision/latest?cb=20250323073730",
+    "page": "https://chainsaw-man.fandom.com/wiki/Makima"
+  },
+  "meruem": {
+    "url": "https://static.wikia.nocookie.net/hunterxhunter/images/5/58/Meruem_CA_Portrait.png/revision/latest?cb=20190419124312",
+    "page": "https://hunterxhunter.fandom.com/wiki/Meruem"
+  },
+  "madara-uchiha": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/f/fd/Madara.png/revision/latest?cb=20160115141947",
+    "page": "https://naruto.fandom.com/wiki/Madara_Uchiha"
+  },
+  "alucard-hellsing": {
+    "url": "https://static.wikia.nocookie.net/hellsing/images/9/92/AlucardAnime.png/revision/latest?cb=20250109092850",
+    "page": "https://hellsing.fandom.com/wiki/Alucard_(anime)"
+  },
+  "sung-jin-woo": {
+    "url": "https://static.wikia.nocookie.net/solo-leveling/images/8/8b/Jinwoo4.jpg/revision/latest?cb=20250411080707",
+    "page": "https://solo-leveling.fandom.com/wiki/Sung_Jinwoo"
+  },
+  "rimuru-tempest": {
+    "url": "https://cdn.myanimelist.net/images/characters/4/495795.jpg",
+    "page": "https://myanimelist.net/character/131549/Rimuru_Tempest"
+  },
+  "yujiro-hanma": {
+    "url": "https://static.wikia.nocookie.net/baki/images/a/a6/Yujiro_profile.png/revision/latest?cb=20230923222630",
+    "page": "https://baki.fandom.com/wiki/Yuujirou_Hanma"
+  },
+  "mob-kageyama": {
+    "url": "https://static.wikia.nocookie.net/mob-psycho-100/images/b/b7/Mob_Fullbody.png/revision/latest?cb=20220513153327",
+    "page": "https://mob-psycho-100.fandom.com/wiki/Shigeo_Kageyama"
+  },
+  "frieren": {
+    "url": "https://static.wikia.nocookie.net/frieren/images/3/35/Frieren_anime_profile.png/revision/latest?cb=20230521074853",
+    "page": "https://frieren.fandom.com/wiki/Frieren"
+  },
+  "levi-ackerman": {
+    "url": "https://static.wikia.nocookie.net/shingekinokyojin/images/b/b1/Levi_Ackermann_%28Anime%29_character_image.png/revision/latest?cb=20231105181307",
+    "page": "https://attackontitan.fandom.com/wiki/Levi_Ackermann_(Anime)"
+  },
+  "eren-yeager": {
+    "url": "https://static.wikia.nocookie.net/shingekinokyojin/images/3/3c/Eren_Jaeger_%28Anime%29_character_image_%28850%29.png/revision/latest?cb=20201228000236",
+    "page": "https://attackontitan.fandom.com/wiki/Eren_Jaeger_(Anime)"
+  },
+  "killua-zoldyck": {
+    "url": "https://static.wikia.nocookie.net/hunterxhunter/images/b/bd/HxH2011_EP147_Killua_Portrait.png/revision/latest?cb=20230904181904",
+    "page": "https://hunterxhunter.fandom.com/wiki/Killua_Zoldyck"
+  },
+  "kenpachi-zaraki": {
+    "url": "https://static.wikia.nocookie.net/bleach/images/e/e7/Ep386KenpachiProfile.png/revision/latest?cb=20230921204006&path-prefix=en",
+    "page": "https://bleach.fandom.com/wiki/Kenpachi_Zaraki"
+  },
+  "all-might": {
+    "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/c/cd/Toshinori_Yagi_Golden_Age_Hero_Costume_%28Anime%29.png/revision/latest?cb=20250602032423",
+    "page": "https://myheroacademia.fandom.com/wiki/Toshinori_Yagi"
+  },
+  "saber-artoria": {
+    "url": "https://static.wikia.nocookie.net/typemoon/images/8/88/Saber_2.png/revision/latest?cb=20110320010239",
+    "page": "https://typemoon.fandom.com/wiki/Artoria_Pendragon"
+  },
+  "edward-elric": {
+    "url": "https://static.wikia.nocookie.net/fma/images/1/15/Edward_Full_Body.png/revision/latest?cb=20250220121735",
+    "page": "https://fma.fandom.com/wiki/Edward_Elric"
+  },
+  "lelouch-vi-britannia": {
+    "url": "https://static.wikia.nocookie.net/codegeass/images/6/6a/LelouchviBritannia.jpg/revision/latest?cb=20120107132514",
+    "page": "https://codegeass.fandom.com/wiki/Lelouch_vi_Britannia"
+  },
+  "light-yagami": {
+    "url": "https://static.wikia.nocookie.net/deathnote/images/0/05/299276.jpg/revision/latest?cb=20160609084120",
+    "page": "https://deathnote.fandom.com/wiki/Light_Yagami"
+  },
+  "vash-the-stampede": {
+    "url": "https://static.wikia.nocookie.net/trigun/images/d/d5/Vashthestampedeanime.PNG/revision/latest?cb=20220317143141",
+    "page": "https://trigun.fandom.com/wiki/Vash_the_Stampede"
+  },
+  "kenshiro": {
+    "url": "https://static.wikia.nocookie.net/hokuto/images/6/68/Kenshiro-profile.jpg/revision/latest?cb=20121108215600",
+    "page": "https://hokuto.fandom.com/wiki/Kenshir%C5%8D"
+  },
+  "bondrewd": {
+    "url": "https://static.wikia.nocookie.net/madeinabyss/images/0/0c/Bondrewd_Anime_Square.png/revision/latest?cb=20250606004826",
+    "page": "https://madeinabyss.fandom.com/wiki/Bondrewd"
+  },
+  "baki-hanma": {
+    "url": "https://static.wikia.nocookie.net/baki/images/a/ab/Baki_render_2018.jpg/revision/latest",
+    "page": "https://baki.fandom.com/wiki/Baki_Hanma"
+  },
+  "yusuke-urameshi": {
+    "url": "https://static.wikia.nocookie.net/yuyuhakusho/images/d/da/Yusuke_OVA_2018.png/revision/latest?cb=20230707054956",
+    "page": "https://yuyuhakusho.fandom.com/wiki/Yusuke_Urameshi"
+  },
+  "spike-spiegel": {
+    "url": "https://static.wikia.nocookie.net/cowboybebop/images/b/b2/Spike_Spiegel_Main.png/revision/latest?cb=20250315014957",
+    "page": "https://cowboybebop.fandom.com/wiki/Spike_Spiegel"
+  },
+  "denji": {
+    "url": "https://static.wikia.nocookie.net/chainsaw-man/images/b/b0/Denji_Reze_Arc_anime_design.png/revision/latest?cb=20250324010006",
+    "page": "https://chainsaw-man.fandom.com/wiki/Denji"
+  },
+  "asuka-langley-soryu": {
+    "url": "https://static.wikia.nocookie.net/evangelion/images/4/46/Asuka_Langley_Soryu_in_her_iconic_outfit.png/revision/latest?cb=20180306224921",
+    "page": "https://evangelion.fandom.com/wiki/Asuka_Langley_Sohryu"
+  },
+  "thorfinn": {
+    "url": "https://static.wikia.nocookie.net/vinlandsaga/images/1/13/Thorfinn_anime_design.png/revision/latest",
+    "page": "https://vinlandsaga.fandom.com/wiki/Thorfinn"
+  },
+  "musashi-miyamoto": {
+    "url": "https://static.wikia.nocookie.net/vagabond/images/0/04/Musashi_Miyamoto_Appearance.webp/revision/latest?cb=20260307190909",
+    "page": "https://vagabond.fandom.com/wiki/Musashi_Miyamoto"
+  },
+  "aoi-todo": {
+    "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/7/79/Aoi_Todo_%28Anime%29.png/revision/latest?cb=20240621022047",
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Aoi_Todo"
+  },
+  "joseph-joestar": {
+    "url": "https://static.wikia.nocookie.net/jjba/images/f/fc/Joseph_Infobox.jpg/revision/latest?cb=20190628200225",
+    "page": "https://jojo.fandom.com/wiki/Joseph_Joestar"
+  },
+  "reigen-arataka": {
+    "url": "https://static.wikia.nocookie.net/mob-psycho-100/images/3/34/Reigen_Fullbody.png/revision/latest?cb=20220513110837",
+    "page": "https://mob-psycho-100.fandom.com/wiki/Arataka_Reigen"
+  },
+  "mumen-rider": {
+    "url": "https://static.wikia.nocookie.net/onepunchman/images/8/88/Mumen_Rider_Manga.png/revision/latest?cb=20190907220845",
+    "page": "https://onepunchman.fandom.com/wiki/Satoru"
+  },
+  "king-opm": {
+    "url": "https://static.wikia.nocookie.net/onepunchman/images/7/7d/King_Manga.jpg/revision/latest?cb=20191019062240",
+    "page": "https://onepunchman.fandom.com/wiki/King"
+  },
+  "buggy": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/6/6e/Buggy_Portrait.png/revision/latest?cb=20200815023436",
+    "page": "https://onepiece.fandom.com/wiki/Buggy"
+  },
+  "anya-forger": {
+    "url": "https://static.wikia.nocookie.net/spy-x-family9171/images/f/ff/Anya_Forger_Anime.png/revision/latest?cb=20230112004645",
+    "page": "https://spy-x-family.fandom.com/wiki/Anya_Forger"
+  },
+  "senku-ishigami": {
+    "url": "https://static.wikia.nocookie.net/dr-stone/images/9/93/Senku_Ishigami_%28Anime%29.png/revision/latest?cb=20190710154134",
+    "page": "https://dr-stone.fandom.com/wiki/Senku_Ishigami"
+  },
+  "shinra-kusakabe": {
+    "url": "https://static.wikia.nocookie.net/fire-brigade-of-flames/images/f/fa/Shinra.png/revision/latest?cb=20190923062859",
+    "page": "https://fire-force.fandom.com/wiki/Shinra_Kusakabe"
+  },
+  "kratos": {
+    "url": "https://static.wikia.nocookie.net/godofwar/images/e/e9/Kratos-_GOW_Ragnarok.png/revision/latest?cb=20230115190836",
+    "page": "https://godofwar.fandom.com/wiki/Kratos"
+  },
+  "doom-slayer": {
+    "url": "https://upload.wikimedia.org/wikipedia/en/f/fc/Doom_Slayer.png",
+    "page": "https://en.wikipedia.org/wiki/Doomguy"
+  },
+  "vergil": {
+    "url": "https://static.wikia.nocookie.net/devilmaycry/images/4/4e/Vergil_DMC5.png/revision/latest?cb=20260717162336",
+    "page": "https://devilmaycry.fandom.com/wiki/Vergil"
+  },
+  "dante": {
+    "url": "https://static.wikia.nocookie.net/devilmaycry/images/c/c2/Dante_DMC5.png/revision/latest?cb=20260807221548",
+    "page": "https://devilmaycry.fandom.com/wiki/Dante"
+  },
+  "sephiroth": {
+    "url": "https://static.wikia.nocookie.net/finalfantasy/images/1/18/Sephiroth_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180304",
+    "page": "https://finalfantasy.fandom.com/wiki/Sephiroth"
+  },
+  "cloud-strife": {
+    "url": "https://static.wikia.nocookie.net/finalfantasy/images/e/e8/Cloud_Strife_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904175026",
+    "page": "https://finalfantasy.fandom.com/wiki/Cloud_Strife"
+  },
+  "solid-snake": {
+    "url": "https://static.wikia.nocookie.net/metalgear/images/d/d2/MGS2_Solid_Snake.png/revision/latest?cb=20201204074454",
+    "page": "https://metalgear.fandom.com/wiki/Solid_Snake"
+  },
+  "big-boss": {
+    "url": "https://static.wikia.nocookie.net/metalgear/images/1/1b/Delta_Naked_Snake.png/revision/latest?cb=20241229222027",
+    "page": "https://metalgear.fandom.com/wiki/Big_Boss"
+  },
+  "master-chief": {
+    "url": "https://static.wikia.nocookie.net/halo/images/8/84/InfiniteChiefTRANSPARENTholdingReachAR.png/revision/latest?cb=20230220134648",
+    "page": "https://halo.fandom.com/wiki/John-117"
+  },
+  "kirby": {
+    "url": "https://static.wikia.nocookie.net/kirby/images/2/2a/Kirby_KARs.png/revision/latest?cb=20250819175353&path-prefix=en",
+    "page": "https://kirby.fandom.com/wiki/Kirby"
+  },
+  "link": {
+    "url": "https://static.wikia.nocookie.net/zelda_gamepedia_en/images/4/47/TLoZ_Series_Link_Render.png/revision/latest?cb=20210220213135",
+    "page": "https://zelda.fandom.com/wiki/Link"
+  },
+  "samus-aran": {
+    "url": "https://www.ssbwiki.com/images/0/03/Samus_SSBU.png",
+    "page": "https://www.ssbwiki.com/Samus_(SSBU)"
+  },
+  "bayonetta": {
+    "url": "https://static.wikia.nocookie.net/bayonetta/images/8/82/Bayonetta_%28Bayonetta_3%29_Render_03.png/revision/latest?cb=20230510044059",
+    "page": "https://bayonetta.fandom.com/wiki/Bayonetta_(character)"
+  },
+  "malenia": {
+    "url": "https://upload.wikimedia.org/wikipedia/en/b/b8/Malenia_Elden_Ring.png",
+    "page": "https://en.wikipedia.org/wiki/Malenia"
+  },
+  "radahn": {
+    "url": "https://static.wikia.nocookie.net/eldenring/images/6/6d/Starscourge_Radahn_model.png/revision/latest",
+    "page": "https://eldenring.fandom.com/wiki/Starscourge_Radahn"
+  },
+  "geralt": {
+    "url": "https://static.wikia.nocookie.net/witcher/images/5/54/Tw3_journal_geralt.png/revision/latest?cb=20170315185100",
+    "page": "https://witcher.fandom.com/wiki/Geralt_of_Rivia"
+  },
+  "arthur-morgan": {
+    "url": "https://static.wikia.nocookie.net/reddeadredemption/images/3/30/Arthur_Morgan_Level_2.jpg/revision/latest?cb=20250123181952",
+    "page": "https://reddead.fandom.com/wiki/Arthur_Morgan"
+  },
+  "sonic": {
+    "url": "https://static.wikia.nocookie.net/sonic/images/1/10/SRCSonic.png/revision/latest?cb=20251202132714",
+    "page": "https://sonic.fandom.com/wiki/Sonic_the_Hedgehog"
+  },
+  "shadow-the-hedgehog": {
+    "url": "https://static.wikia.nocookie.net/sonic/images/4/45/SRCShadow.png/revision/latest?cb=20251008005300",
+    "page": "https://sonic.fandom.com/wiki/Shadow_the_Hedgehog"
+  },
+  "mario": {
+    "url": "https://static.wikia.nocookie.net/mario/images/0/0d/MarioAlternateJamboreeRender.png/revision/latest?cb=20260203182408",
+    "page": "https://mario.fandom.com/wiki/Mario"
+  },
+  "leon-kennedy": {
+    "url": "https://static.wikia.nocookie.net/residentevil/images/7/7d/RE9_-_Leon_Render.png/revision/latest?cb=20251212111407",
+    "page": "https://residentevil.fandom.com/wiki/Leon_Scott_Kennedy"
+  },
+  "sora": {
+    "url": "https://static.wikia.nocookie.net/kingdomhearts/images/2/27/Sora_KHIV_Render.png/revision/latest?cb=20260816173717",
+    "page": "https://kingdomhearts.fandom.com/wiki/Sora"
+  },
+  "joker-p5": {
+    "url": "https://static.wikia.nocookie.net/megamitensei/images/6/63/Persona_5_Hero.png/revision/latest?cb=20240407105006",
+    "page": "https://megamitensei.fandom.com/wiki/Ren_Amamiya"
+  },
+  "2b": {
+    "url": "https://static.wikia.nocookie.net/nier/images/3/38/YoRHa_No.2_Type_B.png/revision/latest?cb=20170322051325",
+    "page": "https://nier.fandom.com/wiki/YoRHa_No.2_Type_B"
+  },
+  "raiden": {
+    "url": "https://static.wikia.nocookie.net/metalgear/images/1/14/RaidenPortrait2018.png/revision/latest?cb=20220711220820",
+    "page": "https://metalgear.fandom.com/wiki/Raiden"
+  },
+  "senator-armstrong": {
+    "url": "https://static.wikia.nocookie.net/metalgear/images/2/23/ArmstrongPortrait.png/revision/latest?cb=20220711112222",
+    "page": "https://metalgear.fandom.com/wiki/Steven_Armstrong"
+  },
+  "glados": {
+    "url": "https://i1.theportalwiki.net/img/7/79/GLaDOS_P2.png",
+    "page": "https://theportalwiki.com/wiki/GLaDOS"
+  },
+  "steve": {
+    "url": "https://static.wikia.nocookie.net/minecraft_gamepedia/images/8/8f/Steve_%28classic%29_JE6.png/revision/latest?cb=20250617163359",
+    "page": "https://minecraft.fandom.com/wiki/Player"
+  },
+  "asura": {
+    "url": "https://static.wikia.nocookie.net/asuraswrath/images/b/bb/Asura%27s_Wrath_Asura.png/revision/latest?cb=20220628234357",
+    "page": "https://asuraswrath.fandom.com/wiki/Asura"
+  },
+  "v1": {
+    "url": "https://static.wikia.nocookie.net/ultrakill/images/3/33/V1-hq.png/revision/latest?cb=20230917121342",
+    "page": "https://ultrakill.fandom.com/wiki/V1"
+  },
+  "zagreus": {
+    "url": "https://static.wikia.nocookie.net/hades_gamepedia_en/images/2/29/Zagreus.png/revision/latest?cb=20181210044005",
+    "page": "https://hades.fandom.com/wiki/Zagreus"
+  },
+  "the-knight": {
+    "url": "https://cdn.wikimg.net/en/hkwiki/images/2/27/The_Knight.png",
+    "page": "https://hollowknight.wiki/w/The_Knight"
+  },
+  "sans": {
+    "url": "https://upload.wikimedia.org/wikipedia/en/3/3e/Undertale_Sans.png",
+    "page": "https://en.wikipedia.org/wiki/Sans_(Undertale)"
+  },
+  "peppino-spaghetti": {
+    "url": "https://static.wikia.nocookie.net/pizzatower/images/f/ff/Vspeppinonew.png/revision/latest?format=original",
+    "page": "https://pizzatower.fandom.com/wiki/Peppino"
+  },
+  "waluigi": {
+    "url": "",
+    "page": "https://mario.fandom.com/wiki/Waluigi"
+  },
+  "patches": {
+    "url": "",
+    "page": "https://darksouls.fandom.com/wiki/Patches"
+  },
+  "kazuma-kiryu": {
+    "url": "",
+    "page": "https://yakuza.fandom.com/wiki/Kazuma_Kiryu"
+  },
+  "goro-majima": {
+    "url": "",
+    "page": "https://yakuza.fandom.com/wiki/Goro_Majima"
+  },
+  "sekiro": {
+    "url": "",
+    "page": "https://sekiroshadowsdietwice.fandom.com/wiki/Wolf"
+  },
+  "commander-shepard": {
+    "url": "",
+    "page": "https://masseffect.fandom.com/wiki/Commander_Shepard"
+  },
+  "ezio-auditore": {
+    "url": "",
+    "page": "https://assassinscreed.fandom.com/wiki/Ezio_Auditore_da_Firenze"
+  },
+  "gordon-freeman": {
+    "url": "",
+    "page": "https://half-life.fandom.com/wiki/Gordon_Freeman"
+  },
+  "cuphead": {
+    "url": "",
+    "page": "https://cuphead.fandom.com/wiki/Cuphead"
+  },
+  "shovel-knight": {
+    "url": "",
+    "page": "https://shovelknight.fandom.com/wiki/Shovel_Knight"
+  },
+  "phoenix-wright": {
+    "url": "",
+    "page": "https://aceattorney.fandom.com/wiki/Phoenix_Wright"
+  },
+  "dan-hibiki": {
+    "url": "",
+    "page": "https://streetfighter.fandom.com/wiki/Dan_Hibiki"
+  },
+  "jin-sakai": {
+    "url": "",
+    "page": "https://ghostoftsushima.fandom.com/wiki/Jin_Sakai"
+  },
+  "sub-zero": {
+    "url": "",
+    "page": "https://mortalkombat.fandom.com/wiki/Sub-Zero"
+  },
+  "scorpion": {
+    "url": "",
+    "page": "https://mortalkombat.fandom.com/wiki/Scorpion"
+  },
+  "ryu": {
+    "url": "",
+    "page": "https://streetfighter.fandom.com/wiki/Ryu"
+  },
+  "pyramid-head": {
+    "url": "",
+    "page": "https://silenthill.fandom.com/wiki/Pyramid_Head"
+  },
+  "dr-manhattan": {
+    "url": "",
+    "page": "https://watchmen.fandom.com/wiki/Doctor_Manhattan"
+  },
+  "scarlet-witch": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Wanda_Maximoff_(Earth-616)"
+  },
+  "the-flash": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Barry_Allen_(Prime_Earth)"
+  },
+  "superman": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Kal-El_(Prime_Earth)"
+  },
+  "doctor-doom": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Victor_von_Doom_(Earth-616)"
+  },
+  "thanos": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Thanos_(Earth-616)"
+  },
+  "batman": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Bruce_Wayne_(Prime_Earth)"
+  },
+  "iron-man": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Anthony_Stark_(Earth-616)"
+  },
+  "thor": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Thor_Odinson_(Earth-616)"
+  },
+  "hulk": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Bruce_Banner_(Earth-616)"
+  },
+  "silver-surfer": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Norrin_Radd_(Earth-616)"
+  },
+  "sentry": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Robert_Reynolds_(Earth-616)"
+  },
+  "omni-man": {
+    "url": "",
+    "page": "https://invincible.fandom.com/wiki/Nolan_Grayson"
+  },
+  "homelander": {
+    "url": "",
+    "page": "https://the-boys.fandom.com/wiki/Homelander"
+  },
+  "magneto": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Max_Eisenhardt_(Earth-616)"
+  },
+  "alien-x": {
+    "url": "",
+    "page": "https://ben10.fandom.com/wiki/Alien_X"
+  },
+  "darth-vader": {
+    "url": "",
+    "page": "https://starwars.fandom.com/wiki/Anakin_Skywalker"
+  },
+  "gandalf": {
+    "url": "",
+    "page": "https://lotr.fandom.com/wiki/Gandalf"
+  },
+  "spider-man": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Peter_Parker_(Earth-616)"
+  },
+  "invincible": {
+    "url": "",
+    "page": "https://invincible.fandom.com/wiki/Mark_Grayson"
+  },
+  "green-lantern": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Hal_Jordan_(Prime_Earth)"
+  },
+  "wolverine": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/James_Howlett_(Earth-616)"
+  },
+  "deadpool": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Wade_Wilson_(Earth-616)"
+  },
+  "spawn": {
+    "url": "",
+    "page": "https://spawn.fandom.com/wiki/Al_Simmons"
+  },
+  "ghost-rider": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Jonathan_Blaze_(Earth-616)"
+  },
+  "lobo": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Lobo_(Prime_Earth)"
+  },
+  "swamp-thing": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Alec_Holland_(Prime_Earth)"
+  },
+  "joker": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Joker_(Prime_Earth)"
+  },
+  "venom": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Edward_Brock_(Earth-616)"
+  },
+  "hellboy": {
+    "url": "",
+    "page": "https://hellboy.fandom.com/wiki/Hellboy"
+  },
+  "captain-america": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Steven_Rogers_(Earth-616)"
+  },
+  "kite-man": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Charles_Brown_(Prime_Earth)"
+  },
+  "squirrel-girl": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Doreen_Green_(Earth-616)"
+  },
+  "rorschach": {
+    "url": "",
+    "page": "https://watchmen.fandom.com/wiki/Rorschach"
+  },
+  "daredevil": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Matthew_Murdock_(Earth-616)"
+  },
+  "nightwing": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Richard_Grayson_(Prime_Earth)"
+  },
+  "harley-quinn": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Harleen_Quinzel_(Prime_Earth)"
+  },
+  "booster-gold": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Michael_Carter_(Prime_Earth)"
+  },
+  "mysterio": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Quentin_Beck_(Earth-616)"
+  },
+  "moon-knight": {
+    "url": "",
+    "page": "https://marvel.fandom.com/wiki/Marc_Spector_(Earth-616)"
+  },
+  "samurai-jack": {
+    "url": "",
+    "page": "https://samuraijack.fandom.com/wiki/Jack"
+  },
+  "john-constantine": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/John_Constantine_(Prime_Earth)"
+  },
+  "plastic-man": {
+    "url": "",
+    "page": "https://dc.fandom.com/wiki/Patrick_O%27Brian_(Prime_Earth)"
+  }
+}
