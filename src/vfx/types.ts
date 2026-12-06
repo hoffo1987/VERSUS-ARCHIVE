@@ -1,0 +1,52 @@
+import type * as THREE from 'three/webgpu';
+import type { Slab } from '../engine/SlabFactory';
+import type { SceneManager } from '../engine/SceneManager';
+import type { CharacterData, Rarity } from '../data/roster';
+import type { FxScope, VFXManager } from './VFXManager';
+
+/**
+ * Everything an entrance (archetype or mythic cinematic) needs.
+ *
+ * CONTRACT for every EntranceFn:
+ *  - When called, `slab.group` already sits at the rest pose (ctx.rest) and is INVISIBLE;
+ *    `slab.body` is at identity. Build the choreography into `tl` (do not play it yourself).
+ *  - Reveal the slab inside the timeline: `tl.set(slab.group, { visible: true }, t)`.
+ *  - The timeline must END with `slab.group` back at ctx.rest (position + rotation, scale 1)
+ *    and `slab.body` at identity (position 0, rotation 0, scale 1).
+ *  - Spawn everything through `fx` (particles, meshes, lights, sounds, tweens, custom meshes via
+ *    fx.add, per-frame hooks via fx.onUpdate). Timed spawns go through `tl.call(() => ..., [], t)`.
+ *    Never add lights to the scene; use fx.light(). Never allocate inside per-frame hooks.
+ *  - Durations: archetypes 0.8–1.2 s, mythic cinematics 2.2–2.8 s.
+ *  - Play the character's own SFX (`character.vfx.sfxKey`) at the signature moment.
+ *  - Leave post/ambience/key light wherever you like: the director restores them afterwards.
+ */
+export interface EntranceContext {
+  fx: FxScope;
+  vfx: VFXManager;
+  sm: SceneManager;
+  slab: Slab;
+  character: CharacterData;
+  rarity: Rarity;
+  colors: {
+    primary: THREE.Color;
+    secondary: THREE.Color;
+    primaryHex: string;
+    secondaryHex: string;
+  };
+  /** Final pose of the slab (world space). */
+  rest: { position: THREE.Vector3; rotation: THREE.Euler };
+  /** Centre of the pedestal disc top (y = PEDESTAL.discTopY). */
+  pedestalTop: THREE.Vector3;
+  /** Slabs already placed on the table (P1 + P2), e.g. to make them jump. */
+  tableSlabs: readonly Slab[];
+}
+
+export type EntranceFn = (ctx: EntranceContext, tl: gsap.core.Timeline) => void;
+
+export interface CinematicDef {
+  id: string;
+  /** Editorial title card shown by the HUD (Italian / original-flavoured). */
+  title: string;
+  subtitle: string;
+  fn: EntranceFn;
+}

@@ -181,7 +181,8 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).__VA = { rm, sm, factory, audio, slabs, PLAYER_COLORS };
 }
 
-boot().catch((err) => {
+const entry = new URLSearchParams(location.search).has('lab') ? import('./dev/fxLab').then((m) => m.runLab()) : boot();
+entry.catch((err) => {
   console.error(err);
   const hud = document.getElementById('hud');
   if (hud) hud.innerHTML = `<div class="fixed inset-0 grid place-items-center label-mono text-vermilion">Errore di avvio: ${String(err)}</div>`;

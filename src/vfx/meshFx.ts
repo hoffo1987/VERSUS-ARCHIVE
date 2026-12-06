@@ -1,0 +1,664 @@
+import * as THREE from 'three/webgpu';
+import gsap from 'gsap';
+import {
+  float,
+  vec2,
+  vec3,
+  uv,
+  uniform,
+  abs,
+  dot,
+  max,
+  length,
+  smoothstep,
+  step,
+  atan,
+  sin,
+  fract,
+  normalView,
+  positionViewDirection,
+  positionLocal,
+  mx_noise_float,
+  mx_worley_noise_vec2,
+  time,
+  attribute,
+  texture,
+} from 'three/tsl';
+import { SLAB } from '../engine/layout';
+import type { Slab } from '../engine/SlabFactory';
+import { toVec3, type Vec3In } from './particles';
+
+/**
+ * Procedural mesh effects (all additive / emissive, built in TSL).
+ * Each factory returns an FxHandle that disposes itself when its animation ends;
+ * `dispose()` can be called early (e.g. when a cinematic is skipped).
+ */
+
+export interface FxHandle<T extends THREE.Object3D = THREE.Object3D> {
+  readonly object: T;
+  /** Resolves when the effect has finished (or was disposed). */
+  readonly done: Promise<void>;
+  dispose(): void;
+}
+
+type FUniform = THREE.UniformNode<'float', number>;
+type CUniform = THREE.UniformNode<'color', THREE.Color>;
+
+/** Shared bookkeeping for one effect instance. */
+class Handle<T extends THREE.Object3D> implements FxHandle<T> {
+  readonly object: T;
+  readonly done: Promise<void>;
+  private resolve!: () => void;
+  private tweens: gsap.core.Animation[] = [];
+  private disposables: { dispose(): void }[] = [];
+  private disposed = false;
+  onDispose: (() => void) | null = null;
+
+  constructor(object: T, parent: THREE.Object3D) {
+    this.object = object;
+    parent.add(object);
+    this.done = new Promise((r) => (this.resolve = r));
+  }
+
+  keep(...d: { dispose(): void }[]): this {
+    this.disposables.push(...d);
+    return this;
+  }
+
+  anim<A extends gsap.core.Animation>(a: A): A {
+    this.tweens.push(a);
+    return a;
+  }
+
+  /** Auto-dispose after `seconds`. */
+  expire(seconds: number): this {
+    this.anim(gsap.delayedCall(seconds, () => this.dispose()));
+    return this;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const t of this.tweens) t.kill();
+    this.tweens = [];
+    this.object.removeFromParent();
+    this.object.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry && !m.userData.sharedGeometry) m.geometry.dispose();
+    });
+    for (const d of this.disposables) d.dispose();
+    this.disposables = [];
+    this.onDispose?.();
+    this.resolve();
+  }
+}
+
+/* ── shared helpers ─────────────────────────────────────────────────────── */
+
+const fresnel = (power = 2.5) => float(1).sub(abs(dot(normalView, positionViewDirection))).pow(power);
+const facing = () => abs(dot(normalView, positionViewDirection));
+
+export interface GlowMaterialHandle {
+  material: THREE.MeshBasicNodeMaterial;
+  color: CUniform;
+  intensity: FUniform;
+  opacity: FUniform;
+}
+
+/**
+ * Generic additive glow material for custom cinematic meshes.
+ * `fresnelPower` > 0 makes edges glow (energy shells), 0 = flat glow.
+ */
+export function glowMaterial(opts: {
+  color: THREE.ColorRepresentation;
+  intensity?: number;
+  opacity?: number;
+  fresnelPower?: number;
+  side?: THREE.Side;
+  blending?: 'add' | 'alpha';
+}): GlowMaterialHandle {
+  const color = uniform(new THREE.Color(opts.color));
+  const intensity = uniform(opts.intensity ?? 2);
+  const opacity = uniform(opts.opacity ?? 1);
+  const material = new THREE.MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side: opts.side ?? THREE.DoubleSide,
+    blending: (opts.blending ?? 'add') === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  material.colorNode = color.mul(intensity);
+  const fp = opts.fresnelPower ?? 0;
+  material.opacityNode = fp > 0 ? opacity.mul(fresnel(fp).mul(0.85).add(0.15)) : opacity;
+  return { material, color, intensity, opacity };
+}
+
+function additive(side: THREE.Side = THREE.DoubleSide): THREE.MeshBasicNodeMaterial {
+  return new THREE.MeshBasicNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/** Orient a planar effect: 'camera' faces the viewer, axis letters lie flat on that plane, or an explicit normal. */
+export type Facing = 'camera' | 'x' | 'y' | 'z' | THREE.Vector3;
+
+function orient(obj: THREE.Object3D, facingOpt: Facing, camera: THREE.Camera): void {
+  if (facingOpt === 'camera') obj.quaternion.copy(camera.quaternion);
+  else if (facingOpt === 'y') obj.rotation.set(-Math.PI / 2, 0, 0);
+  else if (facingOpt === 'x') obj.rotation.set(0, Math.PI / 2, 0);
+  else if (facingOpt === 'z') obj.rotation.set(0, 0, 0);
+  else obj.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), facingOpt.clone().normalize());
+}
+
+/* ── shockwave ring ─────────────────────────────────────────────────────── */
+
+export interface ShockwaveOptions {
+  color?: THREE.ColorRepresentation;
+  /** Final radius (world units). */
+  radius?: number;
+  duration?: number;
+  /** Ring thickness as a fraction of the radius. */
+  thickness?: number;
+  intensity?: number;
+  facing?: Facing;
+  delay?: number;
+  ease?: string;
+}
+
+export function shockwave(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, o: ShockwaveOptions = {}): FxHandle<THREE.Mesh> {
+  const radius = o.radius ?? 2.5;
+  const duration = o.duration ?? 0.6;
+  const prog = uniform(0);
+  const col = uniform(new THREE.Color(o.color ?? '#FFF4E0'));
+  const inten = uniform(o.intensity ?? 3);
+  const thick = o.thickness ?? 0.08;
+  const mat = additive();
+  const r = length(uv().sub(0.5)).mul(2.0);
+  const band = smoothstep(thick, 0.0, abs(r.sub(prog)));
+  const trail = smoothstep(prog.sub(0.4), prog, r).mul(step(r, prog)).mul(0.22);
+  const life = float(1).sub(prog).pow(1.3);
+  mat.colorNode = col.mul(inten);
+  mat.opacityNode = band.add(trail).mul(life).mul(step(r, 1.0));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
+  mesh.renderOrder = 24;
+  mesh.frustumCulled = false;
+  toVec3(at, mesh.position);
+  orient(mesh, o.facing ?? 'y', camera);
+  const h = new Handle(mesh, parent).keep(mat);
+  h.anim(gsap.to(prog, { value: 1, duration, delay: o.delay ?? 0, ease: o.ease ?? 'power2.out', onComplete: () => h.dispose() }));
+  return h;
+}
+
+/* ── blade slash ────────────────────────────────────────────────────────── */
+
+export interface SlashOptions {
+  color?: THREE.ColorRepresentation;
+  /** Rotation around the facing axis (radians). */
+  angle?: number;
+  length?: number;
+  width?: number;
+  duration?: number;
+  intensity?: number;
+  facing?: Facing;
+  delay?: number;
+  /** Slight arc (0 = straight line). */
+  curve?: number;
+}
+
+export function slash(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, o: SlashOptions = {}): FxHandle<THREE.Mesh> {
+  const len = o.length ?? 3;
+  const wid = o.width ?? 0.09;
+  const duration = o.duration ?? 0.38;
+  const head = uniform(0);
+  const tail = uniform(0);
+  const col = uniform(new THREE.Color(o.color ?? '#DDEBFF'));
+  const inten = uniform(o.intensity ?? 4);
+  const mat = additive();
+  const u = uv().x;
+  const v = uv().y;
+  const across = abs(v.sub(0.5)).mul(2.0);
+  const taper = smoothstep(tail, tail.add(0.25), u).mul(smoothstep(head, head.sub(0.04), u));
+  const widthProfile = sin(u.mul(Math.PI)).max(0.0).pow(0.5);
+  const core = smoothstep(widthProfile.mul(0.35), 0.0, across);
+  const glow = smoothstep(widthProfile, 0.0, across).mul(0.45);
+  mat.colorNode = col.mul(inten).add(vec3(1.0, 1.0, 1.0).mul(core).mul(inten.mul(0.6)));
+  mat.opacityNode = core.add(glow).mul(taper).min(1.0);
+  const geo = new THREE.PlaneGeometry(len, wid * 3, 48, 1);
+  if (o.curve) {
+    const pos = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) / (len / 2);
+      pos.setY(i, pos.getY(i) + (1 - x * x) * o.curve);
+    }
+  }
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 25;
+  mesh.frustumCulled = false;
+  toVec3(at, mesh.position);
+  orient(mesh, o.facing ?? 'camera', camera);
+  mesh.rotateZ(o.angle ?? 0);
+  const h = new Handle(mesh, parent).keep(mat);
+  const d = o.delay ?? 0;
+  h.anim(gsap.to(head, { value: 1.06, duration: duration * 0.35, delay: d, ease: 'power3.out' }));
+  h.anim(
+    gsap.to(tail, {
+      value: 1.1,
+      duration: duration * 0.65,
+      delay: d + duration * 0.3,
+      ease: 'power2.in',
+      onComplete: () => h.dispose(),
+    }),
+  );
+  return h;
+}
+
+/* ── energy beam (cylinder between two points) ──────────────────────────── */
+
+export interface BeamOptions {
+  color?: THREE.ColorRepresentation;
+  width?: number;
+  duration?: number;
+  intensity?: number;
+  delay?: number;
+  /** Seconds to reach full width. */
+  attack?: number;
+}
+
+export function beam(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BeamOptions = {}): FxHandle<THREE.Mesh> {
+  const a = toVec3(from);
+  const b = toVec3(to);
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const col = uniform(new THREE.Color(o.color ?? '#FFF4E0'));
+  const inten = uniform(o.intensity ?? 5);
+  const mat = additive(THREE.FrontSide);
+  const n = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(len * 2.0).sub(time.mul(14.0)), 0.0)).mul(0.25).add(0.85);
+  const core = facing().pow(1.5);
+  mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(facing().pow(6.0)).mul(inten));
+  mat.opacityNode = core.mul(n);
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 20, 1, true);
+  geo.translate(0, 0.5, 0);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 25;
+  mesh.frustumCulled = false;
+  mesh.position.copy(a);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  const w = o.width ?? 0.1;
+  mesh.scale.set(0.0001, len, 0.0001);
+  const h = new Handle(mesh, parent).keep(mat);
+  const duration = o.duration ?? 0.5;
+  const attack = o.attack ?? 0.06;
+  const tl = gsap.timeline({ delay: o.delay ?? 0, onComplete: () => h.dispose() });
+  tl.to(mesh.scale, { x: w, z: w, duration: attack, ease: 'power2.out' });
+  tl.to(mesh.scale, { x: w * 0.7, z: w * 0.7, duration: Math.max(0.01, duration - attack - 0.15), ease: 'none' });
+  tl.to(mesh.scale, { x: 0.0001, z: 0.0001, duration: 0.15, ease: 'power2.in' });
+  h.anim(tl);
+  return h;
+}
+
+/* ── energy pillar ──────────────────────────────────────────────────────── */
+
+export interface PillarOptions {
+  color?: THREE.ColorRepresentation;
+  radius?: number;
+  height?: number;
+  duration?: number;
+  intensity?: number;
+  /** Rotational scroll speed of the energy texture. */
+  swirl?: number;
+  delay?: number;
+}
+
+export function pillar(parent: THREE.Object3D, at: Vec3In, o: PillarOptions = {}): FxHandle<THREE.Mesh> {
+  const radius = o.radius ?? 0.9;
+  const height = o.height ?? 7;
+  const duration = o.duration ?? 1.4;
+  const col = uniform(new THREE.Color(o.color ?? '#FFD27A'));
+  const inten = uniform(o.intensity ?? 3);
+  const env = uniform(0);
+  const swirl = o.swirl ?? 0.6;
+  const mat = additive();
+  const v = uv().y;
+  const n = mx_noise_float(vec3(uv().x.mul(7.0).add(time.mul(swirl)), v.mul(5.0).sub(time.mul(3.2)), 0.0));
+  const streaks = smoothstep(0.1, 0.75, n.mul(0.5).add(0.5));
+  const alpha = facing().pow(1.2).mul(float(1).sub(v).pow(1.4)).mul(streaks.mul(0.7).add(0.3)).mul(env);
+  mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(streaks).mul(inten.mul(0.25)));
+  mat.opacityNode = alpha;
+  const geo = new THREE.CylinderGeometry(radius, radius * 1.08, height, 48, 1, true);
+  geo.translate(0, height / 2, 0);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 23;
+  mesh.frustumCulled = false;
+  toVec3(at, mesh.position);
+  mesh.scale.set(0.6, 0.001, 0.6);
+  const h = new Handle(mesh, parent).keep(mat);
+  const tl = gsap.timeline({ delay: o.delay ?? 0, onComplete: () => h.dispose() });
+  tl.to(env, { value: 1, duration: 0.12, ease: 'power2.out' }, 0);
+  tl.to(mesh.scale, { y: 1, x: 1, z: 1, duration: 0.28, ease: 'power3.out' }, 0);
+  tl.to(mesh.scale, { x: 1.25, z: 1.25, duration: duration * 0.6, ease: 'sine.inOut' }, 0.28);
+  tl.to(env, { value: 0, duration: Math.max(0.15, duration * 0.35), ease: 'power2.in' }, duration * 0.65);
+  h.anim(tl);
+  return h;
+}
+
+/* ── sphere (energy / void / shell) ─────────────────────────────────────── */
+
+export interface SphereOptions {
+  color?: THREE.ColorRepresentation;
+  radius?: number;
+  duration?: number;
+  /** energy: additive glowing ball · void: opaque black core with coloured rim · shell: expanding fresnel shell */
+  mode?: 'energy' | 'void' | 'shell';
+  intensity?: number;
+  delay?: number;
+  /** Seconds spent growing (defaults to 35% of duration). */
+  grow?: number;
+  /** Keep the sphere at full size until disposed manually (ignores fade-out). */
+  hold?: boolean;
+}
+
+export function sphere(parent: THREE.Object3D, at: Vec3In, o: SphereOptions = {}): FxHandle<THREE.Mesh> {
+  const mode = o.mode ?? 'energy';
+  const radius = o.radius ?? 1;
+  const duration = o.duration ?? 0.9;
+  const col = uniform(new THREE.Color(o.color ?? '#9FD8FF'));
+  const inten = uniform(o.intensity ?? 3);
+  const fade = uniform(1);
+  let mat: THREE.MeshBasicNodeMaterial;
+  if (mode === 'void') {
+    mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false });
+    const rim = fresnel(3.0);
+    const swirlN = mx_noise_float(positionLocal.mul(3.0).add(vec3(time.mul(0.6), 0, time.mul(-0.4)))).mul(0.5).add(0.5);
+    mat.colorNode = col.mul(inten).mul(rim.mul(swirlN.mul(0.6).add(0.6)));
+    mat.opacityNode = fade;
+  } else {
+    mat = additive(THREE.FrontSide);
+    const rim = fresnel(mode === 'shell' ? 3.5 : 1.6);
+    const n = mx_noise_float(positionLocal.mul(4.0).add(vec3(0, time.mul(1.4), 0))).mul(0.3).add(0.85);
+    mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(mode === 'energy' ? facing().pow(4.0).mul(inten.mul(0.5)) : float(0)));
+    mat.opacityNode = (mode === 'energy' ? rim.mul(0.7).add(facing().pow(3.0).mul(0.5)) : rim).mul(n).mul(fade);
+  }
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
+  mesh.renderOrder = mode === 'void' ? 18 : 24;
+  mesh.frustumCulled = false;
+  toVec3(at, mesh.position);
+  mesh.scale.setScalar(0.0001);
+  const h = new Handle(mesh, parent).keep(mat);
+  const grow = o.grow ?? duration * 0.35;
+  const tl = gsap.timeline({ delay: o.delay ?? 0, onComplete: o.hold ? undefined : () => h.dispose() });
+  tl.to(mesh.scale, { x: radius, y: radius, z: radius, duration: grow, ease: mode === 'shell' ? 'power2.out' : 'expo.out' }, 0);
+  if (!o.hold) tl.to(fade, { value: 0, duration: Math.max(0.1, duration - grow), ease: 'power2.in' }, grow);
+  h.anim(tl);
+  return h;
+}
+
+/* ── lightning bolt ─────────────────────────────────────────────────────── */
+
+export interface BoltOptions {
+  color?: THREE.ColorRepresentation;
+  segments?: number;
+  /** Lateral displacement as a fraction of the bolt length. */
+  jitter?: number;
+  branches?: number;
+  duration?: number;
+  width?: number;
+  intensity?: number;
+  delay?: number;
+}
+
+function jaggedPath(a: THREE.Vector3, b: THREE.Vector3, segments: number, jitter: number): THREE.Vector3[] {
+  const pts: THREE.Vector3[] = [a.clone()];
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const side1 = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0.3)).normalize();
+  const side2 = new THREE.Vector3().crossVectors(dir, side1).normalize();
+  for (let i = 1; i < segments; i++) {
+    const t = i / segments;
+    const p = a.clone().lerp(b, t);
+    const env = Math.sin(t * Math.PI);
+    p.addScaledVector(side1, (Math.random() * 2 - 1) * jitter * len * env);
+    p.addScaledVector(side2, (Math.random() * 2 - 1) * jitter * len * env);
+    pts.push(p);
+  }
+  pts.push(b.clone());
+  return pts;
+}
+
+function polylineTube(pts: THREE.Vector3[], radius: number): THREE.TubeGeometry {
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  for (let i = 0; i < pts.length - 1; i++) path.add(new THREE.LineCurve3(pts[i]!, pts[i + 1]!));
+  return new THREE.TubeGeometry(path, pts.length * 3, radius, 5, false);
+}
+
+export function bolt(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BoltOptions = {}): FxHandle<THREE.Group> {
+  const a = toVec3(from);
+  const b = toVec3(to);
+  const segs = o.segments ?? 12;
+  const jit = o.jitter ?? 0.12;
+  const width = o.width ?? 0.022;
+  const col = uniform(new THREE.Color(o.color ?? '#CFE3FF'));
+  const inten = uniform(o.intensity ?? 6);
+  const flick = uniform(0);
+  const mat = additive(THREE.FrontSide);
+  mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(inten.mul(0.5)));
+  mat.opacityNode = flick;
+  const group = new THREE.Group();
+  const main = jaggedPath(a, b, segs, jit);
+  group.add(new THREE.Mesh(polylineTube(main, width), mat));
+  for (let i = 0; i < (o.branches ?? 2); i++) {
+    const k = 2 + Math.floor(Math.random() * (main.length - 4));
+    const start = main[k]!;
+    const end = start
+      .clone()
+      .add(new THREE.Vector3().subVectors(b, a).multiplyScalar(0.25 + Math.random() * 0.2))
+      .add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.2));
+    group.add(new THREE.Mesh(polylineTube(jaggedPath(start, end, 6, jit * 1.4), width * 0.6), mat));
+  }
+  group.children.forEach((c) => {
+    (c as THREE.Mesh).renderOrder = 26;
+    c.frustumCulled = false;
+  });
+  const h = new Handle(group, parent).keep(mat);
+  const duration = o.duration ?? 0.35;
+  const tl = gsap.timeline({ delay: o.delay ?? 0, onComplete: () => h.dispose() });
+  const flashes = 3;
+  for (let i = 0; i < flashes; i++) {
+    const t = (i / flashes) * duration;
+    tl.set(flick, { value: 1 }, t);
+    tl.set(flick, { value: 0.25 }, t + duration / flashes / 2);
+  }
+  tl.to(flick, { value: 0, duration: duration * 0.25 }, duration * 0.75);
+  h.anim(tl);
+  return h;
+}
+
+/* ── glowing ground crack (lava / energy fissures) ──────────────────────── */
+
+export interface CrackOptions {
+  color?: THREE.ColorRepresentation;
+  radius?: number;
+  duration?: number;
+  intensity?: number;
+  /** Cell scale of the fissure network. */
+  scale?: number;
+  delay?: number;
+}
+
+export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}): FxHandle<THREE.Mesh> {
+  const radius = o.radius ?? 1.4;
+  const duration = o.duration ?? 1.6;
+  const grow = uniform(0);
+  const heat = uniform(1);
+  const col = uniform(new THREE.Color(o.color ?? '#FF5A1F'));
+  const inten = uniform(o.intensity ?? 5);
+  const mat = additive();
+  const p = uv().sub(0.5).mul(2.0);
+  const r = length(p);
+  const ang = atan(p.y, p.x);
+  const w = mx_worley_noise_vec2(p.mul(o.scale ?? 3.2));
+  const edge = w.y.sub(w.x);
+  const cells = smoothstep(0.07, 0.0, edge);
+  const rays = smoothstep(0.035, 0.0, abs(fract(ang.mul(1.1459).add(mx_noise_float(p.mul(2.0)).mul(0.25))).sub(0.5)).mul(r));
+  const lines = max(cells, rays.mul(0.8));
+  const front = smoothstep(grow, grow.sub(0.15), r);
+  const core = smoothstep(0.35, 0.0, r).mul(0.4);
+  mat.colorNode = col.mul(inten).mul(heat).add(vec3(1.0, 0.85, 0.6).mul(heat.pow(3.0)).mul(inten.mul(0.4)));
+  mat.opacityNode = lines.add(core).mul(front).mul(heat).mul(step(r, 1.0)).min(1.0);
+  const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 64), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 17;
+  toVec3(at, mesh.position);
+  const h = new Handle(mesh, parent).keep(mat);
+  const tl = gsap.timeline({ delay: o.delay ?? 0, onComplete: () => h.dispose() });
+  tl.to(grow, { value: 1.15, duration: Math.min(0.35, duration * 0.3), ease: 'power3.out' }, 0);
+  tl.to(heat, { value: 0, duration: duration * 0.7, ease: 'power2.in' }, duration * 0.3);
+  h.anim(tl);
+  return h;
+}
+
+/* ── slab ghost (afterimages, echoes) ───────────────────────────────────── */
+
+export interface GhostOptions {
+  color?: THREE.ColorRepresentation;
+  opacity?: number;
+  intensity?: number;
+  /** Auto-dispose after N seconds (omit to keep until disposed). */
+  duration?: number;
+  /** How much of the portrait shows through (0 = pure glowing silhouette). */
+  portrait?: number;
+}
+
+/** A glowing slab-shaped echo. Starts at the slab's world transform; animate `object` freely. */
+export function ghost(parent: THREE.Object3D, slab: Slab, o: GhostOptions = {}): FxHandle<THREE.Mesh> & { opacity: FUniform } {
+  const col = uniform(new THREE.Color(o.color ?? slab.spec.vfx.primaryColor));
+  const inten = uniform(o.intensity ?? 1.6);
+  const opacity = uniform(o.opacity ?? 0.7);
+  const mat = additive();
+  const q = uv().sub(0.5).mul(vec2(SLAB.W, SLAB.H));
+  const halfW = SLAB.W / 2 - 0.04;
+  const halfH = SLAB.H / 2 - 0.04;
+  const dx = abs(q.x).sub(halfW);
+  const dy = abs(q.y).sub(halfH);
+  const sd = max(dx, dy);
+  const rim = smoothstep(0.05, 0.0, abs(sd)).add(smoothstep(0.0, -0.25, sd).mul(0.12));
+  const pTex = slab.portraitNode.value as THREE.Texture;
+  const winUv = uv().sub(vec2(0.06, 0.12)).div(vec2(0.88, 0.64));
+  const inWin = step(0.0, winUv.x).mul(step(winUv.x, 1.0)).mul(step(0.0, winUv.y)).mul(step(winUv.y, 1.0));
+  const pix = texture(pTex, winUv.mul(slab.portraitRepeat).add(slab.portraitOffset));
+  const lum = dot(pix.rgb, vec3(0.3, 0.59, 0.11)).mul(pix.a).mul(inWin).mul(o.portrait ?? 0.8);
+  mat.colorNode = col.mul(inten);
+  mat.opacityNode = rim.add(lum.mul(0.8)).mul(opacity).min(1.0);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.W, SLAB.H), mat);
+  mesh.renderOrder = 20;
+  mesh.frustumCulled = false;
+  slab.group.updateWorldMatrix(true, false);
+  slab.group.matrixWorld.decompose(mesh.position, mesh.quaternion, mesh.scale);
+  mesh.position.addScaledVector(new THREE.Vector3(0, 0, 1).applyQuaternion(mesh.quaternion), SLAB.D / 2 + 0.01);
+  const h = new Handle(mesh, parent).keep(mat);
+  if (o.duration !== undefined) h.expire(o.duration);
+  return Object.assign(h, { opacity });
+}
+
+/* ── ribbon trail following an object ───────────────────────────────────── */
+
+export interface TrailOptions {
+  color?: THREE.ColorRepresentation;
+  width?: number;
+  /** Number of history points. */
+  length?: number;
+  intensity?: number;
+  /** Local offset on the target (e.g. trail from a blade tip). */
+  offset?: Vec3In;
+}
+
+export class Ribbon {
+  readonly mesh: THREE.Mesh;
+  private readonly points: THREE.Vector3[];
+  private readonly positions: Float32Array;
+  private readonly attr: THREE.BufferAttribute;
+  private readonly target: THREE.Object3D;
+  private readonly offset: THREE.Vector3;
+  private readonly width: number;
+  readonly opacity: FUniform;
+  private readonly tmp = new THREE.Vector3();
+  private readonly side = new THREE.Vector3();
+  private readonly toCam = new THREE.Vector3();
+  private primed = false;
+
+  constructor(target: THREE.Object3D, o: TrailOptions) {
+    const n = Math.max(4, o.length ?? 36);
+    this.target = target;
+    this.offset = o.offset ? toVec3(o.offset) : new THREE.Vector3();
+    this.width = o.width ?? 0.25;
+    this.points = Array.from({ length: n }, () => new THREE.Vector3());
+    this.positions = new Float32Array(n * 2 * 3);
+    const along = new Float32Array(n * 2);
+    const indices: number[] = [];
+    for (let i = 0; i < n; i++) {
+      along[i * 2] = along[i * 2 + 1] = i / (n - 1);
+      if (i < n - 1) {
+        const a = i * 2;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    this.attr = new THREE.BufferAttribute(this.positions, 3);
+    this.attr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', this.attr);
+    geo.setAttribute('along', new THREE.BufferAttribute(along, 1));
+    geo.setIndex(indices);
+    const col = uniform(new THREE.Color(o.color ?? '#9FD8FF'));
+    const inten = uniform(o.intensity ?? 3);
+    this.opacity = uniform(1);
+    const mat = additive();
+    const a = attribute<'float'>('along', 'float');
+    mat.colorNode = col.mul(inten);
+    mat.opacityNode = float(1).sub(a).pow(1.6).mul(this.opacity);
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 23;
+  }
+
+  update(camera: THREE.Camera): void {
+    this.target.updateWorldMatrix(true, false);
+    this.tmp.copy(this.offset).applyMatrix4(this.target.matrixWorld);
+    if (!this.primed) {
+      for (const p of this.points) p.copy(this.tmp);
+      this.primed = true;
+    }
+    for (let i = this.points.length - 1; i > 0; i--) this.points[i]!.copy(this.points[i - 1]!);
+    this.points[0]!.copy(this.tmp);
+    const n = this.points.length;
+    for (let i = 0; i < n; i++) {
+      const p = this.points[i]!;
+      const q = this.points[Math.min(n - 1, i + 1)]!;
+      const r = this.points[Math.max(0, i - 1)]!;
+      this.side.subVectors(r, q);
+      this.toCam.subVectors(camera.position, p);
+      this.side.cross(this.toCam).normalize();
+      if (!Number.isFinite(this.side.x)) this.side.set(0, 1, 0);
+      const w = this.width * (1 - i / n);
+      const o = i * 6;
+      this.positions[o] = p.x + this.side.x * w;
+      this.positions[o + 1] = p.y + this.side.y * w;
+      this.positions[o + 2] = p.z + this.side.z * w;
+      this.positions[o + 3] = p.x - this.side.x * w;
+      this.positions[o + 4] = p.y - this.side.y * w;
+      this.positions[o + 5] = p.z - this.side.z * w;
+    }
+    this.attr.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}
+
+export { Handle as FxHandleImpl };
+export const _internal = { fresnel, facing, additive, orient };

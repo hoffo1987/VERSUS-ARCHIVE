@@ -1,0 +1,572 @@
+import * as THREE from 'three/webgpu';
+import gsap from 'gsap';
+import { uniform } from 'three/tsl';
+import type { RendererManager, PostUniforms } from '../engine/RendererManager';
+import type { SceneManager } from '../engine/SceneManager';
+import type { AudioManager, PlayOptions, Voice } from '../engine/AudioManager';
+import type { Slab } from '../engine/SlabFactory';
+import type { CameraPose, PoseName } from '../engine/CameraRig';
+import { ParticlePool, expandBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
+import {
+  shockwave,
+  slash,
+  beam,
+  pillar,
+  sphere,
+  bolt,
+  crack,
+  ghost,
+  glowMaterial,
+  Ribbon,
+  type FxHandle,
+  type ShockwaveOptions,
+  type SlashOptions,
+  type BeamOptions,
+  type PillarOptions,
+  type SphereOptions,
+  type BoltOptions,
+  type CrackOptions,
+  type GhostOptions,
+  type TrailOptions,
+  type GlowMaterialHandle,
+} from './meshFx';
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Light pool — a fixed set of PointLights created once (never added/removed at
+   runtime, so shaders never recompile). VFX borrow the dimmest one.
+   ────────────────────────────────────────────────────────────────────────── */
+export interface LightOptions {
+  color?: THREE.ColorRepresentation;
+  /** Peak intensity (candela-ish; 30 = strong local flash). */
+  intensity?: number;
+  /** Seconds to decay to zero. */
+  duration?: number;
+  distance?: number;
+  /** Seconds to ramp up (0 = instant flash). */
+  attack?: number;
+  ease?: string;
+  delay?: number;
+}
+
+export class LightPool {
+  readonly lights: THREE.PointLight[] = [];
+  private readonly tweens = new Map<THREE.PointLight, gsap.core.Timeline>();
+
+  constructor(parent: THREE.Object3D, count = 4) {
+    for (let i = 0; i < count; i++) {
+      const l = new THREE.PointLight('#ffffff', 0, 9, 2);
+      l.castShadow = false;
+      l.position.set(0, -50, 0);
+      l.name = `vfx-light-${i}`;
+      parent.add(l);
+      this.lights.push(l);
+    }
+  }
+
+  flash(at: Vec3In, o: LightOptions = {}): THREE.PointLight {
+    const l = this.lights.reduce((a, b) => (b.intensity < a.intensity ? b : a));
+    this.tweens.get(l)?.kill();
+    toVec3(at, l.position);
+    l.color.set(o.color ?? '#FFF4E0');
+    l.distance = o.distance ?? 9;
+    const peak = o.intensity ?? 30;
+    const attack = o.attack ?? 0;
+    const tl = gsap.timeline({ delay: o.delay ?? 0 });
+    if (attack > 0) tl.fromTo(l, { intensity: 0 }, { intensity: peak, duration: attack, ease: 'power2.out' });
+    else tl.set(l, { intensity: peak });
+    tl.to(l, { intensity: 0, duration: o.duration ?? 0.5, ease: o.ease ?? 'power2.out' });
+    this.tweens.set(l, tl);
+    return l;
+  }
+
+  clear(): void {
+    for (const l of this.lights) {
+      this.tweens.get(l)?.kill();
+      l.intensity = 0;
+    }
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Environment baseline (what restoreEnv() returns to)
+   ────────────────────────────────────────────────────────────────────────── */
+type PostKey = keyof PostUniforms;
+const POST_SCALARS: PostKey[] = ['bloomStrength', 'bloomThreshold', 'flash', 'saturation', 'vignette', 'grain', 'chroma', 'exposure', 'invert'];
+
+export interface EnvBaseline {
+  post: Record<string, number>;
+  flashColor: THREE.Color;
+  ambience: number;
+  keyColor: string;
+  keyIntensity: number;
+  keyAngle: number;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   VFX manager
+   ────────────────────────────────────────────────────────────────────────── */
+export class VFXManager {
+  readonly rm: RendererManager;
+  readonly sm: SceneManager;
+  readonly audio: AudioManager;
+  /** World-space parent of every temporary effect. */
+  readonly root = new THREE.Group();
+  /** Particle simulation clock (affected by timeScale / hit-stop). */
+  readonly simTime = uniform(0);
+  readonly additive: ParticlePool;
+  readonly alpha: ParticlePool;
+  readonly lights: LightPool;
+  readonly baseline: EnvBaseline;
+  /** Global slow-motion for particles (1 = normal). */
+  timeScale = 1;
+  private readonly updatables = new Set<(dt: number, t: number) => void>();
+  private hitStopLeft = 0;
+  private hitStopScale = 1;
+  /** Timelines slowed by hit-stop (the active entrance / showdown choreography). */
+  private readonly slowables = new Set<gsap.core.Animation>();
+
+  constructor(rm: RendererManager, sm: SceneManager, audio: AudioManager) {
+    this.rm = rm;
+    this.sm = sm;
+    this.audio = audio;
+    this.root.name = 'vfx-root';
+    sm.scene.add(this.root);
+    this.additive = new ParticlePool(6000, 'add', this.simTime);
+    this.alpha = new ParticlePool(2400, 'alpha', this.simTime);
+    this.root.add(this.alpha.sprite, this.additive.sprite);
+    this.lights = new LightPool(sm.scene, 4);
+    const post: Record<string, number> = {};
+    for (const k of POST_SCALARS) post[k] = (rm.post[k] as THREE.UniformNode<'float', number>).value;
+    this.baseline = {
+      post,
+      flashColor: rm.post.flashColor.value.clone(),
+      ambience: 1,
+      keyColor: '#FFE9CF',
+      keyIntensity: 1,
+      keyAngle: 0.3,
+    };
+  }
+
+  get camera(): THREE.PerspectiveCamera {
+    return this.sm.rig.camera;
+  }
+
+  /** Spawn a particle burst (world space). */
+  burst(o: BurstOptions): void {
+    const pool = (o.blend ?? 'add') === 'add' ? this.additive : this.alpha;
+    for (const rec of expandBurst(o)) pool.emit(rec);
+  }
+
+  /** Register a per-frame callback; returns an unsubscribe function. */
+  onUpdate(fn: (dt: number, t: number) => void): () => void {
+    this.updatables.add(fn);
+    return () => this.updatables.delete(fn);
+  }
+
+  /** Register a choreography timeline that hit-stop should slow down. Returns unregister. */
+  registerSlowable(anim: gsap.core.Animation): () => void {
+    this.slowables.add(anim);
+    if (this.hitStopLeft > 0) anim.timeScale(this.hitStopScale);
+    return () => {
+      this.slowables.delete(anim);
+      anim.timeScale(1);
+    };
+  }
+
+  /**
+   * Hit-stop: freeze-frame feel on big impacts. Slows the registered choreography timelines
+   * and the particle clock to `scale` for `duration` real seconds.
+   * (Per-timeline timeScale keeps playheads continuous; the global timeline is never touched.)
+   */
+  hitStop(duration = 0.07, scale = 0.04): void {
+    this.hitStopLeft = Math.max(this.hitStopLeft, duration);
+    this.hitStopScale = scale;
+    for (const a of this.slowables) a.timeScale(scale);
+  }
+
+  private endHitStop(): void {
+    this.hitStopLeft = 0;
+    for (const a of this.slowables) a.timeScale(1);
+  }
+
+  /** Create a scoped toolkit: everything it spawns is cleaned up by `dispose()`. */
+  scope(): FxScope {
+    return new FxScope(this);
+  }
+
+  /** Tween every environment knob back to the baseline. */
+  restoreEnv(duration = 0.6): void {
+    const b = this.baseline;
+    for (const k of POST_SCALARS) {
+      const u = this.rm.post[k] as THREE.UniformNode<'float', number>;
+      gsap.killTweensOf(u);
+      gsap.to(u, { value: b.post[k]!, duration, ease: 'power2.out' });
+    }
+    gsap.killTweensOf(this.rm.post.flashColor.value);
+    this.rm.post.flashColor.value.copy(b.flashColor);
+    this.sm.setAmbience(b.ambience, duration);
+    this.sm.key.setIntensity(b.keyIntensity, duration);
+    this.sm.key.setAngle(b.keyAngle, duration);
+    this.sm.rig.parallax = 1;
+    this.sm.rig.breathing = 1;
+    this.timeScale = 1;
+    if (this.hitStopLeft > 0) this.endHitStop();
+  }
+
+  /** Remove every live effect immediately (used when leaving a screen). */
+  clearAll(): void {
+    this.additive.clear();
+    this.alpha.clear();
+    this.lights.clear();
+  }
+
+  /** Call once per frame with real (unscaled) dt. */
+  update(dt: number, t: number): void {
+    if (this.hitStopLeft > 0) {
+      this.hitStopLeft -= dt;
+      if (this.hitStopLeft <= 0) this.endHitStop();
+    }
+    const scale = (this.hitStopLeft > 0 ? this.hitStopScale : 1) * this.timeScale;
+    this.simTime.value += dt * scale;
+    for (const fn of this.updatables) fn(dt * scale, t);
+    this.additive.flush();
+    this.alpha.flush();
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   FxScope — the toolkit handed to archetypes and cinematics.
+   Every mesh, tween, voice and per-frame hook created through a scope is
+   tracked, so skipping a cinematic (scope.dispose()) leaves nothing behind.
+   ────────────────────────────────────────────────────────────────────────── */
+export interface StreamOptions extends BurstOptions {
+  /** Particles per second (count is ignored). */
+  rate: number;
+  /** Seconds; omit for until-stopped. */
+  duration?: number;
+}
+
+export interface JoltOptions {
+  /** World-space lift (units). */
+  height?: number;
+  /** Random tilt amplitude (radians). */
+  tilt?: number;
+  duration?: number;
+  delay?: number;
+}
+
+export class FxScope {
+  readonly vfx: VFXManager;
+  private handles = new Set<FxHandle>();
+  private animations = new Set<gsap.core.Animation>();
+  private objects = new Set<THREE.Object3D>();
+  private disposables = new Set<{ dispose(): void }>();
+  private voices = new Set<Voice>();
+  private unsubs = new Set<() => void>();
+  private restores: (() => void)[] = [];
+  private disposed = false;
+
+  constructor(vfx: VFXManager) {
+    this.vfx = vfx;
+  }
+
+  get camera(): THREE.PerspectiveCamera {
+    return this.vfx.camera;
+  }
+
+  get root(): THREE.Group {
+    return this.vfx.root;
+  }
+
+  get isDisposed(): boolean {
+    return this.disposed;
+  }
+
+  private handle<T extends FxHandle>(h: T): T {
+    if (this.disposed) {
+      h.dispose();
+      return h;
+    }
+    this.handles.add(h);
+    void h.done.then(() => this.handles.delete(h));
+    return h;
+  }
+
+  /* ── registration ───────────────────────────────────────────── */
+
+  /** Add a custom object to the FX root (or `parent`); removed + geometry disposed on scope dispose. */
+  add<T extends THREE.Object3D>(obj: T, parent: THREE.Object3D = this.vfx.root): T {
+    parent.add(obj);
+    this.objects.add(obj);
+    return obj;
+  }
+
+  /** Remove (and dispose geometry of) a custom object early. */
+  remove(obj: THREE.Object3D): void {
+    obj.removeFromParent();
+    obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.objects.delete(obj);
+  }
+
+  /** Track anything with dispose() (materials, textures...). */
+  track<T extends { dispose(): void }>(d: T): T {
+    this.disposables.add(d);
+    return d;
+  }
+
+  /** gsap.to, killed on dispose. */
+  tween(target: gsap.TweenTarget, vars: gsap.TweenVars): gsap.core.Tween {
+    const t = gsap.to(target, vars);
+    this.animations.add(t);
+    return t;
+  }
+
+  fromTo(target: gsap.TweenTarget, from: gsap.TweenVars, to: gsap.TweenVars): gsap.core.Tween {
+    const t = gsap.fromTo(target, from, to);
+    this.animations.add(t);
+    return t;
+  }
+
+  /** A gsap timeline killed on dispose. */
+  timeline(vars?: gsap.TimelineVars): gsap.core.Timeline {
+    const tl = gsap.timeline(vars);
+    this.animations.add(tl);
+    return tl;
+  }
+
+  /** Per-frame hook (scaled dt), removed on dispose. Returns an unsubscribe function. */
+  onUpdate(fn: (dt: number, t: number) => void): () => void {
+    const un = this.vfx.onUpdate(fn);
+    this.unsubs.add(un);
+    return () => {
+      un();
+      this.unsubs.delete(un);
+    };
+  }
+
+  /** Register a function that runs on dispose (restore something you changed). */
+  onDispose(fn: () => void): void {
+    this.restores.push(fn);
+  }
+
+  /* ── particles ──────────────────────────────────────────────── */
+
+  burst(o: BurstOptions): void {
+    if (!this.disposed) this.vfx.burst(o);
+  }
+
+  /** Continuous emission at `rate` per second; returns stop(). */
+  stream(o: StreamOptions): () => void {
+    let acc = 0;
+    let elapsed = 0;
+    const stop = this.onUpdate((dt) => {
+      elapsed += dt;
+      acc += dt * o.rate;
+      const n = Math.floor(acc);
+      if (n > 0) {
+        acc -= n;
+        this.vfx.burst({ ...o, count: n });
+      }
+      if (o.duration !== undefined && elapsed >= o.duration) stop();
+    });
+    return stop;
+  }
+
+  /* ── mesh effects ───────────────────────────────────────────── */
+
+  shockwave(at: Vec3In, o?: ShockwaveOptions): FxHandle<THREE.Mesh> {
+    return this.handle(shockwave(this.vfx.root, this.camera, at, o));
+  }
+
+  slash(at: Vec3In, o?: SlashOptions): FxHandle<THREE.Mesh> {
+    return this.handle(slash(this.vfx.root, this.camera, at, o));
+  }
+
+  beam(from: Vec3In, to: Vec3In, o?: BeamOptions): FxHandle<THREE.Mesh> {
+    return this.handle(beam(this.vfx.root, from, to, o));
+  }
+
+  pillar(at: Vec3In, o?: PillarOptions): FxHandle<THREE.Mesh> {
+    return this.handle(pillar(this.vfx.root, at, o));
+  }
+
+  sphere(at: Vec3In, o?: SphereOptions): FxHandle<THREE.Mesh> {
+    return this.handle(sphere(this.vfx.root, at, o));
+  }
+
+  bolt(from: Vec3In, to: Vec3In, o?: BoltOptions): FxHandle<THREE.Group> {
+    return this.handle(bolt(this.vfx.root, from, to, o));
+  }
+
+  crack(at: Vec3In, o?: CrackOptions): FxHandle<THREE.Mesh> {
+    return this.handle(crack(this.vfx.root, at, o));
+  }
+
+  ghost(slab: Slab, o?: GhostOptions): ReturnType<typeof ghost> {
+    return this.handle(ghost(this.vfx.root, slab, o));
+  }
+
+  /** Additive glow material for custom meshes (tracked). */
+  glowMaterial(o: Parameters<typeof glowMaterial>[0]): GlowMaterialHandle {
+    const h = glowMaterial(o);
+    this.track(h.material);
+    return h;
+  }
+
+  /** Ribbon trail following `target`; returns stop(fade) which fades it out and removes it. */
+  trail(target: THREE.Object3D, o: TrailOptions = {}): (fade?: number) => void {
+    const ribbon = new Ribbon(target, o);
+    this.vfx.root.add(ribbon.mesh);
+    this.track(ribbon);
+    const un = this.onUpdate(() => ribbon.update(this.camera));
+    let stopped = false;
+    return (fade = 0.3) => {
+      if (stopped) return;
+      stopped = true;
+      this.tween(ribbon.opacity, {
+        value: 0,
+        duration: fade,
+        onComplete: () => {
+          un();
+          ribbon.dispose();
+          this.disposables.delete(ribbon);
+        },
+      });
+    };
+  }
+
+  /* ── light ──────────────────────────────────────────────────── */
+
+  light(at: Vec3In, o?: LightOptions): THREE.PointLight {
+    return this.vfx.lights.flash(at, o);
+  }
+
+  /* ── screen & room ──────────────────────────────────────────── */
+
+  /** Additive screen flash. */
+  flash(color: THREE.ColorRepresentation = '#FFF4E0', strength = 0.8, duration = 0.35): void {
+    const p = this.vfx.rm.post;
+    p.flashColor.value.set(color);
+    gsap.killTweensOf(p.flash);
+    p.flash.value = strength;
+    this.tween(p.flash, { value: 0, duration, ease: 'power2.out' });
+  }
+
+  /** Tween a post-processing knob (restored by the director at the end). */
+  post(key: Exclude<PostKey, 'flashColor'>, value: number, duration = 0.3, ease = 'power2.out'): gsap.core.Tween {
+    const u = this.vfx.rm.post[key] as THREE.UniformNode<'float', number>;
+    gsap.killTweensOf(u);
+    return this.tween(u, { value, duration, ease });
+  }
+
+  shake(trauma = 0.5): void {
+    this.vfx.sm.rig.addTrauma(trauma);
+  }
+
+  fov(delta = 4): void {
+    this.vfx.sm.rig.punchFov(delta);
+  }
+
+  hitStop(duration = 0.07, scale = 0.04): void {
+    this.vfx.hitStop(duration, scale);
+  }
+
+  /** Room lights (hemi, side spots, slits) 0..1. */
+  ambience(level: number, duration = 0.4): void {
+    this.vfx.sm.setAmbience(level, duration);
+  }
+
+  /** Motorised key spotlight over the pedestal. */
+  key(o: { color?: THREE.ColorRepresentation; intensity?: number; angle?: number; duration?: number; aim?: Vec3In }): void {
+    const k = this.vfx.sm.key;
+    const d = o.duration ?? 0.35;
+    if (o.color !== undefined) k.setColor(`#${new THREE.Color(o.color).getHexString()}`, d);
+    if (o.intensity !== undefined) k.setIntensity(o.intensity, d);
+    if (o.angle !== undefined) k.setAngle(o.angle, d);
+    if (o.aim !== undefined) k.aimAt(toVec3(o.aim));
+  }
+
+  /** Atmospheric haze reacting to a flash. */
+  haze(color: THREE.ColorRepresentation, strength = 1, duration = 1.2): void {
+    this.vfx.sm.hazePulse(`#${new THREE.Color(color).getHexString()}`, strength, duration);
+  }
+
+  pedestalGlow(color: THREE.ColorRepresentation, intensity = 3, duration = 0.3): void {
+    this.vfx.sm.pedestal.setGlow(`#${new THREE.Color(color).getHexString()}`, intensity, duration);
+  }
+
+  pedestalKick(amount = 6, duration = 1.2): void {
+    this.vfx.sm.pedestal.kick(amount, duration);
+  }
+
+  /** Camera move (named pose or custom). The director restores the camera afterwards. */
+  cameraTo(pose: PoseName | CameraPose, o: { duration?: number; ease?: string } = {}): Promise<void> {
+    return this.vfx.sm.rig.goTo(pose, o);
+  }
+
+  /**
+   * Physically jolt an object (e.g. slabs already on the table): lift + tilt + settle.
+   * The original transform is restored exactly at the end or on dispose.
+   */
+  jolt(obj: THREE.Object3D, o: JoltOptions = {}): void {
+    const p0 = obj.position.clone();
+    const r0 = obj.rotation.clone();
+    const h = o.height ?? 0.25;
+    const tilt = o.tilt ?? 0.08;
+    const dur = o.duration ?? 0.6;
+    const tl = this.timeline({ delay: o.delay ?? 0 });
+    tl.to(obj.position, { y: p0.y + h, duration: dur * 0.22, ease: 'power2.out' });
+    tl.to(
+      obj.rotation,
+      { x: r0.x + (Math.random() - 0.5) * tilt, z: r0.z + (Math.random() - 0.5) * tilt, duration: dur * 0.22, ease: 'power2.out' },
+      0,
+    );
+    tl.to(obj.position, { y: p0.y, duration: dur * 0.5, ease: 'bounce.out' });
+    tl.to(obj.rotation, { x: r0.x, z: r0.z, duration: dur * 0.5, ease: 'elastic.out(1, 0.4)' }, '<');
+    tl.set(obj.position, { x: p0.x, y: p0.y, z: p0.z });
+    this.onDispose(() => {
+      obj.position.copy(p0);
+      obj.rotation.copy(r0);
+    });
+  }
+
+  /** Play an SFX (stopped with a short fade if the scope is disposed). */
+  sfx(key: string, opts?: PlayOptions): Voice | null {
+    if (this.disposed) return null;
+    const v = this.vfx.audio.play(key, opts);
+    if (v) {
+      this.voices.add(v);
+      const life = (this.vfx.audio.duration(key) + (opts?.delay ?? 0)) * 1000 + 200;
+      setTimeout(() => this.voices.delete(v), life);
+    }
+    return v;
+  }
+
+  /** Random helper (number or [min, max]). */
+  rnd(r: Range): number {
+    return rnd(r);
+  }
+
+  /** Kill everything this scope created. Safe to call twice. */
+  dispose(opts: { stopSounds?: boolean } = {}): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const a of this.animations) a.kill();
+    this.animations.clear();
+    for (const un of this.unsubs) un();
+    this.unsubs.clear();
+    for (const h of [...this.handles]) h.dispose();
+    this.handles.clear();
+    for (const o of this.objects) {
+      o.removeFromParent();
+      o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
+    }
+    this.objects.clear();
+    for (const d of this.disposables) d.dispose();
+    this.disposables.clear();
+    if (opts.stopSounds !== false) for (const v of this.voices) v.stop(0.15);
+    this.voices.clear();
+    for (const r of this.restores) r();
+    this.restores = [];
+  }
+}

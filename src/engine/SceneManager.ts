@@ -439,8 +439,8 @@ export class KeyLight {
 
   /** Aperture in radians (narrow = dramatic). */
   setAngle(angle: number, duration = 0.5): void {
-    gsap.to(this.spot, { angle, duration, ease: 'power2.inOut' });
-    gsap.to(this.cone.scale, { x: angle / 0.3, z: angle / 0.3, duration, ease: 'power2.inOut' });
+    gsap.to(this.spot, { angle, duration, ease: 'power2.inOut', overwrite: true });
+    gsap.to(this.cone.scale, { x: angle / 0.3, z: angle / 0.3, duration, ease: 'power2.inOut', overwrite: true });
   }
 
   aimAt(p: THREE.Vector3): void {
@@ -882,10 +882,12 @@ export class SceneManager {
    */
   setAmbience(level: number, duration = 0.6): void {
     this.ambienceLevel = level;
-    gsap.to(this.hemi, { intensity: this.baseHemi * level, duration });
-    for (const s of this.sideLights) gsap.to(s, { intensity: this.baseSide * level, duration });
-    for (const u of this.uplights) gsap.to(u, { intensity: 90 * level, duration });
-    this.slits.forEach((h, i) => gsap.to(h.intensity, { value: (i === 1 ? 3.2 : 2.2) * Math.max(0.15, level), duration }));
+    gsap.to(this.hemi, { intensity: this.baseHemi * level, duration, overwrite: true });
+    for (const s of this.sideLights) gsap.to(s, { intensity: this.baseSide * level, duration, overwrite: true });
+    for (const u of this.uplights) gsap.to(u, { intensity: 90 * level, duration, overwrite: true });
+    this.slits.forEach((h, i) =>
+      gsap.to(h.intensity, { value: (i === 1 ? 3.2 : 2.2) * Math.max(0.15, level), duration, overwrite: true }),
+    );
   }
 
   /** Atmospheric haze reaction (OP flashes): pulse fog colour + density. */
@@ -893,11 +895,11 @@ export class SceneManager {
     const c = new THREE.Color(hex).multiplyScalar(0.18 * strength).add(this.fogBase);
     this.fog.color.copy(c);
     this.fog.density = this.baseFogDensity * (1 + 0.8 * strength);
-    gsap.to(this.fog.color, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out' });
-    gsap.to(this.fog, { density: this.baseFogDensity, duration, ease: 'power2.out' });
+    gsap.to(this.fog.color, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out', overwrite: true });
+    gsap.to(this.fog, { density: this.baseFogDensity, duration, ease: 'power2.out', overwrite: true });
     const bg = this.scene.background as THREE.Color;
     bg.copy(c);
-    gsap.to(bg, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out' });
+    gsap.to(bg, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out', overwrite: true });
   }
 
   update(dt: number, t: number): void {
