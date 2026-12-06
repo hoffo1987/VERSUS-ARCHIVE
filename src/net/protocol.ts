@@ -101,7 +101,8 @@ export type ServerMsg =
   | { type: 'ack'; cid: string; seq: number }
   /** append refused: `stale` (another action landed first; `acts` = current count), `invalid` (acts -1), `full` */
   | { type: 'nack'; cid: string; reason: 'stale' | 'invalid' | 'full'; acts: number }
-  | { type: 'presence'; peers: Peers }
+  /** who is connected, and the seat names (seat 1's name arrives this way when the guest joins) */
+  | { type: 'presence'; peers: Peers; names: [string, string] }
   | { type: 'error'; code: ErrorCode; message: string }
   | { type: 'pong' };
 

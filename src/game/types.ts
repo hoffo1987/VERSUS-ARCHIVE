@@ -4,8 +4,11 @@ import type { PlayerId } from '../engine/layout';
 
 export type { PlayerId };
 
-/** pvp = 2 players on one screen · cpu = P1 vs CPU · demo = CPU vs CPU (attract / autoplay). */
-export type MatchMode = 'pvp' | 'cpu' | 'demo';
+/**
+ * pvp = 2 players on one screen · cpu = P1 vs CPU · demo = CPU vs CPU (attract / autoplay)
+ * · online = 2 players on 2 machines (lockstep over the relay, see src/game/lockstep.ts).
+ */
+export type MatchMode = 'pvp' | 'cpu' | 'demo' | 'online';
 
 export type Phase =
   | 'TITLE'

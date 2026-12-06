@@ -52,9 +52,11 @@ L'**Archive Gallery**, dal menu del titolo, permette di sfogliare tutto il roste
 
 ## Online a distanza (beta)
 
-L'infrastruttura per giocare online con gli amici è pronta: un relay WebSocket ospitato come Vercel Function (`api/relay.ts`) con Redis per lo stato condiviso, più un client browser (`src/net/RelayClient.ts`) che si riconnette da solo. La partita resta deterministica: i due browser rigiocano lo stesso registro di mosse a partire dallo stesso seed. In `npm run dev` e `npm run preview` il relay è già attivo con uno store in memoria.
+Dal titolo, *03 Online · con un amico*: scegli un nome e crea una stanza, poi manda all'amico il codice o il link `?room=CODE`. Ognuno gioca dal proprio schermo, con lo stesso tavolo e le stesse estrazioni. Se cade la linea o si ricarica la pagina si rientra da soli nella partita. A fine match la rivincita parte quando la vogliono tutti e due.
 
-Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`docs/ONLINE.md`](docs/ONLINE.md). La lobby e la modalità online nel gioco sono il prossimo passo.
+Sotto c'è un relay WebSocket ospitato come Vercel Function (`api/relay.ts`) con Redis per lo stato condiviso. La partita non viaggia in rete: i due browser applicano lo stesso registro di mosse allo stesso seed (lockstep) e confrontano un hash dello stato a fine draft e a fine partita. In `npm run dev` e `npm run preview` il relay è già attivo con uno store in memoria, quindi si può giocare anche tra due PC della stessa rete.
+
+Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`docs/ONLINE.md`](docs/ONLINE.md).
 
 ## Script
 
@@ -68,6 +70,7 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
 | `test:relay` / `test:relay:redis` | test di protocollo del relay online: store in memoria, oppure `redis-server` locale con due istanze relay |
 | `test:relay:client` | `RelayClient` in Chromium contro il relay del dev server: riconnessione, coda offline, resume |
+| `test:online` | due browser giocano una partita online completa: lobby, link d'invito, reload a metà, socket caduto, stato identico a fine match, rivincita, abbandono |
 
 Gli script `fx:*` e `test:*` girano sul dev server (`--base http://127.0.0.1:5173`). Usano Playwright, che non è tra le dipendenze del progetto: installalo a parte (`npm i -g playwright && npx playwright install chromium`) e lancia gli script con `NODE_PATH=$(npm root -g)`.
 
@@ -80,9 +83,9 @@ src/
   data/              roster.json (146 schede) + tipi e helper
   engine/            renderer WebGPU/WebGL2 e post, scena e tavolo, rig camera, lastre, audio
   vfx/               particelle, luci e shake; 12 archetipi; 22 cinematiche mythic
-  game/              state machine, regole, sinergie, CPU, showdown, regia del match
-  ui/                HUD editoriale e galleria
-  net/               protocollo online condiviso + RelayClient (browser)
+  game/              state machine, regole, sinergie, CPU, showdown, regia del match, lockstep online
+  ui/                HUD editoriale, galleria e lobby online
+  net/               protocollo online condiviso, RelayClient (browser), OnlineSession (stanza vista dal gioco)
   dev/fxLab.ts       laboratorio delle coreografie
 public/assets/
   portraits/         146 ritratti WebP locali + SOURCES.md

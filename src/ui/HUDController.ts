@@ -12,9 +12,11 @@ import type { SlotPreview } from '../game/MatchDirector';
 import { isSynergyTag, type SynergyLink } from '../game/synergy';
 import { statLine, teamSynergy } from '../game/rules';
 import type { MatchMode, MatchSummary, ModifierDef, RoundResult, SuddenDeathResult, Team } from '../game/types';
+import { OnlineLobby } from './OnlineLobby';
 
 export interface HudHandlers {
   start(mode: MatchMode): void;
+  online(): void;
   gallery(): void;
   galleryClose(): void;
   galleryPlay(id: string): void;
@@ -43,7 +45,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''):
 
 const delay = (s: number) => new Promise<void>((r) => gsap.delayedCall(s, r));
 
-const MODE_LABEL: Record<MatchMode, string> = { pvp: '2 GIOCATORI', cpu: '1P VS CPU', demo: 'CPU VS CPU' };
+const MODE_LABEL: Record<MatchMode, string> = { pvp: '2 GIOCATORI', cpu: '1P VS CPU', demo: 'CPU VS CPU', online: 'ONLINE' };
 
 /**
  * Editorial overlay: title, match bar, team ledgers, draw dossier with per-slot
@@ -53,6 +55,7 @@ const MODE_LABEL: Record<MatchMode, string> = { pvp: '2 GIOCATORI', cpu: '1P VS 
 export class HUDController {
   handlers: HudHandlers = {
     start: noop,
+    online: noop,
     gallery: noop,
     galleryClose: noop,
     galleryPlay: noop,
@@ -91,6 +94,12 @@ export class HUDController {
   private focusRow: [number | null, number | null] = [null, null];
   private roundResults: (RoundResult | null)[] = [];
   private quitDone: ((v: boolean) => void) | null = null;
+  /** online lobby (in place of the title menu) */
+  readonly lobby: OnlineLobby;
+  /** online: the seat played on this screen (null offline: every human seat is local) */
+  localSeat: PlayerId | null = null;
+  private onlineRoom: string | null = null;
+  private readonly netChip: HTMLDivElement;
 
   constructor(host: HTMLElement, audio: AudioManager) {
     this.audio = audio;
@@ -124,6 +133,7 @@ export class HUDController {
     this.gallery.dataset.interactive = ''; // the panel itself catches clicks/scroll (never the canvas below)
     this.modal = el('div', 'va-modal va-fade va-hidden');
     this.help = el('div', 'va-help va-mono va-dim va-fade va-hidden');
+    this.netChip = el('div', 'va-net va-mono va-fade va-hidden');
     this.root.append(
       this.top,
       this.ledgers[0],
@@ -140,10 +150,12 @@ export class HUDController {
       this.title,
       this.gallery,
       this.help,
+      this.netChip,
       this.buildAudio(),
       this.modal,
     );
     this.buildTitle();
+    this.lobby = new OnlineLobby(this.title, () => this.click());
     this.buildGallery();
     this.root.addEventListener('mouseover', (e) => {
       const b = (e.target as HTMLElement).closest('button');
@@ -209,7 +221,8 @@ export class HUDController {
       <div class="va-title__menu">
         <button class="va-title__item" data-mode="pvp"><span class="va-mono va-dim">01</span><span class="va-cond">2 giocatori · locale</span><span class="va-mono va-dim">stesso schermo</span></button>
         <button class="va-title__item" data-mode="cpu"><span class="va-mono va-dim">02</span><span class="va-cond">1P vs CPU</span><span class="va-mono va-dim">allenamento</span></button>
-        <button class="va-title__item" data-gallery><span class="va-mono va-dim">03</span><span class="va-cond">Archive Gallery</span><span class="va-mono va-dim">tutte le entrate</span></button>
+        <button class="va-title__item" data-online><span class="va-mono va-dim">03</span><span class="va-cond">Online · con un amico</span><span class="va-mono va-dim">codice stanza</span></button>
+        <button class="va-title__item" data-gallery><span class="va-mono va-dim">04</span><span class="va-cond">Archive Gallery</span><span class="va-mono va-dim">tutte le entrate</span></button>
       </div>
       <div class="va-title__foot va-mono va-dim">
         <span>7 categorie · 14 estrazioni · reroll ×1 · final swap ×1</span>
@@ -221,6 +234,10 @@ export class HUDController {
         this.handlers.start(b.dataset.mode as MatchMode);
       }),
     );
+    this.title.querySelector('[data-online]')!.addEventListener('click', () => {
+      this.click();
+      this.handlers.online();
+    });
     this.title.querySelector('[data-gallery]')!.addEventListener('click', () => {
       this.click();
       this.handlers.gallery();
@@ -229,6 +246,7 @@ export class HUDController {
 
   showTitle(_lastMode: MatchMode): void {
     this.hideMatch();
+    this.lobby.close();
     this.show(this.title, true);
   }
 
@@ -267,7 +285,8 @@ export class HUDController {
         <div class="va-progress" data-progress>${'<i></i>'.repeat(14)}</div>
         <div class="va-mono va-chip" data-mod></div>
       </div>${side(1)}`;
-    this.help.innerHTML = `${MODE_LABEL[gs.mode]} · archivio #${gs.seed.toString(16).toUpperCase()} · esc menu`;
+    const room = gs.mode === 'online' && this.onlineRoom ? ` · stanza ${esc(this.onlineRoom)}` : '';
+    this.help.innerHTML = `${MODE_LABEL[gs.mode]}${room} · archivio #${gs.seed.toString(16).toUpperCase()} · esc menu`;
     this.show(this.top, true);
     this.show(this.ledgers[0], true);
     this.show(this.ledgers[1], true);
@@ -348,14 +367,20 @@ export class HUDController {
     const aura = syn.aura ? `<div class="va-syn" style="--sc:#E6B84C"><i></i><span>AURA CAPITANO</span><b>+${syn.aura}</b></div>` : '';
     const more = syn.links.length > 6 ? `<div class="va-mono va-dim">+${syn.links.length - 6} sinergie</div>` : '';
     this.ledgers[p].innerHTML = `
-      <div class="va-mono" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>${esc(pl.name)}${pl.isCpu ? ' · CPU' : ''}</span><span class="va-dim">SQUADRA</span></div>
+      <div class="va-mono" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>${esc(pl.name)}${pl.isCpu ? ' · CPU' : this.localSeat === p ? ' · TU' : ''}</span><span class="va-dim">SQUADRA</span></div>
       ${rows}
       <div class="va-ledger__syn">${aura}${links}${more}</div>`;
   }
 
   turn(p: PlayerId, gs: GameState): void {
     this.update(gs);
-    this.flashBanner(`<div class="va-mono va-dim">ESTRAZIONE ${String(gs.drawIndex + 1).padStart(2, '0')} / 14</div><div class="va-display va-banner__big" style="color:${PLAYER_COLORS[p]}">TURNO ${esc(gs.player(p).name)}</div>`, 1.1);
+    const who = this.localSeat === p ? 'TOCCA A TE' : `TURNO ${esc(gs.player(p).name)}`;
+    this.flashBanner(`<div class="va-mono va-dim">ESTRAZIONE ${String(gs.drawIndex + 1).padStart(2, '0')} / 14</div><div class="va-display va-banner__big" style="color:${PLAYER_COLORS[p]}">${who}</div>`, 1.1);
+  }
+
+  /** A seat this screen does not play (CPU, or the remote player online). */
+  private isLocal(p: PlayerId, gs: GameState): boolean {
+    return !gs.player(p).isCpu && (this.localSeat === null || this.localSeat === p);
   }
 
   private flashBanner(html: string, seconds: number): void {
@@ -464,7 +489,7 @@ export class HUDController {
     const meta = RARITY[c.rarity];
     const best = bestStat(c);
     const pl = gs.player(p);
-    const human = !pl.isCpu;
+    const human = this.isLocal(p, gs);
     this.dossierEl.style.setProperty('--rc', meta.accent);
     this.dossierEl.style.setProperty('--pc', PLAYER_COLORS[p]);
     const tags = c.tags
@@ -547,6 +572,18 @@ export class HUDController {
     this.setActions('');
   }
 
+  /** Online: the other player is deciding on their screen. */
+  remoteThinking(p: PlayerId, gs: GameState): void {
+    this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">${esc(gs.player(p).name)}</b> · sta scegliendo dal suo schermo…`, p);
+    this.setActions('');
+  }
+
+  /** Online: this screen's choice is on its way to the relay (it applies when it comes back). */
+  sending(p: PlayerId): void {
+    this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">inviato</b> · in attesa del tavolo…`, p);
+    this.setActions('');
+  }
+
   /** Highlight a category column (hovered slot). */
   previewSlot(i: number | null): void {
     this.dossierEl.querySelectorAll<HTMLElement>('.va-stat').forEach((c) => c.classList.toggle('is-hover', Number(c.dataset.col) === i));
@@ -586,7 +623,8 @@ export class HUDController {
     await delay(1.2);
   }
 
-  swapPrompt(p: PlayerId, gs: GameState, isCpu: boolean): void {
+  swapPrompt(p: PlayerId, gs: GameState, who: 'human' | 'cpu' | 'remote'): void {
+    const isCpu = who !== 'human';
     this.update(gs);
     this.dossierEl.style.setProperty('--rc', PLAYER_COLORS[p]);
     this.dossierEl.style.setProperty('--pc', PLAYER_COLORS[p]);
@@ -595,7 +633,7 @@ export class HUDController {
     this.dossierEl.innerHTML = `
       <div class="va-dossier__id">
         <div class="va-mono" style="color:${PLAYER_COLORS[p]}">FINAL SWAP · ${esc(pl.name)}</div>
-        <div class="va-display va-dossier__name">${isCpu ? 'LA CPU RAGIONA' : 'SCAMBIA O PASSA'}</div>
+        <div class="va-display va-dossier__name">${who === 'cpu' ? 'LA CPU RAGIONA' : who === 'remote' ? 'DECIDE L’AVVERSARIO' : 'SCAMBIA O PASSA'}</div>
         <div class="va-dossier__tag">Il Capitano (slot 07) dà l'aura a tutti gli altri: spostarlo cambia tutto.</div>
       </div>
       <div class="va-stats" data-swapcols></div>
@@ -603,8 +641,10 @@ export class HUDController {
         <div class="va-prompt" data-prompt style="--pc:${PLAYER_COLORS[p]}"><i></i><span></span></div>
         <div data-actions style="display:flex;gap:8px"></div>
       </div>`;
-    this.renderSwapCols(p, [], gs);
-    if (isCpu) {
+    this.renderSwapCols(p, [], gs, !isCpu);
+    if (who === 'remote') {
+      this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">${esc(pl.name)}</b> · sceglie lo scambio dal suo schermo…`, p);
+    } else if (isCpu) {
       this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">${esc(pl.name)}</b> · valuta i 21 scambi possibili…`, p);
     } else {
       this.setPrompt(`<b style="color:${PLAYER_COLORS[p]}">${esc(pl.name)}</b> · seleziona 2 slot (clic o tasti 1–7)`, p);
@@ -615,7 +655,7 @@ export class HUDController {
     this.show(this.dossierEl, true);
   }
 
-  private renderSwapCols(p: PlayerId, picks: number[], gs: GameState): void {
+  private renderSwapCols(p: PlayerId, picks: number[], gs: GameState, interactive = true): void {
     const host = this.dossierEl.querySelector('[data-swapcols]');
     if (!host) return;
     const team = gs.player(p).team.slice();
@@ -637,14 +677,15 @@ export class HUDController {
       const picked = picks.includes(i);
       const val = next ?? now;
       const vs = val > ov ? '▲' : val < ov ? '▼' : '=';
-      return `<div class="va-stat is-free ${picked ? 'is-focus' : ''}" data-col="${i}" data-interactive>
+      return `<div class="va-stat ${interactive ? 'is-free' : ''} ${picked ? 'is-focus' : ''}" data-col="${i}" ${interactive ? 'data-interactive' : ''}>
         <span class="va-mono va-dim">${cat.code}</span>
         <span class="va-stat__base">${val}${next !== null && next !== now ? `<span class="va-mono" style="color:var(--color-kintsugi);margin-left:4px">${next > now ? '+' : ''}${next - now}</span>` : ''}</span>
         <span class="va-stat__who">${esc((next !== null ? preview[i]! : c).name)}</span>
         <span class="va-stat__proj va-mono va-dim">vs ${ov} ${vs}</span>
-        <span class="va-stat__key va-mono">${i + 1}</span>
+        ${interactive ? `<span class="va-stat__key va-mono">${i + 1}</span>` : ''}
       </div>`;
     }).join('');
+    if (!interactive) return;
     host.querySelectorAll<HTMLElement>('[data-col]').forEach((col) => {
       col.addEventListener('click', () => this.handlers.slotKey(Number(col.dataset.col)));
       col.addEventListener('mouseenter', () => this.handlers.slotHover(Number(col.dataset.col)));
@@ -857,6 +898,68 @@ export class HUDController {
     this.victoryEl.querySelector('[data-rematch]')!.addEventListener('click', () => (this.click(), this.handlers.rematch()));
     this.victoryEl.querySelector('[data-title]')!.addEventListener('click', () => (this.click(), this.handlers.title()));
     this.show(this.victoryEl, true);
+  }
+
+  /**
+   * Online victory: the rematch needs both votes. `mine` = this screen asked, `theirs` = the opponent
+   * did, `left` = the opponent left the room (no rematch possible).
+   */
+  rematchState(st: { mine: boolean; theirs: boolean; left: boolean; name: string }): void {
+    const btn = this.victoryEl.querySelector<HTMLButtonElement>('[data-rematch]');
+    if (!btn) return;
+    btn.disabled = st.mine || st.left;
+    btn.textContent = st.left ? 'Rivincita' : st.mine ? 'Rivincita · in attesa…' : st.theirs ? 'Accetta la rivincita' : 'Rivincita';
+    let line = this.victoryEl.querySelector<HTMLElement>('[data-rematch-line]');
+    if (!line) {
+      line = el('div', 'va-mono va-victory__vote');
+      line.dataset.rematchLine = '';
+      btn.parentElement!.before(line);
+    }
+    line.style.color = st.left ? 'var(--color-vermilion)' : 'var(--color-kintsugi)';
+    line.textContent = st.left
+      ? `${st.name} ha lasciato la stanza`
+      : st.theirs && !st.mine
+        ? `${st.name} vuole la rivincita`
+        : st.mine && !st.theirs
+          ? `in attesa di ${st.name}…`
+          : '';
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Online chrome
+     ────────────────────────────────────────────────────────────── */
+  /** Entering (room code) / leaving an online match. */
+  setOnline(room: string | null): void {
+    this.onlineRoom = room;
+    if (!room) {
+      this.localSeat = null;
+      this.show(this.netChip, false);
+    }
+  }
+
+  /** Connection chip (bottom left, above the help line). */
+  netStatus(text: string, tone: 'ok' | 'warn' | 'bad'): void {
+    this.netChip.innerHTML = `<i></i><span>${esc(text)}</span>`;
+    this.netChip.dataset.tone = tone;
+    this.show(this.netChip, true);
+  }
+
+  /** A blocking card with one way out (opponent left, room lost…). */
+  notice(title: string, body: string, action: string, onAction: () => void): void {
+    this.settleQuit();
+    this.modal.innerHTML = `
+      <div class="va-card" style="--cc:var(--color-vermilion)" data-interactive>
+        <div class="va-mono va-dim">Online</div>
+        <div class="va-display va-card__big" style="font-size:calc(48px * var(--va-s))">${esc(title)}</div>
+        <div class="va-card__body">${esc(body)}</div>
+        <div style="display:flex;gap:10px;margin-top:18px"><button class="va-btn va-btn--accent" data-ok>${esc(action)}</button></div>
+      </div>`;
+    this.show(this.modal, true);
+    this.modal.querySelector('[data-ok]')!.addEventListener('click', () => {
+      this.click();
+      this.show(this.modal, false);
+      onAction();
+    });
   }
 
   /* ──────────────────────────────────────────────────────────────

@@ -20,6 +20,7 @@
     "test:relay": "node scripts/relay-test.mjs",
     "test:relay:redis": "node scripts/relay-test.mjs --redis",
     "test:relay:client": "node scripts/relay-client-test.cjs",
+    "test:online": "node scripts/online-e2e.cjs",
     "verify": "npm run typecheck && npm run validate:roster && npm run audit && npm run build"
   },
   "dependencies": {

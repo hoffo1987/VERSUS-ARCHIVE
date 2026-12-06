@@ -17,6 +17,11 @@ import { MODIFIERS } from './rules';
 import { mulberry32, randomSeed } from './pool';
 import { ejectSlab, flyToSlot, hopSlab, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
 import { TitleAttract } from './attract';
+import { Lockstep, contentHash, stateHash } from './lockstep';
+import { OnlineSession, type ActEntry } from '../net/OnlineSession';
+import type { SeatTicket } from '../net/RelayClient';
+import type { GameAction } from '../net/protocol';
+import { roomLink } from '../ui/OnlineLobby';
 import type { MatchMode, PlacementDecision, StatLine, SwapDecision } from './types';
 
 export interface DirectorDeps {
@@ -47,6 +52,37 @@ class Cancelled extends Error {
 }
 
 const emptyRow = (): (Slab | null)[] => [null, null, null, null, null, null, null];
+
+/** An online room being played on this screen. */
+interface OnlineRun {
+  net: OnlineSession;
+  lock: Lockstep;
+  seat: PlayerId;
+  /** this screen's action on its way to the log (it applies only when it comes back) */
+  pending: { cid: string; a: GameAction } | null;
+  /** the relay refused `pending` (another action landed first): send it again */
+  nacked: boolean;
+  /** rematch asked from this screen, for the match on the table */
+  voted: boolean;
+  oppOnline: boolean;
+  /** the two screens reported different states: the match is no longer trustworthy */
+  desync: boolean;
+  offs: (() => void)[];
+}
+
+const esc = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const FATAL_TEXT: Record<string, string> = {
+  not_found: 'Stanza inesistente o scaduta: controlla il codice.',
+  full: 'Stanza piena: ci stanno già due giocatori.',
+  unauthorized: 'Questo posto nella stanza non è più tuo (stanza scaduta o chiusa).',
+  replaced: 'La partita è stata aperta in un’altra scheda o su un altro dispositivo.',
+  network: 'Relay online non raggiungibile: riprova tra poco.',
+  bad_version: 'Versione del gioco diversa da quella del relay: ricarica la pagina.',
+  rate_limited: 'Troppi messaggi in poco tempo: riprova tra poco.',
+};
+const fatalText = (code: string): string => FATAL_TEXT[code] ?? `Connessione chiusa (${code}).`;
 
 /** Pitch of the slab presented on the pedestal (tilted towards the overhead camera). */
 // -0.8 ≈ square to the idle camera. Keep clear of ~-0.55…-0.72: there the glass mirrors the room's
@@ -89,6 +125,11 @@ export class MatchDirector {
   demo = { speed: 1, skip: false };
   /** Phase log (tests / debugging). */
   readonly phaseLog: string[] = [];
+  /** ?netbot: online, the CPU plays this screen's seat (two-browser tests) */
+  netBot = false;
+  private online: OnlineRun | null = null;
+  /** online room being opened / joined / resumed from the lobby (not playing yet) */
+  private lobbyNet: OnlineSession | null = null;
 
   constructor(d: DirectorDeps) {
     this.d = d;
@@ -105,8 +146,21 @@ export class MatchDirector {
     this.gs.on((e) => {
       if (e.type === 'phase') this.phaseLog.push(e.phase);
     });
+    d.hud.lobby.handlers = {
+      create: (name) => this.connectLobby(OnlineSession.create(name, contentHash()), 'apertura della stanza…'),
+      join: (code, name) => this.connectLobby(OnlineSession.join(code, name, contentHash()), `ingresso nella stanza ${code}…`),
+      cancel: () => {
+        this.dropLobby();
+        d.hud.lobby.open();
+      },
+      back: () => {
+        this.dropLobby();
+        d.hud.lobby.close();
+      },
+    };
     d.hud.handlers = {
       start: (mode) => void this.startMatch(mode),
+      online: () => this.openOnline(),
       gallery: () => this.openGallery(),
       galleryClose: () => this.toTitle(),
       galleryPlay: (id) => void this.playGallery(id),
@@ -115,6 +169,10 @@ export class MatchDirector {
       swapPass: () => this.passSwap(),
       // rematch: the winner draws first, so the loser gets the last word in the final swap
       rematch: () => {
+        if (this.online) {
+          this.voteRematch();
+          return;
+        }
         // ignore a double click: the first one already left VICTORY synchronously
         if (this.gs.phase !== 'VICTORY' || !this.gs.summary) return;
         void this.startMatch(this.lastMode, { first: this.gs.summary.winner });
@@ -471,6 +529,7 @@ export class MatchDirector {
   /** Back to the title screen (cancels any match in progress). */
   toTitle(): void {
     this.session++;
+    this.leaveOnline();
     gsap.globalTimeline.timeScale(1);
     this.cancelInput();
     this.d.entrance.skipActive();
@@ -494,6 +553,7 @@ export class MatchDirector {
      ────────────────────────────────────────────────────────────── */
   openGallery(): void {
     this.session++;
+    this.leaveOnline();
     this.cancelInput();
     this.inGallery = true;
     gsap.globalTimeline.timeScale(1);
@@ -552,58 +612,103 @@ export class MatchDirector {
      Match flow
      ────────────────────────────────────────────────────────────── */
   async startMatch(mode: MatchMode, opts: { seed?: number; first?: PlayerId } = {}): Promise<void> {
+    const { live, token } = this.beginSession(mode);
+    try {
+      this.gs.newMatch({ mode, seed: opts.seed, first: opts.first });
+      await this.playMatch(live);
+    } catch (err) {
+      this.matchFailed(err, token);
+    }
+  }
+
+  /** A new match session: everything else (title, gallery, a running match, an online room) is dropped. */
+  private beginSession(mode: MatchMode): { live: () => void; token: number } {
     this.session++;
     const token = this.session;
     const live = () => {
       if (token !== this.session) throw new Cancelled();
     };
+    this.leaveOnline();
     this.cancelInput();
     this.d.entrance.skipActive();
     this.inGallery = false;
     this.sm.rig.lensShift = 0;
     this.d.hud.closeGallery();
     this.lastMode = mode;
-    // autoplay speed / auto-skip belong to the demo only, never to a human match
-    const isDemo = mode === 'demo';
-    gsap.globalTimeline.timeScale(isDemo ? this.demo.speed : 1);
-    this.autoSkipEntrances = isDemo && this.demo.skip;
+    // autoplay speed / auto-skip belong to the demo (and the online test bot), never to a human match
+    const auto = mode === 'demo' || (mode === 'online' && this.netBot);
+    gsap.globalTimeline.timeScale(auto ? this.demo.speed : 1);
+    this.autoSkipEntrances = auto && this.demo.skip;
     this.attract.stop();
     this.clearTable();
     this.d.vfx.restoreEnv(0.4);
     this.sm.rig.orbitSpeed = 0;
     this.d.hud.hideTitle();
-    try {
-      this.gs.newMatch({ mode, seed: opts.seed, first: opts.first });
-      const deck = this.gs.deck!;
-      // previous match slabs are gone (clearTable): keep this deck's portraits, drop the oldest leftovers
-      this.d.factory.trim([...deck.main, ...deck.spares].map((c) => c.imagePath));
-      // portraits: the opening draws now, the rest streamed one at a time (idle-paced) so loading never
-      // competes with a reveal; the first pedestal slab compiles while the modifier is announced
-      await this.d.factory.preload(deck.main.slice(0, 2));
-      live();
-      this.d.factory.prepare(deck.main[0]!);
-      void this.d.factory.stream([...deck.main.slice(2), ...deck.spares]);
+    return { live, token };
+  }
 
-      this.d.hud.matchStart(this.gs);
-      void this.sm.rig.goTo('idle', { duration: 1.6, ease: 'power3.inOut' });
+  private matchFailed(err: unknown, token: number): void {
+    if (err instanceof Cancelled) return;
+    // never leave the players on a frozen table: log (tests still catch it), fall back to the title
+    console.error('[MatchDirector] match aborted:', err);
+    if (token === this.session) {
+      this.toTitle();
+      this.d.hud.toast('ERRORE · partita interrotta, ritorno al titolo', '#E83828');
+    }
+  }
+
+  /**
+   * Stage the match in `gs` from wherever it stands to VICTORY. A fresh match starts at MODIFIER; an
+   * online match restored after a reload can stand anywhere: the table is rebuilt and play goes on.
+   */
+  private async playMatch(live: () => void): Promise<void> {
+    const gs = this.gs;
+    const deck = gs.deck!;
+    this.clearTable();
+    // previous match slabs are gone (clearTable): keep this deck's portraits, drop the oldest leftovers
+    this.d.factory.trim([...deck.main, ...deck.spares].map((c) => c.imagePath));
+    const onTable = gs.players.flatMap((p) => p.team.filter((c): c is CharacterEntry => !!c));
+    const next = gs.current ?? deck.main[gs.drawIndex] ?? null;
+    // portraits: what is on the table and the opening draws now, the rest streamed one at a time
+    // (idle-paced) so loading never competes with a reveal; the next pedestal slab compiles meanwhile
+    await this.d.factory.preload([...onTable, ...(next ? [next] : []), ...deck.main.slice(gs.drawIndex + 1, gs.drawIndex + 2)]);
+    live();
+    if (onTable.length) this.restoreTable();
+    if (next && !gs.draftDone) this.d.factory.prepare(next);
+    void this.d.factory.stream([...deck.main.slice(gs.drawIndex + 2), ...deck.spares]);
+
+    this.d.hud.matchStart(gs);
+    void this.sm.rig.goTo('idle', { duration: 1.6, ease: 'power3.inOut' });
+    if (gs.phase === 'MODIFIER') {
       await this.announceModifier();
       live();
-      this.gs.beginDraft();
-      while (!this.gs.draftDone) {
-        await this.draftTurn(live);
-        live();
-      }
+      gs.beginDraft();
+    } else this.d.hud.toast('RIPRESA · la partita continua da dove era', '#E6B84C');
+    while (!gs.draftDone) {
+      await this.draftTurn(live);
+      live();
+    }
+    if (gs.phase === 'FINAL_SWAP') {
       await this.finalSwap(live);
       live();
-      await this.runShowdown(live);
-    } catch (err) {
-      if (err instanceof Cancelled) return;
-      // never leave the players on a frozen table: log (tests still catch it), fall back to the title
-      console.error('[MatchDirector] match aborted:', err);
-      if (token === this.session) {
-        this.toTitle();
-        this.d.hud.toast('ERRORE · partita interrotta, ritorno al titolo', '#E83828');
-      }
+    }
+    await this.runShowdown(live);
+  }
+
+  /** Put every placed slab back in its slot at once (online match restored after a reload). */
+  private restoreTable(): void {
+    for (const p of [0, 1] as PlayerId[]) {
+      this.gs.player(p).team.forEach((c, i) => {
+        if (!c) return;
+        const s = this.d.factory.create(c);
+        snapToSlot(s, p, i);
+        this.sm.slabRoot.add(s.group);
+        this.slabs[p][i] = s;
+        const anchor = this.sm.slots[p][i]!;
+        anchor.occupied = true;
+        anchor.setState('filled');
+      });
+      this.synergy.sync(p, this.gs.synergy(p), false);
     }
   }
 
@@ -669,9 +774,10 @@ export class MatchDirector {
     const player = gs.turn;
     this.sm.setTurn(player);
     this.d.hud.turn(player, gs);
-    let c = gs.draw();
+    // a restored online match can stand mid-turn: the draw (or the reroll spare) is already on the pedestal
+    let c = gs.phase === 'DRAFT_DRAW' ? gs.draw() : gs.current!;
     let slab = await this.reveal(c, live);
-    gs.revealDone();
+    if (gs.phase === 'DRAFT_REVEAL') gs.revealDone();
     this.prepareUpcoming();
 
     for (;;) {
@@ -712,7 +818,12 @@ export class MatchDirector {
         s.setState(filled ? 'filled' : pl === player ? 'available' : 'idle');
       });
     }
+    if (this.online) return this.onlinePlacement(player, live);
     if (p.isCpu) return this.cpuPlacement(player, live);
+    return this.humanPlacement(player);
+  }
+
+  private humanPlacement(player: PlayerId): Promise<PlacementDecision> {
     this.d.hud.placePrompt(player, this.gs);
     return new Promise((resolve, reject) => {
       this.input = { kind: 'place', player, resolve, reject };
@@ -754,6 +865,8 @@ export class MatchDirector {
     for (const pl of [0, 1] as PlayerId[])
       this.sm.slots[pl].forEach((s, i) => s.setState(this.gs.player(pl).team[i] ? 'filled' : 'idle'));
     this.gs.place(slot);
+    // online: the draft is complete, both screens report the same state (desync check)
+    if (this.online && this.gs.phase === 'FINAL_SWAP') this.online.lock.syncPoint('draft');
     this.slabs[player][slot] = slab;
     const anchor = this.sm.slots[player][slot]!;
     anchor.occupied = true;
@@ -798,24 +911,13 @@ export class MatchDirector {
       const p = gs.swapTurn;
       this.sm.setTurn(p);
       let decision: SwapDecision;
-      if (gs.player(p).isCpu) {
-        this.d.hud.swapPrompt(p, gs, true);
-        this.refreshSwapSlotsFor(p);
-        await wait((0.7 + Math.random() * 0.5) * this.cpuPace);
+      if (this.online) {
+        decision = await this.onlineSwap(p, live);
         live();
-        decision = this.cpu[p].planSwap(gs, p);
-        if (decision.kind === 'swap') {
-          this.sm.slots[p][decision.a]!.setState('swapPick');
-          this.sm.slots[p][decision.b]!.setState('swapPick');
-          await wait(0.45 * this.cpuPace);
-          live();
-        }
+      } else if (gs.player(p).isCpu) {
+        decision = await this.cpuSwap(p, live);
       } else {
-        this.d.hud.swapPrompt(p, gs, false);
-        decision = await new Promise<SwapDecision>((resolve, reject) => {
-          this.input = { kind: 'swap', player: p, picks: [], resolve, reject };
-          this.refreshSwapSlots();
-        });
+        decision = await this.humanSwap(p);
         live();
       }
       this.setHover(null, true);
@@ -836,6 +938,30 @@ export class MatchDirector {
       live();
     }
     for (const pl of [0, 1] as PlayerId[]) this.sm.slots[pl].forEach((s) => s.setState('filled'));
+  }
+
+  private async cpuSwap(p: PlayerId, live: () => void): Promise<SwapDecision> {
+    const gs = this.gs;
+    this.d.hud.swapPrompt(p, gs, 'cpu');
+    this.refreshSwapSlotsFor(p);
+    await wait((0.7 + Math.random() * 0.5) * this.cpuPace);
+    live();
+    const decision = this.cpu[p].planSwap(gs, p);
+    if (decision.kind === 'swap') {
+      this.sm.slots[p][decision.a]!.setState('swapPick');
+      this.sm.slots[p][decision.b]!.setState('swapPick');
+      await wait(0.45 * this.cpuPace);
+      live();
+    }
+    return decision;
+  }
+
+  private humanSwap(p: PlayerId): Promise<SwapDecision> {
+    this.d.hud.swapPrompt(p, this.gs, 'human');
+    return new Promise<SwapDecision>((resolve, reject) => {
+      this.input = { kind: 'swap', player: p, picks: [], resolve, reject };
+      this.refreshSwapSlots();
+    });
   }
 
   private refreshSwapSlotsFor(p: PlayerId): void {
@@ -860,6 +986,14 @@ export class MatchDirector {
   /* ── showdown ───────────────────────────────────────────────── */
   private async runShowdown(live: () => void): Promise<void> {
     const gs = this.gs;
+    if (gs.phase === 'VICTORY') {
+      // online match restored after it ended: the board as it was left, the vote for the rematch open
+      for (const p of [0, 1] as PlayerId[]) this.sm.setScore(p, Math.min(7, gs.player(p).score));
+      this.sm.setTurn(null);
+      this.d.hud.update(gs);
+      this.d.hud.victory(gs.summary!, gs);
+      return;
+    }
     this.showdown.live = live;
     this.d.hud.showdownStart(gs);
     await this.showdown.intro();
@@ -880,5 +1014,307 @@ export class MatchDirector {
     await this.showdown.victory(summary);
     live();
     this.d.hud.victory(summary, gs);
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Online: lobby, lockstep play, rematch, disconnections
+     ────────────────────────────────────────────────────────────── */
+  /** Title → online lobby (`code` prefills the join field, e.g. from an invite link). */
+  openOnline(code?: string): void {
+    if (this.gs.phase !== 'TITLE' || this.inGallery || this.online) this.toTitle();
+    this.dropLobby();
+    this.d.hud.lobby.open(code !== undefined ? { code } : {});
+  }
+
+  /** Back into the room this tab was playing in before a reload. */
+  resumeOnline(ticket: SeatTicket): void {
+    this.connectLobby(OnlineSession.resume(ticket, contentHash()), `rientro nella stanza ${ticket.room}…`);
+  }
+
+  /** Follow a room being opened / joined / resumed in the lobby until both players are there. */
+  private connectLobby(net: OnlineSession, text: string): void {
+    this.dropLobby();
+    this.lobbyNet = net;
+    const lobby = this.d.hud.lobby;
+    lobby.busy(text);
+    const offs: (() => void)[] = [];
+    const done = (): void => {
+      for (const off of offs) off();
+      if (this.lobbyNet === net) this.lobbyNet = null;
+    };
+    offs.push(
+      net.on('change', () => {
+        if (this.lobbyNet !== net) return;
+        if (net.status === 'reconnecting') lobby.busy('linea persa · riconnessione…');
+        else if (net.status === 'online' && net.room && !net.full) lobby.waiting(net.room, roomLink(net.room));
+        else if (net.status === 'online' && net.full) lobby.busy(`in attesa di ${net.meta!.names[net.seat === 0 ? 1 : 0]}…`);
+      }),
+      net.on('ready', () => {
+        if (this.lobbyNet !== net) return;
+        done();
+        void this.startOnline(net);
+      }),
+      net.on('bye', () => {
+        if (this.lobbyNet !== net) return;
+        done();
+        net.leave();
+        lobby.error('L’altro giocatore ha chiuso la stanza.');
+      }),
+      net.on('fatal', (f) => {
+        if (this.lobbyNet !== net) return;
+        done();
+        lobby.error(fatalText(f.code));
+      }),
+    );
+  }
+
+  private dropLobby(): void {
+    const net = this.lobbyNet;
+    this.lobbyNet = null;
+    net?.leave();
+  }
+
+  /** Leave the online room (on purpose: the opponent is told). */
+  private leaveOnline(): void {
+    this.dropLobby();
+    const run = this.online;
+    if (!run) return;
+    this.online = null;
+    for (const off of run.offs) off();
+    run.net.leave();
+    this.d.hud.setOnline(null);
+  }
+
+  /** Both players are in the room: replay what the log already holds, then play from there. */
+  private async startOnline(net: OnlineSession): Promise<void> {
+    const { live, token } = this.beginSession('online');
+    const seat = net.seat as PlayerId;
+    const opp = (seat === 0 ? 1 : 0) as PlayerId;
+    const meta = net.meta!;
+    const lock = new Lockstep(this.gs, { seed: meta.seed, names: [meta.names[0], meta.names[1]] });
+    const run: OnlineRun = { net, lock, seat, pending: null, nacked: false, voted: false, oppOnline: net.opponentOnline, desync: false, offs: [] };
+    this.online = run;
+    lock.onSync = (n, h) => net.report(n, h);
+    this.d.hud.setOnline(meta.code);
+    this.d.hud.localSeat = seat;
+    run.offs.push(
+      net.on('change', () => this.netChip(run)),
+      net.on('nack', (n) => {
+        if (run.pending?.cid !== n.cid) return;
+        if (n.reason === 'full') return this.onlineFatal(run, 'log_full');
+        run.nacked = true;
+        net.interrupt();
+      }),
+      net.on('bye', (s) => {
+        if (s === opp) this.opponentLeft(run);
+      }),
+      net.on('fatal', (f) => this.onlineFatal(run, f.code)),
+      net.on('desync', (d) => this.onlineDesync(run, d.n)),
+    );
+    this.netChip(run);
+    try {
+      lock.begin();
+      // a reload (or a late reconnect) lands mid-match: the logged actions rebuild the state silently
+      for (const e of net.drain()) lock.replay(e.seat, e.a);
+      if (net.desyncs.length) this.onlineDesync(run, net.desyncs[0]!);
+      if (net.left[opp]) this.opponentLeft(run);
+      for (;;) {
+        await this.playMatch(live);
+        live();
+        await this.onlineVictory(run, live);
+        live();
+      }
+    } catch (err) {
+      this.matchFailed(err, token);
+    }
+  }
+
+  /**
+   * One online decision point. The seat playing on this screen decides (pointer, keys or the test bot)
+   * and sends; nothing applies locally. Both screens then take the next *legal* action from the log —
+   * the same one on both — so they never disagree, whatever arrives and in whatever order.
+   */
+  private async onlineDecision(seat: PlayerId, ask: () => Promise<GameAction>, onRemote: () => void, live: () => void): Promise<ActEntry> {
+    const run = this.online!;
+    const local = seat === run.seat;
+    this.clearPending(run);
+    if (!local) onRemote();
+    for (;;) {
+      if (local && !run.pending) {
+        const a = await ask();
+        live();
+        run.pending = { cid: run.net.act(a), a };
+        run.nacked = false;
+        this.d.hud.sending(seat);
+      } else if (run.nacked) await this.resend(run, live);
+      const e = await run.net.takeAct();
+      live();
+      if (!e) {
+        if (run.net.closed) throw new Cancelled();
+        continue;
+      }
+      if (run.pending?.cid === e.cid) run.pending = null;
+      if (run.lock.check(e.seat, e.a)) return e;
+      // not legal here (stale, duplicate or forged): skipped by both screens alike; if it was ours, ask again
+    }
+  }
+
+  private clearPending(run: OnlineRun): void {
+    run.pending = null;
+    run.nacked = false;
+  }
+
+  /** The relay refused our action because another one landed first (consumed as illegal here): send it again. */
+  private async resend(run: OnlineRun, live: () => void): Promise<void> {
+    run.nacked = false;
+    await wait(0.25);
+    live();
+    if (run.pending) run.pending.cid = run.net.act(run.pending.a);
+  }
+
+  private async onlinePlacement(player: PlayerId, live: () => void): Promise<PlacementDecision> {
+    const e = await this.onlineDecision(
+      player,
+      async (): Promise<GameAction> => {
+        const d = this.netBot ? await this.cpuPlacement(player, live) : await this.humanPlacement(player);
+        return d.kind === 'place' ? { t: 'place', slot: d.slot } : { t: 'reroll' };
+      },
+      () => this.d.hud.remoteThinking(player, this.gs),
+      live,
+    );
+    return e.a.t === 'place' ? { kind: 'place', slot: e.a.slot } : { kind: 'reroll' };
+  }
+
+  private async onlineSwap(p: PlayerId, live: () => void): Promise<SwapDecision> {
+    const e = await this.onlineDecision(
+      p,
+      async (): Promise<GameAction> => {
+        const d = this.netBot ? await this.cpuSwap(p, live) : await this.humanSwap(p);
+        return d.kind === 'swap' ? { t: 'swap', a: d.a, b: d.b } : { t: 'pass' };
+      },
+      () => {
+        this.d.hud.swapPrompt(p, this.gs, 'remote');
+        this.refreshSwapSlotsFor(p);
+      },
+      live,
+    );
+    return e.a.t === 'swap' ? { kind: 'swap', a: e.a.a, b: e.a.b } : { kind: 'pass' };
+  }
+
+  /** Match over: wait for both rematch votes (each screen votes from its victory board). */
+  private async onlineVictory(run: OnlineRun, live: () => void): Promise<void> {
+    run.lock.syncPoint('victory');
+    this.clearPending(run);
+    run.voted = run.lock.votes[run.seat];
+    this.rematchHud(run);
+    for (;;) {
+      if (run.nacked) await this.resend(run, live);
+      const e = await run.net.takeAct();
+      live();
+      if (!e) {
+        if (run.net.closed) throw new Cancelled();
+        continue;
+      }
+      if (run.pending?.cid === e.cid) run.pending = null;
+      if (!run.lock.check(e.seat, e.a)) continue;
+      // the only legal action at VICTORY is a vote; the second one starts the next match of the room
+      if (run.lock.vote(e.seat)) {
+        run.voted = false;
+        return;
+      }
+      if (e.seat !== run.seat) this.d.audio.play('ui_swap', { volume: 0.7 });
+      this.rematchHud(run);
+    }
+  }
+
+  private voteRematch(): void {
+    const run = this.online;
+    if (!run || this.gs.phase !== 'VICTORY' || run.voted || run.lock.votes[run.seat]) return;
+    if (run.net.left[run.seat === 0 ? 1 : 0]) return;
+    const a: GameAction = { t: 'rematch' };
+    run.voted = true;
+    run.pending = { cid: run.net.act(a), a };
+    run.nacked = false;
+    this.rematchHud(run);
+  }
+
+  private rematchHud(run: OnlineRun): void {
+    if (this.online !== run || this.gs.phase !== 'VICTORY') return;
+    const opp = (run.seat === 0 ? 1 : 0) as PlayerId;
+    this.d.hud.rematchState({
+      mine: run.voted || run.lock.votes[run.seat],
+      theirs: run.lock.votes[opp],
+      left: run.net.left[opp],
+      name: this.gs.player(opp).name,
+    });
+  }
+
+  /** Connection chip + a toast when the opponent drops or comes back. */
+  private netChip(run: OnlineRun): void {
+    if (this.online !== run) return;
+    const net = run.net;
+    const hud = this.d.hud;
+    const opp = (run.seat === 0 ? 1 : 0) as PlayerId;
+    const name = this.gs.player(opp).name;
+    const oppOnline = net.opponentOnline;
+    if (run.desync) hud.netStatus('tavoli non allineati · ricaricate la pagina', 'bad');
+    else if (net.status === 'connecting' || net.status === 'reconnecting') hud.netStatus('linea persa · riconnessione…', 'warn');
+    else if (net.status === 'closed') hud.netStatus('disconnesso', 'bad');
+    else if (net.left[opp]) hud.netStatus(`${name} ha lasciato la stanza`, 'bad');
+    else if (!oppOnline) hud.netStatus(`${name} offline · la partita aspetta`, 'warn');
+    else hud.netStatus(`online · stanza ${net.room ?? ''} · ${name} connesso`, 'ok');
+    if (net.status === 'online' && oppOnline !== run.oppOnline && !net.left[opp]) {
+      run.oppOnline = oppOnline;
+      hud.toast(
+        oppOnline ? `<b>${esc(name)}</b> è rientrato` : `<b>${esc(name)}</b> si è disconnesso · la partita lo aspetta`,
+        oppOnline ? '#6FBF73' : '#E6B84C',
+      );
+    }
+  }
+
+  private opponentLeft(run: OnlineRun): void {
+    if (this.online !== run) return;
+    this.netChip(run);
+    if (this.gs.phase === 'VICTORY') {
+      this.rematchHud(run);
+      return;
+    }
+    const name = this.gs.player(run.seat === 0 ? 1 : 0).name;
+    this.d.hud.notice('PARTITA INTERROTTA', `${name} ha lasciato la stanza: la partita online finisce qui.`, 'Torna al titolo', () => this.toTitle());
+  }
+
+  private onlineFatal(run: OnlineRun, code: string): void {
+    if (this.online !== run) return;
+    this.toTitle();
+    this.d.hud.lobby.open({ error: code === 'log_full' ? 'Stanza esaurita: createne una nuova.' : fatalText(code) });
+  }
+
+  private onlineDesync(run: OnlineRun, n: number): void {
+    if (this.online !== run) return;
+    if (n === 0) {
+      // different builds of the game: nothing can be played together
+      this.toTitle();
+      this.d.hud.lobby.open({ error: 'Il tuo archivio e quello dell’avversario sono versioni diverse: ricaricate entrambi la pagina.' });
+      return;
+    }
+    run.desync = true;
+    console.error(`[online] desync: the two screens disagree after ${n} actions`);
+    this.netChip(run);
+  }
+
+  /** Test probe: the online lockstep as this screen sees it. */
+  onlineProbe(): { seat: PlayerId; room: string | null; status: string; matchIndex: number; consumed: number; hash: string; phase: string; desync: boolean } | null {
+    const run = this.online;
+    if (!run) return null;
+    return {
+      seat: run.seat,
+      room: run.net.room,
+      status: run.net.status,
+      matchIndex: run.lock.matchIndex,
+      consumed: run.lock.consumed,
+      hash: stateHash(this.gs, run.lock.matchIndex),
+      phase: this.gs.phase,
+      desync: run.desync,
+    };
   }
 }

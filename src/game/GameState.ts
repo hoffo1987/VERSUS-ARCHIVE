@@ -54,6 +54,7 @@ export const DEFAULT_NAMES: Record<MatchMode, [string, string]> = {
   pvp: ['P1', 'P2'],
   cpu: ['P1', 'CPU'],
   demo: ['CPU·A', 'CPU·B'],
+  online: ['P1', 'P2'],
 };
 
 /**
@@ -178,7 +179,7 @@ export class GameState {
     const names = o.names ?? DEFAULT_NAMES[o.mode];
     this.players = [
       this.makePlayer(0, names[0], o.mode === 'demo'),
-      this.makePlayer(1, names[1], o.mode !== 'pvp'),
+      this.makePlayer(1, names[1], o.mode === 'cpu' || o.mode === 'demo'),
     ];
     this.first = o.first ?? 0;
     this.drawIndex = 0;

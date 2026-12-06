@@ -18,6 +18,7 @@ import { VFXManager } from './vfx/VFXManager';
 import { EntranceDirector } from './vfx/EntranceDirector';
 import { HUDController } from './ui/HUDController';
 import { MatchDirector } from './game/MatchDirector';
+import { OnlineSession } from './net/OnlineSession';
 
 /**
  * VERSUS // ARCHIVE — boot.
@@ -28,6 +29,8 @@ import { MatchDirector } from './game/MatchDirector';
  *     &skip             skip every entrance after a beat
  *   ?seed=1234          reproducible match deck
  *   ?q=low|high         pin the render quality tier (default: high, steps down by itself on slow machines)
+ *   ?room=K7Q2M         online invite link: opens the lobby with the room code filled in
+ *   ?netbot             online test bot: the CPU plays this screen's seat (with &speed / &skip)
  */
 
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {
@@ -133,8 +136,10 @@ async function boot(): Promise<void> {
   probe.phases = director.phaseLog;
 
   const autoplay = params.has('autoplay');
-  const speed = autoplay ? Math.max(0.25, Math.min(8, Number(params.get('speed') ?? '1') || 1)) : 1;
-  director.demo = { speed, skip: autoplay && params.has('skip') };
+  director.netBot = params.has('netbot');
+  const auto = autoplay || director.netBot;
+  const speed = auto ? Math.max(0.25, Math.min(8, Number(params.get('speed') ?? '1') || 1)) : 1;
+  director.demo = { speed, skip: auto && params.has('skip') };
 
   // shader warm-up behind the curtain: the whole vault (was a multi-second first frame), then one slab per rarity
   curtain.set(0.93, 'shader');
@@ -177,7 +182,14 @@ async function boot(): Promise<void> {
   curtain.done();
   const seed = params.has('seed') ? Number(params.get('seed')) >>> 0 : undefined;
   if (autoplay) void director.startMatch('demo', { seed });
-  else director.toTitle();
+  else {
+    director.toTitle();
+    // online: a reload of this tab goes back into its room; an invite link opens the lobby
+    const ticket = OnlineSession.savedTicket();
+    const room = params.get('room');
+    if (ticket) director.resumeOnline(ticket);
+    else if (room !== null) director.openOnline(room);
+  }
   probe.ready = true;
 
   (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, director, entrance, hud, THREE, gsap, backend };

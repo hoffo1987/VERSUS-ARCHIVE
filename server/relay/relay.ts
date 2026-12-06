@@ -92,6 +92,7 @@ class Session {
   /** next log index this socket has not received yet */
   private next = 0;
   private peers = '';
+  private names: [string, string] = ['', ''];
   private unsub: (() => void) | null = null;
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
@@ -206,6 +207,7 @@ class Session {
     const [room, peers] = await Promise.all([this.store.getRoom(code), this.store.presence(code)]);
     if (!room) return this.fail('not_found', `room ${code} expired`);
     this.peers = peersKey(peers);
+    this.names = room.meta.names;
     this.send({ type: 'welcome', seat, token, meta: room.meta, peers, acts: room.acts, length: room.length });
     this.next = since;
     await this.catchUp();
@@ -240,7 +242,11 @@ class Session {
       case 'entry':
         return this.enqueue(() => this.deliver(ev.seq, ev.entry));
       case 'presence':
-        return this.enqueue(async () => this.sendPresence(await this.store.presence(this.code!)));
+        // presence changes are rare (join / leave): re-read the names too, the guest's arrives this way
+        return this.enqueue(async () => {
+          const [peers, room] = await Promise.all([this.store.presence(this.code!), this.store.getRoom(this.code!)]);
+          this.sendPresence(peers, room?.meta.names);
+        });
       case 'claim':
         if (ev.seat === this.seat && ev.conn !== this.conn) this.end(CLOSE.replaced, 'seat taken by a newer connection');
         return;
@@ -263,11 +269,12 @@ class Session {
     this.next += entries.length;
   }
 
-  private sendPresence(peers: Peers): void {
+  private sendPresence(peers: Peers, names = this.names): void {
     const key = peersKey(peers);
-    if (key === this.peers) return;
+    if (key === this.peers && names[0] === this.names[0] && names[1] === this.names[1]) return;
     this.peers = key;
-    this.send({ type: 'presence', peers });
+    this.names = names;
+    this.send({ type: 'presence', peers, names });
   }
 
   /* ── teardown ─────────────────────────────────────────────── */

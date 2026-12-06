@@ -154,7 +154,8 @@ try {
     const p1 = new Peer(B, 'p1');
     await p1.send({ type: 'join', v: 1, room: w0.meta.code.toLowerCase(), name: 'Bob' });
     const w1 = await p1.next('welcome');
-    await p0.next('presence', (m) => m.peers[0] && m.peers[1]);
+    const pres = await p0.next('presence', (m) => m.peers[0] && m.peers[1]);
+    if (pres.names?.[1] !== 'Bob') throw new Error(`host presence should carry the guest's name: ${JSON.stringify(pres)}`);
     return { p0, p1, w0, w1, code: w0.meta.code };
   }
 

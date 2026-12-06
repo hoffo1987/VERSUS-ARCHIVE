@@ -932,3 +932,159 @@
     font-size: calc(24px * var(--va-s));
   }
 }
+
+/* ── online lobby (takes the title menu's place) ──────────────── */
+.va-lobby {
+  display: none;
+  align-self: center;
+  flex-direction: column;
+  width: min(calc(560px * var(--va-s)), 46vw);
+  border-top: 1px solid var(--va-line);
+}
+.va-title--lobby .va-lobby {
+  display: flex;
+}
+.va-title--lobby .va-title__menu {
+  display: none;
+}
+.va-lobby__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: calc(12px * var(--va-s)) 0;
+  border-bottom: 1px solid var(--va-line);
+}
+.va-lobby__back:hover {
+  color: var(--color-kintsugi);
+}
+.va-lobby__field {
+  display: grid;
+  grid-template-columns: calc(110px * var(--va-s)) 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: calc(14px * var(--va-s)) 0;
+  border-bottom: 1px solid var(--va-line);
+}
+.va-lobby__input {
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--va-line-strong);
+  color: var(--color-paper);
+  font-size: calc(26px * var(--va-s));
+  padding: 2px 0;
+  outline: none;
+  text-transform: uppercase;
+}
+.va-lobby__input:focus {
+  border-bottom-color: var(--color-kintsugi);
+}
+.va-lobby__input::placeholder {
+  color: color-mix(in srgb, var(--color-paper) 28%, transparent);
+}
+.va-lobby__join {
+  align-items: center;
+}
+.va-lobby__join:hover {
+  padding-left: 0;
+  color: inherit;
+}
+.va-lobby__code {
+  width: 7ch;
+  font-size: calc(30px * var(--va-s));
+  letter-spacing: 0.24em;
+  justify-self: start;
+}
+.va-lobby__error {
+  min-height: 1.4em;
+  padding-top: 10px;
+  color: var(--color-vermilion);
+}
+.va-lobby__note {
+  margin-top: 6px;
+  line-height: 1.6;
+  letter-spacing: 0.12em;
+}
+.va-lobby__room {
+  font-size: calc(124px * var(--va-s));
+  letter-spacing: 0.06em;
+  color: var(--color-kintsugi);
+  margin: calc(18px * var(--va-s)) 0 calc(8px * var(--va-s));
+  user-select: all;
+}
+.va-lobby__link {
+  text-transform: none;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+  user-select: all;
+}
+.va-lobby__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: calc(16px * var(--va-s)) 0;
+}
+.va-lobby__status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(14px * var(--va-s)) 0;
+  border-top: 1px solid var(--va-line);
+  border-bottom: 1px solid var(--va-line);
+}
+.va-lobby__status .va-cond {
+  font-size: calc(24px * var(--va-s));
+}
+.va-lobby__dot {
+  width: 9px;
+  height: 9px;
+  background: var(--color-kintsugi);
+  animation: va-blink 0.9s steps(2) infinite;
+}
+
+/* ── online connection chip ───────────────────────────────────── */
+.va-net {
+  position: absolute;
+  left: calc(18px * var(--va-s));
+  bottom: calc(36px * var(--va-s));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  background: rgba(14, 15, 18, 0.7);
+  border: 1px solid var(--va-line);
+}
+/* the dossier owns the bottom band: an all-clear chip steps aside, a warning moves up to the toast lane */
+.va-hud--dossier .va-net {
+  bottom: calc(262px * var(--va-s));
+}
+.va-hud--dossier .va-net[data-tone='ok'] {
+  opacity: 0;
+}
+.va-net i {
+  width: 7px;
+  height: 7px;
+  background: #6fbf73;
+}
+.va-net[data-tone='warn'] i {
+  background: var(--color-kintsugi);
+  animation: va-blink 0.9s steps(2) infinite;
+}
+.va-net[data-tone='bad'] i {
+  background: var(--color-vermilion);
+}
+.va-net[data-tone='warn'],
+.va-net[data-tone='bad'] {
+  border-color: currentColor;
+}
+.va-net[data-tone='warn'] {
+  color: var(--color-kintsugi);
+}
+.va-net[data-tone='bad'] {
+  color: var(--color-vermilion);
+}
+.va-victory__vote {
+  min-height: 1.4em;
+  margin-top: 16px;
+  text-align: center;
+}

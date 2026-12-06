@@ -1,6 +1,6 @@
 # Online a distanza — architettura del relay
 
-> **Stato**: l'infrastruttura è pronta e testata: protocollo, relay WebSocket per Vercel, store Redis e in memoria, client browser con riconnessione. Manca ancora l'**integrazione nel gioco**, cioè la lobby e la modalità online nel `MatchDirector` (vedi [Prossimi passi](#prossimi-passi-fase-b)).
+> **Stato**: giocabile. Relay WebSocket per Vercel con store Redis o in memoria, client con riconnessione, lobby con codice stanza e link d'invito, modalità online nella regia della partita (lockstep), rivincita, gestione di disconnessioni e reload. Coperto da test di protocollo e da un test end-to-end con due browser veri (vedi [Nel gioco](#nel-gioco) e [Test](#test)).
 
 ## Idea in una riga
 
@@ -15,7 +15,7 @@ Chi si riconnette, o ricarica la pagina, chiede il registro dal punto in cui era
 Funziona perché in `GameState` tutto ciò che conta è già deterministico:
 - `newMatch` crea `rng = mulberry32(seed ^ 0x9e3779b9)` e `deck = buildDeck(seed)`;
 - il modificatore e il Sudden Death usano quello stesso `rng`;
-- l'unico uso di `Math.random` è cosmetico (`placeShowcase`) o riguarda l'IA della CPU.
+- l'unico uso di `Math.random` è cosmetico (animazioni, attract del titolo) o riguarda l'IA della CPU.
 
 ## Perché Vercel + Redis
 
@@ -39,6 +39,10 @@ Dal 2026 le Vercel Functions accettano WebSocket (beta pubblica, tutti i piani, 
 |---|---|
 | `src/net/protocol.ts` | tipi e costanti condivisi da client e server, senza import; `matchSeed()` per le rivincite |
 | `src/net/RelayClient.ts` | client browser: create/join/resume, outbox, riconnessione con backoff, ping e watchdog, eventi |
+| `src/net/OnlineSession.ts` | la stanza vista dal gioco: coda ordinata delle mosse, presenza e nomi, `sync` e rilevamento desync, ticket in `sessionStorage` |
+| `src/game/lockstep.ts` | regole del lockstep: fasi di decisione, `isLegal`, replay silenzioso, voti di rivincita, hash dello stato e del contenuto |
+| `src/game/MatchDirector.ts` | modalità `online`: decisioni dal registro, ripresa da qualsiasi fase, rivincita, avvisi di rete |
+| `src/ui/OnlineLobby.ts` | lobby al posto del menu del titolo: nome, crea stanza, entra con codice, sala d'attesa con link |
 | `server/relay/relay.ts` | `attachRelay(server, store)`: sessioni WebSocket, handshake, append, presenza, catch-up |
 | `server/relay/validate.ts` | validazione di ogni frame (il relay non si fida di nulla), token e codici stanza |
 | `server/relay/store.ts` | interfaccia `RelayStore` (ogni metodo è atomico da solo) |
@@ -137,6 +141,7 @@ Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta 
 | `npm run test:relay` | protocollo completo contro `api/relay.ts` compilato come lo compila Vercel (store in memoria) |
 | `npm run test:relay:redis` | lo stesso con `redis-server` locale e **due processi relay**: i giocatori stanno su istanze diverse. In più verifica la riparazione di un pub/sub perso, i TTL e gli hash dei token |
 | `npm run test:relay:client` | `RelayClient` in Chromium contro il dev server: stanza, ordine, socket caduto con mossa in coda, caduta subito dopo l'invio (nessun duplicato), resume da reload (la vecchia scheda riceve `replaced`), nack stale, uscita |
+| `npm run test:online` | **end-to-end con due browser** sul dev server: A crea la stanza dalla lobby, B entra dal link d'invito, giocano (bot `?netbot`). B ricarica a metà draft e riprende, ad A cade il socket nel final swap. A fine partita lo stato deve essere identico sui due schermi (hash). Poi rivincita a due voti, partita 2, A esce e B riceve l'avviso. Zero errori in entrambe le pagine |
 
 ## Limiti noti
 
@@ -145,13 +150,28 @@ Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta 
 - **WebSocket su Vercel è in beta**: la semantica può cambiare. Il relay dipende solo da `http.Server` + `ws`, quindi gira identico anche su Fly.io, Railway, un VPS o PartyKit, ovunque ci sia Node e Redis.
 - Il relay limita ogni socket a 120 messaggi ogni 10 s e a frame di 2 KB, e chiude i socket muti da 90 s.
 
-## Prossimi passi (Fase B)
+## Nel gioco
 
-1. **Lobby** nel menu del titolo: *Crea stanza* (mostra il codice da condividere, con copia link `?room=CODE`) e *Entra con codice*, più lo stato della connessione nell'HUD.
-2. **`MatchMode = 'online'`** nel `MatchDirector`:
-   - l'input locale è attivo solo per il proprio posto;
-   - le mosse partono con `client.act()` e vengono **applicate solo quando tornano come `entry`**, in coda finché lo stato non arriva alla fase giusta (per esempio un `place` remoto durante l'animazione di reveal).
-3. **Rivincita**: `{t:'rematch'}` in VICTORY. Il seed è `matchSeed(seed, k)` e inizia il vincitore precedente.
-4. **Sync**: dopo ogni `place` e alla fine dello showdown, `client.sync(n, hash(stato))`; se gli hash divergono, avviso ed eventuale resume da zero.
-5. **Disconnessioni**: banner "avversario offline", pausa del turno remoto, `bye` → torna al titolo; ticket in `sessionStorage` per riprendere dopo un reload.
-6. **Test e2e** con due browser che giocano una partita intera online, più il deploy su Vercel.
+**Lobby** (titolo → *03 Online · con un amico*): si sceglie un nome, poi *Crea una stanza* mostra il codice e il link `?room=CODE` da mandare all'amico, oppure si scrive il codice dell'amico in *Entra*. Il link apre direttamente la lobby con il codice già inserito. La partita parte quando entrambi sono nella stanza.
+
+**Lockstep** (`src/game/lockstep.ts`):
+- lo stato si valuta solo nelle **fasi di decisione**: `DRAFT_PLACE`, `FINAL_SWAP`, `VICTORY`;
+- ogni schermo decide per il proprio posto (puntatore, tasti) e **invia**; niente si applica in locale;
+- entrambi gli schermi prendono dal registro la prossima mossa **legale** in quel punto, con la stessa regola (`isLegal`). Le mosse illegali (fuori turno, doppie, forgiate) vengono contate e scartate da entrambi allo stesso modo;
+- una mossa che arriva durante un'animazione aspetta in coda la fase giusta;
+- se il relay rifiuta la nostra mossa come `stale` (un'altra è arrivata prima), viene reinviata da sola.
+
+**Reload e riconnessioni**:
+- il ticket del posto sta in `sessionStorage`. Un reload della scheda rientra nella stanza, rigioca in silenzio il registro (`advanceToDecision` + `replay`) e ricostruisce il tavolo con le lastre già piazzate. La partita riprende dalla fase in cui era, anche a vittoria già decisa;
+- un socket caduto si riconnette da solo; le mosse in volo vengono reinviate una sola volta;
+- l'HUD mostra un chip di rete in basso a sinistra: online, riconnessione, avversario offline ("la partita aspetta"), avversario uscito. Quando l'avversario cade o rientra compare un toast.
+
+**Controllo di coerenza**:
+- all'ingresso ogni schermo pubblica l'hash del contenuto del gioco (`sync` con `n = 0`). Due versioni diverse del roster vengono fermate subito, con un messaggio chiaro;
+- a fine draft e a fine partita ciascuno pubblica `sync(n, hash dello stato)`, dove `n` è il numero di mosse consumate. Un hash diverso allo stesso `n` segnala tavoli non allineati.
+
+**Rivincita**: dal tabellone di vittoria servono **entrambi i voti**. Chi vota per primo vede "in attesa di…", l'altro vede "vuole la rivincita" e il pulsante diventa *Accetta la rivincita*. La nuova partita usa `matchSeed(seed, k)` e inizia il vincitore precedente.
+
+**Uscire**: *Titolo* o `esc` → *Sì* lascia la stanza (`bye`). L'altro schermo mostra "partita interrotta" (o, a fine partita, che la rivincita non è più possibile). Il ticket viene dimenticato.
+
+**Parametri di test**: `?netbot` fa giocare alla CPU il posto di questo schermo (con `&speed=N&skip`), così due browser headless giocano tra loro attraverso il relay.

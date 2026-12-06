@@ -41,7 +41,7 @@ export type FatalCode = ErrorCode | 'replaced' | 'network';
 export interface RelayEvents {
   status: RelayStatus;
   /** seat bound; `resumed` = this is a reconnect of the same seat */
-  welcome: { ticket: SeatTicket; meta: RoomMeta; peers: Peers; resumed: boolean };
+  welcome: { ticket: SeatTicket; meta: RoomMeta; peers: Peers; resumed: boolean; length: number };
   entry: LogEntry;
   presence: Peers;
   /** an append was refused; `body` is what was refused */
@@ -270,7 +270,7 @@ export class RelayClient {
         this.peers = msg.peers;
         this.flushAt = msg.length;
         this.setStatus('online');
-        this.emit('welcome', { ticket: this.ticket, meta: msg.meta, peers: msg.peers, resumed });
+        this.emit('welcome', { ticket: this.ticket, meta: msg.meta, peers: msg.peers, resumed, length: msg.length });
         this.emit('presence', msg.peers);
         this.maybeFlush(ws);
         return;
@@ -300,6 +300,7 @@ export class RelayClient {
       }
       case 'presence':
         this.peers = msg.peers;
+        if (this.meta && msg.names) this.meta = { ...this.meta, names: msg.names };
         this.emit('presence', msg.peers);
         return;
       case 'error':
