@@ -503,6 +503,7 @@ function measureInPage(opts) {
   }
 
   /* truncation: text that is cut by its own box (ellipsis, clamp, overflow) */
+  const isTruncated = (t) => t.sw > t.cw + 1 || t.sh - t.ch > Math.max(4, 0.45 * (t.lh ?? Math.min(t.ch, 20)));
   const truncated = [];
   for (const el of document.querySelectorAll('#hud *')) {
     if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
@@ -510,10 +511,13 @@ function measureInPage(opts) {
     const s = cs(el);
     const cuts = s.textOverflow === 'ellipsis' || s.overflowX !== 'visible' || s.overflowY !== 'visible' || (s.webkitLineClamp && s.webkitLineClamp !== 'none');
     if (!cuts) continue;
-    if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) {
+    // sideways overflow, or a whole hidden line (glyphs poking 1–3 px past a tight line-height are not a cut)
+    const lh = parseFloat(s.lineHeight) || parseFloat(s.fontSize) * 1.2;
+    const rec = { sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight, lh: Math.round(lh * 10) / 10 };
+    if (isTruncated(rec)) {
       const r = el.getBoundingClientRect();
       if (!clip(r, clipOf(el.parentElement))) continue;
-      truncated.push({ panel: panelOf(el), text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60), sw: el.scrollWidth, cw: el.clientWidth, sh: el.scrollHeight, ch: el.clientHeight });
+      truncated.push({ panel: panelOf(el), text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60), ...rec });
     }
   }
 
@@ -983,7 +987,8 @@ async function localMatch(page, ctx, cfg) {
       await page.evaluate((sp) => {
         window.__VA.gsap.globalTimeline.timeScale(sp);
       }, ctx.speed);
-    } else if (st.phase === 'SUDDEN_DEATH' && st.stamp && /DECIDE|MONETA/.test(st.stamp) && !done.has('sudden')) {
+    } else if ((st.phase === 'SUDDEN_DEATH' || st.phase === 'VICTORY') && st.stamp && /DECIDE|MONETA/.test(st.stamp) && !done.has('sudden')) {
+      // GameState resolves the sudden death at once (phase → VICTORY) while the captains' duel still plays
       await once('sudden', () => capture('sudden', { targets: 'duel', duelIndex: 6 }));
       ctx.speed = 3;
       await page.evaluate((sp) => {
@@ -1307,6 +1312,10 @@ async function contactSheets(all) {
     for (const f of parts) {
       const a = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'));
       for (const r of a.runs) if (!all.runs.includes(r)) all.runs.push(r);
+      all.base = a.base;
+      // same truncation rule for captures taken before it was tightened
+      const isTruncated = (t) => t.sw > t.cw + 1 || t.sh - t.ch > Math.max(4, 0.45 * (t.lh ?? Math.min(t.ch, 20)));
+      for (const e of a.results) for (const v of Object.values(e.vps)) if (v.truncated) v.truncated = v.truncated.filter(isTruncated);
       all.results.push(...a.results);
       all.errors.push(...a.errors);
       if (a.worst) all.worst = a.worst;
