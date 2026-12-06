@@ -1,0 +1,288 @@
+# VERSUS // ARCHIVE — Bibbia di Design, Architettura Tecnica & Piano Operativo
+
+> **Nota per Claude Opus 5.5**: Questo documento definisce le fondamenta tecniche, il perimetro estetico e il piano a fasi del progetto. All'interno di questa cornice hai **ampia libertà creativa**: sentiti libero di proporre e implementare dettagli memorabili, twist di gameplay divertenti, finezze registiche di camera, trovate visive in-engine e chicche da appassionati che rendano il gioco irresistibile da giocare in due. L'obiettivo supremo è il **divertimento puro** unito a una presentazione 3D di altissimo livello.
+
+---
+
+## 0. REGOLE FERREE DI ESECUZIONE (ANTI-LOOP & EFFICIENZA)
+
+Rispetta queste regole per tutta la durata dello sviluppo:
+1. **Sviluppo a Fasi Rigide**: Lavora rigorosamente una fase alla volta (`Fase 1` → `Fase 5`). Non anticipare feature di fasi successive.
+2. **Niente Micro-Test Compulsivi**: NON lanciare build, server o test dopo ogni singola modifica. Scrivi in modo pulito e organico tutti i moduli della fase corrente prima di verificare.
+3. **Un Solo Gate di Verifica per Fase**: Esegui la verifica (typecheck, build e controllo mirato) **esclusivamente al termine di ogni fase**. Se emergono errori, risolvili in massimo 2 iterazioni mirate e prosegui.
+4. **Asset Esterni Localizzati (Zero Hotlink a Runtime)**:
+   - **Immagini Personaggi**: reperite da internet tramite **Firecrawl** e salvate localmente in `public/assets/portraits/`.
+   - **Effetti Sonori (SFX)**: reperiti da internet tramite **Firecrawl** (fonti royalty-free/CC0) e salvati localmente in `public/assets/sfx/`.
+   - **Niente Audio Procedurale**: NON usare sintetizzatori Web Audio API per generare suoni finti. Usa audio reale scaricato e riprodotto tramite Web Audio API (`AudioBufferSourceNode` con pitch/gain variation) o `<audio>`/Howler-style manager.
+   - **Solo SFX, Zero Musiche**: NON scaricare né inserire colonne sonore, loop musicali o canzoni (verranno aggiunte in seguito dal creatore). Prevedi solo un volume master SFX e un pulsante Mute.
+5. **Tutto il Resto è In-Engine**: Tavolo, teche/lastre 3D, shader, illuminazione dinamica, particelle, distorsioni, tagli spaziali, crepe, fumo, scintille e UI sono interamente costruiti in Three.js / WebGPU / CSS.
+6. **Codice Pulito e Modulare**: Mantieni responsabilità ben separate (engine, dati, vfx, audio, stato di gioco, UI).
+
+---
+
+## 1. IDENTITÀ DEL GIOCO, GAMEPLAY LOOP & SPAZIO CREATIVO
+
+**Titolo**: **VERSUS // ARCHIVE** (Draft Comparativo Multiversale 3D)
+**Modalità**:
+- **2 Giocatori Locale a Turni** (modalità principale): entrambi i giocatori guardano lo stesso schermo, condividono la plancia 3D, vedono le stesse estrazioni e vivono insieme le animazioni e i colpi di scena.
+- **1P vs CPU** (modalità secondaria): utile per giocare da soli o testare rapidamente una partita completa.
+
+### Le 7 Categorie di Squadra
+Ogni giocatore riempie **7 slot** sul proprio lato del tavolo, uno per ciascuna categoria:
+1. **POTENZA (`PWR`)** — Forza fisica, output distruttivo, impatto bruto.
+2. **VELOCITÀ (`SPD`)** — Velocità di movimento, blitz, riflessi, iniziativa.
+3. **HAX / ABILITÀ (`HAX`)** — Poteri concettuali, manipolazione realtà/tempo, tecniche rotte.
+4. **RESISTENZA (`DUR`)** — Tanking, rigenerazione, stamina, immortalità/sopravvivenza.
+5. **INTELLIGENZA (`BIQ`)** — Battle IQ, strategia, tattica, genio puro, manipolazione.
+6. **MAESTRIA (`SKL`)** — Tecnica marziale, controllo armi, precisione assoluta.
+7. **CAPITANO (`CAP`)** — Aura, leadership, carisma e fattore clutch. Oltre allo scontro diretto, il Capitano potenzia la squadra (es. `+5` alla categoria più forte del proprio team o aura passiva) e decide l'eventuale **Sudden Death** in caso di parità finale.
+
+### Flusso di una Partita
+1. **Draft a Turni (14 estrazioni alternate, 7 a testa)**:
+   - Il sistema genera un pool bilanciato ma imprevedibile (garantendo tensione: un mix di Common/Cult, Rare, Epic e almeno 2-3 potenziali drop Mythic/OP a partita).
+   - Al turno del giocatore attivo, il **Piedistallo Centrale** si attiva, la sala reagisce con le luci e il personaggio appare con la sua **micro-animazione d'entrata tematizzata** (o con la sua **cinematica OP** se Mythic).
+   - Il giocatore sceglie **immediatamente** in quale slot libero posizionare la lastra. La lastra spicca un breve volo parabolico 3D e si incastra fisicamente nello slot con impatto e SFX dedicati.
+2. **Strumenti Tattici (Libertà Creativa Incoraggiata)**:
+   - **REROLL (`×1` a testa)**: Scarta il personaggio appena estratto (espulsione fisica della lastra dal piedistallo) e ne estrae un altro.
+   - **FINAL SWAP (`×1` a testa)**: Terminato il draft, prima dello scontro, ciascun giocatore ha una finestra tattica in cui può scambiare la posizione di **2 personaggi** già piazzati nel proprio team (o passare).
+   - **Sinergie d'Archivio**: Piazzare 2 o più personaggi con tag condivisi (es. stessa serie, `Villain`, `Speedster`, `Godslayer`, `Mecha`, `Shonen`, `RPG-Hero`, `Cosmic`, `Anti-Hero`, `Meme-Legend`) accende **filamenti luminosi fisici in 3D** che collegano le rispettive lastre sul tavolo, conferendo bonus numerici trasparenti.
+   - **Spazio Creativo Extra**: Sentiti libero di aggiungere 1 o 2 piccole meccaniche opzionali che aumentino il divertimento e la rigiocabilità (es. un *Modificatore di Match* casuale all'inizio partita tipo "Sudden Overdrive", "Cult Chaos" o "Standard", oppure un badge *MVP / Clutchest Pick* a fine match), purché il core loop resti immediato, leggibile in 3 secondi e mai macchinoso.
+3. **Showdown 3D (Scontro Categoria per Categoria)**:
+   - La camera scende in inquadratura bassa e cinematografica.
+   - Dalla categoria 1 alla 7, le due lastre rivali si sollevano dai rispettivi slot e si fronteggiano al centro sotto i riflettori.
+   - Le statistiche (base + bonus Sinergia/Capitano) salgono con animazione scattosa e SFX meccanici.
+   - La lastra vincitrice **carica e colpisce fisicamente** quella perdente (scintille, rimbalzo, inclinazione, micro-crepa emissiva temporanea sul vetro, punto illuminato sul segnapunti diegetico del tavolo).
+   - Vince chi conquista più categorie (al meglio delle 7). In caso di pareggio punti, **Sudden Death** tra i due Capitani (confronto `OVERALL` + aura finale).
+
+---
+
+## 2. DIREZIONE ARTISTICA & ESTETICA: "ARCHIVIO CINETICO"
+
+**Divieto assoluto di estetica banale "AI cyberpunk viola/ciano", neon gratuiti o glassmorphism generico.**
+
+### Concept Visivo
+Immagina un **caveau collezionistico brutalista** ispirato all'architettura di Tadao Ando, al design industriale di Dieter Rams e alla grafica editoriale svizzera/giapponese. Un luogo solenne, tattile e pesante, che però **esplode di energia cinetica e colore** ogni volta che un personaggio viene evocato.
+
+### L'Ambiente 3D (The Monolith Table)
+- **La Plancia**: Un grande tavolo scultoreo in **basalto scuro opaco** (`#16171A`, roughness alta con micro-grana procedurale) con lastre intarsiate in **travertino caldo** (`#CFC7B8`) e binari/incisioni in **ottone spazzolato** (`#A68B5B`).
+- **Layout Fisico**:
+  - 7 alloggiamenti incassati sul lato sinistro (**P1 — Vermiglio Tipografico `#E83828`**).
+  - 7 alloggiamenti incassati sul lato destro (**P2 — Cobalto Elettrico `#1D5BFF`**).
+  - **Piedistallo Centrale di Estrazione**: piattaforma rialzata con anello meccanico rotante in metallo fresato che si illumina in base alla rarità e al colore del personaggio in arrivo.
+- **Elementi Diegetici sul Tavolo**:
+  - Indicatori luminosi fisici di punteggio (7 moduli LED caldi per lato incastonati nel bordo frontale del tavolo).
+  - Barra di stato turno integrata nella cornice del tavolo (vira verso Vermiglio o Cobalto).
+  - Sfondo architettonico: pilastri brutalisti in penombra, fessure di luce radente e leggera foschia atmosferica che reagisce ai flash delle animazioni OP.
+  - *Libertà creativa*: puoi aggiungere dettagli architettonici coerenti (es. incavi numerati 01–07, micro-luci di stato sotto ogni slot, leggera levitazione magnetica delle lastre attive).
+
+### Le Lastre Personaggio (3D Graded Monolith Slabs)
+Ogni personaggio è una **lastra collezionistica spessa e fisica** (stile teca PSA/BGS in metallo e acrilico), mai un semplice rettangolo piatto:
+- **Struttura**: Cornice smussata 3D con placca superiore incisa (nome, serie, badge rarità), fondo scuro, ritratto ad alta nitidezza incassato e strato frontale di vetro fisico (`MeshPhysicalMaterial` con `clearcoat`, riflessi dinamici e sottile parallasse).
+- **Trattamento per Rarità**:
+  - `common` (Cult/Standard): Alluminio anodizzato satinato opaco, incisioni pulite.
+  - `rare`: Bronzo scuro spazzolato con bordo luminoso sottile.
+  - `epic`: Acciaio brunito con riflesso dicroico/iridescente animato via shader.
+  - `mythic` (OP): Ossidiana nera lucida con **venature Kintsugi dorate (`#E6B84C`) emissive** pulsanti e particelle ambientali leggere.
+
+### Illuminazione Dinamica & WebGPU
+- Usa `three/webgpu` (`WebGPURenderer` con `await renderer.init()`) e fallback trasparente a WebGL2 se il browser non espone `navigator.gpu`.
+- **Rig Luci**:
+  - **Key Spotlight Centrale**: faretto motorizzato sopra il Piedistallo Centrale con cono volumetrico leggero in-engine. Cambia dinamicamente colore, intensità e apertura in sincronia con il personaggio estratto.
+  - **Luci Laterali P1 / P2**: luci direzionali/spot con ombre reali morbide proiettate dalle lastre sul basalto.
+  - **Luci Dinamiche VFX**: `PointLight` temporanei gestiti in pool per esplosioni, fendenti, fulmini e impatti durante lo Showdown.
+  - **Riflessi PBR**: `PMREMGenerator` con `RoomEnvironment` procedurale per riflessi realistici su ottone, ossidiana e vetro.
+
+### Camera Cinematografica
+- **Idle / Draft**: Inquadratura dall'alto leggermente inclinata (stile tavolo tattico) con micro-respiro impercettibile.
+- **Reveal Standard**: Leggero dolly-in fluido verso il Piedistallo Centrale.
+- **Reveal Mythic / OP**: Stacco drammatico con abbassamento dell'angolo, FOV dinamico, camera shake calibrato sugli impatti e ritorno morbido.
+- **Showdown**: Inquadratura bassa laterale/frontale sui due contendenti al centro del tavolo.
+
+### UI Editoriale (Overlay Minimalista)
+- Tipografia: **Syne** o **Oswald** per i titoli imponenti + **JetBrains Mono** per statistiche, codici archivio e tag.
+- Linee nette `1px`, palette ad alto contrasto (`#F2EDE4` carta d'archivio su `#0E0F12` grafite), zero ingombro: il tavolo 3D deve occupare almeno l'80% dello schermo.
+
+---
+
+## 3. ARCHITETTURA TECNICA & STRUTTURA PROGETTO
+
+- **Stack**: Vite + TypeScript (strict) + Three.js (`three/webgpu`) + Tailwind CSS.
+- **Struttura Cartelle**:
+```text
+src/
+  main.ts
+  config/
+    categories.ts       # 7 categorie, regole Capitano, pesi e definizioni Sinergie
+    sfxManifest.ts      # Mappatura semantica degli SFX locali (ui, card, impact, vfx, mythic)
+  data/
+    roster.ts           # Tipi TypeScript + loader/helper del roster
+    roster.json         # Database 135-150 personaggi con stats, tags, vfx, imagePath
+  engine/
+    RendererManager.ts  # WebGPURenderer + fallback WebGL2, toneMapping, resize
+    SceneManager.ts     # Tavolo brutalista, 14 slot, piedistallo, luci dinamiche, rig camera
+    SlabFactory.ts      # Generatore procedurale Lastre 3D + cache texture + preloader
+    AudioManager.ts     # Player SFX reali (AudioBuffer cache, pitch jitter, spatial/gain, mute)
+  vfx/
+    VFXManager.ts       # Pool particelle, mesh temporanee, luci dinamiche, camera shake
+    archetypes.ts       # 12+ archetipi parametrici per micro-animazioni d'entrata
+    mythicCinematics.ts # 18-22 sequenze cinematiche esclusive per personaggi OP/Mythic
+  game/
+    GameState.ts        # State machine turn-based completa
+    SynergyEngine.ts    # Calcolo sinergie e rendering filamenti 3D sul tavolo
+    CpuOpponent.ts      # IA leggera per 1P vs CPU
+  ui/
+    HUDController.ts    # Overlay editoriale, selezione slot, Reroll/Swap, Archive Gallery
+scripts/
+  fetch-portraits.mjs   # Script Node + Firecrawl per scaricare e validare tutti i ritratti
+  fetch-sfx.mjs         # Script Node + Firecrawl per scaricare e validare tutti gli SFX reali
+public/
+  assets/
+    portraits/          # Immagini reali dei personaggi (<id>.webp/.jpg/.png)
+    sfx/                # File audio reali (.mp3/.ogg/.wav) - SOLO effetti sonori, ZERO musiche
+```
+
+---
+
+## 4. MEGA-ROSTER (135–150+ PERSONAGGI) & PIPELINE FIRECRAWL
+
+### Composizione del Roster
+Costruisci un roster **enorme, vario e divertentissimo** (target **140–150 personaggi**, minimo assoluto **130**), bilanciato per creare dilemmi reali nel draft (es. personaggi fortissimi in 1-2 stat e debolissimi in altre, glass cannon, geni puri, tank immortali, meme pick a sorpresa):
+- **Anime & Manga (~50)**: Goku, Gojo Satoru, Saitama, Luffy, Naruto, Ichigo, Giorno Giovanna, Jotaro Kujo, Dio Brando, Guts, Griffith, Makima, Sukuna, Levi Ackerman, Edward Elric, Spike Spiegel, Mob, Simon the Digger, Killua, Meruem, Madara, Aizen, Frieren, Denji, Eren Yeager, Lelouch, Light Yagami, Alucard, Vash the Stampede, Asuka, Bondrewd, Thorfinn, Musashi Miyamoto, Yujiro Hanma, Baki, Todo Aoi, Joseph Joestar, Reigen Arataka, Mumen Rider, King, Buggy, Anya Forger, Senku, Yusuke Urameshi, Kenshiro, Saber, Gilgamesh, Sung Jin-Woo, Rimuru Tempest, Shinra Kusakabe.
+- **Videogiochi (~50)**: Kratos, Doom Slayer, Vergil, Dante, Sephiroth, Cloud Strife, Solid Snake, Big Boss, Master Chief, Kirby, Link, Samus Aran, Bayonetta, Malenia, Radahn, Geralt of Rivia, Arthur Morgan, Sonic, Shadow, Mario, Leon S. Kennedy, Sora, Joker (Persona 5), 2B, Raiden (MGR), Senator Armstrong, GLaDOS, Steve (Minecraft), Asura, V1 (Ultrakill), Zagreus, Hollow Knight, Sans, Peppino Spaghetti, Waluigi, Patches, Kazuma Kiryu, Goro Majima, Sekiro, Commander Shepard, Ezio Auditore, Gordon Freeman, Cuphead, Shovel Knight, Phoenix Wright, Dan Hibiki, Jin Sakai, Sub-Zero, Scorpion, Ryu.
+- **Comics & Cult Multiversale (~40)**: Batman, Superman, Spider-Man, Dr. Manhattan, Scarlet Witch, Invincible, Omni-Man, Homelander, Doctor Doom, Thanos, Deadpool, Wolverine, The Flash, Daredevil, Spawn, Hellboy, Sentry, Silver Surfer, Magneto, Nightwing, Green Lantern, Ghost Rider, Thor, Hulk, Iron Man, Joker, Rorschach, John Constantine, Squirrel Girl, Kite Man, Mysterio, Moon Knight, Swamp Thing, Lobo, Plastic Man, Booster Gold, Ben 10 (Alien X), Samurai Jack, Darth Vader, Gandalf.
+
+*(Hai libertà di sostituire/aggiungere chicche cult o anime/giochi amatissimi mantenendo alta la varietà e il bilanciamento).*
+
+### Schema Dati (`CharacterData`)
+```ts
+export type Rarity = 'common' | 'rare' | 'epic' | 'mythic';
+export type Medium = 'anime' | 'game' | 'comic';
+export type EntranceArchetype =
+  | 'slash' | 'impact' | 'glitch' | 'flame' | 'frost' | 'shadow'
+  | 'cosmic' | 'lightning' | 'halftone' | 'aura' | 'stealth' | 'mech';
+
+export interface CharacterData {
+  id: string;
+  name: string;
+  series: string;
+  medium: Medium;
+  rarity: Rarity;
+  tagline: string;
+  stats: {
+    pwr: number; // 1-100
+    spd: number;
+    hax: number;
+    dur: number;
+    biq: number;
+    skl: number;
+    cap: number;
+  };
+  tags: string[];
+  vfx: {
+    archetype: EntranceArchetype;
+    mythicCinematicId?: string;
+    primaryColor: string;
+    secondaryColor: string;
+    sfxKey: string; // chiave da sfxManifest.ts (es. "vfx_slash", "mythic_void")
+  };
+  imagePath: string; // "/assets/portraits/<id>.<ext>"
+}
+```
+
+### Pipeline Immagini Locali (Firecrawl)
+1. Usa **Firecrawl** per individuare URL immagine reali, puliti e centrati sul personaggio per tutto il roster.
+2. Esegui `scripts/fetch-portraits.mjs` per scaricare tutte le immagini in `public/assets/portraits/`, validando `content-type: image/*` e dimensione minima (> 4KB).
+3. Per eventuali fallimenti (403/404), genera un elenco compatto dei soli ID mancanti ed esegui **un unico pass mirato di recupero** via Firecrawl fino a raggiungere il **100% di ritratti locali validi** (zero placeholder).
+
+---
+
+## 5. PIPELINE AUDIO REALE (SOLO SFX DA INTERNET — ZERO MUSICA, ZERO SYNTH)
+
+### Regole Audio
+- **Niente audio procedurale**: ogni suono del gioco deve essere un vero file audio scaricato da internet (fonti libere/CC0 come Freesound, Pixabay SFX, Mixkit, Kenney/OpenGameArt o equivalenti reperiti via Firecrawl) e salvato in `public/assets/sfx/`.
+- **Solo Effetti Sonori**: nessuna musica di sottofondo, nessuna traccia ambient melodica.
+- **AudioManager.ts**: carica e decodifica i file locali in `AudioBuffer` (con sblocco automatico al primo click dell'utente), gestisce `play(sfxKey, { volume, pitchJitter, delay })` per evitare ripetitività (piccola variazione di pitch ±4% sui suoni ripetuti) e offre un controllo **Mute / Volume** sempre accessibile.
+
+### Catalogo Minimo SFX da Scaricare (`public/assets/sfx/`)
+1. **UI & Tavolo**:
+   - `ui_hover.mp3` — micro-click tattile secco.
+   - `ui_click.mp3` — click meccanico preciso (stile interruttore analogico).
+   - `ui_reroll.mp3` — espulsione meccanica / scarto rapido.
+   - `ui_swap.mp3` — scambio magnetico / doppio whoosh.
+2. **Estrazione & Lastre**:
+   - `card_draw.mp3` — risveglio del piedistallo + scorrimento.
+   - `card_place.mp3` — impatto pesante e soddisfacente della lastra sul basalto.
+   - `rarity_rare.mp3` — chime metallico pulito.
+   - `rarity_epic.mp3` — risonanza profonda + shimmer.
+   - `rarity_mythic_alert.mp3` — drop cinematografico / sub-bass impact che annuncia un personaggio OP.
+3. **Archetipi VFX (Entrate)**:
+   - `vfx_slash.mp3` (lama/katana), `vfx_impact.mp3` (colpo pesante/terremoto), `vfx_glitch.mp3` (distorsione digitale), `vfx_flame.mp3` (fiammata), `vfx_frost.mp3` (cristalli di ghiaccio), `vfx_shadow.mp3` (risucchio oscuro), `vfx_cosmic.mp3` (risonanza spaziale), `vfx_lightning.mp3` (tuono/scarica elettrica), `vfx_halftone.mp3` (pop/whoosh fumettistico), `vfx_aura.mp3` (power-up energetico), `vfx_stealth.mp3` (soffio/fumo rapido), `vfx_mech.mp3` (servo-motore/aggancio meccanico).
+4. **Showdown & Vittoria**:
+   - `stat_tick.mp3` — tick rapido per conteggio statistiche.
+   - `clash_hit.mp3` — scontro violento tra le due lastre.
+   - `clash_crack.mp3` — vetro che si incrina sulla lastra sconfitta.
+   - `synergy_link.mp3` — aggancio armonico quando si attiva una sinergia.
+   - `round_win.mp3` — conferma punto categoria.
+   - `match_victory.mp3` — stinger finale breve d'impatto (effetto sonoro, non canzone).
+
+---
+
+## 6. MICRO-ANIMAZIONI D'ENTRATA & SEQUENZE OP (IN-ENGINE)
+
+### Livello 1 — 12 Archetipi Parametrici (Tutti i Personaggi)
+Ogni personaggio che appare nel draft esegue una micro-animazione 3D fluida (~0.8–1.2s) guidata da `archetype`, `primaryColor`, `secondaryColor` e dal relativo `sfxKey`:
+- `slash`, `impact`, `glitch`, `flame`, `frost`, `shadow`, `cosmic`, `lightning`, `halftone`, `aura`, `stealth`, `mech`.
+Ogni archetipo muove la lastra, cambia il faretto centrale, emette particelle/mesh procedurali e riproduce il proprio SFX reale.
+
+### Livello 2 — 18+ Sequenze Cinematiche Esclusive MYTHIC / OP
+Quando esce un personaggio `mythic`, le luci del tavolo si abbassano, la camera si avvicina e parte una **sequenza 3D multi-fase (~2.2–2.8s, skippabile con click)** prima che la lastra si stabilizzi.
+Implementa almeno **18 sequenze esclusive** tematizzate (puoi arricchirle o aggiungerne altre a tua discrezione):
+1. **Gojo Satoru (`domain-void`)**: Sfera oscura in espansione, inversione cyan/bianco, detriti a gravità zero.
+2. **Vergil (`judgment-cut`)**: Freeze breve, 8 piani di taglio blu-ciano che squarciano lo spazio attorno al piedistallo + frammenti.
+3. **Saitama (`one-punch`)**: Entrata asciutta e silenziosa seguita da un singolo pugno rosso-oro che fa sobbalzare fisicamente tutte le lastre già sul tavolo.
+4. **Goku (`ultra-surge`)**: Pilastro di plasma oro/argento, rocce procedurali levitanti, flash ascendenti.
+5. **Doom Slayer (`rip-and-tear`)**: Caduta devastante, crepa lavica luminosa sul piedistallo, luci della sala virate al rosso inferno.
+6. **Dr. Manhattan (`atomic-reassemble`)**: Sciame di particelle elettriche in orbita atomica che collassano materializzando la lastra.
+7. **Giorno Giovanna (`requiem-loop`)**: 3 copie fantasma dorate in eco temporale che convergono nella lastra originale.
+8. **Kirby (`warp-star-singularity`)**: Arrivo rimbalzante su stella pastello seguito da un vortice gravitazionale che risucchia le particelle.
+9. **Kratos (`spartan-rage`)**: Due scie infuocate incrociate (Lame del Caos) con cenere e brace.
+10. **Sephiroth (`supernova-wing`)**: Piume nere procedurali nella luce verde-argento + fendente diagonale sull'intera plancia.
+11. **Scarlet Witch (`chaos-hex`)**: Esagoni cremisi che si tessono a mezz'aria distorcendo le luci del tavolo.
+12. **Sonic / The Flash (`speedforce-blitz`)**: La lastra sfreccia 3 volte attorno all'intero tavolo con scia elettrica continua prima di inchiodare al centro.
+13. **Simon the Digger (`giga-drill`)**: Spirale energetica verde smeraldo che avvita verso l'alto forando il cono di luce.
+14. **V1 (`ultrakill-ricochet`)**: Moneta d'oro 3D lanciata in aria e colpita da un raggio railgun rimbalzante dritto sulla lastra.
+15. **Superman (`solar-flare`)**: Discesa dall'alto con raggio solare dorato e onda d'urto blu-rossa.
+16. **Sukuna / Aizen (`shrine-slash`)**: Tagli invisibili rossi fulminei a raffica o frantumazione illusoria dello spazio.
+17. **Doctor Doom (`latverian-decree`)**: Pilastro smeraldo, fulmini arcani e corona di rune geometriche rotanti.
+18. **Sans (`gaster-flash`)**: Buio improvviso sul tavolo, flash singolo di luce ciano e apparizione beffarda.
+
+---
+
+## 7. PIANO OPERATIVO A FASI (CON GATE DI VERIFICA)
+
+### FASE 1 — Engine 3D WebGPU, Tavolo "Archivio Cinetico" & Lastre
+- Inizializza Vite + TypeScript + Tailwind + Three.js (`three/webgpu`).
+- Implementa `RendererManager.ts` (WebGPU + fallback WebGL2), `SceneManager.ts` (tavolo basalto/travertino/ottone, 14 slot con marcatori diegetici, Piedistallo Centrale, rig luci dinamiche, camera rig), `SlabFactory.ts` (geometria lastra 3D, vetro fisico, 4 materiali rarità incluso Kintsugi) e `AudioManager.ts` (player SFX reali pronto a caricare il manifest).
+- **GATE FASE 1**: `npm run typecheck` + `npm run build` puliti (0 errori).
+
+### FASE 2 — Mega-Roster (135-150 Personaggi), Ritratti & SFX Reali via Firecrawl
+- Crea `src/config/categories.ts`, `src/config/sfxManifest.ts`, `src/data/roster.ts` e genera `src/data/roster.json` (135–150 personaggi curati, bilanciati e divertenti).
+- Usa **Firecrawl** + `scripts/fetch-portraits.mjs` per scaricare e validare localmente il 100% dei ritratti in `public/assets/portraits/`.
+- Usa **Firecrawl** + `scripts/fetch-sfx.mjs` per scaricare e validare localmente tutto il catalogo SFX reali in `public/assets/sfx/` (solo effetti sonori, zero musiche).
+- **GATE FASE 2**: Script di audit che confermi 100% di ritratti locali validi e 100% di SFX locali validi + `npm run typecheck`.
+
+### FASE 3 — Motore Coreografico: 12 Archetipi VFX & 18+ Cinematiche OP
+- Implementa `VFXManager.ts` (particle pool, luci temporanee, camera shake, flash faretto).
+- Implementa `src/vfx/archetypes.ts` (tutti i 12 archetipi collegati agli SFX reali).
+- Implementa `src/vfx/mythicCinematics.ts` (tutte le 18+ sequenze OP esclusive con SFX reali).
+- **GATE FASE 3**: `npm run typecheck` + `npm run build`.
+
+### FASE 4 — Gameplay Loop Completo, Sinergie, Showdown 3D & HUD Editoriale
+- Implementa `GameState.ts` (`TITLE` → `DRAFT_DRAW` → `DRAFT_REVEAL` → `DRAFT_PLACE` con Reroll → `FINAL_SWAP` → `SHOWDOWN` 1v1 fisico categoria per categoria + Sudden Death → `VICTORY`).
+- Implementa `SynergyEngine.ts` (calcolo bonus + filamenti luminosi 3D tra lastre), `CpuOpponent.ts` (1P vs CPU) e `HUDController.ts` (interfaccia editoriale nitida + **Archive Gallery** per sfogliare tutti i personaggi e testare le loro animazioni d'entrata sul tavolo 3D).
+- **GATE FASE 4**: `npm run typecheck` + `npm run build` + verifica del flusso completo di gioco senza errori.
+
+### FASE 5 — Polish Finale, Preloading & Game Feel
+- Preloading intelligente delle texture del pool di partita per azzerare qualsiasi micro-stutter durante il draft.
+- Rifinitura easing, hover tattile sugli slot 3D, bilanciamento volumi SFX + pulsante Mute, responsività HUD su 1080p/laptop.
+- **GATE FASE 5 (FINALE)**: `npm run typecheck` + `npm run build` puliti, audit finale asset, breve riepilogo di avvio.
