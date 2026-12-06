@@ -48,6 +48,11 @@ class Cancelled extends Error {
 
 const emptyRow = (): (Slab | null)[] => [null, null, null, null, null, null, null];
 
+/** Pitch of the slab presented on the pedestal (tilted towards the overhead camera). */
+// -0.8 ≈ square to the idle camera. Keep clear of ~-0.55…-0.72: there the glass mirrors the room's
+// front softbox (env) and the front fill light straight into the lens (white veil + glare spot).
+const PRESENT_TILT = -0.8;
+
 /**
  * Orchestrates a whole match on the Monolith Table: drives the GameState from player
  * input / CPU decisions and stages every step (reveals, flights, rerolls, swaps,
@@ -66,6 +71,9 @@ export class MatchDirector {
   private session = 0;
   private input: InputMode = { kind: 'none' };
   private hovered: SlotAnchor | null = null;
+  /** The hover comes from a dossier column (pointer over the HUD, not over the canvas). */
+  private hudHover = false;
+  private canvas: HTMLCanvasElement | null = null;
   private readonly ndc = new THREE.Vector2(-10, -10);
   private pointerActive = false;
   private idleTween: gsap.core.Animation | null = null;
@@ -82,6 +90,10 @@ export class MatchDirector {
 
   constructor(d: DirectorDeps) {
     this.d = d;
+    // the gallery panel is sized from the UI scale: re-centre the pedestal beside it on resize
+    d.rm.onResize(() => {
+      if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
+    });
     this.synergy = new SynergyEngine(d.sm.fxRoot, d.audio);
     this.showdown = new Showdown(d.vfx, d.hud, this.synergy, this.slabs);
     const rng = mulberry32(randomSeed());
@@ -106,6 +118,7 @@ export class MatchDirector {
       title: () => this.toTitle(),
       quit: () => this.toTitle(),
       slotKey: (i) => this.slotKey(i),
+      slotHover: (i) => this.hoverFromHud(i),
     };
   }
 
@@ -117,12 +130,18 @@ export class MatchDirector {
      Input
      ────────────────────────────────────────────────────────────── */
   bindInput(canvas: HTMLCanvasElement): void {
-    canvas.addEventListener('pointermove', (e) => {
+    this.canvas = canvas;
+    const aim = (e: PointerEvent): void => {
       const r = canvas.getBoundingClientRect();
       this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       this.pointerActive = true;
-    });
-    canvas.addEventListener('pointerleave', () => {
+      this.hudHover = false;
+    };
+    canvas.addEventListener('pointermove', aim);
+    // touch has no hover: aim on press, and keep the aim through the lift (pointerleave fires before click)
+    canvas.addEventListener('pointerdown', aim);
+    canvas.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
       this.ndc.set(-10, -10);
       this.pointerActive = false;
     });
@@ -136,12 +155,18 @@ export class MatchDirector {
       active.skip();
       return;
     }
+    // act on what is under the cursor now, not on last frame's hover (fast flick + click)
+    if (this.pointerActive) this.syncHover();
     if (this.input.kind === 'place' && this.hovered) {
       const slot = this.hovered.index;
       this.d.audio.play('ui_click', { volume: 0.8 });
       this.resolvePlacement({ kind: 'place', slot });
     } else if (this.input.kind === 'swap' && this.hovered) {
       this.toggleSwapPick(this.hovered.index);
+    } else if (this.input.kind === 'place') {
+      const p = this.input.player;
+      const h = this.sm.pickSlot(this.ndc);
+      if (h && h.player === p && this.gs.player(p).team[h.index]) this.nudgeTaken(p, h.index);
     }
   }
 
@@ -171,7 +196,15 @@ export class MatchDirector {
     }
     if (k === 'escape') {
       if (this.inGallery) this.toTitle();
-      else if (this.gs.phase !== 'TITLE') void this.d.hud.confirmQuit().then((yes) => yes && this.toTitle());
+      else if (this.gs.phase !== 'TITLE') {
+        // the quit dialog doubles as a pause: choreography, CPU and showdown freeze until it closes
+        const scale = gsap.globalTimeline.timeScale();
+        gsap.globalTimeline.timeScale(0);
+        void this.d.hud.confirmQuit().then((yes) => {
+          if (gsap.globalTimeline.timeScale() === 0) gsap.globalTimeline.timeScale(scale);
+          if (yes) this.toTitle();
+        });
+      }
       return;
     }
     if (k === 'r') {
@@ -190,12 +223,34 @@ export class MatchDirector {
     if (this.d.entrance.active) return;
     if (this.input.kind === 'place') {
       const p = this.input.player;
-      if (this.gs.player(p).team[i]) return;
+      if (this.gs.player(p).team[i]) {
+        this.nudgeTaken(p, i);
+        return;
+      }
       this.d.audio.play('ui_click', { volume: 0.8 });
       this.resolvePlacement({ kind: 'place', slot: i });
     } else if (this.input.kind === 'swap') {
       this.toggleSwapPick(i);
     }
+  }
+
+  /** Occupied slot picked (key or click): its slab shakes its head, the LED blinks, nothing is placed. */
+  private nudgeTaken(p: PlayerId, i: number): void {
+    const s = this.slabs[p][i];
+    if (!s) return;
+    this.d.audio.play('ui_hover', { volume: 1.6, rate: 0.62 });
+    gsap.fromTo(s.body.rotation, { z: 0.08 }, { z: 0, duration: 0.5, ease: 'elastic.out(1.1, 0.25)', overwrite: 'auto' });
+    this.sm.slots[p][i]!.flashLed(5, 0.4);
+  }
+
+  /** A dossier column is hovered: light the matching 3D slot too (same feedback as pointing at the table). */
+  private hoverFromHud(i: number | null): void {
+    if ((this.input.kind !== 'place' && this.input.kind !== 'swap') || this.d.entrance.active) return;
+    const p = this.input.player;
+    const filled = i !== null && !!this.gs.player(p).team[i];
+    const slot = i === null || (this.input.kind === 'place' ? filled : !filled) ? null : this.sm.slots[p][i]!;
+    if (slot !== this.hovered) this.setHover(slot);
+    this.hudHover = !!slot;
   }
 
   private requestReroll(): void {
@@ -256,16 +311,8 @@ export class MatchDirector {
     this.synergy.update(dt, t);
     if (this.input.kind === 'place' || this.input.kind === 'swap') {
       if (!this.pointerActive || this.d.entrance.active) {
-        if (this.hovered && this.pointerActive === false) this.setHover(null);
-      } else {
-        const h = this.sm.pickSlot(this.ndc);
-        let target: SlotAnchor | null = null;
-        if (h && h.player === this.input.player) {
-          const filled = !!this.gs.player(h.player).team[h.index];
-          if (this.input.kind === 'place' ? !filled : filled) target = h;
-        }
-        if (target !== this.hovered) this.setHover(target);
-      }
+        if (this.hovered && !this.pointerActive && !this.hudHover) this.setHover(null);
+      } else this.syncHover();
     }
     if (this.showcase) {
       this.showcase.group.rotation.y = Math.sin(t * 0.35) * 0.45;
@@ -274,15 +321,33 @@ export class MatchDirector {
     this.d.hud.frame(this.sm.rig.camera);
   }
 
+  /** Raycast the pointer and hover the pickable slot under it (free in placement, filled in swap). */
+  private syncHover(): void {
+    if (this.input.kind !== 'place' && this.input.kind !== 'swap') return;
+    const h = this.sm.pickSlot(this.ndc);
+    let target: SlotAnchor | null = null;
+    if (h && h.player === this.input.player) {
+      const filled = !!this.gs.player(h.player).team[h.index];
+      if (this.input.kind === 'place' ? !filled : filled) target = h;
+    }
+    if (target !== this.hovered) this.setHover(target);
+  }
+
   /** Hover a slot (human pointer or CPU "thinking"). */
   private setHover(slot: SlotAnchor | null, silent = false): void {
     const prev = this.hovered;
-    if (prev && prev !== slot) {
-      if (this.input.kind === 'swap' || this.gs.phase === 'FINAL_SWAP') this.refreshSwapSlots();
-      else prev.setState(this.gs.player(prev.player).team[prev.index] ? 'filled' : 'available');
-      this.slabs[prev.player][prev.index]?.setHover(false);
-    }
+    // assign first: refreshSwapSlots() reads `hovered`, else the slot just left stays lit
     this.hovered = slot;
+    if (!slot) this.hudHover = false;
+    if (this.canvas) this.canvas.style.cursor = slot && !silent ? 'pointer' : '';
+    const swapping = this.input.kind === 'swap' || this.gs.phase === 'FINAL_SWAP';
+    if (prev && prev !== slot) {
+      if (swapping) this.refreshSwapSlots();
+      else {
+        prev.setState(this.gs.player(prev.player).team[prev.index] ? 'filled' : 'available');
+        this.slabs[prev.player][prev.index]?.setHover(false);
+      }
+    }
     if (slot) {
       const picked = this.input.kind === 'swap' && this.input.picks.includes(slot.index);
       if (!picked) slot.setState('hover');
@@ -290,18 +355,27 @@ export class MatchDirector {
       if (!silent) this.d.audio.play('ui_hover', { volume: 0.45 });
       this.synergy.highlight(slot.player, slot.index);
       this.d.hud.previewSlot(slot.index);
-      // the pedestal slab leans towards the hovered slot
+      // the pedestal slab leans towards the hovered slot: faces it, rolls into it, drifts a hair its way
       const ps = this.pedestalSlab;
       if (ps && this.gs.phase === 'DRAFT_PLACE') {
-        const c = slot.center;
-        const yaw = THREE.MathUtils.clamp(Math.atan2(c.x, 6) * 0.9, -0.5, 0.5);
-        gsap.to(ps.group.rotation, { y: yaw, duration: 0.35, ease: 'power2.out', overwrite: 'auto' });
+        const base = pedestalAnchor();
+        const dx = slot.center.x - base.x;
+        const dz = slot.center.z - base.z;
+        const yaw = THREE.MathUtils.clamp(Math.atan2(dx, 9) * 0.85, -0.55, 0.55);
+        const lean = { duration: 0.35, ease: 'power2.out', overwrite: 'auto' as const };
+        gsap.to(ps.group.rotation, { x: PRESENT_TILT - dz * 0.05, y: yaw, z: -Math.sign(dx) * 0.05, ...lean });
+        gsap.to(ps.group.position, { x: base.x + dx * 0.025, z: base.z + dz * 0.04, ...lean });
       }
     } else {
       this.synergy.highlight(null, null);
       this.d.hud.previewSlot(null);
       const ps = this.pedestalSlab;
-      if (ps && this.gs.phase === 'DRAFT_PLACE') gsap.to(ps.group.rotation, { y: 0, duration: 0.4, ease: 'power2.out', overwrite: 'auto' });
+      if (ps && this.gs.phase === 'DRAFT_PLACE') {
+        const base = pedestalAnchor();
+        const back = { duration: 0.4, ease: 'power2.out', overwrite: 'auto' as const };
+        gsap.to(ps.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, ...back });
+        gsap.to(ps.group.position, { x: base.x, z: base.z, ...back });
+      }
     }
   }
 
@@ -314,6 +388,8 @@ export class MatchDirector {
         else if (picks.includes(i)) s.setState('swapPick');
         else if (this.hovered === s) s.setState('hover');
         else s.setState('available');
+        // picked slabs levitate (magnetic lift) until the swap resolves; the hovered one rises too
+        this.slabs[pl][i]?.setHover(pl === p && (picks.includes(i) || this.hovered === s));
       });
     }
   }
@@ -322,6 +398,7 @@ export class MatchDirector {
      Table housekeeping
      ────────────────────────────────────────────────────────────── */
   private clearTable(): void {
+    this.d.factory.discardPrepared();
     for (const row of this.slabs) {
       row.forEach((s, i) => {
         if (s) {
@@ -347,6 +424,9 @@ export class MatchDirector {
     this.sm.resetScore();
     this.idleTween?.kill();
     this.idleTween = null;
+    this.hovered = null;
+    this.hudHover = false;
+    if (this.canvas) this.canvas.style.cursor = '';
   }
 
   private removeShowcase(): void {
@@ -408,8 +488,8 @@ export class MatchDirector {
     this.removeShowcase();
     this.clearTable();
     this.sm.rig.orbitSpeed = 0;
-    // keep the pedestal centred in the space right of the gallery panel
-    this.sm.rig.lensShift = Math.min(470, window.innerWidth * 0.4) / window.innerWidth / 2;
+    // keep the pedestal centred in the space right of the gallery panel (its width follows the UI scale)
+    this.sm.rig.lensShift = this.d.hud.galleryShift();
     void this.sm.rig.goTo('gallery', { duration: 1.4, ease: 'power3.inOut' });
     this.d.hud.hideTitle();
     this.d.hud.openGallery();
@@ -443,6 +523,7 @@ export class MatchDirector {
     }
     if (this.pedestalSlab) this.pedestalSlab.dispose();
     this.pedestalSlab = slab;
+    this.d.factory.trim([c.imagePath, ...this.galleryProps.map((s) => s.spec.imagePath)]);
     this.d.hud.galleryPlaying(c);
     const h = this.d.entrance.play({
       character: c,
@@ -481,10 +562,14 @@ export class MatchDirector {
     try {
       this.gs.newMatch({ mode, seed: opts.seed, first: opts.first });
       const deck = this.gs.deck!;
-      // warm the first draws, stream the rest
+      // previous match slabs are gone (clearTable): keep this deck's portraits, drop the oldest leftovers
+      this.d.factory.trim([...deck.main, ...deck.spares].map((c) => c.imagePath));
+      // portraits: the opening draws now, the rest streamed one at a time (idle-paced) so loading never
+      // competes with a reveal; the first pedestal slab compiles while the modifier is announced
       await this.d.factory.preload(deck.main.slice(0, 2));
       live();
-      void this.d.factory.preload([...deck.main, ...deck.spares]);
+      this.d.factory.prepare(deck.main[0]!);
+      void this.d.factory.stream([...deck.main.slice(2), ...deck.spares]);
 
       this.d.hud.matchStart(this.gs);
       void this.sm.rig.goTo('idle', { duration: 1.6, ease: 'power3.inOut' });
@@ -500,7 +585,12 @@ export class MatchDirector {
       await this.runShowdown(live);
     } catch (err) {
       if (err instanceof Cancelled) return;
-      throw err;
+      // never leave the players on a frozen table: log (tests still catch it), fall back to the title
+      console.error('[MatchDirector] match aborted:', err);
+      if (token === this.session) {
+        this.toTitle();
+        this.d.hud.toast('ERRORE · partita interrotta, ritorno al titolo', '#E83828');
+      }
     }
   }
 
@@ -550,7 +640,7 @@ export class MatchDirector {
     killSlabTweens(slab);
     const base = pedestalAnchor();
     gsap.to(slab.group.position, { x: base.x, y: base.y + 0.18, z: base.z, duration: 0.6, ease: 'power2.out' });
-    gsap.to(slab.group.rotation, { x: -0.62, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
+    gsap.to(slab.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
     this.idleTween?.kill();
     this.idleTween = gsap.to(slab.body.position, { y: 0.045, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.6 });
   }
@@ -563,6 +653,7 @@ export class MatchDirector {
     let c = gs.draw();
     let slab = await this.reveal(c, live);
     gs.revealDone();
+    this.prepareUpcoming();
 
     for (;;) {
       this.presentOnPedestal(slab);
@@ -583,10 +674,18 @@ export class MatchDirector {
       this.d.hud.update(gs);
       slab = await this.reveal(c, live);
       gs.revealDone();
+      this.prepareUpcoming();
     }
   }
 
+  /** Build + precompile the next pedestal slabs (next draw, next reroll spare) while the player decides. */
+  private prepareUpcoming(): void {
+    for (const next of this.gs.upcoming(1)) this.d.factory.prepare(next);
+  }
+
   private decidePlacement(player: PlayerId, live: () => void): Promise<PlacementDecision> {
+    // a stale hover (R pressed with the pointer on a slot) is re-acquired next frame, on the new slab
+    if (this.hovered) this.setHover(null, true);
     const p = this.gs.player(player);
     for (const pl of [0, 1] as PlayerId[]) {
       this.sm.slots[pl].forEach((s, i) => {
@@ -639,13 +738,16 @@ export class MatchDirector {
     this.slabs[player][slot] = slab;
     const anchor = this.sm.slots[player][slot]!;
     anchor.occupied = true;
+    // the landing target stays lit (and flares) while the slab flies in: click, key or CPU alike
+    anchor.setState('hover');
     this.d.hud.placed(player, slot, c, this.gs);
     this.d.audio.play('card_whoosh', { volume: 0.5, pan: player === 0 ? -0.3 : 0.3 });
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
     await flyToSlot(slab, player, slot, {
       onLand: () => {
-        landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], c.rarity === 'mythic' ? 1.35 : 1);
+        // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
         anchor.setState('filled');
+        landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], c.rarity === 'mythic' ? 1.35 : 1);
       },
     });
     live();

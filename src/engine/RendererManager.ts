@@ -48,6 +48,11 @@ export interface PostUniforms {
 
 type ResizeListener = (width: number, height: number) => void;
 
+/** Full-screen flash gain; prefers-reduced-motion players get a much softer flash (photosensitivity). */
+const FLASH_GAIN = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.1 : 3.0;
+/** Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain (≈ 2560×1600 device pixels). */
+const MAX_RENDER_PIXELS = 2560 * 1600;
+
 /**
  * Owns the WebGPURenderer (with transparent WebGL2 fallback), tone mapping,
  * the post-processing RenderPipeline and resize handling.
@@ -101,6 +106,7 @@ export class RendererManager {
     r.setClearColor(new THREE.Color('#0b0c0f'), 1);
 
     await r.init();
+    this.retainShaders();
 
     const backend = r.backend as unknown as { isWebGPUBackend?: boolean };
     this.backend = backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
@@ -146,7 +152,7 @@ export class RendererManager {
       const inv = vec3(1.0).sub(soft).mul(1.6);
       base.assign(mix(base, inv, p.invert));
       // flash
-      base.addAssign(p.flashColor.mul(p.flash).mul(3.0));
+      base.addAssign(p.flashColor.mul(p.flash).mul(FLASH_GAIN));
       // vignette (elliptical, editorial)
       const d = length(screenUV.sub(0.5).mul(vec2(1.0, 0.82)));
       const vig = smoothstep(0.82, 0.18, d);
@@ -161,6 +167,50 @@ export class RendererManager {
     const pipeline = new THREE.RenderPipeline(this.renderer);
     pipeline.outputNode = graded;
     this.pipeline = pipeline;
+  }
+
+  private compileQueue: Promise<void> = Promise.resolve();
+
+  /**
+   * Builds node shaders, GPU pipelines and texture uploads for `object` (it need not be in the scene yet)
+   * exactly as it will render inside `scene`, sliced by three's compile scheduler (~8 ms per frame) so the
+   * animation keeps flowing. No render target is set on purpose: the renderer's framebuffer target has the
+   * same attachment state (HalfFloat RGBA, MSAA samples, depth) as the post pipeline's scene pass, so the
+   * render objects built here are the ones the scene pass reuses. Calls are serialized: concurrent
+   * compileAsync() calls would interleave the renderer's shared pre-compile state.
+   */
+  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+    const run = async (): Promise<void> => {
+      // compile even what the current camera pose would cull (staging slabs sit at the origin)
+      const culled: THREE.Object3D[] = [];
+      object.traverse((o) => {
+        if (o.frustumCulled) {
+          o.frustumCulled = false;
+          culled.push(o);
+        }
+      });
+      try {
+        await this.renderer.compileAsync(object, camera, scene);
+      } finally {
+        for (const o of culled) o.frustumCulled = true;
+      }
+    };
+    const job = this.compileQueue.then(run, run);
+    this.compileQueue = job.catch(() => undefined);
+    return job;
+  }
+
+  /**
+   * three releases a shader program / pipeline as soon as its last material is disposed. Entrance VFX are
+   * rebuilt and disposed on every reveal, so the same programs were compiled + linked again each time
+   * (measured: 'impact' 21 programs, 'halftone' 15, on every play). Keep them for the session instead —
+   * the set is bounded by the distinct shaders the game uses. Guarded: no-op if three's internals change.
+   */
+  private retainShaders(): void {
+    const pipelines = (this.renderer as unknown as { _pipelines?: Record<string, unknown> })._pipelines;
+    if (!pipelines || typeof pipelines._releasePipeline !== 'function' || typeof pipelines._releaseProgram !== 'function') return;
+    pipelines._releasePipeline = () => undefined;
+    pipelines._releaseProgram = () => undefined;
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
@@ -192,6 +242,9 @@ export class RendererManager {
     if (w === this.width && h === this.height) return;
     this.width = w;
     this.height = h;
+    // A 4K / Retina laptop panel at full DPR is 6–8 MP through MSAA + bloom: cap the device pixels instead.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_RENDER_PIXELS / (w * h)));
+    this.renderer.setPixelRatio(Math.max(1, dpr));
     this.renderer.setSize(w, h, false);
     for (const l of this.resizeListeners) l(w, h);
   }

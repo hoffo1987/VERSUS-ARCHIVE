@@ -5,6 +5,7 @@ import {
   float,
   vec2,
   vec3,
+  vec4,
   uv,
   uniform,
   texture,
@@ -26,6 +27,8 @@ import {
   mx_noise_float,
   mx_hsvtorgb,
   cos,
+  exp,
+  output,
 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RARITY, type Rarity } from '../config/rarity';
@@ -99,6 +102,18 @@ type BoostU = THREE.UniformNode<'float', number>;
 
 function fresnelNode() {
   return float(1).sub(abs(dot(normalView, positionViewDirection))).pow(3.0);
+}
+
+/**
+ * Highlight shoulder for the printed face layers (portrait, plaque, stats strip): identity below
+ * `knee`, asymptotic to `ceil`. A print can never out-shine its paper white, so the face stays under
+ * the bloom threshold (0.92) even under the pedestal key spot and never blooms into a white veil.
+ */
+function printShoulder(knee = 0.6, ceil = 0.8) {
+  const head = ceil - knee;
+  const c = output.rgb;
+  const over = max(c.sub(knee), 0.0).div(head);
+  return vec4(min(c, knee).add(float(1).sub(exp(over.negate())).mul(head)), output.a);
 }
 
 function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMaterial {
@@ -246,8 +261,10 @@ export class Slab {
     const edge = min(min(u.x, float(1).sub(u.x)), min(u.y, float(1).sub(u.y)));
     const inset = smoothstep(0.0, 0.07, edge).mul(0.4).add(0.6);
     // Transparent wiki cut-outs are composited on a typographic backdrop in the character's colours.
-    const top = color(spec.vfx.primaryColor).mul(0.5);
-    const bottom = color(spec.vfx.secondaryColor).mul(0.18);
+    // uniforms, not constants: one compiled portrait shader for the whole roster (constant colours made every
+    // character's portrait a brand-new program, compiled on the frame its slab first appeared)
+    const top = uniform(new THREE.Color(spec.vfx.primaryColor)).mul(0.5);
+    const bottom = uniform(new THREE.Color(spec.vfx.secondaryColor)).mul(0.18);
     const grad = mix(bottom, top, u.y.pow(1.4));
     const glow = smoothstep(0.75, 0.0, length(u.sub(vec2(0.5, 0.7)).mul(vec2(1.0, 1.35)))).mul(0.55);
     const cell = fract(u.mul(vec2(34.0, 40.0))).sub(0.5);
@@ -256,8 +273,11 @@ export class Slab {
     const backdrop = grad.add(top.mul(glow)).add(vec3(dots, dots, dots));
     const pic = mix(backdrop, portraitTex.rgb, portraitTex.a);
     const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 });
-    portraitMat.colorNode = pic.mul(inset).mul(dimFactor);
-    portraitMat.emissiveNode = pic.mul(0.42).mul(inset).mul(this.portraitGlow).mul(dimFactor);
+    // Back-lit transparency with a lit share: the pedestal key spot puts ~2.2x the table's light on the
+    // face, so a lit-dominant print blew out there while table slots stayed fine.
+    portraitMat.colorNode = pic.mul(inset).mul(0.3).mul(dimFactor);
+    portraitMat.emissiveNode = pic.mul(0.6).mul(inset).mul(this.portraitGlow).mul(dimFactor);
+    portraitMat.outputNode = printShoulder();
     const win = new THREE.Mesh(g.window, portraitMat);
     win.position.set(0, WINDOW.y, FACE_Z + 0.0016);
     this.body.add(win);
@@ -275,6 +295,7 @@ export class Slab {
     const pt = texture(pTex);
     plaqueMat.colorNode = pt.rgb.mul(dimFactor);
     plaqueMat.emissiveNode = pt.rgb.mul(rarity === 'mythic' ? 0.5 : 0.16).mul(dimFactor);
+    plaqueMat.outputNode = printShoulder();
     const plaque = new THREE.Mesh(g.plaque, plaqueMat);
     plaque.position.set(0, PLAQUE.y, FACE_Z + 0.0016);
     this.body.add(plaque);
@@ -285,6 +306,7 @@ export class Slab {
     const ft = texture(fTex);
     footerMat.colorNode = ft.rgb.mul(dimFactor);
     footerMat.emissiveNode = ft.rgb.mul(0.3).mul(dimFactor);
+    footerMat.outputNode = printShoulder();
     const footer = new THREE.Mesh(g.footer, footerMat);
     footer.position.set(0, FOOTER.y, FACE_Z + 0.0016);
     this.body.add(footer);
@@ -407,12 +429,25 @@ export class Slab {
 }
 
 /* ── factory ────────────────────────────────────────────────────────────── */
+/** Renderer-side warm-up services (callbacks keep the factory renderer-agnostic; the FX lab runs without them). */
+export interface SlabWarmHooks {
+  /** Pre-builds shaders, pipelines and texture uploads for an object that is about to be shown. */
+  compile(object: THREE.Object3D): Promise<void>;
+  /** Uploads a texture (+ mipmaps) to the GPU ahead of its first render. */
+  upload(texture: THREE.Texture): void;
+}
+
 export class SlabFactory {
   private readonly loader = new THREE.TextureLoader();
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
   private readonly resolved = new Map<string, THREE.Texture>();
   private readonly maxAnisotropy: number;
   private readonly blank: THREE.Texture;
+  private warm: SlabWarmHooks | null = null;
+  /** Slabs built + precompiled ahead of their reveal (each consumed once by createReady). */
+  private readonly prepared = new Map<string, Promise<Slab>>();
+  /** One never-shown slab per rarity: keeps the shared slab programs referenced for the session. */
+  private readonly anchors: Slab[] = [];
 
   constructor(maxAnisotropy = 8) {
     this.maxAnisotropy = maxAnisotropy;
@@ -423,6 +458,11 @@ export class SlabFactory {
     ctx.fillRect(0, 0, 4, 4);
     this.blank = new THREE.CanvasTexture(c);
     this.blank.colorSpace = THREE.SRGBColorSpace;
+  }
+
+  /** Wire the renderer: portraits are decoded + uploaded when loaded, slabs are compiled before they are handed out. */
+  attachWarmup(hooks: SlabWarmHooks): void {
+    this.warm = hooks;
   }
 
   /** Load (and cache) a local portrait; resolves to a monogram if the file cannot decode. */
@@ -438,8 +478,16 @@ export class SlabFactory {
           tex.anisotropy = this.maxAnisotropy;
           tex.generateMipmaps = true;
           tex.minFilter = THREE.LinearMipmapLinearFilter;
-          this.resolved.set(key, tex);
-          resolve(tex);
+          // decode off the main thread, then upload (+ mipmaps) now instead of on the reveal frame
+          void decodeImage(tex.image).then(() => {
+            try {
+              this.warm?.upload(tex);
+            } catch (err) {
+              console.warn(`[SlabFactory] early upload skipped: ${key}`, err);
+            }
+            this.resolved.set(key, tex);
+            resolve(tex);
+          });
         },
         undefined,
         () => {
@@ -470,6 +518,28 @@ export class SlabFactory {
     );
   }
 
+  /**
+   * Bound portrait memory across many rematches / gallery sessions: drop the oldest cached portraits
+   * beyond `max` (each 640×768 portrait is ≈2.6 MB of VRAM with mips + its decoded image), never touching
+   * `keep`. Call when no live slab needs the dropped ones (match start); if one still does, three simply
+   * re-uploads it from its image on next use.
+   */
+  trim(keep: Iterable<string>, max = 40): number {
+    const keepSet = new Set(keep);
+    let excess = this.resolved.size - max;
+    let evicted = 0;
+    for (const [key, tex] of this.resolved) {
+      if (excess <= 0) break;
+      if (keepSet.has(key)) continue;
+      this.resolved.delete(key);
+      this.cache.delete(key);
+      tex.dispose();
+      excess--;
+      evicted++;
+    }
+    return evicted;
+  }
+
   /** Create a slab immediately; the portrait streams in if not yet cached. */
   create(spec: SlabSpec): Slab {
     const cached = this.resolved.get(spec.imagePath);
@@ -479,16 +549,102 @@ export class SlabFactory {
     return slab;
   }
 
-  /** Create a slab once its portrait is decoded. */
-  async createReady(spec: SlabSpec): Promise<Slab> {
+  /**
+   * Create a slab once its portrait is decoded and (with warm hooks) its shaders/pipelines are compiled,
+   * so its first frame on screen does no codegen, shader compile or texture upload.
+   * Picks up a slab built ahead of time by `prepare()`.
+   */
+  createReady(spec: SlabSpec): Promise<Slab> {
+    const ahead = this.prepared.get(spec.id);
+    if (ahead) {
+      this.prepared.delete(spec.id);
+      return ahead;
+    }
+    return this.build(spec);
+  }
+
+  /** Build + precompile a slab in the background (the next draw / reroll spare while the player decides). */
+  prepare(spec: SlabSpec): void {
+    if (!this.prepared.has(spec.id)) this.prepared.set(spec.id, this.build(spec));
+  }
+
+  /** Dispose slabs prepared for reveals that will not happen (match aborted / restarted). */
+  discardPrepared(): void {
+    for (const p of this.prepared.values()) void p.then((s) => s.dispose());
+    this.prepared.clear();
+  }
+
+  /** Stream portraits one at a time, idle-paced, so background loading never competes with a reveal. */
+  async stream(specs: Pick<SlabSpec, 'imagePath' | 'name' | 'vfx'>[]): Promise<void> {
+    for (const s of specs) {
+      if (this.cache.has(s.imagePath)) continue;
+      await this.loadPortrait(s);
+      await idle();
+    }
+  }
+
+  /**
+   * Boot warm-up: compile one slab per rarity (frame, rim line, backing, portrait, plaque, footer, glass,
+   * mythic motes) so no rarity compiles shaders on its first reveal. These slabs are never disposed: their
+   * live materials keep the shared programs referenced for the whole session. Returns the staging group so
+   * the caller can also draw it once behind the boot curtain (shadow-pass variants), or null if already done.
+   */
+  async warmup(): Promise<THREE.Group | null> {
+    if (!this.warm || this.anchors.length) return null;
+    const stage = new THREE.Group();
+    stage.name = 'slab-warmup';
+    const stats = Object.fromEntries(STAT_KEYS.map((k) => [k, 50])) as Record<StatKey, number>;
+    for (const rarity of ['common', 'rare', 'epic', 'mythic'] as const) {
+      const slab = new Slab(
+        {
+          id: `warmup-${rarity}`,
+          name: 'Archive',
+          series: 'Warm-up',
+          rarity,
+          stats,
+          vfx: { primaryColor: '#808080', secondaryColor: '#404040' },
+          imagePath: '',
+        },
+        this.blank,
+      );
+      this.anchors.push(slab);
+      stage.add(slab.group);
+    }
+    await this.warm.compile(stage);
+    stage.traverse((o) => (o.frustumCulled = false));
+    return stage;
+  }
+
+  private async build(spec: SlabSpec): Promise<Slab> {
     const tex = await this.loadPortrait(spec);
     const slab = new Slab(spec, tex);
     slab.fitPortrait(tex);
+    if (this.warm) {
+      try {
+        await this.warm.compile(slab.group);
+      } catch (err) {
+        console.warn(`[SlabFactory] precompile failed: ${spec.id}`, err);
+      }
+    }
     return slab;
   }
 }
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
+/** HTMLImageElement.decode(): decodes off the main thread so the GPU upload doesn't stall on it. */
+function decodeImage(image: unknown): Promise<void> {
+  const img = image as { decode?: () => Promise<void> } | null | undefined;
+  return img && typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve();
+}
+
+/** Resolves on the next idle period (bounded) so background work yields to animation frames. */
+function idle(timeout = 200): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => resolve(), { timeout });
+    else setTimeout(resolve, 32);
+  });
+}
+
 function serialFromId(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 33 + id.charCodeAt(i)) % 9973;

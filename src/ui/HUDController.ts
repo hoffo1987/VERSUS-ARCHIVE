@@ -25,6 +25,8 @@ export interface HudHandlers {
   title(): void;
   quit(): void;
   slotKey(i: number): void;
+  /** Pointer entered (index) / left (null) a dossier column. */
+  slotHover(i: number | null): void;
 }
 
 const noop = () => {};
@@ -61,6 +63,7 @@ export class HUDController {
     title: noop,
     quit: noop,
     slotKey: noop,
+    slotHover: noop,
   };
   private readonly audio: AudioManager;
   private readonly root: HTMLDivElement;
@@ -170,23 +173,25 @@ export class HUDController {
     const box = el(
       'div',
       'va-audio va-mono',
-      `<button data-mute class="va-mono" title="Mute (M)">SFX</button><input data-vol type="range" min="0" max="100" aria-label="Volume SFX">`,
+      `<button data-mute class="va-mono" title="Mute (M)" aria-label="Mute SFX (M)" aria-pressed="false">SFX</button><input data-vol type="range" min="0" max="100" aria-label="Volume SFX">`,
     );
     const btn = box.querySelector<HTMLButtonElement>('[data-mute]')!;
     const vol = box.querySelector<HTMLInputElement>('[data-vol]')!;
-    const sync = ({ muted, volume }: { muted: boolean; volume: number }) => {
+    // onChange() calls back at once with the current (localStorage-restored) state, then on every
+    // change from any source (button, M hotkey, slider)
+    this.audio.onChange(({ muted, volume }) => {
       btn.textContent = muted ? 'SFX · OFF' : 'SFX · ON';
       btn.style.color = muted ? 'var(--color-vermilion)' : '';
+      btn.setAttribute('aria-pressed', String(muted));
+      box.classList.toggle('va-audio--muted', muted);
       vol.value = String(Math.round(volume * 100));
-    };
-    sync({ muted: this.audio.muted, volume: this.audio.volume });
-    this.audio.onChange(sync);
-    btn.addEventListener('click', () => this.audio.toggleMute());
-    vol.addEventListener('input', () => {
-      this.audio.setVolume(Number(vol.value) / 100);
-      if (this.audio.muted && Number(vol.value) > 0) this.audio.setMuted(false);
     });
-    vol.addEventListener('change', () => this.audio.play('ui_click', { volume: 0.7 }));
+    btn.addEventListener('click', () => this.audio.toggleMute());
+    // setVolume() itself lifts mute when the slider goes above 0
+    vol.addEventListener('input', () => this.audio.setVolume(Number(vol.value) / 100));
+    // preview on a mid-mix sound (slab thud ≈ −15 LUFS-eq), not the quietest one: judging the level
+    // on a −25 click makes players crank it and get blasted by the first mythic entrance
+    vol.addEventListener('change', () => this.audio.play('card_place', { volume: 0.85 }));
     return box;
   }
 
@@ -501,8 +506,14 @@ export class HUDController {
     this.dossierEl.querySelectorAll<HTMLElement>('.va-stat.is-free').forEach((col) => {
       col.dataset.interactive = '';
       col.addEventListener('click', () => this.handlers.slotKey(Number(col.dataset.col)));
-      col.addEventListener('mouseenter', () => this.previewSlot(Number(col.dataset.col)));
-      col.addEventListener('mouseleave', () => this.previewSlot(null));
+      col.addEventListener('mouseenter', () => {
+        this.previewSlot(Number(col.dataset.col));
+        this.handlers.slotHover(Number(col.dataset.col));
+      });
+      col.addEventListener('mouseleave', () => {
+        this.previewSlot(null);
+        this.handlers.slotHover(null);
+      });
     });
     this.show(this.dossierEl, true);
   }
@@ -634,7 +645,11 @@ export class HUDController {
         <span class="va-stat__key va-mono">${i + 1}</span>
       </div>`;
     }).join('');
-    host.querySelectorAll<HTMLElement>('[data-col]').forEach((col) => col.addEventListener('click', () => this.handlers.slotKey(Number(col.dataset.col))));
+    host.querySelectorAll<HTMLElement>('[data-col]').forEach((col) => {
+      col.addEventListener('click', () => this.handlers.slotKey(Number(col.dataset.col)));
+      col.addEventListener('mouseenter', () => this.handlers.slotHover(Number(col.dataset.col)));
+      col.addEventListener('mouseleave', () => this.handlers.slotHover(null));
+    });
   }
 
   swapPicks(p: PlayerId, picks: number[], gs: GameState): void {
@@ -912,6 +927,11 @@ export class HUDController {
         this.handlers.galleryPlay(b.dataset.id!);
       }),
     );
+  }
+
+  /** Lens shift (fraction of the screen width) that centres the pedestal in the space right of the gallery panel. */
+  galleryShift(): number {
+    return this.gallery.getBoundingClientRect().width / Math.max(1, window.innerWidth) / 2;
   }
 
   openGallery(): void {

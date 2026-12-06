@@ -13,7 +13,6 @@ import {
   length,
   smoothstep,
   mix,
-  color,
   mx_noise_float,
   positionLocal,
   positionViewDirection,
@@ -446,7 +445,7 @@ function rocks(ctx: EntranceContext, pal: AuraPalette, d: RockData): Rocks {
   // undersides catch the aura from below + a thin aura rim on the silhouette (reads on dark basalt)
   const under = smoothstep(0.35, -0.85, normalWorld.y).mul(0.85).add(0.15);
   const rimF = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(2.2);
-  mat.emissiveNode = color(pal.body).mul(glow).mul(under.add(rimF.mul(0.9)));
+  mat.emissiveNode = uniform(new THREE.Color(pal.body)).mul(glow).mul(under.add(rimF.mul(0.9)));
   const mesh = new THREE.InstancedMesh(rockGeometry(), mat, ROCKS);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;

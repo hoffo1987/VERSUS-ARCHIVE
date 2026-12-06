@@ -29,11 +29,12 @@ export function ensureFonts(): Promise<void> {
   return fontsReady;
 }
 
-function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function makeCanvas(w: number, h: number, readback = false): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d');
+  // canvases we getImageData() from stay CPU-side: no GPU flush + readback stall in the middle of a reveal
+  const ctx = c.getContext('2d', readback ? { willReadFrequently: true } : undefined);
   if (!ctx) throw new Error('2D canvas unavailable');
   return [c, ctx];
 }
@@ -107,7 +108,7 @@ export interface PlaqueSpec {
 export function plaqueTexture(spec: PlaqueSpec): THREE.CanvasTexture {
   const W = 1024;
   const H = 300;
-  const [c, ctx] = makeCanvas(W, H);
+  const [c, ctx] = makeCanvas(W, H, true);
   const meta = RARITY[spec.rarity];
   const mythic = spec.rarity === 'mythic';
 

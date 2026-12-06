@@ -130,7 +130,9 @@ export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color
     intensity: [1.6, 2.4],
   });
   vfx.sm.rig.addTrauma(0.16 * strength);
-  vfx.sm.slots[player][slot]!.led.intensity.value = 9;
+  // weight: a tiny zoom-in thump (trauma 0.16 alone is ~0.007 units of shake, sub-pixel from overhead)
+  vfx.sm.rig.punchFov(-0.5 * strength);
+  vfx.sm.slots[player][slot]!.flashLed(9);
   gsap.delayedCall(2, () => fx.dispose());
 }
 

@@ -1,13 +1,14 @@
 /**
- * Real-SFX player (no synthesis). Decodes local files into AudioBuffers,
- * plays them through a master gain with per-play pitch jitter, gain, delay
- * and stereo pan. Unlocks the AudioContext on the first user gesture.
+ * Real-SFX player (no synthesis). Decodes local files into AudioBuffers and
+ * plays them with per-play pitch jitter, gain, delay and stereo pan through
+ * bus (trim) → safety limiter → master volume/mute. Unlocks (and re-resumes)
+ * the AudioContext on user gestures.
  */
 
 export interface SfxDefinition {
   /** Local URL, e.g. "/assets/sfx/ui_click.mp3". */
   url: string;
-  /** Base gain 0..1 (mix balance). */
+  /** Base linear gain (loudness-normalised mix level; may exceed 1 for quiet files). */
   volume?: number;
   /** Default ± pitch jitter ratio (0.04 = ±4%). */
   pitchJitter?: number;
@@ -46,6 +47,7 @@ const LS_KEY = 'versus-archive.audio';
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
+  private bus: GainNode | null = null;
   private master: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private readonly buffers = new Map<string, AudioBuffer>();
@@ -55,7 +57,8 @@ export class AudioManager {
   private readonly listeners = new Set<Listener>();
   private unlocked = false;
   private _muted = false;
-  private _volume = 0.8;
+  /** Slider position 0..1; the applied gain is volume² (0.9 → 0.81 ≈ the old linear 0.8 default). */
+  private _volume = 0.9;
   readonly missing: string[] = [];
 
   constructor() {
@@ -75,33 +78,47 @@ export class AudioManager {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     const ctx = new Ctor({ latencyHint: 'interactive' });
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -10;
-    comp.knee.value = 8;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.18;
+    // voices → bus (−2 dB trim) → limiter → master (volume / mute) → out.
+    // The mix is balanced per key in sfxManifest, so this is only a safety limiter for stacked
+    // cinematic layers: its fixed auto make-up (≈ +2.3 dB at these settings) cancels the trim, so single
+    // SFX pass within ±0.2 dB, while a 9-layer mythic pile-up (+5.5 dBTP raw) comes out at −0.3 dBTP.
+    // Volume sits after it: the mix sounds the same at any volume and mute is true silence.
+    const bus = ctx.createGain();
+    bus.gain.value = 0.79;
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0;
+    limiter.release.value = 0.12;
     const master = ctx.createGain();
-    master.gain.value = this._muted ? 0 : this._volume;
-    master.connect(comp);
-    comp.connect(ctx.destination);
+    master.gain.value = this.masterGain;
+    bus.connect(limiter);
+    limiter.connect(master);
+    master.connect(ctx.destination);
     this.ctx = ctx;
+    this.bus = bus;
     this.master = master;
-    this.compressor = comp;
+    this.compressor = limiter;
     return ctx;
   }
 
-  /** Resume the context on the first gesture (autoplay policy). */
+  /**
+   * Resume the context on user gestures (autoplay policy). The listeners stay for the whole session:
+   * iOS Safari (calls, lock screen) and Chrome (output-device change) can suspend a running context
+   * later, and the next tap/key must bring the SFX back instead of leaving the game mute for good.
+   */
   attachUnlock(target: EventTarget = window): void {
     const unlock = () => {
       const ctx = this.ensureContext();
-      if (!ctx) return;
+      if (!ctx || ctx.state === 'closed') return;
+      if (ctx.state === 'running') {
+        this.unlocked = true;
+        return;
+      }
       void ctx.resume().then(() => {
         this.unlocked = true;
       });
-      target.removeEventListener('pointerdown', unlock);
-      target.removeEventListener('keydown', unlock);
-      target.removeEventListener('touchstart', unlock);
     };
     target.addEventListener('pointerdown', unlock);
     target.addEventListener('keydown', unlock);
@@ -149,7 +166,7 @@ export class AudioManager {
   play(key: string, opts: PlayOptions = {}): Voice | null {
     const ctx = this.ctx;
     const buf = this.buffers.get(key);
-    if (!ctx || !buf || !this.master) return null;
+    if (!ctx || !buf || !this.bus) return null;
     if (ctx.state !== 'running') return null;
     const def = this.manifest[key] ?? { url: '' };
 
@@ -180,7 +197,7 @@ export class AudioManager {
       tail = panner;
     }
     src.connect(gain);
-    tail.connect(this.master);
+    tail.connect(this.bus);
 
     const startAt = now + Math.max(0, opts.delay ?? 0);
     const offset = opts.offset ?? 0;
@@ -241,6 +258,11 @@ export class AudioManager {
     return this._muted;
   }
 
+  /** Perceptual taper: slider² (50 % ≈ −12 dB, 25 % ≈ −24 dB instead of −6 / −12 dB linear). */
+  private get masterGain(): number {
+    return this._muted ? 0 : this._volume * this._volume;
+  }
+
   onChange(l: Listener): () => void {
     this.listeners.add(l);
     l({ muted: this._muted, volume: this._volume });
@@ -251,7 +273,7 @@ export class AudioManager {
     if (this.master && this.ctx) {
       const t = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(t);
-      this.master.gain.setTargetAtTime(this._muted ? 0 : this._volume, t, 0.03);
+      this.master.gain.setTargetAtTime(this.masterGain, t, 0.03);
     }
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({ muted: this._muted, volume: this._volume }));

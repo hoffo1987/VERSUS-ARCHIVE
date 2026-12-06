@@ -65,12 +65,38 @@ for (const k of sfxKeys) {
   sfxOk++;
 }
 
+// cross-checks: every key the code / roster plays exists, every clip is credited, every portrait has a source
+const srcFiles = [];
+const walk = (d) => {
+  for (const f of readdirSync(d, { withFileTypes: true })) {
+    const p = resolve(d, f.name);
+    if (f.isDirectory()) walk(p);
+    else if (p.endsWith('.ts') && !p.endsWith('sfxManifest.ts')) srcFiles.push(p);
+  }
+};
+walk(resolve(root, 'src'));
+const played = new Set(roster.map((c) => c.vfx.sfxKey));
+const SFX_LITERAL = /['"`]((?:ui|card|rarity|vfx|mythic|stat|clash|synergy|round|match|sudden)_[a-z0-9_]+)['"`]/g;
+for (const f of srcFiles) for (const m of readFileSync(f, 'utf8').matchAll(SFX_LITERAL)) played.add(m[1]);
+for (const k of played) if (!sfxKeys.includes(k)) problems.push(`sfx key used but not in manifest: ${k}`);
+const neverPlayed = sfxKeys.filter((k) => !played.has(k));
+const creditsPath = resolve(root, 'public/assets/sfx/CREDITS.md');
+const credits = existsSync(creditsPath) ? readFileSync(creditsPath, 'utf8') : '';
+for (const k of sfxKeys) if (!credits.includes(`| ${k} |`)) problems.push(`sfx not credited in public/assets/sfx/CREDITS.md: ${k}`);
+const portraitSources = JSON.parse(readFileSync(resolve(root, 'scripts/portrait-sources.json'), 'utf8'));
+for (const c of roster) if (!portraitSources[c.id]?.url) problems.push(`portrait without recorded source: ${c.id}`);
+const rosterFiles = new Set(roster.map((c) => c.imagePath.split('/').pop()));
+const extraPortraits = readdirSync(resolve(root, 'public/assets/portraits')).filter((f) => !f.endsWith('.md') && !rosterFiles.has(f));
+
 const extraSfx = readdirSync(resolve(root, 'public/assets/sfx')).filter((f) => f.endsWith('.mp3') && !sfxKeys.includes(f.slice(0, -4)));
 const pPct = Math.round((portraitsOk / roster.length) * 1000) / 10;
 const sPct = Math.round((sfxOk / sfxKeys.length) * 1000) / 10;
 console.log(`PORTRAITS  ${portraitsOk}/${roster.length}  (${pPct}%)`);
 console.log(`SFX        ${sfxOk}/${sfxKeys.length}  (${sPct}%)${hasProbe ? '' : '  [ffprobe unavailable: durations not checked]'}`);
 if (extraSfx.length) console.log(`note: unreferenced sfx files: ${extraSfx.join(', ')}`);
+if (extraPortraits.length) console.log(`note: portrait files not in the roster: ${extraPortraits.join(', ')}`);
+if (neverPlayed.length) console.log(`note: sfx loaded but never played by the code: ${neverPlayed.join(', ')}`);
+console.log(`CROSSCHECK ${played.size} keys played by code/roster · ${sfxKeys.length} credited · ${roster.length} portrait sources`);
 if (problems.length) {
   for (const p of problems) console.error('✗', p);
   process.exit(1);

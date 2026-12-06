@@ -276,7 +276,7 @@ export function beam(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BeamOp
   const col = uniform(new THREE.Color(o.color ?? '#FFF4E0'));
   const inten = uniform(o.intensity ?? 5);
   const mat = additive(THREE.FrontSide);
-  const n = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(len * 2.0).sub(time.mul(14.0)), 0.0)).mul(0.25).add(0.85);
+  const n = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(uniform(len * 2.0)).sub(time.mul(14.0)), 0.0)).mul(0.25).add(0.85);
   const core = facing().pow(1.5);
   mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(facing().pow(6.0)).mul(inten));
   mat.opacityNode = core.mul(n);

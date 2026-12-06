@@ -477,7 +477,7 @@ const gasterFlash: CinematicDef = {
     /* ── BEAT 4 · *click* ──────────────────────────────────────────────────────── */
     reveal(ctx, tl, T_LIGHTS);
     tl.call(() => {
-      fx.sfx('ui_click', { volume: 1.6 });
+      fx.sfx('ui_click', { volume: 1 });
       fx.ambience(0.55, 0);
       fx.key({ color: mixHex('#FFE9CF', BLUE, 0.12), intensity: 0.5, angle: 0.3, duration: 0 });
       fx.post('exposure', 1, 0, 'none');

@@ -53,6 +53,19 @@ function bootCurtain(): { set(p: number, label: string): void; done(): void } {
   };
 }
 
+/** Last-resort screen (boot failure, GPU device loss): the canvas is dead, say so plainly and offer a reload. */
+function fatal(title: string, detail: string): void {
+  const hud = document.getElementById('hud');
+  if (!hud) return;
+  const safe = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+  hud.innerHTML = `
+    <div class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-graphite px-8 text-center" style="pointer-events:auto">
+      <div class="label-mono text-vermilion">${safe(title)}</div>
+      <div class="label-mono mt-3 max-w-[640px] text-paper-dim">${safe(detail)}</div>
+      <button class="label-mono mt-8 text-paper" style="border:1px solid currentColor;padding:8px 16px" onclick="location.reload()">ricarica</button>
+    </div>`;
+}
+
 interface GameProbe {
   ready: boolean;
   errors: string[];
@@ -66,7 +79,7 @@ async function boot(): Promise<void> {
   (window as unknown as { __GAME: GameProbe }).__GAME = probe;
   const origError = console.error.bind(console);
   console.error = (...args: unknown[]) => {
-    probe.errors.push(args.map((a) => (a instanceof Error ? `${a.message}\n${a.stack}` : String(a))).join(' '));
+    if (probe.errors.length < 200) probe.errors.push(args.map((a) => (a instanceof Error ? `${a.message}\n${a.stack}` : String(a))).join(' '));
     origError(...args);
   };
   window.addEventListener('error', (e) => probe.errors.push(`window.error: ${e.message}`));
@@ -80,6 +93,12 @@ async function boot(): Promise<void> {
   curtain.set(0.22, 'renderer');
   const rm = new RendererManager(stage);
   const backend = await rm.init();
+  // GPU reset / driver crash / context loss: keep three's bookkeeping, then tell the players instead of freezing
+  const onLost = rm.renderer.onDeviceLost.bind(rm.renderer);
+  rm.renderer.onDeviceLost = (info) => {
+    onLost(info);
+    fatal('GPU persa', `Il contesto grafico ${info.api} si è interrotto (driver, sospensione o memoria esaurita). Ricarica per riaprire il caveau.`);
+  };
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
@@ -94,6 +113,11 @@ async function boot(): Promise<void> {
 
   curtain.set(0.9, 'archivio');
   const factory = new SlabFactory();
+  // preloading: portraits decode off-thread + upload when loaded; every slab is precompiled before it is shown
+  factory.attachWarmup({
+    compile: (obj) => rm.precompile(obj, sm.scene, sm.rig.camera),
+    upload: (tex) => rm.renderer.initTexture(tex),
+  });
   const vfx = new VFXManager(rm, sm, audio);
   const entrance = new EntranceDirector(vfx);
   const hud = new HUDController(document.getElementById('hud')!, audio);
@@ -106,8 +130,16 @@ async function boot(): Promise<void> {
   const speed = autoplay ? Math.max(0.25, Math.min(8, Number(params.get('speed') ?? '1') || 1)) : 1;
   director.demo = { speed, skip: autoplay && params.has('skip') };
 
+  // shader warm-up behind the curtain: the whole vault (was a multi-second first frame), then one slab per rarity
+  curtain.set(0.93, 'shader');
+  await rm.precompile(sm.scene, sm.scene, sm.rig.camera);
+  const warmStage = await factory.warmup();
+  // drawn only in the frames hidden by the curtain (warms the shadow-pass variants too), removed below
+  if (warmStage) sm.scene.add(warmStage);
+
   let last = performance.now();
   let t = 0;
+  let framesDrawn = 0;
   rm.setAnimationLoop((now) => {
     // the frame clock follows gsap's global time scale (autoplay demo speed)
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) * gsap.globalTimeline.timeScale();
@@ -117,8 +149,18 @@ async function boot(): Promise<void> {
     director.update(dt, t);
     sm.update(dt, t);
     rm.render(sm.scene, sm.rig.camera);
+    framesDrawn++;
   });
 
+  // lift the curtain only once real frames (post chain, shadow maps) are on screen
+  await new Promise<void>((resolve) => {
+    const check = (): void => {
+      if (framesDrawn >= 2) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  });
+  warmStage?.removeFromParent();
   curtain.set(1, backend === 'webgpu' ? 'pronto · webgpu' : 'pronto · webgl2');
   curtain.done();
   const seed = params.has('seed') ? Number(params.get('seed')) >>> 0 : undefined;
@@ -132,6 +174,8 @@ async function boot(): Promise<void> {
 const entry = new URLSearchParams(location.search).has('lab') ? import('./dev/fxLab').then((m) => m.runLab()) : boot();
 entry.catch((err) => {
   console.error(err);
-  const hud = document.getElementById('hud');
-  if (hud) hud.innerHTML = `<div class="fixed inset-0 grid place-items-center label-mono text-vermilion">Errore di avvio: ${String(err)}</div>`;
+  fatal(
+    'Errore di avvio',
+    `${String(err)} — serve WebGPU o WebGL2 con accelerazione hardware (Chrome, Edge, Firefox o Safari recenti). Se WebGPU è instabile prova ?webgl.`,
+  );
 });

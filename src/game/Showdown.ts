@@ -292,6 +292,8 @@ export class Showdown {
   async suddenDeath(r: SuddenDeathResult): Promise<void> {
     const fx = this.vfx.scope();
     fx.sfx('rarity_mythic_alert', { volume: 0.85 });
+    // the dedicated heartbeat stinger (sudden_death.mp3) was loaded but never played
+    fx.sfx('sudden_death', { volume: 1, delay: 0.3 });
     this.sm.setAmbience(0.35, 0.6);
     this.sm.key.setColor('#FFD9A0', 0.5);
     gsap.delayedCall(6, () => fx.dispose());

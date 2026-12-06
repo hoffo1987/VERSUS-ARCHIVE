@@ -57,6 +57,12 @@ export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | '
 /* ──────────────────────────────────────────────────────────────────────────
    Slot
    ────────────────────────────────────────────────────────────────────────── */
+/**
+ * Well floor + glow height. The basalt top really sits at y = 0.03 (the table extrusion's 0.03 bevelSize
+ * grows its profile), so anything lower is buried under it: slot glow and well engravings never showed.
+ */
+const WELL_FLOOR_Y = 0.033;
+
 export class SlotAnchor {
   readonly player: PlayerId;
   readonly index: number;
@@ -69,6 +75,8 @@ export class SlotAnchor {
   state: SlotState = 'idle';
   occupied = false;
   private glowTween: gsap.core.Tween | null = null;
+  /** Resting LED level of the current state (impact flashes decay back to it). */
+  private ledBase = 0.6;
 
   constructor(player: PlayerId, index: number, lipMaterial: THREE.Material) {
     this.player = player;
@@ -103,7 +111,7 @@ export class SlotAnchor {
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, H - 0.06), floorMat);
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(this.center.x, 0.0015, this.center.z);
+    floor.position.set(this.center.x, WELL_FLOOR_Y, this.center.z);
     floor.receiveShadow = true;
     this.group.add(floor);
 
@@ -111,7 +119,7 @@ export class SlotAnchor {
     this.glow = slotGlowMaterial(pc);
     const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.02, H + 0.02), this.glow.material);
     glowMesh.rotation.x = -Math.PI / 2;
-    glowMesh.position.set(this.center.x, 0.004, this.center.z);
+    glowMesh.position.set(this.center.x, WELL_FLOOR_Y + 0.003, this.center.z);
     glowMesh.renderOrder = 2;
     this.group.add(glowMesh);
 
@@ -144,6 +152,7 @@ export class SlotAnchor {
   }
 
   setState(state: SlotState): void {
+    const entering = state !== this.state;
     this.state = state;
     const pc = PLAYER_COLORS[this.player];
     let glowTarget = 0;
@@ -157,14 +166,14 @@ export class SlotAnchor {
         ledIntensity = this.occupied ? 2.4 : 0.6;
         break;
       case 'available':
-        glowTarget = 0.55;
+        glowTarget = 0.34;
         pulse = 3.2;
         ledColor = pc;
         ledIntensity = 2.2;
         ledPulse = 5;
         break;
       case 'hover':
-        glowTarget = 1.25;
+        glowTarget = 1.4;
         ledColor = '#FFF1DC';
         ledIntensity = 4;
         break;
@@ -196,10 +205,30 @@ export class SlotAnchor {
     this.glow.color.value.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
     this.glow.pulse.value = pulse;
     this.glowTween?.kill();
-    this.glowTween = gsap.to(this.glow.opacity, { value: glowTarget, duration: 0.25, ease: 'power2.out' });
+    if (entering && (state === 'hover' || state === 'swapPick')) {
+      // tactile pop: the glow flares past its target and settles
+      this.glow.opacity.value = Math.max(this.glow.opacity.value, glowTarget * 1.7);
+      this.glowTween = gsap.to(this.glow.opacity, { value: glowTarget, duration: 0.4, ease: 'power3.out' });
+    } else {
+      this.glowTween = gsap.to(this.glow.opacity, { value: glowTarget, duration: 0.25, ease: 'power2.out' });
+    }
+    // the brass lip springs up a hair under the cursor (and for a swap pick)
+    const lift = state === 'hover' ? 1 : state === 'swapPick' ? 0.6 : 0;
+    const spring = { duration: lift ? 0.22 : 0.3, ease: lift ? 'back.out(4)' : 'power2.out', overwrite: true };
+    gsap.to(this.lip.position, { y: PANEL_TOP + 0.018 * lift, ...spring });
+    gsap.to(this.lip.scale, { x: 1 + 0.04 * lift, z: 1 + 0.04 * lift, ...spring });
+    gsap.killTweensOf(this.led.intensity);
+    this.ledBase = ledIntensity;
     this.led.color.value.set(ledColor);
     this.led.intensity.value = ledIntensity;
     this.led.pulse.value = ledPulse;
+  }
+
+  /** Impact flash of the status LED, decaying back to the current state's level. */
+  flashLed(peak = 9, duration = 0.7): void {
+    gsap.killTweensOf(this.led.intensity);
+    this.led.intensity.value = peak;
+    gsap.to(this.led.intensity, { value: this.ledBase, duration, ease: 'power2.out' });
   }
 }
 

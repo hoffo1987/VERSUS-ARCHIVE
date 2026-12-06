@@ -2,6 +2,11 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { PEDESTAL } from './layout';
 
+/** Aspect every pose was framed for; narrower screens widen the vertical FOV to keep the same horizontal field. */
+const FRAME_ASPECT = 16 / 9;
+/** prefers-reduced-motion: camera shake is toned down. */
+const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export interface CameraPose {
   position: [number, number, number];
   target: [number, number, number];
@@ -79,9 +84,20 @@ export class CameraRig {
 
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
-    // Keep the whole table in frame on narrow/laptop screens.
-    this.camera.userData.aspectFovBoost = aspect < 1.6 ? (1.6 - aspect) * 14 : 0;
     this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * Vertical FOV that keeps a pose's authored (16:9) horizontal field on narrower screens, so both rows of
+   * slots stay in frame on 16:10 / 3:2 laptops and 4:3. `weight` 1 = exact fit (overhead table poses),
+   * lower = partial (close-ups keep some of their tightness). Wider screens keep the authored FOV.
+   */
+  private fitFov(fov: number, weight: number): number {
+    const a = this.camera.aspect;
+    if (a >= FRAME_ASPECT) return fov;
+    const half = THREE.MathUtils.degToRad(fov) / 2;
+    const fit = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(half) * FRAME_ASPECT) / a));
+    return Math.min(fov + (fit - fov) * weight, 80);
   }
 
   /** Smoothly move to a named pose or a custom pose. */
@@ -128,7 +144,7 @@ export class CameraRig {
 
   /** Add camera shake trauma (0..1). Shake magnitude scales with trauma². */
   addTrauma(amount: number): void {
-    this.trauma = Math.min(1, this.trauma + amount);
+    this.trauma = Math.min(1, this.trauma + amount * (CALM ? 0.35 : 1));
   }
 
   /** Brief FOV kick (positive = wider), decays automatically. */
@@ -182,8 +198,7 @@ export class CameraRig {
     this.camera.rotateZ(n(17, 4.4) * sh * 0.03);
 
     this.fovPunch *= Math.exp(-dt * 5);
-    const boost = (this.camera.userData.aspectFovBoost as number | undefined) ?? 0;
-    const fov = s.fov + this.fovPunch + boost * (this.current === 'idle' || this.current === 'swap' ? 1 : 0.4);
+    const fov = this.fitFov(s.fov, this.current === 'idle' || this.current === 'swap' ? 1 : 0.4) + this.fovPunch;
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
