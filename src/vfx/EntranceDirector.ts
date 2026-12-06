@@ -140,6 +140,12 @@ class InternalHandle implements EntranceHandle {
         fx.ambience(0.16, 0.45);
         fx.post('vignette', 1, 0.5);
         fx.post('saturation', 0.85, 0.5);
+        // the room holds its breath: kintsugi light pools at the edges of the frame, twice, like a heartbeat
+        fx.edgeGlow(meta.accent, 0.5, 0.16, 'power2.out');
+        fx.timeline()
+          .to(vfx.rm.post.edgeGlow, { value: 0.12, duration: 0.2, ease: 'power1.in' }, 0.16)
+          .to(vfx.rm.post.edgeGlow, { value: 0.42, duration: 0.14, ease: 'power2.out' }, 0.36)
+          .to(vfx.rm.post.edgeGlow, { value: 0.16, duration: 0.5, ease: 'power1.out' }, 0.5);
         void fx.cameraTo('mythic', { duration: 1.1, ease: 'power3.inOut' });
         req.onTitle?.({ title: cinematic!.title, subtitle: cinematic!.subtitle });
       } else {
@@ -189,6 +195,33 @@ class InternalHandle implements EntranceHandle {
     slab.body.scale.setScalar(1);
   }
 
+  /** The slab has arrived: the pedestal answers with a ring of its rarity (short-lived, owned by the scope). */
+  private settleFlourish(): void {
+    const { fx, character, pedestalTop } = this.ctx;
+    const meta = RARITY[character.rarity];
+    const top: [number, number, number] = [pedestalTop.x, pedestalTop.y + 0.02, pedestalTop.z];
+    const tier = meta.tier;
+    fx.shockwave(top, { color: meta.accent, radius: 1.5 + tier * 0.45, duration: 0.6 + tier * 0.08, facing: 'y', intensity: 0.9 + tier * 0.35, thickness: 0.05 });
+    if (tier < 1) return;
+    fx.burst({
+      count: 8 + tier * 8,
+      at: [top[0], top[1] + 0.06, top[2]],
+      ring: { radius: [0.6, 0.95] },
+      velocity: { dir: [0, 1, 0], cone: 0.35, speed: [0.5, 1.5 + tier * 0.3], swirl: [0.3, 1] },
+      life: [0.6, 1.2],
+      size: [0.016, 0.036],
+      color: [meta.accent, meta.accent2],
+      gravity: -0.3,
+      drag: 0.8,
+      shape: 'ember',
+      intensity: [1.4, 2.4],
+    });
+    if (character.rarity !== 'mythic') return;
+    fx.shockwave(top, { color: '#FFF2DC', radius: 4.2, duration: 0.9, facing: 'y', intensity: 0.8, thickness: 0.025, delay: 0.08 });
+    fx.shock(this.ctx.rest.position, { strength: 0.016, duration: 0.6, radius: 0.6 });
+    fx.light([top[0], top[1] + 1, top[2] + 0.6], { color: meta.accent, intensity: 12, distance: 8, duration: 0.7 });
+  }
+
   private finish(skipped: boolean): void {
     if (this.finished) return;
     this.finished = true;
@@ -221,6 +254,7 @@ class InternalHandle implements EntranceHandle {
         gsap.to(b.rotation, { x: 0, y: 0, z: 0, duration: 0.18 });
         gsap.to(b.scale, { x: 1, y: 1, z: 1, duration: 0.18 });
       }
+      this.settleFlourish();
       // let lingering particles / meshes finish, then clean the scope
       this.settleTimer = gsap.delayedCall(1.6, () => fx.dispose({ stopSounds: false }));
     }
