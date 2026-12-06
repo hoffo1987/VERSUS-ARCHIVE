@@ -35,12 +35,16 @@ const flag = (n, d) => {
   const i = args.indexOf(n);
   return i >= 0 ? args[i + 1] : d;
 };
-const VALUE_FLAGS = ['--base', '--axe', '--runs', '--vps'];
+const VALUE_FLAGS = ['--base', '--axe', '--runs', '--vps', '--tag'];
 const outDir = args.find((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1])) ?? '/tmp/ui-audit';
 const base = flag('--base', 'http://127.0.0.1:5173');
 const axePath = flag('--axe', null);
 const runs = flag('--runs', 'normal,worst,online').split(',');
 const perfMode = args.includes('--perf');
+// --tag <t>: write audit-<t>.json only (several processes can share one outDir, one run each);
+// --merge: combine every audit-*.json in outDir into audit.json + report.md + contact sheets.
+const tag = flag('--tag', null);
+const mergeMode = args.includes('--merge');
 fs.mkdirSync(outDir, { recursive: true });
 
 const ALL_VPS = [
@@ -866,10 +870,13 @@ async function localMatch(page, ctx, cfg) {
   }, cfg);
   ctx.speed = 1;
   const done = new Set();
+  // a capture freezes the game for minutes: the stuck clock restarts after each one
+  let lastChange = Date.now();
   const once = async (key, fn) => {
     if (done.has(key)) return false;
     done.add(key);
     await fn();
+    lastChange = Date.now();
     return true;
   };
   const pick = (plan) =>
@@ -888,7 +895,7 @@ async function localMatch(page, ctx, cfg) {
     }, plan);
   const t0 = Date.now();
   let lastKey = '';
-  let lastChange = Date.now();
+  lastChange = Date.now();
   for (;;) {
     const st = await status(page);
     const key = `${st.phase}:${st.draw}:${st.input}:${st.rounds}:${st.picks}:${st.swapTurn}`;
@@ -1287,6 +1294,25 @@ async function contactSheets(all) {
 
 /* ══════════════════════════════════════════════════════════════════════════ */
 (async () => {
+  if (mergeMode) {
+    const parts = fs.readdirSync(outDir).filter((f) => /^audit-.+\.json$/.test(f)).sort();
+    const all = { when: new Date().toISOString(), base, runs: [], results: [], errors: [], worst: null, perf: null, parts };
+    const order = ['normal', 'worst', 'online'];
+    for (const f of parts) {
+      const a = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'));
+      all.runs.push(...a.runs);
+      all.results.push(...a.results);
+      all.errors.push(...a.errors);
+      if (a.worst) all.worst = a.worst;
+    }
+    all.runs.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    all.results.sort((a, b) => order.indexOf(a.run) - order.indexOf(b.run));
+    fs.writeFileSync(path.join(outDir, 'audit.json'), JSON.stringify(all, null, 1));
+    writeReport(all);
+    await contactSheets(all).catch((e) => log('contact sheet error', e.message));
+    log(`merged ${parts.join(', ')}: ${all.results.length} captures, ${all.errors.length} errors → ${outDir}`);
+    return;
+  }
   const browser = await chromium.launch({ args: LAUNCH });
   const all = { when: new Date().toISOString(), base, runs: [], results: [], errors: [], worst: null, perf: null };
   let failed = false;
@@ -1337,7 +1363,10 @@ async function contactSheets(all) {
     }
   } finally {
     await browser.close();
-    if (!perfMode) {
+    if (!perfMode && tag) {
+      fs.writeFileSync(path.join(outDir, `audit-${tag}.json`), JSON.stringify(all, null, 1));
+      log(`done: ${all.results.length} captures, ${all.errors.length} errors → audit-${tag}.json`);
+    } else if (!perfMode) {
       fs.writeFileSync(path.join(outDir, 'audit.json'), JSON.stringify(all, null, 1));
       writeReport(all);
       await contactSheets(all).catch((e) => log('contact sheet error', e.message));
