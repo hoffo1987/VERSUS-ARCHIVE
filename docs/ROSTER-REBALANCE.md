@@ -172,7 +172,11 @@ Implementazione: `GameState.lastSwapper` (`src/game/GameState.ts`), il banner de
 con `bad_version` prima che entrino nella stanza. Restano attivi anche il content hash al primo punto
 di sync (`n = 0`) e i test (`relay-test.mjs`, `ui-audit.cjs`) aggiornati a `v: 2`. `test:relay`: tutto
 verde, incluso il rifiuto di una versione sbagliata. Il test end-to-end online con due browser:
-in esecuzione al momento di questo commit (aggiornato sotto).
+**verde, zero problemi**. Due browser in lockstep
+attraverso il relay: B ricarica la pagina durante il draft e riprende il suo posto; A perde il socket
+proprio nel Final Swap (dove agisce la nuova regola) e si riconnette; la partita finisce con hash
+identico su entrambi gli schermi e nessun desync; il rematch parte con il voto di tutti e due; l'uscita
+di A viene notificata a B.
 
 ### 3. `test:flow` "bloccato" → era il test, non il gioco
 Lo stallo era misurato solo su fase, estrazioni e round: i due swap della CPU con le loro animazioni,
