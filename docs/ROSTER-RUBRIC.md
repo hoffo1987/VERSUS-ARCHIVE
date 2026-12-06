@@ -55,7 +55,7 @@ Movimento, blitz, riflessi, chi colpisce per primo.
 | **100** | oltre la luce o velocità come concetto: arriva prima che la domanda sia finita | The Flash, Sonic, Quicksilver-class |
 | **90** | ipersonico/relativistico, riflessi da teletrasporto | Goku (95), Superman (94), Killua (Godspeed, 92) |
 | **75** | supersonico o riflessi sovrumani, schiva proiettili | Spider-Man (82), Levi (90), Raiden MGR (92) |
-| **50** | atleta d'élite o poco sopra | Captain America (60), Arthur Morgan (50), Guts (68) |
+| **50** | atleta d'élite o poco sopra | Captain America (60), Arthur Morgan (50), Guts (70) |
 | **25** | persona comune, sedentario | Light Yagami (25), Lelouch (20), Phoenix Wright (25) |
 | **10** | immobile o lentissimo per natura | GLaDOS (8), Alien X (4), Pyramid Head (15) |
 
@@ -79,7 +79,7 @@ Tanking, rigenerazione, stamina, capacità di non morire.
 |---|---|---|
 | **100** | immortale o indistruttibile per definizione | Saitama, Alucard, Dr. Manhattan, Hulk |
 | **90** | incassa colpi planetari o rigenera quasi tutto | Superman (96), Wolverine (98), Deadpool (97) |
-| **75** | tank sovrumano: incassa per giorni, si rialza sempre | Kazuma Kiryu (86), Guts (92), Kratos (95) |
+| **75** | tank sovrumano: incassa per giorni, si rialza sempre | Kazuma Kiryu (88), Guts (92), Kratos (95) |
 | **50** | umano molto tosto o sovrumano fragile | Batman (60), Spider-Man (58), Geralt (68) |
 | **25** | fragile: un colpo serio lo mette fuori gioco | Light Yagami (15), Lelouch (20), Senku (25) |
 | **10** | di cristallo | Sans (1 HP), King (10), Anya (15) |
@@ -95,7 +95,7 @@ Battle IQ, strategia, tattica, genio scientifico, manipolazione. Un combattente 
 | **75** | combattente scaltro, ottimo tattico | Jotaro (82), Solid Snake (88), Spider-Man (78) |
 | **50** | intelligenza nella media, istinto sopra la tattica | Ichigo (50), Naruto (55), Goku (55) |
 | **25** | impulsivo, sempliciotto | Kenpachi (25), Dan Hibiki (20), Denji (25) |
-| **10** | puro istinto o del tutto incapace | Hulk (12), Kite Man (30 per pietà), Goose (35 ma solo per il caos) |
+| **10** | puro istinto o del tutto incapace | Hulk (12), Homer Simpson (10), Power (15) |
 
 ## SKL — Maestria
 Tecnica marziale, controllo delle armi, precisione, mira. Non conta la forza ma **come** si combatte.
@@ -104,8 +104,8 @@ Tecnica marziale, controllo delle armi, precisione, mira. Non conta la forza ma 
 |---|---|---|
 | **100** | maestria definitiva, il riferimento della propria arte | Vergil, Yoriichi, Musashi (97), Levi (98), Malenia (99) |
 | **90** | maestro riconosciuto | Batman (94), Sekiro (97), Kenshiro (96), Geralt (90) |
-| **75** | combattente esperto e affidabile | Spider-Man (80), Ezio (82), Ichigo (80) |
-| **50** | competente, usa bene ciò che ha | Joseph Joestar (55), Mario (60), Light Yagami (40) |
+| **75** | combattente esperto e affidabile | Spider-Man (80), Ezio (85), Ichigo (80) |
+| **50** | competente, usa bene ciò che ha | Joseph Joestar (55), Booster Gold (45), Light Yagami (40) |
 | **25** | dilettante | Denji (40), Dan Hibiki (25), Senator Armstrong (35) |
 | **10** | nessuna tecnica | Anya (10), King (25 solo al videogioco), Alien X (15) |
 
@@ -117,10 +117,10 @@ mai, ma quando li metti capitano la squadra ci crede.
 |---|---|---|
 | **100** | leggenda che piega la storia con la presenza | Captain America, Griffith, Mumen Rider (cuore), All Might, Kamina |
 | **90** | leader carismatico, re o comandante | Doctor Doom (98), Lelouch (96), Big Boss (99), Doom Slayer (90) |
-| **75** | figura rispettata, punto di riferimento | Iron Man (86), Saber (85), Jotaro (82) |
-| **50** | gregario affidabile, carisma normale | Spike Spiegel (60), Wolverine (65), Geralt (50) |
+| **75** | figura rispettata, punto di riferimento | Iron Man (86), Saber (82), Jotaro (82) |
+| **50** | gregario affidabile, carisma normale | Spike Spiegel (60), Wolverine (65), Geralt (45) |
 | **25** | lupo solitario, antisociale | Dr. Manhattan (15), Sentry (30), Thorfinn (40) |
-| **10** | nessun seguito, o fa scappare la squadra | Kite Man (33 di pura dignità), Sans (?) — nessun capitano vero sta sotto 15 |
+| **10** | nessun seguito, o fa scappare la squadra | Dr. Manhattan (15), Hisoka (20), Xenomorfo (20): nessun capitano vero sta sotto 15 |
 
 ---
 
