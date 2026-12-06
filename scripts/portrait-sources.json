@@ -603,5 +603,824 @@
   "plastic-man": {
     "url": "https://static.wikia.nocookie.net/marvel_dc/images/2/28/Plastic_Man_No_More%21_Vol_1_1_Textless_Allred_Variant.jpg/revision/latest",
     "page": "https://dc.fandom.com/wiki/Patrick_O%27Brian_(Prime_Earth)/Gallery"
+  },
+  "beerus": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/7/7d/BeerusWikia_%283%29.jpg/revision/latest?cb=20240224003806",
+    "page": "https://dragonball.fandom.com/wiki/Beerus"
+  },
+  "whitebeard": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/b/b7/Edward_Newgate_Anime_Infobox.png/revision/latest?cb=20220926165737",
+    "page": "https://onepiece.fandom.com/wiki/Edward_Newgate"
+  },
+  "yhwach": {
+    "url": "https://static.wikia.nocookie.net/bleach/images/5/5c/Ep390YhwachProfile.png/revision/latest?cb=20230928065020&path-prefix=en",
+    "page": "https://bleach.fandom.com/wiki/Yhwach"
+  },
+  "escanor": {
+    "url": "https://static.wikia.nocookie.net/nanatsu-no-taizai/images/7/7e/Escanor_Anime_Season_3_Design.png/revision/latest?cb=20190809211543",
+    "page": "https://nanatsu-no-taizai.fandom.com/wiki/Escanor",
+    "alternates": [
+      "https://static.wikia.nocookie.net/nanatsu-no-taizai/images/1/11/Escanor_Day.png/revision/latest?cb=20151101064423"
+    ]
+  },
+  "anos-voldigoad": {
+    "url": "https://static.wikia.nocookie.net/maou-gakuin/images/9/92/Demon_King_Anos_%28Anime%29.png/revision/latest?cb=20221110163844",
+    "page": "https://maou-gakuin.fandom.com/wiki/Anos_Voldigoad",
+    "alternates": [
+      "https://static.wikia.nocookie.net/maou-gakuin/images/6/61/Anosimg.png/revision/latest?cb=20200611172224"
+    ]
+  },
+  "kaguya-otsutsuki": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/6/6c/Kaguya_%C5%8Ctsutsuki.png/revision/latest?cb=20180824113908",
+    "page": "https://naruto.fandom.com/wiki/Kaguya_%C5%8Ctsutsuki"
+  },
+  "ainz-ooal-gown": {
+    "url": "https://static.wikia.nocookie.net/overlordmaruyama/images/d/db/Ainz_Anime_Updated.png/revision/latest?cb=20220209052034",
+    "page": "https://overlordmaruyama.fandom.com/wiki/Ainz_Ooal_Gown"
+  },
+  "vegeta": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/9/94/Vegeta_anime_profile.png/revision/latest?cb=20250723190507",
+    "page": "https://dragonball.fandom.com/wiki/Vegeta"
+  },
+  "frieza": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/e/ee/DBS_Broly_Frieza_Render.png/revision/latest?cb=20221019232854",
+    "page": "https://dragonball.fandom.com/wiki/Frieza"
+  },
+  "all-for-one": {
+    "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/a/ae/Post-War_All_For_One_Action.png/revision/latest?cb=20240615225342",
+    "page": "https://myheroacademia.fandom.com/wiki/All_For_One"
+  },
+  "tatsumaki": {
+    "url": "https://static.wikia.nocookie.net/onepunchman/images/5/5f/Tatsumaki_Manga_Profile.png/revision/latest?cb=20210225062527",
+    "page": "https://onepunchman.fandom.com/wiki/Tatsumaki"
+  },
+  "accelerator": {
+    "url": "https://static.wikia.nocookie.net/to-aru-majutsu-no-index/images/d/db/Accelerator_%28Anime%29.png/revision/latest?cb=20190208142344",
+    "page": "https://toarumajutsunoindex.fandom.com/wiki/Accelerator"
+  },
+  "itachi-uchiha": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/b/bb/Itachi.png/revision/latest?cb=20260212213556",
+    "page": "https://naruto.fandom.com/wiki/Itachi_Uchiha",
+    "alternates": [
+      "https://static.wikia.nocookie.net/naruto/images/e/e9/Itachi_Child_OL.png/revision/latest?cb=20210415223303"
+    ]
+  },
+  "roronoa-zoro": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/5/52/Roronoa_Zoro_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20241029161719",
+    "page": "https://onepiece.fandom.com/wiki/Roronoa_Zoro"
+  },
+  "isaac-netero": {
+    "url": "https://static.wikia.nocookie.net/hunterxhunter/images/8/88/Isaac_Netero_HE_Portrait.png/revision/latest?cb=20230314041500",
+    "page": "https://hunterxhunter.fandom.com/wiki/Isaac_Netero"
+  },
+  "muzan-kibutsuji": {
+    "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/0e/Muzan_Kibutsuji_Full_Body_%28Anime%29.png/revision/latest?cb=20210731042132",
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Muzan_Kibutsuji"
+  },
+  "yoriichi-tsugikuni": {
+    "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/08/Yoriichi_Tsugikuni_%28Anime%29.png/revision/latest?cb=20230411022113",
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Yoriichi_Tsugikuni"
+  },
+  "kaido": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/2/2d/Kaidou_Anime_Infobox.png/revision/latest?cb=20231102015517",
+    "page": "https://onepiece.fandom.com/wiki/Kaidou"
+  },
+  "hashirama-senju": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/9/9d/Hashirama_Senju_full_body.png/revision/latest?cb=20140923174317",
+    "page": "https://naruto.fandom.com/wiki/Hashirama_Senju",
+    "alternates": [
+      "https://static.wikia.nocookie.net/naruto/images/7/7e/Hashirama_Senju.png/revision/latest?cb=20160124040430"
+    ]
+  },
+  "kisuke-urahara": {
+    "url": "https://static.wikia.nocookie.net/bleach/images/1/16/Ep329UraharaProfileOption4.png/revision/latest?cb=20220325000742&path-prefix=en",
+    "page": "https://bleach.fandom.com/wiki/Kisuke_Urahara"
+  },
+  "toji-fushiguro": {
+    "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/d/db/Toji_Fushiguro_%28Anime%29.png/revision/latest?cb=20250726005401",
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Toji_Fushiguro"
+  },
+  "esdeath": {
+    "url": "https://static.wikia.nocookie.net/akamegakill/images/4/4a/Esdeath_up_close_2.png/revision/latest?cb=20140824191715",
+    "page": "https://akamegakill.fandom.com/wiki/Esdeath"
+  },
+  "sesshomaru": {
+    "url": "https://static.wikia.nocookie.net/inuyasha/images/d/d3/Sesshomaru.png/revision/latest?cb=20190112040955",
+    "page": "https://inuyasha.fandom.com/wiki/Sesshomaru"
+  },
+  "shanks": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/6/66/Shanks_Anime_Infobox.png/revision/latest?cb=20240829145447",
+    "page": "https://onepiece.fandom.com/wiki/Shanks"
+  },
+  "kakashi-hatake": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/2/27/Kakashi_Hatake.png/revision/latest?cb=20251019002845",
+    "page": "https://naruto.fandom.com/wiki/Kakashi_Hatake"
+  },
+  "hisoka": {
+    "url": "https://static.wikia.nocookie.net/hunterxhunter/images/2/29/Hisoka_Morow_YC_Portrait.png/revision/latest?cb=20190123172039",
+    "page": "https://hunterxhunter.fandom.com/wiki/Hisoka_Morow"
+  },
+  "gon-freecss": {
+    "url": "https://static.wikia.nocookie.net/hunterxhunter/images/3/3e/HxH2011_EP147_Gon_Portrait.png/revision/latest?cb=20230904181801",
+    "page": "https://hunterxhunter.fandom.com/wiki/Gon_Freecss"
+  },
+  "erza-scarlet": {
+    "url": "https://static.wikia.nocookie.net/fairytail/images/c/c3/Erza%27s_picture.png/revision/latest?cb=20190929085837",
+    "page": "https://fairytail.fandom.com/wiki/Erza_Scarlet"
+  },
+  "natsu-dragneel": {
+    "url": "https://static.wikia.nocookie.net/fairytail/images/c/ca/Natsu_X792.png/revision/latest?cb=20181111122101",
+    "page": "https://fairytail.fandom.com/wiki/Natsu_Dragneel"
+  },
+  "izuku-midoriya": {
+    "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/2/2b/Izuku_Midoriya_Costume_Databook.png/revision/latest?cb=20250409215213",
+    "page": "https://myheroacademia.fandom.com/wiki/Izuku_Midoriya"
+  },
+  "katsuki-bakugo": {
+    "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/b/b3/Katsuki_Bakugo_Winter_Costume_2_%28Anime%29.png/revision/latest?cb=20250602032029",
+    "page": "https://myheroacademia.fandom.com/wiki/Katsuki_Bakugo"
+  },
+  "yuji-itadori": {
+    "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/3/35/Yuji_Itadori_%28Anime_4%29.png/revision/latest?cb=20251230155050",
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Yuji_Itadori"
+  },
+  "mikasa-ackerman": {
+    "url": "https://static.wikia.nocookie.net/shingekinokyojin/images/4/4f/Mikasa_Ackermann_%28Anime%29_character_image.png/revision/latest?cb=20231105175401",
+    "page": "https://attackontitan.fandom.com/wiki/Mikasa_Ackermann_(Anime)"
+  },
+  "ken-kaneki": {
+    "url": "https://static.wikia.nocookie.net/tokyoghoul/images/7/7d/Kaneki_Finale_HQ.png/revision/latest?cb=20180706042331",
+    "page": "https://tokyoghoul.fandom.com/wiki/Ken_Kaneki"
+  },
+  "tanjiro-kamado": {
+    "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/05/Tanjiro_anime_right_face.png/revision/latest?cb=20241228000706",
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Tanjiro_Kamado"
+  },
+  "kyojuro-rengoku": {
+    "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/d/de/Kyojuro_anime_right_face.png/revision/latest?cb=20241228001647",
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Kyojuro_Rengoku"
+  },
+  "gintoki-sakata": {
+    "url": "https://static.wikia.nocookie.net/gintama/images/b/b9/GinFinal.png/revision/latest?cb=20210902112030",
+    "page": "https://gintama.fandom.com/wiki/Sakata_Gintoki"
+  },
+  "inuyasha": {
+    "url": "https://static.wikia.nocookie.net/inuyasha/images/e/e3/Inuyasha_Anime.png/revision/latest?cb=20231203035501",
+    "page": "https://inuyasha.fandom.com/wiki/Inuyasha"
+  },
+  "roy-mustang": {
+    "url": "https://static.wikia.nocookie.net/fma/images/5/5b/MustangManga.png/revision/latest?cb=20250220111436",
+    "page": "https://fma.fandom.com/wiki/Roy_Mustang"
+  },
+  "askeladd": {
+    "url": "https://static.wikia.nocookie.net/vinlandsaga/images/9/9c/Askeladd.png/revision/latest?cb=20260608131951",
+    "page": "https://vinlandsaga.fandom.com/wiki/Askeladd"
+  },
+  "motoko-kusanagi": {
+    "url": "https://static.wikia.nocookie.net/ghostintheshell/images/6/60/Motoko_Kus_Manga_Profile.jpg/revision/latest?cb=20200330163151&path-prefix=en",
+    "page": "https://ghostintheshell.fandom.com/wiki/Motoko_Kusanagi"
+  },
+  "kamina": {
+    "url": "https://static.wikia.nocookie.net/gurennlagann/images/3/3a/Kamina_001.jpeg/revision/latest?cb=20150803205159",
+    "page": "https://gurrenlagann.fandom.com/wiki/Kamina"
+  },
+  "l-lawliet": {
+    "url": "https://static.wikia.nocookie.net/deathnote/images/7/76/299276L.jpg/revision/latest?cb=20160609084420",
+    "page": "https://deathnote.fandom.com/wiki/L_Lawliet"
+  },
+  "rock-lee": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/9/97/Rock_Lee_Part_I.png/revision/latest?cb=20181229065526",
+    "page": "https://naruto.fandom.com/wiki/Rock_Lee"
+  },
+  "shikamaru-nara": {
+    "url": "https://static.wikia.nocookie.net/naruto/images/4/44/Shikamaru_Part_I.png/revision/latest?cb=20170419112314",
+    "page": "https://naruto.fandom.com/wiki/Shikamaru_Nara"
+  },
+  "revy": {
+    "url": "https://upload.wikimedia.org/wikipedia/en/5/50/Revy_%28Black_Lagoon%29.png",
+    "page": "https://en.wikipedia.org/wiki/Revy_(Black_Lagoon)",
+    "alternates": [
+      "https://static.wikia.nocookie.net/lagooncompany/images/2/2e/Revygun.png/revision/latest?cb=20210403163109",
+      "https://static.wikitide.net/greatcharacterswiki/thumb/4/44/Revy_Full.png/300px-Revy_Full.png"
+    ]
+  },
+  "usopp": {
+    "url": "https://static.wikia.nocookie.net/onepiece/images/3/35/Usopp_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20221127233827",
+    "page": "https://onepiece.fandom.com/wiki/Usopp"
+  },
+  "yamcha": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/f/f3/Yamcha_manga.PNG/revision/latest?cb=20210331203738",
+    "page": "https://dragonball.fandom.com/wiki/Yamcha",
+    "alternates": [
+      "https://static.wikia.nocookie.net/dragonball/images/5/59/Yamcha_DB_Episode_138.png/revision/latest?cb=20250201193345",
+      "https://static.wikia.nocookie.net/dragonball/images/5/59/Yamcha_DB_Episode_138.png/revision/latest/scale-to-width-down/900?cb=20250201193345"
+    ]
+  },
+  "mr-satan": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/e/ef/Mr_Satan_at_the_Cell_Games.png/revision/latest?cb=20260315145605",
+    "page": "https://dragonball.fandom.com/wiki/Mr._Satan"
+  },
+  "zenitsu-agatsuma": {
+    "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/4/4f/Zenitsu_anime_right_face.png/revision/latest?cb=20241228000445",
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Zenitsu_Agatsuma"
+  },
+  "inosuke-hashibira": {
+    "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/d/d4/Inosuke_anime.png/revision/latest?cb=20181128204238",
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Inosuke_Hashibira"
+  },
+  "nobara-kugisaki": {
+    "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/d/dd/Nobara_Kugisaki_%28Anime_2%29.png/revision/latest?cb=20240621133809",
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Nobara_Kugisaki"
+  },
+  "power-csm": {
+    "url": "https://static.wikia.nocookie.net/chainsaw-man/images/a/ac/Power_anime_design_2.png/revision/latest?cb=20231006042039",
+    "page": "https://chainsaw-man.fandom.com/wiki/Power"
+  },
+  "kazuma-satou": {
+    "url": "https://static.wikia.nocookie.net/konosuba/images/2/22/Kazuma-anime.png/revision/latest?cb=20240315165305",
+    "page": "https://konosuba.fandom.com/wiki/Kazuma_Satou"
+  },
+  "okabe-rintaro": {
+    "url": "https://static.wikia.nocookie.net/steins-gate/images/2/26/Rintaro_Okabe_Portrait.png/revision/latest?cb=20241112010359",
+    "page": "https://steins-gate.fandom.com/wiki/Rintaro_Okabe"
+  },
+  "kaguya-shinomiya": {
+    "url": "https://static.wikia.nocookie.net/kaguyasama-wa-kokurasetai/images/a/ab/KaguyaAnime.png/revision/latest?cb=20190209185412",
+    "page": "https://kaguyasama-wa-kokurasetai.fandom.com/wiki/Kaguya_Shinomiya"
+  },
+  "robert-speedwagon": {
+    "url": "https://static.wikia.nocookie.net/jjba/images/d/d7/Speedwagon_interfering.png/revision/latest?cb=20160520043044",
+    "page": "https://jojo.fandom.com/wiki/Robert_E._O._Speedwagon"
+  },
+  "bulma": {
+    "url": "https://static.wikia.nocookie.net/dragonball/images/a/a6/Bulma_anime_profile.png/revision/latest?cb=20250617190824",
+    "page": "https://dragonball.fandom.com/wiki/Bulma"
+  },
+  "ash-ketchum": {
+    "url": "https://static.wikia.nocookie.net/pokemon/images/7/76/Ash_anime_The_Beginning.png/revision/latest?cb=20110507193331",
+    "page": "https://pokemon.fandom.com/wiki/Ash_Ketchum"
+  },
+  "kenshin-himura": {
+    "url": "https://static.wikia.nocookie.net/kenshin/images/d/d8/Battousai_Kenshin.jpg/revision/latest?cb=20230323233841",
+    "page": "https://kenshin.fandom.com/wiki/Kenshin_Himura"
+  },
+  "lupin-iii": {
+    "url": "https://static.wikia.nocookie.net/lupin/images/d/d2/MangaLupin.webp/revision/latest?cb=20231130075732",
+    "page": "https://lupin.fandom.com/wiki/Ars%C3%A8ne_Lupin_III"
+  },
+  "kefka-palazzo": {
+    "url": "https://static.wikia.nocookie.net/finalfantasy/images/7/72/FF6_Kefkaart.jpg/revision/latest?cb=20120725060602",
+    "page": "https://finalfantasy.fandom.com/wiki/Kefka_Palazzo"
+  },
+  "ganondorf": {
+    "url": "https://static.wikia.nocookie.net/zelda_gamepedia_en/images/6/66/TotK_Ganondorf.png/revision/latest?cb=20230513141802",
+    "page": "https://zelda.fandom.com/wiki/Ganondorf"
+  },
+  "akuma": {
+    "url": "https://static.wikia.nocookie.net/streetfighter/images/5/57/Akuma_SF6_Render.png/revision/latest/scale-to-width-down/1200?cb=20240429103247",
+    "page": "https://streetfighter.fandom.com/wiki/Akuma"
+  },
+  "chara": {
+    "url": "https://static.wikia.nocookie.net/villains/images/e/ed/Chara_%28Undertale%29.webp/revision/latest?cb=20260119000845",
+    "page": "https://villains.fandom.com/wiki/Chara_(Undertale)",
+    "alternates": [
+      "https://static.wikia.nocookie.net/undertale/images/d/d1/Chara_sprite_intro.png/revision/latest?cb=20211128233358",
+      "https://static.wikia.nocookie.net/undertale/images/a/a3/Chara_tarot.png/revision/latest?cb=20201031232401"
+    ]
+  },
+  "mewtwo": {
+    "url": "https://static.wikia.nocookie.net/pokemon/images/8/89/0150Mewtwo.png/revision/latest?cb=20260203160233",
+    "page": "https://pokemon.fandom.com/wiki/Mewtwo"
+  },
+  "isshin-sword-saint": {
+    "url": "https://static.wikia.nocookie.net/shadowsdietwice/images/e/e1/Isshin%2C_the_Sword_Saint.png/revision/latest?cb=20190519191218",
+    "page": "https://sekiro-shadows-die-twice.fandom.com/wiki/Isshin,_the_Sword_Saint",
+    "alternates": [
+      "https://static0.fextralifeimages.com/file/sekiroshadowsdietwice/c/c8/Sword-saint.png?version=b9fd4c6d4388fd9dde057794d7047a19"
+    ]
+  },
+  "bowser": {
+    "url": "https://static.wikia.nocookie.net/mario/images/3/3f/SMBW_Bowser_Artwork.png/revision/latest/scale-to-width-down/1200?cb=20230910142646",
+    "page": "https://mario.fandom.com/wiki/Bowser"
+  },
+  "ryu-hayabusa": {
+    "url": "https://static.wikia.nocookie.net/ninjagaiden/images/3/31/Ryu_NG4.png/revision/latest?cb=20250925165008",
+    "page": "https://ninjagaiden.fandom.com/wiki/Ryu_Hayabusa"
+  },
+  "sol-badguy": {
+    "url": "https://static.wikia.nocookie.net/guilty-gear/images/6/66/Sol_Guilty_Gear_Strive.png/revision/latest/scale-to-width-down/1200?cb=20191119010226",
+    "page": "https://guiltygear.fandom.com/wiki/Sol_Badguy"
+  },
+  "nero-dmc": {
+    "url": "https://static.wikia.nocookie.net/devilmaycry/images/9/9f/Nero_DMC5.png/revision/latest/scale-to-width-down/1200?cb=20260807222251",
+    "page": "https://devilmaycry.fandom.com/wiki/Nero"
+  },
+  "zeus-gow": {
+    "url": "https://static.wikia.nocookie.net/godofwar/images/8/8b/AkinZeus.png/revision/latest?cb=20240128185031",
+    "page": "https://godofwar.fandom.com/wiki/Zeus"
+  },
+  "shao-kahn": {
+    "url": "https://static.wikia.nocookie.net/mkwikia/images/f/fe/Shao_render.png/revision/latest?cb=20231122223307",
+    "page": "https://mortalkombat.fandom.com/wiki/Shao_Kahn"
+  },
+  "raiden-mk": {
+    "url": "https://static.wikia.nocookie.net/mkwikia/images/c/cd/Raiden_%28MK1%29_Render.png/revision/latest?cb=20240517202601",
+    "page": "https://mortalkombat.fandom.com/wiki/Raiden"
+  },
+  "master-xehanort": {
+    "url": "https://static.wikia.nocookie.net/kingdomhearts/images/1/17/Xehanort_KHIII.png/revision/latest/scale-to-width-down/900?cb=20181216184554",
+    "page": "https://kingdomhearts.fandom.com/wiki/Master_Xehanort",
+    "alternates": [
+      "https://static.wikia.nocookie.net/kingdomhearts/images/1/17/Xehanort_KHIII.png/revision/latest/scale-to-width-down/1200?cb=20181216184554"
+    ]
+  },
+  "artorias": {
+    "url": "https://static.wikia.nocookie.net/darksouls/images/b/ba/Knight_Artorias_Model.png/revision/latest?cb=20210810060149",
+    "page": "https://darksouls.fandom.com/wiki/Knight_Artorias"
+  },
+  "slave-knight-gael": {
+    "url": "https://static.wikia.nocookie.net/vsbattles/images/d/dc/Gael_Smol.png/revision/latest?cb=20211030090904",
+    "page": "https://vsbattles.fandom.com/wiki/Slave_Knight_Gael",
+    "alternates": [
+      "https://static0.fextralifeimages.com/file/darksouls3/8/81/Slave_knight.png?version=d8e56fca8fa620697aa7e765be473ba3"
+    ]
+  },
+  "bt-7274": {
+    "url": "https://static.wikia.nocookie.net/titanfall/images/1/15/TF2_BT-7274.jpg/revision/latest/scale-to-width-down/1200?cb=20161109022745",
+    "page": "https://titanfall.fandom.com/wiki/BT-7274",
+    "alternates": [
+      "https://static.wikia.nocookie.net/titanfall/images/8/8c/BT7274.png/revision/latest?cb=20170529131222"
+    ]
+  },
+  "kazuya-mishima": {
+    "url": "https://static.wikia.nocookie.net/tekken/images/b/bf/Kazuya_Mishima_TK8_%28High_Resolution%29.jpg/revision/latest/scale-to-width-down/1200?cb=20251202235851&path-prefix=en",
+    "page": "https://tekken.fandom.com/wiki/Kazuya_Mishima"
+  },
+  "albert-wesker": {
+    "url": "https://static.wikia.nocookie.net/residentevil/images/e/e4/Wesker_Revelations_2_Render.png/revision/latest?cb=20150302074104",
+    "page": "https://residentevil.fandom.com/wiki/Albert_Wesker"
+  },
+  "lady-maria": {
+    "url": "https://static.wikia.nocookie.net/bloodborne/images/a/a7/Lady_Maria_concept_art.jpg/revision/latest?cb=20180726134851",
+    "page": "https://bloodborne.fandom.com/wiki/Lady_Maria_of_the_Astral_Clocktower",
+    "alternates": [
+      "https://static.wikia.nocookie.net/bloodborne/images/8/88/Bloodborne%E2%84%A2_20151126093114.png/revision/latest?cb=20151126073203"
+    ]
+  },
+  "dracula-castlevania": {
+    "url": "https://static.wikia.nocookie.net/castlevania/images/5/51/DracSymph.jpg/revision/latest/scale-to-width-down/1200?cb=20200703143712",
+    "page": "https://castlevania.fandom.com/wiki/Dracula"
+  },
+  "ridley": {
+    "url": "https://static.wikia.nocookie.net/metroid/images/c/c4/SSBU_Spirits_Ridley.png/revision/latest?cb=20181210175831",
+    "page": "https://metroid.fandom.com/wiki/Ridley"
+  },
+  "dr-eggman": {
+    "url": "https://static.wikia.nocookie.net/sonic/images/2/23/SRCWEggman.png/revision/latest/scale-to-width-down/1200?cb=20250921210717",
+    "page": "https://sonic.fandom.com/wiki/Doctor_Eggman"
+  },
+  "lara-croft": {
+    "url": "https://static.wikia.nocookie.net/laracroft/images/c/cb/Lara_Croft_-_Survivor.jpg/revision/latest?cb=20170802140654",
+    "page": "https://tombraider.fandom.com/wiki/Lara_Croft_(Survivor_Timeline)"
+  },
+  "agent-47": {
+    "url": "https://static.wikia.nocookie.net/hitman/images/9/97/47-woa.jpg/revision/latest?cb=20231222011840",
+    "page": "https://hitman.fandom.com/wiki/Agent_47"
+  },
+  "heihachi-mishima": {
+    "url": "https://static.wikia.nocookie.net/tekken/images/c/c2/TK8_Heihachi_Render.jpg/revision/latest/scale-to-width-down/1200?cb=20241001053733&path-prefix=en",
+    "page": "https://tekken.fandom.com/wiki/Heihachi_Mishima"
+  },
+  "aloy": {
+    "url": "https://static.wikia.nocookie.net/horizonzerodawn/images/f/f5/Aloy.png/revision/latest/scale-to-width-down/1200?cb=20250705094135",
+    "page": "https://horizon.fandom.com/wiki/Aloy"
+  },
+  "jinx": {
+    "url": "https://static.wikia.nocookie.net/leagueoflegends/images/c/c8/Jinx_Render.png/revision/latest?cb=20200514000223",
+    "page": "https://leagueoflegends.fandom.com/wiki/Jinx"
+  },
+  "tracer": {
+    "url": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/63/OW2_Tracer.png/revision/latest?cb=20241102134907",
+    "page": "https://overwatch.fandom.com/wiki/Tracer"
+  },
+  "mega-man": {
+    "url": "https://static.wikia.nocookie.net/megaman/images/9/95/Mega_Man_-_Dual_Override_artwork.png/revision/latest?cb=20260825212820",
+    "page": "https://megaman.fandom.com/wiki/Mega_Man_(character)"
+  },
+  "zero-mmx": {
+    "url": "https://static.wikia.nocookie.net/megaman/images/7/76/SSBU_Zero.png/revision/latest?cb=20200210031907",
+    "page": "https://megaman.fandom.com/wiki/Zero",
+    "alternates": [
+      "https://static.wikia.nocookie.net/megaman/images/4/4f/Kotobukiya%27s_Zero.png/revision/latest?cb=20200801123319"
+    ]
+  },
+  "fox-mccloud": {
+    "url": "https://static.wikia.nocookie.net/starfox/images/a/a4/Fox_McCloud_2026.png/revision/latest?cb=20260511030208",
+    "page": "https://starfox.fandom.com/wiki/Fox_McCloud"
+  },
+  "captain-falcon": {
+    "url": "https://static.wikia.nocookie.net/fzero/images/7/73/Captain_FalconSNES2.PNG.png/revision/latest?cb=20211008143732",
+    "page": "https://fzero.fandom.com/wiki/Captain_Falcon",
+    "alternates": [
+      "https://static.wikia.nocookie.net/fzero/images/6/6d/Helmetless_Falcon.png/revision/latest?cb=20211108150743"
+    ]
+  },
+  "donkey-kong": {
+    "url": "https://static.wikia.nocookie.net/mario/images/c/c3/Donkey-kong.png/revision/latest?cb=20250521175012",
+    "page": "https://mario.fandom.com/wiki/Donkey_Kong_(character)"
+  },
+  "ness": {
+    "url": "https://static.wikia.nocookie.net/earthbound/images/8/83/Ness_clay_model.png/revision/latest?cb=20140219060122",
+    "page": "https://earthbound.fandom.com/wiki/Ness"
+  },
+  "chun-li": {
+    "url": "https://static.wikia.nocookie.net/streetfighter/images/5/5b/Chun-Li_SF6_Render.png/revision/latest?cb=20220603005535",
+    "page": "https://streetfighter.fandom.com/wiki/Chun-Li"
+  },
+  "terry-bogard": {
+    "url": "https://static.wikia.nocookie.net/snk/images/b/bb/FFCOTW-terry.png/revision/latest/scale-to-width-down/1200?cb=20260809064118",
+    "page": "https://snk.fandom.com/wiki/Terry_Bogard"
+  },
+  "pikachu": {
+    "url": "https://static.wikia.nocookie.net/pokemon/images/4/49/0025APikachu.png/revision/latest?cb=20260203150816",
+    "page": "https://pokemon.fandom.com/wiki/Pikachu"
+  },
+  "tifa-lockhart": {
+    "url": "https://static.wikia.nocookie.net/finalfantasy/images/a/a9/Tifa_Lockhart_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904174429",
+    "page": "https://finalfantasy.fandom.com/wiki/Tifa_Lockhart"
+  },
+  "nemesis-re": {
+    "url": "https://static.wikia.nocookie.net/residentevil/images/b/bd/RERES_Nemesis.png/revision/latest/scale-to-width-down/1200?cb=20200517033425",
+    "page": "https://residentevil.fandom.com/wiki/Nemesis-T_Type"
+  },
+  "solaire": {
+    "url": "https://static.wikia.nocookie.net/darksouls/images/2/21/DS1R_Solaire_of_Astora_in_Undead_Burg_%28half_body%2C_front%29.webp/revision/latest?cb=20231127191535",
+    "page": "https://darksouls.fandom.com/wiki/Solaire_of_Astora"
+  },
+  "isaac-clarke": {
+    "url": "https://static.wikia.nocookie.net/deadspace/images/3/3a/DSR_Isaac_Portrait.png/revision/latest?cb=20250503003409",
+    "page": "https://deadspace.fandom.com/wiki/Isaac_Clarke"
+  },
+  "crash-bandicoot": {
+    "url": "https://static.wikia.nocookie.net/crashban/images/0/03/Crash_1_Crash_Bandicoot.png/revision/latest?cb=20230516213125",
+    "page": "https://crashbandicoot.fandom.com/wiki/Crash_Bandicoot"
+  },
+  "spyro": {
+    "url": "https://static.wikia.nocookie.net/spyro/images/4/47/Spyro_PS1_original.jpg/revision/latest?cb=20190330094953",
+    "page": "https://spyro.fandom.com/wiki/Spyro_the_Dragon_(character)"
+  },
+  "luigi": {
+    "url": "https://static.wikia.nocookie.net/mario/images/7/76/SMPJ_Luigi.png/revision/latest?cb=20241220173902",
+    "page": "https://mario.fandom.com/wiki/Luigi"
+  },
+  "pac-man": {
+    "url": "https://static.wikia.nocookie.net/pacman/images/a/a7/Img_pacman_02.png/revision/latest?cb=20260522021330",
+    "page": "https://pacman.fandom.com/wiki/Pac-Man"
+  },
+  "joel-miller": {
+    "url": "https://static.wikia.nocookie.net/thelastofus/images/a/af/Part_II_Joel_infobox.png/revision/latest/scale-to-width-down/1200?cb=20230215221156",
+    "page": "https://thelastofus.fandom.com/wiki/Joel_Miller"
+  },
+  "duke-nukem": {
+    "url": "https://static.wikia.nocookie.net/dukenukem/images/5/58/Duke_clean.png/revision/latest?cb=20200418004312",
+    "page": "https://dukenukem.fandom.com/wiki/Duke_Nukem_(character)"
+  },
+  "trevor-philips": {
+    "url": "https://static.wikia.nocookie.net/gtawiki/images/7/7d/TrevorPhilips-GTAVee.png/revision/latest/scale-to-width-down/1200?cb=20220318160709",
+    "page": "https://gta.fandom.com/wiki/Trevor_Philips"
+  },
+  "untitled-goose": {
+    "url": "https://static.wikia.nocookie.net/untitled-goose-game/images/e/ee/51hnmg4o53o2.png/revision/latest?cb=20191108143703",
+    "page": "https://untitled-goose-game-archive.fandom.com/wiki/Untitled_Goose",
+    "alternates": [
+      "https://static.wikia.nocookie.net/goosegame_gamepedia_en/images/6/69/Goose2.png/revision/latest?cb=20231227190239&format=original"
+    ]
+  },
+  "heavy-tf2": {
+    "url": "https://static.wikia.nocookie.net/teamfortress/images/c/c5/H.W.G.png/revision/latest?cb=20240804080157",
+    "page": "https://teamfortress.fandom.com/wiki/Heavy"
+  },
+  "claptrap": {
+    "url": "https://static.wikia.nocookie.net/borderlands/images/b/b5/ClaptrapTPS.jpeg/revision/latest?cb=20151004033523",
+    "page": "https://borderlands.fandom.com/wiki/Claptrap"
+  },
+  "professor-layton": {
+    "url": "https://static.wikia.nocookie.net/layton/images/3/35/HershelLayton_NWS.png/revision/latest?cb=20230309192827",
+    "page": "https://layton.fandom.com/wiki/Professor_Hershel_Layton"
+  },
+  "sly-cooper": {
+    "url": "https://static.wikia.nocookie.net/sly/images/a/a8/Sly_Cooper_from_Thieves_in_Time.png/revision/latest/scale-to-width-down/900?cb=20160922180857",
+    "page": "https://slycooper.fandom.com/wiki/Sly_Cooper",
+    "alternates": [
+      "https://static.wikia.nocookie.net/sly/images/a/a8/Sly_Cooper_from_Thieves_in_Time.png/revision/latest?cb=20160922180857"
+    ]
+  },
+  "madeline-celeste": {
+    "url": "https://static.wikia.nocookie.net/celestegame/images/4/4a/Madeline.png/revision/latest?cb=20180516071349",
+    "page": "https://celestegame.fandom.com/wiki/Madeline"
+  },
+  "papyrus": {
+    "url": "https://static.wikia.nocookie.net/undertale/images/a/ac/Papyrus_tarot.png/revision/latest?cb=20160422222825",
+    "page": "https://undertale.fandom.com/wiki/Papyrus",
+    "alternates": [
+      "https://static.wikia.nocookie.net/undertale/images/1/1f/Papyrus_artwork_concept.png/revision/latest?cb=20161203182912",
+      "https://static.wikia.nocookie.net/undertale/images/e/ed/Papyrus_battle.png/revision/latest?cb=20181111152827"
+    ]
+  },
+  "jill-valentine": {
+    "url": "https://static.wikia.nocookie.net/residentevil/images/0/0e/Jill_-_Death_Island_Render.png/revision/latest?cb=20230706214935",
+    "page": "https://residentevil.fandom.com/wiki/Jill_Valentine"
+  },
+  "ratchet": {
+    "url": "https://static.wikia.nocookie.net/ratchet/images/a/aa/Ratchet_from_RA_render.png/revision/latest/scale-to-width-down/1200?cb=20210614141822",
+    "page": "https://ratchetandclank.fandom.com/wiki/Ratchet"
+  },
+  "tom-nook": {
+    "url": "https://static.wikia.nocookie.net/animalcrossing/images/e/e3/Tom_Nook_NH.png/revision/latest?cb=20191228193640",
+    "page": "https://animalcrossing.fandom.com/wiki/Tom_Nook"
+  },
+  "galactus": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/f/ff/Galan_%28Earth-616%29_from_Fantastic_Four_Vol_3_602_0001.jpg/revision/latest?cb=20120125190748",
+    "page": "https://marvel.fandom.com/wiki/Galan_(Earth-616)",
+    "alternates": [
+      "https://static.wikia.nocookie.net/marveldatabase/images/2/2f/Galan_%28Earth-616%29_from_Fantastic_Four_Vol_1_48_001.jpg/revision/latest?cb=20180217175211",
+      "https://static.wikia.nocookie.net/marveldatabase/images/4/46/Galan_%28Earth-616%29_from_Defenders_Vol_6_2_001.jpg/revision/latest?cb=20220313185907"
+    ]
+  },
+  "darkseid": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/b/b6/Darkseid_0007.jpg/revision/latest?cb=20140901003141",
+    "page": "https://dc.fandom.com/wiki/Darkseid_(New_Earth)"
+  },
+  "bill-cipher": {
+    "url": "https://static.wikia.nocookie.net/gravityfalls/images/e/ea/S1e19_bill_snap.png/revision/latest/scale-to-width-down/1200?cb=20130905173319",
+    "page": "https://gravityfalls.fandom.com/wiki/Bill_Cipher"
+  },
+  "doctor-strange": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/c/c9/Doctor_Strange_Vol_8_1_Magic_Connecting_Variant_Textless.jpg/revision/latest?cb=20251031062124",
+    "page": "https://marvel.fandom.com/wiki/Stephen_Strange_(Earth-616)"
+  },
+  "neo": {
+    "url": "https://static.wikia.nocookie.net/matrix/images/3/32/Neo.jpg/revision/latest?cb=20250617223852",
+    "page": "https://matrix.fandom.com/wiki/Neo"
+  },
+  "jean-grey": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/8/88/Jean_Grey_Vol_3_1_Ito_Variant_Textless.jpg/revision/latest?cb=20260831190222",
+    "page": "https://marvel.fandom.com/wiki/Jean_Grey_(Earth-616)"
+  },
+  "godzilla": {
+    "url": "https://static.wikia.nocookie.net/godzilla/images/9/90/ReturnGojiTemp.jpg/revision/latest?cb=20170222102829",
+    "page": "https://godzilla.fandom.com/wiki/Godzilla_(Heisei)"
+  },
+  "wonder-woman": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/c/c6/Wonder_Woman_Vol_6_1_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20230919192422",
+    "page": "https://dc.fandom.com/wiki/Wonder_Woman_(Diana_Prince)"
+  },
+  "captain-marvel": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/c/c5/Carol_Danvers_%28Earth-616%29_from_Captain_Marvel_Vol_12_2_Stormbreakers_Variant_cover.jpg/revision/latest/scale-to-width-down/1200?cb=20231030190801",
+    "page": "https://marvel.fandom.com/wiki/Carol_Danvers_(Earth-616)"
+  },
+  "martian-manhunter": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/4/49/Martian_Manhunter_Vol_5_1_Textless_Variant.jpg/revision/latest?cb=20181205234853",
+    "page": "https://dc.fandom.com/wiki/J%27onn_J%27onzz_(Prime_Earth)"
+  },
+  "shazam": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/0/0e/Shazam%21_Vol_5_1_Textless_Shaner_Variant.jpg/revision/latest/scale-to-width-down/900?cb=20230503165640",
+    "page": "https://dc.fandom.com/wiki/Shazam_(Billy_Batson)",
+    "alternates": [
+      "https://static.wikia.nocookie.net/marvel_dc/images/0/0e/Shazam%21_Vol_5_1_Textless_Shaner_Variant.jpg/revision/latest/scale-to-width-down/1200?cb=20230503165640"
+    ]
+  },
+  "yoda": {
+    "url": "https://static.wikia.nocookie.net/starwars/images/d/d6/Yoda_SWSB.png/revision/latest/scale-to-width-down/1200?cb=20150206140125",
+    "page": "https://starwars.fandom.com/wiki/Yoda"
+  },
+  "darth-sidious": {
+    "url": "https://static.wikia.nocookie.net/starwars/images/e/e2/Palpatine-CEUEEd.png/revision/latest/scale-to-width-down/1200?cb=20250105171652",
+    "page": "https://starwars.fandom.com/wiki/Darth_Sidious"
+  },
+  "ultron": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/1/1f/Avengers_Vol_8_66_Timeless_Variant.jpg/revision/latest/scale-to-width-down/1200?cb=20230311033732",
+    "page": "https://marvel.fandom.com/wiki/Ultron_(Earth-616)"
+  },
+  "apocalypse": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/1/1b/Tomb_of_Apocalypse_Vol_1_1_Villalobos_Virgin_Variant.jpg/revision/latest/scale-to-width-down/1200?cb=20260906042201",
+    "page": "https://marvel.fandom.com/wiki/En_Sabah_Nur_(Earth-616)"
+  },
+  "loki": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/a2/Loki_Laufeyson_%28Earth-616%29_from_Thor_Vol_3_12_0001.jpg/revision/latest/scale-to-width-down/1200?cb=20201011071529",
+    "page": "https://marvel.fandom.com/wiki/Loki_Laufeyson_(Earth-616)"
+  },
+  "reverse-flash": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/9/9a/Batman_Vol_3_22_Textless_2.jpg/revision/latest?cb=20170504015809",
+    "page": "https://dc.fandom.com/wiki/Eobard_Thawne_(Prime_Earth)"
+  },
+  "sauron": {
+    "url": "https://static.wikia.nocookie.net/lotr/images/9/90/Sauron-2.jpg/revision/latest?cb=20110508182634",
+    "page": "https://lotr.fandom.com/wiki/Sauron"
+  },
+  "optimus-prime": {
+    "url": "https://static.wikia.nocookie.net/transformers/images/3/37/Optimusg1.jpg/revision/latest?cb=20170218231038",
+    "page": "https://transformers.fandom.com/wiki/Optimus_Prime_(disambiguation)"
+  },
+  "aang": {
+    "url": "https://static.wikia.nocookie.net/avatar/images/a/ae/Aang_at_Jasmine_Dragon.png/revision/latest?cb=20250504214141",
+    "page": "https://avatar.fandom.com/wiki/Aang"
+  },
+  "black-adam": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/5/50/Black_Adam_Vol_1_1_Textless_Jan%C3%ADn_Variant.jpg/revision/latest?cb=20220625090649",
+    "page": "https://dc.fandom.com/wiki/Teth-Adam_(Prime_Earth)"
+  },
+  "kang": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/5/5f/Timeless_Vol_1_1_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20211209001859",
+    "page": "https://marvel.fandom.com/wiki/Nathaniel_Richards_(Kang)_(Earth-6311)"
+  },
+  "megatron": {
+    "url": "https://static.wikia.nocookie.net/transformers/images/7/7a/G1_Megatron.png/revision/latest?cb=20230630013709",
+    "page": "https://transformers.fandom.com/wiki/Megatron_(G1)"
+  },
+  "mr-fantastic": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/b5/Fantastic_Four_Vol_6_24_Mister_Fantastic_Timeless_Variant.jpg/revision/latest/scale-to-width-down/1200?cb=20200929194348",
+    "page": "https://marvel.fandom.com/wiki/Reed_Richards_(Earth-616)"
+  },
+  "dormammu": {
+    "url": "https://upload.wikimedia.org/wikipedia/en/8/80/Dormammu.png",
+    "page": "https://en.wikipedia.org/wiki/Dormammu",
+    "alternates": [
+      "https://static.wikia.nocookie.net/marveldatabase/images/0/03/Dormammu_%28Earth-616%29_from_One_World_Under_Doom_Vol_1_3_002.jpg/revision/latest/scale-to-width-down/1200?cb=20260102021518"
+    ]
+  },
+  "black-panther": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/9/99/Black_Panther_Vol_9_5_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20240311030956",
+    "page": "https://marvel.fandom.com/wiki/T%27Challa_(Earth-616)"
+  },
+  "vision": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/b/bf/Vision_%28Earth-616%29_from_Vision_and_the_Scarlet_Witch_Vol_3_1_001.jpg/revision/latest/scale-to-width-down/1200?cb=20250919162046",
+    "page": "https://marvel.fandom.com/wiki/Vision_(Earth-616)"
+  },
+  "carnage": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/4/44/Carnage_Vol_3_12_Textless.jpg/revision/latest?cb=20230322114151",
+    "page": "https://marvel.fandom.com/wiki/Cletus_Kasady_(Earth-616)"
+  },
+  "bane": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/b/b0/Batman_Vol_3_18_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20170301040609",
+    "page": "https://dc.fandom.com/wiki/Bane_(Prime_Earth)"
+  },
+  "aquaman": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/8/88/Aquaman_Vol_9_1_Textless.jpg/revision/latest?cb=20250109012456",
+    "page": "https://dc.fandom.com/wiki/Aquaman_(Arthur_Curry)"
+  },
+  "zatanna": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/d/da/Zatanna_Prime_Earth_0019.jpeg/revision/latest/scale-to-width-down/1200?cb=20250219204554",
+    "page": "https://dc.fandom.com/wiki/Zatanna_Zatara_(Prime_Earth)"
+  },
+  "t-800": {
+    "url": "https://static.wikia.nocookie.net/terminator/images/1/1c/Tg-t800-bts-170543-100.jpeg/revision/latest/scale-to-width-down/1200?cb=20151009071612",
+    "page": "https://terminator.fandom.com/wiki/T-800"
+  },
+  "xenomorph": {
+    "url": "https://static.wikia.nocookie.net/avp/images/e/ec/Productionstill03.PNG/revision/latest?cb=20121202084112",
+    "page": "https://avp.fandom.com/wiki/Xenomorph_XX121_(Alien)"
+  },
+  "predator": {
+    "url": "https://static.wikia.nocookie.net/avp/images/0/03/Yautja.png/revision/latest?cb=20150801140540",
+    "page": "https://avp.fandom.com/wiki/Yautja_(Predator)"
+  },
+  "john-wick": {
+    "url": "https://static.wikia.nocookie.net/john-wick8561/images/a/a1/John_Wick.webp/revision/latest/scale-to-width-down/1200?cb=20230809124750",
+    "page": "https://johnwick.fandom.com/wiki/John_Wick"
+  },
+  "obi-wan-kenobi": {
+    "url": "https://static.wikia.nocookie.net/starwars/images/4/4e/ObiWanHS-SWE.jpg/revision/latest?cb=20111115052816",
+    "page": "https://starwars.fandom.com/wiki/Obi-Wan_Kenobi"
+  },
+  "zuko": {
+    "url": "https://static.wikia.nocookie.net/avatar/images/4/4b/Zuko.png/revision/latest?cb=20180630112142",
+    "page": "https://avatar.fandom.com/wiki/Zuko"
+  },
+  "toph-beifong": {
+    "url": "https://static.wikia.nocookie.net/avatar/images/4/46/Toph_Beifong.png/revision/latest?cb=20131230122047",
+    "page": "https://avatar.fandom.com/wiki/Toph_Beifong"
+  },
+  "ras-al-ghul": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/3/32/Batman_One_Bad_Day_Ra%27s_al_Ghul_Textless.png/revision/latest?cb=20230323212039",
+    "page": "https://dc.fandom.com/wiki/Ra%27s_al_Ghul_(Prime_Earth)"
+  },
+  "lex-luthor": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/4/4e/Doomsday_Clock_Vol_1_2_Variant_Textless.jpg/revision/latest?cb=20180104222951",
+    "page": "https://dc.fandom.com/wiki/Alexander_Luthor_(Prime_Earth)"
+  },
+  "deathstroke": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/f/fe/Deathstroke_Vol_3_3_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20141224184026",
+    "page": "https://dc.fandom.com/wiki/Slade_Wilson_(Prime_Earth)"
+  },
+  "doctor-octopus": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/7/74/Otto_Octavius_from_Amazing_Spider-Man_Vol_6_28.jpg/revision/latest?cb=20230712084053",
+    "page": "https://marvel.fandom.com/wiki/Otto_Octavius_(Earth-616)"
+  },
+  "din-djarin": {
+    "url": "https://static.wikia.nocookie.net/starwars/images/4/46/DinDjarinArmor-CGSWG.png/revision/latest?cb=20241206044557",
+    "page": "https://starwars.fandom.com/wiki/Din_Djarin"
+  },
+  "professor-x": {
+    "url": "https://upload.wikimedia.org/wikipedia/en/a/a8/Professor_X.png",
+    "page": "https://en.wikipedia.org/wiki/Professor_X",
+    "alternates": [
+      "https://static.wikia.nocookie.net/marveldatabase/images/4/44/House_of_X_Vol_1_1_Flower_Variant_Textless.jpg/revision/latest?cb=20200514075425"
+    ]
+  },
+  "bugs-bunny": {
+    "url": "https://static.wikia.nocookie.net/looneytunes/images/f/f5/Bugs_Bunny_with_his_Carrot.png/revision/latest?cb=20230717125534",
+    "page": "https://looneytunes.fandom.com/wiki/Bugs_Bunny"
+  },
+  "catwoman": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/d/d1/Catwoman_Vol_5_85_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20260319015517",
+    "page": "https://dc.fandom.com/wiki/Catwoman_(Selina_Kyle)"
+  },
+  "cyborg-dc": {
+    "url": "https://static.wikia.nocookie.net/marvel_dc/images/2/2a/Cyborg_Vol_3_5_Textless_Variant.jpg/revision/latest?cb=20231202160537",
+    "page": "https://dc.fandom.com/wiki/Victor_Stone_(Prime_Earth)"
+  },
+  "hawkeye": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/6/6f/Thunderbolts_Vol_5_1_Trading_Card_Variant_Textless.jpg/revision/latest/scale-to-width-down/900?cb=20220622131243",
+    "page": "https://marvel.fandom.com/wiki/Clinton_Barton_(Earth-616)",
+    "alternates": [
+      "https://static.wikia.nocookie.net/marveldatabase/images/6/6f/Thunderbolts_Vol_5_1_Trading_Card_Variant_Textless.jpg/revision/latest/scale-to-width-down/1200?cb=20220622131243"
+    ]
+  },
+  "ant-man": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/7/7c/Astonishing_Ant-Man_Vol_1_10_Mighty_Men_of_Marvel_Cancelled_Variant_Textless.jpg/revision/latest?cb=20160319233924",
+    "page": "https://marvel.fandom.com/wiki/Scott_Lang_(Earth-616)"
+  },
+  "groot": {
+    "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/5/57/Groot_Infobox.png/revision/latest?cb=20260126002142",
+    "page": "https://marvelcinematicuniverse.fandom.com/wiki/Groot",
+    "alternates": [
+      "https://upload.wikimedia.org/wikipedia/en/3/3b/Groot.png",
+      "https://static.wikia.nocookie.net/marveldatabase/images/6/60/Groot_%28Earth-616%29_from_Infinity_Countdown_Vol_1_1_001.jpg/revision/latest/scale-to-width-down/1200?cb=20180308012708"
+    ]
+  },
+  "rocket-raccoon": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/f/f3/Rocket_Raccoon_%28Earth-616%29_from_Guardians_of_the_Galaxy_Vol_7_14_cover_001.jpg/revision/latest?cb=20210729022735",
+    "page": "https://marvel.fandom.com/wiki/Rocket_Raccoon_(Earth-616)"
+  },
+  "howard-the-duck": {
+    "url": "https://static.wikia.nocookie.net/marveldatabase/images/9/97/Guardians_of_the_Galaxy_Vol_8_6_Momoko_Virgin_Variant.jpg/revision/latest/scale-to-width-down/1200?cb=20241104104417",
+    "page": "https://marvel.fandom.com/wiki/Howard_Duckson_(Earth-47920)"
+  },
+  "ash-williams": {
+    "url": "https://static.wikia.nocookie.net/evildead/images/6/6b/Ash-CloseUpCrop-AvEDS1E5.jpg/revision/latest/scale-to-width-down/1200?cb=20230316232956",
+    "page": "https://evildead.fandom.com/wiki/Ash_Williams"
+  },
+  "jack-sparrow": {
+    "url": "https://static.wikia.nocookie.net/pirates/images/e/ea/DMTNT_Jack_Sparrow_cropped.png/revision/latest?cb=20251003064720",
+    "page": "https://pirates.fandom.com/wiki/Jack_Sparrow"
+  },
+  "indiana-jones": {
+    "url": "https://static.wikia.nocookie.net/indianajones/images/1/1d/Indiana_Jones_5_Profile.png/revision/latest/scale-to-width-down/1200?cb=20230603033210",
+    "page": "https://indianajones.fandom.com/wiki/Indiana_Jones"
+  },
+  "rambo": {
+    "url": "https://static.wikia.nocookie.net/rambo/images/4/46/ImagesCA7KRX54.jpg/revision/latest?cb=20130206020911",
+    "page": "https://rambo.fandom.com/wiki/John_Rambo"
+  },
+  "john-mcclane": {
+    "url": "https://static.wikia.nocookie.net/diehard/images/2/27/John_McClane_DH3.jpeg/revision/latest?cb=20201109172109",
+    "page": "https://diehard.fandom.com/wiki/John_McClane"
+  },
+  "doc-brown": {
+    "url": "https://static.wikia.nocookie.net/bttf/images/9/96/Doc_Emmett_Brown.jpg/revision/latest?cb=20220716093206",
+    "page": "https://backtothefuture.fandom.com/wiki/Emmett_Brown"
+  },
+  "shrek": {
+    "url": "https://static.wikia.nocookie.net/shrek/images/9/9b/GoodShrekImage.png/revision/latest/scale-to-width-down/1200?cb=20201220080410",
+    "page": "https://shrek.fandom.com/wiki/Shrek_(character)"
+  },
+  "po-kung-fu-panda": {
+    "url": "https://static.wikia.nocookie.net/kungfupanda/images/2/28/PoXiao.jpg/revision/latest?cb=20261004063324",
+    "page": "https://kungfupanda.fandom.com/wiki/Po"
+  },
+  "homer-simpson": {
+    "url": "https://static.wikia.nocookie.net/simpsons/images/6/67/S34E19_Write_Off_This_Episode_-_Homer.png/revision/latest/scale-to-width-down/1200?cb=20260201075614",
+    "page": "https://simpsons.fandom.com/wiki/Homer_Simpson"
+  },
+  "popeye": {
+    "url": "https://static.wikia.nocookie.net/popeye/images/8/8f/Popeye_the_Sailor_Finich.png/revision/latest?cb=20260813225900",
+    "page": "https://popeye.fandom.com/wiki/Popeye"
+  },
+  "spongebob": {
+    "url": "https://static.wikia.nocookie.net/spongebob/images/6/6b/Spongebob_happy_stock_art_1.octet-stream.png/revision/latest/scale-to-width-down/1200?cb=20260401183834",
+    "page": "https://spongebob.fandom.com/wiki/SpongeBob_SquarePants_(character)"
+  },
+  "dexter": {
+    "url": "https://static.wikia.nocookie.net/dexterslab/images/f/f9/DexterS1-2.png/revision/latest?cb=20240506200655",
+    "page": "https://dexterslab.fandom.com/wiki/Dexter"
+  },
+  "finn-the-human": {
+    "url": "https://static.wikia.nocookie.net/adventuretimewithfinnandjake/images/f/f3/Original_Finn.png/revision/latest/scale-to-width-down/1200?cb=20200424114126",
+    "page": "https://adventuretime.fandom.com/wiki/Finn"
+  },
+  "mr-bean": {
+    "url": "https://static.wikia.nocookie.net/mrbean/images/2/29/Mrbeanliveactionnobackground.png/revision/latest?cb=20251028232901",
+    "page": "https://mrbean.fandom.com/wiki/Mr._Bean_(character)"
   }
 }
