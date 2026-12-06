@@ -1,0 +1,19 @@
+{
+  "//": "Node side of the project: the Vercel relay function, server/relay and the shared protocol. @vercel/node picks this file for api/*.ts.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": ["./**/*.ts", "../server/**/*.ts", "../src/net/protocol.ts"]
+}

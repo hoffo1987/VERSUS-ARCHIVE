@@ -1,0 +1,157 @@
+# Online a distanza — architettura del relay
+
+> **Stato**: l'infrastruttura è pronta e testata: protocollo, relay WebSocket per Vercel, store Redis e in memoria, client browser con riconnessione. Manca ancora l'**integrazione nel gioco**, cioè la lobby e la modalità online nel `MatchDirector` (vedi [Prossimi passi](#prossimi-passi-fase-b)).
+
+## Idea in una riga
+
+La partita non viaggia mai sulla rete. Entrambi i browser eseguono lo stesso `GameState` deterministico a partire dallo stesso seed. Il relay tiene solo il **registro ordinato delle mosse** (place, reroll, swap, pass, rematch) e lo distribuisce:
+
+```
+stato della partita = f(seed della stanza, registro delle mosse)
+```
+
+Chi si riconnette, o ricarica la pagina, chiede il registro dal punto in cui era rimasto e lo rigioca. Le animazioni, la CPU e gli effetti restano locali, mentre il risultato è identico sui due schermi.
+
+Funziona perché in `GameState` tutto ciò che conta è già deterministico:
+- `newMatch` crea `rng = mulberry32(seed ^ 0x9e3779b9)` e `deck = buildDeck(seed)`;
+- il modificatore e il Sudden Death usano quello stesso `rng`;
+- l'unico uso di `Math.random` è cosmetico (`placeShowcase`) o riguarda l'IA della CPU.
+
+## Perché Vercel + Redis
+
+Dal 2026 le Vercel Functions accettano WebSocket (beta pubblica, tutti i piani, Fluid compute, runtime Node.js). Una funzione esporta un `http.Server` con `ws` agganciato. Questo comporta tre vincoli, e ciascuno ha una risposta nel progetto:
+
+| vincolo Vercel | conseguenza | risposta nel progetto |
+|---|---|---|
+| ogni connessione resta su **un'istanza**, ma ogni nuova connessione può finire su un'istanza diversa | i due giocatori possono stare su istanze diverse e la memoria non è condivisa | stato e fan-out vivono in **Redis** (LIST + Lua atomici + pub/sub) |
+| la connessione si chiude alla **max duration** della funzione (300 s su Hobby; su Pro di più) | i socket cadono durante la partita, di proposito | il client si **riconnette da solo** e riprende dal cursore con il token del posto |
+| le istanze nascono e muoiono | non c'è un processo "sempre acceso" | il relay è **stateless**: sull'istanza restano solo i socket aperti |
+
+```
+ Browser P1 ──wss──▶ Vercel Function (istanza A) ─┐
+                                                  ├──▶ Redis  (stanza, log, presenza, canale pub/sub)
+ Browser P2 ──wss──▶ Vercel Function (istanza B) ─┘
+```
+
+## File
+
+| file | ruolo |
+|---|---|
+| `src/net/protocol.ts` | tipi e costanti condivisi da client e server, senza import; `matchSeed()` per le rivincite |
+| `src/net/RelayClient.ts` | client browser: create/join/resume, outbox, riconnessione con backoff, ping e watchdog, eventi |
+| `server/relay/relay.ts` | `attachRelay(server, store)`: sessioni WebSocket, handshake, append, presenza, catch-up |
+| `server/relay/validate.ts` | validazione di ogni frame (il relay non si fida di nulla), token e codici stanza |
+| `server/relay/store.ts` | interfaccia `RelayStore` (ogni metodo è atomico da solo) |
+| `server/relay/redisStore.ts` | produzione: ioredis, 4 script Lua, chiavi con hash-tag, un subscriber condiviso per istanza |
+| `server/relay/memoryStore.ts` | sviluppo e test: stessa semantica in un solo processo |
+| `server/relay/createStore.ts` | `REDIS_URL`/`KV_URL` → Redis; altrimenti memoria (su Vercel senza Redis il relay non parte) |
+| `server/relay/vitePlugin.ts` | monta il relay su `npm run dev` e `npm run preview`, allo stesso percorso usato su Vercel |
+| `api/relay.ts` | la Vercel Function (`/api/relay`); `api/tsconfig.json` è il tsconfig del lato Node |
+| `vercel.json` | preset Vite, output `dist`, `maxDuration` del relay |
+
+## Protocollo (v1)
+
+Ogni frame è JSON di testo, al massimo 2 KB.
+
+**Client → relay**
+
+| messaggio | quando |
+|---|---|
+| `create {v, name}` | apre una stanza e prende il posto 0; il **seed lo estrae il relay**, così nessuno dei due sceglie il mazzo |
+| `join {v, room, name}` | prende il posto 1 di una stanza (codice di 5 caratteri, senza 0/O/1/I/L) |
+| `hello {v, room, token, since}` | riprende un posto con il suo token; il relay rimanda il log da `since` |
+| `append {cid, expect?, body}` | aggiunge una voce al log. `body` è `act` (mossa), `sync` (hash di stato) o `bye` |
+| `ping` | ogni 15 s: tiene viva la presenza e ripara eventuali messaggi persi |
+
+**Relay → client**: `welcome {seat, token, meta, peers, acts, length}`, `entries {from, entries[]}`, `ack {cid, seq}`, `nack {cid, reason, acts}`, `presence {peers}`, `error {code, message}`, `pong`.
+
+**Codici di chiusura**:
+- `4001`: handshake mancato entro 10 s;
+- `4002`: rifiuto, preceduto da un `error`;
+- `4003`: il posto è stato aperto da un altro socket, cioè un'altra scheda o un altro dispositivo. Vince sempre il socket più recente.
+
+### Garanzie
+
+- **Ordine totale**: ogni voce ha un `seq` progressivo senza buchi, uguale per entrambi i giocatori.
+- **Nessuna mossa doppia o fuori tempo**: un `act` porta `expect`, cioè quante mosse il suo autore aveva visto. Lo script Lua lo confronta con il contatore della stanza e lo aggiunge solo se combacia, altrimenti risponde `nack stale`. Esempio: due "rivincita" premute nello stesso istante, un solo `ack`.
+- **Exactly-once lato client**: ogni append ha un `cid`. Se il socket cade prima dell'`ack`, al rientro il client guarda il catch-up. Se il `cid` è già nel log non lo rimanda; se non c'è, lo rimanda, e il compare-and-append scarta comunque i duplicati.
+- **Nessun buco nel fan-out**: il relay si iscrive al canale *prima* di leggere il log, quindi una voce è o nella lettura o nel canale. Se un messaggio pub/sub va perso, il `ping` successivo confronta la lunghezza del log e recupera.
+- **Regole di gioco sui client**: il relay non esegue `GameState`. Una mossa illegale, per esempio del giocatore sbagliato o su uno slot occupato, viene **ignorata in modo deterministico da entrambi i client**, che applicano la stessa regola allo stesso log. Le voci `sync` permettono di rilevare un'eventuale divergenza.
+
+## Modello dati Redis
+
+Il tag `{CODE}` tiene tutte le chiavi di una stanza nello stesso slot, quindi gli script funzionano anche su Redis Cluster.
+
+| chiave | tipo | contenuto | TTL |
+|---|---|---|---|
+| `va:{CODE}` | HASH | `v`, `seed`, `created`, `n0`/`n1` (nomi), `h0`/`h1` (sha256 dei token), `acts` | 6 h dall'ultima scrittura |
+| `va:{CODE}:log` | LIST | voci JSON; l'indice è `seq` | 6 h |
+| `va:{CODE}:on0` / `on1` | STRING | id della connessione che detiene il posto | 75 s, rinnovato dal ping |
+| `va:{CODE}:ch` | canale | eventi `entry` / `presence` / `claim` tra istanze | — |
+
+Script Lua:
+- `CREATE`: crea solo se il codice è libero.
+- `CLAIM`: assegna il posto 1.
+- `APPEND`: compare-and-append, poi `RPUSH`, `HINCRBY`, rinnovo dei TTL e `PUBLISH`, tutto in un solo passo atomico.
+- `HEARTBEAT`: rinnova la presenza se il posto è ancora tuo e restituisce la lunghezza del log e la presenza dell'avversario.
+
+Infine un compare-and-delete libera la presenza alla chiusura. I token non sono mai salvati in chiaro.
+
+## Costi (ordine di grandezza)
+
+Stima per una partita di circa 15 minuti:
+- circa 40 mosse;
+- 2 ping al minuto per giocatore;
+- 3-4 riconnessioni per giocatore dovute alla max duration;
+- piccoli costi di presenza.
+
+In totale fanno **qualche centinaio di comandi Redis**. Il piano gratuito di Upstash (500K comandi al mese) copre quindi più di mille partite al mese.
+
+Lato Vercel, un WebSocket aperto tiene viva un'istanza della funzione, quindi conta nell'uso delle Functions del piano: controlla i limiti del tuo piano nella dashboard. Per una partita tra amici resta ampiamente nel gratuito.
+
+## Deploy su Vercel
+
+1. **Importa il repository** su Vercel. Il preset Vite e la funzione `api/relay.ts` vengono rilevati da soli, e `vercel.json` è già incluso.
+2. **Collega Redis**: *Storage → Marketplace* → **Upstash Redis** (oppure Redis Cloud) → *Connect to project*. La variabile `REDIS_URL` (o `KV_URL`) viene iniettata in automatico. Non metterla mai nel repository.
+3. **Fluid compute** deve essere attivo. È il default per i progetti nuovi; altrimenti lo trovi in *Settings → Functions*.
+4. **Deploy**. Per verificare, `https://<progetto>.vercel.app/api/relay` aperto nel browser risponde `426 WebSocket only`. Dalla console del browser:
+   ```js
+   const ws = new WebSocket(`wss://${location.host}/api/relay`);
+   ws.onmessage = (e) => console.log(e.data);
+   ws.onopen = () => ws.send(JSON.stringify({ type: 'create', v: 1, name: 'Test' }));
+   // → {"type":"welcome","seat":0,"token":"…","meta":{"code":"K7Q2M",…}}
+   ```
+5. *(opzionale)* Su Pro puoi alzare `maxDuration` in `vercel.json` per avere meno riconnessioni. Il client funziona con qualunque valore.
+
+Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta `VITE_RELAY_URL=wss://…/api/relay` al momento della build del client.
+
+## In locale
+
+- `npm run dev` e `npm run preview` servono già il relay (store in memoria) su `/api/relay`. Due schede, o due PC della stessa rete tramite `http://<IP>:5173`, possono giocare senza Vercel.
+- `REDIS_URL=redis://127.0.0.1:6379 npm run dev` prova il relay contro un Redis vero.
+
+## Test
+
+| script | cosa verifica |
+|---|---|
+| `npm run test:relay` | protocollo completo contro `api/relay.ts` compilato come lo compila Vercel (store in memoria) |
+| `npm run test:relay:redis` | lo stesso con `redis-server` locale e **due processi relay**: i giocatori stanno su istanze diverse. In più verifica la riparazione di un pub/sub perso, i TTL e gli hash dei token |
+| `npm run test:relay:client` | `RelayClient` in Chromium contro il dev server: stanza, ordine, socket caduto con mossa in coda, caduta subito dopo l'invio (nessun duplicato), resume da reload (la vecchia scheda riceve `replaced`), nack stale, uscita |
+
+## Limiti noti
+
+- **Il seed è noto a entrambi i client**, perché serve al lockstep. Un client modificato potrebbe quindi calcolare le estrazioni future. Tra amici è accettabile; la soluzione completa sarebbe un commit-reveal del seed, oppure estrazioni fatte dal relay.
+- **Accesso**: basta il codice stanza per entrare come secondo giocatore, poi il posto è protetto dal token. Le stanze scadono dopo 6 ore di inattività.
+- **WebSocket su Vercel è in beta**: la semantica può cambiare. Il relay dipende solo da `http.Server` + `ws`, quindi gira identico anche su Fly.io, Railway, un VPS o PartyKit, ovunque ci sia Node e Redis.
+- Il relay limita ogni socket a 120 messaggi ogni 10 s e a frame di 2 KB, e chiude i socket muti da 90 s.
+
+## Prossimi passi (Fase B)
+
+1. **Lobby** nel menu del titolo: *Crea stanza* (mostra il codice da condividere, con copia link `?room=CODE`) e *Entra con codice*, più lo stato della connessione nell'HUD.
+2. **`MatchMode = 'online'`** nel `MatchDirector`:
+   - l'input locale è attivo solo per il proprio posto;
+   - le mosse partono con `client.act()` e vengono **applicate solo quando tornano come `entry`**, in coda finché lo stato non arriva alla fase giusta (per esempio un `place` remoto durante l'animazione di reveal).
+3. **Rivincita**: `{t:'rematch'}` in VICTORY. Il seed è `matchSeed(seed, k)` e inizia il vincitore precedente.
+4. **Sync**: dopo ogni `place` e alla fine dello showdown, `client.sync(n, hash(stato))`; se gli hash divergono, avviso ed eventuale resume da zero.
+5. **Disconnessioni**: banner "avversario offline", pausa del turno remoto, `bye` → torna al titolo; ticket in `sessionStorage` per riprendere dopo un reload.
+6. **Test e2e** con due browser che giocano una partita intera online, più il deploy su Vercel.

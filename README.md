@@ -50,16 +50,24 @@ Requisiti:
 
 L'**Archive Gallery**, dal menu del titolo, permette di sfogliare tutto il roster e riprodurre l'entrata di ogni personaggio sul tavolo.
 
+## Online a distanza (beta)
+
+L'infrastruttura per giocare online con gli amici è pronta: un relay WebSocket ospitato come Vercel Function (`api/relay.ts`) con Redis per lo stato condiviso, più un client browser (`src/net/RelayClient.ts`) che si riconnette da solo. La partita resta deterministica: i due browser rigiocano lo stesso registro di mosse a partire dallo stesso seed. In `npm run dev` e `npm run preview` il relay è già attivo con uno store in memoria.
+
+Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`docs/ONLINE.md`](docs/ONLINE.md). La lobby e la modalità online nel gioco sono il prossimo passo.
+
 ## Script
 
 | script | cosa fa |
 |---|---|
-| `typecheck` | `tsc --noEmit` (strict) |
+| `typecheck` | `tsc --noEmit` (strict) del client e del lato Node (`api/tsconfig.json`) |
 | `validate:roster` | schema, bilanciamento e tag di `src/data/roster.json` |
 | `audit` | verifica che ritratti e SFX siano locali al 100% e decodificabili. Controlla anche che ogni chiave SFX usata nel codice esista nel manifest, che ogni clip abbia i crediti e che ogni ritratto abbia la sua fonte |
 | `fetch:portraits` / `fetch:sfx` | scaricano e validano gli asset dalle fonti già scoperte con Firecrawl (`scripts/*-sources.json`). Con `FIRECRAWL_API_KEY` impostata, `fetch:portraits` risolve anche le voci che hanno solo la pagina wiki |
 | `fx:snap` / `fx:audit` | cattura headless e audit di contratto delle entrate, dal FX Lab |
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
+| `test:relay` / `test:relay:redis` | test di protocollo del relay online: store in memoria, oppure `redis-server` locale con due istanze relay |
+| `test:relay:client` | `RelayClient` in Chromium contro il relay del dev server: riconnessione, coda offline, resume |
 
 Gli script `fx:*` e `test:*` girano sul dev server (`--base http://127.0.0.1:5173`). Usano Playwright, che non è tra le dipendenze del progetto: installalo a parte (`npm i -g playwright && npx playwright install chromium`) e lancia gli script con `NODE_PATH=$(npm root -g)`.
 
@@ -74,11 +82,15 @@ src/
   vfx/               particelle, luci e shake; 12 archetipi; 22 cinematiche mythic
   game/              state machine, regole, sinergie, CPU, showdown, regia del match
   ui/                HUD editoriale e galleria
+  net/               protocollo online condiviso + RelayClient (browser)
   dev/fxLab.ts       laboratorio delle coreografie
 public/assets/
   portraits/         146 ritratti WebP locali + SOURCES.md
   sfx/               45 effetti sonori reali + CREDITS.md
-scripts/             pipeline asset, audit, test headless
+api/relay.ts         Vercel Function del relay WebSocket (+ tsconfig del lato Node)
+server/relay/        relay: sessioni, validazione, store Redis / memoria, plugin Vite
+docs/ONLINE.md       architettura online e deploy
+scripts/             pipeline asset, audit, test headless e test del relay
 ```
 
 ## Asset e crediti

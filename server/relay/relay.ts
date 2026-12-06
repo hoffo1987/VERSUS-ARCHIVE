@@ -1,0 +1,291 @@
+import type { IncomingMessage, Server } from 'node:http';
+import type { Duplex } from 'node:stream';
+import { WebSocket, WebSocketServer, type RawData } from 'ws';
+import {
+  CLOSE,
+  MESSAGE_MAX,
+  PROTOCOL,
+  type ClientMsg,
+  type ErrorCode,
+  type LogEntry,
+  type Peers,
+  type RoomMeta,
+  type Seat,
+  type ServerMsg,
+  type StoredEntry,
+} from '../../src/net/protocol.js';
+import type { RelayStore, RoomEvent } from './store.js';
+import { clientMsg, hashToken, newConnId, newRoomCode, newSeed, newToken, rawCid } from './validate.js';
+
+export interface RelayOptions {
+  /** Only upgrade requests on this path (needed when sharing a server, e.g. with Vite's HMR socket). */
+  path?: string;
+  log?: (line: string) => void;
+}
+
+export interface Relay {
+  readonly wss: WebSocketServer;
+  /** open sockets on this instance */
+  readonly size: number;
+  close(): Promise<void>;
+}
+
+/** No create / join / hello within this window → close. */
+const HANDSHAKE_MS = 10_000;
+/** Clients ping every 15 s (≤ 60 s in a throttled background tab); silent longer = dead (half-open TCP). */
+const IDLE_MS = 90_000;
+/** Flood guard: at most RATE_MAX frames per RATE_WINDOW_MS. */
+const RATE_WINDOW_MS = 10_000;
+const RATE_MAX = 120;
+/** Catch-up is sent in frames of at most this many entries. */
+const CHUNK = 200;
+
+const pathOf = (url: string | undefined): string => (url ?? '/').split('?')[0]!.replace(/\/+$/, '') || '/';
+const peersKey = (p: Peers): string => `${+p[0]}${+p[1]}`;
+
+/**
+ * Attach the VERSUS // ARCHIVE relay to an HTTP server (Vercel Function, Vite dev/preview, plain Node).
+ * The relay is stateless apart from open sockets: rooms, logs and presence live in `store`, and entries
+ * fan out through the store's pub/sub, so any number of instances can serve one room.
+ */
+export function attachRelay(server: Server, store: RelayStore, opts: RelayOptions = {}): Relay {
+  const log = opts.log ?? ((line: string) => console.log(`[relay] ${line}`));
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MESSAGE_MAX, perMessageDeflate: false });
+  const sessions = new Set<Session>();
+  const path = opts.path ? pathOf(opts.path) : null;
+
+  const onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
+    if (path && pathOf(req.url) !== path) return; // someone else's upgrade (e.g. Vite HMR)
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const s = new Session(ws, store, log, () => sessions.delete(s));
+      sessions.add(s);
+    });
+  };
+  server.on('upgrade', onUpgrade);
+
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const s of sessions) if (now - s.lastSeen > IDLE_MS) s.terminate();
+  }, IDLE_MS / 4);
+  sweep.unref();
+
+  return {
+    wss,
+    get size() {
+      return sessions.size;
+    },
+    async close() {
+      clearInterval(sweep);
+      server.off('upgrade', onUpgrade);
+      for (const s of sessions) s.terminate();
+      await new Promise<void>((resolve) => wss.close(() => resolve()));
+    },
+  };
+}
+
+/** One socket. All work is serialized on a promise chain, so the session never interleaves store calls. */
+class Session {
+  readonly conn = newConnId();
+  lastSeen = Date.now();
+  private code: string | null = null;
+  private seat: Seat | null = null;
+  /** next log index this socket has not received yet */
+  private next = 0;
+  private peers = '';
+  private unsub: (() => void) | null = null;
+  private chain: Promise<void> = Promise.resolve();
+  private closed = false;
+  private readonly handshake: NodeJS.Timeout;
+  private rateStart = Date.now();
+  private rateCount = 0;
+
+  constructor(
+    private readonly ws: WebSocket,
+    private readonly store: RelayStore,
+    private readonly log: (line: string) => void,
+    private readonly onGone: () => void,
+  ) {
+    this.handshake = setTimeout(() => {
+      if (this.code === null) this.end(CLOSE.handshakeTimeout, 'handshake timeout');
+    }, HANDSHAKE_MS);
+    ws.on('message', (data, isBinary) => this.onFrame(data, isBinary));
+    ws.on('close', () => this.onClose());
+    ws.on('error', () => undefined); // 'close' follows
+  }
+
+  /* ── plumbing ─────────────────────────────────────────────── */
+  private enqueue(task: () => Promise<void>): void {
+    this.chain = this.chain.then(task).catch((err: unknown) => {
+      this.log(`session ${this.conn} ${this.code ?? '-'}: ${err instanceof Error ? err.message : String(err)}`);
+      this.fail('server', 'relay storage unavailable, reconnect');
+    });
+  }
+
+  private send(msg: ServerMsg): void {
+    if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  private end(code: number, reason: string): void {
+    if (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING) this.ws.close(code, reason);
+  }
+
+  /** Fatal: tell the client why, then close. */
+  private fail(code: ErrorCode, message: string): void {
+    this.send({ type: 'error', code, message });
+    this.end(CLOSE.rejected, code);
+  }
+
+  terminate(): void {
+    this.ws.terminate();
+  }
+
+  /* ── inbound ──────────────────────────────────────────────── */
+  private onFrame(data: RawData, isBinary: boolean): void {
+    this.lastSeen = Date.now();
+    if (this.lastSeen - this.rateStart > RATE_WINDOW_MS) {
+      this.rateStart = this.lastSeen;
+      this.rateCount = 0;
+    }
+    if (++this.rateCount > RATE_MAX) return this.fail('rate_limited', 'too many messages');
+    if (isBinary) return this.fail('bad_message', 'text frames only');
+    const raw = Array.isArray(data) ? Buffer.concat(data).toString('utf8') : Buffer.from(data as ArrayBuffer).toString('utf8');
+    const msg = clientMsg(raw);
+    if (msg) return this.enqueue(() => this.handle(msg));
+    // a malformed append is refused on its own (the client drops it); anything else is a broken client
+    const cid = this.code !== null ? rawCid(raw) : null;
+    if (cid) this.send({ type: 'nack', cid, reason: 'invalid', acts: -1 });
+    else this.fail('bad_message', 'malformed message');
+  }
+
+  private async handle(msg: ClientMsg): Promise<void> {
+    if (this.closed) return;
+    if (msg.type === 'ping') return this.ping();
+    if (msg.type === 'append') {
+      if (this.code === null) return this.fail('bad_message', 'append before handshake');
+      return this.append(msg.cid, msg.expect ?? null, msg.body);
+    }
+    if (this.code !== null) return this.fail('bad_message', 'already in a room');
+    if (msg.v !== PROTOCOL) return this.fail('bad_version', `relay speaks protocol ${PROTOCOL}, client ${msg.v}`);
+
+    if (msg.type === 'create') {
+      const token = newToken();
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const meta: RoomMeta = { code: newRoomCode(), v: PROTOCOL, seed: newSeed(), created: Date.now(), names: [msg.name, ''] };
+        if (await this.store.createRoom(meta, hashToken(token))) return this.bind(meta.code, 0, token, 0);
+      }
+      return this.fail('server', 'no free room code, retry');
+    }
+
+    const room = await this.store.getRoom(msg.room);
+    if (!room) return this.fail('not_found', `room ${msg.room} does not exist or expired`);
+    if (room.meta.v !== PROTOCOL) return this.fail('bad_version', 'room was created by another protocol version');
+
+    if (msg.type === 'join') {
+      const token = newToken();
+      const r = await this.store.claimSeat1(msg.room, hashToken(token), msg.name);
+      if (r === 'missing') return this.fail('not_found', `room ${msg.room} does not exist or expired`);
+      if (r === 'full') return this.fail('full', `room ${msg.room} already has two players`);
+      return this.bind(msg.room, 1, token, 0);
+    }
+
+    // hello: resume a seat with its token
+    const hash = hashToken(msg.token);
+    const seat = room.seats[0] === hash ? 0 : room.seats[1] === hash ? 1 : null;
+    if (seat === null) return this.fail('unauthorized', 'invalid seat token');
+    return this.bind(msg.room, seat, msg.token, Math.min(msg.since, room.length));
+  }
+
+  /** Take `seat` of room `code` on this socket, then replay the log from `since`. */
+  private async bind(code: string, seat: Seat, token: string, since: number): Promise<void> {
+    clearTimeout(this.handshake);
+    this.code = code;
+    this.seat = seat;
+    // subscribe first: everything appended from now on is either in the read below or delivered live
+    this.unsub = await this.store.subscribe(code, (ev) => this.onEvent(ev));
+    await this.store.claimPresence(code, seat, this.conn);
+    const [room, peers] = await Promise.all([this.store.getRoom(code), this.store.presence(code)]);
+    if (!room) return this.fail('not_found', `room ${code} expired`);
+    this.peers = peersKey(peers);
+    this.send({ type: 'welcome', seat, token, meta: room.meta, peers, acts: room.acts, length: room.length });
+    this.next = since;
+    await this.catchUp();
+    // older sockets of this seat (any instance) close themselves; the opponent learns we are here
+    await this.store.publish(code, { e: 'claim', seat, conn: this.conn });
+    await this.store.publish(code, { e: 'presence' });
+    this.log(`${code} seat ${seat} bound (${this.conn}, since ${since})`);
+  }
+
+  private async append(cid: string, expect: number | null, body: StoredEntry['body']): Promise<void> {
+    const entry: StoredEntry = { seat: this.seat!, ts: Date.now(), cid, body };
+    const r = await this.store.append(this.code!, entry, expect);
+    if (r.ok) return this.send({ type: 'ack', cid, seq: r.seq });
+    if (r.reason === 'missing') return this.fail('not_found', 'room expired');
+    this.send({ type: 'nack', cid, reason: r.reason, acts: r.acts });
+  }
+
+  private async ping(): Promise<void> {
+    if (this.code === null) return this.send({ type: 'pong' });
+    const hb = await this.store.heartbeat(this.code, this.seat!, this.conn);
+    if (!hb) return this.fail('not_found', 'room expired');
+    if (!hb.owned) return this.end(CLOSE.replaced, 'seat taken by a newer connection');
+    if (hb.length > this.next) await this.catchUp(); // a pub/sub message was lost: heal from the log
+    this.sendPresence(hb.peers);
+    this.send({ type: 'pong' });
+  }
+
+  /* ── outbound ─────────────────────────────────────────────── */
+  private onEvent(ev: RoomEvent): void {
+    if (this.closed) return;
+    switch (ev.e) {
+      case 'entry':
+        return this.enqueue(() => this.deliver(ev.seq, ev.entry));
+      case 'presence':
+        return this.enqueue(async () => this.sendPresence(await this.store.presence(this.code!)));
+      case 'claim':
+        if (ev.seat === this.seat && ev.conn !== this.conn) this.end(CLOSE.replaced, 'seat taken by a newer connection');
+        return;
+    }
+  }
+
+  private async deliver(seq: number, entry: StoredEntry): Promise<void> {
+    if (seq < this.next) return; // already sent by a catch-up
+    if (seq > this.next) return this.catchUp(); // gap: read it from the log instead
+    this.send({ type: 'entries', from: seq, entries: [{ ...entry, seq }] });
+    this.next = seq + 1;
+  }
+
+  private async catchUp(): Promise<void> {
+    const entries: LogEntry[] = await this.store.read(this.code!, this.next);
+    for (let i = 0; i < entries.length; i += CHUNK) {
+      const part = entries.slice(i, i + CHUNK);
+      this.send({ type: 'entries', from: part[0]!.seq, entries: part });
+    }
+    this.next += entries.length;
+  }
+
+  private sendPresence(peers: Peers): void {
+    const key = peersKey(peers);
+    if (key === this.peers) return;
+    this.peers = key;
+    this.send({ type: 'presence', peers });
+  }
+
+  /* ── teardown ─────────────────────────────────────────────── */
+  private onClose(): void {
+    if (this.closed) return;
+    this.closed = true;
+    clearTimeout(this.handshake);
+    this.onGone();
+    // queued behind any in-flight bind, so it always sees the final room / seat
+    this.chain = this.chain
+      .then(async () => {
+        this.unsub?.();
+        this.unsub = null;
+        if (this.code === null || this.seat === null) return;
+        if (await this.store.clearPresence(this.code, this.seat, this.conn)) {
+          await this.store.publish(this.code, { e: 'presence' });
+        }
+      })
+      .catch(() => undefined);
+  }
+}
