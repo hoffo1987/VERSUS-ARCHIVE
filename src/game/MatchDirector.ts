@@ -1,0 +1,729 @@
+import * as THREE from 'three/webgpu';
+import gsap from 'gsap';
+import type { RendererManager } from '../engine/RendererManager';
+import type { SceneManager, SlotAnchor } from '../engine/SceneManager';
+import type { SlabFactory, Slab } from '../engine/SlabFactory';
+import type { AudioManager } from '../engine/AudioManager';
+import { PLAYER_COLORS, pedestalAnchor, type PlayerId } from '../engine/layout';
+import { RARITY } from '../config/rarity';
+import { ROSTER, getCharacter, type CharacterEntry } from '../data/roster';
+import type { VFXManager } from '../vfx/VFXManager';
+import type { EntranceDirector } from '../vfx/EntranceDirector';
+import type { HUDController } from '../ui/HUDController';
+import { GameState } from './GameState';
+import { CpuOpponent, previewLine } from './CpuOpponent';
+import { SynergyEngine } from './SynergyEngine';
+import { Showdown } from './Showdown';
+import { MODIFIERS } from './rules';
+import { mulberry32, randomSeed } from './pool';
+import { REST_TILT, ejectSlab, flyToSlot, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
+import type { MatchMode, PlacementDecision, StatLine, SwapDecision } from './types';
+
+export interface DirectorDeps {
+  rm: RendererManager;
+  sm: SceneManager;
+  vfx: VFXManager;
+  audio: AudioManager;
+  factory: SlabFactory;
+  entrance: EntranceDirector;
+  hud: HUDController;
+}
+
+export interface SlotPreview {
+  slot: number;
+  line: StatLine;
+  synergyDelta: number;
+}
+
+type InputMode =
+  | { kind: 'none' }
+  | { kind: 'place'; player: PlayerId; resolve: (d: PlacementDecision) => void; reject: (e: unknown) => void }
+  | { kind: 'swap'; player: PlayerId; picks: number[]; resolve: (d: SwapDecision) => void; reject: (e: unknown) => void };
+
+class Cancelled extends Error {
+  constructor() {
+    super('cancelled');
+  }
+}
+
+const emptyRow = (): (Slab | null)[] => [null, null, null, null, null, null, null];
+
+/**
+ * Orchestrates a whole match on the Monolith Table: drives the GameState from player
+ * input / CPU decisions and stages every step (reveals, flights, rerolls, swaps,
+ * synergy filaments, showdown, victory) with camera, light, SFX and HUD.
+ */
+export class MatchDirector {
+  readonly gs = new GameState();
+  readonly synergy: SynergyEngine;
+  readonly slabs: [(Slab | null)[], (Slab | null)[]] = [emptyRow(), emptyRow()];
+  private readonly showdown: Showdown;
+  private readonly d: DirectorDeps;
+  private cpu: [CpuOpponent, CpuOpponent];
+  private pedestalSlab: Slab | null = null;
+  private showcase: Slab | null = null;
+  private galleryProps: Slab[] = [];
+  private session = 0;
+  private input: InputMode = { kind: 'none' };
+  private hovered: SlotAnchor | null = null;
+  private readonly ndc = new THREE.Vector2(-10, -10);
+  private pointerActive = false;
+  private idleTween: gsap.core.Animation | null = null;
+  private lastMode: MatchMode = 'cpu';
+  private inGallery = false;
+  /** Seconds the CPU "thinks" are multiplied by this (autoplay runs faster). */
+  cpuPace = 1;
+  /** Autoplay: skip each entrance shortly after it starts. */
+  autoSkipEntrances = false;
+  /** Phase log (tests / debugging). */
+  readonly phaseLog: string[] = [];
+
+  constructor(d: DirectorDeps) {
+    this.d = d;
+    this.synergy = new SynergyEngine(d.sm.fxRoot, d.audio);
+    this.showdown = new Showdown(d.vfx, d.hud, this.synergy, this.slabs);
+    const rng = mulberry32(randomSeed());
+    this.cpu = [new CpuOpponent(rng, 0.8), new CpuOpponent(rng, 0.84)];
+    this.gs.on((e) => {
+      if (e.type === 'phase') this.phaseLog.push(e.phase);
+    });
+    d.hud.handlers = {
+      start: (mode) => void this.startMatch(mode),
+      gallery: () => this.openGallery(),
+      galleryClose: () => this.toTitle(),
+      galleryPlay: (id) => void this.playGallery(id),
+      reroll: () => this.requestReroll(),
+      swapConfirm: () => this.confirmSwap(),
+      swapPass: () => this.passSwap(),
+      // rematch: the winner draws first, so the loser gets the last word in the final swap
+      rematch: () => void this.startMatch(this.lastMode, { first: this.gs.summary ? this.gs.summary.winner : 0 }),
+      title: () => this.toTitle(),
+      quit: () => this.toTitle(),
+      slotKey: (i) => this.slotKey(i),
+    };
+  }
+
+  private get sm(): SceneManager {
+    return this.d.sm;
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Input
+     ────────────────────────────────────────────────────────────── */
+  bindInput(canvas: HTMLCanvasElement): void {
+    canvas.addEventListener('pointermove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      this.pointerActive = true;
+    });
+    canvas.addEventListener('pointerleave', () => {
+      this.ndc.set(-10, -10);
+      this.pointerActive = false;
+    });
+    canvas.addEventListener('click', () => this.onCanvasClick());
+    window.addEventListener('keydown', (e) => this.onKey(e));
+  }
+
+  private onCanvasClick(): void {
+    const active = this.d.entrance.active;
+    if (active) {
+      active.skip();
+      return;
+    }
+    if (this.input.kind === 'place' && this.hovered) {
+      const slot = this.hovered.index;
+      this.d.audio.play('ui_click', { volume: 0.8 });
+      this.resolvePlacement({ kind: 'place', slot });
+    } else if (this.input.kind === 'swap' && this.hovered) {
+      this.toggleSwapPick(this.hovered.index);
+    }
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (e.target instanceof HTMLInputElement) {
+      if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k === 'm') {
+      this.d.audio.toggleMute();
+      return;
+    }
+    if (k === ' ' || k === 'enter') {
+      const active = this.d.entrance.active;
+      if (active) {
+        e.preventDefault();
+        active.skip();
+        return;
+      }
+      if (k === 'enter' && this.input.kind === 'swap') this.confirmSwap();
+      return;
+    }
+    if (k === 'escape') {
+      if (this.inGallery) this.toTitle();
+      else if (this.gs.phase !== 'TITLE') void this.d.hud.confirmQuit().then((yes) => yes && this.toTitle());
+      return;
+    }
+    if (k === 'r') {
+      this.requestReroll();
+      return;
+    }
+    if (k === 'p' && this.input.kind === 'swap') {
+      this.passSwap();
+      return;
+    }
+    const n = Number(k);
+    if (n >= 1 && n <= 7) this.slotKey(n - 1);
+  }
+
+  private slotKey(i: number): void {
+    if (this.d.entrance.active) return;
+    if (this.input.kind === 'place') {
+      const p = this.input.player;
+      if (this.gs.player(p).team[i]) return;
+      this.d.audio.play('ui_click', { volume: 0.8 });
+      this.resolvePlacement({ kind: 'place', slot: i });
+    } else if (this.input.kind === 'swap') {
+      this.toggleSwapPick(i);
+    }
+  }
+
+  private requestReroll(): void {
+    if (this.input.kind !== 'place' || this.d.entrance.active) return;
+    if (!this.gs.canReroll(this.input.player)) return;
+    this.resolvePlacement({ kind: 'reroll' });
+  }
+
+  private resolvePlacement(d: PlacementDecision): void {
+    if (this.input.kind !== 'place') return;
+    const { resolve } = this.input;
+    this.input = { kind: 'none' };
+    resolve(d);
+  }
+
+  private toggleSwapPick(i: number): void {
+    if (this.input.kind !== 'swap') return;
+    const picks = this.input.picks;
+    const at = picks.indexOf(i);
+    if (at >= 0) picks.splice(at, 1);
+    else {
+      if (picks.length >= 2) picks.shift();
+      picks.push(i);
+    }
+    this.d.audio.play('ui_click', { volume: 0.7, rate: picks.length === 2 ? 1.12 : 1 });
+    this.refreshSwapSlots();
+    this.d.hud.swapPicks(this.input.player, picks.slice(), this.gs);
+  }
+
+  private confirmSwap(): void {
+    if (this.input.kind !== 'swap' || this.input.picks.length !== 2) return;
+    const [a, b] = this.input.picks as [number, number];
+    const { resolve } = this.input;
+    this.input = { kind: 'none' };
+    resolve({ kind: 'swap', a, b });
+  }
+
+  private passSwap(): void {
+    if (this.input.kind !== 'swap') return;
+    const { resolve } = this.input;
+    this.input = { kind: 'none' };
+    this.d.audio.play('ui_click', { volume: 0.7 });
+    resolve({ kind: 'pass' });
+  }
+
+  private cancelInput(): void {
+    if (this.input.kind !== 'none') {
+      const { reject } = this.input;
+      this.input = { kind: 'none' };
+      reject(new Cancelled());
+    }
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Per-frame
+     ────────────────────────────────────────────────────────────── */
+  update(dt: number, t: number): void {
+    this.synergy.update(dt, t);
+    if (this.input.kind === 'place' || this.input.kind === 'swap') {
+      if (!this.pointerActive || this.d.entrance.active) {
+        if (this.hovered && this.pointerActive === false) this.setHover(null);
+      } else {
+        const h = this.sm.pickSlot(this.ndc);
+        let target: SlotAnchor | null = null;
+        if (h && h.player === this.input.player) {
+          const filled = !!this.gs.player(h.player).team[h.index];
+          if (this.input.kind === 'place' ? !filled : filled) target = h;
+        }
+        if (target !== this.hovered) this.setHover(target);
+      }
+    }
+    if (this.showcase) {
+      this.showcase.group.rotation.y = Math.sin(t * 0.35) * 0.45;
+      this.showcase.group.position.y = pedestalAnchor().y + 0.08 + Math.sin(t * 1.1) * 0.04;
+    }
+    this.d.hud.frame(this.sm.rig.camera);
+  }
+
+  /** Hover a slot (human pointer or CPU "thinking"). */
+  private setHover(slot: SlotAnchor | null, silent = false): void {
+    const prev = this.hovered;
+    if (prev && prev !== slot) {
+      if (this.input.kind === 'swap' || this.gs.phase === 'FINAL_SWAP') this.refreshSwapSlots();
+      else prev.setState(this.gs.player(prev.player).team[prev.index] ? 'filled' : 'available');
+      this.slabs[prev.player][prev.index]?.setHover(false);
+    }
+    this.hovered = slot;
+    if (slot) {
+      const picked = this.input.kind === 'swap' && this.input.picks.includes(slot.index);
+      if (!picked) slot.setState('hover');
+      this.slabs[slot.player][slot.index]?.setHover(true);
+      if (!silent) this.d.audio.play('ui_hover', { volume: 0.45 });
+      this.synergy.highlight(slot.player, slot.index);
+      this.d.hud.previewSlot(slot.index);
+      // the pedestal slab leans towards the hovered slot
+      const ps = this.pedestalSlab;
+      if (ps && this.gs.phase === 'DRAFT_PLACE') {
+        const c = slot.center;
+        const yaw = THREE.MathUtils.clamp(Math.atan2(c.x, 6) * 0.9, -0.5, 0.5);
+        gsap.to(ps.group.rotation, { y: yaw, duration: 0.35, ease: 'power2.out', overwrite: 'auto' });
+      }
+    } else {
+      this.synergy.highlight(null, null);
+      this.d.hud.previewSlot(null);
+      const ps = this.pedestalSlab;
+      if (ps && this.gs.phase === 'DRAFT_PLACE') gsap.to(ps.group.rotation, { y: 0, duration: 0.4, ease: 'power2.out', overwrite: 'auto' });
+    }
+  }
+
+  private refreshSwapSlots(): void {
+    const p = this.gs.swapTurn;
+    const picks = this.input.kind === 'swap' ? this.input.picks : [];
+    for (const pl of [0, 1] as PlayerId[]) {
+      this.sm.slots[pl].forEach((s, i) => {
+        if (pl !== p) s.setState('locked');
+        else if (picks.includes(i)) s.setState('swapPick');
+        else if (this.hovered === s) s.setState('hover');
+        else s.setState('available');
+      });
+    }
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Table housekeeping
+     ────────────────────────────────────────────────────────────── */
+  private clearTable(): void {
+    for (const row of this.slabs) {
+      row.forEach((s, i) => {
+        if (s) {
+          killSlabTweens(s);
+          s.dispose();
+        }
+        row[i] = null;
+      });
+    }
+    if (this.pedestalSlab) {
+      killSlabTweens(this.pedestalSlab);
+      this.pedestalSlab.dispose();
+      this.pedestalSlab = null;
+    }
+    for (const s of this.galleryProps) s.dispose();
+    this.galleryProps = [];
+    for (const p of [0, 1] as PlayerId[])
+      this.sm.slots[p].forEach((s) => {
+        s.occupied = false;
+        s.setState('idle');
+      });
+    this.synergy.clear();
+    this.sm.resetScore();
+    this.idleTween?.kill();
+    this.idleTween = null;
+  }
+
+  private removeShowcase(): void {
+    if (this.showcase) {
+      this.showcase.dispose();
+      this.showcase = null;
+    }
+  }
+
+  private async placeShowcase(): Promise<void> {
+    const mythics = ROSTER.filter((c) => c.rarity === 'mythic');
+    const c = mythics[Math.floor(Math.random() * mythics.length)]!;
+    const token = this.session;
+    const slab = await this.d.factory.createReady(c);
+    if (token !== this.session || this.gs.phase !== 'TITLE' || this.inGallery) {
+      slab.dispose();
+      return;
+    }
+    this.removeShowcase();
+    this.showcase = slab;
+    pedestalAnchor(slab.group.position);
+    slab.group.rotation.set(REST_TILT, 0, 0);
+    this.sm.slabRoot.add(slab.group);
+    slab.sweep(1.2, 1.2);
+    this.sm.pedestal.setGlow(RARITY.mythic.accent, 2.2, 1);
+    this.sm.key.setColor('#FFE2A8', 1);
+  }
+
+  /** Back to the title screen (cancels any match in progress). */
+  toTitle(): void {
+    this.session++;
+    this.cancelInput();
+    this.d.entrance.skipActive();
+    this.inGallery = false;
+    this.d.hud.closeGallery();
+    if (this.gs.phase !== 'TITLE') this.gs.quit();
+    this.clearTable();
+    this.d.vfx.restoreEnv(0.5);
+    this.d.vfx.clearAll();
+    this.sm.setTurn(null);
+    this.sm.setAmbience(1, 0.8);
+    this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.6);
+    this.sm.rig.orbitSpeed = 0.045;
+    void this.sm.rig.goTo('title', { duration: 1.8, ease: 'power3.inOut' });
+    this.d.hud.showTitle(this.lastMode);
+    void this.placeShowcase();
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Archive Gallery: browse the roster and play any entrance on the table
+     ────────────────────────────────────────────────────────────── */
+  openGallery(): void {
+    this.session++;
+    this.cancelInput();
+    this.inGallery = true;
+    this.removeShowcase();
+    this.clearTable();
+    this.sm.rig.orbitSpeed = 0;
+    void this.sm.rig.goTo('gallery', { duration: 1.4, ease: 'power3.inOut' });
+    this.d.hud.hideTitle();
+    this.d.hud.openGallery();
+    // a few specimens on the table so table-wide effects have something to shake
+    const pick = ROSTER.filter((_, i) => i % 23 === 5).slice(0, 6);
+    void this.d.factory.preload(pick).then(() => {
+      if (!this.inGallery) return;
+      pick.forEach((c, i) => {
+        const s = this.d.factory.create(c);
+        const p = (i % 2) as PlayerId;
+        const slot = [1, 4, 2][Math.floor(i / 2)]!;
+        snapToSlot(s, p, slot);
+        this.sm.slabRoot.add(s.group);
+        this.sm.slots[p][slot]!.occupied = true;
+        this.sm.slots[p][slot]!.setState('filled');
+        s.setDim(0.25, 0.01);
+        this.galleryProps.push(s);
+      });
+    });
+  }
+
+  async playGallery(id: string): Promise<void> {
+    const c = getCharacter(id);
+    if (!c || !this.inGallery) return;
+    const token = ++this.session;
+    this.d.entrance.skipActive();
+    const slab = await this.d.factory.createReady(c);
+    if (token !== this.session || !this.inGallery) {
+      slab.dispose();
+      return;
+    }
+    if (this.pedestalSlab) this.pedestalSlab.dispose();
+    this.pedestalSlab = slab;
+    this.d.hud.galleryPlaying(c);
+    const h = this.d.entrance.play({
+      character: c,
+      slab,
+      tableSlabs: this.galleryProps,
+      cameraAfter: 'gallery',
+      onTitle: (card) => this.d.hud.mythicTitle(card),
+    });
+    await h.done;
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     Match flow
+     ────────────────────────────────────────────────────────────── */
+  async startMatch(mode: MatchMode, opts: { seed?: number; first?: PlayerId } = {}): Promise<void> {
+    this.session++;
+    const token = this.session;
+    const live = () => {
+      if (token !== this.session) throw new Cancelled();
+    };
+    this.cancelInput();
+    this.d.entrance.skipActive();
+    this.inGallery = false;
+    this.d.hud.closeGallery();
+    this.lastMode = mode;
+    this.removeShowcase();
+    this.clearTable();
+    this.d.vfx.restoreEnv(0.4);
+    this.sm.rig.orbitSpeed = 0;
+    this.d.hud.hideTitle();
+    try {
+      this.gs.newMatch({ mode, seed: opts.seed, first: opts.first });
+      const deck = this.gs.deck!;
+      // warm the first draws, stream the rest
+      await this.d.factory.preload(deck.main.slice(0, 2));
+      live();
+      void this.d.factory.preload([...deck.main, ...deck.spares]);
+
+      this.d.hud.matchStart(this.gs);
+      void this.sm.rig.goTo('idle', { duration: 1.6, ease: 'power3.inOut' });
+      await this.announceModifier();
+      live();
+      this.gs.beginDraft();
+      while (!this.gs.draftDone) {
+        await this.draftTurn(live);
+        live();
+      }
+      await this.finalSwap(live);
+      live();
+      await this.runShowdown(live);
+    } catch (err) {
+      if (err instanceof Cancelled) return;
+      throw err;
+    }
+  }
+
+  private async announceModifier(): Promise<void> {
+    const def = MODIFIERS[this.gs.modifier];
+    const fx = this.d.vfx.scope();
+    fx.sfx(def.id === 'standard' ? 'rarity_rare' : 'rarity_epic', { volume: 0.7 });
+    fx.pedestalGlow(def.color, 2.4, 0.4);
+    fx.pedestalKick(8, 1.2);
+    this.sm.hazePulse(def.color, 0.5, 1.4);
+    await this.d.hud.showModifier(def, this.gs.seed);
+    gsap.delayedCall(1.5, () => fx.dispose());
+  }
+
+  /** Slot previews for the active player and the character on the pedestal. */
+  private previews(player: PlayerId, c: CharacterEntry): (SlotPreview | null)[] {
+    return [0, 1, 2, 3, 4, 5, 6].map((slot) => {
+      if (this.gs.player(player).team[slot]) return null;
+      const p = previewLine(this.gs, player, slot, c);
+      return { slot, line: p.line, synergyDelta: p.synergyDelta };
+    });
+  }
+
+  private async reveal(c: CharacterEntry, live: () => void): Promise<Slab> {
+    const slab = await this.d.factory.createReady(c);
+    live();
+    if (this.pedestalSlab) this.pedestalSlab.dispose();
+    this.pedestalSlab = slab;
+    const tableSlabs = this.slabs.flat().filter((s): s is Slab => !!s);
+    const player = this.gs.turn;
+    this.d.hud.revealStart(c, player, this.gs);
+    const h = this.d.entrance.play({
+      character: c,
+      slab,
+      tableSlabs,
+      cameraAfter: 'idle',
+      onTitle: (card) => this.d.hud.mythicTitle(card),
+    });
+    if (this.autoSkipEntrances) gsap.delayedCall(0.4, () => h.skip());
+    await h.done;
+    live();
+    return slab;
+  }
+
+  /** After the entrance: tilt the slab towards the overhead camera and let it float. */
+  private presentOnPedestal(slab: Slab): void {
+    killSlabTweens(slab);
+    const base = pedestalAnchor();
+    gsap.to(slab.group.position, { x: base.x, y: base.y + 0.18, z: base.z, duration: 0.6, ease: 'power2.out' });
+    gsap.to(slab.group.rotation, { x: -0.62, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
+    this.idleTween?.kill();
+    this.idleTween = gsap.to(slab.body.position, { y: 0.045, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.6 });
+  }
+
+  private async draftTurn(live: () => void): Promise<void> {
+    const gs = this.gs;
+    const player = gs.turn;
+    this.sm.setTurn(player);
+    this.d.hud.turn(player, gs);
+    let c = gs.draw();
+    let slab = await this.reveal(c, live);
+    gs.revealDone();
+
+    for (;;) {
+      this.presentOnPedestal(slab);
+      this.d.hud.dossier(c, player, this.previews(player, c), gs);
+      const decision = await this.decidePlacement(player, live);
+      live();
+      if (decision.kind === 'place') {
+        await this.placeCurrent(player, decision.slot, live);
+        return;
+      }
+      // reroll
+      this.idleTween?.kill();
+      this.d.hud.rerolled(player, c);
+      this.pedestalSlab = null;
+      await ejectSlab(this.d.vfx, slab);
+      live();
+      c = gs.reroll();
+      this.d.hud.update(gs);
+      slab = await this.reveal(c, live);
+      gs.revealDone();
+    }
+  }
+
+  private decidePlacement(player: PlayerId, live: () => void): Promise<PlacementDecision> {
+    const p = this.gs.player(player);
+    for (const pl of [0, 1] as PlayerId[]) {
+      this.sm.slots[pl].forEach((s, i) => {
+        const filled = !!this.gs.player(pl).team[i];
+        s.setState(filled ? 'filled' : pl === player ? 'available' : 'idle');
+      });
+    }
+    if (p.isCpu) return this.cpuPlacement(player, live);
+    this.d.hud.placePrompt(player, this.gs);
+    return new Promise((resolve, reject) => {
+      this.input = { kind: 'place', player, resolve, reject };
+    });
+  }
+
+  private async cpuPlacement(player: PlayerId, live: () => void): Promise<PlacementDecision> {
+    const cpu = this.cpu[player];
+    this.d.hud.cpuThinking(player, this.gs);
+    const plan = cpu.planPlacement(this.gs);
+    const think = cpu.thinkTime() * this.cpuPace;
+    // theatre: sweep over the top candidates
+    const candidates = plan.ranking.slice(0, Math.min(3, plan.ranking.length)).reverse();
+    if (plan.decision.kind === 'place') {
+      const final = plan.decision.slot;
+      const order = candidates.filter((s) => s !== final).concat(final);
+      for (const s of order) {
+        await wait((think / order.length) * 0.9);
+        live();
+        this.setHover(this.sm.slots[player][s]!, true);
+      }
+      await wait(0.22 * this.cpuPace);
+      live();
+    } else {
+      await wait(think);
+      live();
+    }
+    this.setHover(null, true);
+    return plan.decision;
+  }
+
+  private async placeCurrent(player: PlayerId, slot: number, live: () => void): Promise<void> {
+    const slab = this.pedestalSlab!;
+    this.pedestalSlab = null;
+    this.idleTween?.kill();
+    this.idleTween = null;
+    this.setHover(null, true);
+    const c = this.gs.current!;
+    for (const pl of [0, 1] as PlayerId[])
+      this.sm.slots[pl].forEach((s, i) => s.setState(this.gs.player(pl).team[i] ? 'filled' : 'idle'));
+    this.gs.place(slot);
+    this.slabs[player][slot] = slab;
+    const anchor = this.sm.slots[player][slot]!;
+    anchor.occupied = true;
+    this.d.hud.placed(player, slot, c, this.gs);
+    this.d.audio.play('card_whoosh', { volume: 0.5, pan: player === 0 ? -0.3 : 0.3 });
+    this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
+    await flyToSlot(slab, player, slot, {
+      onLand: () => {
+        landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], c.rarity === 'mythic' ? 1.35 : 1);
+        anchor.setState('filled');
+      },
+    });
+    live();
+    const fresh = this.synergy.sync(player, this.gs.synergy(player));
+    if (fresh.length) this.d.hud.synergyFormed(player, fresh);
+    this.d.hud.update(this.gs);
+    await wait(fresh.length ? 0.45 : 0.18);
+  }
+
+  /* ── final swap ─────────────────────────────────────────────── */
+  private async finalSwap(live: () => void): Promise<void> {
+    const gs = this.gs;
+    this.sm.setTurn(null);
+    void this.sm.rig.goTo('swap', { duration: 1.3, ease: 'power3.inOut' });
+    this.sm.pedestal.setGlow('#E6B84C', 1.2, 0.6);
+    await this.d.hud.swapIntro();
+    live();
+    while (gs.phase === 'FINAL_SWAP') {
+      const p = gs.swapTurn;
+      this.sm.setTurn(p);
+      let decision: SwapDecision;
+      if (gs.player(p).isCpu) {
+        this.d.hud.swapPrompt(p, gs, true);
+        this.refreshSwapSlotsFor(p);
+        await wait((0.7 + Math.random() * 0.5) * this.cpuPace);
+        live();
+        decision = this.cpu[p].planSwap(gs, p);
+        if (decision.kind === 'swap') {
+          this.sm.slots[p][decision.a]!.setState('swapPick');
+          this.sm.slots[p][decision.b]!.setState('swapPick');
+          await wait(0.45 * this.cpuPace);
+          live();
+        }
+      } else {
+        this.d.hud.swapPrompt(p, gs, false);
+        decision = await new Promise<SwapDecision>((resolve, reject) => {
+          this.input = { kind: 'swap', player: p, picks: [], resolve, reject };
+          this.refreshSwapSlots();
+        });
+        live();
+      }
+      this.setHover(null, true);
+      if (decision.kind === 'swap') {
+        await this.animateSwap(p, decision.a, decision.b);
+        live();
+        gs.swap(p, decision.a, decision.b);
+        this.synergy.sync(p, gs.synergy(p), true);
+        this.d.hud.swapped(p, decision.a, decision.b, gs);
+      } else {
+        gs.passSwap(p);
+        this.d.hud.swapPassed(p, gs);
+      }
+      this.d.hud.update(gs);
+      await wait(0.5);
+      live();
+    }
+    for (const pl of [0, 1] as PlayerId[]) this.sm.slots[pl].forEach((s) => s.setState('filled'));
+  }
+
+  private refreshSwapSlotsFor(p: PlayerId): void {
+    for (const pl of [0, 1] as PlayerId[]) this.sm.slots[pl].forEach((s) => s.setState(pl === p ? 'available' : 'locked'));
+  }
+
+  private async animateSwap(p: PlayerId, a: number, b: number): Promise<void> {
+    const sa = this.slabs[p][a]!;
+    const sb = this.slabs[p][b]!;
+    this.d.audio.play('ui_swap', { volume: 0.9, pan: p === 0 ? -0.4 : 0.4 });
+    for (const s of [sa, sb]) s.setHover(false);
+    await Promise.all([
+      flyToSlot(sa, p, b, { duration: 0.75, apex: 1.7, spin: 0.5, onLand: () => landingFx(this.d.vfx, p, b, '#E6B84C', 0.8) }),
+      flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, '#E6B84C', 0.8) }),
+    ]);
+    this.slabs[p][a] = sb;
+    this.slabs[p][b] = sa;
+    this.refreshSwapSlotsFor(p);
+  }
+
+  /* ── showdown ───────────────────────────────────────────────── */
+  private async runShowdown(live: () => void): Promise<void> {
+    const gs = this.gs;
+    this.d.hud.showdownStart(gs);
+    await this.showdown.intro();
+    live();
+    while (!gs.showdownDone) {
+      const r = gs.nextRound();
+      await this.showdown.round(r, [gs.players[0].score, gs.players[1].score]);
+      live();
+      this.d.hud.update(gs);
+    }
+    if (gs.finishShowdown() === 'SUDDEN_DEATH') {
+      const sd = gs.resolveSuddenDeath();
+      await this.showdown.suddenDeath(sd);
+      live();
+    }
+    const summary = gs.summary!;
+    this.d.hud.update(gs);
+    await this.showdown.victory(summary);
+    live();
+    this.d.hud.victory(summary, gs);
+  }
+}

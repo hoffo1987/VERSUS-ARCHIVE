@@ -12,13 +12,13 @@ export type PoseName = 'title' | 'idle' | 'reveal' | 'mythic' | 'showdown' | 'ga
 
 export const POSES: Record<PoseName, CameraPose> = {
   title: { position: [-8.5, 3.6, 10.5], target: [0, 0.6, -0.4], fov: 30 },
-  idle: { position: [0, 12.4, 9.4], target: [0, -0.35, 0.2], fov: 36 },
+  idle: { position: [0, 12.4, 9.4], target: [0, -0.35, 0.2], fov: 38 },
   reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 34 },
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.55, PEDESTAL.z], fov: 42 },
   showdown: { position: [0, 2.15, 6.6], target: [0, 1.25, 0.2], fov: 33 },
   gallery: { position: [0, 3.2, 5.4], target: [0, 1.35, PEDESTAL.z], fov: 32 },
   victory: { position: [0, 7.5, 8.2], target: [0, 0.4, 0], fov: 40 },
-  swap: { position: [0, 13.5, 6.0], target: [0, -0.2, 0.05], fov: 38 },
+  swap: { position: [0, 13.5, 6.0], target: [0, -0.2, 0.05], fov: 40 },
 };
 
 interface PoseState {

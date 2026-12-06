@@ -6,62 +6,28 @@ import '@fontsource/oswald/600.css';
 import '@fontsource/jetbrains-mono/400.css';
 import '@fontsource/jetbrains-mono/700.css';
 
+import gsap from 'gsap';
 import * as THREE from 'three/webgpu';
 import { RendererManager } from './engine/RendererManager';
 import { SceneManager } from './engine/SceneManager';
-import { SlabFactory, Slab, type SlabSpec } from './engine/SlabFactory';
+import { SlabFactory } from './engine/SlabFactory';
 import { AudioManager } from './engine/AudioManager';
-import { ensureFonts, monogramPortrait } from './engine/textures';
-import { slotCenter, pedestalAnchor, PLAYER_COLORS } from './engine/layout';
-import { RARITY } from './config/rarity';
+import { ensureFonts } from './engine/textures';
+import { SFX_MANIFEST } from './config/sfxManifest';
+import { VFXManager } from './vfx/VFXManager';
+import { EntranceDirector } from './vfx/EntranceDirector';
+import { HUDController } from './ui/HUDController';
+import { MatchDirector } from './game/MatchDirector';
 
 /**
- * PHASE 1 bootstrap — engine showcase: the Monolith Table, 14 slots,
- * the extraction pedestal and four sample slabs (one per rarity tier).
+ * VERSUS // ARCHIVE — boot.
+ *   ?webgl              force the WebGL2 backend
+ *   ?lab                FX lab (entrance choreographies)
+ *   ?autoplay           CPU vs CPU full match (attract mode / headless flow test)
+ *     &speed=3          global time scale for autoplay
+ *     &skip             skip every entrance after a beat
+ *   ?seed=1234          reproducible match deck
  */
-
-const DEMO: SlabSpec[] = [
-  {
-    id: 'demo-common',
-    name: 'Archivio Cult',
-    series: 'Specimen // Alluminio anodizzato',
-    medium: 'demo',
-    rarity: 'common',
-    stats: { pwr: 42, spd: 55, hax: 20, dur: 48, biq: 61, skl: 57, cap: 39 },
-    vfx: { primaryColor: '#6E7681', secondaryColor: '#2A2D33' },
-    imagePath: '',
-  },
-  {
-    id: 'demo-rare',
-    name: 'Archivio Rare',
-    series: 'Specimen // Bronzo spazzolato',
-    medium: 'demo',
-    rarity: 'rare',
-    stats: { pwr: 66, spd: 71, hax: 40, dur: 62, biq: 58, skl: 80, cap: 55 },
-    vfx: { primaryColor: '#C07A3A', secondaryColor: '#3A2412' },
-    imagePath: '',
-  },
-  {
-    id: 'demo-epic',
-    name: 'Archivio Epic',
-    series: 'Specimen // Acciaio dicroico',
-    medium: 'demo',
-    rarity: 'epic',
-    stats: { pwr: 81, spd: 84, hax: 77, dur: 70, biq: 74, skl: 79, cap: 72 },
-    vfx: { primaryColor: '#4FA89A', secondaryColor: '#1B2E40' },
-    imagePath: '',
-  },
-  {
-    id: 'demo-mythic',
-    name: 'Archivio Mythic',
-    series: 'Specimen // Ossidiana Kintsugi',
-    medium: 'demo',
-    rarity: 'mythic',
-    stats: { pwr: 98, spd: 93, hax: 96, dur: 90, biq: 88, skl: 91, cap: 97 },
-    vfx: { primaryColor: '#E6B84C', secondaryColor: '#120E06' },
-    imagePath: '',
-  },
-];
 
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {
   const hud = document.getElementById('hud')!;
@@ -87,98 +53,80 @@ function bootCurtain(): { set(p: number, label: string): void; done(): void } {
   };
 }
 
+interface GameProbe {
+  ready: boolean;
+  errors: string[];
+  phases: string[];
+  director: MatchDirector | null;
+}
+
 async function boot(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  const probe: GameProbe = { ready: false, errors: [], phases: [], director: null };
+  (window as unknown as { __GAME: GameProbe }).__GAME = probe;
+  const origError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    probe.errors.push(args.map((a) => (a instanceof Error ? `${a.message}\n${a.stack}` : String(a))).join(' '));
+    origError(...args);
+  };
+  window.addEventListener('error', (e) => probe.errors.push(`window.error: ${e.message}`));
+  window.addEventListener('unhandledrejection', (e) => probe.errors.push(`unhandled: ${String(e.reason)}`));
+
   const stage = document.getElementById('stage')!;
   const curtain = bootCurtain();
-  curtain.set(0.1, 'tipografia');
+  curtain.set(0.08, 'tipografia');
   await ensureFonts();
 
-  curtain.set(0.3, 'renderer');
+  curtain.set(0.22, 'renderer');
   const rm = new RendererManager(stage);
   const backend = await rm.init();
 
-  curtain.set(0.55, 'caveau');
+  curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
   rm.setupPipeline(sm.scene, sm.rig.camera);
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
+  sm.rig.setAspect(rm.size.width / rm.size.height);
 
+  curtain.set(0.55, 'effetti sonori');
   const audio = new AudioManager();
   audio.attachUnlock();
+  await audio.load(SFX_MANIFEST, (done, total) => curtain.set(0.55 + 0.3 * (done / total), `effetti sonori ${done}/${total}`));
 
-  curtain.set(0.8, 'lastre');
+  curtain.set(0.9, 'archivio');
   const factory = new SlabFactory();
-  const slabs: Slab[] = [];
-  DEMO.forEach((spec, i) => {
-    const tex = monogramPortrait({ name: spec.name, primary: spec.vfx.primaryColor, secondary: spec.vfx.secondaryColor });
-    const slab = new Slab(spec, tex);
-    slab.fitPortrait(tex);
-    const player = (i % 2) as 0 | 1;
-    const p = slotCenter(player, i);
-    slab.group.position.copy(p);
-    slab.group.rotation.x = -Math.PI / 2;
-    sm.slabRoot.add(slab.group);
-    sm.slots[player][i]!.occupied = true;
-    sm.slots[player][i]!.setState('filled');
-    slabs.push(slab);
-  });
-  // pedestal specimen (mythic)
-  const heroTex = monogramPortrait({ name: 'V A', primary: '#E6B84C', secondary: '#0A0806' });
-  const hero = new Slab({ ...DEMO[3]!, id: 'demo-hero' }, heroTex);
-  hero.fitPortrait(heroTex);
-  pedestalAnchor(hero.group.position);
-  hero.group.rotation.x = -0.12;
-  sm.slabRoot.add(hero.group);
-  slabs.push(hero);
-  sm.pedestal.setGlow(RARITY.mythic.accent, 3);
-  sm.key.setColor('#FFE2A8');
-  sm.setScore(0, 3);
-  sm.setScore(1, 2);
-  sm.setTurn(0);
-  sm.slots[0][4]!.setState('available');
-  sm.slots[0][5]!.setState('available');
+  const vfx = new VFXManager(rm, sm, audio);
+  const entrance = new EntranceDirector(vfx);
+  const hud = new HUDController(document.getElementById('hud')!, audio);
+  const director = new MatchDirector({ rm, sm, vfx, audio, factory, entrance, hud });
+  director.bindInput(rm.canvas);
+  probe.director = director;
+  probe.phases = director.phaseLog;
 
-  // HUD (phase-1 diagnostic strip)
-  const hud = document.getElementById('hud')!;
-  const strip = document.createElement('div');
-  strip.className = 'pointer-events-auto fixed left-6 top-5 flex items-center gap-4 label-mono text-paper-dim';
-  strip.innerHTML = `<span class="text-paper">VERSUS // ARCHIVE</span><span class="hairline px-2 py-1">${backend.toUpperCase()}</span><button data-mute class="hairline px-2 py-1 hover:text-paper">SFX ON</button>`;
-  hud.appendChild(strip);
-  const muteBtn = strip.querySelector<HTMLButtonElement>('[data-mute]')!;
-  audio.onChange(({ muted }) => (muteBtn.textContent = muted ? 'SFX OFF' : 'SFX ON'));
-  muteBtn.addEventListener('click', () => audio.toggleMute());
-
-  // slot hover picking
-  const ndc = new THREE.Vector2(-10, -10);
-  rm.canvas.addEventListener('pointermove', (e) => {
-    const r = rm.canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  });
-  let hovered: ReturnType<typeof sm.pickSlot> = null;
-
-  sm.rig.goTo('idle', { duration: 2.6, ease: 'power3.inOut' });
-  curtain.set(1, 'pronto');
-  curtain.done();
+  const autoplay = params.has('autoplay');
+  const speed = autoplay ? Math.max(0.25, Math.min(8, Number(params.get('speed') ?? '1') || 1)) : 1;
+  if (speed !== 1) gsap.globalTimeline.timeScale(speed);
+  if (autoplay && params.has('skip')) director.autoSkipEntrances = true;
 
   let last = performance.now();
   let t = 0;
   rm.setAnimationLoop((now) => {
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)) * speed;
     last = now;
     t += dt;
-    const h = sm.pickSlot(ndc);
-    if (h !== hovered) {
-      if (hovered && hovered.state === 'hover') hovered.setState(hovered.occupied ? 'filled' : 'available');
-      if (h && h.state === 'available') h.setState('hover');
-      hovered = h;
-    }
-    hero.group.rotation.y = Math.sin(t * 0.6) * 0.18;
-    hero.group.position.y = pedestalAnchor().y + Math.sin(t * 1.3) * 0.03;
+    vfx.update(dt, t);
+    director.update(dt, t);
     sm.update(dt, t);
     rm.render(sm.scene, sm.rig.camera);
   });
 
-  // expose for quick inspection in the console
-  (window as unknown as Record<string, unknown>).__VA = { rm, sm, factory, audio, slabs, PLAYER_COLORS };
+  curtain.set(1, backend === 'webgpu' ? 'pronto · webgpu' : 'pronto · webgl2');
+  curtain.done();
+  const seed = params.has('seed') ? Number(params.get('seed')) >>> 0 : undefined;
+  if (autoplay) void director.startMatch('demo', { seed });
+  else director.toTitle();
+  probe.ready = true;
+
+  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, director, entrance, hud, THREE, gsap, backend };
 }
 
 const entry = new URLSearchParams(location.search).has('lab') ? import('./dev/fxLab').then((m) => m.runLab()) : boot();

@@ -14,7 +14,8 @@
     "fetch:sfx": "node scripts/fetch-sfx.mjs",
     "audit": "node scripts/audit-assets.mjs",
     "fx:snap": "node scripts/fx-snap.cjs",
-    "fx:audit": "node scripts/fx-audit-all.cjs"
+    "fx:audit": "node scripts/fx-audit-all.cjs",
+    "test:flow": "node scripts/flow-test.cjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.0",
