@@ -4,8 +4,7 @@ import type { RendererManager } from '../engine/RendererManager';
 import type { SceneManager, SlotAnchor } from '../engine/SceneManager';
 import type { SlabFactory, Slab } from '../engine/SlabFactory';
 import type { AudioManager } from '../engine/AudioManager';
-import { PLAYER_COLORS, pedestalAnchor, type PlayerId } from '../engine/layout';
-import { RARITY } from '../config/rarity';
+import { PEDESTAL, PLAYER_COLORS, pedestalAnchor, slotCenter, type PlayerId } from '../engine/layout';
 import { ROSTER, getCharacter, type CharacterEntry } from '../data/roster';
 import type { VFXManager } from '../vfx/VFXManager';
 import type { EntranceDirector } from '../vfx/EntranceDirector';
@@ -16,7 +15,8 @@ import { SynergyEngine } from './SynergyEngine';
 import { Showdown } from './Showdown';
 import { MODIFIERS } from './rules';
 import { mulberry32, randomSeed } from './pool';
-import { REST_TILT, ejectSlab, flyToSlot, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
+import { ejectSlab, flyToSlot, hopSlab, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
+import { TitleAttract } from './attract';
 import type { MatchMode, PlacementDecision, StatLine, SwapDecision } from './types';
 
 export interface DirectorDeps {
@@ -66,7 +66,7 @@ export class MatchDirector {
   private readonly d: DirectorDeps;
   private cpu: [CpuOpponent, CpuOpponent];
   private pedestalSlab: Slab | null = null;
-  private showcase: Slab | null = null;
+  private readonly attract: TitleAttract;
   private galleryProps: Slab[] = [];
   private session = 0;
   private input: InputMode = { kind: 'none' };
@@ -98,6 +98,8 @@ export class MatchDirector {
     });
     this.synergy = new SynergyEngine(d.sm.fxRoot, d.audio);
     this.showdown = new Showdown(d.vfx, d.hud, this.synergy, this.slabs);
+    this.attract = new TitleAttract(d.sm, d.vfx, d.factory);
+    this.synergy.onLinkUp = (player, a, b, color) => this.linkUpFx(player, a, b, color);
     const rng = mulberry32(randomSeed());
     this.cpu = [new CpuOpponent(rng, 0.8), new CpuOpponent(rng, 0.84)];
     this.gs.on((e) => {
@@ -319,10 +321,7 @@ export class MatchDirector {
         if (this.hovered && !tracking && !this.hudHover) this.setHover(null);
       } else this.syncHover();
     }
-    if (this.showcase) {
-      this.showcase.group.rotation.y = Math.sin(t * 0.35) * 0.45;
-      this.showcase.group.position.y = pedestalAnchor().y + 0.08 + Math.sin(t * 1.1) * 0.04;
-    }
+    this.attract.update(t);
     this.d.hud.frame(this.sm.rig.camera);
   }
 
@@ -426,6 +425,8 @@ export class MatchDirector {
         s.setState('idle');
       });
     this.synergy.clear();
+    this.showdown.reset();
+    this.d.vfx.cracks.clear();
     this.sm.resetScore();
     this.idleTween?.kill();
     this.idleTween = null;
@@ -434,30 +435,37 @@ export class MatchDirector {
     if (this.canvas) this.canvas.style.cursor = '';
   }
 
-  private removeShowcase(): void {
-    if (this.showcase) {
-      this.showcase.dispose();
-      this.showcase = null;
+  /** A synergy filament has just connected two slabs: both ends spark and the linked slabs answer. */
+  private linkUpFx(player: PlayerId, a: number, b: number, color: string): void {
+    const vfx = this.d.vfx;
+    const fx = vfx.scope();
+    for (const slot of [a, b]) {
+      const c = slotCenter(player, slot);
+      fx.shockwave([c.x, 0.2, c.z], { color, radius: 1.05, duration: 0.5, facing: 'y', intensity: 1.5, thickness: 0.07 });
+      fx.burst({
+        count: 9,
+        at: [c.x, 0.26, c.z],
+        ring: { radius: [0.3, 0.55] },
+        velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.8, 2.2], swirl: [0.4, 1.2] },
+        life: [0.4, 0.8],
+        size: [0.016, 0.034],
+        color: [color, '#FFF2DC'],
+        gravity: -0.4,
+        drag: 1.4,
+        shape: 'ember',
+        intensity: [1.6, 2.6],
+      });
+      const slab = this.slabs[player][slot];
+      if (slab) {
+        slab.pulse(2.4, 0.8);
+        hopSlab(slab, 0.022);
+      }
+      this.sm.slots[player][slot]!.flare(1.5, 0.6);
     }
-  }
-
-  private async placeShowcase(): Promise<void> {
-    const mythics = ROSTER.filter((c) => c.rarity === 'mythic');
-    const c = mythics[Math.floor(Math.random() * mythics.length)]!;
-    const token = this.session;
-    const slab = await this.d.factory.createReady(c);
-    if (token !== this.session || this.gs.phase !== 'TITLE' || this.inGallery) {
-      slab.dispose();
-      return;
-    }
-    this.removeShowcase();
-    this.showcase = slab;
-    pedestalAnchor(slab.group.position);
-    slab.group.rotation.set(REST_TILT, 0, 0);
-    this.sm.slabRoot.add(slab.group);
-    slab.sweep(1.2, 1.2);
-    this.sm.pedestal.setGlow(RARITY.mythic.accent, 2.2, 1);
-    this.sm.key.setColor('#FFE2A8', 1);
+    const ca = slotCenter(player, a);
+    const cb = slotCenter(player, b);
+    fx.light([(ca.x + cb.x) / 2, 0.8, (ca.z + cb.z) / 2], { color, intensity: 7, distance: 6, duration: 0.6 });
+    gsap.delayedCall(1.6, () => fx.dispose());
   }
 
   /** Back to the title screen (cancels any match in progress). */
@@ -476,10 +484,9 @@ export class MatchDirector {
     this.sm.setTurn(null);
     this.sm.setAmbience(1, 0.8);
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.6);
-    this.sm.rig.orbitSpeed = 0.045;
-    void this.sm.rig.goTo('title', { duration: 1.8, ease: 'power3.inOut' });
     this.d.hud.showTitle(this.lastMode);
-    void this.placeShowcase();
+    // attract mode: slow cinematic shots around the vault, the pedestal cycling through the archive's finest
+    this.attract.start();
   }
 
   /* ──────────────────────────────────────────────────────────────
@@ -490,7 +497,7 @@ export class MatchDirector {
     this.cancelInput();
     this.inGallery = true;
     gsap.globalTimeline.timeScale(1);
-    this.removeShowcase();
+    this.attract.stop();
     this.clearTable();
     this.sm.rig.orbitSpeed = 0;
     // keep the pedestal centred in the space right of the gallery panel (its width follows the UI scale)
@@ -560,7 +567,7 @@ export class MatchDirector {
     const isDemo = mode === 'demo';
     gsap.globalTimeline.timeScale(isDemo ? this.demo.speed : 1);
     this.autoSkipEntrances = isDemo && this.demo.skip;
-    this.removeShowcase();
+    this.attract.stop();
     this.clearTable();
     this.d.vfx.restoreEnv(0.4);
     this.sm.rig.orbitSpeed = 0;
@@ -607,6 +614,12 @@ export class MatchDirector {
     fx.pedestalGlow(def.color, 2.4, 0.4);
     fx.pedestalKick(8, 1.2);
     this.sm.hazePulse(def.color, 0.5, 1.4);
+    // the rule of the match is struck into the table: a ring off the pedestal, both score rails answer
+    fx.shockwave([PEDESTAL.x, PEDESTAL.discTopY + 0.03, PEDESTAL.z], { color: def.color, radius: 5.5, duration: 1.1, facing: 'y', intensity: 1.2, thickness: 0.035 });
+    fx.light([PEDESTAL.x, 1.6, PEDESTAL.z], { color: def.color, intensity: 10, distance: 9, duration: 0.8 });
+    this.sm.scoreWave(0, def.color);
+    this.sm.scoreWave(1, def.color);
+    if (def.id !== 'standard') fx.shock([PEDESTAL.x, PEDESTAL.discTopY, PEDESTAL.z], { strength: 0.014, duration: 0.7, radius: 0.7 });
     await this.d.hud.showModifier(def, this.gs.seed);
     gsap.delayedCall(1.5, () => fx.dispose());
   }
@@ -749,13 +762,23 @@ export class MatchDirector {
     this.d.hud.placed(player, slot, c, this.gs);
     this.d.audio.play('card_whoosh', { volume: 0.5, pan: player === 0 ? -0.3 : 0.3 });
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
+    const heavy = c.rarity === 'mythic' ? 1.35 : c.rarity === 'epic' ? 1.12 : 1;
+    const flight = this.d.vfx.scope();
     await flyToSlot(slab, player, slot, {
+      trail: { fx: flight, color: c.rarity === 'mythic' ? '#E6B84C' : PLAYER_COLORS[player] },
       onLand: () => {
         // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
         anchor.setState('filled');
-        landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], c.rarity === 'mythic' ? 1.35 : 1);
+        landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], heavy);
+        // the neighbours feel the weight
+        this.slabs[player].forEach((s, i) => {
+          if (!s || i === slot) return;
+          const d = slotCenter(player, i).distanceTo(slotCenter(player, slot));
+          if (d < 4.2) hopSlab(s, 0.03 * heavy * (1 - d / 5), 0.015 + d * 0.02);
+        });
       },
     });
+    gsap.delayedCall(0.6, () => flight.dispose());
     live();
     const fresh = this.synergy.sync(player, this.gs.synergy(player));
     if (fresh.length) this.d.hud.synergyFormed(player, fresh);
