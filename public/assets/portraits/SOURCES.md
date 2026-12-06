@@ -11,7 +11,7 @@ Generato da `scripts/portrait-sources.json` (URL esatti dei file scaricati).
 | all-for-one | All For One | My Hero Academia | https://myheroacademia.fandom.com/wiki/All_For_One |
 | all-might | All Might | My Hero Academia | https://myheroacademia.fandom.com/wiki/Toshinori_Yagi |
 | alucard-hellsing | Alucard | Hellsing | https://hellsing.fandom.com/wiki/Alucard_(anime) |
-| anos-voldigoad | Anos Voldigoad | The Misfit of Demon King Academy | https://maou-gakuin.fandom.com/wiki/Anos_Voldigoad |
+| anos-voldigoad | Anos Voldigoad | Misfit of Demon King Academy | https://maou-gakuin.fandom.com/wiki/Anos_Voldigoad |
 | anya-forger | Anya Forger | Spy x Family | https://spy-x-family.fandom.com/wiki/Anya_Forger |
 | aoi-todo | Aoi Todo | Jujutsu Kaisen | https://jujutsu-kaisen.fandom.com/wiki/Aoi_Todo |
 | ash-ketchum | Ash Ketchum | Pokémon | https://pokemon.fandom.com/wiki/Ash_Ketchum |
@@ -125,7 +125,7 @@ Generato da `scripts/portrait-sources.json` (URL esatti dei file scaricati).
 | albert-wesker | Albert Wesker | Resident Evil | https://residentevil.fandom.com/wiki/Albert_Wesker |
 | aloy | Aloy | Horizon | https://horizon.fandom.com/wiki/Aloy |
 | arthur-morgan | Arthur Morgan | Red Dead Redemption | https://reddead.fandom.com/wiki/Arthur_Morgan |
-| artorias | Artorias l'Esploratore dell'Abisso | Dark Souls | https://darksouls.fandom.com/wiki/Knight_Artorias |
+| artorias | Artorias | Dark Souls | https://darksouls.fandom.com/wiki/Knight_Artorias |
 | asura | Asura | Asura's Wrath | https://asuraswrath.fandom.com/wiki/Asura |
 | bayonetta | Bayonetta | Bayonetta | https://bayonetta.fandom.com/wiki/Bayonetta_(character)/Gallery |
 | big-boss | Big Boss | Metal Gear | https://metalgear.fandom.com/wiki/Big_Boss |
@@ -167,7 +167,7 @@ Generato da `scripts/portrait-sources.json` (URL esatti dei file scaricati).
 | kefka-palazzo | Kefka Palazzo | Final Fantasy VI | https://finalfantasy.fandom.com/wiki/Kefka_Palazzo |
 | kirby | Kirby | Kirby | https://kirby.fandom.com/wiki/Kirby |
 | kratos | Kratos | God of War | https://godofwar.fandom.com/wiki/Kratos |
-| lady-maria | Lady Maria della Torre dell'Orologio | Bloodborne | https://bloodborne.fandom.com/wiki/Lady_Maria_of_the_Astral_Clocktower |
+| lady-maria | Lady Maria | Bloodborne | https://bloodborne.fandom.com/wiki/Lady_Maria_of_the_Astral_Clocktower |
 | lara-croft | Lara Croft | Tomb Raider | https://tombraider.fandom.com/wiki/Lara_Croft_(Survivor_Timeline) |
 | leon-kennedy | Leon S. Kennedy | Resident Evil | https://residentevil.fandom.com/wiki/Leon_Scott_Kennedy |
 | link | Link | The Legend of Zelda | https://zelda.fandom.com/wiki/Link |

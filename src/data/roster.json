@@ -146,7 +146,7 @@
   {
     "id": "anos-voldigoad",
     "name": "Anos Voldigoad",
-    "series": "The Misfit of Demon King Academy",
+    "series": "Misfit of Demon King Academy",
     "medium": "anime",
     "rarity": "mythic",
     "tagline": "Il Re Demone che ride della morte. La morte, per educazione, ride con lui.",
@@ -290,6 +290,7 @@
   {
     "id": "asuka-langley-soryu",
     "name": "Asuka Langley Soryu",
+    "short": "Asuka",
     "series": "Evangelion",
     "medium": "anime",
     "rarity": "common",
@@ -807,6 +808,7 @@
   {
     "id": "giorno-giovanna",
     "name": "Giorno Giovanna",
+    "short": "Giorno",
     "series": "JoJo's Bizarre Adventure",
     "medium": "anime",
     "rarity": "mythic",
@@ -953,6 +955,7 @@
   {
     "id": "hashirama-senju",
     "name": "Hashirama Senju",
+    "short": "Hashirama",
     "series": "Naruto",
     "medium": "anime",
     "rarity": "epic",
@@ -1010,6 +1013,7 @@
   {
     "id": "ichigo-kurosaki",
     "name": "Ichigo Kurosaki",
+    "short": "Ichigo",
     "series": "Bleach",
     "medium": "anime",
     "rarity": "epic",
@@ -1039,6 +1043,7 @@
   {
     "id": "inosuke-hashibira",
     "name": "Inosuke Hashibira",
+    "short": "Inosuke",
     "series": "Demon Slayer",
     "medium": "anime",
     "rarity": "common",
@@ -1241,6 +1246,7 @@
   {
     "id": "kaguya-otsutsuki",
     "name": "Kaguya Ōtsutsuki",
+    "short": "Kaguya",
     "series": "Naruto",
     "medium": "anime",
     "rarity": "mythic",
@@ -1271,6 +1277,7 @@
   {
     "id": "kaguya-shinomiya",
     "name": "Kaguya Shinomiya",
+    "short": "Kaguya-sama",
     "series": "Kaguya-sama: Love Is War",
     "medium": "anime",
     "rarity": "common",
@@ -1471,6 +1478,7 @@
   {
     "id": "kenpachi-zaraki",
     "name": "Kenpachi Zaraki",
+    "short": "Kenpachi",
     "series": "Bleach",
     "medium": "anime",
     "rarity": "rare",
@@ -1642,6 +1650,7 @@
   {
     "id": "kyojuro-rengoku",
     "name": "Kyojuro Rengoku",
+    "short": "Rengoku",
     "series": "Demon Slayer",
     "medium": "anime",
     "rarity": "rare",
@@ -1697,6 +1706,7 @@
   {
     "id": "lelouch-vi-britannia",
     "name": "Lelouch vi Britannia",
+    "short": "Lelouch",
     "series": "Code Geass",
     "medium": "anime",
     "rarity": "rare",
@@ -1898,6 +1908,7 @@
   {
     "id": "mikasa-ackerman",
     "name": "Mikasa Ackerman",
+    "short": "Mikasa",
     "series": "Attack on Titan",
     "medium": "anime",
     "rarity": "rare",
@@ -1926,6 +1937,7 @@
   {
     "id": "mob-kageyama",
     "name": "Mob (Shigeo Kageyama)",
+    "short": "Mob",
     "series": "Mob Psycho 100",
     "medium": "anime",
     "rarity": "epic",
@@ -1954,6 +1966,7 @@
   {
     "id": "monkey-d-luffy",
     "name": "Monkey D. Luffy",
+    "short": "Luffy",
     "series": "One Piece",
     "medium": "anime",
     "rarity": "epic",
@@ -1982,6 +1995,7 @@
   {
     "id": "motoko-kusanagi",
     "name": "Motoko Kusanagi",
+    "short": "Motoko",
     "series": "Ghost in the Shell",
     "medium": "anime",
     "rarity": "rare",
@@ -2066,6 +2080,7 @@
   {
     "id": "musashi-miyamoto",
     "name": "Musashi Miyamoto",
+    "short": "Musashi",
     "series": "Vagabond",
     "medium": "anime",
     "rarity": "common",
@@ -2094,6 +2109,7 @@
   {
     "id": "muzan-kibutsuji",
     "name": "Muzan Kibutsuji",
+    "short": "Muzan",
     "series": "Demon Slayer",
     "medium": "anime",
     "rarity": "epic",
@@ -2181,6 +2197,7 @@
   {
     "id": "nobara-kugisaki",
     "name": "Nobara Kugisaki",
+    "short": "Nobara",
     "series": "Jujutsu Kaisen",
     "medium": "anime",
     "rarity": "common",
@@ -2350,6 +2367,7 @@
   {
     "id": "robert-speedwagon",
     "name": "Robert E. O. Speedwagon",
+    "short": "Speedwagon",
     "series": "JoJo's Bizarre Adventure",
     "medium": "anime",
     "rarity": "common",
@@ -2493,6 +2511,7 @@
   {
     "id": "saber-artoria",
     "name": "Saber (Artoria Pendragon)",
+    "short": "Saber",
     "series": "Fate",
     "medium": "anime",
     "rarity": "rare",
@@ -2694,6 +2713,7 @@
   {
     "id": "shinra-kusakabe",
     "name": "Shinra Kusakabe",
+    "short": "Shinra",
     "series": "Fire Force",
     "medium": "anime",
     "rarity": "common",
@@ -2723,6 +2743,7 @@
   {
     "id": "simon-the-digger",
     "name": "Simon the Digger",
+    "short": "Simon",
     "series": "Gurren Lagann",
     "medium": "anime",
     "rarity": "mythic",
@@ -2981,6 +3002,7 @@
   {
     "id": "vash-the-stampede",
     "name": "Vash the Stampede",
+    "short": "Vash",
     "series": "Trigun",
     "medium": "anime",
     "rarity": "rare",
@@ -3097,6 +3119,7 @@
   {
     "id": "yoriichi-tsugikuni",
     "name": "Yoriichi Tsugikuni",
+    "short": "Yoriichi",
     "series": "Demon Slayer",
     "medium": "anime",
     "rarity": "epic",
@@ -3183,6 +3206,7 @@
   {
     "id": "yusuke-urameshi",
     "name": "Yusuke Urameshi",
+    "short": "Yusuke",
     "series": "Yu Yu Hakusho",
     "medium": "anime",
     "rarity": "rare",
@@ -3212,6 +3236,7 @@
   {
     "id": "zenitsu-agatsuma",
     "name": "Zenitsu Agatsuma",
+    "short": "Zenitsu",
     "series": "Demon Slayer",
     "medium": "anime",
     "rarity": "common",
@@ -3411,7 +3436,7 @@
   },
   {
     "id": "artorias",
-    "name": "Artorias l'Esploratore dell'Abisso",
+    "name": "Artorias",
     "series": "Dark Souls",
     "medium": "game",
     "rarity": "epic",
@@ -3610,6 +3635,7 @@
   {
     "id": "slave-knight-gael",
     "name": "Cavaliere Schiavo Gael",
+    "short": "Gael",
     "series": "Dark Souls",
     "medium": "game",
     "rarity": "epic",
@@ -3753,6 +3779,7 @@
   {
     "id": "commander-shepard",
     "name": "Commander Shepard",
+    "short": "Shepard",
     "series": "Mass Effect",
     "medium": "game",
     "rarity": "common",
@@ -3781,6 +3808,7 @@
   {
     "id": "crash-bandicoot",
     "name": "Crash Bandicoot",
+    "short": "Crash",
     "series": "Crash Bandicoot",
     "medium": "game",
     "rarity": "common",
@@ -4123,6 +4151,7 @@
   {
     "id": "geralt",
     "name": "Geralt of Rivia",
+    "short": "Geralt",
     "series": "The Witcher",
     "medium": "game",
     "rarity": "rare",
@@ -4265,6 +4294,7 @@
   {
     "id": "heihachi-mishima",
     "name": "Heihachi Mishima",
+    "short": "Heihachi",
     "series": "Tekken",
     "medium": "game",
     "rarity": "rare",
@@ -4322,6 +4352,7 @@
   {
     "id": "isshin-sword-saint",
     "name": "Isshin, il Santo della Spada",
+    "short": "Isshin",
     "series": "Sekiro: Shadows Die Twice",
     "medium": "game",
     "rarity": "mythic",
@@ -4665,7 +4696,7 @@
   },
   {
     "id": "lady-maria",
-    "name": "Lady Maria della Torre dell'Orologio",
+    "name": "Lady Maria",
     "series": "Bloodborne",
     "medium": "game",
     "rarity": "epic",
@@ -4721,6 +4752,7 @@
   {
     "id": "leon-kennedy",
     "name": "Leon S. Kennedy",
+    "short": "Leon",
     "series": "Resident Evil",
     "medium": "game",
     "rarity": "common",
@@ -4945,6 +4977,7 @@
   {
     "id": "master-xehanort",
     "name": "Master Xehanort",
+    "short": "Xehanort",
     "series": "Kingdom Hearts",
     "medium": "game",
     "rarity": "epic",
@@ -5197,6 +5230,7 @@
   {
     "id": "peppino-spaghetti",
     "name": "Peppino Spaghetti",
+    "short": "Peppino",
     "series": "Pizza Tower",
     "medium": "game",
     "rarity": "common",
@@ -5281,6 +5315,7 @@
   {
     "id": "professor-layton",
     "name": "Professor Layton",
+    "short": "Layton",
     "series": "Professor Layton",
     "medium": "game",
     "rarity": "common",
@@ -5593,6 +5628,7 @@
   {
     "id": "senator-armstrong",
     "name": "Senator Armstrong",
+    "short": "Armstrong",
     "series": "Metal Gear",
     "medium": "game",
     "rarity": "rare",
@@ -5653,6 +5689,7 @@
   {
     "id": "shadow-the-hedgehog",
     "name": "Shadow the Hedgehog",
+    "short": "Shadow",
     "series": "Sonic the Hedgehog",
     "medium": "game",
     "rarity": "epic",
@@ -5795,6 +5832,7 @@
   {
     "id": "solaire",
     "name": "Solaire di Astora",
+    "short": "Solaire",
     "series": "Dark Souls",
     "medium": "game",
     "rarity": "rare",
@@ -5851,6 +5889,7 @@
   {
     "id": "sonic",
     "name": "Sonic the Hedgehog",
+    "short": "Sonic",
     "series": "Sonic the Hedgehog",
     "medium": "game",
     "rarity": "mythic",
@@ -5936,6 +5975,7 @@
   {
     "id": "radahn",
     "name": "Starscourge Radahn",
+    "short": "Radahn",
     "series": "Elden Ring",
     "medium": "game",
     "rarity": "epic",
@@ -6389,6 +6429,7 @@
   {
     "id": "alien-x",
     "name": "Alien X (Ben 10)",
+    "short": "Alien X",
     "series": "Ben 10",
     "medium": "comic",
     "rarity": "epic",
@@ -6706,6 +6747,7 @@
   {
     "id": "popeye",
     "name": "Braccio di Ferro",
+    "short": "Popeye",
     "series": "Popeye",
     "medium": "comic",
     "rarity": "common",
@@ -6762,6 +6804,7 @@
   {
     "id": "captain-america",
     "name": "Captain America",
+    "short": "Cap. America",
     "series": "Avengers",
     "medium": "comic",
     "rarity": "rare",
@@ -7631,6 +7674,7 @@
   {
     "id": "howard-the-duck",
     "name": "Howard il Papero",
+    "short": "Howard",
     "series": "Howard the Duck",
     "medium": "comic",
     "rarity": "common",
@@ -7802,6 +7846,7 @@
   {
     "id": "jean-grey",
     "name": "Jean Grey (Fenice)",
+    "short": "Jean Grey",
     "series": "X-Men",
     "medium": "comic",
     "rarity": "mythic",
@@ -7832,6 +7877,7 @@
   {
     "id": "john-constantine",
     "name": "John Constantine",
+    "short": "Constantine",
     "series": "Hellblazer",
     "medium": "comic",
     "rarity": "common",
@@ -7947,6 +7993,7 @@
   {
     "id": "kang",
     "name": "Kang il Conquistatore",
+    "short": "Kang",
     "series": "Avengers",
     "medium": "comic",
     "rarity": "epic",
@@ -8123,6 +8170,7 @@
   {
     "id": "martian-manhunter",
     "name": "Martian Manhunter",
+    "short": "Manhunter",
     "series": "Justice League",
     "medium": "comic",
     "rarity": "epic",
@@ -8180,6 +8228,7 @@
   {
     "id": "mr-fantastic",
     "name": "Mister Fantastic",
+    "short": "Mr. Fantastic",
     "series": "Fantastic Four",
     "medium": "comic",
     "rarity": "epic",
@@ -8378,6 +8427,7 @@
   {
     "id": "hawkeye",
     "name": "Occhio di Falco",
+    "short": "Hawkeye",
     "series": "Hawkeye",
     "medium": "comic",
     "rarity": "common",

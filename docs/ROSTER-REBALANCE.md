@@ -210,3 +210,18 @@ riconoscibile.
    ha modificato solo `ui-audit.cjs`, in punti diversi: il merge dovrebbe essere pulito, ma se lì si
    riscrive il banner del Final Swap va mantenuto il testo "l'ultima parola spetta alla squadra più
    debole".
+
+## Contratto dati per l'HUD
+
+Richiesto dalla sessione che riscrive l'HUD e controllato da `scripts/lint-roster.mjs`. Il lint gira
+prima di ogni `npm run build` (anche `npm run lint:roster`) e fallisce con l'elenco degli ID fuori
+contratto:
+- id univoci, stat intere 1–100, `imagePath` esistente su disco;
+- `name` ≤ 28 caratteri;
+- `short` ≤ 14, obbligatorio quando `name` supera 14 (52 personaggi, es. «Kaguya-sama», «Speedwagon»,
+  «Cap. America»). È il nuovo campo opzionale `CharacterData.short`;
+- `series` ≤ 28 e `tagline` ≤ 90.
+
+Per rientrare nei limiti: «Artorias l'Esploratore dell'Abisso» → «Artorias», «Lady Maria della Torre
+dell'Orologio» → «Lady Maria», serie «The Misfit of Demon King Academy» → «Misfit of Demon King Academy».
+Stat, regole e protocollo non sono cambiati (sim-balance identico: 49,2%).
