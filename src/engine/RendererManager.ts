@@ -170,6 +170,7 @@ export class RendererManager {
   }
 
   private compileQueue: Promise<void> = Promise.resolve();
+  private pendingCompiles = 0;
 
   /**
    * Builds node shaders, GPU pipelines and texture uploads for `object` (it need not be in the scene yet)
@@ -195,9 +196,27 @@ export class RendererManager {
         for (const o of culled) o.frustumCulled = true;
       }
     };
+    this.pendingCompiles++;
     const job = this.compileQueue.then(run, run);
-    this.compileQueue = job.catch(() => undefined);
+    this.compileQueue = job
+      .catch(() => undefined)
+      .then(() => {
+        if (--this.pendingCompiles === 0) this.releaseCompileTarget();
+      });
     return job;
+  }
+
+  /**
+   * compileAsync() with no render target makes three allocate its own tone-mapping framebuffer target
+   * (drawing-buffer size, HalfFloat, MSAA, depth: ~116 MB at 1080p) only for its attachment state; the post
+   * pipeline never draws into it. Free its GPU memory once the queue drains. The RenderTarget object stays
+   * in three's map (its dispose listener is registered once) and the next compileAsync re-allocates it,
+   * exactly as three does on resize. Render objects are keyed by attachment state, so the warm-up survives.
+   */
+  private releaseCompileTarget(): void {
+    const targets = (this.renderer as unknown as { _frameBufferTargets?: Map<unknown, THREE.RenderTarget> })._frameBufferTargets;
+    if (!targets) return;
+    for (const t of targets.values()) t.dispose();
   }
 
   /**

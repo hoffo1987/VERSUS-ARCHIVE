@@ -76,6 +76,8 @@ export class MatchDirector {
   private canvas: HTMLCanvasElement | null = null;
   private readonly ndc = new THREE.Vector2(-10, -10);
   private pointerActive = false;
+  /** The last aim came from a touch tap: it picks on click but never drives the per-frame hover. */
+  private touchAim = false;
   private idleTween: gsap.core.Animation | null = null;
   private lastMode: MatchMode = 'cpu';
   private inGallery = false;
@@ -135,6 +137,7 @@ export class MatchDirector {
       const r = canvas.getBoundingClientRect();
       this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       this.pointerActive = true;
+      this.touchAim = e.pointerType === 'touch';
       this.hudHover = false;
     };
     canvas.addEventListener('pointermove', aim);
@@ -310,8 +313,10 @@ export class MatchDirector {
   update(dt: number, t: number): void {
     this.synergy.update(dt, t);
     if (this.input.kind === 'place' || this.input.kind === 'swap') {
-      if (!this.pointerActive || this.d.entrance.active) {
-        if (this.hovered && !this.pointerActive && !this.hudHover) this.setHover(null);
+      // only a hovering pointer (mouse/pen) tracks the table every frame; a touch tap aims once, on click
+      const tracking = this.pointerActive && !this.touchAim;
+      if (!tracking || this.d.entrance.active) {
+        if (this.hovered && !tracking && !this.hudHover) this.setHover(null);
       } else this.syncHover();
     }
     if (this.showcase) {
@@ -791,6 +796,8 @@ export class MatchDirector {
         live();
       }
       this.setHover(null, true);
+      // a pass (or a choice made with nothing hovered) skips refreshSwapSlots(): drop every pick's magnetic lift
+      for (const s of this.slabs[p]) s?.setHover(false);
       if (decision.kind === 'swap') {
         await this.animateSwap(p, decision.a, decision.b, live);
         live();

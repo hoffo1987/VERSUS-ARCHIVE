@@ -5,6 +5,8 @@ import { PEDESTAL } from './layout';
 /** Aspect every pose was framed for; narrower screens widen the vertical FOV to keep the same horizontal field. */
 const FRAME_ASPECT = 16 / 9;
 /** prefers-reduced-motion: camera shake is toned down. */
+/** fitFov weight per pose: overhead table poses fit the 16:9 horizontal field exactly, close-ups only partly. */
+const fitWeight = (p: PoseName): number => (p === 'idle' || p === 'swap' ? 1 : 0.4);
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export interface CameraPose {
@@ -34,6 +36,8 @@ interface PoseState {
   ty: number;
   tz: number;
   fov: number;
+  /** fitFov weight, tweened with the pose so the aspect correction never pops between poses */
+  fit: number;
 }
 
 /**
@@ -76,6 +80,7 @@ export class CameraRig {
       ty: p.target[1],
       tz: p.target[2],
       fov: p.fov,
+      fit: fitWeight('title'),
     };
     window.addEventListener('pointermove', (e) => {
       this.pointer.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
@@ -118,6 +123,7 @@ export class CameraRig {
         ty: target.target[1],
         tz: target.target[2],
         fov: target.fov,
+        fit: fitWeight(this.current),
         duration,
         ease: opts.ease ?? 'power3.inOut',
         onComplete: () => resolve(),
@@ -139,6 +145,7 @@ export class CameraRig {
       ty: t.target[1],
       tz: t.target[2],
       fov: t.fov,
+      fit: fitWeight(this.current),
     });
   }
 
@@ -198,7 +205,7 @@ export class CameraRig {
     this.camera.rotateZ(n(17, 4.4) * sh * 0.03);
 
     this.fovPunch *= Math.exp(-dt * 5);
-    const fov = this.fitFov(s.fov, this.current === 'idle' || this.current === 'swap' ? 1 : 0.4) + this.fovPunch;
+    const fov = this.fitFov(s.fov, s.fit) + this.fovPunch;
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
