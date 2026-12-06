@@ -888,7 +888,7 @@ async function localMatch(page, ctx, cfg) {
       lastKey = key;
       lastChange = Date.now();
     }
-    if (Date.now() - lastChange > 90000) throw new Error(`stuck at ${key}`);
+    if (Date.now() - lastChange > (st.phase === 'VICTORY' || st.phase === 'SHOWDOWN' || st.phase === 'SUDDEN_DEATH' ? 300000 : 120000)) throw new Error(`stuck at ${key}`);
     if (Date.now() - t0 > 1500000) throw new Error('match timeout');
 
     if (st.phase === 'MODIFIER' && st.modal) {
@@ -957,9 +957,22 @@ async function localMatch(page, ctx, cfg) {
       ctx.speed = 1.2;
     } else if (st.phase === 'SHOWDOWN' && st.rounds === 2 && st.stamp && st.duelName && st.duelName === st.roundName && !done.has('showdown')) {
       await once('showdown', () => capture('showdown', { targets: 'duel', duelIndex: 1, cvd: cfg.cvd }));
+      // the rest of the showdown is not measured: hurry (a mirrored match still needs its sudden-death stamp)
+      ctx.speed = cfg.mirror ? 1.6 : 3;
+      await page.evaluate((sp) => {
+        window.__VA.gsap.globalTimeline.timeScale(sp);
+      }, ctx.speed);
     } else if (st.phase === 'SUDDEN_DEATH' && st.stamp && /DECIDE|MONETA/.test(st.stamp) && !done.has('sudden')) {
       await once('sudden', () => capture('sudden', { targets: 'duel', duelIndex: 6 }));
+      ctx.speed = 3;
+      await page.evaluate((sp) => {
+        window.__VA.gsap.globalTimeline.timeScale(sp);
+      }, ctx.speed);
     } else if (st.phase === 'VICTORY' && st.victory) {
+      ctx.speed = 1;
+      await page.evaluate(() => {
+        window.__VA.gsap.globalTimeline.timeScale(1);
+      });
       await settle(page, false);
       await page.waitForTimeout(400);
       await capture('victory', { decision: true, keyboard: true, cvd: cfg.cvd });
