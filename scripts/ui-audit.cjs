@@ -774,6 +774,20 @@ const status = (page) =>
     };
   });
 
+/* a decision is taken on the settled shot: the camera move done, the turn banner gone */
+const settle = (page, banner = true) =>
+  page
+    .waitForFunction(
+      (b) => {
+        const r = window.__VA.sm.rig;
+        return (!r.tween || !r.tween.isActive()) && !(b && document.querySelector('.va-banner:not(.va-hidden)'));
+      },
+      banner,
+      { timeout: 9000, polling: 100 },
+    )
+    .then(() => page.waitForTimeout(480))
+    .catch(() => {});
+
 /* worst-case content, picked from the real roster */
 async function worstContent(page) {
   return page.evaluate(async () => {
@@ -892,7 +906,11 @@ async function localMatch(page, ctx, cfg) {
       window.__VA.gsap.globalTimeline.timeScale(s);
     }, ctx.speed);
     } else if (st.input === 'place') {
-      const p = st.player;
+      if ([0, 1, 2, 10, 11].includes(st.draw) && !done.has(`settled-${st.draw}`)) {
+        done.add(`settled-${st.draw}`);
+        await settle(page);
+        continue;
+      }
       if (st.draw === 0) {
         await once('dossier-p1-early', () => capture('dossier-p1-early', { targets: 'place', decision: true, keyboard: true, cvd: cfg.cvd }));
         await once('dossier-hover', async () => {
@@ -926,6 +944,7 @@ async function localMatch(page, ctx, cfg) {
       await page.waitForTimeout(150);
     } else if (st.input === 'swap') {
       if (!done.has('swap')) {
+        await settle(page);
         await once('swap', () => capture('swap', { targets: 'swap', decision: true, keyboard: true }));
         await page.keyboard.press('1');
         await page.keyboard.press('3');
@@ -940,7 +959,8 @@ async function localMatch(page, ctx, cfg) {
     } else if (st.phase === 'SUDDEN_DEATH' && st.stamp && /DECIDE|MONETA/.test(st.stamp) && !done.has('sudden')) {
       await once('sudden', () => capture('sudden', { targets: 'duel', duelIndex: 6 }));
     } else if (st.phase === 'VICTORY' && st.victory) {
-      await page.waitForTimeout(900);
+      await settle(page, false);
+      await page.waitForTimeout(400);
       await capture('victory', { decision: true, keyboard: true, cvd: cfg.cvd });
       break;
     }
@@ -1013,7 +1033,7 @@ async function onlineRun(page, ctx) {
   await page.waitForSelector('.va-modal:not(.va-hidden) .va-card', { timeout: 20000 }).catch(() => {});
   await page.click('.va-modal').catch(() => {});
   await page.waitForFunction(() => window.__VA.director.input.kind === 'place', null, { timeout: 90000 });
-  await page.waitForTimeout(500);
+  await settle(page);
   await capture('online-dossier', { targets: 'place', decision: true });
   opp.ws.terminate();
   await page.waitForSelector('.va-net[data-tone="warn"]', { timeout: 30000 });
@@ -1026,7 +1046,7 @@ async function onlineRun(page, ctx) {
     const gs = window.__VA.director.gs;
     return gs.drawIndex === 1 && gs.phase === 'DRAFT_PLACE';
   }, null, { timeout: 90000 });
-  await page.waitForTimeout(900);
+  await settle(page);
   await capture('online-remote', { targets: 'stage', prep: toast });
   const back = await connect({ type: 'hello', v: 1, room, token: opp.token, since: 0 });
   await page.waitForTimeout(800);
