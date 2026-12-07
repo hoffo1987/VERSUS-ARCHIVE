@@ -7,13 +7,13 @@
     "rarity": "epic",
     "tagline": "Riflette ogni vettore del mondo. Peccato che la batteria duri quindici minuti.",
     "stats": {
-      "pwr": 75,
-      "spd": 85,
-      "hax": 98,
+      "pwr": 80,
+      "spd": 70,
+      "hax": 96,
       "dur": 85,
       "biq": 85,
-      "skl": 50,
-      "cap": 35
+      "skl": 45,
+      "cap": 40
     },
     "tags": [
       "Anti-Hero",
@@ -35,12 +35,12 @@
     "rarity": "mythic",
     "tagline": "Un impiegato bloccato in un MMO nei panni di uno scheletro supremo. Bluffa da re.",
     "stats": {
-      "pwr": 80,
-      "spd": 70,
-      "hax": 98,
+      "pwr": 88,
+      "spd": 60,
+      "hax": 95,
       "dur": 85,
-      "biq": 95,
-      "skl": 60,
+      "biq": 85,
+      "skl": 50,
       "cap": 96
     },
     "tags": [
@@ -66,12 +66,12 @@
     "tagline": "Colleziona Quirk come francobolli. I tuoi sono già in vetrina.",
     "stats": {
       "pwr": 85,
-      "spd": 70,
-      "hax": 95,
+      "spd": 72,
+      "hax": 92,
       "dur": 75,
-      "biq": 92,
+      "biq": 93,
       "skl": 55,
-      "cap": 80
+      "cap": 85
     },
     "tags": [
       "Villain",
@@ -94,12 +94,12 @@
     "rarity": "epic",
     "tagline": "Va tutto bene! Perché? Perché ci sono io! (tossisce sangue)",
     "stats": {
-      "pwr": 92,
+      "pwr": 90,
       "spd": 85,
-      "hax": 15,
-      "dur": 70,
+      "hax": 8,
+      "dur": 78,
       "biq": 65,
-      "skl": 80,
+      "skl": 75,
       "cap": 100
     },
     "tags": [
@@ -122,13 +122,13 @@
     "rarity": "epic",
     "tagline": "3.424.867 vite in corpo. Basta un ragazzo-gatto a cancellarle.",
     "stats": {
-      "pwr": 88,
+      "pwr": 85,
       "spd": 80,
       "hax": 85,
       "dur": 100,
-      "biq": 78,
-      "skl": 75,
-      "cap": 55
+      "biq": 75,
+      "skl": 55,
+      "cap": 72
     },
     "tags": [
       "Anti-Hero",
@@ -151,13 +151,13 @@
     "rarity": "mythic",
     "tagline": "Il Re Demone che ride della morte. La morte, per educazione, ride con lui.",
     "stats": {
-      "pwr": 98,
+      "pwr": 99,
       "spd": 90,
       "hax": 100,
-      "dur": 99,
+      "dur": 98,
       "biq": 88,
-      "skl": 55,
-      "cap": 95
+      "skl": 58,
+      "cap": 92
     },
     "tags": [
       "Demon",
@@ -181,13 +181,13 @@
     "rarity": "common",
     "tagline": "Waku waku! Legge nel pensiero. I libri di scuola, invece, no.",
     "stats": {
-      "pwr": 1,
+      "pwr": 2,
       "spd": 20,
-      "hax": 70,
+      "hax": 72,
       "dur": 15,
-      "biq": 35,
-      "skl": 10,
-      "cap": 90
+      "biq": 32,
+      "skl": 8,
+      "cap": 88
     },
     "tags": [
       "Meme-Legend",
@@ -209,13 +209,13 @@
     "rarity": "rare",
     "tagline": "Che tipo di ragazza ti piace? Risposta sbagliata: rissa.",
     "stats": {
-      "pwr": 65,
-      "spd": 68,
-      "hax": 55,
-      "dur": 60,
-      "biq": 75,
-      "skl": 82,
-      "cap": 70
+      "pwr": 72,
+      "spd": 65,
+      "hax": 62,
+      "dur": 65,
+      "biq": 85,
+      "skl": 80,
+      "cap": 46
     },
     "tags": [
       "Brawler",
@@ -238,11 +238,11 @@
     "rarity": "common",
     "tagline": "Ha dieci anni da venticinque anni. Pikachu, scelgo te. Sempre te.",
     "stats": {
-      "pwr": 15,
-      "spd": 50,
-      "hax": 30,
-      "dur": 70,
-      "biq": 50,
+      "pwr": 20,
+      "spd": 40,
+      "hax": 35,
+      "dur": 75,
+      "biq": 60,
       "skl": 40,
       "cap": 99
     },
@@ -266,12 +266,12 @@
     "rarity": "rare",
     "tagline": "Mercenario, stratega, principe in incognito. Ti tradisce col sorriso, e ha ragione.",
     "stats": {
-      "pwr": 55,
-      "spd": 65,
-      "hax": 5,
-      "dur": 60,
-      "biq": 95,
-      "skl": 88,
+      "pwr": 40,
+      "spd": 34,
+      "hax": 3,
+      "dur": 50,
+      "biq": 96,
+      "skl": 85,
       "cap": 85
     },
     "tags": [
@@ -296,13 +296,13 @@
     "rarity": "common",
     "tagline": "Anta baka?! Lei pilota l'EVA-02. Tu stai lì a guardare.",
     "stats": {
-      "pwr": 68,
-      "spd": 65,
-      "hax": 20,
-      "dur": 40,
-      "biq": 58,
+      "pwr": 72,
+      "spd": 55,
+      "hax": 30,
+      "dur": 45,
+      "biq": 55,
       "skl": 80,
-      "cap": 50
+      "cap": 45
     },
     "tags": [
       "Mecha",
@@ -324,13 +324,13 @@
     "rarity": "rare",
     "tagline": "Si allena contro una mantide immaginaria. E ci perde.",
     "stats": {
-      "pwr": 80,
-      "spd": 82,
-      "hax": 10,
-      "dur": 85,
-      "biq": 70,
-      "skl": 92,
-      "cap": 56
+      "pwr": 55,
+      "spd": 55,
+      "hax": 12,
+      "dur": 82,
+      "biq": 72,
+      "skl": 93,
+      "cap": 62
     },
     "tags": [
       "Brawler",
@@ -352,9 +352,9 @@
     "rarity": "mythic",
     "tagline": "L'uomo più forte del mondo. Un pugno e il mare decide di inclinarsi.",
     "stats": {
-      "pwr": 98,
-      "spd": 58,
-      "hax": 90,
+      "pwr": 94,
+      "spd": 60,
+      "hax": 45,
       "dur": 92,
       "biq": 78,
       "skl": 85,
@@ -381,12 +381,12 @@
     "rarity": "mythic",
     "tagline": "Distrugge pianeti per un budino rubato. Poi si fa un pisolino di cinquant'anni.",
     "stats": {
-      "pwr": 99,
-      "spd": 92,
-      "hax": 90,
+      "pwr": 97,
+      "spd": 93,
+      "hax": 92,
       "dur": 90,
-      "biq": 70,
-      "skl": 88,
+      "biq": 72,
+      "skl": 90,
       "cap": 60
     },
     "tags": [
@@ -411,13 +411,13 @@
     "rarity": "rare",
     "tagline": "Splendido! Ama i suoi figli. Soprattutto in formato cartuccia.",
     "stats": {
-      "pwr": 62,
-      "spd": 60,
-      "hax": 88,
-      "dur": 75,
+      "pwr": 55,
+      "spd": 55,
+      "hax": 85,
+      "dur": 70,
       "biq": 92,
-      "skl": 62,
-      "cap": 35
+      "skl": 58,
+      "cap": 60
     },
     "tags": [
       "Villain",
@@ -440,12 +440,12 @@
     "rarity": "common",
     "tagline": "Chi avrebbe il naso rosso?! Imperatore dei mari, per sbaglio.",
     "stats": {
-      "pwr": 30,
-      "spd": 35,
-      "hax": 55,
-      "dur": 60,
+      "pwr": 22,
+      "spd": 30,
+      "hax": 60,
+      "dur": 55,
       "biq": 40,
-      "skl": 45,
+      "skl": 40,
       "cap": 99
     },
     "tags": [
@@ -468,13 +468,13 @@
     "rarity": "common",
     "tagline": "Ha costruito il Dragon Radar a sedici anni e una macchina del tempo per hobby.",
     "stats": {
-      "pwr": 8,
-      "spd": 25,
+      "pwr": 5,
+      "spd": 20,
       "hax": 40,
-      "dur": 15,
-      "biq": 100,
+      "dur": 12,
+      "biq": 97,
       "skl": 30,
-      "cap": 72
+      "cap": 70
     },
     "tags": [
       "Genius",
@@ -499,9 +499,9 @@
       "pwr": 62,
       "spd": 60,
       "hax": 30,
-      "dur": 80,
-      "biq": 35,
-      "skl": 40,
+      "dur": 85,
+      "biq": 30,
+      "skl": 42,
       "cap": 55
     },
     "tags": [
@@ -525,13 +525,13 @@
     "rarity": "mythic",
     "tagline": "Pensavi fosse una carta qualsiasi? Ma ero io, Dio!",
     "stats": {
-      "pwr": 88,
-      "spd": 90,
-      "hax": 94,
+      "pwr": 82,
+      "spd": 88,
+      "hax": 92,
       "dur": 82,
       "biq": 85,
-      "skl": 55,
-      "cap": 94
+      "skl": 58,
+      "cap": 95
     },
     "tags": [
       "Villain",
@@ -555,13 +555,13 @@
     "rarity": "rare",
     "tagline": "Chi hai chiamato tappo microscopico?! Scambio equivalente, eh.",
     "stats": {
-      "pwr": 52,
-      "spd": 68,
-      "hax": 80,
+      "pwr": 50,
+      "spd": 55,
+      "hax": 82,
       "dur": 52,
-      "biq": 84,
-      "skl": 78,
-      "cap": 60
+      "biq": 88,
+      "skl": 75,
+      "cap": 65
     },
     "tags": [
       "Genius",
@@ -583,13 +583,13 @@
     "rarity": "rare",
     "tagline": "Tatakae, tatakae... e alla fine arriva il Boato della Terra.",
     "stats": {
-      "pwr": 82,
-      "spd": 55,
-      "hax": 75,
-      "dur": 80,
+      "pwr": 85,
+      "spd": 45,
+      "hax": 82,
+      "dur": 78,
       "biq": 62,
-      "skl": 50,
-      "cap": 70
+      "skl": 55,
+      "cap": 68
     },
     "tags": [
       "Anti-Hero",
@@ -612,13 +612,13 @@
     "rarity": "rare",
     "tagline": "Cambia armatura più in fretta di quanto tu cambi idea. Ama le torte alla fragola.",
     "stats": {
-      "pwr": 62,
+      "pwr": 66,
       "spd": 64,
-      "hax": 50,
-      "dur": 70,
+      "hax": 40,
+      "dur": 72,
       "biq": 60,
-      "skl": 88,
-      "cap": 78
+      "skl": 90,
+      "cap": 82
     },
     "tags": [
       "Swordmaster",
@@ -640,12 +640,12 @@
     "rarity": "mythic",
     "tagline": "A mezzogiorno nessuno lo batte. Il guaio è che la partita inizia alle nove di sera.",
     "stats": {
-      "pwr": 100,
+      "pwr": 94,
       "spd": 70,
-      "hax": 75,
+      "hax": 60,
       "dur": 92,
-      "biq": 45,
-      "skl": 82,
+      "biq": 50,
+      "skl": 75,
       "cap": 98
     },
     "tags": [
@@ -669,13 +669,13 @@
     "rarity": "epic",
     "tagline": "Generale che congela il tempo e i sentimenti. Cerca l'amore con la stessa grinta.",
     "stats": {
-      "pwr": 75,
-      "spd": 82,
-      "hax": 90,
+      "pwr": 78,
+      "spd": 80,
+      "hax": 88,
       "dur": 55,
-      "biq": 70,
+      "biq": 80,
       "skl": 88,
-      "cap": 80
+      "cap": 85
     },
     "tags": [
       "Villain",
@@ -697,13 +697,13 @@
     "rarity": "epic",
     "tagline": "Imperatore galattico dai modi impeccabili. Distrugge pianeti con la buona educazione.",
     "stats": {
-      "pwr": 94,
+      "pwr": 93,
       "spd": 90,
-      "hax": 50,
-      "dur": 88,
-      "biq": 82,
-      "skl": 75,
-      "cap": 85
+      "hax": 25,
+      "dur": 85,
+      "biq": 75,
+      "skl": 72,
+      "cap": 82
     },
     "tags": [
       "Villain",
@@ -726,13 +726,13 @@
     "rarity": "rare",
     "tagline": "Mille anni di magia. Ancora fregata dai forzieri-mimic.",
     "stats": {
-      "pwr": 66,
-      "spd": 55,
-      "hax": 86,
-      "dur": 50,
-      "biq": 92,
-      "skl": 82,
-      "cap": 44
+      "pwr": 70,
+      "spd": 50,
+      "hax": 78,
+      "dur": 45,
+      "biq": 95,
+      "skl": 85,
+      "cap": 50
     },
     "tags": [
       "Genius",
@@ -754,12 +754,12 @@
     "rarity": "mythic",
     "tagline": "Ogni tesoro del mondo è mio. Anche questa carta, plebeo.",
     "stats": {
-      "pwr": 88,
-      "spd": 72,
-      "hax": 96,
-      "dur": 74,
-      "biq": 75,
-      "skl": 55,
+      "pwr": 90,
+      "spd": 70,
+      "hax": 92,
+      "dur": 70,
+      "biq": 72,
+      "skl": 50,
       "cap": 98
     },
     "tags": [
@@ -783,13 +783,13 @@
     "rarity": "rare",
     "tagline": "Spada di legno, diabete, quarta parete sfondata. Samurai solo quando serve.",
     "stats": {
-      "pwr": 65,
-      "spd": 80,
-      "hax": 15,
-      "dur": 70,
-      "biq": 68,
-      "skl": 92,
-      "cap": 75
+      "pwr": 55,
+      "spd": 72,
+      "hax": 25,
+      "dur": 72,
+      "biq": 72,
+      "skl": 93,
+      "cap": 82
     },
     "tags": [
       "Swordmaster",
@@ -814,13 +814,13 @@
     "rarity": "mythic",
     "tagline": "Io, Giorno Giovanna, ho un sogno. Tu non arriverai alla verità.",
     "stats": {
-      "pwr": 62,
-      "spd": 78,
+      "pwr": 65,
+      "spd": 80,
       "hax": 100,
-      "dur": 60,
-      "biq": 88,
-      "skl": 75,
-      "cap": 92
+      "dur": 62,
+      "biq": 85,
+      "skl": 60,
+      "cap": 95
     },
     "tags": [
       "Shonen",
@@ -844,13 +844,13 @@
     "rarity": "mythic",
     "tagline": "Ciao, sono Goku! Sei forte? Che bello, combattiamo!",
     "stats": {
-      "pwr": 98,
-      "spd": 95,
-      "hax": 50,
-      "dur": 92,
-      "biq": 55,
+      "pwr": 96,
+      "spd": 94,
+      "hax": 25,
+      "dur": 90,
+      "biq": 62,
       "skl": 92,
-      "cap": 85
+      "cap": 82
     },
     "tags": [
       "Shonen",
@@ -874,13 +874,13 @@
     "rarity": "rare",
     "tagline": "Bambino solare con un pugno chiamato Jajanken. Non chiedetegli di Pitou.",
     "stats": {
-      "pwr": 78,
-      "spd": 80,
-      "hax": 40,
+      "pwr": 75,
+      "spd": 75,
+      "hax": 25,
       "dur": 70,
-      "biq": 45,
-      "skl": 70,
-      "cap": 80
+      "biq": 55,
+      "skl": 68,
+      "cap": 78
     },
     "tags": [
       "Shonen",
@@ -902,12 +902,12 @@
     "rarity": "epic",
     "tagline": "Per il suo sogno ha sacrificato tutti. Tu sei il prossimo.",
     "stats": {
-      "pwr": 68,
-      "spd": 85,
-      "hax": 88,
-      "dur": 40,
-      "biq": 95,
-      "skl": 88,
+      "pwr": 65,
+      "spd": 72,
+      "hax": 90,
+      "dur": 55,
+      "biq": 92,
+      "skl": 90,
       "cap": 100
     },
     "tags": [
@@ -931,11 +931,11 @@
     "rarity": "epic",
     "tagline": "Troppo grande per chiamarla spada. Era un pezzo di ferro.",
     "stats": {
-      "pwr": 82,
-      "spd": 70,
-      "hax": 30,
-      "dur": 92,
-      "biq": 72,
+      "pwr": 80,
+      "spd": 62,
+      "hax": 10,
+      "dur": 90,
+      "biq": 75,
       "skl": 92,
       "cap": 65
     },
@@ -962,11 +962,11 @@
     "tagline": "Il Dio degli Shinobi: fa crescere foreste e villaggi, ma perde ogni scommessa.",
     "stats": {
       "pwr": 92,
-      "spd": 70,
-      "hax": 85,
-      "dur": 90,
+      "spd": 78,
+      "hax": 72,
+      "dur": 88,
       "biq": 55,
-      "skl": 78,
+      "skl": 82,
       "cap": 95
     },
     "tags": [
@@ -989,12 +989,12 @@
     "rarity": "rare",
     "tagline": "Il Bungee Gum ha le proprietà della gomma e della colla. Lui, nessun limite morale.",
     "stats": {
-      "pwr": 65,
-      "spd": 78,
-      "hax": 68,
-      "dur": 70,
-      "biq": 85,
-      "skl": 85,
+      "pwr": 60,
+      "spd": 72,
+      "hax": 60,
+      "dur": 72,
+      "biq": 90,
+      "skl": 88,
       "cap": 20
     },
     "tags": [
@@ -1019,13 +1019,13 @@
     "rarity": "epic",
     "tagline": "Getsuga... TENSHO! Poi perde i poteri. Di nuovo.",
     "stats": {
-      "pwr": 88,
-      "spd": 90,
-      "hax": 60,
-      "dur": 82,
+      "pwr": 90,
+      "spd": 88,
+      "hax": 45,
+      "dur": 80,
       "biq": 50,
-      "skl": 80,
-      "cap": 78
+      "skl": 72,
+      "cap": 80
     },
     "tags": [
       "Shonen",
@@ -1049,12 +1049,12 @@
     "rarity": "common",
     "tagline": "Testa di cinghiale, due spade seghettate e un nome sbagliato per ognuno.",
     "stats": {
-      "pwr": 62,
-      "spd": 72,
+      "pwr": 50,
+      "spd": 62,
       "hax": 10,
-      "dur": 72,
-      "biq": 20,
-      "skl": 78,
+      "dur": 70,
+      "biq": 25,
+      "skl": 72,
       "cap": 40
     },
     "tags": [
@@ -1078,12 +1078,12 @@
     "rarity": "rare",
     "tagline": "Mezzo demone, mezza pazienza. Al resto ci pensa Tessaiga.",
     "stats": {
-      "pwr": 78,
-      "spd": 75,
-      "hax": 50,
+      "pwr": 80,
+      "spd": 65,
+      "hax": 45,
       "dur": 78,
       "biq": 40,
-      "skl": 75,
+      "skl": 68,
       "cap": 60
     },
     "tags": [
@@ -1109,12 +1109,12 @@
     "tagline": "Ringrazia prima di colpire. Mille volte, più veloce del suono.",
     "stats": {
       "pwr": 82,
-      "spd": 96,
-      "hax": 60,
+      "spd": 90,
+      "hax": 30,
       "dur": 55,
-      "biq": 85,
+      "biq": 88,
       "skl": 98,
-      "cap": 85
+      "cap": 82
     },
     "tags": [
       "Brawler",
@@ -1136,12 +1136,12 @@
     "rarity": "epic",
     "tagline": "Ti ha già battuto dentro uno Tsukuyomi. Fuori ha solo la tosse.",
     "stats": {
-      "pwr": 65,
-      "spd": 82,
-      "hax": 92,
+      "pwr": 72,
+      "spd": 78,
+      "hax": 95,
       "dur": 40,
-      "biq": 98,
-      "skl": 88,
+      "biq": 97,
+      "skl": 90,
       "cap": 75
     },
     "tags": [
@@ -1167,11 +1167,11 @@
     "stats": {
       "pwr": 82,
       "spd": 78,
-      "hax": 50,
+      "hax": 40,
       "dur": 50,
-      "biq": 80,
-      "skl": 65,
-      "cap": 70
+      "biq": 82,
+      "skl": 68,
+      "cap": 72
     },
     "tags": [
       "Shonen",
@@ -1194,13 +1194,13 @@
     "rarity": "common",
     "tagline": "La tua prossima frase sarà: ma è solo una carta comune!",
     "stats": {
-      "pwr": 45,
-      "spd": 50,
-      "hax": 40,
-      "dur": 45,
+      "pwr": 38,
+      "spd": 40,
+      "hax": 35,
+      "dur": 50,
       "biq": 95,
-      "skl": 50,
-      "cap": 60
+      "skl": 55,
+      "cap": 70
     },
     "tags": [
       "Genius",
@@ -1222,12 +1222,12 @@
     "rarity": "epic",
     "tagline": "Yare yare daze. ORA ORA ORA ORA ORA ORA ORA!",
     "stats": {
-      "pwr": 88,
+      "pwr": 82,
       "spd": 92,
       "hax": 75,
       "dur": 55,
-      "biq": 82,
-      "skl": 90,
+      "biq": 85,
+      "skl": 88,
       "cap": 82
     },
     "tags": [
@@ -1252,13 +1252,13 @@
     "rarity": "mythic",
     "tagline": "Madre del chakra, regina delle dimensioni. Litigare coi figli le è costato il mondo.",
     "stats": {
-      "pwr": 95,
+      "pwr": 94,
       "spd": 85,
-      "hax": 98,
-      "dur": 92,
+      "hax": 96,
+      "dur": 90,
       "biq": 45,
-      "skl": 70,
-      "cap": 55
+      "skl": 68,
+      "cap": 60
     },
     "tags": [
       "Cosmic",
@@ -1283,13 +1283,13 @@
     "rarity": "common",
     "tagline": "Genio strategico usato per un solo obiettivo: farlo dichiarare per primo.",
     "stats": {
-      "pwr": 15,
+      "pwr": 10,
       "spd": 30,
       "hax": 5,
       "dur": 25,
-      "biq": 96,
-      "skl": 55,
-      "cap": 80
+      "biq": 95,
+      "skl": 70,
+      "cap": 82
     },
     "tags": [
       "Genius",
@@ -1311,13 +1311,13 @@
     "rarity": "epic",
     "tagline": "Ha provato a morire decine di volte. Nessuno ci è riuscito, nemmeno lui.",
     "stats": {
-      "pwr": 96,
+      "pwr": 93,
       "spd": 70,
-      "hax": 55,
-      "dur": 100,
-      "biq": 50,
-      "skl": 70,
-      "cap": 82
+      "hax": 40,
+      "dur": 99,
+      "biq": 55,
+      "skl": 78,
+      "cap": 85
     },
     "tags": [
       "Villain",
@@ -1340,13 +1340,13 @@
     "rarity": "rare",
     "tagline": "Copia mille tecniche, arriva sempre in ritardo, legge romanzi rosa in battaglia.",
     "stats": {
-      "pwr": 52,
+      "pwr": 55,
       "spd": 70,
-      "hax": 66,
-      "dur": 50,
-      "biq": 88,
-      "skl": 80,
-      "cap": 69
+      "hax": 75,
+      "dur": 45,
+      "biq": 90,
+      "skl": 78,
+      "cap": 62
     },
     "tags": [
       "Genius",
@@ -1368,9 +1368,9 @@
     "rarity": "rare",
     "tagline": "Chi diavolo credi che io sia?! Il trapano che buca il cielo, con gli occhiali a punta.",
     "stats": {
-      "pwr": 65,
-      "spd": 60,
-      "hax": 40,
+      "pwr": 60,
+      "spd": 55,
+      "hax": 30,
       "dur": 70,
       "biq": 25,
       "skl": 55,
@@ -1398,12 +1398,12 @@
     "tagline": "Esplosioni dai palmi e dalla bocca. Vuole essere il numero uno, e te lo urla.",
     "stats": {
       "pwr": 80,
-      "spd": 80,
-      "hax": 45,
-      "dur": 65,
-      "biq": 78,
-      "skl": 82,
-      "cap": 45
+      "spd": 78,
+      "hax": 20,
+      "dur": 62,
+      "biq": 82,
+      "skl": 85,
+      "cap": 55
     },
     "tags": [
       "Shonen",
@@ -1426,13 +1426,13 @@
     "rarity": "common",
     "tagline": "Statistiche ridicole, fortuna sfacciata. Usa Steal sul boss e vince lo stesso.",
     "stats": {
-      "pwr": 25,
-      "spd": 40,
-      "hax": 70,
+      "pwr": 20,
+      "spd": 35,
+      "hax": 60,
       "dur": 30,
-      "biq": 80,
+      "biq": 82,
       "skl": 45,
-      "cap": 55
+      "cap": 60
     },
     "tags": [
       "Meme-Legend",
@@ -1455,13 +1455,13 @@
     "rarity": "rare",
     "tagline": "Quanto fa mille meno sette? Lui lo sa, e lo ripete finché non diventa un altro.",
     "stats": {
-      "pwr": 72,
-      "spd": 78,
-      "hax": 55,
-      "dur": 85,
-      "biq": 62,
+      "pwr": 70,
+      "spd": 72,
+      "hax": 25,
+      "dur": 82,
+      "biq": 65,
       "skl": 72,
-      "cap": 48
+      "cap": 65
     },
     "tags": [
       "Anti-Hero",
@@ -1485,12 +1485,12 @@
     "tagline": "Non trova mai la strada. Ma una rissa la trova sempre.",
     "stats": {
       "pwr": 88,
-      "spd": 70,
-      "hax": 15,
-      "dur": 90,
-      "biq": 25,
-      "skl": 72,
-      "cap": 60
+      "spd": 65,
+      "hax": 10,
+      "dur": 88,
+      "biq": 35,
+      "skl": 60,
+      "cap": 70
     },
     "tags": [
       "Brawler",
@@ -1512,13 +1512,13 @@
     "rarity": "common",
     "tagline": "Ex assassino che ha giurato di non uccidere più. La spada a filo rovesciato è d'accordo.",
     "stats": {
-      "pwr": 50,
-      "spd": 84,
-      "hax": 5,
+      "pwr": 45,
+      "spd": 62,
+      "hax": 3,
       "dur": 45,
       "biq": 68,
-      "skl": 97,
-      "cap": 35
+      "skl": 96,
+      "cap": 50
     },
     "tags": [
       "Swordmaster",
@@ -1541,12 +1541,12 @@
     "rarity": "epic",
     "tagline": "Tu sei già morto. Solo che non te ne sei ancora accorto.",
     "stats": {
-      "pwr": 75,
-      "spd": 75,
-      "hax": 55,
-      "dur": 78,
-      "biq": 62,
-      "skl": 96,
+      "pwr": 78,
+      "spd": 72,
+      "hax": 45,
+      "dur": 80,
+      "biq": 68,
+      "skl": 97,
       "cap": 88
     },
     "tags": [
@@ -1569,12 +1569,12 @@
     "rarity": "rare",
     "tagline": "Godspeed: attivo. Scorta di ChocoRobot: in esaurimento.",
     "stats": {
-      "pwr": 52,
-      "spd": 92,
-      "hax": 55,
+      "pwr": 50,
+      "spd": 88,
+      "hax": 45,
       "dur": 60,
       "biq": 82,
-      "skl": 88,
+      "skl": 85,
       "cap": 45
     },
     "tags": [
@@ -1599,11 +1599,11 @@
     "tagline": "Il King Engine ruggisce. In realtà è il suo cuore in panico.",
     "stats": {
       "pwr": 3,
-      "spd": 15,
+      "spd": 12,
       "hax": 1,
       "dur": 10,
-      "biq": 70,
-      "skl": 25,
+      "biq": 72,
+      "skl": 30,
       "cap": 98
     },
     "tags": [
@@ -1627,7 +1627,7 @@
     "tagline": "Vende caramelle e ha un piano B per ogni piano A. E un piano Z per Aizen.",
     "stats": {
       "pwr": 65,
-      "spd": 80,
+      "spd": 75,
       "hax": 92,
       "dur": 55,
       "biq": 100,
@@ -1657,12 +1657,12 @@
     "tagline": "Infiamma il tuo cuore! Lui l'ha fatto fino all'ultimo respiro, su un treno.",
     "stats": {
       "pwr": 70,
-      "spd": 76,
-      "hax": 30,
-      "dur": 62,
-      "biq": 55,
-      "skl": 86,
-      "cap": 95
+      "spd": 72,
+      "hax": 15,
+      "dur": 65,
+      "biq": 60,
+      "skl": 88,
+      "cap": 98
     },
     "tags": [
       "Swordmaster",
@@ -1685,12 +1685,12 @@
     "tagline": "Seduto storto, dolci a volontà: 5% di probabilità che tu sia Kira. Ora 6%.",
     "stats": {
       "pwr": 25,
-      "spd": 35,
+      "spd": 30,
       "hax": 5,
-      "dur": 25,
+      "dur": 22,
       "biq": 99,
-      "skl": 50,
-      "cap": 60
+      "skl": 45,
+      "cap": 55
     },
     "tags": [
       "Genius"
@@ -1712,13 +1712,13 @@
     "rarity": "rare",
     "tagline": "Lelouch vi Britannia ti ordina: perdi. Poi fa due scale e sviene.",
     "stats": {
-      "pwr": 12,
-      "spd": 20,
-      "hax": 86,
-      "dur": 20,
+      "pwr": 8,
+      "spd": 18,
+      "hax": 88,
+      "dur": 15,
       "biq": 99,
-      "skl": 32,
-      "cap": 96
+      "skl": 38,
+      "cap": 98
     },
     "tags": [
       "Genius",
@@ -1741,9 +1741,9 @@
     "rarity": "rare",
     "tagline": "Il soldato più forte dell'umanità. Ossessionato dalle pulizie.",
     "stats": {
-      "pwr": 62,
-      "spd": 90,
-      "hax": 8,
+      "pwr": 55,
+      "spd": 85,
+      "hax": 3,
       "dur": 55,
       "biq": 80,
       "skl": 98,
@@ -1769,13 +1769,13 @@
     "rarity": "rare",
     "tagline": "Prenderò una patatina... E LA MANGERÒ!",
     "stats": {
-      "pwr": 10,
-      "spd": 25,
-      "hax": 95,
-      "dur": 15,
+      "pwr": 15,
+      "spd": 30,
+      "hax": 92,
+      "dur": 18,
       "biq": 97,
-      "skl": 40,
-      "cap": 82
+      "skl": 35,
+      "cap": 80
     },
     "tags": [
       "Genius",
@@ -1798,12 +1798,12 @@
     "tagline": "Il ladro gentiluomo ti ha già rubato la carta. Questa? Un falso, ovvio.",
     "stats": {
       "pwr": 25,
-      "spd": 70,
-      "hax": 20,
-      "dur": 35,
-      "biq": 90,
-      "skl": 70,
-      "cap": 70
+      "spd": 55,
+      "hax": 15,
+      "dur": 45,
+      "biq": 92,
+      "skl": 80,
+      "cap": 68
     },
     "tags": [
       "Genius",
@@ -1826,13 +1826,13 @@
     "rarity": "epic",
     "tagline": "Svegliati e affronta la realtà. Poi Zetsu ti pugnala alle spalle.",
     "stats": {
-      "pwr": 90,
-      "spd": 80,
-      "hax": 86,
-      "dur": 86,
+      "pwr": 92,
+      "spd": 82,
+      "hax": 85,
+      "dur": 85,
       "biq": 80,
-      "skl": 90,
-      "cap": 52
+      "skl": 85,
+      "cap": 55
     },
     "tags": [
       "Villain",
@@ -1856,12 +1856,12 @@
     "tagline": "Ora sei il mio cane. Le risposte ammesse sono: bau.",
     "stats": {
       "pwr": 70,
-      "spd": 60,
+      "spd": 55,
       "hax": 97,
-      "dur": 95,
+      "dur": 92,
       "biq": 96,
-      "skl": 50,
-      "cap": 91
+      "skl": 45,
+      "cap": 95
     },
     "tags": [
       "Villain",
@@ -1884,13 +1884,13 @@
     "rarity": "epic",
     "tagline": "Distrugge eserciti. Perde a Gungi contro una bambina cieca.",
     "stats": {
-      "pwr": 95,
-      "spd": 92,
-      "hax": 70,
-      "dur": 55,
-      "biq": 96,
-      "skl": 88,
-      "cap": 65
+      "pwr": 90,
+      "spd": 88,
+      "hax": 50,
+      "dur": 78,
+      "biq": 98,
+      "skl": 85,
+      "cap": 72
     },
     "tags": [
       "Villain",
@@ -1914,10 +1914,10 @@
     "rarity": "rare",
     "tagline": "La sciarpa è sacra, le lame sono due e i titani non arrivano a sera.",
     "stats": {
-      "pwr": 62,
-      "spd": 88,
-      "hax": 10,
-      "dur": 60,
+      "pwr": 52,
+      "spd": 80,
+      "hax": 5,
+      "dur": 58,
       "biq": 65,
       "skl": 95,
       "cap": 55
@@ -1944,12 +1944,12 @@
     "tagline": "Emozioni al 100%. Poi torna al club di culturismo.",
     "stats": {
       "pwr": 85,
-      "spd": 52,
-      "hax": 98,
-      "dur": 65,
-      "biq": 55,
-      "skl": 40,
-      "cap": 60
+      "spd": 50,
+      "hax": 95,
+      "dur": 70,
+      "biq": 45,
+      "skl": 35,
+      "cap": 72
     },
     "tags": [
       "Shonen",
@@ -1974,11 +1974,11 @@
     "stats": {
       "pwr": 90,
       "spd": 82,
-      "hax": 80,
+      "hax": 70,
       "dur": 88,
-      "biq": 45,
+      "biq": 50,
       "skl": 72,
-      "cap": 98
+      "cap": 100
     },
     "tags": [
       "Shonen",
@@ -2001,13 +2001,13 @@
     "rarity": "rare",
     "tagline": "Il Maggiore: corpo cibernetico, mente in rete, mira da cecchino. Il guscio è di ricambio.",
     "stats": {
-      "pwr": 55,
-      "spd": 72,
-      "hax": 62,
-      "dur": 55,
-      "biq": 85,
-      "skl": 80,
-      "cap": 66
+      "pwr": 45,
+      "spd": 65,
+      "hax": 70,
+      "dur": 50,
+      "biq": 90,
+      "skl": 88,
+      "cap": 67
     },
     "tags": [
       "Mecha",
@@ -2029,13 +2029,13 @@
     "rarity": "common",
     "tagline": "Campione del mondo e salvatore del mondo (secondo lui). Il resto è un trucco.",
     "stats": {
-      "pwr": 25,
-      "spd": 30,
-      "hax": 5,
+      "pwr": 22,
+      "spd": 25,
+      "hax": 3,
       "dur": 50,
-      "biq": 40,
-      "skl": 50,
-      "cap": 100
+      "biq": 35,
+      "skl": 55,
+      "cap": 99
     },
     "tags": [
       "Meme-Legend",
@@ -2060,10 +2060,10 @@
       "pwr": 8,
       "spd": 30,
       "hax": 1,
-      "dur": 35,
+      "dur": 40,
       "biq": 30,
       "skl": 20,
-      "cap": 100
+      "cap": 98
     },
     "tags": [
       "Meme-Legend",
@@ -2086,13 +2086,13 @@
     "rarity": "common",
     "tagline": "Cercava l'invincibilità. Ha trovato un campo di riso.",
     "stats": {
-      "pwr": 52,
-      "spd": 66,
+      "pwr": 40,
+      "spd": 34,
       "hax": 3,
-      "dur": 55,
-      "biq": 62,
-      "skl": 97,
-      "cap": 45
+      "dur": 52,
+      "biq": 75,
+      "skl": 99,
+      "cap": 55
     },
     "tags": [
       "Swordmaster",
@@ -2115,12 +2115,12 @@
     "rarity": "epic",
     "tagline": "Mille anni da re dei demoni e scappa ancora dal sole. E dai colleghi.",
     "stats": {
-      "pwr": 88,
+      "pwr": 85,
       "spd": 85,
-      "hax": 80,
+      "hax": 72,
       "dur": 98,
-      "biq": 75,
-      "skl": 60,
+      "biq": 70,
+      "skl": 50,
       "cap": 45
     },
     "tags": [
@@ -2144,12 +2144,12 @@
     "rarity": "epic",
     "tagline": "Non mi rimangio la parola: questa è la mia via del ninja!",
     "stats": {
-      "pwr": 90,
+      "pwr": 92,
       "spd": 88,
-      "hax": 72,
+      "hax": 60,
       "dur": 88,
       "biq": 55,
-      "skl": 72,
+      "skl": 75,
       "cap": 95
     },
     "tags": [
@@ -2174,11 +2174,11 @@
     "tagline": "Mangia fuoco, sputa fuoco, soffre il mal d'auto. Più forte quando ci sono gli amici.",
     "stats": {
       "pwr": 80,
-      "spd": 75,
-      "hax": 55,
-      "dur": 75,
+      "spd": 70,
+      "hax": 40,
+      "dur": 78,
       "biq": 35,
-      "skl": 65,
+      "skl": 62,
       "cap": 78
     },
     "tags": [
@@ -2204,12 +2204,12 @@
     "tagline": "Martello, chiodi e una bambola voodoo. Il tuo orgoglio lo inchioda a mano.",
     "stats": {
       "pwr": 35,
-      "spd": 52,
-      "hax": 70,
-      "dur": 40,
-      "biq": 62,
+      "spd": 45,
+      "hax": 75,
+      "dur": 45,
+      "biq": 65,
       "skl": 70,
-      "cap": 55
+      "cap": 50
     },
     "tags": [
       "Shonen"
@@ -2231,11 +2231,11 @@
     "tagline": "Demone del Sangue, bugiarda seriale, allergica al bagno. Però ha un gatto.",
     "stats": {
       "pwr": 55,
-      "spd": 60,
-      "hax": 50,
-      "dur": 50,
-      "biq": 15,
-      "skl": 50,
+      "spd": 55,
+      "hax": 40,
+      "dur": 60,
+      "biq": 12,
+      "skl": 45,
       "cap": 60
     },
     "tags": [
@@ -2259,13 +2259,13 @@
     "rarity": "common",
     "tagline": "Mossa speciale: sale! Il più grande sensitivo del XXI secolo.",
     "stats": {
-      "pwr": 5,
-      "spd": 25,
-      "hax": 1,
+      "pwr": 6,
+      "spd": 22,
+      "hax": 5,
       "dur": 20,
       "biq": 92,
-      "skl": 40,
-      "cap": 95
+      "skl": 35,
+      "cap": 96
     },
     "tags": [
       "Meme-Legend",
@@ -2287,13 +2287,13 @@
     "rarity": "common",
     "tagline": "Due Beretta, una sigaretta, nessuna pietà. Il dialogo è un optional.",
     "stats": {
-      "pwr": 42,
-      "spd": 72,
-      "hax": 5,
+      "pwr": 38,
+      "spd": 34,
+      "hax": 3,
       "dur": 55,
-      "biq": 60,
-      "skl": 92,
-      "cap": 50
+      "biq": 62,
+      "skl": 94,
+      "cap": 48
     },
     "tags": [
       "Anti-Hero"
@@ -2314,10 +2314,10 @@
     "rarity": "epic",
     "tagline": "Era un impiegato. Ora è uno slime con una nazione intera.",
     "stats": {
-      "pwr": 78,
-      "spd": 76,
+      "pwr": 82,
+      "spd": 75,
       "hax": 96,
-      "dur": 86,
+      "dur": 82,
       "biq": 88,
       "skl": 50,
       "cap": 90
@@ -2343,13 +2343,13 @@
     "rarity": "common",
     "tagline": "Sono Hououin Kyouma, scienziato pazzo! Ha rivissuto lo stesso luglio mille volte.",
     "stats": {
-      "pwr": 15,
-      "spd": 25,
-      "hax": 90,
-      "dur": 25,
-      "biq": 85,
-      "skl": 20,
-      "cap": 70
+      "pwr": 12,
+      "spd": 22,
+      "hax": 85,
+      "dur": 30,
+      "biq": 82,
+      "skl": 15,
+      "cap": 72
     },
     "tags": [
       "Genius",
@@ -2374,12 +2374,12 @@
     "tagline": "Speedwagon si ritira con stile! Il miglior amico e narratore di ogni Joestar.",
     "stats": {
       "pwr": 30,
-      "spd": 35,
-      "hax": 5,
+      "spd": 30,
+      "hax": 3,
       "dur": 45,
-      "biq": 60,
+      "biq": 55,
       "skl": 35,
-      "cap": 98
+      "cap": 95
     },
     "tags": [
       "Meme-Legend",
@@ -2401,13 +2401,13 @@
     "rarity": "common",
     "tagline": "Niente ninjutsu, niente genjutsu. Solo pesi alle caviglie e cinque porte aperte.",
     "stats": {
-      "pwr": 60,
-      "spd": 80,
-      "hax": 5,
+      "pwr": 55,
+      "spd": 78,
+      "hax": 3,
       "dur": 58,
-      "biq": 40,
-      "skl": 85,
-      "cap": 55
+      "biq": 45,
+      "skl": 86,
+      "cap": 58
     },
     "tags": [
       "Brawler",
@@ -2430,13 +2430,13 @@
     "rarity": "epic",
     "tagline": "Tre spade, zero senso dell'orientamento. Arriva tardi, ma taglia tutto.",
     "stats": {
-      "pwr": 88,
+      "pwr": 85,
       "spd": 80,
       "hax": 35,
-      "dur": 90,
+      "dur": 88,
       "biq": 55,
       "skl": 97,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Swordmaster",
@@ -2458,13 +2458,13 @@
     "rarity": "rare",
     "tagline": "Schiocca le dita e l'ossigeno prende fuoco. Inutile sotto la pioggia.",
     "stats": {
-      "pwr": 68,
-      "spd": 58,
-      "hax": 80,
+      "pwr": 78,
+      "spd": 55,
+      "hax": 68,
       "dur": 45,
-      "biq": 80,
+      "biq": 85,
       "skl": 75,
-      "cap": 68
+      "cap": 66
     },
     "tags": [
       "Genius",
@@ -2486,11 +2486,11 @@
     "rarity": "mythic",
     "tagline": "Conosci il tuo posto, sciocco. Preferibilmente a fette.",
     "stats": {
-      "pwr": 96,
-      "spd": 90,
-      "hax": 94,
-      "dur": 88,
-      "biq": 92,
+      "pwr": 94,
+      "spd": 88,
+      "hax": 92,
+      "dur": 82,
+      "biq": 90,
       "skl": 95,
       "cap": 58
     },
@@ -2518,12 +2518,12 @@
     "tagline": "EXCALIBUR! E poi un'altra ciotola di riso, grazie.",
     "stats": {
       "pwr": 72,
-      "spd": 70,
-      "hax": 45,
+      "spd": 66,
+      "hax": 42,
       "dur": 55,
-      "biq": 62,
+      "biq": 66,
       "skl": 88,
-      "cap": 82
+      "cap": 86
     },
     "tags": [
       "Swordmaster",
@@ -2547,11 +2547,11 @@
     "stats": {
       "pwr": 100,
       "spd": 98,
-      "hax": 40,
+      "hax": 25,
       "dur": 100,
-      "biq": 45,
+      "biq": 60,
       "skl": 72,
-      "cap": 80
+      "cap": 85
     },
     "tags": [
       "Brawler",
@@ -2575,13 +2575,13 @@
     "rarity": "mythic",
     "tagline": "Nah, vincerei io. Il capitolo 236 non è d'accordo.",
     "stats": {
-      "pwr": 92,
-      "spd": 94,
-      "hax": 100,
-      "dur": 58,
-      "biq": 90,
-      "skl": 88,
-      "cap": 78
+      "pwr": 90,
+      "spd": 92,
+      "hax": 98,
+      "dur": 60,
+      "biq": 88,
+      "skl": 85,
+      "cap": 82
     },
     "tags": [
       "Shonen",
@@ -2606,10 +2606,10 @@
     "tagline": "Ricostruisce la civiltà da zero. Dieci miliardi per cento.",
     "stats": {
       "pwr": 5,
-      "spd": 25,
-      "hax": 40,
+      "spd": 22,
+      "hax": 45,
       "dur": 25,
-      "biq": 100,
+      "biq": 99,
       "skl": 50,
       "cap": 75
     },
@@ -2634,11 +2634,11 @@
     "tagline": "Demone elegante, sguardo glaciale, un braccio solo. Non gli è mai servito il secondo.",
     "stats": {
       "pwr": 85,
-      "spd": 88,
-      "hax": 75,
-      "dur": 82,
-      "biq": 80,
-      "skl": 92,
+      "spd": 85,
+      "hax": 70,
+      "dur": 80,
+      "biq": 75,
+      "skl": 90,
       "cap": 55
     },
     "tags": [
@@ -2662,12 +2662,12 @@
     "rarity": "epic",
     "tagline": "Ha dato un braccio per un bambino. Gli basta uno sguardo per far svenire una flotta.",
     "stats": {
-      "pwr": 90,
-      "spd": 80,
+      "pwr": 88,
+      "spd": 78,
       "hax": 55,
       "dur": 70,
-      "biq": 78,
-      "skl": 94,
+      "biq": 80,
+      "skl": 95,
       "cap": 98
     },
     "tags": [
@@ -2690,13 +2690,13 @@
     "rarity": "common",
     "tagline": "QI sopra 200, voglia sotto zero. Ti ha già preso nell'ombra. Che seccatura.",
     "stats": {
-      "pwr": 25,
-      "spd": 40,
-      "hax": 62,
+      "pwr": 20,
+      "spd": 35,
+      "hax": 70,
       "dur": 30,
       "biq": 98,
-      "skl": 45,
-      "cap": 70
+      "skl": 50,
+      "cap": 72
     },
     "tags": [
       "Genius",
@@ -2719,13 +2719,13 @@
     "rarity": "common",
     "tagline": "Vuole essere un eroe. Il suo sorriso nervoso dice diavolo.",
     "stats": {
-      "pwr": 60,
-      "spd": 85,
+      "pwr": 55,
+      "spd": 84,
       "hax": 45,
-      "dur": 48,
-      "biq": 45,
-      "skl": 58,
-      "cap": 44
+      "dur": 45,
+      "biq": 42,
+      "skl": 60,
+      "cap": 52
     },
     "tags": [
       "Speedster",
@@ -2749,13 +2749,13 @@
     "rarity": "mythic",
     "tagline": "Ma chi diavolo credi che io sia?! Il trapano buca i cieli!",
     "stats": {
-      "pwr": 98,
-      "spd": 80,
+      "pwr": 100,
+      "spd": 92,
       "hax": 92,
-      "dur": 85,
+      "dur": 88,
       "biq": 50,
       "skl": 60,
-      "cap": 100
+      "cap": 98
     },
     "tags": [
       "Mecha",
@@ -2782,9 +2782,9 @@
       "pwr": 60,
       "spd": 88,
       "hax": 98,
-      "dur": 84,
+      "dur": 82,
       "biq": 100,
-      "skl": 90,
+      "skl": 92,
       "cap": 85
     },
     "tags": [
@@ -2809,13 +2809,13 @@
     "rarity": "common",
     "tagline": "Bang. Ci vediamo, space cowboy...",
     "stats": {
-      "pwr": 35,
-      "spd": 75,
-      "hax": 5,
-      "dur": 40,
-      "biq": 65,
-      "skl": 88,
-      "cap": 60
+      "pwr": 30,
+      "spd": 34,
+      "hax": 3,
+      "dur": 45,
+      "biq": 70,
+      "skl": 90,
+      "cap": 58
     },
     "tags": [
       "Anti-Hero",
@@ -2837,13 +2837,13 @@
     "rarity": "epic",
     "tagline": "Da cacciatore più debole del mondo a Monarca delle Ombre. Arise.",
     "stats": {
-      "pwr": 88,
-      "spd": 92,
-      "hax": 82,
-      "dur": 50,
+      "pwr": 86,
+      "spd": 88,
+      "hax": 80,
+      "dur": 55,
       "biq": 75,
-      "skl": 85,
-      "cap": 90
+      "skl": 82,
+      "cap": 85
     },
     "tags": [
       "RPG-Hero",
@@ -2866,12 +2866,12 @@
     "tagline": "Gentile con i demoni, testardo con la morte, testa più dura del ferro.",
     "stats": {
       "pwr": 62,
-      "spd": 74,
-      "hax": 45,
-      "dur": 72,
-      "biq": 62,
-      "skl": 82,
-      "cap": 70
+      "spd": 70,
+      "hax": 30,
+      "dur": 75,
+      "biq": 65,
+      "skl": 85,
+      "cap": 78
     },
     "tags": [
       "Swordmaster",
@@ -2894,12 +2894,12 @@
     "tagline": "Tornado Terrificante: alta un metro e mezzo, solleva grattacieli, odia tutti.",
     "stats": {
       "pwr": 85,
-      "spd": 78,
-      "hax": 95,
-      "dur": 30,
-      "biq": 60,
-      "skl": 70,
-      "cap": 55
+      "spd": 70,
+      "hax": 92,
+      "dur": 35,
+      "biq": 55,
+      "skl": 72,
+      "cap": 50
     },
     "tags": [
       "Genius",
@@ -2921,13 +2921,13 @@
     "rarity": "common",
     "tagline": "Non ho nemici. Prima del time-skip ne aveva una nave piena.",
     "stats": {
-      "pwr": 50,
-      "spd": 78,
-      "hax": 5,
+      "pwr": 40,
+      "spd": 34,
+      "hax": 3,
       "dur": 60,
-      "biq": 62,
-      "skl": 86,
-      "cap": 40
+      "biq": 65,
+      "skl": 90,
+      "cap": 58
     },
     "tags": [
       "Anti-Hero",
@@ -2950,12 +2950,12 @@
     "rarity": "epic",
     "tagline": "Zero energia maledetta, cento per cento problemi. Ha quasi ucciso Gojo per lavoro.",
     "stats": {
-      "pwr": 82,
-      "spd": 92,
-      "hax": 15,
-      "dur": 80,
+      "pwr": 72,
+      "spd": 88,
+      "hax": 35,
+      "dur": 78,
       "biq": 88,
-      "skl": 97,
+      "skl": 96,
       "cap": 35
     },
     "tags": [
@@ -2979,12 +2979,12 @@
     "tagline": "Il re dei cecchini con ottomila seguaci immaginari. Mira vera, paura vera.",
     "stats": {
       "pwr": 25,
-      "spd": 45,
+      "spd": 35,
       "hax": 35,
-      "dur": 40,
-      "biq": 70,
-      "skl": 82,
-      "cap": 75
+      "dur": 55,
+      "biq": 72,
+      "skl": 85,
+      "cap": 70
     },
     "tags": [
       "Meme-Legend",
@@ -3009,12 +3009,12 @@
     "tagline": "Love and Peace! Taglia: 60 miliardi di doppi dollari.",
     "stats": {
       "pwr": 60,
-      "spd": 80,
-      "hax": 60,
-      "dur": 60,
-      "biq": 70,
-      "skl": 95,
-      "cap": 50
+      "spd": 72,
+      "hax": 55,
+      "dur": 62,
+      "biq": 72,
+      "skl": 96,
+      "cap": 58
     },
     "tags": [
       "Immortal",
@@ -3036,13 +3036,13 @@
     "rarity": "epic",
     "tagline": "Il principe dei Saiyan: sempre secondo, mai d'accordo.",
     "stats": {
-      "pwr": 95,
+      "pwr": 94,
       "spd": 92,
-      "hax": 40,
-      "dur": 90,
-      "biq": 70,
+      "hax": 25,
+      "dur": 88,
+      "biq": 72,
       "skl": 85,
-      "cap": 80
+      "cap": 70
     },
     "tags": [
       "Shonen",
@@ -3065,13 +3065,13 @@
     "rarity": "common",
     "tagline": "Il Lupo Selvaggio, leggenda della posa nel cratere. Il cratere ringrazia.",
     "stats": {
-      "pwr": 40,
-      "spd": 50,
-      "hax": 15,
-      "dur": 20,
+      "pwr": 55,
+      "spd": 55,
+      "hax": 10,
+      "dur": 22,
       "biq": 40,
-      "skl": 60,
-      "cap": 45
+      "skl": 65,
+      "cap": 30
     },
     "tags": [
       "Meme-Legend",
@@ -3094,13 +3094,13 @@
     "rarity": "mythic",
     "tagline": "Ha visto tutti i tuoi futuri. In nessuno vinci, e li ha già cancellati.",
     "stats": {
-      "pwr": 90,
-      "spd": 88,
-      "hax": 100,
+      "pwr": 88,
+      "spd": 85,
+      "hax": 99,
       "dur": 60,
-      "biq": 92,
-      "skl": 80,
-      "cap": 92
+      "biq": 90,
+      "skl": 70,
+      "cap": 90
     },
     "tags": [
       "Villain",
@@ -3125,11 +3125,11 @@
     "rarity": "epic",
     "tagline": "Lo spadaccino più forte della storia si considera un fallito. Ha torto.",
     "stats": {
-      "pwr": 78,
-      "spd": 92,
-      "hax": 60,
-      "dur": 70,
-      "biq": 82,
+      "pwr": 75,
+      "spd": 88,
+      "hax": 55,
+      "dur": 72,
+      "biq": 80,
       "skl": 100,
       "cap": 45
     },
@@ -3153,13 +3153,13 @@
     "rarity": "rare",
     "tagline": "Lancia il peso a trenta metri sbagliando apposta. Ospita un re maledetto.",
     "stats": {
-      "pwr": 80,
-      "spd": 80,
-      "hax": 30,
-      "dur": 80,
-      "biq": 50,
-      "skl": 78,
-      "cap": 60
+      "pwr": 75,
+      "spd": 75,
+      "hax": 50,
+      "dur": 78,
+      "biq": 55,
+      "skl": 75,
+      "cap": 62
     },
     "tags": [
       "Shonen",
@@ -3182,11 +3182,11 @@
     "rarity": "epic",
     "tagline": "Gli USA hanno firmato un trattato di pace. Con lui. Da solo.",
     "stats": {
-      "pwr": 85,
-      "spd": 90,
-      "hax": 20,
-      "dur": 95,
-      "biq": 82,
+      "pwr": 80,
+      "spd": 80,
+      "hax": 10,
+      "dur": 92,
+      "biq": 85,
       "skl": 95,
       "cap": 85
     },
@@ -3212,13 +3212,13 @@
     "rarity": "rare",
     "tagline": "Morto al primo episodio. Poi torna e spara Reigan ai demoni.",
     "stats": {
-      "pwr": 85,
-      "spd": 75,
-      "hax": 50,
-      "dur": 70,
-      "biq": 50,
-      "skl": 65,
-      "cap": 70
+      "pwr": 82,
+      "spd": 70,
+      "hax": 30,
+      "dur": 72,
+      "biq": 58,
+      "skl": 70,
+      "cap": 72
     },
     "tags": [
       "Shonen",
@@ -3242,13 +3242,13 @@
     "rarity": "common",
     "tagline": "Piange, scappa, sviene. Poi dorme e taglia una volta sola, più veloce del tuono.",
     "stats": {
-      "pwr": 45,
-      "spd": 96,
-      "hax": 25,
-      "dur": 30,
-      "biq": 25,
+      "pwr": 40,
+      "spd": 82,
+      "hax": 15,
+      "dur": 35,
+      "biq": 15,
       "skl": 88,
-      "cap": 30
+      "cap": 28
     },
     "tags": [
       "Speedster",
@@ -3271,13 +3271,13 @@
     "rarity": "rare",
     "tagline": "Gloria all'umanità. Che, tecnicamente, non esiste più.",
     "stats": {
-      "pwr": 72,
-      "spd": 84,
-      "hax": 45,
+      "pwr": 65,
+      "spd": 80,
+      "hax": 25,
       "dur": 60,
-      "biq": 62,
+      "biq": 60,
       "skl": 92,
-      "cap": 58
+      "cap": 50
     },
     "tags": [
       "Mecha",
@@ -3299,13 +3299,13 @@
     "rarity": "rare",
     "tagline": "Codice a barre sulla nuca, travestito da clown. Nessuno nota mai niente.",
     "stats": {
-      "pwr": 50,
-      "spd": 60,
+      "pwr": 38,
+      "spd": 32,
       "hax": 10,
       "dur": 55,
-      "biq": 92,
-      "skl": 98,
-      "cap": 25
+      "biq": 90,
+      "skl": 97,
+      "cap": 45
     },
     "tags": [
       "Anti-Hero",
@@ -3327,11 +3327,11 @@
     "rarity": "mythic",
     "tagline": "Shun Goku Satsu: schermo nero, appare il kanji del Cielo, partita finita.",
     "stats": {
-      "pwr": 92,
-      "spd": 85,
-      "hax": 60,
+      "pwr": 88,
+      "spd": 82,
+      "hax": 72,
       "dur": 85,
-      "biq": 70,
+      "biq": 75,
       "skl": 98,
       "cap": 55
     },
@@ -3357,13 +3357,13 @@
     "rarity": "epic",
     "tagline": "Occhiali da sole anche dentro un vulcano. Schiva i proiettili e ha sette piani B.",
     "stats": {
-      "pwr": 82,
-      "spd": 92,
-      "hax": 50,
+      "pwr": 75,
+      "spd": 88,
+      "hax": 35,
       "dur": 85,
       "biq": 92,
-      "skl": 88,
-      "cap": 72
+      "skl": 85,
+      "cap": 70
     },
     "tags": [
       "Villain",
@@ -3386,13 +3386,13 @@
     "rarity": "rare",
     "tagline": "Cacciatrice con un Focus all'orecchio: scansiona il dinosauro-robot e lo smonta.",
     "stats": {
-      "pwr": 45,
-      "spd": 70,
+      "pwr": 38,
+      "spd": 34,
       "hax": 40,
-      "dur": 55,
-      "biq": 88,
+      "dur": 52,
+      "biq": 85,
       "skl": 90,
-      "cap": 65
+      "cap": 70
     },
     "tags": [
       "Genius",
@@ -3414,13 +3414,13 @@
     "rarity": "common",
     "tagline": "Dutch ha un piano. Arthur ha la tubercolosi. Pessima combo.",
     "stats": {
-      "pwr": 42,
-      "spd": 50,
-      "hax": 20,
-      "dur": 60,
+      "pwr": 40,
+      "spd": 30,
+      "hax": 15,
+      "dur": 55,
       "biq": 62,
-      "skl": 86,
-      "cap": 65
+      "skl": 90,
+      "cap": 75
     },
     "tags": [
       "Anti-Hero",
@@ -3442,10 +3442,10 @@
     "rarity": "epic",
     "tagline": "Cavaliere leggendario consumato dall'Abisso. Il suo salto mortale è puro panico.",
     "stats": {
-      "pwr": 85,
-      "spd": 85,
+      "pwr": 82,
+      "spd": 80,
       "hax": 60,
-      "dur": 82,
+      "dur": 80,
       "biq": 50,
       "skl": 95,
       "cap": 75
@@ -3470,13 +3470,13 @@
     "rarity": "epic",
     "tagline": "Così arrabbiato da prendere a pugni un dio grande come un pianeta.",
     "stats": {
-      "pwr": 100,
-      "spd": 84,
-      "hax": 58,
-      "dur": 94,
-      "biq": 28,
-      "skl": 68,
-      "cap": 88
+      "pwr": 97,
+      "spd": 85,
+      "hax": 40,
+      "dur": 95,
+      "biq": 25,
+      "skl": 65,
+      "cap": 85
     },
     "tags": [
       "Godslayer",
@@ -3499,13 +3499,13 @@
     "rarity": "epic",
     "tagline": "Prende a tacchi gli angeli. Vestita solo dei suoi capelli.",
     "stats": {
-      "pwr": 80,
-      "spd": 92,
-      "hax": 90,
+      "pwr": 85,
+      "spd": 90,
+      "hax": 85,
       "dur": 55,
-      "biq": 70,
-      "skl": 94,
-      "cap": 82
+      "biq": 72,
+      "skl": 95,
+      "cap": 78
     },
     "tags": [
       "Godslayer",
@@ -3528,12 +3528,12 @@
     "rarity": "rare",
     "tagline": "Ha fondato una nazione di soldati. Gli manca un occhio, non l'aura.",
     "stats": {
-      "pwr": 42,
-      "spd": 55,
-      "hax": 20,
+      "pwr": 40,
+      "spd": 34,
+      "hax": 10,
       "dur": 70,
-      "biq": 85,
-      "skl": 96,
+      "biq": 88,
+      "skl": 97,
       "cap": 99
     },
     "tags": [
@@ -3556,13 +3556,13 @@
     "rarity": "epic",
     "tagline": "Rapisce la stessa principessa da quarant'anni. Nessuno ne ammira abbastanza la costanza.",
     "stats": {
-      "pwr": 90,
-      "spd": 55,
-      "hax": 60,
-      "dur": 92,
-      "biq": 55,
-      "skl": 60,
-      "cap": 92
+      "pwr": 85,
+      "spd": 50,
+      "hax": 55,
+      "dur": 90,
+      "biq": 45,
+      "skl": 55,
+      "cap": 90
     },
     "tags": [
       "Villain",
@@ -3584,12 +3584,12 @@
     "rarity": "epic",
     "tagline": "Protocollo 3: proteggere il pilota. Fidati di me. E sì, ti lancerà.",
     "stats": {
-      "pwr": 85,
-      "spd": 70,
-      "hax": 45,
-      "dur": 92,
-      "biq": 82,
-      "skl": 85,
+      "pwr": 80,
+      "spd": 60,
+      "hax": 25,
+      "dur": 90,
+      "biq": 85,
+      "skl": 82,
       "cap": 90
     },
     "tags": [
@@ -3611,13 +3611,13 @@
     "rarity": "rare",
     "tagline": "Falcon PAAAUNCH! Pilota di F-Zero con un pugno a forma di uccello di fuoco.",
     "stats": {
-      "pwr": 80,
-      "spd": 92,
-      "hax": 35,
+      "pwr": 78,
+      "spd": 82,
+      "hax": 15,
       "dur": 65,
-      "biq": 40,
+      "biq": 45,
       "skl": 70,
-      "cap": 82
+      "cap": 85
     },
     "tags": [
       "Speedster",
@@ -3641,11 +3641,11 @@
     "rarity": "epic",
     "tagline": "Ultimo boss dell'ultimo DLC. Ha mangiato il Sangue Oscuro e ti fa piovere fulmini rossi.",
     "stats": {
-      "pwr": 82,
-      "spd": 80,
-      "hax": 75,
-      "dur": 92,
-      "biq": 45,
+      "pwr": 85,
+      "spd": 78,
+      "hax": 70,
+      "dur": 88,
+      "biq": 40,
       "skl": 90,
       "cap": 55
     },
@@ -3670,13 +3670,13 @@
     "rarity": "mythic",
     "tagline": "Il demone che arriva quando chiami il suo nome. Ha cancellato il mondo: lo rifai?",
     "stats": {
-      "pwr": 88,
+      "pwr": 85,
       "spd": 85,
-      "hax": 100,
-      "dur": 40,
+      "hax": 97,
+      "dur": 35,
       "biq": 90,
-      "skl": 92,
-      "cap": 40
+      "skl": 82,
+      "cap": 62
     },
     "tags": [
       "Villain",
@@ -3700,13 +3700,13 @@
     "rarity": "rare",
     "tagline": "Le gambe più forti del mondo. Il calcio fulmineo conta fino a cento, tu no.",
     "stats": {
-      "pwr": 65,
-      "spd": 90,
-      "hax": 30,
-      "dur": 65,
+      "pwr": 58,
+      "spd": 85,
+      "hax": 10,
+      "dur": 62,
       "biq": 70,
       "skl": 95,
-      "cap": 55
+      "cap": 70
     },
     "tags": [
       "Brawler",
@@ -3728,12 +3728,12 @@
     "rarity": "common",
     "tagline": "Robot ottimista, insopportabile, nemico giurato delle scale. Minion! Seguimi!",
     "stats": {
-      "pwr": 10,
-      "spd": 45,
-      "hax": 30,
-      "dur": 60,
-      "biq": 45,
-      "skl": 20,
+      "pwr": 12,
+      "spd": 40,
+      "hax": 25,
+      "dur": 65,
+      "biq": 30,
+      "skl": 15,
       "cap": 60
     },
     "tags": [
@@ -3756,13 +3756,13 @@
     "rarity": "epic",
     "tagline": "Non interessato. Spada enorme, ricordi presi in prestito.",
     "stats": {
-      "pwr": 88,
-      "spd": 84,
-      "hax": 62,
-      "dur": 82,
-      "biq": 48,
+      "pwr": 85,
+      "spd": 85,
+      "hax": 45,
+      "dur": 80,
+      "biq": 55,
       "skl": 92,
-      "cap": 78
+      "cap": 72
     },
     "tags": [
       "Swordmaster",
@@ -3785,13 +3785,13 @@
     "rarity": "common",
     "tagline": "Sono il Comandante Shepard e questo è il mio negozio preferito.",
     "stats": {
-      "pwr": 40,
-      "spd": 45,
-      "hax": 35,
-      "dur": 50,
-      "biq": 62,
-      "skl": 68,
-      "cap": 85
+      "pwr": 30,
+      "spd": 30,
+      "hax": 30,
+      "dur": 55,
+      "biq": 72,
+      "skl": 70,
+      "cap": 95
     },
     "tags": [
       "RPG-Hero",
@@ -3814,13 +3814,13 @@
     "rarity": "common",
     "tagline": "Gira come una trottola, rompe casse, muore novecento volte. Woah!",
     "stats": {
-      "pwr": 40,
-      "spd": 82,
-      "hax": 25,
-      "dur": 55,
-      "biq": 15,
-      "skl": 55,
-      "cap": 70
+      "pwr": 35,
+      "spd": 72,
+      "hax": 30,
+      "dur": 60,
+      "biq": 12,
+      "skl": 50,
+      "cap": 60
     },
     "tags": [
       "Meme-Legend",
@@ -3842,9 +3842,9 @@
     "rarity": "common",
     "tagline": "Mai fare patti col Diavolo. E soprattutto: para il rosa.",
     "stats": {
-      "pwr": 40,
-      "spd": 70,
-      "hax": 55,
+      "pwr": 45,
+      "spd": 65,
+      "hax": 50,
       "dur": 25,
       "biq": 30,
       "skl": 75,
@@ -3870,13 +3870,13 @@
     "rarity": "common",
     "tagline": "Fondatore della Scuola Saikyo. Iscritti: uno. Provocazioni: infinite.",
     "stats": {
-      "pwr": 30,
-      "spd": 35,
-      "hax": 15,
-      "dur": 40,
-      "biq": 20,
-      "skl": 25,
-      "cap": 98
+      "pwr": 28,
+      "spd": 32,
+      "hax": 5,
+      "dur": 45,
+      "biq": 15,
+      "skl": 40,
+      "cap": 85
     },
     "tags": [
       "Meme-Legend",
@@ -3898,13 +3898,13 @@
     "rarity": "epic",
     "tagline": "Debiti, pizza e stile SSS. Jackpot!",
     "stats": {
-      "pwr": 86,
+      "pwr": 88,
       "spd": 88,
-      "hax": 68,
+      "hax": 65,
       "dur": 90,
-      "biq": 50,
+      "biq": 55,
       "skl": 95,
-      "cap": 75
+      "cap": 80
     },
     "tags": [
       "Swordmaster",
@@ -3926,13 +3926,13 @@
     "rarity": "rare",
     "tagline": "Gorilla con la cravatta, giustiziere delle banane. Pugno caricato al massimo.",
     "stats": {
-      "pwr": 88,
-      "spd": 65,
-      "hax": 20,
-      "dur": 85,
-      "biq": 35,
-      "skl": 60,
-      "cap": 75
+      "pwr": 85,
+      "spd": 62,
+      "hax": 10,
+      "dur": 82,
+      "biq": 32,
+      "skl": 55,
+      "cap": 72
     },
     "tags": [
       "Brawler",
@@ -3954,11 +3954,11 @@
     "rarity": "mythic",
     "tagline": "Non parla, non ascolta, non perdona. Strappa e lacera.",
     "stats": {
-      "pwr": 96,
-      "spd": 86,
-      "hax": 66,
-      "dur": 97,
-      "biq": 60,
+      "pwr": 94,
+      "spd": 85,
+      "hax": 35,
+      "dur": 96,
+      "biq": 65,
       "skl": 92,
       "cap": 90
     },
@@ -3986,12 +3986,12 @@
     "tagline": "QI di 300, impero globale, robot ovunque. Battuto da un riccio ogni singola volta.",
     "stats": {
       "pwr": 55,
-      "spd": 40,
-      "hax": 50,
-      "dur": 55,
-      "biq": 98,
+      "spd": 30,
+      "hax": 45,
+      "dur": 50,
+      "biq": 97,
       "skl": 45,
-      "cap": 80
+      "cap": 78
     },
     "tags": [
       "Villain",
@@ -4016,11 +4016,11 @@
     "stats": {
       "pwr": 85,
       "spd": 55,
-      "hax": 88,
+      "hax": 85,
       "dur": 92,
       "biq": 82,
-      "skl": 75,
-      "cap": 85
+      "skl": 72,
+      "cap": 80
     },
     "tags": [
       "Villain",
@@ -4043,13 +4043,13 @@
     "rarity": "common",
     "tagline": "È ora di prendere a calci culi e masticare gomma. E la gomma è finita.",
     "stats": {
-      "pwr": 62,
-      "spd": 55,
-      "hax": 10,
+      "pwr": 55,
+      "spd": 34,
+      "hax": 5,
       "dur": 65,
       "biq": 30,
-      "skl": 70,
-      "cap": 80
+      "skl": 72,
+      "cap": 82
     },
     "tags": [
       "Meme-Legend",
@@ -4071,13 +4071,13 @@
     "rarity": "rare",
     "tagline": "Fiorentino, assassino, seduttore. Nulla è reale, tutto è lecito.",
     "stats": {
-      "pwr": 45,
-      "spd": 72,
+      "pwr": 38,
+      "spd": 34,
       "hax": 30,
       "dur": 50,
-      "biq": 72,
-      "skl": 85,
-      "cap": 80
+      "biq": 75,
+      "skl": 92,
+      "cap": 85
     },
     "tags": [
       "Swordmaster",
@@ -4099,13 +4099,13 @@
     "rarity": "rare",
     "tagline": "Fai il tonneau! Il pilota che riporta a casa anche Slippy, ogni volta.",
     "stats": {
-      "pwr": 45,
-      "spd": 80,
-      "hax": 30,
+      "pwr": 50,
+      "spd": 75,
+      "hax": 25,
       "dur": 50,
       "biq": 72,
-      "skl": 82,
-      "cap": 88
+      "skl": 85,
+      "cap": 85
     },
     "tags": [
       "Speedster"
@@ -4126,9 +4126,9 @@
     "rarity": "mythic",
     "tagline": "Re demone con la Triforza del Potere. Perde sempre, torna sempre, più grosso.",
     "stats": {
-      "pwr": 94,
+      "pwr": 92,
       "spd": 58,
-      "hax": 88,
+      "hax": 85,
       "dur": 92,
       "biq": 82,
       "skl": 85,
@@ -4157,12 +4157,12 @@
     "rarity": "rare",
     "tagline": "Odia i portali. Ama Rutilia. Risponde a tutto con un Hmm.",
     "stats": {
-      "pwr": 68,
-      "spd": 75,
-      "hax": 55,
-      "dur": 68,
+      "pwr": 55,
+      "spd": 62,
+      "hax": 45,
+      "dur": 65,
       "biq": 72,
-      "skl": 90,
+      "skl": 92,
       "cap": 45
     },
     "tags": [
@@ -4186,12 +4186,12 @@
     "rarity": "rare",
     "tagline": "La torta è una bugia. Il prossimo test, purtroppo, no.",
     "stats": {
-      "pwr": 40,
-      "spd": 8,
-      "hax": 85,
-      "dur": 65,
-      "biq": 97,
-      "skl": 40,
+      "pwr": 50,
+      "spd": 10,
+      "hax": 72,
+      "dur": 55,
+      "biq": 96,
+      "skl": 45,
       "cap": 60
     },
     "tags": [
@@ -4215,13 +4215,13 @@
     "rarity": "common",
     "tagline": "Fisico teorico, zero parole, un piede di porco. Half-Life 3? No.",
     "stats": {
-      "pwr": 35,
-      "spd": 50,
+      "pwr": 40,
+      "spd": 30,
       "hax": 25,
-      "dur": 60,
-      "biq": 88,
-      "skl": 60,
-      "cap": 67
+      "dur": 65,
+      "biq": 80,
+      "skl": 70,
+      "cap": 65
     },
     "tags": [
       "Genius",
@@ -4243,13 +4243,13 @@
     "rarity": "rare",
     "tagline": "KIRYU-CHAAAN! È ovunque. Nei tombini. Nei coni stradali.",
     "stats": {
-      "pwr": 55,
-      "spd": 78,
+      "pwr": 50,
+      "spd": 72,
       "hax": 20,
-      "dur": 72,
-      "biq": 60,
-      "skl": 88,
-      "cap": 70
+      "dur": 75,
+      "biq": 65,
+      "skl": 92,
+      "cap": 75
     },
     "tags": [
       "Brawler",
@@ -4271,11 +4271,11 @@
     "rarity": "common",
     "tagline": "Chi ha toccato la mia minigun? Sasha costa 400.000 dollari per dodici secondi.",
     "stats": {
-      "pwr": 78,
-      "spd": 25,
+      "pwr": 75,
+      "spd": 22,
       "hax": 5,
       "dur": 80,
-      "biq": 35,
+      "biq": 40,
       "skl": 55,
       "cap": 60
     },
@@ -4300,13 +4300,13 @@
     "rarity": "rare",
     "tagline": "Getta figli nei burroni e nipoti dagli elicotteri. Torna da ogni morte, baffi inclusi.",
     "stats": {
-      "pwr": 75,
-      "spd": 60,
-      "hax": 30,
-      "dur": 82,
-      "biq": 65,
+      "pwr": 70,
+      "spd": 55,
+      "hax": 15,
+      "dur": 88,
+      "biq": 72,
       "skl": 90,
-      "cap": 70
+      "cap": 75
     },
     "tags": [
       "Villain",
@@ -4329,11 +4329,11 @@
     "rarity": "common",
     "tagline": "Ingegnere navale: smembra necromorfi con gli attrezzi del mestiere. Lavoro sicuro.",
     "stats": {
-      "pwr": 40,
-      "spd": 45,
-      "hax": 20,
-      "dur": 60,
-      "biq": 75,
+      "pwr": 45,
+      "spd": 30,
+      "hax": 25,
+      "dur": 55,
+      "biq": 78,
       "skl": 70,
       "cap": 45
     },
@@ -4358,13 +4358,13 @@
     "rarity": "mythic",
     "tagline": "Lancia, katana, pistola e fulmini: ha copiato la tecnica di tutti i suoi avversari.",
     "stats": {
-      "pwr": 85,
+      "pwr": 82,
       "spd": 85,
-      "hax": 40,
-      "dur": 80,
+      "hax": 45,
+      "dur": 75,
       "biq": 92,
       "skl": 100,
-      "cap": 85
+      "cap": 88
     },
     "tags": [
       "Swordmaster"
@@ -4386,12 +4386,12 @@
     "rarity": "common",
     "tagline": "Maestra dello scasso, veterana S.T.A.R.S., quasi finita in un sandwich.",
     "stats": {
-      "pwr": 40,
-      "spd": 62,
+      "pwr": 35,
+      "spd": 34,
       "hax": 5,
-      "dur": 50,
+      "dur": 52,
       "biq": 78,
-      "skl": 82,
+      "skl": 85,
       "cap": 65
     },
     "tags": [
@@ -4413,13 +4413,13 @@
     "rarity": "common",
     "tagline": "Samurai per nascita, Fantasma per necessità. Lo zio è deluso.",
     "stats": {
-      "pwr": 48,
-      "spd": 64,
-      "hax": 15,
-      "dur": 52,
-      "biq": 60,
-      "skl": 90,
-      "cap": 56
+      "pwr": 42,
+      "spd": 34,
+      "hax": 10,
+      "dur": 55,
+      "biq": 65,
+      "skl": 92,
+      "cap": 70
     },
     "tags": [
       "Swordmaster",
@@ -4441,13 +4441,13 @@
     "rarity": "rare",
     "tagline": "Un lanciarazzi di nome Fishbones, una risata isterica e zero richieste d'aiuto.",
     "stats": {
-      "pwr": 45,
-      "spd": 70,
-      "hax": 50,
+      "pwr": 65,
+      "spd": 55,
+      "hax": 15,
       "dur": 35,
-      "biq": 75,
+      "biq": 72,
       "skl": 85,
-      "cap": 30
+      "cap": 40
     },
     "tags": [
       "Anti-Hero",
@@ -4469,13 +4469,13 @@
     "rarity": "common",
     "tagline": "Contrabbandiere, padre adottivo, pessima decisione in ospedale. La rifarebbe.",
     "stats": {
-      "pwr": 50,
-      "spd": 50,
-      "hax": 5,
+      "pwr": 40,
+      "spd": 30,
+      "hax": 3,
       "dur": 60,
       "biq": 72,
-      "skl": 80,
-      "cap": 60
+      "skl": 82,
+      "cap": 62
     },
     "tags": [
       "Anti-Hero",
@@ -4497,13 +4497,13 @@
     "rarity": "rare",
     "tagline": "Ha sparato in faccia a un dio. Lunedì era di nuovo a scuola.",
     "stats": {
-      "pwr": 45,
-      "spd": 78,
-      "hax": 75,
+      "pwr": 50,
+      "spd": 68,
+      "hax": 78,
       "dur": 45,
-      "biq": 85,
-      "skl": 62,
-      "cap": 85
+      "biq": 82,
+      "skl": 65,
+      "cap": 87
     },
     "tags": [
       "RPG-Hero",
@@ -4526,13 +4526,13 @@
     "rarity": "rare",
     "tagline": "Drago di Dojima. Ti stende con una bici, poi canta al karaoke.",
     "stats": {
-      "pwr": 60,
-      "spd": 65,
-      "hax": 15,
-      "dur": 88,
-      "biq": 60,
-      "skl": 85,
-      "cap": 90
+      "pwr": 62,
+      "spd": 55,
+      "hax": 10,
+      "dur": 92,
+      "biq": 62,
+      "skl": 88,
+      "cap": 95
     },
     "tags": [
       "Brawler",
@@ -4555,12 +4555,12 @@
     "rarity": "epic",
     "tagline": "Gettato in un burrone da bambino, ha vinto un torneo per gettarci il padre.",
     "stats": {
-      "pwr": 82,
-      "spd": 78,
-      "hax": 70,
+      "pwr": 85,
+      "spd": 75,
+      "hax": 60,
       "dur": 85,
-      "biq": 70,
-      "skl": 92,
+      "biq": 72,
+      "skl": 90,
       "cap": 55
     },
     "tags": [
@@ -4584,13 +4584,13 @@
     "rarity": "mythic",
     "tagline": "Dio della magia e clown dell'apocalisse. Ride mentre il mondo si spezza in due.",
     "stats": {
-      "pwr": 85,
+      "pwr": 90,
       "spd": 70,
-      "hax": 100,
+      "hax": 96,
       "dur": 75,
-      "biq": 85,
+      "biq": 82,
       "skl": 45,
-      "cap": 80
+      "cap": 78
     },
     "tags": [
       "Villain",
@@ -4614,13 +4614,13 @@
     "rarity": "mythic",
     "tagline": "Rosa, tondo, sorridente. Ha già mangiato tre divinità.",
     "stats": {
-      "pwr": 88,
-      "spd": 76,
-      "hax": 98,
-      "dur": 94,
-      "biq": 22,
+      "pwr": 92,
+      "spd": 85,
+      "hax": 95,
+      "dur": 92,
+      "biq": 30,
       "skl": 72,
-      "cap": 92
+      "cap": 85
     },
     "tags": [
       "Cosmic",
@@ -4644,13 +4644,13 @@
     "rarity": "mythic",
     "tagline": "BOY. Ha sterminato il pantheon greco. Ora fa il papà.",
     "stats": {
-      "pwr": 98,
-      "spd": 78,
-      "hax": 58,
+      "pwr": 94,
+      "spd": 82,
+      "hax": 40,
       "dur": 95,
       "biq": 72,
-      "skl": 90,
-      "cap": 86
+      "skl": 92,
+      "cap": 85
     },
     "tags": [
       "Godslayer",
@@ -4674,13 +4674,13 @@
     "rarity": "common",
     "tagline": "È un bel giorno in paese e tu sei un'oca orribile. Honk.",
     "stats": {
-      "pwr": 10,
-      "spd": 50,
-      "hax": 70,
+      "pwr": 8,
+      "spd": 45,
+      "hax": 40,
       "dur": 30,
-      "biq": 85,
-      "skl": 30,
-      "cap": 75
+      "biq": 80,
+      "skl": 35,
+      "cap": 70
     },
     "tags": [
       "Meme-Legend",
@@ -4704,11 +4704,11 @@
     "stats": {
       "pwr": 72,
       "spd": 92,
-      "hax": 70,
-      "dur": 70,
+      "hax": 55,
+      "dur": 65,
       "biq": 72,
       "skl": 97,
-      "cap": 55
+      "cap": 60
     },
     "tags": [
       "Swordmaster",
@@ -4730,13 +4730,13 @@
     "rarity": "rare",
     "tagline": "Archeologa, acrobata, cecchina. Ogni tomba antica è solo un invito.",
     "stats": {
-      "pwr": 45,
-      "spd": 72,
+      "pwr": 38,
+      "spd": 34,
       "hax": 10,
       "dur": 65,
       "biq": 85,
       "skl": 90,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Genius"
@@ -4759,12 +4759,12 @@
     "tagline": "Primo giorno da poliziotto: Raccoon City. Il ciuffo è sopravvissuto.",
     "stats": {
       "pwr": 38,
-      "spd": 60,
-      "hax": 8,
-      "dur": 58,
-      "biq": 70,
+      "spd": 34,
+      "hax": 5,
+      "dur": 62,
+      "biq": 72,
       "skl": 85,
-      "cap": 60
+      "cap": 62
     },
     "tags": [
       "Brawler",
@@ -4786,13 +4786,13 @@
     "rarity": "epic",
     "tagline": "Non si chiama Zelda. E comunque non risponderebbe.",
     "stats": {
-      "pwr": 76,
-      "spd": 78,
-      "hax": 84,
-      "dur": 78,
-      "biq": 72,
+      "pwr": 78,
+      "spd": 72,
+      "hax": 75,
+      "dur": 75,
+      "biq": 75,
       "skl": 92,
-      "cap": 48
+      "cap": 55
     },
     "tags": [
       "Swordmaster",
@@ -4815,13 +4815,13 @@
     "rarity": "epic",
     "tagline": "Dio del tuono col cappello di paglia. Le sue visioni del futuro sbagliano sempre.",
     "stats": {
-      "pwr": 78,
-      "spd": 90,
+      "pwr": 85,
+      "spd": 85,
       "hax": 85,
-      "dur": 82,
+      "dur": 80,
       "biq": 55,
       "skl": 80,
-      "cap": 85
+      "cap": 80
     },
     "tags": [
       "Cosmic",
@@ -4843,13 +4843,13 @@
     "rarity": "common",
     "tagline": "Eterno numero due: salta più del fratello e ha una villa infestata tutta sua.",
     "stats": {
-      "pwr": 50,
-      "spd": 55,
-      "hax": 60,
-      "dur": 55,
-      "biq": 40,
+      "pwr": 45,
+      "spd": 62,
+      "hax": 70,
+      "dur": 45,
+      "biq": 30,
       "skl": 55,
-      "cap": 60
+      "cap": 55
     },
     "tags": [
       "Meme-Legend",
@@ -4871,13 +4871,13 @@
     "rarity": "common",
     "tagline": "Scala una montagna con un'ansia gigante e un dash. Fragole: poche. Morti: tante.",
     "stats": {
-      "pwr": 20,
+      "pwr": 15,
       "spd": 70,
-      "hax": 40,
+      "hax": 35,
       "dur": 35,
-      "biq": 45,
-      "skl": 85,
-      "cap": 50
+      "biq": 50,
+      "skl": 90,
+      "cap": 65
     },
     "tags": [
       "Speedster"
@@ -4898,11 +4898,11 @@
     "rarity": "epic",
     "tagline": "Mai conosciuto sconfitta. Poi è arrivato Let Me Solo Her.",
     "stats": {
-      "pwr": 80,
+      "pwr": 82,
       "spd": 92,
-      "hax": 82,
-      "dur": 80,
-      "biq": 70,
+      "hax": 80,
+      "dur": 72,
+      "biq": 65,
       "skl": 99,
       "cap": 55
     },
@@ -4928,10 +4928,10 @@
     "stats": {
       "pwr": 75,
       "spd": 72,
-      "hax": 82,
-      "dur": 70,
+      "hax": 80,
+      "dur": 72,
       "biq": 50,
-      "skl": 70,
+      "skl": 72,
       "cap": 88
     },
     "tags": [
@@ -4954,13 +4954,13 @@
     "rarity": "epic",
     "tagline": "Signore, vado a finire questa guerra.",
     "stats": {
-      "pwr": 80,
-      "spd": 74,
-      "hax": 40,
-      "dur": 94,
-      "biq": 80,
-      "skl": 90,
-      "cap": 92
+      "pwr": 72,
+      "spd": 65,
+      "hax": 20,
+      "dur": 90,
+      "biq": 82,
+      "skl": 92,
+      "cap": 90
     },
     "tags": [
       "Mecha",
@@ -4983,13 +4983,13 @@
     "rarity": "epic",
     "tagline": "Ha diviso il cuore in tredici, viaggiato nel tempo e confuso milioni di giocatori.",
     "stats": {
-      "pwr": 70,
+      "pwr": 75,
       "spd": 72,
       "hax": 95,
       "dur": 55,
-      "biq": 98,
-      "skl": 85,
-      "cap": 60
+      "biq": 97,
+      "skl": 82,
+      "cap": 70
     },
     "tags": [
       "Villain",
@@ -5012,10 +5012,10 @@
     "rarity": "rare",
     "tagline": "Robot domestico promosso a eroe. Ogni boss battuto gli regala un'arma nuova.",
     "stats": {
-      "pwr": 62,
-      "spd": 72,
-      "hax": 75,
-      "dur": 70,
+      "pwr": 58,
+      "spd": 68,
+      "hax": 80,
+      "dur": 65,
       "biq": 55,
       "skl": 85,
       "cap": 55
@@ -5040,12 +5040,12 @@
     "tagline": "Il Pokémon più forte, nato in laboratorio e furioso col suo creatore. Psichico puro.",
     "stats": {
       "pwr": 85,
-      "spd": 90,
-      "hax": 98,
+      "spd": 88,
+      "hax": 96,
       "dur": 70,
       "biq": 92,
-      "skl": 60,
-      "cap": 55
+      "skl": 55,
+      "cap": 60
     },
     "tags": [
       "Genius",
@@ -5068,13 +5068,13 @@
     "rarity": "rare",
     "tagline": "S.T.A.R.S.... Ti insegue per tutta Raccoon City, col lanciarazzi e con calma.",
     "stats": {
-      "pwr": 88,
-      "spd": 70,
-      "hax": 30,
+      "pwr": 85,
+      "spd": 48,
+      "hax": 10,
       "dur": 98,
       "biq": 35,
-      "skl": 55,
-      "cap": 45
+      "skl": 50,
+      "cap": 60
     },
     "tags": [
       "Villain",
@@ -5097,9 +5097,9 @@
     "tagline": "Devil Breaker usa e getta, Red Queen col turbo e una pessima opinione di papà Vergil.",
     "stats": {
       "pwr": 85,
-      "spd": 88,
-      "hax": 65,
-      "dur": 85,
+      "spd": 85,
+      "hax": 60,
+      "dur": 82,
       "biq": 50,
       "skl": 90,
       "cap": 70
@@ -5125,13 +5125,13 @@
     "rarity": "rare",
     "tagline": "Bambino con cappellino e mazza da baseball. PK Rockin' e una gran nostalgia di casa.",
     "stats": {
-      "pwr": 35,
-      "spd": 55,
-      "hax": 90,
-      "dur": 40,
+      "pwr": 40,
+      "spd": 50,
+      "hax": 92,
+      "dur": 45,
       "biq": 50,
       "skl": 60,
-      "cap": 75
+      "cap": 80
     },
     "tags": [
       "RPG-Hero"
@@ -5152,13 +5152,13 @@
     "rarity": "common",
     "tagline": "Waka waka. Mangia fantasmi dal 1980, mai una pausa digestiva.",
     "stats": {
-      "pwr": 40,
+      "pwr": 30,
       "spd": 60,
-      "hax": 55,
+      "hax": 70,
       "dur": 35,
       "biq": 30,
       "skl": 50,
-      "cap": 75
+      "cap": 70
     },
     "tags": [
       "Meme-Legend"
@@ -5179,12 +5179,12 @@
     "rarity": "common",
     "tagline": "NYEH HEH HEH! Il grande Papyrus prepara spaghetti, enigmi e trappole gentilissime.",
     "stats": {
-      "pwr": 35,
-      "spd": 50,
-      "hax": 60,
-      "dur": 70,
-      "biq": 30,
-      "skl": 50,
+      "pwr": 30,
+      "spd": 45,
+      "hax": 50,
+      "dur": 55,
+      "biq": 25,
+      "skl": 45,
       "cap": 90
     },
     "tags": [
@@ -5207,11 +5207,11 @@
     "tagline": "Ti spinge in un pozzo, poi ti vende un'ascia. Niente rancore!",
     "stats": {
       "pwr": 30,
-      "spd": 40,
-      "hax": 35,
+      "spd": 34,
+      "hax": 20,
       "dur": 70,
-      "biq": 82,
-      "skl": 40,
+      "biq": 85,
+      "skl": 45,
       "cap": 30
     },
     "tags": [
@@ -5237,11 +5237,11 @@
     "tagline": "Pizzaiolo in pieno attacco di panico. Rigorosamente a Mach 4.",
     "stats": {
       "pwr": 55,
-      "spd": 85,
-      "hax": 50,
+      "spd": 84,
+      "hax": 40,
       "dur": 70,
-      "biq": 20,
-      "skl": 40,
+      "biq": 15,
+      "skl": 50,
       "cap": 45
     },
     "tags": [
@@ -5264,13 +5264,13 @@
     "rarity": "common",
     "tagline": "OBIEZIONE! Puntare il dito con convinzione è un'arte marziale.",
     "stats": {
-      "pwr": 12,
-      "spd": 25,
+      "pwr": 8,
+      "spd": 22,
       "hax": 40,
-      "dur": 60,
+      "dur": 65,
       "biq": 92,
       "skl": 30,
-      "cap": 85
+      "cap": 88
     },
     "tags": [
       "Genius",
@@ -5292,13 +5292,13 @@
     "rarity": "rare",
     "tagline": "Diecimila volt e la faccia più famosa del pianeta. Nella Poké Ball non ci entrerà mai.",
     "stats": {
-      "pwr": 50,
-      "spd": 92,
-      "hax": 72,
-      "dur": 40,
-      "biq": 40,
-      "skl": 62,
-      "cap": 85
+      "pwr": 55,
+      "spd": 85,
+      "hax": 35,
+      "dur": 50,
+      "biq": 55,
+      "skl": 60,
+      "cap": 88
     },
     "tags": [
       "Speedster",
@@ -5321,13 +5321,13 @@
     "rarity": "common",
     "tagline": "Ogni enigma ha una soluzione, ogni gentiluomo un cilindro, ogni tè va servito caldo.",
     "stats": {
-      "pwr": 20,
-      "spd": 35,
+      "pwr": 18,
+      "spd": 30,
       "hax": 5,
       "dur": 30,
       "biq": 99,
-      "skl": 50,
-      "cap": 80
+      "skl": 70,
+      "cap": 82
     },
     "tags": [
       "Genius"
@@ -5348,13 +5348,13 @@
     "rarity": "common",
     "tagline": "Cammina piano. Non ha bisogno di correre: tanto ti raggiunge.",
     "stats": {
-      "pwr": 85,
+      "pwr": 82,
       "spd": 15,
-      "hax": 50,
-      "dur": 90,
+      "hax": 55,
+      "dur": 92,
       "biq": 20,
       "skl": 45,
-      "cap": 40
+      "cap": 55
     },
     "tags": [
       "Villain",
@@ -5377,13 +5377,13 @@
     "rarity": "epic",
     "tagline": "Ha lanciato un Metal Gear a mani nude. Rules of Nature!",
     "stats": {
-      "pwr": 84,
+      "pwr": 85,
       "spd": 92,
-      "hax": 62,
-      "dur": 85,
-      "biq": 52,
+      "hax": 35,
+      "dur": 82,
+      "biq": 55,
       "skl": 95,
-      "cap": 74
+      "cap": 70
     },
     "tags": [
       "Mecha",
@@ -5406,11 +5406,11 @@
     "rarity": "common",
     "tagline": "Lombax meccanico con un arsenale assurdo e un robot nello zaino.",
     "stats": {
-      "pwr": 42,
-      "spd": 62,
-      "hax": 45,
-      "dur": 50,
-      "biq": 52,
+      "pwr": 55,
+      "spd": 50,
+      "hax": 35,
+      "dur": 52,
+      "biq": 60,
       "skl": 72,
       "cap": 60
     },
@@ -5434,13 +5434,13 @@
     "rarity": "epic",
     "tagline": "Pirata spaziale, drago, problema ricorrente. Troppo grosso per Smash, dicevano.",
     "stats": {
-      "pwr": 85,
-      "spd": 85,
-      "hax": 40,
-      "dur": 90,
-      "biq": 70,
-      "skl": 75,
-      "cap": 70
+      "pwr": 82,
+      "spd": 82,
+      "hax": 30,
+      "dur": 88,
+      "biq": 60,
+      "skl": 70,
+      "cap": 65
     },
     "tags": [
       "Villain",
@@ -5462,13 +5462,13 @@
     "rarity": "rare",
     "tagline": "Niente casa, niente soldi: solo il prossimo avversario. HADOKEN!",
     "stats": {
-      "pwr": 75,
-      "spd": 72,
-      "hax": 45,
-      "dur": 72,
-      "biq": 60,
+      "pwr": 70,
+      "spd": 62,
+      "hax": 25,
+      "dur": 70,
+      "biq": 65,
       "skl": 95,
-      "cap": 55
+      "cap": 70
     },
     "tags": [
       "Brawler",
@@ -5490,11 +5490,11 @@
     "rarity": "epic",
     "tagline": "Il ninja dei ninja. Izuna Drop sul primo che dice \"troppo difficile\".",
     "stats": {
-      "pwr": 72,
-      "spd": 96,
-      "hax": 55,
-      "dur": 75,
-      "biq": 80,
+      "pwr": 75,
+      "spd": 92,
+      "hax": 45,
+      "dur": 72,
+      "biq": 78,
       "skl": 99,
       "cap": 55
     },
@@ -5517,13 +5517,13 @@
     "rarity": "epic",
     "tagline": "Stermina Metroid. Ma la tuta Varia aspetta l'autorizzazione.",
     "stats": {
-      "pwr": 85,
-      "spd": 78,
-      "hax": 75,
+      "pwr": 82,
+      "spd": 72,
+      "hax": 55,
       "dur": 85,
-      "biq": 82,
+      "biq": 85,
       "skl": 88,
-      "cap": 52
+      "cap": 55
     },
     "tags": [
       "Mecha",
@@ -5545,13 +5545,13 @@
     "rarity": "mythic",
     "tagline": "1 HP. 1 ATK. Stai per passare un brutto momento.",
     "stats": {
-      "pwr": 60,
-      "spd": 96,
-      "hax": 100,
+      "pwr": 64,
+      "spd": 95,
+      "hax": 98,
       "dur": 1,
-      "biq": 96,
-      "skl": 95,
-      "cap": 90
+      "biq": 94,
+      "skl": 92,
+      "cap": 92
     },
     "tags": [
       "Meme-Legend",
@@ -5575,12 +5575,12 @@
     "rarity": "rare",
     "tagline": "VIENI QUI! Lancia, fuoco infernale e rancore eterno.",
     "stats": {
-      "pwr": 72,
-      "spd": 78,
-      "hax": 62,
-      "dur": 80,
+      "pwr": 70,
+      "spd": 70,
+      "hax": 55,
+      "dur": 75,
       "biq": 45,
-      "skl": 82,
+      "skl": 85,
       "cap": 55
     },
     "tags": [
@@ -5605,12 +5605,12 @@
     "tagline": "Esitare è sconfitta. Morire, invece, è solo un contrattempo.",
     "stats": {
       "pwr": 70,
-      "spd": 90,
+      "spd": 85,
       "hax": 72,
-      "dur": 88,
-      "biq": 74,
+      "dur": 85,
+      "biq": 75,
       "skl": 97,
-      "cap": 46
+      "cap": 45
     },
     "tags": [
       "Swordmaster",
@@ -5635,12 +5635,12 @@
     "tagline": "Nanomacchine, figliolo! Si induriscono a ogni colpo.",
     "stats": {
       "pwr": 82,
-      "spd": 45,
-      "hax": 62,
-      "dur": 96,
-      "biq": 55,
-      "skl": 35,
-      "cap": 97
+      "spd": 48,
+      "hax": 40,
+      "dur": 98,
+      "biq": 60,
+      "skl": 40,
+      "cap": 95
     },
     "tags": [
       "Villain",
@@ -5664,9 +5664,9 @@
     "rarity": "mythic",
     "tagline": "Un'ala sola, due metri di katana, tre traumi materni.",
     "stats": {
-      "pwr": 93,
+      "pwr": 92,
       "spd": 90,
-      "hax": 88,
+      "hax": 80,
       "dur": 60,
       "biq": 88,
       "skl": 98,
@@ -5695,12 +5695,12 @@
     "rarity": "epic",
     "tagline": "Dov'è quel dannato quarto Chaos Emerald?!",
     "stats": {
-      "pwr": 82,
+      "pwr": 80,
       "spd": 96,
-      "hax": 86,
-      "dur": 80,
+      "hax": 82,
+      "dur": 72,
       "biq": 72,
-      "skl": 84,
+      "skl": 82,
       "cap": 50
     },
     "tags": [
@@ -5724,13 +5724,13 @@
     "rarity": "epic",
     "tagline": "Imperatore dell'Outworld: martello enorme, ego più grande. Ti ride in faccia a ogni colpo.",
     "stats": {
-      "pwr": 92,
+      "pwr": 88,
       "spd": 55,
-      "hax": 65,
+      "hax": 60,
       "dur": 88,
       "biq": 62,
-      "skl": 72,
-      "cap": 92
+      "skl": 75,
+      "cap": 90
     },
     "tags": [
       "Villain",
@@ -5753,13 +5753,13 @@
     "rarity": "common",
     "tagline": "Per la Giustizia della Pala! Un vero cavaliere non usa la spada.",
     "stats": {
-      "pwr": 55,
-      "spd": 50,
-      "hax": 30,
+      "pwr": 52,
+      "spd": 45,
+      "hax": 25,
       "dur": 62,
-      "biq": 45,
-      "skl": 70,
-      "cap": 72
+      "biq": 50,
+      "skl": 72,
+      "cap": 75
     },
     "tags": [
       "Swordmaster",
@@ -5781,13 +5781,13 @@
     "rarity": "common",
     "tagline": "Procione ladro di ladri, bastone a uncino e banda affiatata. Il colpo è già fatto.",
     "stats": {
-      "pwr": 28,
-      "spd": 78,
-      "hax": 20,
-      "dur": 32,
-      "biq": 80,
-      "skl": 80,
-      "cap": 65
+      "pwr": 25,
+      "spd": 60,
+      "hax": 15,
+      "dur": 35,
+      "biq": 85,
+      "skl": 85,
+      "cap": 75
     },
     "tags": [
       "Genius"
@@ -5808,12 +5808,12 @@
     "rarity": "epic",
     "tagline": "Ha inventato la magia moderna, poi ha deciso che il pugno in fiamme è più rapido.",
     "stats": {
-      "pwr": 90,
+      "pwr": 92,
       "spd": 85,
-      "hax": 70,
-      "dur": 90,
+      "hax": 60,
+      "dur": 88,
       "biq": 90,
-      "skl": 85,
+      "skl": 82,
       "cap": 45
     },
     "tags": [
@@ -5839,11 +5839,11 @@
     "tagline": "Lode al sole! Il compagno che arriva quando serve, in cerca del suo sole personale.",
     "stats": {
       "pwr": 65,
-      "spd": 55,
-      "hax": 60,
+      "spd": 50,
+      "hax": 35,
       "dur": 70,
-      "biq": 45,
-      "skl": 75,
+      "biq": 40,
+      "skl": 72,
       "cap": 95
     },
     "tags": [
@@ -5866,13 +5866,13 @@
     "rarity": "rare",
     "tagline": "Ti ho fatto aspettare, eh? Era nella scatola di cartone.",
     "stats": {
-      "pwr": 40,
-      "spd": 60,
-      "hax": 28,
+      "pwr": 38,
+      "spd": 34,
+      "hax": 10,
       "dur": 72,
       "biq": 88,
-      "skl": 92,
-      "cap": 72
+      "skl": 95,
+      "cap": 78
     },
     "tags": [
       "Genius",
@@ -5895,13 +5895,13 @@
     "rarity": "mythic",
     "tagline": "Gotta go fast. Senza anelli però è un riccio come un altro.",
     "stats": {
-      "pwr": 82,
-      "spd": 100,
-      "hax": 76,
-      "dur": 50,
-      "biq": 60,
+      "pwr": 72,
+      "spd": 99,
+      "hax": 60,
+      "dur": 68,
+      "biq": 62,
       "skl": 88,
-      "cap": 85
+      "cap": 90
     },
     "tags": [
       "Speedster",
@@ -5925,13 +5925,13 @@
     "rarity": "epic",
     "tagline": "Il suo superpotere è l'amicizia. Nessuno ha capito la trama.",
     "stats": {
-      "pwr": 74,
-      "spd": 82,
-      "hax": 86,
+      "pwr": 75,
+      "spd": 78,
+      "hax": 85,
       "dur": 72,
       "biq": 40,
-      "skl": 82,
-      "cap": 94
+      "skl": 80,
+      "cap": 95
     },
     "tags": [
       "RPG-Hero",
@@ -5953,13 +5953,13 @@
     "rarity": "common",
     "tagline": "Draghetto viola con una sola strategia: carica di corna e fiammata. Funziona.",
     "stats": {
-      "pwr": 48,
-      "spd": 72,
-      "hax": 50,
+      "pwr": 50,
+      "spd": 70,
+      "hax": 40,
       "dur": 50,
-      "biq": 38,
-      "skl": 60,
-      "cap": 66
+      "biq": 35,
+      "skl": 55,
+      "cap": 60
     },
     "tags": [
       "RPG-Hero"
@@ -5981,12 +5981,12 @@
     "rarity": "epic",
     "tagline": "Ha fermato le stelle per non schiacciare il suo cavallino.",
     "stats": {
-      "pwr": 96,
-      "spd": 52,
-      "hax": 80,
-      "dur": 92,
+      "pwr": 92,
+      "spd": 55,
+      "hax": 75,
+      "dur": 90,
       "biq": 45,
-      "skl": 78,
+      "skl": 82,
       "cap": 85
     },
     "tags": [
@@ -6009,12 +6009,12 @@
     "rarity": "rare",
     "tagline": "Prende a pugni gli alberi finché non diventano un castello.",
     "stats": {
-      "pwr": 55,
-      "spd": 45,
+      "pwr": 60,
+      "spd": 40,
       "hax": 88,
-      "dur": 85,
-      "biq": 60,
-      "skl": 60,
+      "dur": 75,
+      "biq": 55,
+      "skl": 55,
       "cap": 40
     },
     "tags": [
@@ -6038,12 +6038,12 @@
     "rarity": "rare",
     "tagline": "Strappa colonne vertebrali dal 1992. Rigorosamente surgelate.",
     "stats": {
-      "pwr": 70,
-      "spd": 66,
-      "hax": 72,
-      "dur": 70,
-      "biq": 64,
-      "skl": 80,
+      "pwr": 68,
+      "spd": 65,
+      "hax": 70,
+      "dur": 72,
+      "biq": 65,
+      "skl": 85,
       "cap": 50
     },
     "tags": [
@@ -6066,13 +6066,13 @@
     "rarity": "rare",
     "tagline": "Hey, come on, come on! Power Geyser, berretto e un pugno da leggenda.",
     "stats": {
-      "pwr": 72,
-      "spd": 72,
-      "hax": 30,
-      "dur": 75,
-      "biq": 60,
-      "skl": 88,
-      "cap": 70
+      "pwr": 65,
+      "spd": 62,
+      "hax": 10,
+      "dur": 72,
+      "biq": 65,
+      "skl": 92,
+      "cap": 82
     },
     "tags": [
       "Brawler"
@@ -6094,11 +6094,11 @@
     "tagline": "Piccolo, muto, vuoto dentro. Ha abbattuto un dio con un chiodo.",
     "stats": {
       "pwr": 58,
-      "spd": 78,
-      "hax": 76,
-      "dur": 65,
-      "biq": 40,
-      "skl": 88,
+      "spd": 75,
+      "hax": 75,
+      "dur": 60,
+      "biq": 45,
+      "skl": 92,
       "cap": 30
     },
     "tags": [
@@ -6121,13 +6121,13 @@
     "rarity": "rare",
     "tagline": "Gestisce un bar, guida la resistenza, ti stende a pugni con un Final Heaven.",
     "stats": {
-      "pwr": 76,
-      "spd": 80,
-      "hax": 35,
+      "pwr": 70,
+      "spd": 72,
+      "hax": 15,
       "dur": 70,
       "biq": 62,
-      "skl": 92,
-      "cap": 55
+      "skl": 93,
+      "cap": 72
     },
     "tags": [
       "Brawler",
@@ -6149,12 +6149,12 @@
     "rarity": "common",
     "tagline": "Ti regala una casa. Poi un mutuo. Poi un altro. Il genio del capitalismo isolano.",
     "stats": {
-      "pwr": 10,
+      "pwr": 8,
       "spd": 20,
-      "hax": 40,
+      "hax": 35,
       "dur": 40,
-      "biq": 98,
-      "skl": 20,
+      "biq": 97,
+      "skl": 25,
       "cap": 75
     },
     "tags": [
@@ -6178,13 +6178,13 @@
     "rarity": "rare",
     "tagline": "Ehi, è arrivata la cavalleria! Riavvolge tre secondi e ti spara di nuovo.",
     "stats": {
-      "pwr": 40,
-      "spd": 95,
-      "hax": 78,
-      "dur": 42,
+      "pwr": 32,
+      "spd": 80,
+      "hax": 85,
+      "dur": 30,
       "biq": 60,
-      "skl": 80,
-      "cap": 75
+      "skl": 82,
+      "cap": 80
     },
     "tags": [
       "Speedster",
@@ -6206,12 +6206,12 @@
     "rarity": "common",
     "tagline": "Imprenditore della metanfetamina, psicopatico onesto, amico da evitare.",
     "stats": {
-      "pwr": 55,
-      "spd": 55,
+      "pwr": 45,
+      "spd": 34,
       "hax": 5,
-      "dur": 70,
-      "biq": 50,
-      "skl": 65,
+      "dur": 75,
+      "biq": 55,
+      "skl": 72,
       "cap": 50
     },
     "tags": [
@@ -6234,13 +6234,13 @@
     "rarity": "mythic",
     "tagline": "L'umanità è morta. Il sangue è carburante. Le monete rimbalzano.",
     "stats": {
-      "pwr": 86,
-      "spd": 98,
-      "hax": 72,
-      "dur": 52,
-      "biq": 70,
+      "pwr": 85,
+      "spd": 97,
+      "hax": 68,
+      "dur": 65,
+      "biq": 75,
       "skl": 98,
-      "cap": 74
+      "cap": 55
     },
     "tags": [
       "Mecha",
@@ -6263,13 +6263,13 @@
     "rarity": "mythic",
     "tagline": "Sono la tempesta che si avvicina. E sono MOLTO motivato.",
     "stats": {
-      "pwr": 85,
-      "spd": 96,
-      "hax": 84,
-      "dur": 80,
-      "biq": 72,
+      "pwr": 88,
+      "spd": 95,
+      "hax": 85,
+      "dur": 82,
+      "biq": 80,
       "skl": 100,
-      "cap": 55
+      "cap": 58
     },
     "tags": [
       "Swordmaster",
@@ -6293,13 +6293,13 @@
     "rarity": "common",
     "tagline": "WAAAH! Mai invitato a Smash. Non l'ha mai perdonato.",
     "stats": {
-      "pwr": 35,
+      "pwr": 30,
       "spd": 45,
-      "hax": 40,
+      "hax": 35,
       "dur": 40,
       "biq": 45,
-      "skl": 35,
-      "cap": 95
+      "skl": 40,
+      "cap": 92
     },
     "tags": [
       "Meme-Legend",
@@ -6321,13 +6321,13 @@
     "rarity": "rare",
     "tagline": "Evaso dall'Inferno 400 volte. Papà Ade non approva.",
     "stats": {
-      "pwr": 60,
-      "spd": 82,
-      "hax": 70,
-      "dur": 88,
+      "pwr": 58,
+      "spd": 78,
+      "hax": 68,
+      "dur": 80,
       "biq": 50,
-      "skl": 75,
-      "cap": 50
+      "skl": 80,
+      "cap": 60
     },
     "tags": [
       "Immortal",
@@ -6350,12 +6350,12 @@
     "tagline": "Capelli biondi, Z-Saber e sguardo da protagonista. Lo è più di X, ammettiamolo.",
     "stats": {
       "pwr": 72,
-      "spd": 85,
-      "hax": 45,
+      "spd": 80,
+      "hax": 35,
       "dur": 70,
-      "biq": 60,
+      "biq": 62,
       "skl": 95,
-      "cap": 45
+      "cap": 55
     },
     "tags": [
       "Mecha",
@@ -6378,12 +6378,12 @@
     "tagline": "Re dell'Olimpo, padre dell'anno (no). Fulmini infiniti, autocritica zero.",
     "stats": {
       "pwr": 90,
-      "spd": 82,
-      "hax": 85,
-      "dur": 75,
+      "spd": 80,
+      "hax": 82,
+      "dur": 82,
       "biq": 72,
       "skl": 55,
-      "cap": 88
+      "cap": 82
     },
     "tags": [
       "Villain",
@@ -6406,12 +6406,12 @@
     "rarity": "epic",
     "tagline": "L'ultimo dominatore dell'aria è rimasto congelato cento anni. Ora domina quattro elementi.",
     "stats": {
-      "pwr": 70,
-      "spd": 90,
-      "hax": 92,
+      "pwr": 80,
+      "spd": 80,
+      "hax": 88,
       "dur": 50,
-      "biq": 60,
-      "skl": 85,
+      "biq": 62,
+      "skl": 88,
       "cap": 85
     },
     "tags": [
@@ -6435,13 +6435,13 @@
     "rarity": "epic",
     "tagline": "Può riscrivere l'universo. Appena Serena e Bellicus si accordano.",
     "stats": {
-      "pwr": 98,
-      "spd": 4,
+      "pwr": 99,
+      "spd": 5,
       "hax": 100,
       "dur": 99,
-      "biq": 66,
-      "skl": 15,
-      "cap": 70
+      "biq": 70,
+      "skl": 10,
+      "cap": 65
     },
     "tags": [
       "Cosmic",
@@ -6465,12 +6465,12 @@
     "tagline": "Ex ladro, si rimpicciolisce e parla con le formiche. Thanos teme ancora la teoria.",
     "stats": {
       "pwr": 40,
-      "spd": 65,
-      "hax": 70,
+      "spd": 50,
+      "hax": 72,
       "dur": 40,
-      "biq": 55,
+      "biq": 62,
       "skl": 60,
-      "cap": 50
+      "cap": 52
     },
     "tags": [
       "Marvel",
@@ -6493,12 +6493,12 @@
     "tagline": "Il primo mutante: cinquemila anni a dividere il mondo tra forti e deboli. Indovina tu.",
     "stats": {
       "pwr": 90,
-      "spd": 50,
-      "hax": 85,
+      "spd": 55,
+      "hax": 82,
       "dur": 92,
       "biq": 82,
-      "skl": 70,
-      "cap": 85
+      "skl": 68,
+      "cap": 88
     },
     "tags": [
       "Marvel",
@@ -6521,13 +6521,13 @@
     "rarity": "rare",
     "tagline": "Re di Atlantide, parla coi pesci. Smettila di ridere: i pesci ascoltano.",
     "stats": {
-      "pwr": 80,
-      "spd": 70,
-      "hax": 55,
-      "dur": 80,
-      "biq": 50,
+      "pwr": 78,
+      "spd": 62,
+      "hax": 45,
+      "dur": 78,
+      "biq": 52,
       "skl": 70,
-      "cap": 70
+      "cap": 80
     },
     "tags": [
       "DC",
@@ -6549,13 +6549,13 @@
     "rarity": "common",
     "tagline": "Groovy. Motosega al posto della mano, doppietta, Necronomicon recitato male.",
     "stats": {
-      "pwr": 50,
-      "spd": 50,
+      "pwr": 45,
+      "spd": 32,
       "hax": 25,
-      "dur": 70,
-      "biq": 40,
+      "dur": 75,
+      "biq": 30,
       "skl": 70,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Meme-Legend",
@@ -6577,13 +6577,13 @@
     "rarity": "rare",
     "tagline": "Ha rotto la schiena a Batman, ma prima aveva studiato ogni sua mossa.",
     "stats": {
-      "pwr": 70,
-      "spd": 52,
-      "hax": 20,
+      "pwr": 72,
+      "spd": 45,
+      "hax": 10,
       "dur": 78,
-      "biq": 86,
-      "skl": 80,
-      "cap": 70
+      "biq": 90,
+      "skl": 82,
+      "cap": 75
     },
     "tags": [
       "DC",
@@ -6607,13 +6607,13 @@
     "rarity": "epic",
     "tagline": "Con abbastanza tempo di preparazione batte chiunque. Anche te.",
     "stats": {
-      "pwr": 38,
-      "spd": 64,
-      "hax": 25,
-      "dur": 60,
+      "pwr": 40,
+      "spd": 34,
+      "hax": 30,
+      "dur": 62,
       "biq": 100,
-      "skl": 94,
-      "cap": 94
+      "skl": 95,
+      "cap": 95
     },
     "tags": [
       "DC",
@@ -6636,13 +6636,13 @@
     "rarity": "mythic",
     "tagline": "Triangolo interdimensionale col cilindro. La realtà è un'illusione: comprate oro!",
     "stats": {
-      "pwr": 75,
-      "spd": 92,
-      "hax": 100,
-      "dur": 40,
-      "biq": 95,
-      "skl": 50,
-      "cap": 88
+      "pwr": 85,
+      "spd": 80,
+      "hax": 99,
+      "dur": 70,
+      "biq": 96,
+      "skl": 45,
+      "cap": 90
     },
     "tags": [
       "Villain",
@@ -6666,13 +6666,13 @@
     "rarity": "epic",
     "tagline": "La gerarchia del potere nell'universo DC sta per cambiare. Lo dice da cinquemila anni.",
     "stats": {
-      "pwr": 94,
+      "pwr": 92,
       "spd": 90,
-      "hax": 70,
+      "hax": 40,
       "dur": 92,
-      "biq": 55,
+      "biq": 60,
       "skl": 75,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "DC",
@@ -6695,13 +6695,13 @@
     "rarity": "rare",
     "tagline": "Re di Wakanda, scienziato e guerriero. Wakanda per sempre, il vibranio pure.",
     "stats": {
-      "pwr": 62,
-      "spd": 75,
-      "hax": 20,
-      "dur": 62,
-      "biq": 82,
-      "skl": 88,
-      "cap": 85
+      "pwr": 50,
+      "spd": 50,
+      "hax": 25,
+      "dur": 65,
+      "biq": 88,
+      "skl": 90,
+      "cap": 92
     },
     "tags": [
       "Marvel",
@@ -6725,11 +6725,11 @@
     "stats": {
       "pwr": 50,
       "spd": 55,
-      "hax": 60,
-      "dur": 55,
-      "biq": 40,
-      "skl": 45,
-      "cap": 70
+      "hax": 65,
+      "dur": 60,
+      "biq": 30,
+      "skl": 35,
+      "cap": 75
     },
     "tags": [
       "DC",
@@ -6755,9 +6755,9 @@
     "stats": {
       "pwr": 80,
       "spd": 50,
-      "hax": 5,
-      "dur": 75,
-      "biq": 30,
+      "hax": 25,
+      "dur": 80,
+      "biq": 25,
       "skl": 60,
       "cap": 60
     },
@@ -6782,12 +6782,12 @@
     "tagline": "Che succede, amico? Toon force al cento per cento: è aperta la stagione delle anatre.",
     "stats": {
       "pwr": 20,
-      "spd": 80,
-      "hax": 98,
-      "dur": 55,
+      "spd": 78,
+      "hax": 97,
+      "dur": 65,
       "biq": 85,
-      "skl": 60,
-      "cap": 75
+      "skl": 50,
+      "cap": 72
     },
     "tags": [
       "Meme-Legend",
@@ -6810,11 +6810,11 @@
     "rarity": "rare",
     "tagline": "Potrei andare avanti così tutto il giorno. Avengers... uniti!",
     "stats": {
-      "pwr": 50,
-      "spd": 60,
+      "pwr": 40,
+      "spd": 38,
       "hax": 5,
       "dur": 65,
-      "biq": 82,
+      "biq": 85,
       "skl": 92,
       "cap": 100
     },
@@ -6838,13 +6838,13 @@
     "rarity": "epic",
     "tagline": "Binaria, fotonica, troppo forte per qualunque sceneggiatura. Atterra a pugno chiuso.",
     "stats": {
-      "pwr": 95,
-      "spd": 92,
-      "hax": 55,
-      "dur": 92,
-      "biq": 60,
-      "skl": 72,
-      "cap": 80
+      "pwr": 92,
+      "spd": 90,
+      "hax": 30,
+      "dur": 90,
+      "biq": 55,
+      "skl": 70,
+      "cap": 72
     },
     "tags": [
       "Marvel",
@@ -6867,13 +6867,13 @@
     "rarity": "rare",
     "tagline": "Simbionte rosso, serial killer: la cosa peggiore da attaccare a Cletus Kasady.",
     "stats": {
-      "pwr": 80,
-      "spd": 80,
-      "hax": 55,
+      "pwr": 75,
+      "spd": 75,
+      "hax": 40,
       "dur": 85,
-      "biq": 40,
+      "biq": 35,
       "skl": 55,
-      "cap": 40
+      "cap": 30
     },
     "tags": [
       "Marvel",
@@ -6895,13 +6895,13 @@
     "rarity": "common",
     "tagline": "Ladra elegante con frusta e nove vite. Il cuore di Batman l'ha già rubato.",
     "stats": {
-      "pwr": 35,
-      "spd": 75,
+      "pwr": 25,
+      "spd": 34,
       "hax": 5,
-      "dur": 45,
+      "dur": 40,
       "biq": 75,
-      "skl": 85,
-      "cap": 55
+      "skl": 88,
+      "cap": 62
     },
     "tags": [
       "DC",
@@ -6923,13 +6923,13 @@
     "rarity": "common",
     "tagline": "Booyah! Metà uomo, metà macchina, tutto entusiasmo. Si collega a qualunque cosa.",
     "stats": {
-      "pwr": 62,
-      "spd": 48,
-      "hax": 45,
+      "pwr": 58,
+      "spd": 40,
+      "hax": 55,
       "dur": 70,
-      "biq": 65,
-      "skl": 45,
-      "cap": 50
+      "biq": 68,
+      "skl": 40,
+      "cap": 52
     },
     "tags": [
       "DC",
@@ -6951,13 +6951,13 @@
     "rarity": "common",
     "tagline": "Avvocato di giorno, vigilante di notte. Cieco, ma ti ha già visto.",
     "stats": {
-      "pwr": 38,
-      "spd": 66,
-      "hax": 25,
-      "dur": 50,
-      "biq": 70,
-      "skl": 92,
-      "cap": 44
+      "pwr": 30,
+      "spd": 34,
+      "hax": 20,
+      "dur": 55,
+      "biq": 72,
+      "skl": 93,
+      "cap": 50
     },
     "tags": [
       "Marvel",
@@ -6979,12 +6979,12 @@
     "rarity": "mythic",
     "tagline": "Io sono. Il dio di Apokolips cerca l'Equazione Anti-Vita, il resto è rumore.",
     "stats": {
-      "pwr": 97,
+      "pwr": 96,
       "spd": 60,
-      "hax": 92,
-      "dur": 96,
+      "hax": 95,
+      "dur": 95,
       "biq": 92,
-      "skl": 72,
+      "skl": 62,
       "cap": 95
     },
     "tags": [
@@ -7010,13 +7010,13 @@
     "rarity": "epic",
     "tagline": "Il Senato sono io. Ha orchestrato una galassia intera con un sorriso e due fulmini.",
     "stats": {
-      "pwr": 60,
-      "spd": 75,
-      "hax": 92,
-      "dur": 55,
+      "pwr": 70,
+      "spd": 72,
+      "hax": 90,
+      "dur": 45,
       "biq": 100,
-      "skl": 85,
-      "cap": 85
+      "skl": 88,
+      "cap": 88
     },
     "tags": [
       "Villain",
@@ -7039,13 +7039,13 @@
     "rarity": "epic",
     "tagline": "Trovo la tua mancanza di fede inquietante. E odio la sabbia.",
     "stats": {
-      "pwr": 85,
+      "pwr": 82,
       "spd": 62,
-      "hax": 80,
-      "dur": 52,
-      "biq": 72,
-      "skl": 92,
-      "cap": 96
+      "hax": 78,
+      "dur": 55,
+      "biq": 75,
+      "skl": 95,
+      "cap": 92
     },
     "tags": [
       "Villain",
@@ -7068,13 +7068,13 @@
     "rarity": "rare",
     "tagline": "So di essere una carta. Ciao, giocatore 2! Sì, proprio tu.",
     "stats": {
-      "pwr": 58,
-      "spd": 68,
-      "hax": 70,
-      "dur": 97,
-      "biq": 40,
-      "skl": 80,
-      "cap": 60
+      "pwr": 50,
+      "spd": 60,
+      "hax": 65,
+      "dur": 99,
+      "biq": 45,
+      "skl": 85,
+      "cap": 55
     },
     "tags": [
       "Marvel",
@@ -7098,13 +7098,13 @@
     "rarity": "rare",
     "tagline": "Mercenario con un occhio solo e il 90% del cervello in uso. Il contratto è già chiuso.",
     "stats": {
-      "pwr": 65,
-      "spd": 72,
-      "hax": 15,
-      "dur": 75,
+      "pwr": 52,
+      "spd": 55,
+      "hax": 10,
+      "dur": 70,
       "biq": 92,
       "skl": 96,
-      "cap": 40
+      "cap": 45
     },
     "tags": [
       "DC",
@@ -7128,12 +7128,12 @@
     "tagline": "Genio con laboratorio segreto. Il vero nemico non è Mandark: è Dee Dee.",
     "stats": {
       "pwr": 10,
-      "spd": 30,
-      "hax": 60,
+      "spd": 25,
+      "hax": 55,
       "dur": 20,
-      "biq": 98,
+      "biq": 96,
       "skl": 25,
-      "cap": 40
+      "cap": 38
     },
     "tags": [
       "Genius",
@@ -7155,12 +7155,12 @@
     "rarity": "rare",
     "tagline": "Questa è la Via. Armatura di beskar, bimbo verde nella culla, casco mai tolto.",
     "stats": {
-      "pwr": 50,
-      "spd": 62,
-      "hax": 15,
-      "dur": 80,
+      "pwr": 45,
+      "spd": 40,
+      "hax": 20,
+      "dur": 75,
       "biq": 75,
-      "skl": 85,
+      "skl": 88,
       "cap": 75
     },
     "tags": [
@@ -7183,13 +7183,13 @@
     "rarity": "common",
     "tagline": "1,21 gigawatt! Grande Giove! Una DeLorean, un flusso canalizzatore e zero permessi.",
     "stats": {
-      "pwr": 10,
-      "spd": 30,
+      "pwr": 8,
+      "spd": 25,
       "hax": 85,
       "dur": 25,
-      "biq": 98,
-      "skl": 20,
-      "cap": 70
+      "biq": 96,
+      "skl": 25,
+      "cap": 65
     },
     "tags": [
       "Genius",
@@ -7212,13 +7212,13 @@
     "rarity": "mythic",
     "tagline": "Destino non pesca carte. Destino le decreta. Inchinati.",
     "stats": {
-      "pwr": 82,
-      "spd": 58,
+      "pwr": 85,
+      "spd": 55,
       "hax": 92,
       "dur": 85,
-      "biq": 100,
+      "biq": 99,
       "skl": 80,
-      "cap": 98
+      "cap": 97
     },
     "tags": [
       "Marvel",
@@ -7243,13 +7243,13 @@
     "rarity": "rare",
     "tagline": "Quattro braccia meccaniche, un dottorato e un conto aperto con il ragno.",
     "stats": {
-      "pwr": 65,
-      "spd": 50,
-      "hax": 30,
+      "pwr": 62,
+      "spd": 45,
+      "hax": 25,
       "dur": 60,
       "biq": 95,
       "skl": 75,
-      "cap": 70
+      "cap": 60
     },
     "tags": [
       "Marvel",
@@ -7272,13 +7272,13 @@
     "rarity": "mythic",
     "tagline": "Dormammu, sono venuto a trattare. E a trattare. E a trattare. E a trattare.",
     "stats": {
-      "pwr": 45,
-      "spd": 70,
-      "hax": 100,
+      "pwr": 70,
+      "spd": 65,
+      "hax": 98,
       "dur": 60,
       "biq": 95,
-      "skl": 82,
-      "cap": 85
+      "skl": 85,
+      "cap": 80
     },
     "tags": [
       "Marvel",
@@ -7303,12 +7303,12 @@
     "tagline": "Signore della Dimensione Oscura. Lo battono sempre con un loop temporale. Che noia.",
     "stats": {
       "pwr": 90,
-      "spd": 60,
-      "hax": 98,
+      "spd": 55,
+      "hax": 96,
       "dur": 95,
-      "biq": 85,
+      "biq": 70,
       "skl": 50,
-      "cap": 80
+      "cap": 82
     },
     "tags": [
       "Marvel",
@@ -7332,13 +7332,13 @@
     "rarity": "mythic",
     "tagline": "Niente finisce mai. Nemmeno la sua guerra ai pantaloni.",
     "stats": {
-      "pwr": 95,
-      "spd": 94,
+      "pwr": 98,
+      "spd": 95,
       "hax": 100,
       "dur": 100,
-      "biq": 96,
-      "skl": 45,
-      "cap": 15
+      "biq": 95,
+      "skl": 35,
+      "cap": 20
     },
     "tags": [
       "DC",
@@ -7363,12 +7363,12 @@
     "tagline": "Matematico! Spada, cappello da orsetto e un cane che si allunga a piacere.",
     "stats": {
       "pwr": 45,
-      "spd": 60,
+      "spd": 50,
       "hax": 30,
-      "dur": 55,
-      "biq": 40,
-      "skl": 70,
-      "cap": 70
+      "dur": 60,
+      "biq": 45,
+      "skl": 72,
+      "cap": 72
     },
     "tags": [
       "Swordmaster",
@@ -7390,13 +7390,13 @@
     "rarity": "mythic",
     "tagline": "Il Divoratore di Mondi ha fame. Il tuo pianeta, per sfortuna, è stagionato bene.",
     "stats": {
-      "pwr": 100,
-      "spd": 75,
+      "pwr": 99,
+      "spd": 80,
       "hax": 95,
       "dur": 98,
-      "biq": 80,
+      "biq": 85,
       "skl": 40,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Cosmic",
@@ -7422,10 +7422,10 @@
     "stats": {
       "pwr": 70,
       "spd": 50,
-      "hax": 88,
+      "hax": 85,
       "dur": 85,
       "biq": 95,
-      "skl": 76,
+      "skl": 78,
       "cap": 99
     },
     "tags": [
@@ -7449,11 +7449,11 @@
     "rarity": "rare",
     "tagline": "Teschio in fiamme, moto in fiamme. La giacca di pelle? Intatta.",
     "stats": {
-      "pwr": 80,
-      "spd": 80,
-      "hax": 86,
+      "pwr": 82,
+      "spd": 70,
+      "hax": 88,
       "dur": 88,
-      "biq": 28,
+      "biq": 30,
       "skl": 50,
       "cap": 55
     },
@@ -7478,12 +7478,12 @@
     "rarity": "mythic",
     "tagline": "Il Re dei Mostri. Città rase al suolo come effetto collaterale di una passeggiata.",
     "stats": {
-      "pwr": 100,
-      "spd": 55,
-      "hax": 70,
+      "pwr": 95,
+      "spd": 58,
+      "hax": 50,
       "dur": 100,
-      "biq": 50,
-      "skl": 60,
+      "biq": 65,
+      "skl": 68,
       "cap": 100
     },
     "tags": [
@@ -7508,13 +7508,13 @@
     "rarity": "rare",
     "tagline": "Nel giorno più splendente, nella notte più nera... niente giallo.",
     "stats": {
-      "pwr": 72,
-      "spd": 78,
-      "hax": 85,
+      "pwr": 75,
+      "spd": 82,
+      "hax": 78,
       "dur": 60,
-      "biq": 55,
+      "biq": 58,
       "skl": 55,
-      "cap": 70
+      "cap": 67
     },
     "tags": [
       "DC",
@@ -7536,13 +7536,13 @@
     "rarity": "common",
     "tagline": "Io sono Groot. Io sono Groot? Io sono Groot. (Traduzione: si sacrifica per te.)",
     "stats": {
-      "pwr": 70,
+      "pwr": 72,
       "spd": 30,
-      "hax": 40,
-      "dur": 85,
+      "hax": 35,
+      "dur": 88,
       "biq": 20,
-      "skl": 40,
-      "cap": 70
+      "skl": 35,
+      "cap": 75
     },
     "tags": [
       "Marvel",
@@ -7564,13 +7564,13 @@
     "rarity": "common",
     "tagline": "Dottoressa in psichiatria. Martello gigante. Indovina cosa usa.",
     "stats": {
-      "pwr": 42,
-      "spd": 62,
+      "pwr": 35,
+      "spd": 34,
       "hax": 10,
-      "dur": 65,
+      "dur": 68,
       "biq": 70,
-      "skl": 68,
-      "cap": 65
+      "skl": 72,
+      "cap": 70
     },
     "tags": [
       "DC",
@@ -7593,13 +7593,13 @@
     "rarity": "rare",
     "tagline": "Nato per scatenare l'Apocalisse. Preferisce pancake e gatti.",
     "stats": {
-      "pwr": 82,
-      "spd": 48,
+      "pwr": 80,
+      "spd": 45,
       "hax": 62,
       "dur": 90,
       "biq": 55,
       "skl": 65,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Demon",
@@ -7622,12 +7622,12 @@
     "rarity": "epic",
     "tagline": "Posso fare quello che voglio. Ora un bel bicchiere di latte.",
     "stats": {
-      "pwr": 92,
+      "pwr": 88,
       "spd": 85,
-      "hax": 40,
+      "hax": 15,
       "dur": 92,
-      "biq": 58,
-      "skl": 42,
+      "biq": 55,
+      "skl": 40,
       "cap": 85
     },
     "tags": [
@@ -7651,13 +7651,13 @@
     "rarity": "common",
     "tagline": "D'oh! Sopravvissuto a cento cadute dalla scogliera. Merito delle ciambelle.",
     "stats": {
-      "pwr": 40,
-      "spd": 25,
-      "hax": 30,
-      "dur": 98,
-      "biq": 10,
+      "pwr": 30,
+      "spd": 15,
+      "hax": 25,
+      "dur": 95,
+      "biq": 5,
       "skl": 15,
-      "cap": 60
+      "cap": 58
     },
     "tags": [
       "Meme-Legend",
@@ -7680,13 +7680,13 @@
     "rarity": "common",
     "tagline": "Intrappolato in un mondo che non ha creato: papero, sigaro, cappello e un cameo.",
     "stats": {
-      "pwr": 20,
-      "spd": 35,
+      "pwr": 15,
+      "spd": 30,
       "hax": 10,
       "dur": 35,
       "biq": 55,
-      "skl": 40,
-      "cap": 50
+      "skl": 45,
+      "cap": 40
     },
     "tags": [
       "Marvel",
@@ -7708,13 +7708,13 @@
     "rarity": "epic",
     "tagline": "HULK SPACCA. Bruce Banner, nel frattempo, ha sette dottorati.",
     "stats": {
-      "pwr": 97,
+      "pwr": 96,
       "spd": 75,
-      "hax": 30,
+      "hax": 35,
       "dur": 100,
-      "biq": 12,
-      "skl": 50,
-      "cap": 81
+      "biq": 15,
+      "skl": 45,
+      "cap": 85
     },
     "tags": [
       "Marvel",
@@ -7737,13 +7737,13 @@
     "rarity": "common",
     "tagline": "Archeologo con frusta e cappello. Odia i serpenti, ama i musei, spara allo spadaccino.",
     "stats": {
-      "pwr": 40,
-      "spd": 55,
+      "pwr": 35,
+      "spd": 34,
       "hax": 10,
-      "dur": 60,
+      "dur": 62,
       "biq": 85,
-      "skl": 70,
-      "cap": 65
+      "skl": 72,
+      "cap": 68
     },
     "tags": [
       "Genius",
@@ -7765,13 +7765,13 @@
     "rarity": "rare",
     "tagline": "Si chiama Invincible. Passa ogni episodio a farsi massacrare.",
     "stats": {
-      "pwr": 85,
+      "pwr": 86,
       "spd": 85,
-      "hax": 20,
-      "dur": 90,
+      "hax": 8,
+      "dur": 86,
       "biq": 45,
-      "skl": 60,
-      "cap": 72
+      "skl": 55,
+      "cap": 70
     },
     "tags": [
       "Brawler",
@@ -7794,12 +7794,12 @@
     "tagline": "Genio, miliardario, playboy, filantropo. E sì: io sono Iron Man.",
     "stats": {
       "pwr": 82,
-      "spd": 80,
+      "spd": 82,
       "hax": 45,
-      "dur": 72,
-      "biq": 97,
-      "skl": 66,
-      "cap": 86
+      "dur": 75,
+      "biq": 98,
+      "skl": 65,
+      "cap": 85
     },
     "tags": [
       "Marvel",
@@ -7823,12 +7823,12 @@
     "tagline": "Capitano Jack Sparrow, prego. Vince sempre per motivi che nessuno capisce, lui compreso.",
     "stats": {
       "pwr": 25,
-      "spd": 55,
-      "hax": 35,
-      "dur": 45,
+      "spd": 34,
+      "hax": 40,
+      "dur": 50,
       "biq": 88,
       "skl": 62,
-      "cap": 75
+      "cap": 78
     },
     "tags": [
       "Meme-Legend",
@@ -7852,13 +7852,13 @@
     "rarity": "mythic",
     "tagline": "Telepate, telecineta, Forza Fenice. Muore e risorge così spesso che ha la tessera.",
     "stats": {
-      "pwr": 90,
+      "pwr": 92,
       "spd": 85,
-      "hax": 100,
-      "dur": 80,
-      "biq": 70,
+      "hax": 99,
+      "dur": 85,
+      "biq": 72,
       "skl": 55,
-      "cap": 70
+      "cap": 75
     },
     "tags": [
       "Marvel",
@@ -7888,7 +7888,7 @@
       "hax": 85,
       "dur": 30,
       "biq": 95,
-      "skl": 40,
+      "skl": 45,
       "cap": 70
     },
     "tags": [
@@ -7912,13 +7912,13 @@
     "rarity": "common",
     "tagline": "Scalzo, sanguinante e per niente in vacanza. Yippee-ki-yay, e buon Natale.",
     "stats": {
-      "pwr": 45,
-      "spd": 50,
+      "pwr": 42,
+      "spd": 34,
       "hax": 5,
-      "dur": 90,
+      "dur": 92,
       "biq": 70,
       "skl": 70,
-      "cap": 50
+      "cap": 55
     },
     "tags": [
       "Meme-Legend",
@@ -7940,13 +7940,13 @@
     "rarity": "rare",
     "tagline": "Gli hanno ucciso il cane. Ha fatto fuori tre uomini con una matita. Una matita.",
     "stats": {
-      "pwr": 55,
-      "spd": 72,
+      "pwr": 45,
+      "spd": 34,
       "hax": 5,
       "dur": 82,
-      "biq": 80,
+      "biq": 78,
       "skl": 98,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Anti-Hero",
@@ -7968,13 +7968,13 @@
     "rarity": "rare",
     "tagline": "Perché così serio? Tra tutte le carte del mazzo, lui è il jolly.",
     "stats": {
-      "pwr": 18,
-      "spd": 40,
+      "pwr": 15,
+      "spd": 30,
       "hax": 25,
-      "dur": 72,
-      "biq": 96,
-      "skl": 55,
-      "cap": 92
+      "dur": 62,
+      "biq": 92,
+      "skl": 50,
+      "cap": 90
     },
     "tags": [
       "DC",
@@ -7999,13 +7999,13 @@
     "rarity": "epic",
     "tagline": "Ha conquistato il tempo stesso. Purtroppo mille altri lui vogliono fare lo stesso.",
     "stats": {
-      "pwr": 65,
+      "pwr": 70,
       "spd": 55,
       "hax": 92,
       "dur": 70,
-      "biq": 98,
-      "skl": 75,
-      "cap": 90
+      "biq": 97,
+      "skl": 72,
+      "cap": 88
     },
     "tags": [
       "Marvel",
@@ -8029,13 +8029,13 @@
     "rarity": "common",
     "tagline": "Kite Man! Hell yeah! Piano A: aquiloni. Piano B: aquiloni.",
     "stats": {
-      "pwr": 31,
-      "spd": 33,
-      "hax": 30,
+      "pwr": 12,
+      "spd": 30,
+      "hax": 8,
       "dur": 30,
-      "biq": 31,
-      "skl": 34,
-      "cap": 33
+      "biq": 22,
+      "skl": 45,
+      "cap": 80
     },
     "tags": [
       "DC",
@@ -8058,13 +8058,13 @@
     "rarity": "rare",
     "tagline": "Miliardario, genio, presidente. Odia Superman per aver salvato il mondo al posto suo.",
     "stats": {
-      "pwr": 35,
-      "spd": 40,
-      "hax": 50,
-      "dur": 55,
-      "biq": 99,
-      "skl": 60,
-      "cap": 85
+      "pwr": 45,
+      "spd": 30,
+      "hax": 35,
+      "dur": 50,
+      "biq": 98,
+      "skl": 55,
+      "cap": 88
     },
     "tags": [
       "DC",
@@ -8088,12 +8088,12 @@
     "tagline": "Ha sterminato il suo pianeta per un progetto di scienze. Voto: 10.",
     "stats": {
       "pwr": 88,
-      "spd": 65,
+      "spd": 68,
       "hax": 30,
-      "dur": 99,
-      "biq": 35,
+      "dur": 98,
+      "biq": 40,
       "skl": 62,
-      "cap": 60
+      "cap": 55
     },
     "tags": [
       "DC",
@@ -8117,13 +8117,13 @@
     "rarity": "epic",
     "tagline": "Dio dell'inganno: voleva conquistare la Terra con uno scettro e un bel discorso.",
     "stats": {
-      "pwr": 55,
-      "spd": 72,
+      "pwr": 65,
+      "spd": 62,
       "hax": 92,
-      "dur": 65,
+      "dur": 62,
       "biq": 95,
-      "skl": 82,
-      "cap": 75
+      "skl": 75,
+      "cap": 55
     },
     "tags": [
       "Marvel",
@@ -8146,13 +8146,13 @@
     "rarity": "epic",
     "tagline": "Ti consiglio di non portare metallo. Neanche le otturazioni.",
     "stats": {
-      "pwr": 82,
+      "pwr": 85,
       "spd": 60,
-      "hax": 94,
-      "dur": 50,
+      "hax": 88,
+      "dur": 55,
       "biq": 88,
-      "skl": 62,
-      "cap": 94
+      "skl": 55,
+      "cap": 92
     },
     "tags": [
       "Marvel",
@@ -8176,13 +8176,13 @@
     "rarity": "epic",
     "tagline": "Telepate, mutaforma, intangibile, fortissimo. Ha paura del fuoco e adora i biscotti.",
     "stats": {
-      "pwr": 88,
+      "pwr": 90,
       "spd": 85,
       "hax": 90,
       "dur": 55,
       "biq": 82,
       "skl": 70,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "DC",
@@ -8205,13 +8205,13 @@
     "rarity": "epic",
     "tagline": "Decepticon, rispondete! Il tiranno di Cybertron fa paura perfino trasformato in pistola.",
     "stats": {
-      "pwr": 90,
-      "spd": 72,
-      "hax": 45,
-      "dur": 90,
+      "pwr": 88,
+      "spd": 70,
+      "hax": 35,
+      "dur": 88,
       "biq": 82,
       "skl": 80,
-      "cap": 92
+      "cap": 90
     },
     "tags": [
       "Mecha",
@@ -8234,13 +8234,13 @@
     "rarity": "epic",
     "tagline": "L'uomo più intelligente del mondo (secondo Reed). Si allunga, e allunga i discorsi.",
     "stats": {
-      "pwr": 55,
-      "spd": 60,
-      "hax": 70,
-      "dur": 85,
-      "biq": 100,
-      "skl": 60,
-      "cap": 80
+      "pwr": 50,
+      "spd": 55,
+      "hax": 72,
+      "dur": 82,
+      "biq": 99,
+      "skl": 55,
+      "cap": 82
     },
     "tags": [
       "Marvel",
@@ -8263,12 +8263,12 @@
     "tagline": "Marc, Steven e Jake: tre personalità e un dio egizio che urla.",
     "stats": {
       "pwr": 55,
-      "spd": 60,
+      "spd": 34,
       "hax": 50,
       "dur": 62,
       "biq": 55,
-      "skl": 80,
-      "cap": 23
+      "skl": 85,
+      "cap": 30
     },
     "tags": [
       "Marvel",
@@ -8293,11 +8293,11 @@
     "stats": {
       "pwr": 10,
       "spd": 30,
-      "hax": 80,
+      "hax": 70,
       "dur": 50,
-      "biq": 60,
+      "biq": 55,
       "skl": 30,
-      "cap": 50
+      "cap": 45
     },
     "tags": [
       "Meme-Legend"
@@ -8319,12 +8319,12 @@
     "tagline": "Niente di ciò che vedi è reale. Tranne la boccia per pesci in testa.",
     "stats": {
       "pwr": 20,
-      "spd": 35,
+      "spd": 34,
       "hax": 85,
-      "dur": 25,
+      "dur": 30,
       "biq": 85,
-      "skl": 50,
-      "cap": 60
+      "skl": 60,
+      "cap": 55
     },
     "tags": [
       "Marvel",
@@ -8347,10 +8347,10 @@
     "rarity": "mythic",
     "tagline": "Whoa. Ha imparato il kung fu in dieci secondi e ferma i proiettili col palmo.",
     "stats": {
-      "pwr": 75,
-      "spd": 95,
-      "hax": 98,
-      "dur": 70,
+      "pwr": 82,
+      "spd": 92,
+      "hax": 95,
+      "dur": 75,
       "biq": 60,
       "skl": 95,
       "cap": 85
@@ -8376,13 +8376,13 @@
     "rarity": "common",
     "tagline": "Ex Robin, leader dei Titani. E il miglior lato B dell'universo DC.",
     "stats": {
-      "pwr": 40,
-      "spd": 72,
+      "pwr": 35,
+      "spd": 34,
       "hax": 5,
-      "dur": 45,
-      "biq": 68,
-      "skl": 88,
-      "cap": 67
+      "dur": 50,
+      "biq": 70,
+      "skl": 92,
+      "cap": 80
     },
     "tags": [
       "DC",
@@ -8404,13 +8404,13 @@
     "rarity": "rare",
     "tagline": "Hello there. Ha l'altura: la partita è finita.",
     "stats": {
-      "pwr": 45,
-      "spd": 68,
-      "hax": 65,
-      "dur": 52,
-      "biq": 80,
-      "skl": 90,
-      "cap": 75
+      "pwr": 55,
+      "spd": 62,
+      "hax": 62,
+      "dur": 50,
+      "biq": 82,
+      "skl": 92,
+      "cap": 70
     },
     "tags": [
       "Swordmaster",
@@ -8434,10 +8434,10 @@
     "tagline": "Arco, frecce e nessun superpotere. Si è presentato così a un'invasione aliena.",
     "stats": {
       "pwr": 30,
-      "spd": 60,
-      "hax": 10,
-      "dur": 45,
-      "biq": 70,
+      "spd": 34,
+      "hax": 5,
+      "dur": 48,
+      "biq": 72,
       "skl": 98,
       "cap": 55
     },
@@ -8460,13 +8460,13 @@
     "rarity": "epic",
     "tagline": "Pensa, Mark! PENSA! Fra 500 anni cosa ti resterà?",
     "stats": {
-      "pwr": 96,
-      "spd": 92,
-      "hax": 25,
-      "dur": 94,
+      "pwr": 92,
+      "spd": 90,
+      "hax": 10,
+      "dur": 92,
       "biq": 72,
-      "skl": 78,
-      "cap": 86
+      "skl": 75,
+      "cap": 80
     },
     "tags": [
       "Villain",
@@ -8490,10 +8490,10 @@
     "tagline": "Autobot, trasformazione! Una leadership capace di commuovere i camion.",
     "stats": {
       "pwr": 85,
-      "spd": 70,
-      "hax": 40,
-      "dur": 90,
-      "biq": 75,
+      "spd": 62,
+      "hax": 45,
+      "dur": 88,
+      "biq": 78,
       "skl": 82,
       "cap": 100
     },
@@ -8516,12 +8516,12 @@
     "rarity": "common",
     "tagline": "Ha passato 3000 anni in pezzi sul fondo dell'oceano. Sta bene.",
     "stats": {
-      "pwr": 40,
+      "pwr": 45,
       "spd": 55,
-      "hax": 80,
+      "hax": 72,
       "dur": 98,
-      "biq": 25,
-      "skl": 45,
+      "biq": 30,
+      "skl": 40,
       "cap": 40
     },
     "tags": [
@@ -8546,12 +8546,12 @@
     "tagline": "Il Guerriero Dragone. Lo stile del panda: ravioli al vapore e skadoosh.",
     "stats": {
       "pwr": 50,
-      "spd": 45,
+      "spd": 40,
       "hax": 35,
-      "dur": 75,
+      "dur": 78,
       "biq": 40,
-      "skl": 78,
-      "cap": 62
+      "skl": 80,
+      "cap": 60
     },
     "tags": [
       "Brawler",
@@ -8573,13 +8573,13 @@
     "rarity": "rare",
     "tagline": "Cacciatore alieno in mimetica attiva. Ti caccia per sport e rispetta chi lotta.",
     "stats": {
-      "pwr": 75,
-      "spd": 70,
-      "hax": 45,
+      "pwr": 72,
+      "spd": 62,
+      "hax": 40,
       "dur": 72,
       "biq": 80,
-      "skl": 88,
-      "cap": 40
+      "skl": 90,
+      "cap": 45
     },
     "tags": [
       "Villain",
@@ -8601,13 +8601,13 @@
     "rarity": "rare",
     "tagline": "La mente più potente della Terra. Cerebro, sedia a rotelle e una calma irritante.",
     "stats": {
-      "pwr": 10,
+      "pwr": 5,
       "spd": 15,
       "hax": 98,
       "dur": 25,
-      "biq": 98,
-      "skl": 40,
-      "cap": 98
+      "biq": 96,
+      "skl": 30,
+      "cap": 95
     },
     "tags": [
       "Marvel",
@@ -8629,13 +8629,13 @@
     "rarity": "rare",
     "tagline": "Testa del Demone, settecento anni grazie al Pozzo di Lazzaro. Vuole Batman come genero.",
     "stats": {
-      "pwr": 45,
-      "spd": 55,
+      "pwr": 40,
+      "spd": 34,
       "hax": 40,
       "dur": 65,
-      "biq": 88,
-      "skl": 90,
-      "cap": 90
+      "biq": 92,
+      "skl": 92,
+      "cap": 88
     },
     "tags": [
       "DC",
@@ -8659,13 +8659,13 @@
     "rarity": "common",
     "tagline": "Non l'ha cominciata lui. La finisce però, con un arco esplosivo e un coltellaccio.",
     "stats": {
-      "pwr": 60,
-      "spd": 60,
-      "hax": 5,
-      "dur": 80,
-      "biq": 65,
-      "skl": 88,
-      "cap": 25
+      "pwr": 50,
+      "spd": 34,
+      "hax": 3,
+      "dur": 82,
+      "biq": 72,
+      "skl": 90,
+      "cap": 35
     },
     "tags": [
       "Anti-Hero",
@@ -8687,11 +8687,11 @@
     "rarity": "epic",
     "tagline": "Eobard Thawne: viene dal futuro per rovinarti il passato. Con il sorriso.",
     "stats": {
-      "pwr": 65,
-      "spd": 100,
-      "hax": 85,
-      "dur": 55,
-      "biq": 85,
+      "pwr": 60,
+      "spd": 99,
+      "hax": 90,
+      "dur": 50,
+      "biq": 90,
       "skl": 75,
       "cap": 55
     },
@@ -8718,10 +8718,10 @@
     "tagline": "Non è un procione. È un genio balistico alto settanta centimetri con un cannone.",
     "stats": {
       "pwr": 25,
-      "spd": 65,
+      "spd": 50,
       "hax": 20,
       "dur": 35,
-      "biq": 85,
+      "biq": 88,
       "skl": 88,
       "cap": 60
     },
@@ -8745,13 +8745,13 @@
     "rarity": "common",
     "tagline": "Non sono io chiuso qui con voi. Siete voi chiusi qui con me!",
     "stats": {
-      "pwr": 42,
-      "spd": 50,
-      "hax": 5,
-      "dur": 40,
-      "biq": 82,
-      "skl": 78,
-      "cap": 35
+      "pwr": 35,
+      "spd": 30,
+      "hax": 3,
+      "dur": 42,
+      "biq": 85,
+      "skl": 80,
+      "cap": 30
     },
     "tags": [
       "DC",
@@ -8774,13 +8774,13 @@
     "rarity": "common",
     "tagline": "Cerca da 50 anni un portale per tornare a casa. Barba inclusa.",
     "stats": {
-      "pwr": 50,
-      "spd": 72,
-      "hax": 20,
+      "pwr": 45,
+      "spd": 45,
+      "hax": 30,
       "dur": 50,
-      "biq": 60,
+      "biq": 62,
       "skl": 99,
-      "cap": 33
+      "cap": 50
     },
     "tags": [
       "Swordmaster",
@@ -8802,13 +8802,13 @@
     "rarity": "epic",
     "tagline": "Un anello per domarli tutti. L'Occhio vede tutto, tranne due hobbit.",
     "stats": {
-      "pwr": 80,
+      "pwr": 82,
       "spd": 40,
       "hax": 95,
       "dur": 90,
       "biq": 92,
       "skl": 70,
-      "cap": 98
+      "cap": 95
     },
     "tags": [
       "Villain",
@@ -8831,11 +8831,11 @@
     "tagline": "Niente più mutanti. E ora, niente più slot liberi per te.",
     "stats": {
       "pwr": 92,
-      "spd": 70,
+      "spd": 66,
       "hax": 100,
-      "dur": 58,
-      "biq": 72,
-      "skl": 55,
+      "dur": 62,
+      "biq": 70,
+      "skl": 60,
       "cap": 88
     },
     "tags": [
@@ -8860,13 +8860,13 @@
     "rarity": "epic",
     "tagline": "Il potere di un milione di soli che esplodono. E l'ansia uguale.",
     "stats": {
-      "pwr": 99,
-      "spd": 90,
-      "hax": 82,
-      "dur": 96,
-      "biq": 28,
-      "skl": 55,
-      "cap": 30
+      "pwr": 97,
+      "spd": 92,
+      "hax": 72,
+      "dur": 95,
+      "biq": 30,
+      "skl": 50,
+      "cap": 35
     },
     "tags": [
       "Marvel",
@@ -8891,11 +8891,11 @@
     "stats": {
       "pwr": 92,
       "spd": 90,
-      "hax": 70,
-      "dur": 88,
-      "biq": 30,
-      "skl": 70,
-      "cap": 78
+      "hax": 50,
+      "dur": 90,
+      "biq": 35,
+      "skl": 65,
+      "cap": 75
     },
     "tags": [
       "DC",
@@ -8917,13 +8917,13 @@
     "rarity": "common",
     "tagline": "Gli orchi sono come le cipolle: hanno gli strati. E puzzano, ma con dignità.",
     "stats": {
-      "pwr": 70,
-      "spd": 45,
-      "hax": 20,
-      "dur": 75,
+      "pwr": 58,
+      "spd": 40,
+      "hax": 10,
+      "dur": 72,
       "biq": 50,
       "skl": 55,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "Brawler",
@@ -8945,13 +8945,13 @@
     "rarity": "epic",
     "tagline": "Surfa tra le galassie. Il suo capo si mangia i pianeti.",
     "stats": {
-      "pwr": 86,
-      "spd": 99,
-      "hax": 85,
+      "pwr": 88,
+      "spd": 98,
+      "hax": 88,
       "dur": 90,
-      "biq": 65,
+      "biq": 70,
       "skl": 60,
-      "cap": 40
+      "cap": 45
     },
     "tags": [
       "Marvel",
@@ -8974,12 +8974,12 @@
     "rarity": "rare",
     "tagline": "Ha venduto l'anima per rivedere la moglie. Contratto letto male.",
     "stats": {
-      "pwr": 82,
-      "spd": 62,
-      "hax": 75,
-      "dur": 85,
+      "pwr": 78,
+      "spd": 58,
+      "hax": 85,
+      "dur": 86,
       "biq": 55,
-      "skl": 60,
+      "skl": 62,
       "cap": 50
     },
     "tags": [
@@ -9003,13 +9003,13 @@
     "rarity": "rare",
     "tagline": "Da un grande potere derivano grandi responsabilità. E zero soldi.",
     "stats": {
-      "pwr": 65,
-      "spd": 82,
-      "hax": 40,
-      "dur": 58,
-      "biq": 78,
-      "skl": 80,
-      "cap": 68
+      "pwr": 62,
+      "spd": 75,
+      "hax": 30,
+      "dur": 62,
+      "biq": 85,
+      "skl": 78,
+      "cap": 78
     },
     "tags": [
       "Marvel",
@@ -9033,12 +9033,12 @@
     "tagline": "Sono pronto! Toon force dei fondali, ottimismo da cassiere, anima di spatola.",
     "stats": {
       "pwr": 20,
-      "spd": 50,
+      "spd": 45,
       "hax": 75,
-      "dur": 80,
-      "biq": 20,
-      "skl": 40,
-      "cap": 80
+      "dur": 85,
+      "biq": 25,
+      "skl": 50,
+      "cap": 75
     },
     "tags": [
       "Meme-Legend"
@@ -9060,12 +9060,12 @@
     "tagline": "Ha battuto Thanos, Doom e Galactus. Fuori scena. Fidati.",
     "stats": {
       "pwr": 30,
-      "spd": 55,
-      "hax": 95,
+      "spd": 48,
+      "hax": 70,
       "dur": 40,
       "biq": 70,
       "skl": 35,
-      "cap": 60
+      "cap": 80
     },
     "tags": [
       "Marvel",
@@ -9088,13 +9088,13 @@
     "rarity": "mythic",
     "tagline": "Più veloce di un proiettile. Steso da un sasso verde.",
     "stats": {
-      "pwr": 98,
-      "spd": 94,
-      "hax": 52,
-      "dur": 96,
-      "biq": 72,
-      "skl": 70,
-      "cap": 99
+      "pwr": 95,
+      "spd": 95,
+      "hax": 20,
+      "dur": 95,
+      "biq": 75,
+      "skl": 72,
+      "cap": 98
     },
     "tags": [
       "DC",
@@ -9118,12 +9118,12 @@
     "rarity": "rare",
     "tagline": "Credeva di essere Alec Holland. È solo una pianta molto convinta.",
     "stats": {
-      "pwr": 78,
-      "spd": 22,
-      "hax": 88,
-      "dur": 99,
+      "pwr": 82,
+      "spd": 28,
+      "hax": 90,
+      "dur": 98,
       "biq": 62,
-      "skl": 38,
+      "skl": 35,
       "cap": 45
     },
     "tags": [
@@ -9146,13 +9146,13 @@
     "rarity": "rare",
     "tagline": "Tornerò. E torna, in ogni film, con occhiali da sole e una moto rubata.",
     "stats": {
-      "pwr": 78,
-      "spd": 55,
+      "pwr": 72,
+      "spd": 40,
       "hax": 10,
       "dur": 92,
-      "biq": 70,
-      "skl": 80,
-      "cap": 30
+      "biq": 72,
+      "skl": 82,
+      "cap": 35
     },
     "tags": [
       "Mecha",
@@ -9174,12 +9174,12 @@
     "rarity": "mythic",
     "tagline": "Io sono inevitabile. Squirrel Girl non era d'accordo.",
     "stats": {
-      "pwr": 95,
-      "spd": 55,
-      "hax": 96,
+      "pwr": 93,
+      "spd": 58,
+      "hax": 92,
       "dur": 92,
-      "biq": 85,
-      "skl": 75,
+      "biq": 88,
+      "skl": 78,
       "cap": 88
     },
     "tags": [
@@ -9205,13 +9205,13 @@
     "rarity": "mythic",
     "tagline": "L'uomo più veloce del mondo. Eppure arriva sempre in ritardo.",
     "stats": {
-      "pwr": 70,
+      "pwr": 68,
       "spd": 100,
-      "hax": 94,
-      "dur": 48,
-      "biq": 78,
-      "skl": 74,
-      "cap": 84
+      "hax": 92,
+      "dur": 50,
+      "biq": 80,
+      "skl": 72,
+      "cap": 85
     },
     "tags": [
       "DC",
@@ -9235,13 +9235,13 @@
     "rarity": "epic",
     "tagline": "Dio del Tuono, degno di Mjolnir. La prossima volta: mira alla testa.",
     "stats": {
-      "pwr": 94,
-      "spd": 80,
-      "hax": 72,
-      "dur": 92,
-      "biq": 42,
+      "pwr": 92,
+      "spd": 82,
+      "hax": 50,
+      "dur": 90,
+      "biq": 45,
       "skl": 80,
-      "cap": 86
+      "cap": 85
     },
     "tags": [
       "Marvel",
@@ -9264,13 +9264,13 @@
     "rarity": "rare",
     "tagline": "Cieca, piccola, la dominatrice della terra più forte del mondo. Ha inventato il metallo.",
     "stats": {
-      "pwr": 72,
-      "spd": 50,
-      "hax": 78,
-      "dur": 70,
-      "biq": 68,
-      "skl": 80,
-      "cap": 55
+      "pwr": 70,
+      "spd": 45,
+      "hax": 70,
+      "dur": 62,
+      "biq": 70,
+      "skl": 85,
+      "cap": 58
     },
     "tags": [
       "Brawler",
@@ -9294,11 +9294,11 @@
     "stats": {
       "pwr": 85,
       "spd": 80,
-      "hax": 70,
-      "dur": 90,
+      "hax": 65,
+      "dur": 92,
       "biq": 92,
-      "skl": 70,
-      "cap": 55
+      "skl": 65,
+      "cap": 50
     },
     "tags": [
       "Marvel",
@@ -9322,12 +9322,12 @@
     "rarity": "rare",
     "tagline": "Noi siamo Venom. Mangiamo cervelli. E crocchette di patate.",
     "stats": {
-      "pwr": 75,
+      "pwr": 78,
       "spd": 72,
-      "hax": 48,
-      "dur": 85,
-      "biq": 38,
-      "skl": 55,
+      "hax": 40,
+      "dur": 82,
+      "biq": 40,
+      "skl": 58,
       "cap": 62
     },
     "tags": [
@@ -9351,13 +9351,13 @@
     "rarity": "rare",
     "tagline": "Androide con la Gemma della Mente in fronte. Attraversa i muri e i sentimenti.",
     "stats": {
-      "pwr": 72,
-      "spd": 72,
-      "hax": 70,
+      "pwr": 75,
+      "spd": 75,
+      "hax": 68,
       "dur": 78,
       "biq": 82,
-      "skl": 60,
-      "cap": 40
+      "skl": 55,
+      "cap": 42
     },
     "tags": [
       "Marvel",
@@ -9379,13 +9379,13 @@
     "rarity": "rare",
     "tagline": "Il migliore in quello che fa. E quello che fa non è carino.",
     "stats": {
-      "pwr": 72,
-      "spd": 68,
+      "pwr": 60,
+      "spd": 55,
       "hax": 10,
       "dur": 98,
-      "biq": 62,
-      "skl": 86,
-      "cap": 65
+      "biq": 65,
+      "skl": 88,
+      "cap": 72
     },
     "tags": [
       "Marvel",
@@ -9410,11 +9410,11 @@
     "stats": {
       "pwr": 88,
       "spd": 82,
-      "hax": 45,
-      "dur": 88,
+      "hax": 50,
+      "dur": 86,
       "biq": 72,
-      "skl": 95,
-      "cap": 92
+      "skl": 94,
+      "cap": 90
     },
     "tags": [
       "DC",
@@ -9437,13 +9437,13 @@
     "rarity": "rare",
     "tagline": "Sangue acido, seconda mascella, zero conversazione. Nello spazio nessuno ti sente urlare.",
     "stats": {
-      "pwr": 75,
-      "spd": 82,
+      "pwr": 62,
+      "spd": 72,
       "hax": 20,
       "dur": 75,
-      "biq": 70,
-      "skl": 80,
-      "cap": 20
+      "biq": 65,
+      "skl": 72,
+      "cap": 15
     },
     "tags": [
       "Villain"
@@ -9464,12 +9464,12 @@
     "rarity": "epic",
     "tagline": "Grande maestro egli è. Novecento anni, un bastone e salti col triplo avvitamento.",
     "stats": {
-      "pwr": 55,
-      "spd": 85,
+      "pwr": 62,
+      "spd": 82,
       "hax": 90,
       "dur": 50,
-      "biq": 95,
-      "skl": 98,
+      "biq": 92,
+      "skl": 97,
       "cap": 90
     },
     "tags": [
@@ -9493,13 +9493,13 @@
     "rarity": "rare",
     "tagline": "!onroig noub ,olos eneiD. La magia di Zatanna funziona al contrario, e funziona.",
     "stats": {
-      "pwr": 25,
-      "spd": 55,
-      "hax": 92,
-      "dur": 40,
-      "biq": 80,
+      "pwr": 20,
+      "spd": 45,
+      "hax": 95,
+      "dur": 35,
+      "biq": 78,
       "skl": 60,
-      "cap": 70
+      "cap": 72
     },
     "tags": [
       "DC"
@@ -9521,12 +9521,12 @@
     "tagline": "Principe esiliato in cerca dell'onore. Lo trova, insieme a una tazza di tè.",
     "stats": {
       "pwr": 62,
-      "spd": 72,
-      "hax": 65,
-      "dur": 60,
-      "biq": 55,
-      "skl": 82,
-      "cap": 55
+      "spd": 65,
+      "hax": 50,
+      "dur": 62,
+      "biq": 60,
+      "skl": 85,
+      "cap": 70
     },
     "tags": [
       "Anti-Hero",
