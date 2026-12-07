@@ -17,6 +17,10 @@ import {
   atan,
   floor,
   hash,
+  cos,
+  sin,
+  log,
+  exp,
   normalView,
   positionViewDirection,
 } from 'three/tsl';
@@ -27,28 +31,35 @@ import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, rattle, squash } from '../choreo';
 
 /**
- * GIGA TRIVELLA — Simon the Digger (Tengen Toppa Gurren Lagann). ~2.65 s (+0.45 s prelude).
+ * GIGA TRIVELLA — Simon the Digger (Tengen Toppa Gurren Lagann). ~2.67 s (+0.45 s prelude).
  *
  * 0.00  The Core Drill. Simon's bronze necklace-drill (with its little loop, like the bow of a key)
- *       pops into being above the dark pedestal while the camera leans in. Two emerald helix streaks
- *       rise from the pedestal ring and coil tighter and tighter onto it: spiral power charging the key.
- * 0.34  The key. The Core Drill plunges tip-first into the pedestal and TURNS 90° like an ignition
- *       key: click, micro hit-stop, the brass ring kicks, the disc cracks open in emerald veins.
+ *       pops into being above the dark pedestal while the camera leans in. Above it, Kamina's pointed
+ *       red shades fade in like his spirit watching over the key. Two emerald helix streaks rise from
+ *       the pedestal ring and coil tighter and tighter onto the drill: spiral power charging the key.
+ * 0.16  Kira: a double white glint sweeps across the shades' lenses (a tiny chime, a star twinkle).
+ * 0.32  Kamina's will pours into the key: the shades collapse in a red streak onto the Core Drill's loop…
+ * 0.34  …the Core Drill plunges tip-first into the pedestal and TURNS 90° like an ignition key: click,
+ *       micro hit-stop, the Core Drill flares emerald, the brass ring kicks, the disc cracks open.
  * 0.52  GIGA DRILL. A heavy fluted steel drill (procedural 3-flute screw geometry, dark gunmetal with
  *       faked key/under light, emerald spiral energy pulsing up its channels, red-hot cutting edges,
  *       a tip that heats from dull red to orange) punches out of the pedestal and grinds upward through
  *       the key-light cone. The camera sinks to a low heroic angle; the stone around the bore glows
  *       red-hot; red-orange sparks spray out of the bore hole and the tip, emerald streaks peel off the
  *       spinning flutes along the spiral; the shake builds and the drill whine climbs in pitch.
- * 1.60  Pierce the heavens: an anamorphic glint stretches across the red-hot tip, a corona of sparks,
- *       the room dims for a breath (the drill keeps screaming through the hit-stop)…
+ * 1.02  The heavens: as the camera tilts up, a spiral galaxy turns above the apex (placed so that, from
+ *       the low camera, the tip climbs straight into its core); it spins faster and its core heats up
+ *       as the drill closes in.
+ * 1.60  Pierce the heavens: an anamorphic glint stretches across the red-hot tip right on the galaxy's
+ *       core, a corona of sparks, the room dims for a breath (the drill keeps screaming through it)…
  * 1.66  …and the drill bursts at the top: green-white flash, a spiral-armed shockwave, steel shards,
- *       the whole table jumps. The slab is revealed inside the blast riding the updraft upward,
- *       spinning down like a drill bit, wrapped by a last emerald coil; the camera is blown back,
- *       then cranes up so the glass reflects the dark floor and the portrait reads cleanly.
+ *       the galaxy is punched open from its core and blown apart in a shower of stars, the whole table
+ *       jumps. The slab is revealed inside the blast riding the updraft upward, spinning down like a
+ *       drill bit, wrapped by a last emerald coil; the camera is blown back, then cranes up so the glass
+ *       reflects the dark floor and the portrait reads cleanly.
  * 2.30  "…poi il soffitto": the drill went through the ceiling too. Crumbs rain at the sides and a
- *       chunk of travertine drops dead centre and bonks the top of the slab — tic — then hops off.
- *       Settle.
+ *       chunk of travertine drops dead centre and bonks the top of the slab — tic — then hops off
+ *       behind it, out of sight. Settle: the last ~0.35 s belong to the portrait alone.
  */
 
 /* ── palette (character: #E0301E red / #3DDC84 emerald) ─────────────────── */
@@ -94,10 +105,24 @@ const CORE_H = 0.82;
 const CORE_HOVER_Y = 1.62;
 /** Bore-ring mesh: inner (drill) radius as a fraction of its half-size. */
 const BORE_INNER = 0.55;
+/** Kamina's shades: a crest hovering over the Core Drill (full width ≈ 1.16 × SHADES_S). */
+const SHADES_Y = 1.97;
+const SHADES_Z = AZ - 0.12;
+const SHADES_S = 0.6;
+/**
+ * The heavens: a spiral galaxy behind and above the apex. From the LOW camera the ray through the tip
+ * at the peak (y ≈ 2.9, z = AZ) meets this point 1.2 units further back: the drill bores into its core.
+ */
+const GALAXY_POS: [number, number, number] = [AX, 3.4, AZ - 1.2];
+const GALAXY_R = 1.5;
 
 /* ── beats ──────────────────────────────────────────────────────────────── */
+const T_GLINT = 0.16;
 const T_CHARGE = 0.27;
 const T_KEY = 0.34;
+/** The key turns in the lock: hit-stop, the Core Drill flares with Kamina's will. */
+const T_TURN = T_KEY + 0.1;
+const T_HEAVENS = 1.02;
 const T_ERUPT = 0.52;
 const T_ERUPT_END = T_ERUPT + 0.2;
 const T_PEAK = 1.6;
@@ -488,6 +513,146 @@ function energyCore(fx: FxScope): Prebuilt {
   return { mesh, gain, prog: gain };
 }
 
+/**
+ * One lens of Kamina's shades (sign 1 = right, −1 = left): the inner edge sits low by the bridge, the
+ * top edge sweeps out and up into a sharp point, the lower edge curves back under it.
+ */
+function lensOutline(sign: 1 | -1): THREE.Vector2[] {
+  const s = new THREE.Shape();
+  s.moveTo(0.06 * sign, 0.05);
+  s.quadraticCurveTo(0.32 * sign, 0.07, 0.58 * sign, 0.21);
+  s.quadraticCurveTo(0.5 * sign, 0.02, 0.36 * sign, -0.1);
+  s.quadraticCurveTo(0.16 * sign, -0.17, 0.08 * sign, -0.07);
+  s.quadraticCurveTo(0.045 * sign, -0.01, 0.06 * sign, 0.05);
+  const pts = s.getPoints(10);
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  if (a && b && a.distanceTo(b) < 1e-6) pts.pop();
+  return pts;
+}
+
+/** Polygon pushed outwards by `d` along its vertex normals (keeps the lens tip sharp). */
+function offsetOutline(pts: readonly THREE.Vector2[], d: number): THREE.Vector2[] {
+  const n = pts.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i]!;
+    const b = pts[(i + 1) % n]!;
+    area += a.x * b.y - b.x * a.y;
+  }
+  const sgn = area > 0 ? 1 : -1; // CCW: the outward normal of edge direction (x, y) is (y, −x)
+  return pts.map((p, i) => {
+    const prev = pts[(i - 1 + n) % n]!;
+    const next = pts[(i + 1) % n]!;
+    const tx = next.x - prev.x;
+    const ty = next.y - prev.y;
+    const l = Math.hypot(tx, ty) || 1;
+    return new THREE.Vector2(p.x + (ty / l) * d * sgn, p.y - (tx / l) * d * sgn);
+  });
+}
+
+/**
+ * Kamina's pointed shades (the Dai-Gurren crest): tinted lenses + a brighter frame and bridge. Both
+ * meshes share one material; ShapeGeometry's uv is the shape coordinate, and the frame's uv.x is shifted
+ * by +10 so the shader can tell it from the lenses. `glint` sweeps the kira bars (gain 0 = hidden).
+ */
+function kaminaShades(fx: FxScope): { root: THREE.Group; gain: FU; glint: FU } {
+  const gain = uniform(0);
+  const glint = uniform(-0.8);
+  const mat = additiveMat(fx);
+  const raw = uv();
+  const isFrame = step(5.0, raw.x);
+  const x = raw.x.sub(isFrame.mul(10.0));
+  const y = raw.y;
+  const grad = smoothstep(-0.16, 0.2, y);
+  const lensCol = mix(color(RED), color(ORANGE), grad).mul(0.85);
+  const frameCol = mix(color(DEEP_ORANGE), color(SPARK_HOT), grad).mul(1.9);
+  // kira: two slanted white bars swept across both lenses
+  const d = x.add(y.mul(0.9)).sub(glint);
+  const bars = smoothstep(0.05, 0.0, abs(d)).add(smoothstep(0.022, 0.0, abs(d.sub(0.11))).mul(0.7));
+  mat.colorNode = mix(lensCol, frameCol, isFrame).add(vec3(1, 1, 1).mul(bars.mul(2.6)));
+  mat.opacityNode = mix(float(0.5), float(0.95), isFrame).add(bars.mul(0.5)).mul(gain).min(1.0);
+
+  const lenses: THREE.Shape[] = [];
+  const frames: THREE.Shape[] = [];
+  for (const sign of [1, -1] as const) {
+    const pts = lensOutline(sign);
+    lenses.push(new THREE.Shape(pts));
+    const frame = new THREE.Shape(offsetOutline(pts, 0.028));
+    frame.holes.push(new THREE.Path(pts));
+    frames.push(frame);
+  }
+  const bridge = new THREE.Shape();
+  bridge.moveTo(-0.04, 0.03);
+  bridge.quadraticCurveTo(0, 0.06, 0.04, 0.03);
+  bridge.lineTo(0.04, 0.065);
+  bridge.quadraticCurveTo(0, 0.095, -0.04, 0.065);
+  bridge.lineTo(-0.04, 0.03);
+  frames.push(bridge);
+  const frameGeo = new THREE.ShapeGeometry(frames, 4);
+  const fuv = frameGeo.getAttribute('uv');
+  for (let i = 0; i < fuv.count; i++) fuv.setX(i, fuv.getX(i) + 10);
+
+  const root = fx.add(new THREE.Group());
+  for (const geo of [new THREE.ShapeGeometry(lenses, 4), frameGeo]) {
+    const m = new THREE.Mesh(geo, mat);
+    m.frustumCulled = false;
+    m.renderOrder = 24;
+    root.add(m);
+  }
+  return { root, gain, glint };
+}
+
+interface Galaxy {
+  mesh: THREE.Mesh;
+  gain: FU;
+  /** Rotation phase (advanced per frame). */
+  spin: FU;
+  /** Core brightness. */
+  core: FU;
+  /** Radius of the hole the drill punches through the core (< 0 = intact). */
+  hole: FU;
+}
+
+/**
+ * The heavens of Tengen Toppa: a spiral galaxy (two logarithmic arms trailing a clockwise spin, a warm
+ * core, star specks riding the rotation), punched open from the centre by `hole` (gain 0 = hidden).
+ */
+function spiralGalaxy(fx: FxScope, radius: number): Galaxy {
+  const gain = uniform(0);
+  const spin = uniform(0);
+  const core = uniform(1);
+  const hole = uniform(-0.3);
+  const mat = additiveMat(fx);
+  const p = uv().sub(0.5).mul(2.0);
+  const r = length(p);
+  const ang = atan(p.y, p.x);
+  const arm = cos(ang.mul(2.0).sub(log(r.max(0.02)).mul(4.2)).add(spin)).mul(0.5).add(0.5);
+  const disc = smoothstep(1.0, 0.2, r);
+  const arms = arm.pow(5.0).mul(disc).mul(smoothstep(0.05, 0.28, r));
+  const bulge = exp(r.mul(-9.0));
+  // star specks, sampled in the galaxy's own (rotating) frame
+  const a2 = ang.add(spin.mul(0.5));
+  const q = vec2(cos(a2), sin(a2)).mul(r.mul(26.0));
+  const cell = floor(q);
+  const h = hash(cell.x.add(cell.y.mul(57.0)).add(300.0));
+  const speck = smoothstep(0.3, 0.0, length(fract(q).sub(0.5)));
+  const stars = step(0.88, h).mul(speck).mul(arm.mul(0.8).add(0.2)).mul(disc);
+  const intact = smoothstep(hole, hole.add(0.14), r);
+  const rim = smoothstep(0.07, 0.0, abs(r.sub(hole))).mul(step(0.0, hole)).mul(float(1).sub(hole).max(0.0));
+  mat.colorNode = color(EMERALD)
+    .mul(arms.mul(1.25).add(disc.pow(2.0).mul(0.12)))
+    .add(color(GREEN_WHITE).mul(arms.pow(2.0).mul(0.7).add(stars.mul(1.6))))
+    .add(color(FLARE_CORE).mul(bulge.mul(core).mul(1.5)))
+    .mul(intact)
+    .add(color(GREEN_WHITE).mul(rim.mul(2.2)));
+  mat.opacityNode = gain.mul(step(r, 1.0));
+  const mesh = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat));
+  mesh.renderOrder = 21;
+  mesh.frustumCulled = false;
+  return { mesh, gain, spin, core, hole };
+}
+
 /* ── the cinematic ──────────────────────────────────────────────────────── */
 
 const gigaDrill: CinematicDef = {
@@ -572,9 +737,22 @@ const gigaDrill: CinematicDef = {
     pebble.position.set(PEBBLE_X, 4.3, topZ);
     pebble.scale.setScalar(0.001);
 
+    // Kamina's shades: his spirit over the key (fades in from slightly above, a touch small)
+    const shades = kaminaShades(fx);
+    shades.root.position.set(AX, SHADES_Y + 0.08, SHADES_Z);
+    shades.root.rotation.x = 0.1; // faces the camera, which looks up at it from below
+    shades.root.scale.setScalar(SHADES_S * 0.82);
+
+    // the heavens the drill will pierce: tilted, rolled, parked invisible (gain 0)
+    const galaxy = spiralGalaxy(fx, GALAXY_R);
+    galaxy.mesh.position.set(...GALAXY_POS);
+    galaxy.mesh.rotation.set(-0.55, 0, 0.3, 'ZXY'); // tilt the disc, then roll it in screen space
+    galaxy.mesh.scale.setScalar(0.7);
+
     /* ── per-frame: spin + energy flow + bore ring + light tracking (allocation-free) ── */
     const spin = { v: 0 };
     const flowRate = { v: 0 };
+    const galSpin = { v: 0.8 };
     let tipLight: THREE.PointLight | null = null;
     let boreLive = false;
     let lastT = -1;
@@ -586,6 +764,7 @@ const gigaDrill: CinematicDef = {
       dm.flow.value += real * flowRate.v;
       streaks.prog.value += (real * spin.v) / (Math.PI * 2);
       coreMat.flow.value += dt * 3;
+      galaxy.spin.value += real * galSpin.v;
       if (tipLight) tipLight.position.set(AX, drillRoot.position.y + DRILL_H * 0.8, AZ + 0.6);
       if (boreLive) {
         const vHole = (PED_Y - drillRoot.position.y) / DRILL_H;
@@ -636,6 +815,46 @@ const gigaDrill: CinematicDef = {
       }
     }, [], 0);
     tl.fromTo(helixHead, { value: 0 }, { value: 1.45, duration: HELIX_DUR, ease: 'power2.in', immediateRender: false }, 0);
+
+    /* ═════ Kamina's shades: watch, glint, pour into the key ═════ */
+    tl.to(shades.gain, { value: 1, duration: 0.12, ease: 'power2.out' }, 0.02);
+    tl.to(shades.root.scale, { x: SHADES_S, y: SHADES_S, z: SHADES_S, duration: 0.2, ease: 'back.out(2)' }, 0.02);
+    tl.to(shades.root.position, { y: SHADES_Y, duration: 0.24, ease: 'power2.out' }, 0.02);
+    // kira!
+    tl.fromTo(shades.glint, { value: -0.8 }, { value: 1.0, duration: 0.15, ease: 'power1.inOut', immediateRender: false }, T_GLINT);
+    tl.call(() => {
+      fx.sfx('rarity_rare', { volume: 0.3, rate: 1.5 });
+      fx.burst({
+        count: 1,
+        at: [AX + 0.56 * SHADES_S, SHADES_Y + 0.2 * SHADES_S, SHADES_Z + 0.04],
+        life: 0.24,
+        size: 0.26,
+        endScale: 0.3,
+        color: FLARE_CORE,
+        shape: 'star',
+        intensity: 3,
+      });
+    }, [], T_GLINT + 0.1);
+    // Kamina's will pours into the Core Drill: the shades collapse in a red streak onto its loop
+    tl.call(() => {
+      fx.burst({
+        count: 16,
+        at: [AX, SHADES_Y - 0.02, SHADES_Z + 0.04],
+        spread: [0.2, 0.04, 0.02],
+        velocity: { dir: [0, -1, 0], cone: 0.22, speed: [2.5, 4] },
+        life: [0.12, 0.2],
+        size: [0.025, 0.045],
+        color: [RED, DEEP_ORANGE, ORANGE],
+        drag: 1,
+        shape: 'spark',
+        stretch: 0.06,
+        intensity: 2.6,
+      });
+    }, [], 0.33);
+    tl.to(shades.root.position, { y: PED_Y + CORE_H - 0.02, z: AZ + 0.05, duration: T_TURN - 0.32, ease: 'power3.in' }, 0.32);
+    tl.to(shades.root.scale, { x: 0.04, y: 0.04, z: 0.04, duration: T_TURN - 0.32, ease: 'power3.in' }, 0.32);
+    tl.to(shades.gain, { value: 0, duration: 0.05, ease: 'power1.in' }, T_TURN - 0.04);
+    tl.set(shades.root, { visible: false }, T_TURN + 0.02);
     // the coil closes on the key: spiral power charges it
     tl.call(() => {
       fx.burst({
@@ -653,7 +872,7 @@ const gigaDrill: CinematicDef = {
       });
     }, [], T_CHARGE);
     tl.fromTo(coreMat.charge, { value: 0.8 }, { value: 2.6, duration: 0.05, ease: 'power2.out', immediateRender: false }, T_CHARGE);
-    tl.to(coreMat.charge, { value: 1.2, duration: 0.2, ease: 'power2.out' }, T_CHARGE + 0.05);
+    tl.to(coreMat.charge, { value: 1.2, duration: 0.1, ease: 'power2.out' }, T_CHARGE + 0.05);
     // hover, then the Core Drill plunges tip first
     tl.to(coreRoot.position, { y: CORE_HOVER_Y - 0.07, duration: T_CHARGE, ease: 'sine.inOut' }, 0);
     tl.to(coreRoot.position, { y: PED_Y + CORE_H + 0.002, duration: T_KEY - T_CHARGE, ease: 'power3.in' }, T_CHARGE);
@@ -701,7 +920,10 @@ const gigaDrill: CinematicDef = {
         hot: 1,
         intensity: 3,
       });
-    }, [], T_KEY + 0.1);
+    }, [], T_TURN);
+    // …and the Core Drill flares with it
+    tl.to(coreMat.charge, { value: 3.4, duration: 0.03, ease: 'power2.out' }, T_TURN);
+    tl.to(coreMat.charge, { value: 1.6, duration: 0.14, ease: 'power2.in' }, T_TURN + 0.03);
     // the key sinks into the lock
     tl.to(coreRoot.position, { y: PED_Y - 0.08, duration: 0.09, ease: 'power3.in' }, T_KEY + 0.16);
     tl.set(coreRoot, { visible: false }, T_KEY + 0.25);
@@ -879,6 +1101,14 @@ const gigaDrill: CinematicDef = {
     // the shaft of light tightens around the bore
     tl.call(() => fx.key({ color: KEY_SPIRAL, intensity: 1.35, angle: 0.19, duration: 0.45 }), [], 1.1);
 
+    /* ═════ the heavens: a spiral galaxy turns above the apex as the camera tilts up ═════ */
+    tl.to(galaxy.gain, { value: 1, duration: 0.42, ease: 'power1.in' }, T_HEAVENS);
+    tl.to(galaxy.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'power2.out' }, T_HEAVENS);
+    // it winds up and its core heats as the drill closes in
+    tl.fromTo(galSpin, { v: 0.8 }, { v: 5.5, duration: T_PEAK - T_HEAVENS, ease: 'power2.in', immediateRender: false }, T_HEAVENS);
+    tl.to(galaxy.core, { value: 2.2, duration: 0.3, ease: 'power1.in' }, T_PEAK - 0.3);
+    tl.to(galaxy.core, { value: 3.4, duration: 0.03, ease: 'power2.out' }, T_PEAK);
+
     /* ═════ the peak: anamorphic glint, the room inhales, hit-stop ═════ */
     // the tip breaks through just before the hold, so the frozen frame shows an open umbrella of streaks
     tl.call(() => {
@@ -951,6 +1181,24 @@ const gigaDrill: CinematicDef = {
       groundRing.gain.value = 1;
       fx.tween(tipRing.prog, { value: 1, duration: 0.5, ease: 'power2.out', onComplete: () => fx.remove(tipRing.mesh) });
       fx.tween(groundRing.prog, { value: 1, duration: 0.55, ease: 'power2.out', onComplete: () => fx.remove(groundRing.mesh) });
+      // the heavens are pierced: the galaxy is punched open from its core and blown apart
+      galSpin.v = 9;
+      fx.tween(galaxy.hole, { value: 1.15, duration: 0.42, ease: 'power2.out' });
+      fx.tween(galaxy.mesh.scale, { x: 1.4, y: 1.4, z: 1.4, duration: 0.45, ease: 'power2.out' });
+      fx.tween(galaxy.gain, { value: 0, duration: 0.45, ease: 'power1.in', onComplete: () => fx.remove(galaxy.mesh) });
+      fx.burst({
+        count: 26,
+        at: GALAXY_POS,
+        spread: [1.1, 0.45, 0.3],
+        velocity: { radial: [0.6, 1.8], swirl: [1, 2.5] },
+        life: [0.3, 0.5],
+        size: [0.05, 0.1],
+        endScale: 0.2,
+        color: [GREEN_WHITE, FLARE_CORE, EMERALD_HOT],
+        drag: 1.5,
+        shape: 'star',
+        intensity: 2.6,
+      });
       // tip blast: emerald sparks thrown on a spiral, red-orange hot sparks
       fx.burst({
         count: 150,
@@ -1045,7 +1293,7 @@ const gigaDrill: CinematicDef = {
         at: [AX, 1.3, AZ],
         spread: [1.8, 1.0, 0.8],
         velocity: { dir: [0, 1, 0], cone: 0.6, speed: [0.2, 0.7] },
-        life: [0.8, 1.3],
+        life: [0.55, 0.85],
         size: [0.02, 0.04],
         color: [EMERALD, ORANGE, SPARK_HOT],
         gravity: -0.6,
@@ -1073,7 +1321,7 @@ const gigaDrill: CinematicDef = {
           at: [AX + sx, 4.0, AZ - 0.5],
           spread: [0.7, 0.2, 0.6],
           velocity: { dir: [0, -1, 0], cone: 0.2, speed: [0.5, 1.5] },
-          life: [0.9, 1.2],
+          life: [0.7, 0.9],
           size: [0.03, 0.07],
           endScale: 1,
           color: [TRAVERTINE, '#A9A193', '#8A8377'],
@@ -1113,29 +1361,29 @@ const gigaDrill: CinematicDef = {
         hot: 1,
         intensity: 3,
       });
-      // …and a puff of travertine dust
+      // …and a small puff of travertine dust that lifts up and back, off the nameplate
       fx.burst({
-        count: 12,
+        count: 8,
         at: hit,
-        spread: 0.04,
-        velocity: { dir: [0, 1, 0], cone: 1.3, speed: [0.3, 0.9] },
-        life: [0.4, 0.65],
-        size: [0.06, 0.12],
-        endScale: 2.2,
+        spread: 0.03,
+        velocity: { dir: [0, 0.857, -0.514], cone: 0.7, speed: [0.4, 0.9] },
+        life: [0.28, 0.42],
+        size: [0.05, 0.09],
+        endScale: 1.8,
         color: [TRAVERTINE, '#B5AD9E'],
-        gravity: 0.8,
+        gravity: -0.6,
         drag: 2.2,
         shape: 'smoke',
         blend: 'alpha',
-        intensity: 0.75,
+        intensity: 0.7,
       });
-      // hop off the slab, out of the story
+      // hop off the slab and drop BEHIND it (inside its silhouette): the slab hides it, nothing pops
       const hop = fx.timeline();
-      hop.to(pebble.position, { x: PEBBLE_X + 0.4, duration: 0.5, ease: 'none' }, 0);
-      hop.to(pebble.position, { y: topY + 0.3, duration: 0.14, ease: 'power2.out' }, 0);
-      hop.to(pebble.position, { y: PED_Y - 0.2, duration: 0.36, ease: 'power2.in' }, 0.14);
-      hop.to(pebble.rotation, { x: '+=6', z: '-=4', duration: 0.5, ease: 'none' }, 0);
-      hop.set(pebble, { visible: false }, 0.5);
+      hop.to(pebble.position, { x: PEBBLE_X + 0.16, z: topZ - 0.45, duration: 0.28, ease: 'none' }, 0);
+      hop.to(pebble.position, { y: topY + 0.2, duration: 0.1, ease: 'power2.out' }, 0);
+      hop.to(pebble.position, { y: topY - 0.7, duration: 0.18, ease: 'power2.in' }, 0.1);
+      hop.to(pebble.rotation, { x: '+=4', z: '-=3', duration: 0.28, ease: 'none' }, 0);
+      hop.set(pebble, { visible: false }, 0.28);
     }, [], T_BONK);
     rattle(ctx, tl, T_BONK, 0.012, 0.12, 4);
     squash(ctx, tl, T_BONK, 0.045, 0.2);

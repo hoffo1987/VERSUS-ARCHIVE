@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { uniform, float, color, mix, abs, dot, normalView, positionViewDirection, texture } from 'three/tsl';
+import { uniform, float, color, mix, abs, dot, floor, uv, vec2, normalView, positionViewDirection, texture } from 'three/tsl';
 import type { CinematicDef, EntranceContext } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
@@ -15,12 +15,13 @@ import { reveal, enterFrom, settle, squash, rattle, mixHex } from '../choreo';
  *  0.78  BANG. A railgun beam (electric blue sheath, white core, crackling arc) fires from
  *        off-screen left and nails the coin dead-on: hit-stop freeze, white frame, gold sparks
  *        frozen mid-air, the coin rings white-hot and is kicked out of frame. "+RICOSHOT" pops on
- *        the style feed.
+ *        the style feed and, inside the freeze, the STYLE RANK letter rolls D → C → B → A.
  *  0.80  The beam RICOCHETS straight down onto the pedestal, amplified and blood-red: the camera
  *        whips down with it, red-blue spark explosion, ground shockwave, scorched fissures, fireball,
- *        table slabs jump, heavy shake.
+ *        table slabs jump, heavy shake. Rank: S — SUPREME.
  *  0.88  The slab is forged inside the beam column and SLAMS down to rest at 1.14 (afterimages, squash,
- *        second micro hit-stop). Blood is fuel: red sparks rain on it while the smoke rolls.
+ *        second micro hit-stop) and the meter maxes out: ULTRAKILL. Blood is fuel: red sparks rain on
+ *        it, then the spray is DRAWN INTO the slab (V1 heals on blood) and its kintsugi flares.
  *  1.62  Coda — "la moneta decide": the coin falls back from the sky, lands on its edge on the
  *        pedestal with a tink, wobbles like Euler's disk, lies flat, glints and pops like a
  *        collected pickup. The slab sits clean and readable for the final beat.
@@ -149,6 +150,91 @@ function makeTag(fx: FxScope, red: string, redHot: string): Tag {
   return { mesh, op };
 }
 
+/* ── style meter: the rank climbs D → C → B → A → S → ULTRAKILL (one atlas, a row uniform) ──── */
+const RANKS: readonly (readonly [string, string, string])[] = [
+  ['D', 'ESTRUCTIVE', '#7FA8F2'],
+  ['C', 'HAOTIC', '#6CCB72'],
+  ['B', 'RUTAL', '#F2CE48'],
+  ['A', 'NARCHIC', '#FF8D3A'],
+  ['S', 'UPREME', '#FF3A2E'],
+  ['ULTRAKILL', '', GOLD_HOT],
+];
+const RANK_S = 4;
+const RANK_UK = 5;
+const ROW_H = 240;
+
+interface Rank {
+  mesh: THREE.Mesh;
+  op: FU;
+  row: FU;
+  flash: FU;
+}
+
+function makeRank(fx: FxScope, red: string): Rank {
+  const N = RANKS.length;
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = ROW_H * N;
+  const g = c.getContext('2d')!;
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  const font = (px: number) => `italic 800 ${Math.floor(px)}px "Syne", "Oswald", sans-serif`;
+  // the game's chunky hard drop shadow: legible over every flash
+  g.shadowColor = 'rgba(8, 6, 6, 0.92)';
+  g.shadowOffsetX = 7;
+  g.shadowOffsetY = 7;
+  g.shadowBlur = 0;
+  RANKS.forEach(([head, tail, ink], i) => {
+    const base = i * ROW_H + 182;
+    const small = 0.46; // the rest of the word, set beside the big letter (D|ESTRUCTIVE)
+    let big = tail ? 200 : 168;
+    g.font = font(big);
+    let hw = g.measureText(head).width;
+    g.font = font(big * small);
+    let tw = tail ? g.measureText(tail).width + 8 : 0;
+    const fit = Math.min(1, 960 / (hw + tw));
+    big *= fit;
+    hw *= fit;
+    tw *= fit;
+    const x0 = (1024 - hw - tw) / 2;
+    g.font = font(big);
+    if (tail) g.fillStyle = ink;
+    else {
+      const grad = g.createLinearGradient(0, base - big * 0.78, 0, base);
+      grad.addColorStop(0, '#FFF4CC');
+      grad.addColorStop(0.5, GOLD_HOT);
+      grad.addColorStop(1, GOLD);
+      g.fillStyle = grad;
+    }
+    g.fillText(head, x0, base);
+    if (tail) {
+      g.font = font(big * small);
+      g.fillStyle = '#F2EDE4';
+      g.fillText(tail, x0 + hw + 8 * fit, base);
+    }
+    g.fillStyle = tail ? ink : red;
+    g.fillRect(x0, base + 16, hw + tw, 8);
+  });
+  const tex = fx.track(new THREE.CanvasTexture(c));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+
+  const op = uniform(0);
+  const row = uniform(0);
+  const flash = uniform(0);
+  const mat = fx.track(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }));
+  // row 0 is the top of the canvas (= the top of the texture)
+  const px = texture(tex, vec2(uv().x, uv().y.add(float(N - 1).sub(floor(row))).div(N)));
+  mat.colorNode = px.rgb.mul(flash.mul(1.6).add(1.2));
+  mat.opacityNode = px.a.mul(op);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.25, (1.25 * ROW_H) / 1024), mat);
+  mesh.renderOrder = 41;
+  mesh.frustumCulled = false;
+  return { mesh, op, row, flash };
+}
+
 /* scratch vectors (no allocations in per-frame hooks / hot callbacks) */
 const _dir = new THREE.Vector3();
 const _tmp = new THREE.Vector3();
@@ -201,6 +287,18 @@ const ultrakillRicochet: CinematicDef = {
     tag.mesh.position.copy(TAG_AT);
     tag.mesh.scale.setScalar(0.0001);
     fx.add(tag.mesh);
+    // the rank letter rides above the feed (hidden with it until the shot)
+    const rank = makeRank(fx, RED);
+    rank.mesh.position.set(0, 0.37, 0.001);
+    tag.mesh.add(rank.mesh);
+    const rankUp = (k: number, punch: number): void => {
+      rank.row.value = k;
+      rank.flash.value = 1;
+      fx.fromTo(rank.mesh.scale, { x: 1 + punch, y: 1 + punch, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.12 + punch * 0.3, ease: 'back.out(2.6)', overwrite: true });
+      fx.tween(rank.flash, { value: 0, duration: 0.1 + punch * 0.5, ease: 'power2.out', overwrite: true });
+    };
+    const face = ctx.rest.position.clone();
+    face.z += 0.12;
 
     let coinTrail: ((fade?: number) => void) | null = null;
 
@@ -307,6 +405,9 @@ const ultrakillRicochet: CinematicDef = {
       tt.to(tag.op, { value: 1, duration: 0.05 }, 0);
       tt.to(tag.mesh.position, { y: TAG_AT.y + 0.16, duration: 0.34, ease: 'power1.in' }, 0.3);
       tt.to(tag.op, { value: 0, duration: 0.18, ease: 'power2.in' }, 0.44);
+      // the style rank rolls up inside the freeze: D → C → B → A (S lands with the ricochet)
+      tt.to(rank.op, { value: 1, duration: 0.04 }, 0);
+      for (let k = 0; k < RANK_S; k++) tt.call(() => rankUp(k, 0.12 + k * 0.03), [], k * 0.035);
     }, [], 0.78);
     // chroma is a spike, not a filter: almost clean again when the slab arrives
     tl.call(() => void fx.post('chroma', 0.003, 0.15), [], 0.82);
@@ -321,6 +422,7 @@ const ultrakillRicochet: CinematicDef = {
     // RICOCHET — straight down onto the pedestal, amplified and blood-red
     tl.call(() => {
       const hit = _hit;
+      rankUp(RANK_S, 0.24);
       fx.beam(hit, pedHit, { color: RED, width: 0.19, duration: 0.3, intensity: 3.2, attack: 0.02 });
       fx.beam(hit, pedHit, { color: RED_HOT, width: 0.04, duration: 0.24, intensity: 4, attack: 0.02 });
       fx.bolt(hit, pedHit, { color: BLUE_HOT, segments: 14, jitter: 0.05, branches: 2, duration: 0.3, width: 0.015, intensity: 4.5 });
@@ -345,7 +447,7 @@ const ultrakillRicochet: CinematicDef = {
       fx.shockwave(pedHit, { color: RED, radius: 3.4, duration: 0.6, facing: 'y', intensity: 4, thickness: 0.06 });
       fx.shockwave(_tmp.copy(ped).setY(ped.y + 0.012), { color: BLUE_HOT, radius: 2.5, duration: 0.5, facing: 'y', intensity: 3, thickness: 0.045, delay: 0.06 });
       fx.sphere(_tmp.copy(ped).setY(ped.y + 0.15), { mode: 'energy', radius: 0.7, color: RED, intensity: 3, duration: 0.34, grow: 0.07 });
-      fx.crack(_tmp.copy(ped).setY(ped.y + 0.006), { color: RED, radius: 0.95, duration: 1.5, intensity: 4, scale: 3.6 });
+      fx.crack(_tmp.copy(ped).setY(ped.y + 0.006), { color: RED, radius: 0.95, duration: 1.3, intensity: 4, scale: 3.6 });
       fx.burst({
         count: 90,
         at: _tmp.copy(ped).setY(ped.y + 0.06),
@@ -381,7 +483,7 @@ const ultrakillRicochet: CinematicDef = {
         at: _tmp.copy(ped).setY(ped.y + 0.1),
         ring: { radius: [0.3, 0.8], axis: 'y' },
         velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.3, 0.8], radial: [0.6, 1.4] },
-        life: [1.0, 1.6],
+        life: [0.8, 1.2],
         size: [0.35, 0.7],
         endScale: 2.2,
         color: ['#5A2A2A', '#6B3A34', '#4A2424'],
@@ -424,6 +526,7 @@ const ultrakillRicochet: CinematicDef = {
     tl.call(() => {
       fx.sfx('card_place', { volume: 0.75 });
       fx.hitStop(0.05, 0.06);
+      rankUp(RANK_UK, 0.5); // the meter maxes out
       fx.shake(0.32);
       fx.shockwave(pedHit, { color: RED_HOT, radius: 2.4, duration: 0.45, facing: 'y', intensity: 3.2, thickness: 0.07 });
       fx.light(_tmp.copy(ped).setY(ped.y + 0.12).add(_dir.set(0, 0, 0.7)), { color: RED_HOT, intensity: 10, duration: 0.35 });
@@ -448,7 +551,7 @@ const ultrakillRicochet: CinematicDef = {
         at: _tmp.copy(ped).setY(ped.y + 0.12),
         ring: { radius: [0.5, 0.9], axis: 'y' },
         velocity: { radial: [0.8, 1.6] },
-        life: [0.8, 1.2],
+        life: [0.7, 1.0],
         size: [0.3, 0.55],
         endScale: 2,
         color: ['#5A2A2A', '#6B3A34'],
@@ -504,7 +607,45 @@ const ultrakillRicochet: CinematicDef = {
       fx.key({ intensity: 0.85, color: mixHex('#FFE9CF', BLUE, 0.1), angle: 0.26, duration: 0.5 });
       fx.pedestalGlow(mixHex(RED, GOLD, 0.35), 2.4, 0.6);
     }, [], 1.3);
-    tl.call(() => slab.sweep(0.6, 2.0), [], 1.34);
+    tl.to(rank.op, { value: 0, duration: 0.2, ease: 'power2.in' }, 1.5);
+
+    // blood is fuel: what's left of the spray is DRAWN INTO the slab — V1 heals on it
+    tl.call(() => {
+      fx.stream({
+        rate: 200,
+        duration: 0.18,
+        count: 0,
+        at: face,
+        ring: { radius: [1.02, 1.18], axis: 'z' },
+        velocity: { radial: [-3.5, -3.3] },
+        life: [0.31, 0.33],
+        size: [0.03, 0.05],
+        color: [RED, RED_HOT, BLOOD],
+        shape: 'spark',
+        stretch: 0.06,
+        hot: 0.25,
+        intensity: [1.8, 2.4],
+      });
+      fx.burst({
+        count: 24,
+        at: face,
+        ring: { radius: [0.8, 1.05], axis: 'z' },
+        velocity: { radial: [-2.2, -1.9] },
+        life: [0.42, 0.48],
+        size: [0.1, 0.18],
+        endScale: 0.3,
+        color: [BLOOD, DEEP_RED],
+        shape: 'dot',
+        intensity: 0.9,
+      });
+    }, [], 1.26);
+    // ...and drinks it: a red halo tightens onto the glass, the kintsugi flares
+    tl.call(() => {
+      slab.pulse(3.4, 0.5);
+      fx.burst({ count: 1, at: face, life: 0.26, size: 2.7, endScale: 0.4, color: RED_HOT, shape: 'ring', intensity: 1.1 });
+      fx.light(face, { color: RED_HOT, intensity: 7, duration: 0.4, distance: 4 });
+    }, [], 1.6);
+    tl.call(() => slab.sweep(0.5, 2.0), [], 1.66);
 
     /* ── CODA · la moneta decide ───────────────────────────────────────── */
     tl.set(coin.root.position, { x: LAND.x + 0.06, y: 4.5, z: LAND.z - 0.04 }, 1.62);
@@ -551,7 +692,7 @@ const ultrakillRicochet: CinematicDef = {
         spread: 0.05,
         velocity: { dir: [0, 1, 0], cone: 0.8, speed: [0.6, 1.6] },
         life: [0.25, 0.45],
-        size: [0.03, 0.06],
+        size: [0.025, 0.05],
         color: [GOLD_HOT, GOLD],
         gravity: -0.5,
         drag: 2,

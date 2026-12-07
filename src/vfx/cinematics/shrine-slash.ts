@@ -8,12 +8,13 @@ import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo'
 import { SLAB, PEDESTAL } from '../../engine/layout';
 
 /**
- * TEMPIO DEI TAGLI — Ryomen Sukuna (Jujutsu Kaisen). ~2.55 s (+0.45 s director prelude).
+ * TEMPIO DEI TAGLI — Ryomen Sukuna (Jujutsu Kaisen). ~2.75 s (+0.45 s director prelude).
  *
  * 0.00  Domain expansion. The vault drops to black in 0.16 s; a deep blood haze rolls over the
  *       table, ash rises, and the Malevolent Shrine surfaces behind the pedestal: a black
- *       temple silhouette (upturned roofs, horns, a fanged maw that frames the slab) against a
- *       blood-red glow. Two pairs of red eyes open in the dark where the slab will be.
+ *       temple silhouette (upturned roofs, horns, a fanged maw that frames the slab) standing on
+ *       two heaps of skulls and bones, trophies hung from its eaves, against a blood-red glow
+ *       that burns through every eye socket. Two pairs of red eyes open where the slab will be.
  * 0.24  A single red glint runs across the dark — the blade you never see.
  * 0.40  The flurry: ~36 near-invisible cuts (camera-facing in the air, flat on the basalt and
  *       on the pedestal disc), each 80–120 ms with a tiny spark spray, in an accelerating
@@ -23,12 +24,17 @@ import { SLAB, PEDESTAL } from '../../engine/layout';
  * 1.62  STOP. Every sound is cut, shake killed, time freezes (sparks hang mid-air), the image
  *       drains to near black. In the silence a faint hairline X is already there — the cut
  *       has happened, the world just hasn't noticed yet.
- * 1.78  DISMANTLE. The X flares: two huge crossing strokes (bone, then blood) 50 ms apart,
- *       a short white-out, hit-stop, the shrine is sliced into four wedges that slide apart
- *       with red-hot edges, and the slab is revealed in the crossing in a burst of
- *       bone-white dust and bone chips.
- * 2.05  Aftermath: glint over the glass, Sukuna's eyes flash red once (callback to the dark),
- *       the vault's light returns and the slab settles at rest.
+ * 1.78  The X flares: DISMANTLE (bone) then CLEAVE (blood), two huge crossing strokes 50 ms
+ *       apart, a short white-out, hit-stop; the shrine is sliced into four wedges that drift
+ *       apart, smouldering, and the slab is revealed in the crossing in a burst of bone-white
+ *       dust and bone chips.
+ * 2.00  「開」 OPEN. Sukuna's eyes flash red once (callback to the dark); fire gathers above the
+ *       slab into a flame bow with an arrow nocked, pointing at the sliced temple's roof.
+ * 2.10  FUGA. The arrow is loosed: a white-hot head and a fire streak flying up and away.
+ * 2.22  It detonates in the roof: fire dome, column of flame, orange backlight rimming the
+ *       slab; a burn front spreads from the hit and eats the wedges — skulls and all — with
+ *       ember-hot edges. The domain is gone by ~2.45.
+ * 2.48  Only embers drift in the dark behind; the slab settles clean at rest (2.75).
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -39,6 +45,10 @@ const ASH = '#BDB2A2';
 const DEEP = '#2A0206';
 const HAZE = '#4A0710';
 const HOT = '#FF6A52';
+/** Fuga's flame: hotter and yellower than the domain's blood, so the arrow reads as fire, not a cut. */
+const FLAME = '#FF7A1F';
+const FLAME_HOT = '#FFC266';
+const CHAR = '#2A140C';
 
 /* ── timeline anchors (seconds, from the end of the director prelude) ── */
 const EYES = 0.07;
@@ -48,7 +58,11 @@ const FLURRY_END = 1.58;
 const STOP = 1.62;
 const CUT1 = 1.78;
 const CUT2 = 1.83;
-const SETTLE = 2.3;
+const OPEN = 2.0;
+const LOOSE = 2.1;
+const FLIGHT = 0.12;
+const FUGA = LOOSE + FLIGHT;
+const SETTLE = 2.48;
 
 /* ── camera ── */
 /** Drawn back and up so the table is in frame for the flurry. */
@@ -77,6 +91,8 @@ const DX0 = -3.7;
 const DX1 = 3.7;
 const DY0 = -2.0;
 const DY1 = 2.35;
+/** Design height of the lattice windows: where the Fuga arrow strikes and the burn front starts. */
+const ROOF_Y = 1.39;
 
 /* ── deterministic choreography RNG (curated layout; particles stay random) ── */
 function mulberry32(seed: number): () => number {
@@ -129,7 +145,8 @@ function makeLine(fx: FxScope, len: number, width: number, tint: string, intensi
 
 /* ── shrine silhouette (white on transparent, design units → canvas) ── */
 function shrineTexture(fx: FxScope): THREE.CanvasTexture {
-  const cw = 1024;
+  // 2048 px: the plane is magnified behind the slab, and the skulls' sockets must stay crisp
+  const cw = 2048;
   const ch = Math.round((cw * (DY1 - DY0)) / (DX1 - DX0));
   const c = document.createElement('canvas');
   c.width = cw;
@@ -153,6 +170,47 @@ function shrineTexture(fx: FxScope): THREE.CanvasTexture {
   };
   const mirror = (pts: readonly (readonly number[])[]): (readonly number[])[] =>
     pts.map((p) => (p.length === 4 ? [-p[0]!, p[1]!, -p[2]!, p[3]!] : [-p[0]!, p[1]!]));
+  const k = cw / (DX1 - DX0);
+  /** A skull (r = cranium radius, design units); sockets, nose and tooth gaps are punched through, so the glow burns in them. */
+  const skull = (x: number, y: number, r: number, tilt: number): void => {
+    const s = r * k;
+    g.save();
+    g.translate(X(x), Y(y));
+    g.rotate(tilt);
+    g.beginPath();
+    g.ellipse(0, -s * 0.12, s, s * 0.88, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(-s * 0.52, s * 0.4, s * 1.04, s * 0.58);
+    g.globalCompositeOperation = 'destination-out';
+    for (const ex of [-1, 1]) {
+      g.beginPath();
+      g.ellipse(ex * s * 0.37, s * 0.08, s * 0.25, s * 0.29, ex * 0.35, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.beginPath();
+    g.moveTo(0, s * 0.38);
+    g.lineTo(-s * 0.1, s * 0.62);
+    g.lineTo(s * 0.1, s * 0.62);
+    g.closePath();
+    g.fill();
+    for (const tx of [-0.26, 0, 0.26]) g.fillRect((tx - 0.035) * s, s * 0.76, s * 0.07, s * 0.24);
+    g.restore();
+  };
+  const bone = (x: number, y: number, len: number, w: number, ang: number): void => {
+    const L = len * k;
+    const W = w * k;
+    g.save();
+    g.translate(X(x), Y(y));
+    g.rotate(ang);
+    g.fillRect(-L / 2, -W / 2, L, W);
+    for (const sx of [-1, 1])
+      for (const sy of [-1, 1]) {
+        g.beginPath();
+        g.arc((sx * L) / 2, sy * W * 0.55, W * 0.72, 0, Math.PI * 2);
+        g.fill();
+      }
+    g.restore();
+  };
 
   g.fillStyle = '#FFFFFF';
   // stone base + plinth (mostly hidden behind the table)
@@ -222,6 +280,38 @@ function shrineTexture(fx: FxScope): THREE.CanvasTexture {
     [0, 1.92],
     [-0.05, 1.98],
   ]);
+  // the shrine stands on its victims: two heaps of skulls and bones banked against the base
+  // (rows below y ≈ -0.75 hide behind the table; the upper ones flank the slab), trophies on the eaves
+  const rng = mulberry32(0x5ca1);
+  const J = (a: number): number => (rng() * 2 - 1) * a;
+  const rows = [
+    [-1.04, 0.98, 2.5, 0.13],
+    [-0.86, 1.06, 2.36, 0.122],
+    [-0.69, 1.16, 2.22, 0.116],
+    [-0.53, 1.28, 2.06, 0.11],
+    [-0.38, 1.42, 1.9, 0.102],
+    [-0.24, 1.56, 1.76, 0.094],
+  ] as const;
+  for (const sg of [-1, 1]) {
+    for (const [bx, by, bl, ba] of [
+      [2.32, -0.58, 0.46, 0.95],
+      [1.22, -0.44, 0.38, -0.7],
+      [2.0, -0.3, 0.32, 2.0],
+      [1.7, -0.78, 0.5, 0.25],
+    ] as const)
+      bone(sg * bx, by, bl, 0.035, sg * ba);
+    for (const [y, x0, x1, r] of rows) {
+      const n = Math.max(1, Math.round((x1 - x0) / (r * 1.85)));
+      for (let i = 0; i < n; i++) {
+        const x = x0 + ((i + 0.5) * (x1 - x0)) / n + J(0.03);
+        skull(sg * x, y + J(0.025), r * (0.92 + 0.14 * rng()), sg * J(0.35));
+      }
+    }
+    rect(sg * 2.13 - 0.008, 0.8, sg * 2.13 + 0.008, 1.04);
+    skull(sg * 2.13, 0.72, 0.085, sg * 0.12);
+    rect(sg * 1.62 - 0.007, 0.74, sg * 1.62 + 0.007, 0.86);
+    skull(sg * 1.62, 0.665, 0.072, -sg * 0.1);
+  }
   // lattice windows: holes the red glow shines through
   g.globalCompositeOperation = 'destination-out';
   for (const cx of [-0.55, 0, 0.55]) rect(cx - 0.13, 1.355, cx + 0.13, 1.425);
@@ -244,6 +334,10 @@ interface Shrine {
   op: FU;
   glow: FU;
   edge: FU;
+  /** Fuga's burn front: 0 = intact, ≥ 1.1 = consumed (spreads from the roof hit). */
+  burn: FU;
+  /** 0 = blood glow, 1 = the backlight turns to flame. */
+  fire: FU;
   pieces: ShrinePiece[];
   base: THREE.Vector3;
 }
@@ -257,7 +351,11 @@ function makeShrine(fx: FxScope, blood: string): Shrine {
   const deep = uniform(new THREE.Color(DEEP));
   const red = uniform(new THREE.Color(blood));
   const hot = uniform(new THREE.Color(HOT));
-  const nA = new THREE.Vector2(-Math.sin(XA), Math.cos(XA));
+  const burn = uniform(0);
+  const fire = uniform(0);
+  const flame = uniform(new THREE.Color(FLAME));
+  const ember = uniform(new THREE.Color(FLAME_HOT));
+  const nA =new THREE.Vector2(-Math.sin(XA), Math.cos(XA));
   const nB = new THREE.Vector2(-Math.sin(XB), Math.cos(XB));
   const w = (DX1 - DX0) * SH_S;
   const h = (DY1 - DY0) * SH_S;
@@ -289,9 +387,16 @@ function makeShrine(fx: FxScope, blood: string): Shrine {
     const line = smoothstep(0.022, 0.0, min(abs(dA), abs(dB))).mul(edge);
     // per-pixel dither so the deep-red gradient never bands in low-precision targets
     const dither = hash(screenCoordinate.x.add(screenCoordinate.y.mul(1973.0))).sub(0.5).mul(0.24).add(1.0);
-    const glowCol = mix(deep, red, g.pow(0.6)).mul(field).mul(glow).add(hot.mul(g.pow(5.0)).mul(glow).mul(0.35)).mul(dither);
-    mat.colorNode = mix(glowCol.add(red.mul(line).mul(1.5)), hot.mul(line).mul(4.0), sil);
-    mat.opacityNode = max(field.mul(0.95).min(1.0), sil).add(line.mul(0.4)).min(1.0).mul(op).mul(mask);
+    // Fuga: a ragged burn front spreads from the arrow's hit on the roof and eats silhouette and glow alike
+    const bn = mx_noise_float(vec3(p.x.mul(2.3), p.y.mul(2.3).sub(time.mul(0.8)), 3.1)).mul(0.5).add(0.5);
+    const burnKey = length(p.sub(vec2(0, ROOF_Y))).div(4.2).mul(0.62).add(bn.mul(0.38));
+    const alive = smoothstep(burn, burn.add(0.05), burnKey);
+    const front = smoothstep(0.06, 0.0, abs(burnKey.sub(burn.add(0.025)))).mul(burn.mul(25.0).min(1.0));
+    const redF = mix(red, flame, fire);
+    const glowCol = mix(deep, redF, g.pow(0.6)).mul(field).mul(glow).add(hot.mul(g.pow(5.0)).mul(glow).mul(0.35)).mul(dither);
+    const body = max(field.mul(0.95).min(1.0), sil);
+    mat.colorNode = mix(glowCol.add(redF.mul(line).mul(1.5)), hot.mul(line).mul(4.0), sil).add(ember.mul(front).mul(5.0));
+    mat.opacityNode = body.add(line.mul(0.4)).min(1.0).mul(alive).add(front.mul(body.max(0.4))).min(1.0).mul(op).mul(mask);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     mesh.position.copy(base);
     mesh.frustumCulled = false;
@@ -300,7 +405,7 @@ function makeShrine(fx: FxScope, blood: string): Shrine {
     const dir = new THREE.Vector2(nA.x * a + nB.x * b, nA.y * a + nB.y * b).normalize();
     pieces.push({ mesh, dir, spin: (a * b > 0 ? 1 : -1) * 0.06 * (dir.y > 0 ? 1 : -1) });
   }
-  return { op, glow, edge, pieces, base };
+  return { op, glow, edge, burn, fire, pieces, base };
 }
 
 /* ── the flurry ── */
@@ -398,6 +503,18 @@ const shrineSlash: CinematicDef = {
     const hairA = makeLine(fx, 6.6, 0.006, BONE, 1.4);
     const hairB = makeLine(fx, 6.6, 0.006, blood, 2.0);
     const cuts = buildCuts();
+    // Fuga's dome and column, parked under the floor (still rendered) so their programs compile now
+    const park = new THREE.Vector3(0, -50, 0);
+    fx.sphere(park, { mode: 'energy', intensity: 0, delay: 30 });
+    fx.pillar(park, { intensity: 0, delay: 30 });
+    /** The roof wedge: Fuga's target. */
+    const roof = shrine.pieces.reduce((a, b) => (b.dir.y > a.dir.y ? b : a));
+    /** Invisible carrier of the arrow's head, sparks and trail. */
+    const arrow = new THREE.Object3D();
+    const fugaHit = new THREE.Vector3();
+    let stopTrail: ((fade?: number) => void) | null = null;
+    let stopHead: (() => void) | null = null;
+    let stopSparks: (() => void) | null = null;
 
     /* ── 0.00 — the domain closes: darkness, blood haze, the shrine surfaces ── */
     tl.call(() => {
@@ -650,7 +767,7 @@ const shrineSlash: CinematicDef = {
           at,
           spread: 0.1,
           velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.2, 0.6] },
-          life: [0.6, 0.95],
+          life: [0.4, 0.58],
           size: [0.1, 0.2],
           endScale: 2,
           color: [BONE, '#E4D8C6'],
@@ -705,12 +822,11 @@ const shrineSlash: CinematicDef = {
       fx.sfx('mythic_glass', { volume: 0.45, rate: 0.92 });
       sparksAlong(XB, blood);
 
-      // the shrine falls apart along the X
+      // the shrine falls apart along the X — and hangs there in four smouldering wedges, waiting for Fuga
       shrine.edge.value = 3.2;
       fx.tween(shrine.edge, { value: 0, duration: 0.45, ease: 'power2.in' });
       shrine.glow.value = 2.2;
-      fx.tween(shrine.glow, { value: 0, duration: 0.55, ease: 'power2.in', overwrite: true });
-      fx.tween(shrine.op, { value: 0, duration: 0.45, delay: 0.1, ease: 'power2.in' });
+      fx.tween(shrine.glow, { value: 0.75, duration: 0.3, ease: 'power2.out', overwrite: true });
       for (const pc of shrine.pieces) {
         const d = 0.5 * SH_S;
         fx.tween(pc.mesh.position, {
@@ -736,7 +852,7 @@ const shrineSlash: CinematicDef = {
           at: edgeAt,
           spread: [sx, sy, 0.05],
           velocity: { dir: [dx, dy * 0.8 + 0.2, 0.15], cone: 0.55, speed: [0.5, 1.5] },
-          life: [0.8, 1.25],
+          life: [0.48, 0.62],
           size: [0.14, 0.3],
           endScale: 2.4,
           color: [BONE, '#E4D8C6', ASH],
@@ -753,7 +869,7 @@ const shrineSlash: CinematicDef = {
         at: center,
         spread: [0.5, 0.8, 0.08],
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [1.5, 3.5] },
-        life: [0.6, 1.1],
+        life: [0.45, 0.62],
         size: [0.025, 0.06],
         color: [BONE, ASH, '#D9CDBB'],
         drag: 1,
@@ -768,7 +884,7 @@ const shrineSlash: CinematicDef = {
         at: center,
         spread: 1.0,
         velocity: { radial: [0.3, 1.4] },
-        life: [0.9, 1.6],
+        life: [0.45, 0.6],
         size: [0.01, 0.022],
         color: [BONE, '#FFF4E0'],
         drag: 1.4,
@@ -776,21 +892,22 @@ const shrineSlash: CinematicDef = {
         shape: 'dot',
         intensity: 2.2,
       });
-      fx.haze(BONE, 0.8, 1.2);
+      fx.haze(BONE, 0.7, 0.5);
       fx.ambience(0.1, 0.2);
       fx.key({ color: BONE, intensity: 0.8, angle: 0.26, duration: 0.25 });
     }, [], CUT2);
 
     tl.call(() => fx.post('chroma', 0, 0.35), [], CUT2 + 0.06);
 
-    /* ── aftermath ── */
+    /* ── aftermath: the light starts coming back ── */
     tl.call(() => {
       void fx.cameraTo('mythic', { duration: 0.62, ease: 'power2.inOut' });
       fx.post('exposure', 1, 0.4);
       fx.ambience(0.45, 0.5);
     }, [], 1.98);
-    rattle(ctx, tl, 2.0, 0.018, 0.2, 6);
-    tl.call(() => slab.sweep(0.5, 2.0), [], 2.04);
+
+    /* ── 2.00 — 「開」 OPEN: eyes flash, fire gathers into a bow with an arrow nocked at the roof ── */
+    const nock = center.clone().add(new THREE.Vector3(0, SLAB.H / 2 + 0.34, 0.2));
     tl.call(() => {
       const p = new THREE.Vector3();
       for (const [x, y] of [
@@ -798,12 +915,125 @@ const shrineSlash: CinematicDef = {
         [0.044, 0.04],
       ] as const) {
         slabPoint(ctx, x, y, 0.1, p);
-        fx.burst({ count: 1, at: p, life: 0.42, size: 0.26, endScale: 0.2, color: blood, shape: 'star', intensity: 5, spin: 1.2 });
+        fx.burst({ count: 1, at: p, life: 0.34, size: 0.26, endScale: 0.2, color: blood, shape: 'star', intensity: 5, spin: 1.2 });
       }
       slab.pulse(2.4, 0.6);
-    }, [], 2.12);
+      fx.sfx('vfx_flame', { volume: 0.75, rate: 1.12 });
+      fx.burst({
+        count: 26,
+        at: nock,
+        ring: { radius: [0.5, 0.7], axis: 'z' },
+        velocity: { radial: [-2.6, -1.9] },
+        life: [0.2, 0.27],
+        size: [0.03, 0.06],
+        color: [FLAME, FLAME_HOT, blood],
+        shape: 'ember',
+        intensity: [2, 3.2],
+      });
+      // the bow (convex toward the target) and the arrow drawn upward through it
+      fx.slash(nock, { angle: 0, length: 1.2, width: 0.045, duration: 0.26, intensity: 3.2, color: FLAME, curve: 0.2 });
+      fx.slash(nock.clone().setY(nock.y - 0.05), { angle: Math.PI / 2, length: 0.9, width: 0.05, duration: 0.2, intensity: 4.2, color: FLAME_HOT, delay: 0.04 });
+      fx.light(nock, { color: FLAME, intensity: 11, attack: 0.1, duration: 0.24, distance: 5 });
+      fx.pedestalGlow(FLAME, 2.6, 0.12);
+    }, [], OPEN);
 
-    settle(ctx, tl, SETTLE, 0.2);
+    /* ── 2.10 — FUGA: the arrow is loosed into the sliced temple ── */
+    tl.call(() => {
+      fugaHit.set(roof.mesh.position.x, roof.mesh.position.y + (ROOF_Y - (DY0 + DY1) / 2) * SH_S + 0.2, SH_Z);
+      arrow.position.copy(nock).setY(nock.y + 0.3);
+      stopTrail = fx.trail(arrow, { color: FLAME, width: 0.085, length: 12, intensity: 4.5 });
+      stopHead = fx.stream({ rate: 150, count: 0, at: arrow.position, life: 0.06, size: [0.16, 0.24], color: [FLAME_HOT, '#FFF1D6'], shape: 'dot', intensity: 4 });
+      stopSparks = fx.stream({
+        rate: 160,
+        count: 0,
+        at: arrow.position,
+        spread: 0.05,
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.2, 0.9] },
+        life: [0.18, 0.34],
+        size: [0.02, 0.045],
+        color: [FLAME, FLAME_HOT, blood],
+        gravity: -0.8,
+        drag: 1.5,
+        shape: 'ember',
+        intensity: [2, 3],
+      });
+      fx.tween(arrow.position, { x: fugaHit.x, y: fugaHit.y, z: fugaHit.z, duration: FLIGHT, ease: 'power2.in' });
+      fx.sfx('card_whoosh', { volume: 0.6, rate: 0.82 });
+      fx.burst({
+        count: 12,
+        at: nock,
+        spread: 0.08,
+        velocity: { dir: [0, -1, 0.3], cone: 0.9, speed: [1, 2.6] },
+        life: [0.14, 0.26],
+        size: [0.018, 0.035],
+        color: [FLAME_HOT, FLAME],
+        drag: 3,
+        shape: 'spark',
+        stretch: 0.04,
+        hot: 1,
+        intensity: 3,
+      });
+      fx.shake(0.1);
+    }, [], LOOSE);
+
+    /* ── 2.22 — it detonates in the roof: the domain burns away ── */
+    tl.call(() => {
+      stopHead?.();
+      stopSparks?.();
+      stopTrail?.(0.16);
+      fx.sfx('mythic_explosion', { volume: 0.9, rate: 0.92 });
+      fx.sfx('vfx_flame', { volume: 0.7, rate: 0.78 });
+      fx.sphere(fugaHit, { mode: 'energy', color: FLAME, radius: 3.4, duration: 0.46, intensity: 3, grow: 0.16 });
+      fx.pillar([0, SH_YC - 0.95 * SH_S, SH_Z + 0.3], { color: FLAME, radius: 2.4, height: 12, duration: 0.4, intensity: 2.4, swirl: 1.4 });
+      fx.shockwave(fugaHit, { color: FLAME_HOT, radius: 7, duration: 0.42, facing: 'camera', intensity: 1.5, thickness: 0.05 });
+      fx.burst({
+        count: 70,
+        at: fugaHit,
+        spread: 0.6,
+        velocity: { radial: [2.5, 7] },
+        life: [0.4, 0.7],
+        size: [0.05, 0.12],
+        color: [FLAME, FLAME_HOT, '#FF4A1A'],
+        gravity: -1.2,
+        drag: 1.6,
+        shape: 'ember',
+        intensity: [2, 3.5],
+      });
+      fx.burst({
+        count: 9,
+        at: fugaHit,
+        spread: [2.2, 1.6, 0.4],
+        velocity: { dir: [0, 1, 0], cone: 1.2, speed: [0.4, 1.2] },
+        life: [0.5, 0.75],
+        size: [1.4, 2.4],
+        endScale: 1.6,
+        color: [CHAR, '#4A2416', '#1A0C08'],
+        gravity: -0.4,
+        drag: 1,
+        shape: 'smoke',
+        spin: [-0.5, 0.5],
+        blend: 'alpha',
+        intensity: [0.5, 0.7],
+      });
+      // orange backlight rims the slab and the table
+      fx.light(new THREE.Vector3(0, 2.7, -3.4), { color: FLAME, intensity: 34, duration: 0.5, distance: 12 });
+      fx.flash(FLAME, 0.1, 0.22);
+      fx.post('exposure', 1.12, 0.04);
+      fx.haze(FLAME, 0.7, 0.55);
+      fx.shake(0.26);
+      fx.pedestalGlow(FLAME, 3, 0.08);
+      // the burn front eats the four wedges from the hit outward, skulls and all
+      fx.tween(shrine.fire, { value: 1, duration: 0.06 });
+      shrine.glow.value = 3.2;
+      fx.tween(shrine.glow, { value: 0, duration: 0.42, ease: 'power2.out', overwrite: true });
+      fx.tween(shrine.burn, { value: 1.1, duration: 0.32, ease: 'power1.out' });
+      fx.tween(shrine.op, { value: 0, duration: 0.18, delay: 0.2, ease: 'power1.in' });
+    }, [], FUGA);
+    tl.call(() => fx.post('exposure', 1, 0.3), [], FUGA + 0.06);
+    rattle(ctx, tl, FUGA, 0.016, 0.18, 6);
+    tl.call(() => slab.sweep(0.45, 2.0), [], FUGA + 0.06);
+
+    settle(ctx, tl, SETTLE, 0.22);
     tl.to({}, { duration: 0.05 }, '>');
   },
 };
