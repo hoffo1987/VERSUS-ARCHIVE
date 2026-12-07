@@ -25,9 +25,10 @@
   --color-r-epic: #4fa89a;
   --color-r-mythic: #e6b84c;
 
-  --font-display: 'Syne', 'Oswald', system-ui, sans-serif;
-  --font-condensed: 'Oswald', 'Syne', system-ui, sans-serif;
+  --font-display: 'Archivo Variable', 'Syne', system-ui, sans-serif;
+  --font-condensed: 'Archivo Variable', 'Oswald', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-ui: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 html,
@@ -37,7 +38,7 @@ body {
   overflow: hidden;
   background: var(--color-graphite);
   color: var(--color-paper);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -61,16 +62,19 @@ body {
 }
 
 .label-mono {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.18em;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .display {
   font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 900;
+  font-stretch: 125%;
+  letter-spacing: -0.01em;
   line-height: 0.9;
 }
 

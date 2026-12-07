@@ -26,6 +26,7 @@
     "verify": "npm run typecheck && npm run validate:roster && npm run audit && npm run build"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/oswald": "^5.3.0",
     "@fontsource/syne": "^5.3.0",

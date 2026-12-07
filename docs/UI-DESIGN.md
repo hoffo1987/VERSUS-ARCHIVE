@@ -6,6 +6,12 @@ Tutti i `must_fix` dei tre giudici sono risolti; il §11 ne riporta l'elenco con
 
 **Numeri.** Le coordinate originali del BRIEF sono state misurate con la camera ad aspect 1 (bug P0, §3.0) e **non si usano**. Valgono l'**ERRATA del BRIEF (21:10)** e il baseline completo (`ui-baseline/audit.json`; il 720p si ricava da 1366×768 × 0,9375, come fa l'ERRATA). Le cifre di questo documento sono calcolate proiettando `layout.ts` con le pose di `CameraRig` (stessa formula di `fitFov`, aspect corretto, guard incluso). Coincidono con l'ERRATA entro pochi px in idle, swap, vittoria, 1080p, tablet e 21:9 (i nostri valori sono un po' più larghi perché includono didascalie, levitazione e guard). **Lo showdown no**: la posizione di riposo dopo l'urto è più larga del margine stimato, ed è corretta nel §3.2–§3.3. Le pose showdown (piedistallo, slot), mythic e galleria vengono dal baseline completo. **[DA BASELINE]** resta solo sulle stime dell'HUD (§3.5, §9), che il baseline attuale non può misurare.
 
+> **Aggiornamento «Placche d'Archivio».** La lingua visiva dell'HUD è stata rifatta: placche d'avorio per le informazioni,
+> tasti di grafite smaltata per i comandi, una sola famiglia tipografica (Archivo), icone al posto dei codici e molte meno parole.
+> Il sistema attuale è descritto nei §5 (materiali, tipo, icone, budget di testo), §6 (schermate) e §13 (telefono).
+> Dove i §0–§4 e §7–§12 parlano di piastre grafite, Syne/Oswald/Mono, codici a tre lettere, filetti o eyebrow, valgono i §5, §6 e §13.
+> Restano validi: zone e proiezioni (§3), contratti con MatchDirector/Showdown e selettori dei test (§8.3–§8.4), accessibilità (§10).
+
 ---
 
 ## 0. Decisioni chiave
@@ -466,107 +472,52 @@ Sul tablet la Testata ha **una sola riga di bersagli** da 44 px (chip MOD e «S�
 
 ---
 
-## 5. Scala tipografica
+## 5. Sistema visivo: materiali, tipo, icone, testo
 
-**Famiglie caricate** in `main.ts`: Syne 700/800, Oswald 500/600, JetBrains Mono 400/700. **Nessun altro peso**: un grassetto sintetizzato si vede.
+**Due materiali, niente altro.**
 
-- **Mono 700** per tutti i numeri che contano (totali, duello, punteggi, codice stanza) e per le etichette attive.
-- **Mono 400** per le righe di dati.
-- **Oswald** per parole e frasi.
-- **Syne 800** solo per titoli e nomi.
+| Materiale | Superficie | Inchiostro | Dove |
+|---|---|---|---|
+| **Avorio** (cartoncino) | `#F4EFE6 → #E7DFD1`, grana stampata leggera | `#17181C` (2° `#3B3C42`, 3° `#5F5E58`) | tutto ciò che va letto: reveal, Scheda, squadre, vittoria, pausa, galleria, titolo |
+| **Grafite smaltata** | `#1C1D22 → #121317`, grana chiara | carta `#F2EDE4` (2° `#CFC8BC`) | i comandi: menu, audio, piastra di fase, toast, rete |
 
-**Formula**: `--t-x: clamp(MIN, calc(A + B * var(--u)), MAX)`, lineare tra u = 7,2 (720p) e u = 10,8 (1080p), con il tetto a 1440p. Le interlinee si agganciano alla mezza base: `round(nearest, calc(size * R), var(--hb))`.
+- **Profondità fisica**: ombre a strati (filo di luce in alto, bordo scuro in basso, ombra portata lunga + corta), raggi 12–14 px per i pannelli, 8 px per i tasti. Una cornice d'ottone interna a 5 px (`.va-plaque--rule`) solo sulle carte importanti (vittoria, pausa, titolo mitico). Niente blur, niente bagliori, niente viola/ciano.
+- **Identità del giocatore = blocco pieno**: P1 `#E83828`, P2 `#1D5BFF`, testo carta. Sedi della Testata, banner del turno, piastre del duello, fascia della vittoria.
+- **Ottone** `#A68B5B → #D4B77C`: azione primaria («Gioca in due», «Rivincita», «Riprendi»), bonus (+N sinergia), «Consigliato», sigillo OVR.
+- **Rarità** (pillole piene): Cult `#B5B0A6`, Rara `#D08A4A`, Epica `#8FA6BF`, Mitica `#E6B84C` (+ fascia d'oro).
+- **Tasti fisici** (`.va-key`, `.va-plaque-btn`, `.va-tile`): al passaggio si alzano di 1–4 px, alla pressione scendono di 2 px e l'ombra si accorcia. Varianti: avorio (default), `--enamel`, `--brass`, `--danger`, `--ghost` (`--ink` su avorio), `--icon`, `--tall`, `--wide`.
 
-| Token | Ruolo | Famiglia · peso | 720p | 1080p | 1440p | Clamp | Interlinea | Cassa · spaziatura |
-|---|---|---|---|---|---|---|---|---|
-| `--t-label` | Etichette brevi, codici, kbd, stati | Mono 400 (700 se attiva) | **11** | 13 | 15 | `clamp(11px, 7px + .5556u, 15px)` | 16 / 18 / 20 | MAIUSCOLO +0,12em, ≤ 24 caratteri |
-| `--t-meta` | «vs 104 ▼11», «+15», serie, conteggi | Mono 400 | **12** | 14 | 16 | `clamp(12px, 8px + .5556u, 16px)` | 16 / 18 / 20 | tabulare |
-| `--t-word` | Parole delle colonne («INTELLIGENZA»), bottoni, chip | Oswald 500 | **12** | 14 | 16 | `clamp(12px, 8px + .5556u, 16px)` | 16 / 18 / 20 | MAIUSCOLO +0,04em |
-| `--t-body` | Frasi: motto, descrizioni, note, avvisi | Oswald 500 | **14** | 17 | 20 | `clamp(14px, 8px + .8333u, 20px)` | 20 / 24 / 28 | tondo · ≤ 52ch |
-| `--t-prompt` | Prompt della Scheda | Oswald 500 | **15** | 19 | 23 | `clamp(15px, 7px + 1.1111u, 23px)` | 20 / 24 / 28 | tondo · ≤ 72 caratteri, 1 riga |
-| `--t-name` | Nomi dei giocatori nelle sedi | Oswald 600 | 16 | 21 | 26 | `clamp(16px, 6px + 1.3889u, 26px)` | 20 / 24 / 28 | MAIUSCOLO +0,02em |
-| `--t-menu` | Voci del titolo | Oswald 600 | 22 | 28 | 34 | `clamp(22px, 10px + 1.6667u, 34px)` | 24 / 30 / 36 | MAIUSCOLO +0,02em |
-| `--t-num-m` | Totale della decisione, punteggio nelle sedi | **Mono 700** | 20 | 28 | 36 | `clamp(20px, 4px + 2.2222u, 36px)` | 24 / 32 / 40 | tabulare |
-| `--t-title-s` | Nome del personaggio (Scheda, galleria), timbro | Syne 800 | 22 | 30 | 38 | `clamp(22px, 6px + 2.2222u, 38px)` | 24 / 32 / 40 | −0,01em; fit fino a 18, poi 2 righe |
-| `--t-title-m` | Targa L2, titolo mythic | Syne 800 | 28 | 41 | 54 | `clamp(28px, 2px + 3.6111u, 54px)` | 30 / 42 / 56 | MAIUSCOLO −0,02em |
-| `--t-title-l` | Targa L1 (turno, categoria, modificatore) | Syne 800 | 40 | 58 | 76 | `clamp(40px, 4px + 5u, 76px)` | 40 / 58 / 76 | MAIUSCOLO −0,02em |
-| `--t-code` | Codice stanza, punteggio della vittoria | **Mono 700** | 32 | 48 | 64 | `clamp(32px, 4.4444u, 64px)` | 1,0 | tabulare |
-| `--t-num-xl` | Numeri del duello | **Mono 700** | 48 | 72 | 96 | `clamp(48px, 6.6667u, 104px)` | 1,0 | tabulare |
-| `--t-title-xl` | Nome del vincitore | Syne 800 | 56 | 84 | 112 | `clamp(56px, 7.7778u, 112px)` | 0,92 | MAIUSCOLO −0,02em |
-| `--t-brand` | VERSUS // ARCHIVE | Syne 800 | ≈ 74 | ≈ 111 | ≈ 148 | `min(14.4u, larghezza colonna ÷ rapporto «ARCHIVE» misurato)` | 0,88 | −0,02em |
+**Una famiglia: Archivo Variable** (`@fontsource-variable/archivo/wdth.css`, assi peso 100–900 e larghezza 62–125%).
 
-A 1366×768 i valori sono il 3–7% sopra quelli di 720p. Sul tablet (u 6,64) valgono i minimi di 720p.
+| Ruolo | Impostazione |
+|---|---|
+| Display (nomi, titoli, punteggi) | larghezza 125%, peso 800–900, interlinea stretta |
+| Testo | larghezza 100%, peso 500, maiuscole solo a inizio frase |
+| Etichette piccole (poche) | 112%, peso 700, MAIUSCOLO, spaziatura .05em, ≥ 12 px |
+| Numeri | peso 800+, `tabular-nums` |
 
-**Regole**
+Scala in `tokens.css` legata a `--u = min(1vh, 0.5625vw)`: corpo ≥ 14 px, lettura ≥ 13 px, nulla sotto 12 px. Syne/Oswald/JetBrains Mono restano caricati in `main.ts` solo per le texture canvas del tavolo.
 
-- **Minimi a 720p**: 11 px solo per le etichette maiuscole di 24 caratteri o meno; 12 px per tutto ciò che si legge; 14 px per le frasi in Oswald (un condensato a 12 px non regge una frase). `ui-audit` oggi classifica «etichetta» ogni testo maiuscolo ≤ 40 caratteri in Mono od Oswald: va allineato a queste regole (§8.4).
-  - Il clamp garantisce i minimi per costruzione e il gate li misura.
-  - Valgono anche per kbd, chip, sottovoci, disabilitati e placeholder.
-- **Numeri tabulari**: `font-variant-numeric: tabular-nums lining-nums` su tutti gli `[data-num]`.
-  - I numeri di gioco sono tutti in Mono (monospaziato): ogni cifra ha la stessa larghezza, ma il **numero di cifre** cambia durante il conteggio (0 → 97 → 115). Il box del numero ha quindi larghezza fissa, `inline-size: 3ch` allineato a destra (4ch dove serve il segno), e G13 misura quel box.
-  - Syne non porta mai numeri che cambiano.
-- **Maiuscolo spaziato** solo per etichette di 24 caratteri o meno (`ROUND 2/7`, `MYTHIC · OVR 86`, codici, stati). Frasi, prompt e avvisi vanno in tondo con la maiuscola iniziale. La spaziatura scende da 0,18em a 0,12em.
-- **Misure di riga**: body ≤ 52ch; prompt ≤ 72 caratteri su una riga (a 720p, 15 px Oswald ≈ 100 caratteri disponibili); motto ≤ 72 caratteri, una riga nel reveal (cade se non ci sta).
-- **Larghezze critiche verificate** (720p, colonna di 82 px, interno 74):
-  - «INTELLIGENZA» in `--t-word` ≈ 68 px;
-  - «vs 104 ▼11» in Mono 12 = 10ch = 72 px;
-  - «115 +15» ≈ 62 px.
-  - Se una parola supera l'interno, scende a 11 px (minimo per un'etichetta) e il gate controlla 0 troncamenti.
-- **Nomi**:
-  - personaggio nella Scheda: `--t-title-s` con fit fino a 18 px, poi 2 righe con `text-wrap: balance`; mai ellissi;
-  - colonne swap e Squadra: campo `short` facoltativo (≤ 14 caratteri); ripiego sul nome intero, su una riga fino a 12 px, poi 2 righe;
-  - giocatori (≤ 16 caratteri, `NAME_MAX`): adattati **una volta** in `matchStart` con `measureText`, da `--t-name` fino a 12 px e mai sotto; prova con 16 «W» e 16 «M» (§3.5.1);
-  - sinergie nella riga dell'identità: al massimo 2, con la label, poi «+n» (un personaggio può accenderne 5: 4 tag + serie).
-- **Contratto dati con la sottosessione roster** (attiva ora, roster verso 300–360 schede; va inviato subito, non a fine lavori):
-  - `short?` ≤ 14 caratteri, obbligatorio quando `name` supera 14;
-  - `name` ≤ 28, `series` ≤ 28, `tagline` ≤ 90 (il motto nel reveal cade se non entra in una riga);
-  - un lint nel build che fallisce oltre i limiti. Il roster espanso (332 schede, branch `claude/roster-expansion`) non rientra: 52 nomi oltre 14 caratteri senza `short`, 2 nomi oltre 28 (fino a 36), 1 serie oltre 28. Il contratto è stato inviato alla sottosessione roster il 6/12.
-- **Glifi** (■ ● ▲ ▼ ◀ ▶ ✓ ✕ ⇄): componenti SVG inline (`<i class="va-g" data-g="p1" aria-hidden="true">`, maschera CSS, 0,72em), non caratteri. I subset latin di `@fontsource` non contengono le Geometric Shapes, e il ripiego su un font di sistema cambierebbe larghezza e disegno. Il testo per gli screen reader sta accanto, in `.va-sr`.
+**Icone** (`hud/glyphs.ts`, 24×24, tratto 2): le 7 categorie — pugno (Potenza), fulmine (Velocità), occhio (Abilità), scudo (Resistenza), cavallo degli scacchi (Intelligenza), lame incrociate (Maestria), corona (Capitano) — più cambio, scambio, squadre, menu, audio, regola della partita. Le categorie si leggono come **parole italiane** (`hud/vocab.ts`); i codici PWR/SPD… compaiono solo nelle tessere del telefono.
 
----
+**Budget di testo.** Ogni pannello ha **un titolo e una riga di supporto**, non di più. Spariti: eyebrow, numeri d'archivio, «CAVEAU», righe di regole, dump di statistiche, suggerimenti. I tasti di scelta rapida (`kbd`) e le istruzioni «Spazio per saltare» compaiono **solo se l'ultimo input è la tastiera**: `hud/input.ts` scrive `html[data-input=keyboard|pointer|touch]` e il CSS mostra `kbd` e `[data-only=kbd|pointer|touch]` di conseguenza.
 
-## 6. Colore e contrasto
+**Motion.** Le placche salgono con un leggero rimbalzo (`cubic-bezier(.34,1.42,.64,1)`), escono in fretta; le tessere entrano a cascata di 30 ms; i numeri contano (`countUp`); la sede attiva si solleva; 150–450 ms. I preset WAAPI animano solo `transform` (il centraggio usa la proprietà CSS `translate`). `prefers-reduced-motion`: niente movimento, stati finali immediati.
 
-**Piastra**: `--c-plate: rgb(14 15 18 / .92)`, con bordi netti e filetto di 1 px `rgb(242 237 228 / .16)`. Niente `backdrop-filter`. Caso peggiore: bianco pieno dietro, che dà **#212225**. Tutti i contrasti sono calcolati su grafite e su quel caso.
+## 6. Schermate
 
-| Token | Valore | Uso | Su grafite | Su piastra (peggiore) |
-|---|---|---|---|---|
-| `--c-ground` | `#0E0F12` | Grafite; testo su carta | — | — |
-| `--c-ink-1` | `#F2EDE4` | Testo primario | 16,4 | 13,6 |
-| `--c-ink-2` | `#B9B3A8` | Secondario | 9,2 | 7,6 |
-| `--c-ink-3` | `#9E988E` | Disabilitati, placeholder, «usato», colonne occupate: **minimo per il testo** | 6,7 | 5,6 |
-| `--c-ink-4` | `#8E897F` | **Solo segni** (barre vuote, tacche future) | 5,5 | 4,6 |
-| `--c-p1` / `--c-p2` | `#E83828` / `#1D5BFF` | **Solo riempimenti e segni** (barre di lato, tacche, LED, glifi ■/●: segni non testuali ≥ 3:1). Mai testo | 4,6 / 3,6 | 3,8 / 3,0 |
-| ~~`--c-p1-ink` / `--c-p2-ink`~~ | **eliminati** | Nessun testo nel colore del giocatore. L'enfasi P1/P2 è l'inversione su carta con la barra del colore (vermiglio 3,6:1, cobalto 4,5:1 sulla carta). Il `#8AA8FF` era un azzurro pastello che scivolava verso il «blu AI» vietato da CLAUDE.md §2 | — | — |
-| `--c-accent` | `#E6B84C` | Bonus, mythic, vincitore | 10,3 | 8,6 |
-| `--c-r-common` / `rare` / `epic` / `mythic` | `#A3A6AB` / **`#D08A4A`** / **`#8FA6BF`** / `#E6B84C` | Etichetta di rarità, sempre con la parola. Il bronzo resta bronzo: rare e mythic distano 1,53:1 in luminanza, con tinte diverse (arancio e oro). EPIC è un acciaio brunito desaturato (il `#4FA89A` stava vicino al ciano vietato); da common lo separano la tinta più blu e la parola | 7,9 / 6,8 / 7,6 / 10,3 | 6,5 / 5,6 / 6,3 / 8,6 |
-| `--c-ok` / `--c-warn` / `--c-bad` | `#6FBF73` / **`#F0A030`** / **`#FF8A7A`** | Rete, solo sul glifo ✓ ▲ ✕ e sulla barra di 2 px della riga; la parola resta in `--c-ink-1`. «warn» è un'**ambra distinta dall'oro**: l'oro (kintsugi) resta esclusivo di bonus, mythic e vincitore. «bad» è distinto dal vermiglio | 8,6 / 8,9 / 8,4 | 7,1 / 7,4 / 6,9 |
-
-**Come si arriva a ≥ 4,5:1 sul render reale**
-
-1. **Ogni testo dell'HUD sta su una piastra opaca** (Scheda, Targa, sedi, numeri del duello, foglio, vittoria, ticker, angoli) **oppure su carta invertita**. Con la piastra al 92% ogni token di testo resta ≥ 5,6:1 anche con il bianco pieno dietro (flash mythic, impatti). Il gate lo misura comunque al p10 del render, anche nei fotogrammi di flash.
-2. **Inversione carta** (fondo `--c-ink-1`, testo `--c-ground`, 16,4:1) per i segnali forti: sede attiva, timbro dell'esito, Targa del turno. La barra laterale del colore giocatore su carta regge 3,6 (vermiglio) e 4,5 (cobalto): ≥ 3:1 per i segni non testuali.
-3. **Colonna del titolo**: colonna di composizione ≤ 44% del quadro, con **piastre grafite 0,92 solo dietro marchio, menu e piede** (bordo netto e filetto), ciascuna un pannello misurato da `ui-audit`. Niente fondo a tutta altezza: costerebbe il 44% di copertura contro un tetto del 35% e, su `.va-title` (fuori dai PANELS), `ui-audit` non lo vedrebbe. Il marchio non finisce mai sul tavolo illuminato (oggi «ARCHIVE» arriva a x 1090).
-4. **Niente opacità sul testo.**
-   - I disabilitati usano `--c-ink-3`, bordo tratteggiato, `cursor: not-allowed` e una spiegazione con `aria-describedby` («Scegli prima 2 slot»): «Scambia» passa da 2,08 a 5,6:1, «Entra» da 2,06 a 5,6:1.
-   - Le kbd usano fondo `#2A2B2F` e testo `--c-ink-2`.
-   - I segmenti base (carta) e bonus (oro) delle barre, che tra loro stanno a 1,59:1, sono separati da 2 px; il «+15» è scritto.
-5. **Numeri del duello** in `--c-ink-1`. Il vincitore passa in `--c-accent`, il perdente in `--c-ink-2`; il colore del giocatore è una barra di 4 px in cima alla targhetta. Oggi il «77» cobalto sulla scena è a 1,09:1.
-6. `@media (prefers-contrast: more)`: piastre all'1,0, `--c-ink-2` → `--c-ink-1`, filetti al 50%. `forced-colors: active`: bordi in `CanvasText`, focus in `Highlight`, i tratteggi restano.
-
-**P1/P2 senza colore.** In scala di grigi vermiglio e cobalto stanno a 1,26:1 (e non c'è più testo tinto). Ogni elemento con `data-side` porta indizi non cromatici:
-
-| Canale | P1 | P2 |
-|---|---|---|
-| Posizione | Sempre a sinistra (sede, riga di rete, numero del duello, metà della barra turno) | Sempre a destra |
-| Sigillo | **■** quadrato pieno, a sinistra del testo | **●** cerchio pieno, a destra del testo (a specchio) |
-| Tacche del draft | Piene | Tratteggiate a 45° (`repeating-linear-gradient` 2 px su 2 px) |
-| Esito (striscia, timbro) | **◀** verso P1 | **▶** verso P2; pari `=`; round da 2 punti `◀◀` / `▶▶` |
-| Turno | Sede **invertita** (luminanza) + mezza barra a sinistra | idem, a destra |
-
-I glifi sono **univoci**: ■ e ● solo per i giocatori; ✓ ▲ ✕ solo per la rete (niente cerchi, per non richiamare ●). ◆ non si usa. «CPU» e «TU» sono etichette di testo nella sede, senza glifo proprio.
-
----
+- **Titolo.** Colonna a sinistra (≈ 1/3), il resto è il tavolo: logo «VERSUS //ARCHIVE» (barre in vermiglio), «Draft 1 contro 1 tra N leggende», quattro placche-tasto (**Gioca in due** in ottone, Contro la CPU, Online con un amico, Archivio) con sigillo-icona, titolo e una riga; sotto, la carta «Come si gioca» Pesca → Piazza → Sfida che apre i tre passi spiegati. Audio in alto a destra (popover col volume).
+- **Lobby online.** La stessa colonna: placca con nome, «Crea una stanza», «oppure», codice + «Entra»; in attesa il codice enorme, copia, una riga di stato.
+- **Testata.** Due sedi a blocco pieno (nome grande; 7 tacche nel draft, punteggio grande nello showdown; gettoni ↻ e ⇄ con il numero, spenti se usati). La sede di turno si solleva e appende una linguetta d'avorio «Tocca a te» / «CPU sta scegliendo…» / «In attesa di …»; l'altra si spegne. Clic su una sede = squadre a confronto. Al centro la piastra di grafite: «Pesca 3 di 14» + barra, «Scambio finale», «Round 2 di 7» + 7 pallini colorati dal vincitore; chip della regola (icona, spiegazione al passaggio/tocco). Menu in alto a sinistra, audio a destra.
+- **Reveal.** Carta in basso al centro: pillola di rarità, nome enorme, serie, motto, «Tocca per saltare» / «Spazio per saltare». Il tocco passa al tavolo (salta). Mitica: fascia d'oro; il titolo cinematico è una placca col sigillo d'oro.
+- **Piazzamento (Scheda).** A sinistra ritratto con bordo di rarità, nome, pillola, sigillo OVR, ≤ 2 pillole di sinergia già attive. A destra «Dove lo metti?» e 7 tessere-tasto: icona + parola, valore grande, «vs 72» ▲▼=, chip ottone «+N», «Aura +N» sul Capitano, anello d'ottone e cartellino «Consigliato» sulla migliore. Le tessere occupate sono incassate e grigie con mini-ritratto e nome. Il passaggio su una tessera accende lo slot 3D. «Cambia ×1» è l'ultimo tasto.
+- **Scambio finale.** Stessa carta: «Scambio finale», una riga di istruzioni, 7 tessere con mini-ritratto; le due scelte si sollevano con l'anello d'ottone e il numero; «Scambia» (ottone, attivo con 2 scelte) e «Salta».
+- **Showdown.** Targa in alto: icona, parola grande («Potenza»), «Round 1 di 7». Sotto le lastre due piastre a blocco pieno con il numero enorme che conta, il nome piccolo e i chip «+18 sinergia», «+5 capitano», «+N modificatore»; la vincente cresce con un anello carta, la perdente si spegne; il timbro d'avorio «+1 NOME» / «= PARI» / «DECIDE NOME». Spareggio: «Spareggio — Decidono i capitani».
+- **Vittoria.** Carta d'avorio al centro: fascia nel colore del vincitore «Vince P1», «5 – 2» enorme, 7 icone di categoria colorate dal vincitore con i due valori, righe MVP e Clutch con ritratto, «Rivincita» (ottone) e «Menu»; online la riga della rivincita.
+- **Pausa.** Carta al centro su velo scuro: «Partita in pausa» + una riga; tasti grandi **Riprendi** (ottone, Esc), **Come si gioca**, **Audio** (+ volume), **Abbandona** (rosso). La carta è la conferma: «Abbandona» esce subito. Gli avvisi online usano la stessa carta con un solo tasto.
+- **Toast.** Pillole di grafite piccole in alto al centro, un punto colorato, massimo tre.
+- **Squadre.** Pannello d'avorio sotto la Testata: P1 | categoria | P2 per riga (mini-ritratto, nome, valore; il valore che vince è nel colore del giocatore), chip di sinergia e aura in testa.
+- **Archivio.** Pannello d'avorio a destra (il tavolo si sposta a sinistra con `lensShift` negativo): ricerca, pillole provenienza e rarità, griglia di ritratti con bordo di rarità e nome, poi la carta del selezionato con 7 barre icona/parola/barra/numero e «Guarda l'entrata».
 
 ## 7. Motion
 
@@ -1110,47 +1061,18 @@ Il nome accessibile è «SFX» e lo stato sta in `aria-checked`, quindi la regol
 
 ## 13. Telefono
 
-Il progetto sopra è misurato su schermi orizzontali ≥ 1280×720 e sul tablet 1180×820. Sui telefoni valgono le regole di questa sezione; **desktop e tablet restano identici** (nessuna regola qui sotto li tocca).
+`src/engine/formFactor.ts` scrive `data-form` su `<html>`; tutte le regole stanno in `hud/css/phone.css` sotto `:root[data-form=…]`, quindi desktop e tablet non cambiano.
 
-**Un solo interruttore.** `src/engine/formFactor.ts` scrive `data-form` su `<html>`:
-
-| `data-form` | Media query | Che cosa cambia |
+| `data-form` | Media query | HUD |
 |---|---|---|
-| `phone-portrait` | `(orientation: portrait) and (max-width: 600px)` | tavolo **ruotato**, HUD in una colonna |
-| `phone-landscape` | `(orientation: landscape) and (max-height: 500px)` | pose desktop, densità compatta |
-| (assente) | tutto il resto | niente: desktop e tablet come prima |
+| `phone-portrait` | `(orientation: portrait) and (max-width: 600px)` | tavolo ruotato (P1 in basso) |
+| `phone-landscape` | `(orientation: landscape) and (max-height: 500px)` | pose desktop, tutto compatto |
 
-Si aggiorna su `change` delle due query, `resize` e `orientationchange`; da JS si legge con `formFactor()` / `onFormFactor()`, e `formFactorFor(w, h)` è la versione pura (stesse soglie) usata dal solver delle zone per una viewport qualunque.
+**Verticale.** Testata su una riga tra i due tasti d'angolo (nomi corti, tacche, niente gettoni). La Scheda è un foglio a tutta larghezza in basso: identità su una riga, poi le tessere **4 + 3** (icona + codice corto + valore) con «Cambia» come ottava. Reveal in basso; piastre del duello ≤ 44vw e leggibili; vittoria a tutta larghezza; pausa e avvisi ancorati in basso; archivio come foglio dal basso. Tutti i bersagli ≥ 44 px.
 
-**Camera (verticale).** `CameraRig.resolvePose(nome, form)` è **l'unica** funzione che risolve una posa: la usano il rig e `poseProjection`, quindi le zone dell'HUD proiettano esattamente ciò che la camera mostra. In verticale valgono `PORTRAIT_POSES`, inquadrate per 390×844 (`PORTRAIT_FRAME`, adattamento esatto, peso 1; schermi più stretti allargano il FOV verticale):
+**Orizzontale.** Testata compatta (44 px), Scheda su una riga (7 tessere + Cambia), titolo con le sole voci, archivio a destra largo al massimo metà schermo.
 
-- `idle`, `swap`, `victory` guardano dall'alto **dal lato di P1 (−x)**, mai oltre x = −10,75 (più indietro i raggi verso la testata di P1 passano per la trave del soffitto a x = −10,5, y ≈ 18, che taglia il tavolo: scambio e vittoria allargano il FOV invece di arretrare): l'asse lungo del tavolo corre lungo l'altezza dello schermo, P1 in basso, P2 in alto, la console frontale (+z) a destra. `idle` lascia ≈ 64 px alla Testata e ≈ 210 px alla Scheda (pozzetti ≈ 80 × 50 px); `swap` alza il tavolo e lascia ≈ 300 px alla Scheda dello scambio; `victory` lascia spazio a testa e piede.
-- `title`, `reveal`, `mythic`, `gallery`, `showdown` restano frontali, reinquadrate per la larghezza stretta: lo showdown arretra finché entrano entrambe le lastre; la galleria abbassa il bersaglio e mette la lastra nella metà alta, sopra il pannello.
-- Le pose personalizzate (cinematiche) seguono la regola desktop (`fitWeight` della posa nominata, quadro 16:9).
-- Il titolo usa `TITLE_SHOTS_PORTRAIT` (la lastra del piedistallo nella banda centrale).
-- Quando l'orientamento cambia a metà partita il rig **reinquadra** la posa corrente (il programma del titolo riparte con le inquadrature della nuova forma); `ZoneSolver` riproietta con la stessa funzione.
-- In verticale il corpo del faretto (`KeyLight.housing`) è nascosto: dall'alto coprirebbe i pozzetti di P2. Luce, cono e pozza restano.
-
-**Token.** Sui due telefoni il quadro è lo schermo intero (`--frame-w: 100vw`, `--frame-x: 0`). In verticale `--span-8` e `--span-4` sono l'intera larghezza tra i margini; in orizzontale `--mast-h` è un solo bersaglio (44 px). `gridMetrics()` rispecchia queste tre regole. La scala tipografica non cambia: con `--u` piccolo tutto sta ai minimi (11 px etichette, 12 px lettura, 14 px corpo), mai sotto. Tutte le regole stanno in `css/phone.css`, importato per ultimo, ognuna dietro `:root[data-form=…]`.
-
-**HUD in verticale.**
-
-- *Testata*: una riga (≈ 52 px): sede P1 colonne 1–4, rotaia 5–8 («03/14» e «S»; tacche e MOD fuori), sede P2 9–12. I chip diventano «R ×1» / «S ×1» (la parola resta nel testo per lo screen reader e nel bottone della Scheda). In showdown la striscia tiene solo i segni ◀ ▶ =.
-- *Scheda*: foglio in basso a tutta larghezza. Identità a sinistra e Reroll a destra; le 7 colonne in una riga (codice, totale, «vs 88» sopra «▲27»; parola, barra e bonus via; un pozzetto occupato mostra «—»); il prompt sotto. Il piede diventa `display: contents` e i suoi pezzi vanno nelle aree della griglia. Scambio: colonne 4 + 3 con i nomi brevi, poi prompt (non il suggerimento lungo, che coprirebbe la testata di P1 su 360 × 780), poi scelte e i due bottoni. Sui telefoni la densità (§3.6.3) guarda solo l'altezza della banda, non il budget d'inchiostro del 16,5%.
-- *Angoli*: in basso come su desktop (showdown, cinema mythic: lastre e targhe stanno al centro, il pavimento è libero). Con la Scheda su (riga della rivelazione, decisione, scambio) o con il foglio di pausa diventano una colonna di due piccole piastre sul bordo destro sotto la Testata (bordo lontano del tavolo ruotato o buio della sala, mai un pozzetto o la lastra); con titolo e vittoria (menu / tabellone in basso) la stessa colonna sta a metà altezza; con la galleria resta solo l'interruttore audio, in alto a destra.
-- *Titolo*: colonna a tutta larghezza, marchio in alto, menu in basso, la lastra in mezzo.
-- *Galleria*: foglio in basso dal 46% dell'altezza, senza lens shift (`Gallery.panelRight()` = 0); la griglia è alta circa due righe e scorre da sola.
-- *Targa, vittoria, foglio di pausa, rete*: larghezze a tutta colonna; la striscia della vittoria va in 4 + 3 celle (ogni parola su una riga, i totali sotto).
-
-**Angoli sui due telefoni.** Parole da touch: niente `kbd`, «Menu» al posto di «Esc · menu» e «Tocca · salta» durante le entrate (un tocco sul tavolo le salta). Il cursore del volume lascia il posto ai tasti del telefono; l'interruttore SFX c'è sempre.
-
-**HUD in orizzontale.** Testata su tutta la larghezza, sedi 1–3 / 10–12 e rotaia 4–9; Scheda in una sola riga (identità · 7 colonne con il codice di tre lettere · prompt corto + bottoni), il suggerimento lungo (`data-tone="hint"`) non compare; mentre la decisione della Scheda occupa la banda bassa da bordo a bordo, i due angoli salgono sotto le sedi della Testata (altrimenti restano in basso come su desktop); titolo senza la frase delle regole, voci compatte; in showdown la rotaia lascia fuori il MOD; galleria compatta accanto al piedistallo (etichetta della ricerca solo per lo screen reader, ogni gruppo di filtri su una riga che scorre di lato, 3 colonne). Su entrambi i telefoni il pannello della galleria scorre come una colonna sola, con la scheda del personaggio scelto subito sotto la testata (`Gallery.select` la riporta in vista). Il foglio di pausa non mostra `kbd` sui due telefoni.
-
-**«Ruota il telefono»** (`RotateHint.ts`, `css/rotate.css`). Solo in verticale: un bottone su piastra grafite con il profilo di un telefono (linea 1 px, auricolare ottone) che ruota di 90° e la riga «Ruota il telefono / per giocare in orizzontale», più un «OK» incorniciato. Nel titolo sta nella colonna tra marchio e menu; all'inizio della partita compare **una volta per sessione** nella banda bassa libera e se ne va alla prima rivelazione (o dopo 6 s). Un tocco lo chiude per il resto della sessione (`sessionStorage`). In orizzontale e su desktop è `display: none`. Con `prefers-reduced-motion` l'icona è ferma, già ruotata, con la freccia.
-
-**Invariati**: API pubblica dell'HUD, attributi `data-*`, selettori e testi dei test (§8.4). Il raycast dei pozzetti funziona con qualunque camera, quindi il tocco su un pozzetto libero posa la lastra anche sul tavolo ruotato.
-
----
+**«Ruota il telefono»** (`hud/RotateHint.ts`, `hud/css/rotate.css`): pillola d'avorio con il contorno di un telefono che ruota, «Ruota il telefono / per giocare in orizzontale». Solo in verticale: nel titolo e una volta per sessione all'inizio della partita; un tocco la chiude per la sessione; ferma con `prefers-reduced-motion`.
 
 ## Note di revisione
 

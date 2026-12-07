@@ -1,117 +1,130 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   VERSUS // ARCHIVE — Design Tokens ("Archivio Cinetico · Edizione Scultorea")
-   Tadao Ando concrete, Dieter Rams instrument precision, Swiss/Japanese grid.
-   Fluid unitless scale anchored to the 16:9 vault frame; zero backdrop-filter.
+   VERSUS // ARCHIVE — HUD tokens, «Placche d'Archivio»
+   Two materials: ivory card stock (primary information, dark ink) and enamelled graphite (chrome, paper text).
+   Depth comes from layered shadows and a top-edge highlight; no blur, no glow. One type family: Archivo (wdth axis).
    ────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* ── 16:9 architectural frame & 12-column grid ── */
-  --u: min(1dvh, 0.5625dvw);
-  --bl: max(4px, calc(0.8 * var(--u)));
-  --frame-w: min(100dvw, calc(100dvh * 16 / 9));
-  --frame-x: max(0px, calc((100dvw - var(--frame-w)) / 2));
-  --edge: max(14px, calc(2.1 * var(--u)));
-  --gut: max(8px, calc(1.05 * var(--u)));
-  --safe-x: calc(var(--frame-x) + var(--edge));
+  /* ── scale: 1u = 1/100 of the 16:9 frame height ── */
+  --u: min(1vh, 0.5625vw);
+  --edge: max(12px, calc(1.7 * var(--u)));
+  --gap: max(8px, calc(1.1 * var(--u)));
+  --hit: 40px;
+  --r-panel: 14px;
+  --r-card: 12px;
+  --r-key: 8px;
 
-  /* ── typography scale (strict legibility floors: ≥11px label, ≥12px meta/word, ≥14px body) ── */
-  --t-label: clamp(11px, calc(1.36 * var(--u)), 13px);
-  --t-meta: clamp(12px, calc(1.52 * var(--u)), 14px);
-  --t-word: clamp(12px, calc(1.58 * var(--u)), 15px);
-  --t-body: clamp(14px, calc(1.88 * var(--u)), 17px);
-  --t-title-s: clamp(18px, calc(2.55 * var(--u)), 25px);
-  --t-title-m: clamp(24px, calc(3.6 * var(--u)), 40px);
-  --t-title-l: clamp(36px, calc(5.8 * var(--u)), 68px);
-  --t-num-m: clamp(20px, calc(3.05 * var(--u)), 32px);
-  --t-num-xl: clamp(44px, calc(7.4 * var(--u)), 86px);
+  /* ── type ── */
+  --ff: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --t-label: clamp(12px, calc(1.32 * var(--u)), 13px);
+  --t-small: clamp(13px, calc(1.5 * var(--u)), 15px);
+  --t-body: clamp(14px, calc(1.72 * var(--u)), 17px);
+  --t-lead: clamp(16px, calc(2.05 * var(--u)), 21px);
+  --t-h3: clamp(18px, calc(2.45 * var(--u)), 26px);
+  --t-h2: clamp(24px, calc(3.4 * var(--u)), 38px);
+  --t-h1: clamp(34px, calc(5.4 * var(--u)), 64px);
+  --t-num: clamp(24px, calc(3.3 * var(--u)), 38px);
+  --t-num-l: clamp(40px, calc(6.2 * var(--u)), 72px);
+  --t-num-xl: clamp(56px, calc(9.6 * var(--u)), 116px);
 
-  /* ── sculpted architectural surfaces (solid obsidian layers, zero blurred glass) ── */
-  --c-void: #0B0C0F;
-  --c-plate: rgb(14 15 19 / 0.94);
-  --c-plate-hi: rgb(22 24 31 / 0.97);
-  --c-plate-well: rgb(9 10 13 / 0.97);
-  --c-scrim: rgb(10 11 14 / 0.56);
+  /* ── ivory card stock ── */
+  --ivory-hi: #F4EFE6;
+  --ivory-lo: #E7DFD1;
+  --ivory-key: #FBF8F2;
+  --ivory-sunk: #DCD3C3;
+  --ink: #17181C;
+  --ink-2: #3B3C42;
+  --ink-3: #5F5E58;
+  --ink-line: rgb(23 24 28 / 0.14);
+  --ink-line-hi: rgb(23 24 28 / 0.28);
 
-  /* ── tonal plate gradients & subtle architectural drafting micro-grain ── */
-  --surf-plate:
-    repeating-linear-gradient(-45deg, rgb(242 237 228 / 0.018) 0 1px, transparent 1px 8px),
-    linear-gradient(168deg, rgb(24 26 33 / 0.96) 0%, rgb(13 14 18 / 0.96) 100%);
-  --surf-plate-hi:
-    repeating-linear-gradient(-45deg, rgb(242 237 228 / 0.022) 0 1px, transparent 1px 7px),
-    linear-gradient(168deg, rgb(30 33 42 / 0.98) 0%, rgb(15 17 22 / 0.98) 100%);
-  --surf-paper:
-    repeating-linear-gradient(-45deg, rgb(14 15 18 / 0.024) 0 1px, transparent 1px 7px),
-    linear-gradient(170deg, #F6F1E8 0%, #EAE3D5 100%);
+  /* ── enamelled graphite ── */
+  --enamel-hi: #1C1D22;
+  --enamel-lo: #121317;
+  --paper: #F2EDE4;
+  --paper-2: #CFC8BC;
+  --paper-3: #A7A196;
+  --paper-line: rgb(242 237 228 / 0.14);
+  --paper-line-hi: rgb(242 237 228 / 0.3);
 
-  /* ── architectural 45-degree chamfer silhouettes ── */
-  --cut-s: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
-  --cut-m: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
-  --cut-tr: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  /* ── brass, players, rarity ── */
+  --brass: #A68B5B;
+  --brass-hi: #D4B77C;
+  --brass-ink: #5A4520;
+  --brass-edge: #6F5A36;
+  --gold: #E6B84C;
+  --p1: #E83828;
+  --p1-deep: #A9220F;
+  --p2: #1D5BFF;
+  --p2-deep: #0E37B3;
+  --r-common: #B5B0A6;
+  --r-rare: #D08A4A;
+  --r-epic: #8FA6BF;
+  --r-mythic: #E6B84C;
+  --ok: #4F9A6B;
+  --warn: #D08A2A;
+  --bad: #D2402C;
 
-  /* ── inks & borders (minimum ink-3 passes ≥5.6:1) ── */
-  --c-paper: #F2EDE4;
-  --c-ink: #0E0F12;
-  --c-ink-2: #D6D0C5;
-  --c-ink-3: #A29C91;
-  --c-line: rgb(242 237 228 / 0.16);
-  --c-line-hi: rgb(242 237 228 / 0.36);
+  /* ── grain (faint, printed) ── */
+  --grain-ink: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.09 0 0 0 0 0.09 0 0 0 0 0.1 0.07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.93 0 0 0 0 0.89 0.045 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 
-  /* ── vault metallics & players ── */
-  --c-brass: #A68B5B;
-  --c-brass-hi: #D4B77C;
-  --c-gold: #E6B84C;
-  --c-p1: #E83828;
-  --c-p1-soft: rgb(232 56 40 / 0.18);
-  --c-p2: #1D5BFF;
-  --c-p2-hi: #6492FF;
-  --c-p2-soft: rgb(29 91 255 / 0.2);
+  /* ── surfaces ── */
+  --surf-ivory: var(--grain-ink), linear-gradient(180deg, var(--ivory-hi) 0%, var(--ivory-lo) 100%);
+  --surf-enamel: var(--grain-paper), linear-gradient(180deg, var(--enamel-hi) 0%, var(--enamel-lo) 100%);
+  --surf-brass: linear-gradient(180deg, var(--brass-hi) 0%, #C2A46B 45%, var(--brass) 100%);
 
-  /* ── rarity seals ── */
-  --c-r-common: #B5B0A6;
-  --c-r-rare: #D08A4A;
-  --c-r-epic: #8FA6BF;
-  --c-r-mythic: #E6B84C;
+  /* ── depth ── */
+  --sh-ivory:
+    0 1px 0 rgb(255 255 255 / 0.75) inset,
+    0 -2px 0 rgb(80 64 40 / 0.14) inset,
+    0 14px 32px -10px rgb(0 0 0 / 0.62),
+    0 3px 8px rgb(0 0 0 / 0.36);
+  --sh-enamel:
+    0 1px 0 rgb(255 255 255 / 0.06) inset,
+    0 -2px 0 rgb(0 0 0 / 0.25) inset,
+    0 12px 28px -8px rgb(0 0 0 / 0.55),
+    0 2px 6px rgb(0 0 0 / 0.35);
+  --sh-solid:
+    0 1px 0 rgb(255 255 255 / 0.22) inset,
+    0 -3px 0 rgb(0 0 0 / 0.22) inset,
+    0 14px 30px -10px rgb(0 0 0 / 0.6),
+    0 3px 8px rgb(0 0 0 / 0.35);
+  --sh-sunk: 0 2px 4px rgb(60 48 30 / 0.22) inset, 0 -1px 0 rgb(255 255 255 / 0.55) inset;
 
-  /* ── semantic statuses ── */
-  --c-ok: #78C294;
-  --c-warn: #F0A030;
-  --c-bad: #FF8A7A;
+  /* ── motion ── */
+  --ease-spring: cubic-bezier(0.34, 1.42, 0.64, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.75, 0.2);
+  --dur-press: 90ms;
+  --dur-state: 180ms;
+  --dur-lift: 260ms;
 
-  /* ── fluid kinetic choreography tokens ── */
-  --dur-tap: 90ms;
-  --dur-state: 190ms;
-  --dur-swap: 260ms;
-  --dur-panel: 340ms;
-  --dur-stage: 540ms;
-  --stagger: 28ms;
-  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0.2);
-  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-snap: cubic-bezier(0.2, 1.32, 0.4, 1);
-
-  /* ── dynamic solver zones ── */
-  --va-top-h: 72px;
-  --va-bot-h: 212px;
-  --va-duel-y: 530px;
-  --va-gallery-w: min(452px, 38vw);
+  /* ── zones written at runtime (zones.ts, Masthead) ── */
+  --va-top-h: 84px;
+  --va-duel-y: 560px;
 }
 
-/* ── universal double focus ring ── */
-.va-hud button:focus-visible,
-.va-hud input:focus-visible,
-.va-hud [tabindex]:focus-visible {
-  outline: 2px solid var(--c-paper);
+@media (pointer: coarse) {
+  :root {
+    --hit: 44px;
+  }
+}
+
+/* ── focus: a double ring that reads on ivory and on graphite ── */
+.va-hud :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--brass-hi);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px var(--c-void);
+  box-shadow: 0 0 0 5px var(--enamel-lo);
 }
 
-/* ── tabular numerals helper ── */
+/* ── numbers ── */
 .va-num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 1;
+  font-family: var(--ff);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
 }
 
-/* ── screen reader live regions ── */
+/* ── screen-reader only ── */
 .va-sr {
   position: absolute;
   width: 1px;
@@ -122,15 +135,11 @@
   pointer-events: none;
 }
 
-/* ── accessibility overrides ── */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-tap: 40ms;
-    --dur-state: 60ms;
-    --dur-swap: 80ms;
-    --dur-panel: 90ms;
-    --dur-stage: 120ms;
-    --stagger: 0ms;
+    --dur-press: 0ms;
+    --dur-state: 0ms;
+    --dur-lift: 0ms;
   }
   .va-hud *,
   .va-hud *::before,
@@ -143,10 +152,9 @@
 
 @media (prefers-contrast: more) {
   :root {
-    --c-plate: #0B0C0F;
-    --c-plate-hi: #12141A;
-    --c-line: rgb(242 237 228 / 0.45);
-    --c-line-hi: rgb(242 237 228 / 0.78);
-    --c-ink-3: #C2BCB0;
+    --ink-3: #3F3E3A;
+    --paper-3: #CFC8BC;
+    --ink-line: rgb(23 24 28 / 0.4);
+    --paper-line: rgb(242 237 228 / 0.45);
   }
 }

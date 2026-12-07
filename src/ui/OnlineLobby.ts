@@ -1,5 +1,6 @@
 import { ROOM_CODE_LENGTH, NAME_MAX, isRoomCode, normalizeRoomCode } from '../net/protocol';
 import { flag, h, setText } from './hud/dom';
+import { icon } from './hud/glyphs';
 import { flip } from './hud/motion';
 
 export interface LobbyHandlers {
@@ -24,8 +25,8 @@ export function roomLink(code: string): string {
 }
 
 /**
- * Online lobby, in place of the title menu: persistent 3-view editorial plate (`form`, `waiting`, `busy`)
- * with WAAPI height FLIP transitions, zero duplicate `[data-cancel]` selectors, and high-contrast disabled state.
+ * Online lobby, in place of the title menu: one ivory plaque with three views (`form`, `busy`, `waiting`).
+ * Waiting shows the room code huge, a copy key and one status line.
  */
 export class OnlineLobby {
   handlers: LobbyHandlers = { create: noop, join: noop, cancel: noop, back: noop };
@@ -62,58 +63,55 @@ export class OnlineLobby {
     private readonly click: () => void,
   ) {
     this.el = document.createElement('div');
-    this.el.className = 'va-lobby va-hidden';
+    this.el.className = 'va-lobby va-plaque va-hidden';
     this.el.dataset.interactive = '';
     this.el.inert = true;
     this.el.setAttribute('aria-hidden', 'true');
 
-    /* Build Form View */
-    this.backBtn = h('button', 'va-lobby__back', { type: 'button', 'data-back': '', text: '← Menu' });
-    this.nameInput = h('input', 'va-lobby__input', {
+    const head = (title: string, extra?: HTMLElement): HTMLDivElement =>
+      h('div', 'va-lobby__head', null, h('h2', 'va-lobby__title', { text: title }), extra ?? null);
+
+    /* Form view: name, create, join */
+    this.backBtn = h('button', 'va-key va-key--ghost va-key--ink', { type: 'button', 'data-back': '' }, icon('back'), h('span', '', { text: 'Menu' }));
+    this.nameInput = h('input', 'va-input', {
       type: 'text',
       'data-name': '',
       maxlength: NAME_MAX,
       autocomplete: 'nickname',
       spellcheck: 'false',
-      placeholder: 'ARCHIVISTA',
+      placeholder: 'Il tuo nome',
+      'aria-label': 'Il tuo nome',
     });
     this.createBtn = h(
       'button',
-      'va-lobby__action',
+      'va-plaque-btn is-primary va-plaque-btn--flat',
       { type: 'button', 'data-create': '' },
-      h('span', 'va-lobby__idx va-num', { text: '01' }),
-      h('span', 'va-lobby__act-label', { text: 'Crea una stanza' }),
-      h('span', 'va-lobby__act-sub', { text: 'Genera codice' }),
+      h('span', 'va-plaque-btn__seal', null, icon('globe')),
+      h('span', 'va-plaque-btn__text', null, h('span', 'va-plaque-btn__title', { text: 'Crea una stanza' }), h('span', 'va-plaque-btn__sub', { text: 'Ricevi un codice da condividere' })),
+      icon('chevron', 'va-ico va-plaque-btn__chev'),
     );
-    this.codeInput = h('input', 'va-lobby__input va-lobby__code va-num', {
+    this.codeInput = h('input', 'va-input va-input--code va-num', {
       type: 'text',
       'data-code': '',
       maxlength: ROOM_CODE_LENGTH,
       autocomplete: 'off',
       spellcheck: 'false',
-      placeholder: 'CODICE',
+      placeholder: 'Codice',
       'aria-label': 'Codice stanza',
     });
-    this.joinBtn = h('button', 'va-btn va-btn--primary', { type: 'button', 'data-join': '', disabled: true, text: 'Entra' });
-    this.errorEl = h('div', 'va-lobby__error va-hidden', { 'data-error': '' });
+    this.joinBtn = h('button', 'va-key va-key--brass', { type: 'button', 'data-join': '', disabled: true, text: 'Entra' });
+    this.errorEl = h('div', 'va-lobby__error va-hidden', { 'data-error': '', role: 'alert' });
 
     this.formView = h(
       'div',
       'va-lobby__view',
       null,
-      h('div', 'va-lobby__head', null, h('span', 'va-lobby__title', { text: 'SFIDA ONLINE' }), this.backBtn),
-      h('label', 'va-lobby__field', null, h('span', 'va-lobby__label', { text: 'Il tuo nome' }), this.nameInput),
+      head('Online con un amico', this.backBtn),
+      this.nameInput,
       this.createBtn,
-      h(
-        'div',
-        'va-lobby__join',
-        null,
-        h('span', 'va-lobby__idx va-num', { text: '02' }),
-        this.codeInput,
-        this.joinBtn,
-      ),
+      h('div', 'va-lobby__or', { 'aria-hidden': 'true' }, h('span', '', { text: 'oppure' })),
+      h('div', 'va-lobby__join', null, this.codeInput, this.joinBtn),
       this.errorEl,
-      h('div', 'va-lobby__note', { text: 'Stesso tavolo su due schermi · riconnessione automatica se cade la linea' }),
     );
 
     const playerName = (): string => {
@@ -144,9 +142,9 @@ export class OnlineLobby {
       this.handlers.back();
     });
 
-    /* Build Busy View */
+    /* Busy view: one status line + cancel */
     this.busyLabel = h('span', 'va-lobby__status-text');
-    this.busyCancelBtn = h('button', 'va-btn', { type: 'button', 'data-cancel': '', text: 'Annulla' });
+    this.busyCancelBtn = h('button', 'va-key', { type: 'button', 'data-cancel': '', text: 'Annulla' });
     this.busyCancelBtn.addEventListener('click', () => {
       this.click();
       this.handlers.cancel();
@@ -155,24 +153,29 @@ export class OnlineLobby {
       'div',
       'va-lobby__view',
       null,
-      h('div', 'va-lobby__head', null, h('span', 'va-lobby__title', { text: 'CONNESSIONE' })),
+      head('Connessione'),
       h('div', 'va-lobby__status', null, h('i', 'va-lobby__dot'), this.busyLabel),
       h('div', 'va-lobby__actions', null, this.busyCancelBtn),
     );
 
-    /* Build Waiting View */
+    /* Waiting view: the huge code, copy, one status line */
     this.roomEl = h('div', 'va-lobby__room va-num', { 'data-room': '' });
-    this.linkEl = h('div', 'va-lobby__link', { 'data-link': '' });
-    this.copyLinkBtn = h('button', 'va-btn va-btn--primary', { type: 'button', 'data-copy-link': '', text: 'Copia link' });
-    this.copyCodeBtn = h('button', 'va-btn', { type: 'button', 'data-copy-code': '', text: 'Copia codice' });
-    this.waitCancelBtn = h('button', 'va-btn', { type: 'button', 'data-cancel': '', text: 'Chiudi stanza' });
+    this.linkEl = h('div', 'va-lobby__link va-sr', { 'data-link': '' });
+    this.copyLinkBtn = h('button', 'va-key va-key--brass', { type: 'button', 'data-copy-link': '' }, icon('link'), h('span', '', { text: 'Copia link' }));
+    this.copyCodeBtn = h('button', 'va-key va-key--icon', { type: 'button', 'data-copy-code': '', 'aria-label': 'Copia codice', title: 'Copia codice' }, icon('copy'));
+    this.waitCancelBtn = h('button', 'va-key va-key--ghost va-key--ink', { type: 'button', 'data-cancel': '', text: 'Chiudi stanza' });
 
     const copyText = (what: () => string, btn: HTMLButtonElement): void => {
       this.click();
-      const orig = btn.textContent ?? '';
+      const label = btn.querySelector('span');
+      const orig = label?.textContent ?? '';
       const done = (ok: boolean): void => {
-        setText(btn, ok ? 'Copiato' : 'Copia a mano');
-        window.setTimeout(() => setText(btn, orig), 1400);
+        flag(btn, 'is-done', ok);
+        if (label) setText(label, ok ? 'Copiato' : 'Copia a mano');
+        window.setTimeout(() => {
+          flag(btn, 'is-done', false);
+          if (label) setText(label, orig);
+        }, 1400);
       };
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(what()).then(() => done(true), () => done(false));
       else done(false);
@@ -188,15 +191,14 @@ export class OnlineLobby {
       'div',
       'va-lobby__view',
       null,
-      h('div', 'va-lobby__head', null, h('span', 'va-lobby__title', { text: 'STANZA APERTA' }), h('span', 'va-lobby__ttl', { text: 'Valida 6 ore' })),
-      this.roomEl,
+      head('Stanza aperta'),
+      h('div', 'va-lobby__code-row', null, this.roomEl, this.copyCodeBtn),
       this.linkEl,
-      h('div', 'va-lobby__actions', null, this.copyLinkBtn, this.copyCodeBtn, this.waitCancelBtn),
       h('div', 'va-lobby__status', null, h('i', 'va-lobby__dot'), h('span', 'va-lobby__status-text', { text: 'In attesa dell’avversario…' })),
-      h('div', 'va-lobby__note', { text: 'Invia il link o il codice: la partita parte appena entra.' }),
+      h('div', 'va-lobby__actions', null, this.copyLinkBtn, this.waitCancelBtn),
     );
 
-    // Mount cleanly right where the menu is inside TitleMenu
+    // in place of the menu inside the title column
     const menu = title.querySelector('.va-title__menu');
     if (menu) menu.after(this.el);
     else title.appendChild(this.el);
@@ -231,10 +233,10 @@ export class OnlineLobby {
     if (on && !wasOpen && this.el.animate) {
       this.el.animate(
         [
-          { opacity: 0, transform: 'translateX(-14px)', clipPath: 'inset(0 16% 0 0)' },
-          { opacity: 1, transform: 'translateX(0)', clipPath: 'inset(0 0% 0 0)' },
+          { opacity: 0, transform: 'translateY(18px) scale(0.97)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        { duration: 360, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
       );
     }
   }

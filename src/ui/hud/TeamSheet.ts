@@ -1,108 +1,91 @@
-import { CATEGORIES } from '../../config/categories';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import { statLine } from '../../game/rules';
-import { flag, h, setText, setVar } from './dom';
-import { deltaTri, playerGlyph } from './glyphs';
+import { flag, h, setText } from './dom';
+import { catIcon, icon } from './glyphs';
 import { dismiss, present, staggerIn } from './motion';
+import { CAT_WORDS, sentence } from './vocab';
 
-const CAT_WORDS = ['POTENZA', 'VELOCITÀ', 'ABILITÀ', 'RESISTENZA', 'INTELLIGENZA', 'MAESTRIA', 'CAPITANO'] as const;
+interface SideCell {
+  cell: HTMLDivElement;
+  face: HTMLImageElement;
+  name: HTMLSpanElement;
+  val: HTMLSpanElement;
+}
 
-interface TeamColRefs {
-  card: HTMLDivElement;
-  p0Who: HTMLSpanElement;
-  p0Val: HTMLSpanElement;
-  p1Who: HTMLSpanElement;
-  p1Val: HTMLSpanElement;
-  deltaEl: HTMLSpanElement;
+interface RowRefs {
+  row: HTMLDivElement;
+  sides: [SideCell, SideCell];
 }
 
 /**
- * On-demand Squadra comparison sheet (toggled via `S` key or Masthead `S · Squadra` button).
- * Uses smooth dock-up presence + staggered 7-column cascade while keeping the center table clear.
+ * Team sheet (`.va-team`), opened from a masthead plate or with S: one ivory panel, the 7 categories as rows,
+ * each side with a mini portrait, the name and the value (the higher value is set in the player's colour).
+ * Synergy links sit under each name as brass chips.
  */
 export class TeamSheet {
   readonly el: HTMLDivElement;
   private open = false;
-
-  private readonly p0Name: HTMLSpanElement;
-  private readonly p1Name: HTMLSpanElement;
-  private readonly p0Aura: HTMLSpanElement;
-  private readonly p1Aura: HTMLSpanElement;
-  private readonly p0SynList: HTMLDivElement;
-  private readonly p1SynList: HTMLDivElement;
-  private readonly closeBtn: HTMLButtonElement;
-  private readonly cols: TeamColRefs[] = [];
+  private readonly names: [HTMLSpanElement, HTMLSpanElement];
+  private readonly syns: [HTMLDivElement, HTMLDivElement];
+  private readonly heads: [HTMLDivElement, HTMLDivElement];
+  private readonly rows: RowRefs[] = [];
 
   constructor(private readonly onClose: () => void) {
-    this.p0Name = h('span', 'va-team__pname');
-    this.p1Name = h('span', 'va-team__pname');
-    this.p0Aura = h('span', 'va-team__aura va-num va-hidden');
-    this.p1Aura = h('span', 'va-team__aura va-num va-hidden');
-    this.p0SynList = h('div', 'va-team__syns');
-    this.p1SynList = h('div', 'va-team__syns');
+    const mkHead = (p: PlayerId): [HTMLDivElement, HTMLSpanElement, HTMLDivElement] => {
+      const name = h('span', 'va-team__pname');
+      const syn = h('div', 'va-team__syns');
+      const head = h('div', `va-team__side is-p${p + 1}`, { style: `--pc:${PLAYER_COLORS[p]}` }, name, syn);
+      return [head, name, syn];
+    };
+    const [h0, n0, s0] = mkHead(0);
+    const [h1, n1, s1] = mkHead(1);
+    this.names = [n0, n1];
+    this.syns = [s0, s1];
+    this.heads = [h0, h1];
 
-    this.closeBtn = h(
+    const closeBtn = h(
       'button',
-      'va-btn va-team__close',
-      { type: 'button', 'data-team-close': '' },
-      h('span', '', { text: 'Chiudi' }),
+      'va-key va-key--icon va-team__close',
+      { type: 'button', 'data-team-close': '', 'aria-label': 'Chiudi squadre' },
+      icon('close'),
       h('kbd', '', { text: 'S' }),
     );
-    this.closeBtn.addEventListener('click', () => {
-      this.closeBtn.blur();
+    closeBtn.addEventListener('click', () => {
+      closeBtn.blur();
       this.hide(true);
       this.onClose();
     });
 
-    const p0Head = h(
-      'div',
-      'va-team__side va-team__side--p1',
-      { style: `--pc:${PLAYER_COLORS[0]}` },
-      playerGlyph(0),
-      this.p0Name,
-      this.p0Aura,
-      this.p0SynList,
-    );
-    const p1Head = h(
-      'div',
-      'va-team__side va-team__side--p2',
-      { style: `--pc:${PLAYER_COLORS[1]}` },
-      playerGlyph(1),
-      this.p1Name,
-      this.p1Aura,
-      this.p1SynList,
-    );
-    const head = h('div', 'va-team__head', null, p0Head, p1Head, this.closeBtn);
-
-    const grid = h('div', 'va-team__grid');
+    const list = h('div', 'va-team__rows');
     for (let i = 0; i < 7; i++) {
-      const cat = CATEGORIES[i]!;
-      const p0Who = h('span', 'va-team__who');
-      const p0Val = h('span', 'va-team__val va-num');
-      const p1Who = h('span', 'va-team__who');
-      const p1Val = h('span', 'va-team__val va-num');
-      const deltaEl = h('span', 'va-team__delta va-num');
-
-      const card = h(
+      const mkCell = (p: PlayerId): SideCell => {
+        const face = h('img', 'va-team__face', { alt: '', decoding: 'async' });
+        const name = h('span', 'va-team__who');
+        const val = h('span', 'va-team__val va-num');
+        const cell = h('div', `va-team__cell is-p${p + 1}`, { style: `--pc:${PLAYER_COLORS[p]}` }, face, name, val);
+        return { cell, face, name, val };
+      };
+      const a = mkCell(0);
+      const b = mkCell(1);
+      const row = h(
         'div',
-        'va-team__col',
-        { title: cat.blurb },
-        h('div', 'va-team__col-top', null, h('span', 'va-team__code', { text: cat.code }), deltaEl),
-        h('div', 'va-team__word', { text: CAT_WORDS[i]! }),
-        h('div', 'va-team__row is-p1', { style: `--pc:${PLAYER_COLORS[0]}` }, p0Who, p0Val),
-        h('div', 'va-team__row is-p2', { style: `--pc:${PLAYER_COLORS[1]}` }, p1Who, p1Val),
+        'va-team__row',
+        null,
+        a.cell,
+        h('div', 'va-team__cat', null, catIcon(i), h('span', '', { text: CAT_WORDS[i]! })),
+        b.cell,
       );
-      this.cols.push({ card, p0Who, p0Val, p1Who, p1Val, deltaEl });
-      grid.appendChild(card);
+      this.rows.push({ row, sides: [a, b] });
+      list.appendChild(row);
     }
 
     this.el = h(
       'div',
-      'va-team va-hidden',
-      { 'aria-hidden': 'true', 'data-interactive': '', role: 'region', 'aria-label': 'Confronto squadre' },
-      head,
-      grid,
+      'va-team va-plaque va-hidden',
+      { 'aria-hidden': 'true', 'data-interactive': '', role: 'region', 'aria-label': 'Squadre a confronto' },
+      h('div', 'va-team__head', null, h0, closeBtn, h1),
+      list,
     );
     this.el.inert = true;
   }
@@ -111,81 +94,59 @@ export class TeamSheet {
     return this.open;
   }
 
-  toggle(gs: GameState): boolean {
+  toggle(gs: GameState, focus?: PlayerId): boolean {
     if (this.open) {
       this.hide(true);
       return false;
     }
     this.render(gs);
     this.open = true;
-    present(this.el, 'dock-up', { duration: 260 });
-    staggerIn(
-      this.cols.map((c) => c.card),
-      { y: 10, duration: 220, step: 22 },
-    );
+    this.heads.forEach((hd, p) => flag(hd, 'is-focus', focus === p));
+    present(this.el, 'dock-down', { duration: 360 });
+    staggerIn(this.rows.map((r) => r.row), { y: 10, duration: 280, step: 30, delay: 40 });
     return true;
   }
 
   hide(animated = false): void {
     this.open = false;
-    void dismiss(this.el, 'dock-up', { immediate: !animated, duration: 170 });
+    void dismiss(this.el, 'dock-down', { immediate: !animated, duration: 170 });
   }
 
   render(gs: GameState): void {
-    const s0 = gs.synergy(0);
-    const s1 = gs.synergy(1);
-    setText(this.p0Name, gs.player(0).name);
-    setText(this.p1Name, gs.player(1).name);
-
-    const renderSyn = (wrap: HTMLDivElement, auraEl: HTMLSpanElement, p: PlayerId) => {
-      const syn = p === 0 ? s0 : s1;
-      if (syn.aura > 0) {
-        setText(auraEl, `AURA +${syn.aura}`);
-        flag(auraEl, 'va-hidden', false);
-      } else {
-        flag(auraEl, 'va-hidden', true);
-      }
-      const chips = syn.links.slice(0, 3).map((l) =>
-        h(
-          'span',
-          'va-tag is-matched',
-          { style: `--sc:${l.color}` },
-          `${l.label} +${l.bonus}`,
-        ),
+    const syn = [gs.synergy(0), gs.synergy(1)] as const;
+    ([0, 1] as PlayerId[]).forEach((p) => {
+      setText(this.names[p], gs.player(p).name);
+      const chips: HTMLElement[] = syn[p].links.slice(0, 3).map((l) =>
+        h('span', 'va-tag is-on', { style: `--sc:${l.color}` }, icon('link'), h('span', '', { text: `${sentence(l.label)} +${l.bonus}` })),
       );
-      if (syn.links.length > 3) {
-        chips.push(h('span', 'va-tag', { text: `+${syn.links.length - 3}` }));
-      }
-      wrap.replaceChildren(...chips);
-    };
-    renderSyn(this.p0SynList, this.p0Aura, 0);
-    renderSyn(this.p1SynList, this.p1Aura, 1);
+      if (syn[p].aura > 0) chips.push(h('span', 'va-tag is-on', null, icon('crown'), h('span', '', { text: `Aura +${syn[p].aura}` })));
+      this.syns[p].replaceChildren(...chips);
+      flag(this.syns[p], 'va-hidden', chips.length === 0);
+    });
 
     for (let i = 0; i < 7; i++) {
-      const col = this.cols[i]!;
-      const c0 = gs.player(0).team[i];
-      const c1 = gs.player(1).team[i];
-      const v0 = c0 ? statLine(c0, i, s0, gs.modifier).total : null;
-      const v1 = c1 ? statLine(c1, i, s1, gs.modifier).total : null;
-
-      setText(col.p0Who, c0 ? c0.short ?? c0.name : 'Libero');
-      setText(col.p0Val, v0 !== null ? String(v0) : '—');
-      flag(col.p0Who, 'is-empty', !c0);
-
-      setText(col.p1Who, c1 ? c1.short ?? c1.name : 'Libero');
-      setText(col.p1Val, v1 !== null ? String(v1) : '—');
-      flag(col.p1Who, 'is-empty', !c1);
-
-      if (v0 !== null && v1 !== null) {
-        const diff = v0 - v1;
-        setVar(col.deltaEl, '--pc', diff > 0 ? PLAYER_COLORS[0] : diff < 0 ? PLAYER_COLORS[1] : '#9E988E');
-        col.deltaEl.replaceChildren(
-          deltaTri(diff > 0 ? 'up' : diff < 0 ? 'down' : 'eq', 'va-glyph'),
-          document.createTextNode(diff === 0 ? 'PARI' : `${Math.abs(diff)}`),
-        );
-      } else {
-        col.deltaEl.replaceChildren(document.createTextNode('—'));
-      }
+      const r = this.rows[i]!;
+      const vals = ([0, 1] as PlayerId[]).map((p) => {
+        const c = gs.player(p).team[i];
+        return c ? statLine(c, i, syn[p], gs.modifier).total : null;
+      });
+      ([0, 1] as PlayerId[]).forEach((p) => {
+        const c = gs.player(p).team[i];
+        const cell = r.sides[p];
+        const v = vals[p] ?? null;
+        const o = vals[p === 0 ? 1 : 0] ?? null;
+        flag(cell.cell, 'is-empty', !c);
+        flag(cell.cell, 'is-ahead', v !== null && o !== null && v > o);
+        if (c) {
+          if (cell.face.getAttribute('src') !== c.imagePath) cell.face.setAttribute('src', c.imagePath);
+          setText(cell.name, c.short ?? c.name);
+          setText(cell.val, String(v));
+        } else {
+          cell.face.removeAttribute('src');
+          setText(cell.name, 'Libero');
+          setText(cell.val, '—');
+        }
+      });
     }
   }
 }

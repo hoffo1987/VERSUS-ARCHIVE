@@ -1,8 +1,9 @@
 import { formFactor, onFormFactor } from '../../engine/formFactor';
 import { h, show } from './dom';
+import { icon as glyph } from './glyphs';
 
 /**
- * «Ruota il telefono» (docs/UI-DESIGN.md «Telefono»): a small badge, never a wall. A phone outline turns 90° to
+ * «Ruota il telefono» (docs/UI-DESIGN.md «Telefono»): a small ivory pill, never a wall. A phone outline turns 90° to
  * landscape next to one Italian line; the whole badge is one button (tap = dismiss for the rest of the session).
  * - On the title (phone portrait only): inside the title column, between the brand and the menu.
  * - At match start, once per session: in the free bottom band, until the first reveal (or 6 s, or a tap).
@@ -69,7 +70,7 @@ export class RotateHint {
     this.hud = hud;
     this.el = h(
       'button',
-      'va-rotate va-panel va-plate-bg va-fade va-hidden',
+      'va-rotate va-hidden',
       {
         type: 'button',
         'aria-label': 'Ruota il telefono per giocare in orizzontale. Tocca per chiudere.',
@@ -83,7 +84,7 @@ export class RotateHint {
         ' ',
         h('span', 'va-rotate__sub', null, 'per giocare in orizzontale'),
       ),
-      h('span', 'va-rotate__ok', { 'aria-hidden': 'true' }, 'OK'),
+      h('span', 'va-rotate__ok', { 'aria-hidden': 'true' }, glyph('close')),
     );
     show(this.el, false);
     this.el.addEventListener('click', () => {

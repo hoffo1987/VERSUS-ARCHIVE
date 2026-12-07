@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
+import '@fontsource-variable/archivo/wdth.css';
 import './hud/tokens.css';
 import './hud/hud.css';
+import './hud/css/phone.css';
+import './hud/css/rotate.css';
 import type { AudioManager } from '../engine/AudioManager';
 import type { CameraRig } from '../engine/CameraRig';
 import type { SceneManager } from '../engine/SceneManager';
 import { PLAYER_COLORS, type PlayerId } from '../engine/layout';
-import { CATEGORIES } from '../config/categories';
 import type { CharacterEntry } from '../data/roster';
 import { MYTHIC_CINEMATICS } from '../vfx/mythicCinematics';
 import type { GameState } from '../game/GameState';
@@ -28,6 +30,10 @@ import { Sheet } from './hud/Sheet';
 import { AudioControl, NetLine, SystemCorner, Ticker } from './hud/Chrome';
 import { TitleMenu } from './hud/TitleMenu';
 import { Gallery } from './hud/Gallery';
+import { RotateHint } from './hud/RotateHint';
+import { installInputModality } from './hud/input';
+import { CAT_ICONS } from './hud/glyphs';
+import { CAT_WORDS, sentence } from './hud/vocab';
 
 export interface HudHandlers {
   start(mode: MatchMode): void;
@@ -48,15 +54,14 @@ export interface HudHandlers {
 }
 
 const noop = () => {};
-const CAT_WORDS = ['POTENZA', 'VELOCITÀ', 'ABILITÀ', 'RESISTENZA', 'INTELLIGENZA', 'MAESTRIA', 'CAPITANO'] as const;
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /**
- * Editorial HUD coordinator ("Archivio Cinetico"):
- * orchestrates persistent modular components directly under `.va-hud`, tracks 3D zone projections,
- * enforces strict contrast/legibility floors, and preserves the public contract expected by `MatchDirector` and `Showdown`.
+ * HUD coordinator, «Placche d'Archivio»: physical ivory plaques for what matters, enamelled graphite keys for the
+ * chrome, one type family (Archivo). Owns the persistent components under `.va-hud`, follows the 3D zones and keeps
+ * the public contract used by `MatchDirector` and `Showdown`.
  */
 export class HUDController {
   handlers: HudHandlers = {
@@ -98,6 +103,7 @@ export class HUDController {
   private readonly audioControl: AudioControl;
   private readonly titleMenu: TitleMenu;
   private readonly gallery: Gallery;
+  private readonly rotateHint: RotateHint;
 
   private table: SceneManager | null = null;
   private gs: GameState | null = null;
@@ -110,6 +116,7 @@ export class HUDController {
 
   constructor(host: HTMLElement, audio: AudioManager) {
     this.audio = audio;
+    installInputModality();
     this.root = h('div', 'va-hud');
     host.appendChild(this.root);
 
@@ -117,9 +124,9 @@ export class HUDController {
     this.live = new LiveAnnouncer();
     this.hints = new HintStore();
 
-    this.masthead = new Masthead(this.root, () => {
+    this.masthead = new Masthead(this.root, (p) => {
       this.click();
-      this.toggleTeamSheet();
+      this.toggleTeamSheet(p);
     });
 
     this.targa = new Targa(this.root);
@@ -156,7 +163,6 @@ export class HUDController {
       },
     );
 
-    this.sheet = new Sheet(this.root, () => this.click());
     this.netLine = new NetLine();
     this.ticker = new Ticker();
     this.sysCorner = new SystemCorner(() => {
@@ -164,6 +170,7 @@ export class HUDController {
       this.handlers.pause?.();
     });
     this.audioControl = new AudioControl(this.audio);
+    this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio);
 
     this.titleMenu = new TitleMenu(
       {
@@ -182,6 +189,8 @@ export class HUDController {
       () => this.click(),
     );
 
+    this.rotateHint = new RotateHint(this.root, { click: () => this.click() });
+
     // Append all top-level panels as flat siblings directly under `.va-hud`
     this.root.append(
       this.masthead.el,
@@ -196,6 +205,7 @@ export class HUDController {
       this.ticker.el,
       this.victoryBoard.el,
       this.titleMenu.el,
+      this.titleMenu.howtoEl,
       this.gallery.el,
       this.sysCorner.el,
       this.audioControl.el,
@@ -256,9 +266,9 @@ export class HUDController {
     this.scheda.setSuppressed(false);
   }
 
-  private toggleTeamSheet(): void {
+  private toggleTeamSheet(focus?: PlayerId): void {
     if (!this.gs || this.gs.phase === 'VICTORY') return;
-    const opened = this.teamSheet.toggle(this.gs);
+    const opened = this.teamSheet.toggle(this.gs, focus);
     this.masthead.setTeamOpen(opened);
     this.scheda.setSuppressed(opened);
   }
@@ -280,9 +290,11 @@ export class HUDController {
     this.hideMatch();
     this.lobby.close();
     this.titleMenu.show();
+    this.rotateHint.onTitle(this.titleMenu.el, this.titleMenu.menuEl);
   }
 
   hideTitle(): void {
+    this.rotateHint.off();
     this.titleMenu.hide();
   }
 
@@ -327,6 +339,7 @@ export class HUDController {
     this.victoryBoard.hide(true);
     this.ticker.clear();
     this.sysCorner.showVisible(false, true);
+    for (const st of this.root.querySelectorAll('.va-stamp')) st.remove();
   }
 
   matchStart(gs: GameState): void {
@@ -336,6 +349,7 @@ export class HUDController {
     this.masthead.showVisible(true);
     this.sysCorner.setMode('menu');
     this.sysCorner.showVisible(true);
+    this.rotateHint.onMatchStart();
     this.update(gs);
   }
 
@@ -362,6 +376,7 @@ export class HUDController {
     this.lastChar = c;
     this.lastPreviews = [];
     this.closeTeamSheet();
+    this.rotateHint.off();
     this.sysCorner.setMode('skip');
     const cine = c.rarity === 'mythic' && c.vfx.mythicCinematicId ? MYTHIC_CINEMATICS[c.vfx.mythicCinematicId] : null;
     this.scheda.showReveal(c, p, cine?.title ?? null);
@@ -437,7 +452,7 @@ export class HUDController {
   rerolled(p: PlayerId, c: CharacterEntry): void {
     this.scheda.hide(true);
     this.table?.highlightCategory(null);
-    this.ticker.push(`CAMBIO · <b>${esc(c.name)}</b> scartato`, PLAYER_COLORS[p]);
+    this.ticker.push(`Cambio · <b>${esc(c.name)}</b> scartato`, PLAYER_COLORS[p]);
   }
 
   placed(_p: PlayerId, _slot: number, _c: CharacterEntry, gs: GameState): void {
@@ -449,7 +464,7 @@ export class HUDController {
   synergyFormed(_p: PlayerId, links: SynergyLink[]): void {
     links.slice(0, 3).forEach((l, i) =>
       gsap.delayedCall(0.14 * i, () => {
-        this.ticker.push(`SINERGIA · <b>${esc(l.label)}</b> ×${l.slots.length} · +${l.bonus}`, l.color);
+        this.ticker.push(`Sinergia <b>${esc(sentence(l.label))}</b> +${l.bonus}`, l.color);
         this.live.polite(`Sinergia ${l.label} più ${l.bonus}`);
       }),
     );
@@ -462,10 +477,10 @@ export class HUDController {
     this.scheda.hide(true);
     this.closeTeamSheet();
     await this.targa.showSlate({
-      eyebrow: 'DRAFT COMPLETATO · FINESTRA TATTICA',
-      title: 'SCAMBIO FINALE',
-      body: 'Inverti 2 lastre in squadra oppure passa · l’ultima parola spetta a chi insegue',
-      accent: '#E6B84C',
+      title: 'Scambio finale',
+      body: 'Scambia due personaggi della tua squadra, oppure salta',
+      icon: 'swap',
+      accent: '#C9A86A',
       level: 'l1',
       holdMs: 1200,
     });
@@ -485,7 +500,7 @@ export class HUDController {
 
   swapped(p: PlayerId, a: number, b: number, gs: GameState): void {
     this.gs = gs;
-    this.ticker.push(`SCAMBIO · <b>${CATEGORIES[a]!.code} ⇄ ${CATEGORIES[b]!.code}</b>`, PLAYER_COLORS[p]);
+    this.ticker.push(`Scambio · <b>${CAT_WORDS[a]} ⇄ ${CAT_WORDS[b]}</b>`, PLAYER_COLORS[p]);
     void this.scheda.animateSwapCols(p, a, b, gs).then(() => {
       this.scheda.hide(true);
     });
@@ -509,27 +524,26 @@ export class HUDController {
 
   async showdownIntro(): Promise<void> {
     await this.targa.showSlate({
-      eyebrow: '7 CATEGORIE · CONFRONTO DIRETTO',
-      title: 'RESA DEI CONTI',
-      body: 'Ogni round assegna un punto alla lastra superiore',
-      accent: '#E6B84C',
+      title: 'Resa dei conti',
+      body: 'Sette round, una categoria alla volta',
+      icon: 'trophy',
+      accent: '#C9A86A',
       level: 'l1',
       holdMs: 1250,
     });
     this.targa.hideSlate();
   }
 
-  async roundPlate(index: number, code: string, label: string): Promise<void> {
+  async roundPlate(index: number, _code: string, label: string): Promise<void> {
     this.activeRound = index;
     if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
     this.table?.highlightCategory(index);
-    const cat = CATEGORIES[index]!;
     this.audio.play('ui_click', { volume: 0.6, rate: 0.9 });
     await this.targa.showSlate({
-      eyebrow: `ROUND ${String(index + 1).padStart(2, '0')} / 07 · ${code}`,
-      title: CAT_WORDS[index] ?? label,
-      body: cat.blurb,
-      accent: '#C8AA72',
+      title: CAT_WORDS[index] ?? sentence(label),
+      body: `Round ${index + 1} di 7`,
+      icon: CAT_ICONS[index],
+      accent: '#C9A86A',
       level: 'l2',
       holdMs: 450,
     });
@@ -547,7 +561,7 @@ export class HUDController {
     this.roundResults[r.index] = r;
     if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
     this.duel.duelOutcome(r);
-    const word = CAT_WORDS[r.index] ?? CATEGORIES[r.index]!.label;
+    const word = CAT_WORDS[r.index] ?? `Round ${r.index + 1}`;
     if (r.winner === null) this.live.assertive(`${word}: pari`);
     else this.live.assertive(`${word}: vince ${r.characters[r.winner].name}`);
   }
@@ -562,9 +576,9 @@ export class HUDController {
 
   async suddenDeathIntro(): Promise<void> {
     await this.targa.showSlate({
-      eyebrow: 'PARITÀ ASSOLUTA · CAPITANI',
-      title: 'SUDDEN DEATH',
-      body: 'Decide OVERALL + CAP/4 + Aura del Capitano',
+      title: 'Spareggio',
+      body: 'Decidono i capitani',
+      icon: 'crown',
       accent: '#E6B84C',
       level: 'l1',
       holdMs: 1180,
@@ -577,7 +591,7 @@ export class HUDController {
 
   suddenDeathOutcome(r: SuddenDeathResult): void {
     this.duel.suddenDeathOutcome(r);
-    this.live.assertive(`Sudden death: decide ${r.characters[r.winner].name}`);
+    this.live.assertive(`Spareggio: decide ${r.characters[r.winner].name}`);
   }
 
   victory(s: MatchSummary, gs: GameState): void {

@@ -1,21 +1,18 @@
 import type { AudioManager } from '../../engine/AudioManager';
 import { flag, h, renderRichText, setText, setVar } from './dom';
-import { menuIcon, soundIcon } from './glyphs';
+import { icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
 
 /**
- * Compact Net Status indicator (`.va-net`) for online matches.
- * Direct child of `.va-hud`, anchored under the matching top corner.
+ * Online link status (`.va-net`): one small enamel pill under the sound key, a coloured dot and a short line.
  */
 export class NetLine {
   readonly el: HTMLDivElement;
-  private readonly dot: HTMLSpanElement;
   private readonly label: HTMLSpanElement;
 
   constructor() {
-    this.dot = h('span', 'va-net__dot');
     this.label = h('span', 'va-net__text');
-    this.el = h('div', 'va-net va-hidden', { 'aria-hidden': 'true' }, this.dot, this.label);
+    this.el = h('div', 'va-net va-hidden', { 'aria-hidden': 'true' }, h('i', 'va-net__dot'), this.label);
     this.el.inert = true;
   }
 
@@ -29,19 +26,19 @@ export class NetLine {
     this.el.dataset.tone = tone;
     this.el.dataset.side = side;
     setText(this.label, text);
-    present(this.el, 'fade-lift', { duration: 200 });
+    present(this.el, 'fade-lift', { duration: 220 });
   }
 }
 
 /**
- * Quiet editorial Ticker (`.va-toasts`) for synergy formations and system events.
- * Uses safe DOM parsing (`renderRichText`), never echoes routine placements.
+ * Toasts (`.va-toasts`): small enamel pills at top centre under the masthead, a colour dot each,
+ * at most three, gone after 2.6 s.
  */
 export class Ticker {
   readonly el: HTMLDivElement;
 
   constructor() {
-    this.el = h('div', 'va-toasts');
+    this.el = h('div', 'va-toasts', { 'aria-hidden': 'true' });
   }
 
   clear(): void {
@@ -49,20 +46,19 @@ export class Ticker {
   }
 
   push(html: string, accent: string): void {
-    const bar = h('span', 'va-toast__bar');
     const body = h('span', 'va-toast__text');
     renderRichText(body, html);
-    const item = h('div', 'va-toast', { style: `--tc:${accent}` }, bar, body);
+    const item = h('div', 'va-toast', { style: `--tc:${accent}` }, h('i', 'va-toast__dot'), body);
     this.el.appendChild(item);
     while (this.el.children.length > 3) this.el.firstElementChild?.remove();
 
     if (!isCalm() && item.animate) {
       item.animate(
         [
-          { opacity: 0, transform: 'translateX(12px)' },
-          { opacity: 1, transform: 'translateX(0)' },
+          { opacity: 0, transform: 'translateY(-10px) scale(0.92)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        { duration: 300, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
       );
     }
 
@@ -71,10 +67,10 @@ export class Ticker {
       if (!isCalm() && item.animate) {
         const out = item.animate(
           [
-            { opacity: 1, transform: 'translateX(0)' },
-            { opacity: 0, transform: 'translateX(8px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+            { opacity: 0, transform: 'translateY(-8px)' },
           ],
-          { duration: 180, easing: 'cubic-bezier(0.55, 0, 0.85, 0.35)' },
+          { duration: 180, easing: 'cubic-bezier(0.5, 0, 0.75, 0.2)' },
         );
         out.finished.then(() => item.remove(), () => item.remove());
       } else {
@@ -85,109 +81,115 @@ export class Ticker {
 }
 
 /**
- * Top-left Corner System Action (`.va-help`):
- * Displays `Spazio · Salta` during slab entrances and `Menu` (Esc) during normal play.
+ * Menu key (`.va-help`), top left in a match: one enamel icon key that opens the pause sheet.
+ * During an entrance it stays a menu key (the reveal card says how to skip).
  */
 export class SystemCorner {
   readonly el: HTMLDivElement;
   private readonly btn: HTMLButtonElement;
-  private readonly iconSlot: HTMLSpanElement;
-  private readonly labelEl: HTMLSpanElement;
-  private readonly keyEl: HTMLElement;
-  private mode: 'menu' | 'skip' = 'menu';
 
   constructor(private readonly onMenu: () => void) {
-    this.iconSlot = h('span', 'va-help__icon', null, menuIcon());
-    this.labelEl = h('span', 'va-help__label', { text: 'Menu' });
-    this.keyEl = h('kbd', 'va-help__kbd', { text: 'ESC' });
     this.btn = h(
       'button',
-      'va-help__btn',
-      { type: 'button', title: 'Menu di pausa (Esc)' },
-      this.iconSlot,
-      this.labelEl,
-      this.keyEl,
+      'va-key va-key--enamel va-key--icon',
+      { type: 'button', 'data-menu': '', 'aria-label': 'Menu', title: 'Menu' },
+      icon('menu'),
+      h('kbd', '', { text: 'Esc' }),
     );
     this.btn.addEventListener('click', () => {
       this.btn.blur();
-      if (this.mode === 'menu') this.onMenu();
+      this.onMenu();
     });
-
     this.el = h('div', 'va-help va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, this.btn);
     this.el.inert = true;
   }
 
   setMode(mode: 'menu' | 'skip'): void {
-    this.mode = mode;
-    flag(this.el, 'is-skip', mode === 'skip');
-    setText(this.labelEl, mode === 'skip' ? 'Salta entrata' : 'Menu');
-    setText(this.keyEl, mode === 'skip' ? 'SPAZIO' : 'ESC');
-    this.btn.disabled = mode === 'skip';
+    this.el.dataset.kind = mode;
   }
 
   showVisible(on: boolean, immediate = false): void {
-    if (on) present(this.el, 'fade-lift', { duration: 220 });
+    if (on) present(this.el, 'fade-lift', { duration: 240 });
     else void dismiss(this.el, 'fade', { immediate, duration: 150 });
   }
 }
 
 /**
- * Top-right Audio Control (`.va-audio`):
- * Uses `role="switch"` with visible text strictly matching `aria-label` prefix ("Audio"),
- * eliminating axe `label-content-name-mismatch`.
+ * Sound key (`.va-audio`), top right, always there: the icon key mutes (`[data-mute]`, a switch);
+ * the volume slider (`[data-vol]`) lives in a small popover that opens on hover / focus.
  */
 export class AudioControl {
   readonly el: HTMLDivElement;
   private readonly btn: HTMLButtonElement;
-  private readonly iconSlot: HTMLSpanElement;
-  private readonly textEl: HTMLSpanElement;
   private readonly slider: HTMLInputElement;
+  private readonly listeners = new Set<(muted: boolean, volume: number) => void>();
+  private muted = false;
+  private volume = 1;
 
-  constructor(audio: AudioManager) {
-    this.iconSlot = h('span', 'va-audio__icon', null, soundIcon(false));
-    this.textEl = h('span', 'va-audio__label', { text: 'Audio' });
+  constructor(private readonly audio: AudioManager) {
     this.btn = h(
       'button',
-      'va-audio__mute',
+      'va-key va-key--enamel va-key--icon va-audio__mute',
       {
         type: 'button',
         'data-mute': '',
         role: 'switch',
         'aria-checked': 'true',
         'aria-label': 'Audio',
-        title: 'Audio (M)',
+        title: 'Audio',
       },
-      this.iconSlot,
-      this.textEl,
+      icon('soundOn', 'va-ico va-audio__on'),
+      icon('soundOff', 'va-ico va-audio__off'),
+      h('kbd', '', { text: 'M' }),
     );
-    this.slider = h('input', 'va-audio__vol', {
+    this.slider = h('input', 'va-range', {
       type: 'range',
       min: 0,
       max: 100,
       'data-vol': '',
       'aria-label': 'Volume effetti sonori',
     });
-
-    this.el = h('div', 'va-audio', { 'data-interactive': '' }, this.btn, this.slider);
+    const pop = h('div', 'va-audio__pop', null, icon('soundOff', 'va-ico va-audio__min'), this.slider, icon('soundOn', 'va-ico va-audio__max'));
+    this.el = h('div', 'va-audio', { 'data-interactive': '' }, this.btn, pop);
 
     audio.onChange(({ muted, volume }) => {
+      this.muted = muted;
+      this.volume = volume;
       this.btn.setAttribute('aria-checked', String(!muted));
-      this.iconSlot.replaceChildren(soundIcon(muted));
-      setText(this.textEl, muted ? 'Audio off' : 'Audio');
       flag(this.el, 'is-muted', muted);
       this.slider.value = String(Math.round(volume * 100));
       setVar(this.slider, '--pct', `${Math.round(volume * 100)}%`);
+      for (const cb of this.listeners) cb(muted, volume);
     });
 
     this.btn.addEventListener('click', () => {
       this.btn.blur();
       audio.toggleMute();
     });
-    this.slider.addEventListener('input', () => {
-      const val = Number(this.slider.value);
-      setVar(this.slider, '--pct', `${val}%`);
-      audio.setVolume(val / 100);
-    });
-    this.slider.addEventListener('change', () => audio.play('card_place', { volume: 0.85 }));
+    bindRange(this.slider, audio);
   }
+
+  /** Other audio controls (the pause sheet) mirror the state. */
+  onState(cb: (muted: boolean, volume: number) => void): void {
+    this.listeners.add(cb);
+    cb(this.muted, this.volume);
+  }
+
+  get state(): { muted: boolean; volume: number } {
+    return { muted: this.muted, volume: this.volume };
+  }
+
+  toggleMute(): void {
+    this.audio.toggleMute();
+  }
+}
+
+/** A volume range wired to the audio manager (shared by the sound popover and the pause sheet). */
+export function bindRange(slider: HTMLInputElement, audio: AudioManager): void {
+  slider.addEventListener('input', () => {
+    const val = Number(slider.value);
+    setVar(slider, '--pct', `${val}%`);
+    audio.setVolume(val / 100);
+  });
+  slider.addEventListener('change', () => audio.play('card_place', { volume: 0.85 }));
 }

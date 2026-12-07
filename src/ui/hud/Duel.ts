@@ -5,24 +5,23 @@ import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { RoundResult, SuddenDeathResult } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
 import { playerGlyph } from './glyphs';
+import { formFactor } from '../../engine/formFactor';
 import { MotionScope, dismiss, isCalm, present, pulseNum } from './motion';
 import type { ZoneSolver } from './zones';
 
 interface DuelCardRefs {
   root: HTMLDivElement;
-  bar: HTMLDivElement;
-  head: HTMLDivElement;
-  glyph: HTMLSpanElement;
   name: HTMLDivElement;
   num: HTMLDivElement;
   parts: HTMLDivElement;
-  meterFill: HTMLElement;
 }
 
+const PART_WORDS = { synergy: 'sinergia', captain: 'capitano', modifier: 'modificatore' } as const;
+
 /**
- * Showdown Duel monoliths (2x `.va-duel`) + center archival seal (`.va-stamp` as a direct sibling
- * under `.va-hud`). Features live bottom tension gauges, bonus impact numeral punches, winner gold
- * triumph sheen, loser recoil, and smooth entrance/exit transitions.
+ * Showdown number plates (2 × `.va-duel`): solid player-colour plates under the two slabs, a huge number that
+ * counts up, the character's name small, bonus chips («+18 sinergia») popping in. On the outcome the winner pops
+ * and the loser dims; the stamp (`.va-stamp`, a sibling under `.va-hud`) lands between them.
  */
 export class Duel {
   readonly cards: [DuelCardRefs, DuelCardRefs];
@@ -39,26 +38,19 @@ export class Duel {
     private readonly zones: ZoneSolver,
   ) {
     const mkCard = (p: PlayerId): DuelCardRefs => {
-      const bar = h('div', 'va-duel__bar');
-      const glyph = h('span', 'va-duel__glyph', null, playerGlyph(p));
       const name = h('div', 'va-duel__name');
-      const head = h('div', 'va-duel__head', null, glyph, name);
       const num = h('div', 'va-duel__num va-num', { 'data-num': '', text: '0' });
       const parts = h('div', 'va-duel__parts', { 'data-parts': '' });
-      const meterFill = h('i', 'va-duel__meter-fill');
-      const meter = h('div', 'va-duel__meter', null, meterFill);
       const root = h(
         'div',
         `va-duel va-duel--p${p + 1} va-hidden`,
         { 'aria-hidden': 'true', style: `--pc:${PLAYER_COLORS[p]}` },
-        bar,
-        head,
+        h('div', 'va-duel__head', null, playerGlyph(p), name),
         num,
         parts,
-        meter,
       );
       root.inert = true;
-      return { root, bar, head, glyph, name, num, parts, meterFill };
+      return { root, name, num, parts };
     };
 
     this.cards = [mkCard(0), mkCard(1)];
@@ -72,13 +64,15 @@ export class Duel {
     this.placeAt(this.zones.inspect().duelX);
   }
 
+  /** Centre x of each plate: under its slab, never overlapping the other plate or the screen edge. */
   private placeAt(xs: [number, number]): void {
     const vw = window.innerWidth || 1280;
-    const minCardGap = vw < 960 ? 158 : 216;
+    const w = this.cards[0].root.offsetWidth || (formFactor() === 'phone-portrait' ? Math.min(172, vw * 0.44) : 220);
+    const gap = vw < 600 ? 12 : 28;
     const half = vw / 2;
-    const margin = Math.max(128, vw * 0.12);
-    const x0 = Math.max(margin, Math.min(half - minCardGap, xs[0]));
-    const x1 = Math.min(vw - margin, Math.max(half + minCardGap, xs[1]));
+    const edge = w / 2 + (vw < 600 ? 8 : 24);
+    const x0 = Math.max(edge, Math.min(half - w / 2 - gap / 2, xs[0]));
+    const x1 = Math.min(vw - edge, Math.max(half + w / 2 + gap / 2, xs[1]));
     setVar(this.cards[0].root, '--dx', `${x0.toFixed(1)}px`);
     setVar(this.cards[1].root, '--dx', `${x1.toFixed(1)}px`);
   }
@@ -103,7 +97,6 @@ export class Duel {
         flag(card.root, 'is-win', false);
         flag(card.root, 'is-lose', false);
         card.parts.replaceChildren();
-        card.meterFill.style.transform = 'scaleX(0)';
         void dismiss(card.root, 'dock-up', { immediate: true });
       } else {
         void dismiss(card.root, 'dock-up', {
@@ -112,7 +105,6 @@ export class Duel {
             flag(card.root, 'is-win', false);
             flag(card.root, 'is-lose', false);
             card.parts.replaceChildren();
-            card.meterFill.style.transform = 'scaleX(0)';
           },
         });
       }
@@ -127,8 +119,8 @@ export class Duel {
       if (animated && !isCalm() && el.animate) {
         const anim = el.animate(
           [
-            { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-            { opacity: 0, transform: 'translate(-50%, 8px) scale(0.92)' },
+            { opacity: 1, transform: 'rotate(-4deg) scale(1)' },
+            { opacity: 0, transform: 'rotate(-4deg) translateY(8px) scale(0.9)' },
           ],
           { duration: 150, easing: 'cubic-bezier(0.5, 0, 0.75, 0.2)', fill: 'forwards' },
         );
@@ -142,29 +134,24 @@ export class Duel {
     }
   }
 
-  private showStamp(text: string, accent: string, kind: 'win' | 'tie' | 'sd'): void {
+  private showStamp(text: string, accent: string, kind: 'win' | 'tie' | 'sd', big = ''): void {
     this.removeStamp(false);
     const label = h('span', 'va-stamp__text', { text });
-    const el = h('div', `va-stamp va-stamp--${kind}`, { style: `--sc:${accent}` }, label);
+    const el = h('div', `va-stamp va-stamp--${kind}`, { style: `--sc:${accent}` }, big ? h('span', 'va-stamp__big va-num', { text: big }) : null, label);
     this.stampEl = el;
     this.hudRoot.appendChild(el);
     if (!isCalm() && el.animate) {
       this.scope.trackAnim(
         el.animate(
           [
-            { opacity: 0, transform: 'translate(-50%, 10px) scale(1.24)' },
-            { opacity: 1, transform: 'translate(-50%, -2px) scale(0.95)', offset: 0.62 },
-            { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
+            { opacity: 0, transform: 'rotate(-14deg) scale(1.7)' },
+            { opacity: 1, transform: 'rotate(-3deg) scale(0.94)', offset: 0.6 },
+            { opacity: 1, transform: 'rotate(-4deg) scale(1)' },
           ],
-          { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          { duration: 340, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
         ),
       );
     }
-  }
-
-  private setMeter(p: PlayerId, val: number, cap = 125): void {
-    const frac = Math.max(0.04, Math.min(1, val / cap));
-    this.cards[p].meterFill.style.transform = `scaleX(${frac.toFixed(3)})`;
   }
 
   async duelCount(
@@ -182,8 +169,7 @@ export class Duel {
       setText(card.name, c.short ?? c.name);
       setText(card.num, '0');
       card.parts.replaceChildren();
-      card.meterFill.style.transform = 'scaleX(0)';
-      present(card.root, 'dock-up', { duration: 280, delay: p * 50, force: true, scope: this.scope });
+      present(card.root, 'dock-up', { duration: 380, delay: p * 60, force: true, scope: this.scope });
     }
 
     const vals = [{ v: 0 }, { v: 0 }];
@@ -206,9 +192,7 @@ export class Duel {
           duration: 0.62,
           ease: 'power2.out',
           onUpdate: () => {
-            const v = Math.round(vals[p]!.v);
-            setText(this.cards[p].num, String(v));
-            this.setMeter(p, v);
+            setText(this.cards[p].num, String(Math.round(vals[p]!.v)));
             tick();
           },
         },
@@ -217,28 +201,24 @@ export class Duel {
     });
 
     let t = 0.72;
-    const parts: ['synergy' | 'captain' | 'modifier', string][] = [
-      ['synergy', 'SIN'],
-      ['captain', 'CAP'],
-      ['modifier', 'MOD'],
-    ];
+    const parts = ['synergy', 'captain', 'modifier'] as const;
 
-    for (const [part, label] of parts) {
+    for (const part of parts) {
       if (!r.lines[0][part] && !r.lines[1][part]) continue;
       ([0, 1] as PlayerId[]).forEach((p) => {
         const add = r.lines[p][part];
         if (!add) return;
         tl.call(
           () => {
-            const chip = h('span', `va-duel__chip${part === 'synergy' ? ' is-syn' : ''}`, null, `+${add} ${label}`);
+            const chip = h('span', `va-duel__chip is-${part}`, null, h('b', 'va-num', { text: `${add > 0 ? '+' : ''}${add}` }), ` ${PART_WORDS[part]}`);
             this.cards[p].parts.appendChild(chip);
             if (!isCalm() && chip.animate) {
               chip.animate(
                 [
-                  { opacity: 0, transform: 'translateY(8px) scale(0.82)' },
+                  { opacity: 0, transform: 'translateY(10px) scale(0.6)' },
                   { opacity: 1, transform: 'translateY(0) scale(1)' },
                 ],
-                { duration: 220, easing: 'cubic-bezier(0.2, 1.32, 0.4, 1)' },
+                { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
               );
             }
             pulseNum(this.cards[p].num, { scale: 1.16, y: -4, duration: 220, scope: this.scope });
@@ -255,9 +235,7 @@ export class Duel {
             duration: 0.22,
             ease: 'power1.out',
             onUpdate: () => {
-              const v = Math.round(vals[p]!.v);
-              setText(this.cards[p].num, String(v));
-              this.setMeter(p, v);
+              setText(this.cards[p].num, String(Math.round(vals[p]!.v)));
             },
           },
           t,
@@ -270,8 +248,6 @@ export class Duel {
       () => {
         setText(this.cards[0].num, String(r.lines[0].total));
         setText(this.cards[1].num, String(r.lines[1].total));
-        this.setMeter(0, r.lines[0].total);
-        this.setMeter(1, r.lines[1].total);
       },
       [],
       t,
@@ -286,14 +262,13 @@ export class Duel {
       const lost = r.winner !== null && r.winner !== p;
       flag(this.cards[p].root, 'is-win', won);
       flag(this.cards[p].root, 'is-lose', lost);
-      if (won) pulseNum(this.cards[p].num, { scale: 1.2, y: -4, duration: 260, scope: this.scope });
+      if (won) pulseNum(this.cards[p].root, { scale: 1.12, y: -6, duration: 360, scope: this.scope });
     });
     if (r.winner === null) {
-      this.showStamp('PARITÀ', '#A68B5B', 'tie');
+      this.showStamp('PARI', '#A68B5B', 'tie', '=');
     } else {
       const w = r.characters[r.winner];
-      const tag = r.points > 1 ? `+${r.points}` : '+1';
-      this.showStamp(`${tag} · ${(w.short ?? w.name).toUpperCase()}`, PLAYER_COLORS[r.winner], 'win');
+      this.showStamp((w.short ?? w.name).toUpperCase(), PLAYER_COLORS[r.winner], 'win', `+${Math.max(1, r.points)}`);
     }
   }
 
@@ -307,9 +282,8 @@ export class Duel {
       flag(card.root, 'is-lose', false);
       setText(card.name, c.short ?? c.name);
       setText(card.num, '0.0');
-      card.parts.replaceChildren(h('span', 'va-duel__chip is-syn', { text: 'CAPITANO' }));
-      card.meterFill.style.transform = 'scaleX(0)';
-      present(card.root, 'dock-up', { duration: 280, delay: p * 50, force: true, scope: this.scope });
+      card.parts.replaceChildren(h('span', 'va-duel__chip is-captain', { text: 'Capitano' }));
+      present(card.root, 'dock-up', { duration: 380, delay: p * 60, force: true, scope: this.scope });
     }
 
     const vals = [{ v: 0 }, { v: 0 }];
@@ -324,7 +298,6 @@ export class Duel {
           ease: 'power2.out',
           onUpdate: () => {
             setText(this.cards[p].num, vals[p]!.v.toFixed(1));
-            this.setMeter(p, vals[p]!.v, 140);
           },
         },
         0,
@@ -338,11 +311,11 @@ export class Duel {
       flag(this.cards[p].root, 'is-win', r.winner === p);
       flag(this.cards[p].root, 'is-lose', r.winner !== p);
     });
-    pulseNum(this.cards[r.winner].num, { scale: 1.2, y: -4, duration: 280, scope: this.scope });
+    pulseNum(this.cards[r.winner].root, { scale: 1.12, y: -6, duration: 360, scope: this.scope });
     const w = r.characters[r.winner];
     this.showStamp(
       r.coin ? `MONETA · ${(w.short ?? w.name).toUpperCase()}` : `DECIDE ${(w.short ?? w.name).toUpperCase()}`,
-      '#E6B84C',
+      PLAYER_COLORS[r.winner],
       'sd',
     );
   }

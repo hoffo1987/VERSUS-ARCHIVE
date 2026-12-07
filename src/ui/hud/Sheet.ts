@@ -1,26 +1,46 @@
+import type { AudioManager } from '../../engine/AudioManager';
 import type { ModifierDef } from '../../game/types';
+import type { AudioControl } from './Chrome';
+import { bindRange } from './Chrome';
 import { flag, h, setText, setVar } from './dom';
+import { icon, modIcon } from './glyphs';
+import { buildHowTo } from './HowTo';
 import { MotionScope, dismiss, flipTo, isCalm, present } from './motion';
+import { MOD_WORDS, sentence } from './vocab';
 
 type SheetKind = 'none' | 'modifier' | 'pause' | 'notice';
 
+const RISE: Keyframe[] = [
+  { opacity: 0, transform: 'translateY(22px) scale(0.96)' },
+  { opacity: 1, transform: 'translateY(0) scale(1)' },
+];
+const SPRING = 'cubic-bezier(0.34, 1.42, 0.64, 1)';
+
 /**
- * Unified Modal Sheet (`.va-modal > .va-card`) owning three mutually exclusive overlays:
- * - `modifier`: non-blocking top announcement with center slit reveal that FLIP-collapses into `MOD`
- * - `pause`: bottom-anchored quit confirmation with smooth scrim + capture-phase keyboard guard
- * - `notice`: blocking online disconnect / room closure notice
+ * One centred ivory card (`.va-modal > .va-card[data-kind]`) for three mutually exclusive moments:
+ * - `modifier`: the match rule, announced once, then it flies into the masthead chip;
+ * - `pause`: «Partita in pausa» with big keys Riprendi / Come si gioca / Audio / Abbandona. The card *is* the
+ *   confirmation: «Abbandona» (`[data-yes]`) quits, «Riprendi» (`[data-no]`) or Esc resumes;
+ * - `notice`: online disconnects and closed rooms (`[data-ok]`).
  */
 export class Sheet {
   readonly el: HTMLDivElement;
   private readonly card: HTMLDivElement;
-  private readonly eyeEl: HTMLDivElement;
-  private readonly titleEl: HTMLDivElement;
-  private readonly bodyEl: HTMLDivElement;
-  private readonly noteEl: HTMLDivElement;
-  private readonly progressBar: HTMLDivElement;
-  private readonly actionsEl: HTMLDivElement;
+  private readonly seal: HTMLSpanElement;
+  private readonly titleEl: HTMLHeadingElement;
+  private readonly bodyEl: HTMLParagraphElement;
+  private readonly noteEl: HTMLParagraphElement;
+  private readonly bar: HTMLDivElement;
+  private readonly mainView: HTMLDivElement;
+  private readonly howView: HTMLDivElement;
+  private readonly keys: HTMLDivElement;
   private readonly yesBtn: HTMLButtonElement;
   private readonly noBtn: HTMLButtonElement;
+  private readonly helpBtn: HTMLButtonElement;
+  private readonly audioBtn: HTMLButtonElement;
+  private readonly audioWord: HTMLSpanElement;
+  private readonly volRow: HTMLDivElement;
+  private readonly volSlider: HTMLInputElement;
   private readonly okBtn: HTMLButtonElement;
 
   private kind: SheetKind = 'none';
@@ -35,22 +55,52 @@ export class Sheet {
   constructor(
     private readonly hudRoot: HTMLElement,
     private readonly onClickSfx: () => void,
+    audioControl: AudioControl,
+    audio: AudioManager,
   ) {
-    this.eyeEl = h('div', 'va-card__eye');
-    this.titleEl = h('div', 'va-card__title');
-    this.bodyEl = h('div', 'va-card__body');
-    this.noteEl = h('div', 'va-card__note va-hidden');
-    this.progressBar = h('div', 'va-card__bar va-hidden');
+    this.seal = h('span', 'va-card__seal');
+    this.titleEl = h('h2', 'va-card__title');
+    this.bodyEl = h('p', 'va-card__body');
+    this.noteEl = h(
+      'p',
+      'va-card__note va-hidden',
+      null,
+      h('span', '', { 'data-only': 'pointer', text: 'Clic per continuare' }),
+      h('span', '', { 'data-only': 'touch', text: 'Tocca per continuare' }),
+      h('span', '', { 'data-only': 'kbd' }, h('kbd', '', { text: 'Invio' }), ' per continuare'),
+    );
+    this.bar = h('div', 'va-card__bar va-hidden', null, h('i', ''));
 
     this.noBtn = h(
       'button',
-      'va-btn va-btn--primary',
+      'va-key va-key--brass va-key--tall',
       { type: 'button', 'data-no': '' },
-      h('span', '', { text: 'Continua' }),
+      icon('play'),
+      h('span', '', { text: 'Riprendi' }),
       h('kbd', '', { text: 'Esc' }),
     );
-    this.yesBtn = h('button', 'va-btn va-btn--danger', { type: 'button', 'data-yes': '', text: 'Abbandona' });
-    this.okBtn = h('button', 'va-btn va-btn--primary va-hidden', { type: 'button', 'data-ok': '', text: 'Ok' });
+    this.helpBtn = h('button', 'va-key va-key--tall', { type: 'button', 'data-help': '' }, icon('help'), h('span', '', { text: 'Come si gioca' }));
+    this.audioWord = h('span', '', { text: 'Audio attivo' });
+    this.audioBtn = h(
+      'button',
+      'va-key va-key--tall va-card__audio',
+      { type: 'button', 'data-audio': '', role: 'switch', 'aria-checked': 'true' },
+      icon('soundOn', 'va-ico va-card__on'),
+      icon('soundOff', 'va-ico va-card__off'),
+      this.audioWord,
+    );
+    this.volSlider = h('input', 'va-range', { type: 'range', min: 0, max: 100, 'aria-label': 'Volume effetti sonori' });
+    this.volRow = h('div', 'va-card__vol', null, icon('soundOff', 'va-ico'), this.volSlider, icon('soundOn', 'va-ico'));
+    this.yesBtn = h(
+      'button',
+      'va-key va-key--danger va-key--tall',
+      { type: 'button', 'data-yes': '' },
+      icon('close'),
+      h('span', '', { text: 'Abbandona' }),
+    );
+    this.okBtn = h('button', 'va-key va-key--brass va-key--wide va-hidden', { type: 'button', 'data-ok': '', text: 'Ok' });
+
+    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.helpBtn, this.audioBtn, this.volRow, this.yesBtn);
 
     this.noBtn.addEventListener('click', () => {
       this.onClickSfx();
@@ -60,6 +110,13 @@ export class Sheet {
       this.onClickSfx();
       this.resolveQuit(true);
     });
+    this.helpBtn.addEventListener('click', () => {
+      this.onClickSfx();
+      this.setView('howto');
+    });
+    this.audioBtn.addEventListener('click', () => {
+      audioControl.toggleMute();
+    });
     this.okBtn.addEventListener('click', () => {
       this.onClickSfx();
       const fn = this.noticeDone;
@@ -67,19 +124,40 @@ export class Sheet {
       fn?.();
     });
 
-    this.actionsEl = h('div', 'va-card__actions va-hidden', null, this.noBtn, this.yesBtn, this.okBtn);
-    this.card = h(
+    audioControl.onState((muted, volume) => {
+      this.audioBtn.setAttribute('aria-checked', String(!muted));
+      flag(this.audioBtn, 'is-muted', muted);
+      setText(this.audioWord, muted ? 'Audio spento' : 'Audio attivo');
+      this.volSlider.value = String(Math.round(volume * 100));
+      setVar(this.volSlider, '--pct', `${Math.round(volume * 100)}%`);
+    });
+    bindRange(this.volSlider, audio);
+
+    this.mainView = h(
       'div',
-      'va-card',
-      { role: 'dialog', 'aria-modal': 'false' },
-      this.eyeEl,
-      this.titleEl,
-      this.bodyEl,
+      'va-card__view',
+      null,
+      h('div', 'va-card__head', null, this.seal, h('div', 'va-card__text', null, this.titleEl, this.bodyEl)),
+      this.bar,
       this.noteEl,
-      this.progressBar,
-      this.actionsEl,
+      this.keys,
+      h('div', 'va-card__actions', null, this.okBtn),
+    );
+    this.howView = h('div', 'va-card__view va-card__view--howto va-hidden');
+    this.howView.appendChild(
+      buildHowTo(() => {
+        this.onClickSfx();
+        this.setView('main');
+      }, 'Indietro'),
     );
 
+    this.card = h(
+      'div',
+      'va-card va-plaque va-plaque--rule',
+      { role: 'dialog', 'aria-modal': 'false', 'data-kind': 'none' },
+      this.mainView,
+      this.howView,
+    );
     this.el = h('div', 'va-modal va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, this.card);
     this.el.inert = true;
 
@@ -99,6 +177,36 @@ export class Sheet {
     return this.kind === 'pause' || this.kind === 'notice';
   }
 
+  private setKind(kind: SheetKind): void {
+    this.kind = kind;
+    this.card.dataset.kind = kind;
+    if (kind === 'none') delete this.el.dataset.sheet;
+    else this.el.dataset.sheet = kind;
+  }
+
+  private setView(view: 'main' | 'howto'): void {
+    const how = view === 'howto';
+    flag(this.mainView, 'va-hidden', how);
+    flag(this.howView, 'va-hidden', !how);
+    this.card.dataset.view = view;
+    if (!isCalm()) {
+      (how ? this.howView : this.mainView).animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], {
+        duration: 220,
+        easing: SPRING,
+      });
+    }
+    requestAnimationFrame(() => {
+      const target = how ? this.howView.querySelector<HTMLButtonElement>('[data-howto-close]') : this.helpBtn;
+      if (this.kind === 'pause') target?.focus({ preventScroll: true });
+    });
+  }
+
+  private focusables(): HTMLElement[] {
+    return [...this.card.querySelectorAll<HTMLElement>('button, input')].filter(
+      (n) => !(n as HTMLButtonElement).disabled && n.offsetParent !== null,
+    );
+  }
+
   private installGuard(onEsc?: () => void): void {
     this.removeGuard();
     this.keyGuard = (e: KeyboardEvent) => {
@@ -106,24 +214,30 @@ export class Sheet {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        onEsc?.();
+        if (this.card.dataset.view === 'howto') this.setView('main');
+        else onEsc?.();
         return;
       }
       if (e.key === 'Tab') {
-        const focusables = [...this.card.querySelectorAll<HTMLButtonElement>('button:not(.va-hidden):not(:disabled)')];
-        if (focusables.length > 1) {
-          const idx = focusables.indexOf(document.activeElement as HTMLButtonElement);
+        const list = this.focusables();
+        if (list.length > 1) {
+          const idx = list.indexOf(document.activeElement as HTMLElement);
           e.preventDefault();
-          const next = focusables[(idx + (e.shiftKey ? -1 : 1) + focusables.length) % focusables.length]!;
-          next.focus({ preventScroll: true });
+          list[(idx + (e.shiftKey ? -1 : 1) + list.length) % list.length]!.focus({ preventScroll: true });
         }
         e.stopImmediatePropagation();
         return;
       }
-      if (e.key === 'Enter' || e.key === ' ') {
-        if (this.card.contains(e.target as Node)) return;
+      const inCard = this.card.contains(e.target as Node);
+      if (inCard && (e.key === 'Enter' || e.key === ' ')) return;
+      if (inCard && (e.target as HTMLElement).tagName === 'INPUT' && /^(Arrow|Home|End|Page)/.test(e.key)) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (this.kind === 'pause' && (e.key === 'm' || e.key === 'M') && !e.repeat) {
         e.preventDefault();
         e.stopImmediatePropagation();
+        this.audioBtn.click();
         return;
       }
       e.preventDefault();
@@ -164,64 +278,66 @@ export class Sheet {
     this.removeGuard();
     this.modFinish = null;
     this.noticeDone = null;
-    this.kind = 'none';
+    const wasOpen = !this.el.classList.contains('va-hidden');
+    this.setKind('none');
     delete this.hudRoot.dataset.modal;
-    if (animated && !isCalm() && !this.el.classList.contains('va-hidden')) {
-      this.card.animate?.(
+    if (animated && !isCalm() && wasOpen) {
+      this.card.animate(
         [
           { opacity: 1, transform: 'translateY(0) scale(1)' },
-          { opacity: 0, transform: 'translateY(12px) scale(0.985)' },
+          { opacity: 0, transform: 'translateY(14px) scale(0.97)' },
         ],
-        { duration: 150, easing: 'cubic-bezier(0.5, 0, 0.75, 0.2)' },
+        { duration: 160, easing: 'cubic-bezier(0.5, 0, 0.75, 0.2)' },
       );
-      void dismiss(this.el, 'fade', {
-        duration: 160,
-        onDone: () => {
-          if (this.kind === 'none') delete this.el.dataset.sheet;
-        },
-      });
+      void dismiss(this.el, 'fade', { duration: 170 });
     } else {
-      delete this.el.dataset.sheet;
       void dismiss(this.el, 'fade', { immediate: true });
     }
   }
 
-  /** Match Modifier announcement: top Targa position, no dark backdrop, FLIPs into MOD chip. */
-  showModifier(def: ModifierDef, seed: number, targetChip: HTMLElement): Promise<void> {
+  private layout(opts: { seal: SVGSVGElement; title: string; body: string; note: boolean; bar: boolean; keys: boolean; ok: string | null }): void {
+    this.seal.replaceChildren(opts.seal);
+    setText(this.titleEl, opts.title);
+    setText(this.bodyEl, opts.body);
+    flag(this.bodyEl, 'va-hidden', !opts.body);
+    flag(this.noteEl, 'va-hidden', !opts.note);
+    flag(this.bar, 'va-hidden', !opts.bar);
+    flag(this.keys, 'va-hidden', !opts.keys);
+    flag(this.okBtn, 'va-hidden', opts.ok === null);
+    if (opts.ok !== null) setText(this.okBtn, opts.ok);
+    flag(this.mainView, 'va-hidden', false);
+    flag(this.howView, 'va-hidden', true);
+    this.card.dataset.view = 'main';
+  }
+
+  private rise(): void {
+    present(this.el, 'fade', { duration: 200, force: true, scope: this.scope });
+    if (!isCalm()) this.scope.trackAnim(this.card.animate(RISE, { duration: 380, easing: SPRING }));
+  }
+
+  /** The match rule: announced in the middle, then it flies into the masthead chip. */
+  showModifier(def: ModifierDef, _seed: number, targetChip: HTMLElement): Promise<void> {
     this.settleQuit();
     this.scope.clear();
     this.removeGuard();
-    this.kind = 'modifier';
-    this.el.dataset.sheet = 'modifier';
+    this.setKind('modifier');
     delete this.hudRoot.dataset.modal;
     this.card.setAttribute('aria-modal', 'false');
     setVar(this.card, '--cc', def.color);
+    this.layout({
+      seal: modIcon(def.id),
+      title: MOD_WORDS[def.id] ?? sentence(def.label),
+      body: def.blurb,
+      note: true,
+      bar: true,
+      keys: false,
+      ok: null,
+    });
 
-    setText(this.eyeEl, `REGOLA DELLA PARTITA · ARCHIVIO #${String(seed % 10000).padStart(4, '0')}`);
-    setText(this.titleEl, def.label);
-    setText(this.bodyEl, def.blurb);
-    setText(this.noteEl, 'Clic o Invio per proseguire');
-    flag(this.noteEl, 'va-hidden', false);
-    flag(this.progressBar, 'va-hidden', false);
-    flag(this.actionsEl, 'va-hidden', true);
-
-    present(this.el, 'fade', { duration: 180, force: true, scope: this.scope });
-    if (!isCalm() && this.card.animate) {
-      this.scope.trackAnim(
-        this.card.animate(
-          [
-            { opacity: 0, transform: 'translateY(-10px) scaleX(0.94)', clipPath: 'inset(0 30% 0 30%)' },
-            { opacity: 1, transform: 'translateY(0) scaleX(1)', clipPath: 'inset(0 0% 0 0%)' },
-          ],
-          { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-      this.scope.trackAnim(
-        this.progressBar.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], {
-          duration: 2800,
-          easing: 'linear',
-        }),
-      );
+    this.rise();
+    const fill = this.bar.firstElementChild as HTMLElement;
+    if (!isCalm()) {
+      this.scope.trackAnim(fill.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 2800, easing: 'linear' }));
     }
 
     return new Promise((resolve) => {
@@ -235,7 +351,7 @@ export class Sheet {
           resolve();
           return;
         }
-        void flipTo(this.card, targetChip, { duration: 240, scope: this.scope }).then(() => {
+        void flipTo(this.card, targetChip, { duration: 260, scope: this.scope }).then(() => {
           if (this.kind === 'modifier') this.closeAll(false);
           resolve();
         });
@@ -255,48 +371,28 @@ export class Sheet {
     });
   }
 
+  /** Pause card. Resolves true when the player leaves («Abbandona»), false when they resume. */
   confirmQuit(isOnline: boolean): Promise<boolean> {
     this.settleQuit();
     if (this.kind === 'modifier') this.modFinish?.();
     this.scope.clear();
-    this.kind = 'pause';
-    this.el.dataset.sheet = 'pause';
+    this.setKind('pause');
     this.hudRoot.dataset.modal = '1';
     this.card.setAttribute('aria-modal', 'true');
-    setVar(this.card, '--cc', '#E83828');
-
-    setText(this.eyeEl, isOnline ? 'PARTITA ONLINE IN PAUSA' : 'ARCHIVIO IN PAUSA');
-    setText(this.titleEl, 'ABBANDONARE LA PARTITA?');
-    setText(
-      this.bodyEl,
-      isOnline
-        ? 'Per l’avversario il cronometro e la stanza restano attivi finché non confermi l’uscita.'
-        : 'La partita corrente verrà chiusa e tornerai al menu principale.',
-    );
-    flag(this.noteEl, 'va-hidden', true);
-    flag(this.progressBar, 'va-hidden', true);
-    flag(this.actionsEl, 'va-hidden', false);
-    flag(this.yesBtn, 'va-hidden', false);
-    flag(this.noBtn, 'va-hidden', false);
-    flag(this.okBtn, 'va-hidden', true);
-
-    present(this.el, 'fade', { duration: 200, force: true, scope: this.scope });
-    if (!isCalm() && this.card.animate) {
-      this.scope.trackAnim(
-        this.card.animate(
-          [
-            { opacity: 0, transform: 'translateY(18px) scale(0.985)' },
-            { opacity: 1, transform: 'translateY(0) scale(1)' },
-          ],
-          { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-    }
-
+    setVar(this.card, '--cc', '#A68B5B');
+    this.layout({
+      seal: icon('pause'),
+      title: 'Partita in pausa',
+      body: isOnline ? 'L’avversario ti aspetta nella stanza.' : 'Riprendi quando vuoi.',
+      note: false,
+      bar: false,
+      keys: true,
+      ok: null,
+    });
+    this.rise();
     requestAnimationFrame(() => {
       if (this.kind === 'pause') this.noBtn.focus({ preventScroll: true });
     });
-
     return new Promise((resolve) => {
       this.quitDone = resolve;
       this.installGuard(() => this.resolveQuit(false));
@@ -307,36 +403,13 @@ export class Sheet {
     this.settleQuit();
     if (this.kind === 'modifier') this.modFinish?.();
     this.scope.clear();
-    this.kind = 'notice';
-    this.el.dataset.sheet = 'notice';
+    this.setKind('notice');
     this.hudRoot.dataset.modal = '1';
     this.card.setAttribute('aria-modal', 'true');
     setVar(this.card, '--cc', '#E83828');
-
-    setText(this.eyeEl, 'AVVISO ONLINE');
-    setText(this.titleEl, title);
-    setText(this.bodyEl, body);
-    flag(this.noteEl, 'va-hidden', true);
-    flag(this.progressBar, 'va-hidden', true);
-    flag(this.actionsEl, 'va-hidden', false);
-    flag(this.yesBtn, 'va-hidden', true);
-    flag(this.noBtn, 'va-hidden', true);
-    flag(this.okBtn, 'va-hidden', false);
-    setText(this.okBtn, action);
-
+    this.layout({ seal: icon('globe'), title: sentence(title), body, note: false, bar: false, keys: false, ok: action });
     this.noticeDone = onAction;
-    present(this.el, 'fade', { duration: 200, force: true, scope: this.scope });
-    if (!isCalm() && this.card.animate) {
-      this.scope.trackAnim(
-        this.card.animate(
-          [
-            { opacity: 0, transform: 'translateY(18px) scale(0.985)' },
-            { opacity: 1, transform: 'translateY(0) scale(1)' },
-          ],
-          { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-    }
+    this.rise();
     this.installGuard();
     requestAnimationFrame(() => {
       if (this.kind === 'notice') this.okBtn.focus({ preventScroll: true });

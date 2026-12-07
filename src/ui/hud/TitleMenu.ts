@@ -1,8 +1,8 @@
-import { RARITY, RARITY_ORDER } from '../../config/rarity';
 import { ROSTER } from '../../data/roster';
 import type { MatchMode } from '../../game/types';
 import { h } from './dom';
-import { dirArrow } from './glyphs';
+import { icon, type IconName } from './glyphs';
+import { buildHowTo } from './HowTo';
 import { dismiss, isCalm, present, staggerIn } from './motion';
 
 export interface TitleCallbacks {
@@ -12,86 +12,50 @@ export interface TitleCallbacks {
 }
 
 /**
- * Title Screen (`.va-title`): sculptural Swiss/Japanese editorial monograph rail (<= 42% width)
- * with chamfered plates, proportional rarity spectrum bar, kinetic paper-curtain menu items,
- * and choreographed curtain-x enter/exit transitions.
+ * Title (`.va-title`): the left third of the screen, the rest is the 3D attract camera.
+ * Logo, one subtitle line, four ivory plaque buttons (title + sub-line + icon), a small «Come si gioca» text key.
  */
 export class TitleMenu {
   readonly el: HTMLDivElement;
   readonly brandEl: HTMLDivElement;
   readonly menuEl: HTMLElement;
   readonly footEl: HTMLDivElement;
-  private readonly slashEl: HTMLElement;
-  private readonly ruleEl: HTMLDivElement;
-  private readonly spectrumSegs: HTMLElement[] = [];
+  /** the «Come si gioca» overlay (a sibling of `.va-title` under `.va-hud`) */
+  readonly howtoEl: HTMLDivElement;
   private readonly menuItems: HTMLButtonElement[] = [];
+  private readonly howtoBtn: HTMLButtonElement;
+  private howtoOpen = false;
 
   constructor(private readonly cb: TitleCallbacks, private readonly onClickSfx: () => void) {
-    const total = ROSTER.length;
-    const rarityCounts = RARITY_ORDER.map((r) => ({
-      rarity: r,
-      meta: RARITY[r],
-      count: ROSTER.filter((c) => c.rarity === r).length,
-    }));
-    const countsText = rarityCounts.map((x) => `${x.count} ${x.meta.label}`).join(' · ');
-
-    const spectrum = h('div', 'va-title__spectrum', { 'aria-hidden': 'true' });
-    for (const x of rarityCounts) {
-      const seg = h('i', 'va-title__spec-seg', {
-        style: `--sc:${x.meta.accent};flex-grow:${x.count}`,
-        title: `${x.meta.label}: ${x.count}`,
-      });
-      this.spectrumSegs.push(seg);
-      spectrum.appendChild(seg);
-    }
-
-    this.slashEl = h('i', 'va-title__slash', { text: '//' });
-    this.ruleEl = h('div', 'va-title__rule');
-
     this.brandEl = h(
       'div',
       'va-title__brand',
       null,
       h(
-        'div',
-        'va-title__eye-row',
-        null,
-        h('span', 'va-title__eye', null, h('i', 'va-title__seal'), h('span', '', { text: 'CAVEAU 07 · ARCHIVIO COMPARATIVO' })),
-        h('span', 'va-title__serial va-num', { text: `N° ${total}` }),
-      ),
-      h(
         'h1',
-        'va-title__word',
-        null,
-        h('span', 'va-title__main', { text: 'VERSUS' }),
-        h('span', 'va-title__subword', null, this.slashEl, h('span', '', { text: 'ARCHIVE' })),
+        'va-title__logo',
+        { 'aria-label': 'Versus Archive' },
+        h('span', 'va-title__word', { text: 'VERSUS' }),
+        h('span', 'va-title__word', null, h('span', 'va-title__slash', { text: '//' }), h('span', '', { text: 'ARCHIVE' })),
       ),
-      this.ruleEl,
-      h(
-        'div',
-        'va-title__sub',
-        null,
-        h('div', 'va-title__sub-top', null, h('span', 'va-title__total', { text: `${total} schede sigillate` }), h('span', 'va-title__ed', { text: 'ED. KINETIC' })),
-        spectrum,
-        h('span', 'va-title__counts va-num', { text: countsText }),
-      ),
+      h('p', 'va-title__sub', { text: `Draft 1 contro 1 tra ${ROSTER.length} leggende` }),
     );
 
     const mkItem = (
-      num: string,
+      ic: IconName,
       title: string,
-      desc: string,
+      sub: string,
       attrs: Record<string, string | boolean>,
       onClick: () => void,
+      primary = false,
     ): HTMLButtonElement => {
       const btn = h(
         'button',
-        'va-title__item',
-        { type: 'button', style: `--i:${this.menuItems.length}`, ...attrs },
-        h('span', 'va-title__idx va-num', { text: num }),
-        h('span', 'va-title__label', { text: title }),
-        h('span', 'va-title__desc', { text: desc }),
-        h('span', 'va-title__chev', null, dirArrow('right')),
+        `va-plaque-btn${primary ? ' is-primary' : ''}`,
+        { type: 'button', ...attrs },
+        h('span', 'va-plaque-btn__seal', null, icon(ic)),
+        h('span', 'va-plaque-btn__text', null, h('span', 'va-plaque-btn__title', { text: title }), h('span', 'va-plaque-btn__sub', { text: sub })),
+        icon('chevron', 'va-ico va-plaque-btn__chev'),
       );
       btn.addEventListener('click', () => {
         btn.blur();
@@ -106,75 +70,104 @@ export class TitleMenu {
       'nav',
       'va-title__menu',
       { 'aria-label': 'Modalità di gioco' },
-      mkItem('01', '2 Giocatori · Locale', 'Stesso tavolo', { 'data-mode': 'pvp' }, () => this.cb.onStart('pvp')),
-      mkItem('02', '1P vs CPU', 'Allenamento tattico', { 'data-mode': 'cpu' }, () => this.cb.onStart('cpu')),
-      mkItem('03', 'Sfida Online', 'Stanza a distanza', { 'data-online': true }, () => this.cb.onOnline()),
-      mkItem('04', 'Archive Gallery', 'Catalogo ed entrate 3D', { 'data-gallery': true }, () => this.cb.onGallery()),
+      mkItem('duo', 'Gioca in due', 'Stesso schermo, a turno', { 'data-mode': 'pvp' }, () => this.cb.onStart('pvp'), true),
+      mkItem('chip', 'Contro la CPU', 'Una partita da solo', { 'data-mode': 'cpu' }, () => this.cb.onStart('cpu')),
+      mkItem('globe', 'Online con un amico', 'Stanza con codice', { 'data-online': true }, () => this.cb.onOnline()),
+      mkItem('archive', 'Archivio', 'Tutti i personaggi', { 'data-gallery': true }, () => this.cb.onGallery()),
     );
 
-    this.footEl = h(
-      'div',
-      'va-title__foot',
-      null,
-      h('div', 'va-title__rules', { text: '7 categorie · 14 estrazioni · 1 cambio · 1 scambio finale · sinergie di tag e serie' }),
-      h('div', 'va-title__keys', { text: '1–7 slot · R cambio · S squadra · Spazio salta · M · Esc' }),
+    const stepWords: [IconName, string][] = [
+      ['cards', 'Pesca'],
+      ['place', 'Piazza'],
+      ['trophy', 'Sfida'],
+    ];
+    const steps = h('span', 'va-title__steps', { 'aria-hidden': 'true' });
+    stepWords.forEach(([ic, word], i) => {
+      if (i > 0) steps.appendChild(icon('chevron', 'va-ico va-title__arrow'));
+      steps.appendChild(h('span', 'va-title__step', null, h('span', 'va-title__stepseal', null, icon(ic)), h('span', 'va-title__stepword', { text: word })));
+    });
+    this.howtoBtn = h(
+      'button',
+      'va-title__how va-plaque',
+      { type: 'button', 'data-howto': '', 'aria-label': 'Come si gioca: pesca, piazza, sfida' },
+      h('span', 'va-title__how-head', null, icon('help'), h('span', '', { text: 'Come si gioca' }), icon('chevron', 'va-ico va-title__how-chev')),
+      steps,
     );
+    this.howtoBtn.addEventListener('click', () => {
+      this.howtoBtn.blur();
+      this.onClickSfx();
+      this.openHowTo();
+    });
+    this.footEl = h('div', 'va-title__foot', null, this.howtoBtn);
 
-    this.el = h(
-      'div',
-      'va-title va-hidden',
-      { 'aria-hidden': 'true' },
-      this.brandEl,
-      this.menuEl,
-      this.footEl,
-    );
+    this.el = h('div', 'va-title va-hidden', { 'aria-hidden': 'true' }, this.brandEl, this.menuEl, this.footEl);
     this.el.inert = true;
+
+    const card = h('div', 'va-howto__card va-plaque va-plaque--rule', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Come si gioca' });
+    card.appendChild(
+      buildHowTo(() => {
+        this.onClickSfx();
+        this.closeHowTo();
+      }),
+    );
+    this.howtoEl = h('div', 'va-howto va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, card);
+    this.howtoEl.inert = true;
+    this.howtoEl.addEventListener('click', (e) => {
+      if (e.target === this.howtoEl) this.closeHowTo();
+    });
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!this.howtoOpen || e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.closeHowTo();
+      },
+      true,
+    );
+  }
+
+  openHowTo(): void {
+    this.howtoOpen = true;
+    present(this.howtoEl, 'fade', { duration: 180 });
+    const card = this.howtoEl.firstElementChild as HTMLElement | null;
+    if (card && !isCalm()) {
+      card.animate(
+        [
+          { opacity: 0, transform: 'translateY(24px) scale(0.97)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+        ],
+        { duration: 380, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
+      );
+      staggerIn(card.querySelectorAll<HTMLElement>('.va-howto__step'), { y: 12, step: 60, delay: 80 });
+    }
+    requestAnimationFrame(() => this.howtoEl.querySelector<HTMLButtonElement>('[data-howto-close]')?.focus({ preventScroll: true }));
+  }
+
+  closeHowTo(): void {
+    if (!this.howtoOpen) return;
+    this.howtoOpen = false;
+    void dismiss(this.howtoEl, 'fade', { duration: 150 });
   }
 
   show(): void {
     const wasHidden = this.el.classList.contains('va-hidden') || this.el.classList.contains('is-exiting');
-    present(this.el, 'fade', { duration: 220 });
+    present(this.el, 'fade', { duration: 200 });
     if (wasHidden && !isCalm()) {
       this.brandEl.animate(
         [
-          { opacity: 0, transform: 'translateX(-22px)', clipPath: 'inset(0 28% 0 0)' },
-          { opacity: 1, transform: 'translateX(0)', clipPath: 'inset(0 0% 0 0)' },
-        ],
-        { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      );
-      this.slashEl.animate(
-        [
-          { opacity: 0, transform: 'translateX(-10px) skewX(-16deg)' },
-          { opacity: 1, transform: 'translateX(0) skewX(0deg)' },
-        ],
-        { duration: 340, delay: 90, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
-      );
-      this.ruleEl.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
-        duration: 420,
-        delay: 110,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        fill: 'backwards',
-      });
-      this.spectrumSegs.forEach((seg, i) => {
-        seg.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
-          duration: 320,
-          delay: 150 + i * 45,
-          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-          fill: 'backwards',
-        });
-      });
-      staggerIn(this.menuItems, { x: -16, y: 0, scale: 1, duration: 300, step: 42, delay: 75 });
-      this.footEl.animate(
-        [
-          { opacity: 0, transform: 'translateY(10px)' },
+          { opacity: 0, transform: 'translateY(-14px)' },
           { opacity: 1, transform: 'translateY(0)' },
         ],
-        { duration: 300, delay: 190, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+        { duration: 420, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
       );
+      staggerIn(this.menuItems, { x: -22, y: 0, scale: 1, duration: 360, step: 45, delay: 90 });
+      this.footEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 300, easing: 'ease-out', fill: 'backwards' });
     }
   }
 
   hide(immediate = false): void {
+    this.closeHowTo();
     void dismiss(this.el, 'curtain-x', { immediate, duration: 190 });
   }
 }

@@ -1,23 +1,25 @@
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import { flag, h, setText, setVar } from './dom';
-import { playerGlyph } from './glyphs';
+import { icon, playerGlyph, type IconName } from './glyphs';
 import { MotionScope, dismiss, flipTo, isCalm, present } from './motion';
 
 export interface SlateOptions {
-  eyebrow: string;
   title: string;
+  /** one supporting line */
   body?: string;
+  icon?: IconName;
   accent?: string;
-  level?: 'l1' | 'l2' | 'l3';
+  /** l1 = phase intro (bigger), l2 = round banner */
+  level?: 'l1' | 'l2';
   holdMs?: number;
 }
 
 /**
- * Exclusive top-band editorial Targa coordinator owning three direct siblings of `.va-hud`:
- * 1. `.va-banner` — inverted paper Turn Banner that FLIP-morphs cleanly into the active Masthead seat
- * 2. `.va-plate`  — center-slit architectural Slates (Final Swap, Showdown, Round header, Sudden Death)
- * 3. `.va-mythic` — cinema-mode Mythic entrance typography with dual expanding gold rules
- * Only ONE occupant may be visible at any time.
+ * Top-band plaques under the masthead, one at a time:
+ * 1. `.va-banner` — the turn banner: a solid player-colour block («Tocca a te») that flies into the active plate;
+ * 2. `.va-plate`  — ivory slate: phase intros («Scambio finale», «Resa dei conti», «Spareggio») and the round banner
+ *    (category icon, category word, «Round 1 di 7»);
+ * 3. `.va-mythic` — the mythic title card: gold seal, the move's name large, who plays it.
  */
 export class Targa {
   readonly bannerEl: HTMLDivElement;
@@ -25,94 +27,66 @@ export class Targa {
   readonly mythicEl: HTMLDivElement;
 
   private readonly bannerGlyph: HTMLSpanElement;
-  private readonly bannerEyebrow: HTMLSpanElement;
   private readonly bannerTitle: HTMLSpanElement;
 
-  private readonly plateEyebrow: HTMLDivElement;
+  private readonly plateSeal: HTMLSpanElement;
   private readonly plateTitle: HTMLDivElement;
   private readonly plateBody: HTMLDivElement;
-  private readonly plateBar: HTMLDivElement;
+  private readonly plateBar: HTMLElement;
 
-  private readonly mythicEyebrow: HTMLDivElement;
-  private readonly mythicRuleTop: HTMLDivElement;
   private readonly mythicTitle: HTMLDivElement;
-  private readonly mythicRuleBot: HTMLDivElement;
-  private readonly mythicSub: HTMLDivElement;
+  private readonly mythicWho: HTMLSpanElement;
+  private readonly mythicLine: HTMLSpanElement;
 
   private scope = new MotionScope();
 
   constructor(private readonly hudRoot: HTMLElement) {
-    /* 1. Turn Banner */
     this.bannerGlyph = h('span', 'va-banner__glyph');
-    this.bannerEyebrow = h('span', 'va-banner__sub');
     this.bannerTitle = h('span', 'va-banner__title');
-    this.bannerEl = h(
-      'div',
-      'va-banner va-hidden',
-      { 'aria-hidden': 'true' },
-      this.bannerGlyph,
-      this.bannerTitle,
-      this.bannerEyebrow,
-    );
+    this.bannerEl = h('div', 'va-banner va-hidden', { 'aria-hidden': 'true' }, this.bannerGlyph, this.bannerTitle);
     this.bannerEl.inert = true;
 
-    /* 2. Editorial Slate Plate */
-    this.plateEyebrow = h('div', 'va-plate__eye');
+    this.plateSeal = h('span', 'va-plate__seal');
     this.plateTitle = h('div', 'va-plate__title');
     this.plateBody = h('div', 'va-plate__body');
-    this.plateBar = h('div', 'va-plate__bar');
+    this.plateBar = h('i', 'va-plate__bar');
     this.plateEl = h(
       'div',
-      'va-plate va-hidden',
+      'va-plate va-plaque va-hidden',
       { 'aria-hidden': 'true' },
-      this.plateEyebrow,
-      this.plateTitle,
-      this.plateBody,
+      this.plateSeal,
+      h('div', 'va-plate__text', null, this.plateTitle, this.plateBody),
       this.plateBar,
     );
     this.plateEl.inert = true;
 
-    /* 3. Mythic Cinema Title */
-    this.mythicRuleTop = h('div', 'va-mythic__rule');
-    this.mythicEyebrow = h('div', 'va-mythic__eye', { text: 'ARCHIVIO · ENTRATA MITICA' });
     this.mythicTitle = h('div', 'va-mythic__title');
-    this.mythicSub = h('div', 'va-mythic__sub');
-    this.mythicRuleBot = h('div', 'va-mythic__rule');
+    this.mythicWho = h('span', 'va-mythic__who');
+    this.mythicLine = h('span', 'va-mythic__line');
     this.mythicEl = h(
       'div',
-      'va-mythic va-hidden',
+      'va-mythic va-plaque va-plaque--rule va-hidden',
       { 'aria-hidden': 'true' },
-      this.mythicEyebrow,
-      this.mythicRuleTop,
-      this.mythicTitle,
-      this.mythicRuleBot,
-      this.mythicSub,
+      h('span', 'va-mythic__seal', null, icon('star')),
+      h('div', 'va-mythic__text', null, this.mythicTitle, h('div', 'va-mythic__sub', null, this.mythicWho, this.mythicLine)),
     );
     this.mythicEl.inert = true;
   }
 
   clear(): void {
     this.scope.clear();
-    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    void dismiss(this.bannerEl, 'pop', { immediate: true });
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
     void dismiss(this.mythicEl, 'fade', { immediate: true });
     delete this.hudRoot.dataset.cinema;
   }
 
   hideSlate(immediate = false): void {
-    void dismiss(this.plateEl, 'curtain-center', { immediate, duration: 180 });
+    void dismiss(this.plateEl, 'curtain-center', { immediate, duration: 170 });
   }
 
-  /**
-   * Show a crisp inverted Turn Banner (<= 500ms), then FLIP-collapse smoothly into the active seat badge.
-   */
-  async showTurnBanner(
-    p: PlayerId,
-    drawIndex: number,
-    playerName: string,
-    isMe: boolean,
-    targetSeat: HTMLElement,
-  ): Promise<void> {
+  /** The turn banner: a solid colour block for ~0.45 s, then it flies into the active plate of the masthead. */
+  async showTurnBanner(p: PlayerId, _drawIndex: number, playerName: string, isMe: boolean, targetSeat: HTMLElement): Promise<void> {
     this.scope.clear();
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
     void dismiss(this.mythicEl, 'fade', { immediate: true });
@@ -122,104 +96,95 @@ export class Targa {
     flag(this.bannerEl, 'is-p1', p === 0);
     flag(this.bannerEl, 'is-p2', p === 1);
     this.bannerGlyph.replaceChildren(playerGlyph(p));
-    setText(this.bannerTitle, isMe ? 'TOCCA A TE' : `TURNO DI ${playerName.toUpperCase()}`);
-    setText(this.bannerEyebrow, `${String(drawIndex + 1).padStart(2, '0')} / 14`);
+    setText(this.bannerTitle, isMe ? 'Tocca a te' : `Tocca a ${playerName}`);
 
-    present(this.bannerEl, 'curtain-center', { duration: 220, force: true, scope: this.scope });
-
-    await this.scope.wait(460);
+    present(this.bannerEl, 'pop', { duration: 300, force: true, scope: this.scope });
+    await this.scope.wait(480);
     if (this.bannerEl.classList.contains('va-hidden')) return;
-    await flipTo(this.bannerEl, targetSeat, { duration: 230, scope: this.scope });
-    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    await flipTo(this.bannerEl, targetSeat, { duration: 260, scope: this.scope });
+    void dismiss(this.bannerEl, 'pop', { immediate: true });
   }
 
-  /**
-   * Show an architectural Slate in the top band with center-outward slit reveal.
-   */
+  /** An ivory slate under the masthead (phase intro or round banner). */
   async showSlate(opts: SlateOptions): Promise<void> {
     this.scope.clear();
-    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    void dismiss(this.bannerEl, 'pop', { immediate: true });
     void dismiss(this.mythicEl, 'fade', { immediate: true });
     delete this.hudRoot.dataset.cinema;
 
-    setText(this.plateEyebrow, opts.eyebrow);
+    this.plateEl.dataset.level = opts.level ?? 'l2';
+    setVar(this.plateEl, '--sc', opts.accent ?? '#A68B5B');
+    this.plateSeal.replaceChildren(...(opts.icon ? [icon(opts.icon)] : []));
+    flag(this.plateSeal, 'va-hidden', !opts.icon);
     setText(this.plateTitle, opts.title);
     setText(this.plateBody, opts.body ?? '');
     flag(this.plateBody, 'va-hidden', !opts.body);
-    setVar(this.plateEl, '--sc', opts.accent ?? '#A68B5B');
-    this.plateEl.dataset.level = opts.level ?? 'l2';
 
-    present(this.plateEl, 'curtain-center', { duration: 280, force: true, scope: this.scope });
-    if (!isCalm() && this.plateTitle.animate) {
-      this.scope.trackAnim(
-        this.plateTitle.animate(
-          [
-            { opacity: 0, letterSpacing: '0.14em', transform: 'translateY(4px)' },
-            { opacity: 1, letterSpacing: '-0.02em', transform: 'translateY(0)' },
-          ],
-          { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-      this.scope.trackAnim(
-        this.plateBar.animate(
-          [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-          { duration: opts.holdMs ?? 800, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-        ),
-      );
+    present(this.plateEl, 'curtain-center', { duration: 340, force: true, scope: this.scope });
+    if (!isCalm()) {
+      if (opts.icon && this.plateSeal.animate) {
+        this.scope.trackAnim(
+          this.plateSeal.animate(
+            [
+              { transform: 'scale(0.4) rotate(-30deg)', opacity: 0 },
+              { transform: 'scale(1) rotate(0)', opacity: 1 },
+            ],
+            { duration: 420, delay: 60, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'backwards' },
+          ),
+        );
+      }
+      if (this.plateBar.animate) {
+        this.scope.trackAnim(
+          this.plateBar.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
+            duration: Math.max(300, opts.holdMs ?? 800),
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          }),
+        );
+      }
     }
-
-    if (opts.holdMs && opts.holdMs > 0) {
-      await this.scope.wait(opts.holdMs);
-    }
+    if (opts.holdMs && opts.holdMs > 0) await this.scope.wait(opts.holdMs);
   }
 
-  /**
-   * Mythic entrance Cinema Title: masks surrounding chrome so typography & 3D stage share the vault.
-   */
+  /** Mythic title card (cinema mode: the rest of the chrome steps back). */
   showMythic(card: { title: string; subtitle: string } | null): void {
     if (!card) {
       delete this.hudRoot.dataset.cinema;
-      void dismiss(this.mythicEl, 'curtain-center', { duration: 220 });
+      void dismiss(this.mythicEl, 'fade-lift', { duration: 200 });
       return;
     }
     this.scope.clear();
-    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    void dismiss(this.bannerEl, 'pop', { immediate: true });
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
     this.hudRoot.dataset.cinema = '1';
 
     setText(this.mythicTitle, card.title);
-    setText(this.mythicSub, card.subtitle);
-    present(this.mythicEl, 'fade', { duration: 260, force: true, scope: this.scope });
+    const cut = card.subtitle.indexOf(' — ');
+    setText(this.mythicWho, cut >= 0 ? card.subtitle.slice(0, cut) : card.subtitle);
+    setText(this.mythicLine, cut >= 0 ? card.subtitle.slice(cut + 3) : '');
+    flag(this.mythicLine, 'va-hidden', cut < 0);
+    present(this.mythicEl, 'dock-up', { duration: 420, force: true, scope: this.scope });
 
     if (!isCalm()) {
-      this.scope.trackAnim(
-        this.mythicRuleTop.animate(
-          [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-          { duration: 440, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-      this.scope.trackAnim(
-        this.mythicRuleBot.animate(
-          [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-          { duration: 440, delay: 80, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
-        ),
-      );
+      const seal = this.mythicEl.querySelector<HTMLElement>('.va-mythic__seal');
+      if (seal?.animate) {
+        this.scope.trackAnim(
+          seal.animate(
+            [
+              { transform: 'scale(0.2) rotate(-120deg)', opacity: 0 },
+              { transform: 'scale(1.15) rotate(8deg)', opacity: 1, offset: 0.7 },
+              { transform: 'scale(1) rotate(0)', opacity: 1 },
+            ],
+            { duration: 560, delay: 120, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+          ),
+        );
+      }
       this.scope.trackAnim(
         this.mythicTitle.animate(
           [
-            { opacity: 0, letterSpacing: '0.18em', transform: 'translateY(10px)' },
-            { opacity: 1, letterSpacing: '-0.02em', transform: 'translateY(0)' },
+            { opacity: 0, letterSpacing: '0.12em' },
+            { opacity: 1, letterSpacing: '-0.01em' },
           ],
-          { duration: 480, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-      this.scope.trackAnim(
-        this.mythicSub.animate(
-          [
-            { opacity: 0, transform: 'translateY(6px)' },
-            { opacity: 1, transform: 'translateY(0)' },
-          ],
-          { duration: 360, delay: 140, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+          { duration: 520, delay: 80, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
         ),
       );
     }

@@ -1,3 +1,4 @@
+import gsap from 'gsap';
 import { flag, show } from './dom';
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -12,7 +13,9 @@ export type PresencePreset =
   | 'dock-up'
   | 'dock-down'
   | 'slide-left'
+  | 'slide-right'
   | 'fade-lift'
+  | 'pop'
   | 'fade';
 
 interface KeyframeSpec {
@@ -24,93 +27,126 @@ interface KeyframeSpec {
   exitEase: string;
 }
 
+/*
+ * Plaques are physical: they rise with a gentle overshoot and drop quickly. Centring is done with the CSS
+ * `translate` property, so these keyframes only ever animate `transform` (no −50% baked in).
+ */
 const EASE_ENTER = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const EASE_SPRING = 'cubic-bezier(0.34, 1.42, 0.64, 1)';
 const EASE_EXIT = 'cubic-bezier(0.5, 0, 0.75, 0.2)';
 const EASE_MOVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 const PRESETS: Record<PresencePreset, KeyframeSpec> = {
   'curtain-x': {
     enter: [
-      { opacity: 0, transform: 'translateX(-18px)', clipPath: 'inset(0 18% 0 0)' },
-      { opacity: 1, transform: 'translateX(0)', clipPath: 'inset(0 0% 0 0)' },
+      { opacity: 0, transform: 'translateX(-24px)' },
+      { opacity: 1, transform: 'translateX(0)' },
     ],
     exit: [
-      { opacity: 1, transform: 'translateX(0)', clipPath: 'inset(0 0% 0 0)' },
-      { opacity: 0, transform: 'translateX(-14px)', clipPath: 'inset(0 16% 0 0)' },
+      { opacity: 1, transform: 'translateX(0)' },
+      { opacity: 0, transform: 'translateX(-18px)' },
     ],
-    enterMs: 320,
-    exitMs: 190,
-    enterEase: EASE_ENTER,
+    enterMs: 340,
+    exitMs: 180,
+    enterEase: EASE_SPRING,
     exitEase: EASE_EXIT,
   },
   'curtain-center': {
     enter: [
-      { opacity: 0, transform: 'translate(-50%, -6px) scaleX(0.94)', clipPath: 'inset(0 38% 0 38%)' },
-      { opacity: 1, transform: 'translate(-50%, 0) scaleX(1)', clipPath: 'inset(0 0% 0 0)' },
+      { opacity: 0, transform: 'translateY(-10px) scale(0.94)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
     ],
     exit: [
-      { opacity: 1, transform: 'translate(-50%, 0) scaleX(1)', clipPath: 'inset(0 0% 0 0)' },
-      { opacity: 0, transform: 'translate(-50%, -4px) scaleX(0.96)', clipPath: 'inset(0 36% 0 36%)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+      { opacity: 0, transform: 'translateY(-6px) scale(0.96)' },
     ],
-    enterMs: 300,
-    exitMs: 180,
-    enterEase: EASE_ENTER,
+    enterMs: 320,
+    exitMs: 170,
+    enterEase: EASE_SPRING,
     exitEase: EASE_EXIT,
   },
   'dock-up': {
     enter: [
-      { opacity: 0, transform: 'translate(-50%, 22px) scale(0.985)' },
-      { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
+      { opacity: 0, transform: 'translateY(34px) scale(0.98)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
     ],
     exit: [
-      { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-      { opacity: 0, transform: 'translate(-50%, 16px) scale(0.988)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+      { opacity: 0, transform: 'translateY(22px) scale(0.985)' },
     ],
-    enterMs: 300,
+    enterMs: 380,
     exitMs: 180,
-    enterEase: EASE_ENTER,
+    enterEase: EASE_SPRING,
     exitEase: EASE_EXIT,
   },
   'dock-down': {
     enter: [
-      { opacity: 0, transform: 'translate(-50%, -18px) scale(0.985)' },
-      { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
+      { opacity: 0, transform: 'translateY(-24px) scale(0.98)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
     ],
     exit: [
-      { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-      { opacity: 0, transform: 'translate(-50%, -14px) scale(0.988)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+      { opacity: 0, transform: 'translateY(-16px) scale(0.985)' },
     ],
-    enterMs: 260,
+    enterMs: 340,
     exitMs: 170,
-    enterEase: EASE_ENTER,
+    enterEase: EASE_SPRING,
     exitEase: EASE_EXIT,
   },
   'slide-left': {
     enter: [
-      { opacity: 0, transform: 'translateX(-28px)' },
+      { opacity: 0, transform: 'translateX(-36px)' },
       { opacity: 1, transform: 'translateX(0)' },
     ],
     exit: [
       { opacity: 1, transform: 'translateX(0)' },
-      { opacity: 0, transform: 'translateX(-22px)' },
+      { opacity: 0, transform: 'translateX(-26px)' },
     ],
-    enterMs: 320,
+    enterMs: 380,
     exitMs: 200,
-    enterEase: EASE_ENTER,
+    enterEase: EASE_SPRING,
+    exitEase: EASE_EXIT,
+  },
+  'slide-right': {
+    enter: [
+      { opacity: 0, transform: 'translateX(40px)' },
+      { opacity: 1, transform: 'translateX(0)' },
+    ],
+    exit: [
+      { opacity: 1, transform: 'translateX(0)' },
+      { opacity: 0, transform: 'translateX(28px)' },
+    ],
+    enterMs: 400,
+    exitMs: 200,
+    enterEase: EASE_SPRING,
     exitEase: EASE_EXIT,
   },
   'fade-lift': {
     enter: [
-      { opacity: 0, transform: 'translateY(14px) scale(0.985)' },
+      { opacity: 0, transform: 'translateY(14px) scale(0.97)' },
       { opacity: 1, transform: 'translateY(0) scale(1)' },
     ],
     exit: [
       { opacity: 1, transform: 'translateY(0) scale(1)' },
-      { opacity: 0, transform: 'translateY(10px) scale(0.988)' },
+      { opacity: 0, transform: 'translateY(10px) scale(0.98)' },
     ],
-    enterMs: 240,
+    enterMs: 300,
     exitMs: 160,
-    enterEase: EASE_ENTER,
+    enterEase: EASE_SPRING,
+    exitEase: EASE_EXIT,
+  },
+  pop: {
+    enter: [
+      { opacity: 0, transform: 'scale(0.82)' },
+      { opacity: 1, transform: 'scale(1)' },
+    ],
+    exit: [
+      { opacity: 1, transform: 'scale(1)' },
+      { opacity: 0, transform: 'scale(0.9)' },
+    ],
+    enterMs: 300,
+    exitMs: 150,
+    enterEase: EASE_SPRING,
     exitEase: EASE_EXIT,
   },
   fade: {
@@ -246,7 +282,7 @@ export function staggerIn(
   const y = opts.y ?? 10;
   const scale = opts.scale ?? 0.98;
   const duration = opts.duration ?? 240;
-  const step = opts.step ?? 26;
+  const step = opts.step ?? 30;
   const baseDelay = opts.delay ?? 0;
   let i = 0;
   for (const el of elements) {
@@ -259,7 +295,7 @@ export function staggerIn(
       {
         duration,
         delay: baseDelay + i * step,
-        easing: EASE_ENTER,
+        easing: EASE_SPRING,
         fill: 'backwards',
       },
     );
@@ -347,8 +383,8 @@ export function flipTo(
   const sy = Math.max(0.18, b.height / a.height);
   const anim = fromEl.animate(
     [
-      { transform: 'translate(-50%, 0) scale(1, 1)', opacity: 1 },
-      { transform: `translate(calc(-50% + ${dx.toFixed(1)}px), ${dy.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`, opacity: 0.12 },
+      { transform: 'translate(0, 0) scale(1, 1)', opacity: 1 },
+      { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`, opacity: 0.12 },
     ],
     {
       duration: opts.duration ?? 250,
@@ -429,4 +465,33 @@ export class MotionScope {
     }
     this.timers.clear();
   }
+}
+
+/** Numbers count up (GSAP, so they follow the global time scale and freeze with the pause). */
+export function countUp(
+  el: HTMLElement,
+  to: number,
+  opts: { from?: number; duration?: number; delay?: number; decimals?: number; scope?: MotionScope } = {},
+): void {
+  const dec = opts.decimals ?? 0;
+  const fmt = (v: number) => (dec ? v.toFixed(dec) : String(Math.round(v)));
+  if (isCalm()) {
+    el.textContent = fmt(to);
+    return;
+  }
+  const o = { v: opts.from ?? 0 };
+  el.textContent = fmt(o.v);
+  const tw = gsap.to(o, {
+    v: to,
+    duration: opts.duration ?? 0.5,
+    delay: opts.delay ?? 0,
+    ease: 'power2.out',
+    onUpdate: () => {
+      el.textContent = fmt(o.v);
+    },
+    onComplete: () => {
+      el.textContent = fmt(to);
+    },
+  });
+  opts.scope?.trackTween(tw);
 }

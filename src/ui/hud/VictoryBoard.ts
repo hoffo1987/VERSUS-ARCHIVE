@@ -1,106 +1,93 @@
-import { CATEGORIES } from '../../config/categories';
 import { PLAYER_COLORS } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { Accolade, MatchSummary } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
-import { dirArrow, playerGlyph } from './glyphs';
-import { dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
+import { catIcon, icon, playerGlyph } from './glyphs';
+import { countUp, dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
+import { CAT_WORDS } from './vocab';
 
-const CAT_WORDS = ['POTENZA', 'VELOCITÀ', 'ABILITÀ', 'RESISTENZA', 'INTELLIGENZA', 'MAESTRIA', 'CAPITANO'] as const;
-
-interface RoundStripCell {
+interface RoundCell {
   el: HTMLDivElement;
-  code: HTMLSpanElement;
-  word: HTMLSpanElement;
-  arrow: HTMLSpanElement;
-  score: HTMLSpanElement;
+  a: HTMLSpanElement;
+  b: HTMLSpanElement;
 }
 
 /**
- * Split Victory Board (`.va-victory`):
- * - Sculptural top verdict plaque enters via center-outward slit wipe + gold shimmer bar + score pop.
- * - Center remains wide open so the 3D levitating winning slabs shine cleanly over the monolith.
- * - Bottom exhibition recap glides up with staggered 7-round cell cascade and paper-wipe CTA.
+ * Victory card (`.va-victory`): one centred ivory card. A big colour band «Vince P1», the score huge, the 7
+ * category icons coloured by their winner with both values small underneath, MVP and Clutch lines with a
+ * portrait, then «Rivincita» (brass) and «Menu». `[data-rematch]` / `[data-rematch-line]` serve the online vote.
  */
 export class VictoryBoard {
   readonly el: HTMLDivElement;
-  private readonly headBox: HTMLDivElement;
-  private readonly footBox: HTMLDivElement;
-  private readonly eyeEl: HTMLDivElement;
-  private readonly glyphEl: HTMLSpanElement;
-  private readonly nameEl: HTMLDivElement;
-  private readonly scoreEl: HTMLDivElement;
-  private readonly stripCells: RoundStripCell[] = [];
+  private readonly card: HTMLDivElement;
+  private readonly band: HTMLDivElement;
+  private readonly bandGlyph: HTMLSpanElement;
+  private readonly bandName: HTMLSpanElement;
+  private readonly bandNote: HTMLSpanElement;
+  private readonly scoreA: HTMLSpanElement;
+  private readonly scoreB: HTMLSpanElement;
+  private readonly cells: RoundCell[] = [];
   private readonly awardsWrap: HTMLDivElement;
   private readonly rematchLine: HTMLDivElement;
   private readonly rematchBtn: HTMLButtonElement;
+  private readonly rematchLabel: HTMLSpanElement;
   private readonly titleBtn: HTMLButtonElement;
 
   constructor(
     private readonly onRematch: () => void,
     private readonly onTitle: () => void,
   ) {
-    this.eyeEl = h('div', 'va-victory__eye');
-    this.glyphEl = h('span', 'va-victory__glyph');
-    this.nameEl = h('div', 'va-victory__name');
-    this.scoreEl = h('div', 'va-victory__score va-num');
+    this.bandGlyph = h('span', 'va-victory__glyph');
+    this.bandName = h('span', 'va-victory__name');
+    this.bandNote = h('span', 'va-victory__note va-hidden');
+    this.band = h('div', 'va-victory__band', null, h('div', 'va-victory__who', null, this.bandGlyph, this.bandName), this.bandNote);
 
-    this.headBox = h(
-      'div',
-      'va-victory__head',
-      null,
-      this.eyeEl,
-      h('div', 'va-victory__headline', null, h('div', 'va-victory__who', null, this.glyphEl, this.nameEl), this.scoreEl),
-    );
+    this.scoreA = h('span', 'va-victory__n is-p1 va-num', { text: '0' });
+    this.scoreB = h('span', 'va-victory__n is-p2 va-num', { text: '0' });
+    const score = h('div', 'va-victory__score', { 'aria-hidden': 'true' }, this.scoreA, h('span', 'va-victory__dash', { text: '–' }), this.scoreB);
 
     const strip = h('div', 'va-victory__strip');
     for (let i = 0; i < 7; i++) {
-      const code = h('span', 'va-vcell__code', { text: CATEGORIES[i]!.code });
-      const word = h('span', 'va-vcell__word', { text: CAT_WORDS[i]! });
-      const arrow = h('span', 'va-vcell__arrow');
-      const score = h('span', 'va-vcell__score va-num');
-      const el = h('div', 'va-vcell', null, h('div', 'va-vcell__top', null, code, arrow), word, score);
-      this.stripCells.push({ el, code, word, arrow, score });
+      const a = h('span', 'va-num');
+      const b = h('span', 'va-num');
+      const el = h('div', 'va-vcell', { title: CAT_WORDS[i]! }, h('span', 'va-vcell__ico', null, catIcon(i)), h('span', 'va-vcell__vals', null, a, h('i', '', { text: '·' }), b));
+      this.cells.push({ el, a, b });
       strip.appendChild(el);
     }
 
     this.awardsWrap = h('div', 'va-awards');
-    this.rematchLine = h('div', 'va-victory__vote va-hidden', { 'data-rematch-line': '' });
+    this.rematchLine = h('div', 'va-victory__vote va-hidden', { 'data-rematch-line': '', role: 'status' });
 
-    this.rematchBtn = h('button', 'va-btn va-btn--primary', { type: 'button', 'data-rematch': '', text: 'Rivincita' });
+    this.rematchLabel = h('span', '', { text: 'Rivincita' });
+    this.rematchBtn = h('button', 'va-key va-key--brass va-key--wide', { type: 'button', 'data-rematch': '' }, icon('reroll'), this.rematchLabel);
     this.rematchBtn.addEventListener('click', () => {
       this.rematchBtn.blur();
       this.onRematch();
     });
-
-    this.titleBtn = h('button', 'va-btn', { type: 'button', 'data-title': '', text: 'Torna al titolo' });
+    this.titleBtn = h('button', 'va-key va-key--wide', { type: 'button', 'data-title': '' }, icon('menu'), h('span', '', { text: 'Menu' }));
     this.titleBtn.addEventListener('click', () => {
       this.titleBtn.blur();
       this.onTitle();
     });
 
-    const actions = h('div', 'va-victory__actions', null, this.rematchBtn, this.titleBtn);
-    this.footBox = h(
+    this.card = h(
       'div',
-      'va-victory__foot',
+      'va-victory__card va-plaque va-plaque--rule',
       null,
+      this.band,
+      score,
       strip,
-      h('div', 'va-victory__bottom', null, this.awardsWrap, h('div', 'va-victory__cta', null, this.rematchLine, actions)),
+      this.awardsWrap,
+      this.rematchLine,
+      h('div', 'va-victory__actions', null, this.rematchBtn, this.titleBtn),
     );
-
-    this.el = h(
-      'div',
-      'va-victory va-hidden',
-      { 'aria-hidden': 'true', 'data-interactive': '' },
-      this.headBox,
-      this.footBox,
-    );
+    this.el = h('div', 'va-victory va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, this.card);
     this.el.inert = true;
   }
 
   hide(immediate = true): void {
     this.rematchBtn.disabled = false;
-    setText(this.rematchBtn, 'Rivincita');
+    setText(this.rematchLabel, 'Rivincita');
     setText(this.rematchLine, '');
     flag(this.rematchLine, 'va-hidden', true);
     void dismiss(this.el, 'fade', { immediate, duration: 180 });
@@ -112,98 +99,93 @@ export class VictoryBoard {
     flag(this.el, 'is-p1', s.winner === 0);
     flag(this.el, 'is-p2', s.winner === 1);
 
-    const subtitle = s.suddenDeath
-      ? s.suddenDeath.coin
-        ? 'VERDETTO D’ARCHIVIO · DECISA DALLA MONETA'
-        : 'VERDETTO D’ARCHIVIO · DECISA IN SUDDEN DEATH'
-      : 'VERDETTO D’ARCHIVIO · PARTITA CONCLUSA';
-    setText(this.eyeEl, subtitle);
-    this.glyphEl.replaceChildren(playerGlyph(s.winner));
-    setText(this.nameEl, `${w.name.toUpperCase()} VINCE`);
-    setText(this.scoreEl, `${s.scores[0]} — ${s.scores[1]}`);
+    this.bandGlyph.replaceChildren(playerGlyph(s.winner));
+    setText(this.bandName, `Vince ${w.name}`);
+    const note = s.suddenDeath ? (s.suddenDeath.coin ? 'Decisa dalla moneta' : 'Decisa allo spareggio') : '';
+    setText(this.bandNote, note);
+    flag(this.bandNote, 'va-hidden', !note);
+    this.el.setAttribute('aria-label', `Vince ${w.name}, ${s.scores[0]} a ${s.scores[1]}`);
 
     s.rounds.forEach((r, i) => {
-      const cell = this.stripCells[i];
+      const cell = this.cells[i];
       if (!cell) return;
       flag(cell.el, 'is-p1', r.winner === 0);
       flag(cell.el, 'is-p2', r.winner === 1);
       flag(cell.el, 'is-tie', r.winner === null);
-      setText(cell.score, `${r.lines[0].total}–${r.lines[1].total}`);
-      if (r.winner === null) cell.arrow.replaceChildren(document.createTextNode('='));
-      else cell.arrow.replaceChildren(dirArrow(r.winner === 0 ? 'left' : 'right', 'va-glyph'));
+      setText(cell.a, String(r.lines[0].total));
+      setText(cell.b, String(r.lines[1].total));
+      cell.el.title = `${CAT_WORDS[i]}: ${r.lines[0].total} a ${r.lines[1].total}`;
     });
 
     const awards: HTMLElement[] = [];
-    const mkAward = (a: Accolade | null) => {
+    const mkAward = (a: Accolade | null, kind: 'mvp' | 'clutch') => {
       if (!a) return;
       const owner = gs.player(a.player);
       awards.push(
         h(
           'div',
-          'va-award',
+          `va-award is-${kind}`,
           { style: `--pc:${PLAYER_COLORS[a.player]}` },
+          h('img', 'va-award__face', { src: a.character.imagePath, alt: '', decoding: 'async' }),
           h(
             'div',
-            'va-award__top',
+            'va-award__text',
             null,
-            h('span', 'va-award__label', { text: a.label }),
-            h('span', 'va-award__owner', null, playerGlyph(a.player), h('span', '', { text: owner.name })),
+            h('span', 'va-award__label', { text: kind === 'mvp' ? 'MVP' : 'Clutch' }),
+            h('span', 'va-award__name', { text: a.character.name }),
+            h('span', 'va-award__line', { text: `${owner.name} · ${CAT_WORDS[a.slot]} · ${a.detail}` }),
           ),
-          h('div', 'va-award__name', { text: a.character.name }),
-          h('div', 'va-award__detail', { text: `${CAT_WORDS[a.slot]} · ${a.detail}` }),
         ),
       );
     };
-    mkAward(s.mvp);
-    mkAward(s.clutch);
+    mkAward(s.mvp, 'mvp');
+    mkAward(s.clutch, 'clutch');
     this.awardsWrap.replaceChildren(...awards);
+    flag(this.awardsWrap, 'va-hidden', awards.length === 0);
 
     this.rematchBtn.disabled = false;
-    setText(this.rematchBtn, 'Rivincita');
+    setText(this.rematchLabel, 'Rivincita');
     setText(this.rematchLine, '');
     flag(this.rematchLine, 'va-hidden', true);
 
     present(this.el, 'fade', { duration: 220, force: true });
-    if (document.activeElement && this.el.contains(document.activeElement)) {
-      (document.activeElement as HTMLElement).blur();
-    }
+    if (document.activeElement && this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
 
     if (!isCalm()) {
-      this.headBox.animate(
+      this.card.animate(
         [
-          { opacity: 0, transform: 'translateY(-14px) scaleX(0.95)', clipPath: 'inset(0 30% 0 30%)' },
-          { opacity: 1, transform: 'translateY(0) scaleX(1)', clipPath: 'inset(0 0% 0 0%)' },
+          { opacity: 0, transform: 'translateY(40px) scale(0.94)' },
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        { duration: 460, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
       );
-      pulseNum(this.scoreEl, { scale: 1.18, y: -4, duration: 320 });
-      this.footBox.animate(
-        [
-          { opacity: 0, transform: 'translateY(22px)' },
-          { opacity: 1, transform: 'translateY(0)' },
-        ],
-        { duration: 380, delay: 75, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
-      );
-      staggerIn(
-        this.stripCells.map((c) => c.el),
-        { y: 12, duration: 250, step: 30, delay: 140 },
-      );
-      staggerIn(awards, { y: 10, duration: 260, step: 50, delay: 240 });
+      this.band.animate([{ transform: 'scaleX(0.6)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], {
+        duration: 420,
+        delay: 120,
+        easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)',
+        fill: 'backwards',
+      });
+      countUp(this.scoreA, s.scores[0], { duration: 0.7, delay: 0.25 });
+      countUp(this.scoreB, s.scores[1], { duration: 0.7, delay: 0.25 });
+      const winEl = s.winner === 0 ? this.scoreA : this.scoreB;
+      window.setTimeout(() => pulseNum(winEl, { scale: 1.25, y: -6, duration: 360 }), 1000);
+      staggerIn(this.cells.map((c) => c.el), { y: 12, duration: 300, step: 30, delay: 320 });
+      staggerIn(awards, { y: 10, duration: 320, step: 60, delay: 520 });
+    } else {
+      setText(this.scoreA, String(s.scores[0]));
+      setText(this.scoreB, String(s.scores[1]));
     }
   }
 
   rematchState(st: { mine: boolean; theirs: boolean; left: boolean; name: string }): void {
     this.rematchBtn.disabled = st.mine || st.left;
-    setText(
-      this.rematchBtn,
-      st.left ? 'Rivincita' : st.mine ? 'Rivincita · attesa…' : st.theirs ? 'Accetta rivincita' : 'Rivincita',
-    );
+    setText(this.rematchLabel, st.left ? 'Rivincita' : st.mine ? 'In attesa…' : st.theirs ? 'Accetta la rivincita' : 'Rivincita');
     const msg = st.left
       ? `${st.name} ha lasciato la stanza`
       : st.theirs && !st.mine
-        ? `${st.name} chiede la rivincita`
+        ? `${st.name} vuole la rivincita`
         : st.mine && !st.theirs
-          ? `Voto registrato · in attesa di ${st.name}…`
+          ? `In attesa di ${st.name}…`
           : '';
     setText(this.rematchLine, msg);
     flag(this.rematchLine, 'is-bad', st.left);
