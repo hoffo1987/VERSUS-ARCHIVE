@@ -67,6 +67,7 @@ import {
 } from './textures';
 import { CATEGORIES } from '../config/categories';
 import { CameraRig } from './CameraRig';
+import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 import { Atmosphere, PanelSweep, pedestalSpillMaterial } from './atmosphere';
 
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
@@ -1135,6 +1136,13 @@ export class SceneManager implements DiegeticTable {
 
     this.key = new KeyLight(this.mats.brass, this.mats.steel);
     scene.add(this.key.group);
+    // phone portrait: the overhead camera looks down past the spot's housing, which would hide the cobalt slots
+    // (the light, its cone and its pool stay)
+    const housing = (form: FormFactor): void => {
+      this.key.housing.visible = form !== 'phone-portrait';
+    };
+    housing(formFactor());
+    onFormFactor(housing);
 
     const mkSide = (player: PlayerId): THREE.SpotLight => {
       const sign = player === 0 ? -1 : 1;

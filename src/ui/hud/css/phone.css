@@ -1,0 +1,522 @@
+/* ───────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — phones (docs/UI-DESIGN.md «Telefono»)
+   Every rule is gated by the form factor switch on <html> (src/engine/formFactor.ts):
+     data-form="phone-portrait"   (orientation: portrait) and (max-width: 600px) — the table is rotated (P1 at the
+                                  bottom, P2 at the top: CameraRig PORTRAIT_POSES); one column of plates
+     data-form="phone-landscape"  (orientation: landscape) and (max-height: 500px) — desktop poses, compact density
+   Desktop and tablet never match these selectors, so they render exactly as before.
+   Same vocabulary as the desktop: opaque graphite plates, 1 px rules, Mono / Oswald / Syne, no veils on text,
+   nothing under 11 px (labels) / 12 px (reading), touch targets ≥ 44 px (--hit on coarse pointers).
+   zones.ts gridMetrics() mirrors the token overrides below (frame = the whole screen, portrait spans, landscape
+   masthead height). Requires tokens.css, base.css and the component sheets (imported after them).
+   ─────────────────────────────────────────────────────────────── */
+
+/* ══ tokens ════════════════════════════════════════════════════ */
+/* the composition frame is the whole screen (a 19.5:9 landscape phone has no 16:9 frame to centre) */
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) {
+  --frame-w: calc(100 * var(--vw));
+  --frame-x: 0px;
+}
+:root[data-form='phone-portrait'] {
+  /* one column: every «span» is the full width between the edges */
+  --span-8: calc(100 * var(--vw) - 2 * var(--edge));
+  --span-4: var(--span-8);
+}
+:root[data-form='phone-landscape'] {
+  /* the masthead is one target tall: two text rows (20 + 16) fit in 44 */
+  --mast-h: max(40px, var(--hit));
+}
+
+/* ══ masthead ══════════════════════════════════════════════════ */
+/* portrait: one row — P1 seat (cols 1–4) · rail (5–8) · P2 seat (9–12); the rail keeps «03/14» and «S» */
+:root[data-form='phone-portrait'] .va-top {
+  --seat-cols: 4;
+}
+:root[data-form='phone-portrait'] .va-top .va-seat {
+  grid-column: 1 / 5;
+  padding-inline: var(--bl);
+}
+:root[data-form='phone-portrait'] .va-top .va-seat[data-side='1'] {
+  grid-column: 9 / 13;
+}
+:root[data-form='phone-portrait'] .va-top .va-rail {
+  grid-column: 5 / 9;
+  gap: var(--bl);
+  padding-inline: var(--bl);
+}
+:root[data-form='phone-portrait'] .va-top .va-rail__ticks,
+:root[data-form='phone-portrait'] .va-top .va-rail__mod {
+  display: none;
+}
+:root[data-form='phone-portrait'] .va-top .va-top__desc {
+  grid-column: 1 / -1;
+}
+/* status chips: «R ×1» «S ×1» (the word is in the chip's screen-reader text and in the Scheda's button) */
+:root[data-form='phone-portrait'] .va-top .va-seat__chips {
+  gap: var(--hb);
+}
+:root[data-form='phone-portrait'] .va-top .va-seat__cw {
+  font-size: 0;
+  letter-spacing: 0;
+}
+:root[data-form='phone-portrait'] .va-top .va-seat__cw::after {
+  content: attr(data-short);
+  font-size: var(--t-label);
+  letter-spacing: var(--tr-label);
+}
+/* showdown: the strip keeps its outcome marks only (the round codes are on the duel plates) */
+:root[data-form='phone-portrait'] .va-top[data-mode='showdown'] .va-rail__team {
+  display: none;
+}
+:root[data-form='phone-portrait'] .va-top .va-cell {
+  padding-inline: 2px;
+}
+:root[data-form='phone-portrait'] .va-top .va-cell__code {
+  display: none;
+}
+
+/* landscape: the whole width; seats 1–3 / 10–12 and the rail 4–9 (room for the ticks and the MOD chip) */
+:root[data-form='phone-landscape'] .va-top .va-seat {
+  padding-inline: var(--bl);
+}
+:root[data-form='phone-landscape'] .va-top .va-rail {
+  grid-column: 4 / 10;
+  gap: var(--bl);
+  padding-inline: var(--bl);
+}
+:root[data-form='phone-landscape'] .va-top .va-top__desc {
+  grid-column: 4 / 10;
+}
+/* showdown: the round title and the seven codes need the whole rail (the match modifier is on the pause sheet) */
+:root[data-form='phone-landscape'] .va-top[data-mode='showdown'] :is(.va-rail__mod, .va-rail__modlabel) {
+  display: none;
+}
+
+/* ══ corners: menu and audio ═══════════════════════════════════ */
+/* both phones: touch words — the key caps leave («Menu», «Tocca · salta»: a tap on the table skips an entrance)
+   and the volume slider gives way to the hardware keys (the SFX switch is always here) */
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) #hud .va-help kbd {
+  display: none;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-help__word {
+  color: var(--c-ink-1);
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-help[data-kind='menu'] .va-help__word {
+  font-size: 0;
+  letter-spacing: 0;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-help[data-kind='menu'] .va-help__word::after {
+  content: 'Menu';
+  content: 'Menu' / '';
+  font-size: var(--t-label);
+  letter-spacing: var(--tr-label);
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-help[data-kind='skip'] .va-help__label::before {
+  content: 'Tocca';
+  content: 'Tocca' / '';
+  margin-inline-end: var(--bl);
+  color: var(--c-ink-2);
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-audio {
+  padding-inline-end: 0;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-audio__vol {
+  display: none;
+}
+
+/* portrait: the bottom corners as on the desktop (showdown, mythic cinema: the duel plates and the slab stand in the
+   middle, the floor is free); three places move them:
+   - the Scheda is up (reveal line, decision, swap), or a pause / notice card fills the bottom under the masthead:
+     a column of two small plates on the right edge under the masthead — the far rim of the rotated table and the
+     dark room around the close-ups, never a slot or the slab;
+   - title and victory (a menu / a board across the bottom): the same column half-way down, beside the slab;
+   - gallery (a bottom sheet): the audio switch alone in the top-right corner, above the slab's light */
+:root[data-form='phone-portrait'] #hud:has(.va-dossier:not(.va-hidden)) :is(.va-help, .va-audio),
+:root[data-form='phone-portrait'] #hud:is([data-va-sheet='pause'], [data-va-sheet='notice']):has(.va-top:not(.va-hidden)) :is(.va-help, .va-audio),
+:root[data-form='phone-portrait'] #hud:has(:is(.va-title, .va-victory):not(.va-hidden)) :is(.va-help, .va-audio),
+:root[data-form='phone-portrait'] #hud:has(.va-gallery:not(.va-hidden)) .va-audio {
+  left: auto;
+  right: var(--edge);
+  bottom: auto;
+}
+:root[data-form='phone-portrait'] #hud:has(.va-dossier:not(.va-hidden)) .va-help,
+:root[data-form='phone-portrait'] #hud:is([data-va-sheet='pause'], [data-va-sheet='notice']):has(.va-top:not(.va-hidden)) .va-help {
+  top: calc(var(--edge) + var(--mast-h) + var(--gut));
+}
+:root[data-form='phone-portrait'] #hud:has(.va-dossier:not(.va-hidden)) .va-audio,
+:root[data-form='phone-portrait'] #hud:is([data-va-sheet='pause'], [data-va-sheet='notice']):has(.va-top:not(.va-hidden)) .va-audio {
+  top: calc(var(--edge) + var(--mast-h) + var(--gut) + var(--hit) + var(--bl));
+}
+:root[data-form='phone-portrait'] #hud:has(:is(.va-title, .va-victory):not(.va-hidden)) .va-help {
+  top: calc(50% - var(--hit) - var(--hb));
+}
+:root[data-form='phone-portrait'] #hud:has(:is(.va-title, .va-victory):not(.va-hidden)) .va-audio {
+  top: calc(50% + var(--hb));
+}
+:root[data-form='phone-portrait'] #hud:has(.va-gallery:not(.va-hidden)) .va-audio {
+  top: var(--edge);
+}
+
+/* landscape: the bottom corners as on the desktop (the reveal line and the duel plates sit between them); while
+   the Scheda's decision fills the low band from edge to edge they step up under the two seats */
+:root[data-form='phone-landscape'] #hud:has(.va-dossier[data-stage='in']:not(.va-hidden)) :is(.va-help, .va-audio) {
+  bottom: auto;
+  top: calc(var(--edge) + var(--mast-h) + var(--bl));
+}
+
+/* ══ Targa (turn banner, slate, mythic title) ══════════════════ */
+:root[data-form='phone-portrait'] .va-targa {
+  max-inline-size: calc(100 * var(--vw) - var(--targa-x0, 0px) - 2 * var(--edge));
+}
+
+/* ══ Scheda ════════════════════════════════════════════════════ */
+/* both phones: no keys on a touch screen except the slot number; the word gives way to the 3-letter code */
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) #hud .va-dossier__btn kbd {
+  display: none;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) #hud .va-dossier__btn {
+  padding-inline: calc(2 * var(--bl));
+}
+
+/* portrait: a bottom sheet across the width — identity + Reroll, the 7 columns in one row, the prompt under them */
+:root[data-form='phone-portrait'] #hud .va-dossier {
+  left: var(--edge);
+  right: var(--edge);
+  inline-size: auto;
+  max-inline-size: none;
+  margin-inline: 0;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-stage='pre'] .va-dossier__head {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-stage='in']:is([data-mode='place'], [data-mode='watch'], [data-mode='sending']) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'id act'
+    'cols cols'
+    'prompt prompt';
+  row-gap: var(--bl);
+  align-items: start;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-stage='in'] > .va-dossier__foot {
+  display: contents;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier .va-dossier__prompt {
+  grid-area: prompt;
+  inline-size: auto;
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+}
+:root[data-form='phone-portrait'] #hud .va-dossier .va-dossier__actions {
+  grid-area: act;
+  align-self: center;
+  margin-inline-start: 0;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier .va-dossier__picks {
+  grid-area: picks;
+  align-self: center;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier .va-dossier__cols {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: var(--hb);
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat {
+  grid-template-areas:
+    'key'
+    'num'
+    'vs';
+  row-gap: 2px;
+  padding: var(--hb) 2px;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat :is(.va-stat__word, .va-stat__bar, .va-stat__bonus) {
+  display: none;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat__key kbd {
+  display: none;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat :is(.va-stat__key, .va-stat__num) {
+  justify-content: center;
+}
+/* «vs 88» over «▲27», «vs» over «libero»; a taken slot keeps its disabled look without the word */
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat__vs {
+  white-space: normal;
+  text-align: center;
+  word-spacing: normal;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat__mg {
+  display: block;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat.no-vs .va-stat__mg {
+  display: none;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat__vsw {
+  display: block;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat.is-taken .va-stat__occ {
+  display: block;
+  font-size: 0;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier:not([data-mode='swap']) .va-stat.is-taken .va-stat__occ::after {
+  content: '—';
+  font-size: var(--t-meta);
+}
+:root[data-form='phone-portrait'] #hud .va-dossier .va-stat__x2 {
+  margin-inline-start: 0;
+}
+
+/* portrait swap: 4 + 3 columns (the short names need the width), prompt (not the long first-time hint: the sheet
+   must stay clear of P1's end of the table on 360 × 780), then picks and the two buttons */
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'][data-stage='in'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'cols cols'
+    'prompt prompt'
+    'picks act';
+  row-gap: var(--bl);
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'] .va-dossier__prompt[data-tone='hint'] {
+  display: none;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'] .va-dossier__cols {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: var(--hb);
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'] .va-stat {
+  padding: var(--hb) var(--bl);
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'] .va-stat__word {
+  display: none;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'] .va-stat__code {
+  display: inline;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier[data-mode='swap'] .va-stat__name {
+  overflow-wrap: normal;
+}
+:root[data-form='phone-portrait'] #hud .va-dossier > .va-dossier__note {
+  grid-column: 1 / -1;
+}
+
+/* landscape: one row — identity · 7 columns · prompt + actions; the long first-time hint stays off */
+:root[data-form='phone-landscape'] #hud .va-dossier {
+  --col-w: calc(17 * var(--bl));
+}
+/* the decision spans the screen (the corners step up, see above); the reveal line keeps the desktop span between them */
+:root[data-form='phone-landscape'] #hud .va-dossier[data-stage='in'] {
+  max-inline-size: calc(100 * var(--vw) - 2 * var(--edge));
+}
+:root[data-form='phone-landscape'] #hud .va-dossier[data-stage='in']:is([data-mode='place'], [data-mode='watch'], [data-mode='sending']) {
+  --id-min: calc(28 * var(--bl));
+  /* the columns keep their width (no «vs libero» collisions at 780 px); the identity takes what is left */
+  grid-template-columns: minmax(var(--id-min), 1fr) max-content minmax(0, calc(24 * var(--bl)));
+  grid-template-areas: 'id cols foot';
+  align-items: center;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier[data-mode='swap'][data-stage='in'] {
+  grid-template-columns: minmax(0, max-content) minmax(0, calc(34 * var(--bl)));
+  grid-template-areas: 'cols foot';
+  align-items: center;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-dossier__foot {
+  flex-direction: column;
+  align-items: stretch;
+  row-gap: var(--hb);
+  contain: none;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-dossier__prompt {
+  flex: none;
+  font-size: var(--t-word);
+  line-height: var(--lh-word);
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-dossier__prompt[data-tone='hint'] {
+  display: none;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-dossier__actions {
+  margin-inline-start: 0;
+  justify-content: stretch;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-dossier__actions > .va-dossier__btn {
+  flex: 1 1 auto;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-stat {
+  grid-template-areas:
+    'key'
+    'num'
+    'vs';
+  row-gap: 2px;
+  padding: var(--hb) var(--bl);
+}
+:root[data-form='phone-landscape'] #hud .va-dossier[data-mode='swap'] .va-stat {
+  grid-template-areas:
+    'key'
+    'name'
+    'num'
+    'vs';
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-stat :is(.va-stat__word, .va-stat__bar) {
+  display: none;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier[data-mode='swap'] .va-stat__code {
+  display: inline;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier .va-stat__vs {
+  word-spacing: -0.25em;
+}
+:root[data-form='phone-landscape'] #hud .va-dossier > .va-dossier__note {
+  display: none;
+}
+
+/* ══ pause / notice sheet ══════════════════════════════════════ */
+/* touch: the buttons carry their words only */
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) #hud .va-modal button kbd {
+  display: none;
+}
+
+/* ══ title ═════════════════════════════════════════════════════ */
+/* portrait: the full width; brand on top, the rotate badge under it, the menu at the bottom (the slab between) */
+:root[data-form='phone-portrait'] .va-title {
+  --title-menu-w: 100%;
+  --t-brand: min(calc(var(--brand-col) / var(--brand-ratio)), 56px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'brand'
+    'hint'
+    '.'
+    'slot'
+    'foot';
+  row-gap: var(--gut);
+}
+:root[data-form='phone-portrait'] .va-title__brand {
+  inline-size: 100%;
+}
+:root[data-form='phone-portrait'] .va-title__menu,
+:root[data-form='phone-portrait'] .va-title .va-lobby {
+  align-self: end;
+}
+:root[data-form='phone-portrait'] .va-title__item {
+  min-block-size: 52px;
+}
+:root[data-form='phone-portrait'] .va-title__desc {
+  display: block;
+  margin-inline-start: 0;
+}
+/* landscape: a narrower brand, no rules sentence, the four entries as compact rows */
+:root[data-form='phone-landscape'] .va-title {
+  --title-menu-w: 100%;
+  --t-brand: min(calc(var(--brand-col) / var(--brand-ratio)), 40px);
+  row-gap: var(--gut);
+}
+:root[data-form='phone-landscape'] .va-title__rules {
+  display: none;
+}
+:root[data-form='phone-landscape'] .va-title__brand {
+  padding-block: var(--bl);
+}
+:root[data-form='phone-landscape'] .va-title__item {
+  min-block-size: var(--hit);
+  padding-block: var(--hb);
+}
+:root[data-form='phone-landscape'] .va-title__main {
+  font-size: var(--t-name);
+  line-height: var(--lh-name);
+}
+
+/* ══ ticker on the title ═══════════════════════════════════════ */
+:root[data-form='phone-portrait'] #hud .va-toasts[data-place='title'] {
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  max-inline-size: calc(100 * var(--vw) - 2 * var(--edge));
+}
+
+/* ══ victory ═══════════════════════════════════════════════════ */
+:root[data-form='phone-portrait'] .va-targa.va-victory__head,
+:root[data-form='phone-portrait'] .va-victory__foot {
+  max-inline-size: calc(100 * var(--vw) - 2 * var(--edge));
+}
+:root[data-form='phone-portrait'] .va-victory__foot {
+  min-inline-size: calc(100 * var(--vw) - 2 * var(--edge));
+  padding-inline: var(--gut);
+}
+/* the strip in 4 + 3 cells: every category word on one line and the totals under it («110 ▶ 117» needs ≈ 60 px) */
+:root[data-form='phone-portrait'] .va-victory__strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: var(--bl);
+}
+
+/* ══ gallery ═══════════════════════════════════════════════════ */
+/* portrait: a bottom sheet (the gallery pose frames the slab above it; no lens shift) */
+:root[data-form='phone-portrait'] .va-gallery {
+  --gal-w: calc(100 * var(--vw));
+  inset-block: 46% 0;
+  inline-size: 100%;
+  padding-block-start: var(--bl);
+}
+:root[data-form='phone-portrait'] #hud .va-gallery {
+  border-width: 1px 0 0;
+}
+/* both phones: the panel scrolls as one column — head, the picked character's card right under it (name, facts,
+   stats, play), then search, filters, counts and a grid of about two rows that scrolls on its own */
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-gallery {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-gallery > * {
+  flex-shrink: 0;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-gallery__head {
+  order: -2;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-gallery__detail {
+  order: -1;
+  padding-block-end: var(--bl);
+  border-block-end: 1px solid var(--c-rule);
+}
+:root[data-form='phone-portrait'] .va-gallery__grid {
+  flex: none;
+  block-size: calc(56 * var(--vw));
+}
+
+/* landscape: the panel stays beside the pedestal (Gallery.fit() caps it), so it gets compact — the search label
+   leaves the screen (it stays the field's name), each filter group is one row that scrolls sideways, 3 columns (whole names) */
+:root[data-form='phone-landscape'] .va-gallery {
+  gap: var(--bl);
+}
+:root[data-form='phone-landscape'] .va-gallery__label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) #hud :is(.va-gallery__close, .va-gallery__play) kbd {
+  display: none;
+}
+:root[data-form='phone-landscape'] .va-gallery__filters {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+:root[data-form='phone-landscape'] .va-gallery__filters::-webkit-scrollbar {
+  display: none;
+}
+:root[data-form='phone-landscape'] #hud .va-gallery__chip {
+  flex: none;
+}
+:root[data-form='phone-landscape'] .va-gallery__count {
+  flex-flow: row wrap;
+  column-gap: var(--bl);
+}
+:root[data-form='phone-landscape'] .va-gallery__grid {
+  flex: none;
+  block-size: calc(40 * var(--vh));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* ══ network line (online) ═════════════════════════════════════ */
+:root[data-form='phone-portrait'] .va-net {
+  max-inline-size: calc(50 * var(--vw) - var(--edge));
+}

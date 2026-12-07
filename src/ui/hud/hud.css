@@ -17,3 +17,6 @@
 @import './css/title.css';
 @import './css/lobby.css';
 @import './css/gallery.css';
+@import './css/rotate.css';
+/* phones last: every rule there is gated by data-form on <html> */
+@import './css/phone.css';

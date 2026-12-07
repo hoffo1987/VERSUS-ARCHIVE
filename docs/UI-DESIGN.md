@@ -1108,6 +1108,50 @@ Il nome accessibile è «SFX» e lo stato sta in `aria-checked`, quindi la regol
 
 ---
 
+## 13. Telefono
+
+Il progetto sopra è misurato su schermi orizzontali ≥ 1280×720 e sul tablet 1180×820. Sui telefoni valgono le regole di questa sezione; **desktop e tablet restano identici** (nessuna regola qui sotto li tocca).
+
+**Un solo interruttore.** `src/engine/formFactor.ts` scrive `data-form` su `<html>`:
+
+| `data-form` | Media query | Che cosa cambia |
+|---|---|---|
+| `phone-portrait` | `(orientation: portrait) and (max-width: 600px)` | tavolo **ruotato**, HUD in una colonna |
+| `phone-landscape` | `(orientation: landscape) and (max-height: 500px)` | pose desktop, densità compatta |
+| (assente) | tutto il resto | niente: desktop e tablet come prima |
+
+Si aggiorna su `change` delle due query, `resize` e `orientationchange`; da JS si legge con `formFactor()` / `onFormFactor()`, e `formFactorFor(w, h)` è la versione pura (stesse soglie) usata dal solver delle zone per una viewport qualunque.
+
+**Camera (verticale).** `CameraRig.resolvePose(nome, form)` è **l'unica** funzione che risolve una posa: la usano il rig e `poseProjection`, quindi le zone dell'HUD proiettano esattamente ciò che la camera mostra. In verticale valgono `PORTRAIT_POSES`, inquadrate per 390×844 (`PORTRAIT_FRAME`, adattamento esatto, peso 1; schermi più stretti allargano il FOV verticale):
+
+- `idle`, `swap`, `victory` guardano dall'alto **dal lato di P1 (−x)**, mai oltre x = −10,75 (più indietro i raggi verso la testata di P1 passano per la trave del soffitto a x = −10,5, y ≈ 18, che taglia il tavolo: scambio e vittoria allargano il FOV invece di arretrare): l'asse lungo del tavolo corre lungo l'altezza dello schermo, P1 in basso, P2 in alto, la console frontale (+z) a destra. `idle` lascia ≈ 64 px alla Testata e ≈ 210 px alla Scheda (pozzetti ≈ 80 × 50 px); `swap` alza il tavolo e lascia ≈ 300 px alla Scheda dello scambio; `victory` lascia spazio a testa e piede.
+- `title`, `reveal`, `mythic`, `gallery`, `showdown` restano frontali, reinquadrate per la larghezza stretta: lo showdown arretra finché entrano entrambe le lastre; la galleria abbassa il bersaglio e mette la lastra nella metà alta, sopra il pannello.
+- Le pose personalizzate (cinematiche) seguono la regola desktop (`fitWeight` della posa nominata, quadro 16:9).
+- Il titolo usa `TITLE_SHOTS_PORTRAIT` (la lastra del piedistallo nella banda centrale).
+- Quando l'orientamento cambia a metà partita il rig **reinquadra** la posa corrente (il programma del titolo riparte con le inquadrature della nuova forma); `ZoneSolver` riproietta con la stessa funzione.
+- In verticale il corpo del faretto (`KeyLight.housing`) è nascosto: dall'alto coprirebbe i pozzetti di P2. Luce, cono e pozza restano.
+
+**Token.** Sui due telefoni il quadro è lo schermo intero (`--frame-w: 100vw`, `--frame-x: 0`). In verticale `--span-8` e `--span-4` sono l'intera larghezza tra i margini; in orizzontale `--mast-h` è un solo bersaglio (44 px). `gridMetrics()` rispecchia queste tre regole. La scala tipografica non cambia: con `--u` piccolo tutto sta ai minimi (11 px etichette, 12 px lettura, 14 px corpo), mai sotto. Tutte le regole stanno in `css/phone.css`, importato per ultimo, ognuna dietro `:root[data-form=…]`.
+
+**HUD in verticale.**
+
+- *Testata*: una riga (≈ 52 px): sede P1 colonne 1–4, rotaia 5–8 («03/14» e «S»; tacche e MOD fuori), sede P2 9–12. I chip diventano «R ×1» / «S ×1» (la parola resta nel testo per lo screen reader e nel bottone della Scheda). In showdown la striscia tiene solo i segni ◀ ▶ =.
+- *Scheda*: foglio in basso a tutta larghezza. Identità a sinistra e Reroll a destra; le 7 colonne in una riga (codice, totale, «vs 88» sopra «▲27»; parola, barra e bonus via; un pozzetto occupato mostra «—»); il prompt sotto. Il piede diventa `display: contents` e i suoi pezzi vanno nelle aree della griglia. Scambio: colonne 4 + 3 con i nomi brevi, poi prompt (non il suggerimento lungo, che coprirebbe la testata di P1 su 360 × 780), poi scelte e i due bottoni. Sui telefoni la densità (§3.6.3) guarda solo l'altezza della banda, non il budget d'inchiostro del 16,5%.
+- *Angoli*: in basso come su desktop (showdown, cinema mythic: lastre e targhe stanno al centro, il pavimento è libero). Con la Scheda su (riga della rivelazione, decisione, scambio) o con il foglio di pausa diventano una colonna di due piccole piastre sul bordo destro sotto la Testata (bordo lontano del tavolo ruotato o buio della sala, mai un pozzetto o la lastra); con titolo e vittoria (menu / tabellone in basso) la stessa colonna sta a metà altezza; con la galleria resta solo l'interruttore audio, in alto a destra.
+- *Titolo*: colonna a tutta larghezza, marchio in alto, menu in basso, la lastra in mezzo.
+- *Galleria*: foglio in basso dal 46% dell'altezza, senza lens shift (`Gallery.panelRight()` = 0); la griglia è alta circa due righe e scorre da sola.
+- *Targa, vittoria, foglio di pausa, rete*: larghezze a tutta colonna; la striscia della vittoria va in 4 + 3 celle (ogni parola su una riga, i totali sotto).
+
+**Angoli sui due telefoni.** Parole da touch: niente `kbd`, «Menu» al posto di «Esc · menu» e «Tocca · salta» durante le entrate (un tocco sul tavolo le salta). Il cursore del volume lascia il posto ai tasti del telefono; l'interruttore SFX c'è sempre.
+
+**HUD in orizzontale.** Testata su tutta la larghezza, sedi 1–3 / 10–12 e rotaia 4–9; Scheda in una sola riga (identità · 7 colonne con il codice di tre lettere · prompt corto + bottoni), il suggerimento lungo (`data-tone="hint"`) non compare; mentre la decisione della Scheda occupa la banda bassa da bordo a bordo, i due angoli salgono sotto le sedi della Testata (altrimenti restano in basso come su desktop); titolo senza la frase delle regole, voci compatte; in showdown la rotaia lascia fuori il MOD; galleria compatta accanto al piedistallo (etichetta della ricerca solo per lo screen reader, ogni gruppo di filtri su una riga che scorre di lato, 3 colonne). Su entrambi i telefoni il pannello della galleria scorre come una colonna sola, con la scheda del personaggio scelto subito sotto la testata (`Gallery.select` la riporta in vista). Il foglio di pausa non mostra `kbd` sui due telefoni.
+
+**«Ruota il telefono»** (`RotateHint.ts`, `css/rotate.css`). Solo in verticale: un bottone su piastra grafite con il profilo di un telefono (linea 1 px, auricolare ottone) che ruota di 90° e la riga «Ruota il telefono / per giocare in orizzontale», più un «OK» incorniciato. Nel titolo sta nella colonna tra marchio e menu; all'inizio della partita compare **una volta per sessione** nella banda bassa libera e se ne va alla prima rivelazione (o dopo 6 s). Un tocco lo chiude per il resto della sessione (`sessionStorage`). In orizzontale e su desktop è `display: none`. Con `prefers-reduced-motion` l'icona è ferma, già ruotata, con la freccia.
+
+**Invariati**: API pubblica dell'HUD, attributi `data-*`, selettori e testi dei test (§8.4). Il raycast dei pozzetti funziona con qualunque camera, quindi il tocco su un pozzetto libero posa la lastra anche sul tavolo ruotato.
+
+---
+
 ## Note di revisione
 
 Revisione avversariale delle 21:10 (18 punti). Ho verificato ogni punto sul codice, sull'ERRATA e sul baseline completo: **sono fondati tutti e 18, e sono tutti applicati**. Nessun punto è respinto per intero. Sotto, dove sta ogni correzione e poi, una riga ciascuna, le sotto-proposte respinte o sostituite da un'alternativa.

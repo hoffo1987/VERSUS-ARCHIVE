@@ -4,6 +4,7 @@ import type { CharacterEntry, EntranceArchetype, Medium } from '../../data/roste
 import { armedPress, attr, flag, h, setVar, show, text, type ArmedPress } from './dom';
 import { delayed } from './motion';
 import { p0Bounds } from './TitleMenu';
+import { formFactor } from '../../engine/formFactor';
 import { CATEGORY_WORDS } from './types';
 import { gridMetrics } from './zones';
 
@@ -522,8 +523,12 @@ export class Gallery {
     return this.panelRight() / Math.max(1, innerWidth) / 2;
   }
 
-  /** Right edge of the panel in px (MythicTitle.setOffsetLeft). */
+  /**
+   * Right edge of the panel in px (MythicTitle.setOffsetLeft). Phone portrait: 0, the panel is a bottom sheet
+   * (no lens shift, the gallery pose frames the slab above it).
+   */
   panelRight(): number {
+    if (formFactor() === 'phone-portrait') return 0;
     this.fit();
     return this.root.offsetLeft + this.root.offsetWidth;
   }
@@ -850,6 +855,8 @@ export class Gallery {
     this.detailGone(false);
     this.fitName();
     if (this.cursor) this.reveal(this.cursor.node);
+    // phones: the card sits at the top of the scrolling panel (css/phone.css), bring it into view
+    if (formFactor() !== 'desktop') this.root.scrollTop = 0;
   }
 
   private setPlaying(on: boolean): void {

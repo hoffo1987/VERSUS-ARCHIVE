@@ -28,6 +28,21 @@ export const TITLE_SHOTS: AttractShot[] = [
   { from: { position: [-10.4, 1.15, 5.6], target: [1.8, 0.9, -2.6], fov: 29 }, to: { position: [-8.6, 1.35, 6.4], target: [1.4, 0.95, -2.2], fov: 29 }, hold: 11 },
 ];
 
+/**
+ * Phone portrait (docs/UI-DESIGN.md «Telefono»): the title column takes the full width (brand on top, menu at the
+ * bottom), so every shot keeps the pedestal slab in the middle band, framed for the 390 × 844 portrait frame.
+ */
+export const TITLE_SHOTS_PORTRAIT: AttractShot[] = [
+  // three-quarter view from the vermilion end, the same light as the desktop establishing shot
+  { from: { position: [-6.5, 4.0, 6.5], target: [0, 1.2, -0.55], fov: 36 }, to: { position: [-5.4, 3.6, 7.4], target: [0, 1.2, -0.55], fov: 36 }, hold: 13 },
+  // low hero push on the pedestal slab
+  { from: { position: [0.6, 1.5, 6.4], target: [0, 1.3, -0.55], fov: 40 }, to: { position: [0.2, 1.65, 5.4], target: [0, 1.35, -0.55], fov: 40 }, hold: 10 },
+  // high slow pass down the long axis, from the vermilion end towards the cobalt one
+  { from: { position: [-11, 8.5, 2.5], target: [0, 0.6, -0.4], fov: 38 }, to: { position: [-9.5, 7.5, 3.5], target: [0.4, 0.6, -0.4], fov: 38 }, hold: 11 },
+  // from the cobalt end, light raking across the travertine
+  { from: { position: [9.5, 5.0, 6.0], target: [0, 0.9, -0.5], fov: 36 }, to: { position: [8.0, 4.4, 7.0], target: [0, 0.9, -0.5], fov: 36 }, hold: 11 },
+];
+
 const SHOWCASE_EVERY = 11;
 const WARM = new THREE.Color('#FFE9CF');
 
@@ -59,7 +74,7 @@ export class TitleAttract {
     this.running = true;
     this.token++;
     this.sm.rig.orbitSpeed = 0;
-    this.sm.rig.startAttract(TITLE_SHOTS);
+    this.sm.rig.startAttract((form) => (form === 'phone-portrait' ? TITLE_SHOTS_PORTRAIT : TITLE_SHOTS));
     this.sm.ledIdle(true);
     void this.next(true);
   }

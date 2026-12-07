@@ -323,7 +323,7 @@ export class Masthead implements MastheadApi {
       const el = h(
         'span',
         { class: 'va-seat__chip va-t-label', dataset: { chip: kind } },
-        h('span', { 'aria-hidden': 'true' }, word, ' ', count),
+        h('span', { 'aria-hidden': 'true' }, h('span', { class: 'va-seat__cw', dataset: { short: word.charAt(0) } }, word), ' ', count),
         sr,
       );
       return { el, count: text(count), sr: text(sr), spent: flag(el, 'is-spent') };
@@ -717,9 +717,11 @@ export class Masthead implements MastheadApi {
     const c = ctx2d();
     const W = this.root.clientWidth;
     if (!c || !W || !this.root.isConnected) return;
-    const gap = px(getComputedStyle(this.root).columnGap);
-    // the seat's grid area: columns 1–3 (P1) or 10–12 (P2)
-    const area = (3 * (W - 11 * gap)) / 12 + 2 * gap;
+    const rcs = getComputedStyle(this.root);
+    const gap = px(rcs.columnGap);
+    // the seat's grid area: columns 1–3 (P1) or 10–12 (P2); phones span `--seat-cols` columns (css/phone.css)
+    const cols = Number.parseFloat(rcs.getPropertyValue('--seat-cols')) || 3;
+    const area = (cols * (W - 11 * gap)) / 12 + (cols - 1) * gap;
     for (const s of this.seats) {
       const label = s.nameVal.toUpperCase();
       if (!label) {

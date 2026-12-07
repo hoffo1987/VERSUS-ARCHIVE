@@ -19,6 +19,7 @@ import { AudioControl } from './hud/AudioControl';
 import { Duel } from './hud/Duel';
 import { Gallery, galleryCards } from './hud/Gallery';
 import { Masthead } from './hud/Masthead';
+import { RotateHint } from './hud/RotateHint';
 import { MythicTitle } from './hud/MythicTitle';
 import { NetLine } from './hud/NetLine';
 import { Scheda } from './hud/Scheda';
@@ -216,6 +217,8 @@ export class HUDController {
   private readonly titleMenu: TitleMenu;
   private readonly gallery: Gallery;
   private readonly sheet: Sheet;
+  /** phone portrait: «Ruota il telefono» (title, and once at match start) */
+  private readonly rotateHint: RotateHint;
   private readonly zonesDebug: (opts?: { samples?: boolean; live?: boolean }) => ZonesSnapshot | null;
   private detachRig: (() => void) | null = null;
 
@@ -350,6 +353,8 @@ export class HUDController {
       onOpenChange: (kind) => this.onSheet(kind),
     });
 
+    this.rotateHint = new RotateHint(host, { click });
+
     this.solver.setPanels(() => [...host.querySelectorAll(PANELS), ...this.victoryBoard.panels()]);
     this.zonesDebug = installZonesDebug(() => this.solver);
     installGsapProbe();
@@ -414,6 +419,7 @@ export class HUDController {
     this.hideMatch();
     this.inGallery = false;
     this.titleMenu.show();
+    this.rotateHint.onTitle(this.titleMenu.root, this.titleMenu.root.querySelector('.va-title__menu'));
     this.ticker.setPlace('title');
     this.setPhase('title');
     this.solver.notePose('showTitle');
@@ -422,6 +428,7 @@ export class HUDController {
 
   hideTitle(): void {
     this.titleMenu.hide();
+    this.rotateHint.off();
     this.ticker.setPlace('band');
   }
 
@@ -431,6 +438,7 @@ export class HUDController {
   matchStart(gs: GameState): void {
     this.hideMatch();
     this.titleMenu.hide();
+    this.rotateHint.onMatchStart();
     this.inMatch = true;
     this.gs = gs;
     this.shownRounds = gs.rounds.length;
@@ -535,6 +543,7 @@ export class HUDController {
     this.gs = gs;
     this.revealed = c;
     this.clearEcho();
+    this.rotateHint.off();
     this.ticker.setBusy(true);
     this.live.polite(`Estratto ${c.name}, ${c.series}, ${RARITY[c.rarity].label.toLowerCase()}, overall ${c.overall}.`);
     const cid = c.rarity === 'mythic' ? c.vfx.mythicCinematicId : undefined;
@@ -879,6 +888,7 @@ export class HUDController {
   openGallery(): void {
     this.hideMatch();
     this.titleMenu.hide();
+    this.rotateHint.off();
     this.inGallery = true;
     this.ticker.setPlace('band');
     this.setPhase('gallery');

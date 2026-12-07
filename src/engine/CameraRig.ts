@@ -1,9 +1,15 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { PEDESTAL } from './layout';
+import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 
 /** Aspect every pose was framed for; narrower screens widen the vertical FOV to keep the same horizontal field. */
 const FRAME_ASPECT = 16 / 9;
+/**
+ * Aspect the portrait-phone poses (`PORTRAIT_POSES`) were framed for (390 × 844, 360 × 780): narrower screens widen
+ * the vertical FOV to keep their horizontal field exactly (weight 1), wider ones keep the authored FOV.
+ */
+const PORTRAIT_FRAME = 390 / 844;
 /** Clip planes of the game camera (also used by `poseProjection`). */
 const CAMERA_NEAR = 0.1;
 const CAMERA_FAR = 140;
@@ -22,11 +28,29 @@ const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-mo
  * slots stay in frame on 16:10 / 3:2 laptops and 4:3. `weight` 1 = exact fit (overhead table poses),
  * lower = partial (close-ups keep some of their tightness). Wider screens keep the authored FOV.
  */
-export function fittedFov(fov: number, weight: number, aspect: number): number {
-  if (aspect >= FRAME_ASPECT) return fov;
+export function fittedFov(fov: number, weight: number, aspect: number, frame = FRAME_ASPECT): number {
+  if (aspect >= frame) return fov;
   const half = THREE.MathUtils.degToRad(fov) / 2;
-  const fit = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(half) * FRAME_ASPECT) / aspect));
+  const fit = THREE.MathUtils.radToDeg(2 * Math.atan((Math.tan(half) * frame) / aspect));
   return Math.min(fov + (fit - fov) * weight, 80);
+}
+
+/** A named pose as the rig frames it on a form factor: the camera, its fitFov weight and the frame aspect. */
+export interface ResolvedPose {
+  pose: CameraPose;
+  fit: number;
+  frame: number;
+}
+
+/**
+ * THE pose of a name on a form factor (one function for the rig and for `poseProjection`, so the HUD zones project
+ * exactly what the camera shows). Phone portrait has its own poses (`PORTRAIT_POSES`, the table rotated: the camera
+ * on P1's side, P1's slots at the bottom of the screen), framed for `PORTRAIT_FRAME` with an exact fit; every other
+ * form factor keeps the authored 16:9 poses.
+ */
+export function resolvePose(name: PoseName, form: FormFactor = formFactor()): ResolvedPose {
+  if (form === 'phone-portrait') return { pose: PORTRAIT_POSES[name], fit: 1, frame: PORTRAIT_FRAME };
+  return { pose: POSES[name], fit: fitWeight(name), frame: FRAME_ASPECT };
 }
 
 /**
@@ -42,8 +66,10 @@ export function poseProjection(
   aspect: number,
   out: THREE.PerspectiveCamera,
   parallax?: { x: number; y: number },
+  form: FormFactor = formFactor(),
 ): THREE.PerspectiveCamera {
-  const p = POSES[pose];
+  const r = resolvePose(pose, form);
+  const p = r.pose;
   out.position.set(p.position[0] + (parallax?.x ?? 0), p.position[1] + (parallax?.y ?? 0), p.position[2]);
   out.up.set(0, 1, 0);
   out.lookAt(p.target[0], p.target[1], p.target[2]);
@@ -52,7 +78,7 @@ export function poseProjection(
   out.near = CAMERA_NEAR;
   out.far = CAMERA_FAR;
   out.aspect = aspect;
-  out.fov = fittedFov(p.fov, fitWeight(pose), aspect);
+  out.fov = fittedFov(p.fov, r.fit, aspect, r.frame);
   out.updateMatrixWorld(true);
   out.updateProjectionMatrix();
   return out;
@@ -77,6 +103,27 @@ export const POSES: Record<PoseName, CameraPose> = {
   swap: { position: [0, 13.5, 6.0], target: [0, -0.2, 0.05], fov: 40 },
 };
 
+/**
+ * Phone portrait (docs/UI-DESIGN.md «Telefono»): the table is rotated. The overhead poses look down from P1's end
+ * (−x), so world x runs up the screen (P1 at the bottom, P2 at the top) and the front edge (+z, the score console)
+ * is on the right. Framed for 390 × 844: idle / swap keep the slots between the top bar (≈ 64 px) and the bottom
+ * sheet (≈ 220 px); victory leaves room for its head and foot. The overhead cameras stay within x ≥ −10.75: further
+ * back, the rays to P1's end of the table cross the ceiling purlin at x = −10.5 (y ≈ 18) and it cuts the table off;
+ * swap and victory widen the FOV instead of backing away. The close-ups stay front-facing, re-framed for the narrow
+ * width (the showdown keeps both slabs in frame).
+ */
+export const PORTRAIT_POSES: Record<PoseName, CameraPose> = {
+  title: { position: [-6.5, 4.0, 6.5], target: [0, 1.2, -0.55], fov: 36 },
+  idle: { position: [-10.39, 27.74, 0], target: [-2.44, 0, 0], fov: 40 },
+  reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 36 },
+  mythic: { position: [0, 1.75, 4.4], target: [0, 1.5, PEDESTAL.z], fov: 44 },
+  showdown: { position: [0, 2.6, 10.6], target: [0, 1.3, 0.3], fov: 50 },
+  gallery: { position: [0, 2.6, 8.2], target: [0, 0.2, PEDESTAL.z], fov: 34 },
+  victory: { position: [-10.5, 31.8, 0], target: [-2.68, 0, 0], fov: 47 },
+  // the swap sheet holds 4 + 3 columns with the short names: the table moves up and leaves it ≈ 300 px
+  swap: { position: [-10.75, 31.3, 0], target: [-5.09, 0, 0], fov: 47 },
+};
+
 /** One shot of an attract programme: a slow dolly from `from` to `to` lasting `hold` seconds. */
 export interface AttractShot {
   from: CameraPose;
@@ -94,7 +141,12 @@ interface PoseState {
   fov: number;
   /** fitFov weight, tweened with the pose so the aspect correction never pops between poses */
   fit: number;
+  /** frame aspect the pose was authored for (16:9, or the portrait frame on a phone held upright), tweened too */
+  frame: number;
 }
+
+/** Attract shots, or a function giving the shots of a form factor (the programme restarts when it changes). */
+export type AttractProgramme = readonly AttractShot[] | ((form: FormFactor) => readonly AttractShot[]);
 
 /**
  * Cinematic camera rig: pose interpolation, imperceptible breathing,
@@ -134,10 +186,14 @@ export class CameraRig {
   /** Dip to black 0..1 requested by the attract programme (the renderer reads it every frame). */
   fade = 0;
   private attractTl: gsap.core.Timeline | null = null;
+  private attractProgramme: AttractProgramme | null = null;
+  /** the camera is going to / resting on the named pose `current` (not a custom CameraPose): re-framed on a form change */
+  private onNamed = true;
   private readonly poseListeners = new Set<(pose: PoseName, duration: number) => void>();
 
   constructor(aspect: number) {
-    const p = POSES.title;
+    const r = resolvePose('title');
+    const p = r.pose;
     this.camera = new THREE.PerspectiveCamera(p.fov, aspect, CAMERA_NEAR, CAMERA_FAR);
     this.state = {
       px: p.position[0],
@@ -147,11 +203,50 @@ export class CameraRig {
       ty: p.target[1],
       tz: p.target[2],
       fov: p.fov,
-      fit: fitWeight('title'),
+      fit: r.fit,
+      frame: r.frame,
     };
     window.addEventListener('pointermove', (e) => {
       this.pointer.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
     });
+    onFormFactor(() => this.reframe());
+  }
+
+  /**
+   * The form factor changed (a phone turned): the attract programme restarts with the shots of the new form, a
+   * named pose moves to its variant (its tween carries on to the new framing); a custom pose (cinematic) is left
+   * alone, the next named pose frames correctly.
+   */
+  private reframe(): void {
+    if (this.attractTl && this.attractProgramme) {
+      this.startAttract(this.attractProgramme);
+      return;
+    }
+    if (!this.onNamed) return;
+    const left = this.tween?.isActive() ? (this.tween.duration() - this.tween.time()) : 0;
+    void this.goTo(this.current, { duration: Math.max(0.5, left) });
+  }
+
+  /** State values of a custom pose (desktop fit rule of the named pose it belongs to, 16:9 frame). */
+  private custom(t: CameraPose): gsap.TweenVars {
+    return {
+      px: t.position[0],
+      py: t.position[1],
+      pz: t.position[2],
+      tx: t.target[0],
+      ty: t.target[1],
+      tz: t.target[2],
+      fov: t.fov,
+      fit: fitWeight(this.current),
+      frame: FRAME_ASPECT,
+    };
+  }
+
+  /** State values of a pose: a name resolves for the form factor in force (`resolvePose`). */
+  private stateOf(pose: PoseName | CameraPose): gsap.TweenVars {
+    if (typeof pose !== 'string') return this.custom(pose);
+    const r = resolvePose(pose);
+    return { ...this.custom(r.pose), fit: r.fit, frame: r.frame };
   }
 
   /**
@@ -197,21 +292,15 @@ export class CameraRig {
     pose: PoseName | CameraPose,
     opts: { duration?: number; ease?: string } = {},
   ): Promise<void> {
-    const target = typeof pose === 'string' ? POSES[pose] : pose;
     if (typeof pose === 'string') this.current = pose;
+    this.onNamed = typeof pose === 'string';
     this.stopAttract();
     this.tween?.kill();
     const duration = opts.duration ?? 1.2;
+    const vars = this.stateOf(pose);
     const arrived = new Promise<void>((resolve) => {
       this.tween = gsap.to(this.state, {
-        px: target.position[0],
-        py: target.position[1],
-        pz: target.position[2],
-        tx: target.target[0],
-        ty: target.target[1],
-        tz: target.target[2],
-        fov: target.fov,
-        fit: fitWeight(this.current),
+        ...vars,
         duration,
         ease: opts.ease ?? 'power3.inOut',
         onComplete: () => resolve(),
@@ -224,32 +313,31 @@ export class CameraRig {
 
   /** Jump instantly. */
   snap(pose: PoseName | CameraPose): void {
-    const t = typeof pose === 'string' ? POSES[pose] : pose;
     if (typeof pose === 'string') this.current = pose;
+    this.onNamed = typeof pose === 'string';
     this.stopAttract();
     this.tween?.kill();
-    Object.assign(this.state, {
-      px: t.position[0],
-      py: t.position[1],
-      pz: t.position[2],
-      tx: t.target[0],
-      ty: t.target[1],
-      tz: t.target[2],
-      fov: t.fov,
-      fit: fitWeight(this.current),
-    });
+    Object.assign(this.state, this.stateOf(pose));
     this.emitPose(0);
   }
 
   /**
    * Attract mode: loop through `shots`, each a slow dolly, cut together with a dip to black.
    * The first shot is reached with an ordinary move from wherever the camera is. Any goTo()/snap() ends it.
+   * A function gives the shots of the form factor in force, and the programme restarts when the form changes; the
+   * phone-portrait shots are framed like `PORTRAIT_POSES` (exact fit to the portrait frame).
    */
-  startAttract(shots: readonly AttractShot[]): void {
+  startAttract(programme: AttractProgramme): void {
     this.stopAttract();
     this.tween?.kill();
+    const form = formFactor();
+    const shots = typeof programme === 'function' ? programme(form) : programme;
     if (!shots.length) return;
     this.current = 'title';
+    this.onNamed = true;
+    const portrait = typeof programme === 'function' && form === 'phone-portrait';
+    const fit = portrait ? 1 : fitWeight('title');
+    const frame = portrait ? PORTRAIT_FRAME : FRAME_ASPECT;
     const vars = (p: CameraPose): gsap.TweenVars => ({
       px: p.position[0],
       py: p.position[1],
@@ -258,7 +346,8 @@ export class CameraRig {
       ty: p.target[1],
       tz: p.target[2],
       fov: p.fov,
-      fit: fitWeight('title'),
+      fit,
+      frame,
     });
     const s = this.state;
     const cut = { immediateRender: false };
@@ -281,6 +370,7 @@ export class CameraRig {
     }
     if (order.length) tl.add(loop);
     this.attractTl = tl;
+    this.attractProgramme = programme;
     // the opening move above takes 1.8 s
     this.emitPose(1.8);
   }
@@ -289,6 +379,7 @@ export class CameraRig {
     if (!this.attractTl) return;
     this.attractTl.kill();
     this.attractTl = null;
+    this.attractProgramme = null;
     gsap.to(this, { fade: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
   }
 
@@ -386,7 +477,7 @@ export class CameraRig {
     this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll);
 
     this.fovPunch *= Math.exp(-dt * 5);
-    const fov = fittedFov(s.fov, s.fit, this.camera.aspect) + this.fovPunch;
+    const fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame) + this.fovPunch;
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

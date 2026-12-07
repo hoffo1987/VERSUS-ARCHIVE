@@ -20,6 +20,7 @@ import { EntranceDirector } from './vfx/EntranceDirector';
 import { HUDController } from './ui/HUDController';
 import { MatchDirector } from './game/MatchDirector';
 import { OnlineSession } from './net/OnlineSession';
+import { installFormFactor } from './engine/formFactor';
 
 /**
  * VERSUS // ARCHIVE — boot.
@@ -201,6 +202,8 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, director, entrance, hud, THREE, gsap, backend };
 }
 
+// phones: `data-form` on <html> before the first HUD paint (docs/UI-DESIGN.md «Telefono»)
+installFormFactor();
 const entry = new URLSearchParams(location.search).has('lab') ? import('./dev/fxLab').then((m) => m.runLab()) : boot();
 entry.catch((err) => {
   console.error(err);

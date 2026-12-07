@@ -24,6 +24,7 @@ import {
   type PlayerId,
 } from '../../engine/layout';
 import { RAIL_ASPECT } from '../../engine/textures';
+import { formFactorFor } from '../../engine/formFactor';
 import { setVar } from './dom';
 import { AUDIT, auditRegistry } from './motion';
 import type { HudPhase } from './types';
@@ -87,14 +88,19 @@ const coarseQuery: MediaQueryList | null = typeof matchMedia === 'function' ? ma
 /** The grid tokens of tokens.css for a `w × h` viewport, in px. */
 export function gridMetrics(w = innerWidth, h = innerHeight): GridMetrics {
   const u = Math.min(h / 100, (0.5625 * w) / 100);
-  const frameW = Math.min(w, 177.78 * u);
-  const frameX = (w - frameW) / 2;
+  // phones (css/phone.css): the frame is the whole screen; portrait spans are the full width, landscape's
+  // masthead is one hit tall
+  const form = formFactorFor(w, h);
+  const phone = form !== 'desktop';
+  const frameW = phone ? w : Math.min(w, 177.78 * u);
+  const frameX = phone ? 0 : (w - frameW) / 2;
   const bl = Math.max(4, 0.5556 * u);
   const edge = Math.max(12, 1.6667 * u);
   const gut = 2 * bl;
   const col = (frameW - 2 * edge - 11 * gut) / 12;
   const hit = coarseQuery?.matches ? 44 : 24;
-  const mastH = Math.max(40, hit + 2 * bl, 5.5556 * u);
+  const mastH = form === 'phone-landscape' ? Math.max(40, hit) : Math.max(40, hit + 2 * bl, 5.5556 * u);
+  const full = w - 2 * edge;
   return {
     u,
     frameW,
@@ -105,8 +111,8 @@ export function gridMetrics(w = innerWidth, h = innerHeight): GridMetrics {
     edgeB: Math.max(edge, safeAreaBottom()),
     gut,
     col,
-    span8: 8 * col + 7 * gut,
-    span4: 4 * col + 3 * gut,
+    span8: form === 'phone-portrait' ? full : 8 * col + 7 * gut,
+    span4: form === 'phone-portrait' ? full : 4 * col + 3 * gut,
     guard: Math.max(8, 1.2 * u),
     hit,
     mastH,
@@ -544,8 +550,9 @@ const poseCams = PARALLAX_OFFSETS.map(() => new THREE.PerspectiveCamera());
 /** Screen bounds of a sample in a pose at rest, united over the three parallax extremes (unclipped). */
 function projectPose(pose: PoseName, w: number, h: number, shift: number, s: Pick<TargetSample, 'points' | 'top'>): Bounds {
   const b = emptyBounds();
+  const form = formFactorFor(w, h);
   PARALLAX_OFFSETS.forEach((par, k) => {
-    const cam = poseProjection(pose, w / h, poseCams[k]!, par);
+    const cam = poseProjection(pose, w / h, poseCams[k]!, par, form);
     projectInto(b, cam, s.points, w, h, shift * w);
     if (s.top) projectInto(b, cam, s.top, w, h, shift * w, true);
   });

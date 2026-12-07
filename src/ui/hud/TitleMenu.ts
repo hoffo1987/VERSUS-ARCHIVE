@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { PARALLAX, poseProjection, type PoseName } from '../../engine/CameraRig';
 import { OnlineLobby } from '../OnlineLobby';
+import { formFactor } from '../../engine/formFactor';
 import { armedPress, h, setVar, show, type ArmedPress } from './dom';
 import type { HudPhase } from './types';
 import { gridMetrics, targetSamples } from './zones';
@@ -269,6 +270,8 @@ export class TitleMenu {
     let right = m.frameX + COL_FRACTION * m.frameW;
     const slab = p0Bounds('title', 'title', vw, vh);
     if (slab) right = Math.min(right, slab.x0 - m.guard);
+    // phone portrait: the column is the full width (brand on top, menu at the bottom, the slab between them)
+    if (formFactor() === 'phone-portrait') right = vw - m.edge;
     const w = Math.max(COL_MIN, right - left);
     this.colRight = left + w;
     setVar(this.root, '--title-col-w', `${w.toFixed(1)}px`);

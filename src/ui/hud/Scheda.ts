@@ -6,6 +6,7 @@ import { CALM, DUR_MS, EASE, HOLD, MotionScope, moveS } from './motion';
 import { occupantText } from './scheda-data';
 import type { Actions, ActionState, Identity, PlaceCol, Prompt, PromptTone, SchedaApi, SwapCol, SwapHead } from './types';
 import { density, densityBudget, naturalHeight, type Zones } from './zones';
+import { formFactor } from '../../engine/formFactor';
 
 /**
  * Scheda (docs/UI-DESIGN.md §0.5, §1, §3.5, §3.6.1, §3.6.3, §3.6.6, §5, §7.2–§7.5, §8.2–§8.4, §10): `.va-dossier`,
@@ -1439,7 +1440,9 @@ export class Scheda implements SchedaApi {
     const used = this.opts.used?.() ?? { mast: 0, corners: 0, net: 0 };
     const W = innerWidth;
     const H = innerHeight;
-    const budget = densityBudget(W, H, used);
+    // phones (docs/UI-DESIGN.md «Telefono»): the full-width sheet is laid out for the phone, only the band height
+    // drives the density (the 16.5% ink budget is a rule of the 16:9 frame)
+    const budget = formFactor() === 'desktop' ? densityBudget(W, H, used) : Number.POSITIVE_INFINITY;
     const swap = this.modeNow === 'swap';
     // decision: the soft band (the rail stays protected, §3.6.1); swap: the band in force (rail released)
     const bandH = z ? (swap ? z.bandBH : z.h - z.metrics.edgeB - z.botSoft) : undefined;

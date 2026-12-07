@@ -1,0 +1,163 @@
+/* ───────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — «Ruota il telefono» badge (.va-rotate, RotateHint.ts; docs/UI-DESIGN.md «Telefono»)
+   Phone portrait only (display: none everywhere else, so desktop and tablet never lay it out).
+   One button on the graphite plate: a 1 px phone outline that turns 90° to landscape (brass earpiece and arrow),
+   one Oswald line, a framed «OK». Never a wall: it sits in the title column between brand and menu, or in the free
+   bottom band at match start. prefers-reduced-motion: the icon stays still, already turned.
+   Never: backdrop-filter, glows, neon, text in a player colour.
+   ─────────────────────────────────────────────────────────────── */
+
+.va-rotate {
+  display: none;
+}
+
+:root[data-form='phone-portrait'] #hud .va-rotate {
+  --c-brass: #a68b5b;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--gut);
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-block-size: var(--hit);
+  padding: var(--hb) var(--bl) var(--hb) var(--hb);
+  border-inline-start: 2px solid var(--c-brass);
+  text-align: start;
+  text-transform: none;
+  color: var(--c-ink-1);
+  pointer-events: auto;
+}
+/* title: a row of the title column, left-aligned under the brand */
+:root[data-form='phone-portrait'] #hud .va-rotate[data-place='title'] {
+  grid-area: hint;
+  justify-self: start;
+}
+/* match start: the free bottom band (the Scheda arrives with the first reveal and the badge leaves) */
+:root[data-form='phone-portrait'] #hud .va-rotate[data-place='match'] {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--edge-b) + var(--gut));
+  margin-inline: auto;
+}
+
+.va-rotate__icon {
+  display: block;
+  inline-size: 40px;
+  block-size: 40px;
+  overflow: visible;
+}
+.va-rotate__body,
+.va-rotate__btn {
+  fill: none;
+  stroke: var(--c-ink-1);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.va-rotate__ear {
+  stroke: var(--c-brass, #a68b5b);
+  stroke-width: 2;
+  stroke-linecap: square;
+}
+.va-rotate__arc {
+  fill: none;
+  stroke: var(--c-brass, #a68b5b);
+  stroke-width: 1.5;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.va-rotate__phone {
+  transform-box: view-box;
+  transform-origin: 20px 18.5px;
+  animation: va-rotate-turn 3.2s var(--ease-move) infinite;
+}
+.va-rotate__arrow {
+  animation: va-rotate-arrow 3.2s linear infinite;
+}
+.va-rotate.va-hidden :is(.va-rotate__phone, .va-rotate__arrow) {
+  animation: none;
+}
+@keyframes va-rotate-turn {
+  0%,
+  18% {
+    transform: rotate(0deg);
+  }
+  42%,
+  82% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes va-rotate-arrow {
+  0%,
+  12% {
+    opacity: 1;
+  }
+  40%,
+  90% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.va-rotate__text {
+  display: block;
+  min-inline-size: 0;
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: 18px;
+  letter-spacing: 0;
+}
+.va-rotate__main {
+  color: var(--c-ink-1);
+}
+.va-rotate__sub {
+  display: block;
+  color: var(--c-ink-2);
+}
+.va-rotate__ok {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 32px;
+  min-block-size: 24px;
+  padding-inline: var(--hb);
+  border: 1px solid var(--c-rule);
+  font-family: var(--f-mono);
+  font-weight: 700;
+  font-size: var(--t-label);
+  line-height: 1;
+  letter-spacing: var(--tr-label);
+  color: var(--c-ink-1);
+}
+#hud .va-rotate:active .va-rotate__ok {
+  background-color: var(--c-paper);
+  border-color: var(--c-paper);
+  color: var(--c-ground);
+}
+
+/* reduced motion: a still icon, already in landscape, the arrow saying how it got there */
+@media (prefers-reduced-motion: reduce) {
+  .va-rotate__phone {
+    animation: none;
+    transform: rotate(90deg);
+  }
+  .va-rotate__arrow {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :root[data-form='phone-portrait'] #hud .va-rotate {
+    border-color: CanvasText;
+  }
+  .va-rotate__body,
+  .va-rotate__btn,
+  .va-rotate__ear,
+  .va-rotate__arc {
+    stroke: CanvasText;
+  }
+}
