@@ -1,227 +1,146 @@
-/* ───────────────────────────────────────────────────────────────
-   VERSUS // ARCHIVE — HUD design tokens (docs/UI-DESIGN.md §3.1, §5, §6, §7.1, §10)
-   Single source for grid, zones, type, colour and motion. motion.ts mirrors the motion
-   tokens for GSAP / WAAPI, zones.ts mirrors the grid tokens and overwrites the zone
-   fallbacks (--z-*) on #hud with values projected from the camera pose.
-   ─────────────────────────────────────────────────────────────── */
-
-/* Viewport units: dvh/dvw (no jump when a tablet's toolbar slides), vh/vw where unsupported. */
+/* ──────────────────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — Design Tokens ("Archivio Cinetico")
+   Tadao Ando concrete, Dieter Rams instrument precision, Swiss/Japanese grid.
+   Fluid unitless scale anchored to the 16:9 vault frame; zero backdrop-filter.
+   ────────────────────────────────────────────────────────────────────────── */
 :root {
-  --vw: 1vw;
-  --vh: 1vh;
-}
-@supports (width: 1dvw) {
-  :root {
-    --vw: 1dvw;
-    --vh: 1dvh;
-  }
-}
+  /* ── 16:9 architectural frame & 12-column grid ── */
+  --u: min(1dvh, 0.5625dvw);
+  --bl: max(4px, calc(0.8 * var(--u)));
+  --frame-w: min(100dvw, calc(100dvh * 16 / 9));
+  --frame-x: max(0px, calc((100dvw - var(--frame-w)) / 2));
+  --edge: max(14px, calc(2.1 * var(--u)));
+  --gut: max(8px, calc(1.05 * var(--u)));
+  --safe-x: calc(var(--frame-x) + var(--edge));
 
-:root {
-  /* ── families (loaded in main.ts: Syne 700/800, Oswald 500/600, JetBrains Mono 400/700 — no other weight) ── */
-  --f-display: 'Syne', 'Oswald', system-ui, sans-serif;
-  --f-cond: 'Oswald', 'Syne', system-ui, sans-serif;
-  --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* ── typography scale (strict legibility floors: ≥11px label, ≥12px meta/word, ≥14px body) ── */
+  --t-label: clamp(11px, calc(1.36 * var(--u)), 13px);
+  --t-meta: clamp(12px, calc(1.52 * var(--u)), 14px);
+  --t-word: clamp(12px, calc(1.58 * var(--u)), 15px);
+  --t-body: clamp(14px, calc(1.88 * var(--u)), 17px);
+  --t-title-s: clamp(18px, calc(2.55 * var(--u)), 25px);
+  --t-title-m: clamp(24px, calc(3.6 * var(--u)), 40px);
+  --t-title-l: clamp(36px, calc(5.8 * var(--u)), 68px);
+  --t-num-m: clamp(20px, calc(3.05 * var(--u)), 32px);
+  --t-num-xl: clamp(44px, calc(7.4 * var(--u)), 86px);
 
-  /* ── unit, frame, grid (§3.1) ──────────────────────────────── */
-  /* 1% of the height of the inscribed 16:9 frame: 7.2 · 7.68 · 10.8 · 14.4 · 14.4 · 6.64 */
-  --u: min(var(--vh), calc(0.5625 * var(--vw)));
-  /* centred 16:9 frame */
-  --frame-w: min(calc(100 * var(--vw)), calc(177.78 * var(--u)));
-  /* 0, except 3440×1440 = 440 */
-  --frame-x: calc((100 * var(--vw) - var(--frame-w)) / 2);
-  /* baseline 4 · 4.3 · 6 · 8 */
-  --bl: max(4px, calc(0.5556 * var(--u)));
-  /* half baseline: line heights snap to it */
-  --hb: calc(var(--bl) / 2);
-  /* 12 · 12.8 · 18 · 24 */
-  --edge: max(12px, calc(1.6667 * var(--u)));
-  --edge-b: max(var(--edge), env(safe-area-inset-bottom, 0px));
-  /* 8 · 8.5 · 12 · 16 */
-  --gut: calc(2 * var(--bl));
-  --col: calc((var(--frame-w) - 2 * var(--edge) - 11 * var(--gut)) / 12);
-  /* widest Targa / Scheda */
-  --span-8: calc(8 * var(--col) + 7 * var(--gut));
-  /* Gallery panel (span-4 + edge, §3.5) */
-  --span-4: calc(4 * var(--col) + 3 * var(--gut));
-  /* minimum distance from a 3D target */
-  --guard: max(8px, calc(1.2 * var(--u)));
-  /* minimum pointer target (WCAG 2.5.8), 44 px on touch screens */
-  --hit: 24px;
-  /* masthead: 40 · 42.7 · 60 · 80 · tablet 52 */
-  --mast-h: max(40px, calc(var(--hit) + 2 * var(--bl)), calc(5.5556 * var(--u)));
-  /* 52 · 55.5 · 78 · 104 · tablet 64 */
-  --mast-bot: calc(var(--edge) + var(--mast-h));
+  /* ── surfaces & solid plates (no blurred transparency) ── */
+  --c-void: #0B0C0F;
+  --c-plate: rgb(14 15 18 / 0.93);
+  --c-plate-hi: rgb(22 24 30 / 0.96);
+  --c-plate-well: rgb(9 10 13 / 0.96);
+  --c-scrim: rgb(11 12 15 / 0.38);
 
-  /* ── zones (§3.2–§3.4): px written on #hud by ZoneSolver.apply(). Fallback = idle pose,
-     exact at any aspect for idle and swap (full horizontal fit: the projection scales with --u). ── */
-  /* top of the presented slab − guard: 155 at 720p */
-  --z-top-end: calc(50 * var(--vh) - 27.2 * var(--u) - var(--guard));
-  /* bottom of the slots + captions + guard: 473 */
-  --z-bot-hard: calc(50 * var(--vh) + 14.6 * var(--u) + var(--guard));
-  /* bottom of the LED rail + guard: 549 */
-  --z-bot-soft: calc(50 * var(--vh) + 25 * var(--u) + var(--guard));
-  /* the solver picks soft or hard (§3.6.1) */
-  --z-bot: var(--z-bot-soft);
-  /* side lanes free of the slots (x): < 133 · > 1146 at 720p */
-  --z-lane-l: calc(50 * var(--vw) - 69.2 * var(--u) - var(--guard));
-  --z-lane-r: calc(50 * var(--vw) + 69.2 * var(--u) + var(--guard));
-  /* projected table silhouette (x): 397 – 3042 at 3440×1440 */
-  --z-table-l: calc(50 * var(--vw) - 91.9 * var(--u));
-  --z-table-r: calc(50 * var(--vw) + 91.9 * var(--u));
-  /* free height of the top band (Targa) and of the bottom band (Scheda, sheets, ticker) */
-  --targa-h: calc(var(--z-top-end) - var(--mast-bot) - var(--gut));
-  --band-b-h: calc(100 * var(--vh) - var(--edge-b) - var(--z-bot));
+  /* ── inks & borders (minimum ink-3 passes ≥5.6:1 even over white flashes) ── */
+  --c-paper: #F2EDE4;
+  --c-ink: #0E0F12;
+  --c-ink-2: #D4CEC3;
+  --c-ink-3: #9E988E;
+  --c-line: rgb(242 237 228 / 0.16);
+  --c-line-hi: rgb(242 237 228 / 0.36);
 
-  /* ── type scale (§5): clamp(MIN, A + B·u, MAX), linear between u 7.2 (720p) and 10.8 (1080p), capped at 1440p ── */
-  --t-label: clamp(11px, calc(7px + 0.5556 * var(--u)), 15px); /* 11 · 13 · 15  Mono 400 (700 active), UPPER +.12em, ≤ 24 chars */
-  --t-meta: clamp(12px, calc(8px + 0.5556 * var(--u)), 16px); /* 12 · 14 · 16  Mono 400, tabular */
-  --t-word: clamp(12px, calc(8px + 0.5556 * var(--u)), 16px); /* 12 · 14 · 16  Oswald 500, UPPER +.04em */
-  --t-body: clamp(14px, calc(8px + 0.8333 * var(--u)), 20px); /* 14 · 17 · 20  Oswald 500, ≤ 52ch */
-  --t-prompt: clamp(15px, calc(7px + 1.1111 * var(--u)), 23px); /* 15 · 19 · 23  Oswald 500, ≤ 72 chars, 1 line */
-  --t-name: clamp(16px, calc(6px + 1.3889 * var(--u)), 26px); /* 16 · 21 · 26  Oswald 600, UPPER +.02em */
-  --t-menu: clamp(22px, calc(10px + 1.6667 * var(--u)), 34px); /* 22 · 28 · 34  Oswald 600, UPPER +.02em */
-  --t-num-m: clamp(20px, calc(4px + 2.2222 * var(--u)), 36px); /* 20 · 28 · 36  Mono 700, tabular */
-  --t-title-s: clamp(22px, calc(6px + 2.2222 * var(--u)), 38px); /* 22 · 30 · 38  Syne 800, −.01em */
-  --t-title-m: clamp(28px, calc(2px + 3.6111 * var(--u)), 54px); /* 28 · 41 · 54  Syne 800, UPPER −.02em */
-  --t-title-l: clamp(40px, calc(4px + 5 * var(--u)), 76px); /* 40 · 58 · 76  Syne 800, UPPER −.02em */
-  --t-code: clamp(32px, calc(4.4444 * var(--u)), 64px); /* 32 · 48 · 64  Mono 700, tabular */
-  --t-num-xl: clamp(48px, calc(6.6667 * var(--u)), 104px); /* 48 · 72 · 96  Mono 700, tabular */
-  --t-title-xl: clamp(56px, calc(7.7778 * var(--u)), 112px); /* 56 · 84 · 112  Syne 800, UPPER −.02em */
-  /* brand: min(14.4u, composition column ÷ measured "// ARCHIVE" width/size ratio) ≈ 74 · 111 · 148.
-     TitleMenu measures the ratio once after fonts.ready and writes --brand-ratio. */
-  --brand-col: calc(0.44 * var(--frame-w) - 2 * var(--edge));
-  --brand-ratio: 7.3;
-  --t-brand: min(calc(14.4 * var(--u)), calc(var(--brand-col) / var(--brand-ratio)));
+  /* ── vault metallics & players ── */
+  --c-brass: #A68B5B;
+  --c-brass-hi: #C8AA72;
+  --c-gold: #E6B84C;
+  --c-p1: #E83828;
+  --c-p1-soft: rgb(232 56 40 / 0.16);
+  --c-p2: #1D5BFF;
+  --c-p2-hi: #5E8EFF;
+  --c-p2-soft: rgb(29 91 255 / 0.18);
 
-  /* line heights (§5): the table values (720p · 1080p · 1440p) on a linear clamp, snapped to the half baseline below */
-  --lh-label: clamp(16px, calc(12px + 0.5556 * var(--u)), 20px); /* 16 · 18 · 20 */
-  --lh-meta: var(--lh-label);
-  --lh-word: var(--lh-label);
-  --lh-body: clamp(20px, calc(12px + 1.1111 * var(--u)), 28px); /* 20 · 24 · 28 */
-  --lh-prompt: var(--lh-body);
-  --lh-name: var(--lh-body);
-  --lh-menu: clamp(24px, calc(12px + 1.6667 * var(--u)), 36px); /* 24 · 30 · 36 */
-  --lh-num-m: clamp(24px, calc(8px + 2.2222 * var(--u)), 40px); /* 24 · 32 · 40 */
-  --lh-title-s: var(--lh-num-m);
-  --lh-title-m: clamp(30px, calc(4px + 3.6111 * var(--u)), 56px); /* 30 · 42 · 56 */
-  --lh-title-l: 1; /* 40 · 58 · 76 */
-  --lh-code: 1;
-  --lh-num-xl: 1;
-  --lh-title-xl: 0.92;
-  --lh-brand: 0.88;
+  /* ── rarity seals ── */
+  --c-r-common: #B5B0A6;
+  --c-r-rare: #D08A4A;
+  --c-r-epic: #8FA6BF;
+  --c-r-mythic: #E6B84C;
 
-  /* tracking (§5): spaced capitals only for labels ≤ 24 characters */
-  --tr-label: 0.12em;
-  --tr-word: 0.04em;
-  --tr-name: 0.02em;
-  --tr-menu: 0.02em;
-  --tr-title-s: -0.01em;
-  --tr-title: -0.02em;
+  /* ── semantic statuses ── */
+  --c-ok: #78C294;
+  --c-warn: #F0A030;
+  --c-bad: #FF8A7A;
 
-  /* ── colour (§6) ─────────────────────────────────────────── */
-  --c-ground: #0e0f12; /* graphite; text on paper */
-  --c-paper: #f2ede4; /* paper (the inverted plate) */
-  --c-ink-1: #f2ede4; /* primary text            16.4 / 13.6 on the worst-case plate */
-  --c-ink-2: #b9b3a8; /* secondary               9.2 / 7.6 */
-  --c-ink-3: #9e988e; /* disabled, placeholder, "occupato": the minimum for text  6.7 / 5.6 */
-  --c-ink-4: #8e897f; /* signs only (empty bars, future ticks)  5.5 / 4.6 */
-  --c-p1: #e83828; /* fills and signs only, never text */
-  --c-p2: #1d5bff;
-  --c-accent: #e6b84c; /* bonus, mythic, winner (kintsugi gold) */
-  --c-r-common: #a3a6ab;
-  --c-r-rare: #d08a4a;
-  --c-r-epic: #8fa6bf;
-  --c-r-mythic: #e6b84c;
-  --c-ok: #6fbf73; /* network: glyph ✓ ▲ ✕ and the 2 px bar only; the word stays ink-1 */
-  --c-warn: #f0a030; /* amber, distinct from the gold */
-  --c-bad: #ff8a7a; /* distinct from the vermilion */
-  /* opaque plate: graphite at .92 with crisp edges (worst case, white behind: #212225) — never backdrop-filter */
-  --c-plate: rgb(14 15 18 / 0.92);
-  /* 1 px hairline */
-  --c-rule: rgb(242 237 228 / 0.16);
-  --c-kbd: #2a2b2f;
-  --c-kbd-ink: #b9b3a8;
-  /* full-screen scrim of the pause / notice sheet */
-  --c-scrim: rgb(14 15 18 / 0.35);
+  /* ── motion choreography tokens ── */
+  --dur-tap: 90ms;
+  --dur-state: 160ms;
+  --dur-swap: 240ms;
+  --dur-panel: 340ms;
+  --dur-stage: 540ms;
+  --stagger: 28ms;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.55, 0, 0.85, 0.35);
+  --ease-move: cubic-bezier(0.25, 0.9, 0.3, 1);
+  --ease-snap: cubic-bezier(0.2, 1.35, 0.4, 1);
 
-  /* focus ring (§10): double, readable on any ground; never gold (bonus / mythic) */
-  --focus-ring: 0 0 0 2px var(--c-ground), 0 0 0 4px var(--c-ink-1);
-
-  /* ── motion (§7.1) ───────────────────────────────────────── */
-  --dur-tap: 90ms; /* hover, press, a value flash */
-  --dur-state: 160ms; /* state change, focus, minimum fade, exits */
-  --dur-swap: 240ms; /* content changing inside a panel, short FLIPs */
-  --dur-panel: 360ms; /* panel in/out, Targa → Testata FLIP */
-  --dur-stage: 560ms; /* masthead mode change (draft → showdown), victory head */
-  --stagger: 30ms; /* step between the 7 columns / cells */
-  --ease-enter: cubic-bezier(0.2, 0.7, 0.1, 1); /* decelerates and settles */
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --ease-move: cubic-bezier(0.65, 0, 0.35, 1); /* FLIP */
-  --ease-snap: cubic-bezier(0.2, 1.4, 0.4, 1); /* stamp and duel chips only */
-  --move-s: var(--bl); /* entry translations 4 / 6 / 8 px */
-  --move-m: calc(2 * var(--bl));
+  /* ── dynamic solver zones ── */
+  --va-top-h: 72px;
+  --va-bot-h: 212px;
+  --va-duel-y: 530px;
+  --va-gallery-w: min(452px, 38vw);
 }
 
-/* line heights snap to the half baseline where CSS round() exists (§5) */
-@supports (width: round(nearest, 1px, 1px)) {
-  :root {
-    --lh-label: round(nearest, clamp(16px, calc(12px + 0.5556 * var(--u)), 20px), var(--hb));
-    --lh-body: round(nearest, clamp(20px, calc(12px + 1.1111 * var(--u)), 28px), var(--hb));
-    --lh-menu: round(nearest, clamp(24px, calc(12px + 1.6667 * var(--u)), 36px), var(--hb));
-    --lh-num-m: round(nearest, clamp(24px, calc(8px + 2.2222 * var(--u)), 40px), var(--hb));
-    --lh-title-m: round(nearest, clamp(30px, calc(4px + 3.6111 * var(--u)), 56px), var(--hb));
-  }
+/* ── universal double focus ring ── */
+.va-hud button:focus-visible,
+.va-hud input:focus-visible,
+.va-hud [tabindex]:focus-visible {
+  outline: 2px solid var(--c-paper);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--c-void);
 }
 
-/* touch: 44 px targets; the masthead grows to 52 with a single row of targets (§3.5.1) */
-@media (pointer: coarse) {
-  :root {
-    --hit: 44px;
-  }
+/* ── tabular numerals helper ── */
+.va-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'zero' 1;
 }
 
-/* §7.4: translations to 0, FLIPs instant, fades stay (160 ms) */
+/* ── screen reader live regions ── */
+.va-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ── accessibility overrides ── */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-panel: 160ms;
-    --dur-stage: 160ms;
-    --dur-swap: 0ms;
+    --dur-tap: 40ms;
+    --dur-state: 60ms;
+    --dur-swap: 80ms;
+    --dur-panel: 90ms;
+    --dur-stage: 120ms;
     --stagger: 0ms;
-    --move-s: 0px;
-    --move-m: 0px;
-    --ease-snap: linear;
+  }
+  .va-hud *,
+  .va-hud *::before,
+  .va-hud *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 
-/* §6.6: opaque plates, secondary ink raised to primary, hairlines at 50% */
 @media (prefers-contrast: more) {
   :root {
-    --c-plate: rgb(14 15 18 / 1);
-    --c-ink-2: var(--c-ink-1);
-    --c-kbd-ink: var(--c-ink-1);
-    --c-rule: rgb(242 237 228 / 0.5);
+    --c-plate: rgb(11 12 15 / 0.98);
+    --c-plate-hi: rgb(14 15 18 / 1);
+    --c-line: rgb(242 237 228 / 0.42);
+    --c-line-hi: rgb(242 237 228 / 0.72);
+    --c-ink-3: #C9C3B8;
   }
 }
 
-/* §6.6: system colours; base.css moves borders to CanvasText and focus to Highlight, dashes stay */
 @media (forced-colors: active) {
-  :root {
-    --c-plate: Canvas;
-    --c-rule: CanvasText;
-    --c-kbd: Canvas;
-    --c-kbd-ink: CanvasText;
-    --focus-ring: 0 0 0 2px Canvas, 0 0 0 4px Highlight;
+  .va-hud button,
+  .va-hud input,
+  .va-hud [data-card] {
+    border: 1px solid CanvasText !important;
   }
-}
-
-/* 12-column band inside the centred 16:9 frame (§3.1). Panels sit on it with grid-column:
-   P1 seat 1 / 4 · rail 5 / 9 · P2 seat 10 / 13 · Targa and Scheda 3 / 11 at most (centred, sized to content). */
-.va-row12 {
-  position: absolute;
-  left: calc(var(--frame-x) + var(--edge));
-  width: calc(var(--frame-w) - 2 * var(--edge));
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: var(--gut);
+  .va-hud button:focus-visible {
+    outline: 2px solid Highlight !important;
+  }
 }
