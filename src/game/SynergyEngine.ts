@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { attribute, float, fract, max, mix, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl';
+import { attribute, float, fract, max, mix, normalWorld, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { slotCenter, SLAB, type PlayerId } from '../engine/layout';
 import type { AudioManager } from '../engine/AudioManager';
@@ -23,19 +23,55 @@ interface Filament {
   /** Position (0..1 along the filament) of a travelling surge of light; parked off the end when idle. */
   surge: FloatU;
   tween: gsap.core.Animation | null;
+  /** Rim points its two sockets occupy (see `RimSeat`), kept so later filaments never stack onto them. */
+  seats: [RimSeat, RimSeat];
+}
+
+/**
+ * Where a socket sits on a slab rim: `key` names the rim point a straight link would leave from (slot, edge
+ * and position along it), `idx` the seat taken there (0 = that point, then ±1, ±2… spaced along the edge).
+ */
+interface RimSeat {
+  key: string;
+  idx: number;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
 const SLAB_TOP = SLAB.D + 0.018;
 
-/** Point on the rim of a flat slab (1 × 1.6 footprint) in direction `dir` (xz) from its centre. */
-function rimPoint(center: THREE.Vector3, dir: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+/**
+ * Point on the rim of a flat slab (1 × 1.6 footprint) in direction `dir` (xz) from its centre, or from
+ * `centre + off` when `off` (xz, inside the footprint) is given: parallel lanes leave the rim side by side.
+ */
+function rimPoint(center: THREE.Vector3, dir: THREE.Vector3, out: THREE.Vector3, off?: THREE.Vector3): THREE.Vector3 {
+  const hx = SLAB.W / 2 + 0.03;
+  const hz = SLAB.H / 2 + 0.03;
+  const ox = off?.x ?? 0;
+  const oz = off?.z ?? 0;
+  const tx = Math.abs(dir.x) > 1e-4 ? (Math.sign(dir.x) * hx - ox) / dir.x : Infinity;
+  const tz = Math.abs(dir.z) > 1e-4 ? (Math.sign(dir.z) * hz - oz) / dir.z : Infinity;
+  const t = Math.min(tx, tz);
+  return out.set(center.x + ox + dir.x * t, SLAB_TOP, center.z + oz + dir.z * t);
+}
+
+const ALONG_X = new THREE.Vector3(1, 0, 0);
+const ALONG_Z = new THREE.Vector3(0, 0, 1);
+/** Spacing between sockets sharing one rim point. */
+const SEAT_GAP = 0.095;
+/** Seat index → signed step along the edge: 0, +1, −1, +2, −2… */
+const seatStep = (idx: number): number => (idx % 2 === 1 ? 1 : -1) * Math.ceil(idx / 2);
+
+/** The rim point a link from `slot` along `dir` leaves from (as a key) and the direction of that rim edge. */
+function rimSeatBase(player: PlayerId, slot: number, dir: THREE.Vector3): { key: string; along: THREE.Vector3 } {
   const hx = SLAB.W / 2 + 0.03;
   const hz = SLAB.H / 2 + 0.03;
   const tx = Math.abs(dir.x) > 1e-4 ? hx / Math.abs(dir.x) : Infinity;
   const tz = Math.abs(dir.z) > 1e-4 ? hz / Math.abs(dir.z) : Infinity;
+  const onX = tx <= tz; // leaves through a side edge (running along z)
   const t = Math.min(tx, tz);
-  return out.set(center.x + dir.x * t, SLAB_TOP, center.z + dir.z * t);
+  const pos = onX ? dir.z * t : dir.x * t;
+  const edge = onX ? (dir.x > 0 ? 'x+' : 'x-') : dir.z > 0 ? 'z+' : 'z-';
+  return { key: `${player}:${slot}:${edge}:${Math.round(pos * 20)}`, along: onX ? ALONG_Z : ALONG_X };
 }
 
 /** Order the linked slots as a short chain (nearest neighbour from the slot closest to the centre). */
@@ -51,44 +87,54 @@ function chain(player: PlayerId, slots: number[]): number[] {
   return out;
 }
 
-/** Tag every vertex of `geo` with a constant `shell` float attribute (0 = core, 1 = sheath, 0.5 = socket). */
+/**
+ * Tag every vertex of `geo` with a constant `shell` float attribute (0 = core, 1 = sheath, 0.5 = socket);
+ * `fixedS` pins uv.x (the draw-on coordinate) so a socket lights up with its end of the filament.
+ */
 function tagShell(geo: THREE.BufferGeometry, shellValue: number, fixedS?: number): THREE.BufferGeometry {
   const count = geo.attributes.position!.count;
-  const shell = new Float32Array(count).fill(shellValue);
-  geo.setAttribute('shell', new THREE.BufferAttribute(shell, 1));
+  geo.setAttribute('shell', new THREE.BufferAttribute(new Float32Array(count).fill(shellValue), 1));
   if (fixedS !== undefined) {
-    const uvs = geo.attributes.uv as THREE.BufferAttribute | undefined;
-    if (uvs) {
-      for (let i = 0; i < count; i++) uvs.setX(i, fixedS);
-    } else {
-      const uvArr = new Float32Array(count * 2);
-      for (let i = 0; i < count; i++) uvArr[i * 2] = fixedS;
-      geo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-    }
+    const uvs = geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < count; i++) uvs.setX(i, fixedS);
   }
   return geo;
 }
 
-/** Build a small 3D faceted terminal socket + collar ring at an endpoint `at` oriented towards `dir`. */
-function buildSocketGeometry(at: THREE.Vector3, dir: THREE.Vector3, sValue: number): THREE.BufferGeometry {
-  // Indexed 6-faceted bipyramid crystal + flat collar ring
-  const gem = new THREE.SphereGeometry(0.032, 6, 2);
+const _q = new THREE.Quaternion();
+
+/**
+ * Terminal socket where a conduit leaves a slab: a flattened hex stud seated on the rim (one facet turned
+ * towards the link, `outward`) and a collar ring square to the conduit (`tangent`, pointing into the tube),
+ * slid a little way up it.
+ */
+function buildSocketGeometry(at: THREE.Vector3, tangent: THREE.Vector3, outward: THREE.Vector3, sValue: number, scale: number): THREE.BufferGeometry {
+  const gem = new THREE.SphereGeometry(0.032 * scale, 6, 2);
   gem.scale(1, 0.55, 1);
-  const ring = new THREE.TorusGeometry(0.044, 0.007, 6, 16);
-  ring.rotateX(Math.PI / 2);
+  gem.rotateY(Math.atan2(outward.x, outward.z));
+  const ring = new THREE.TorusGeometry(0.044 * scale, 0.007 * scale, 6, 16);
+  ring.rotateX(Math.PI / 2); // ring axis → +Y
+  ring.applyQuaternion(_q.setFromUnitVectors(UP, tangent));
+  const lift = 0.03 * scale;
+  ring.translate(tangent.x * lift, tangent.y * lift, tangent.z * lift);
   const merged = mergeGeometries([gem, ring], false)!;
   gem.dispose();
   ring.dispose();
-  const yaw = Math.atan2(dir.x, dir.z);
-  merged.rotateY(yaw);
   merged.translate(at.x, at.y, at.z);
   return tagShell(merged, 0.5, sValue);
 }
 
+/** Helix pitch of the sheath, in radians per world unit of filament (same spacing on short and long links). */
+const HELIX_RAD_PER_UNIT = 12;
+/** The core and sockets lean this far towards warm archive white (#FFF4E4): the link colour stays readable. */
+const CORE_WARMTH = 0.1;
+const WARM_WHITE = new THREE.Color('#FFF4E4');
+
 /**
  * "Sinergie d'Archivio" on the table: every active synergy becomes a chain of dual-shell luminous
- * conduits (white-hot inner core + helical energy sheath + 3D faceted rim terminal sockets) arcing
- * between the linked slabs, drawn on when the link forms, with energy packets travelling along them.
+ * conduits (a hot inner core + a softly braided sheath in the link colour + a terminal socket where each
+ * conduit leaves a slab) arcing between the linked slabs, drawn on when the link forms, with energy
+ * packets travelling along them. Pure team maths lives in ./synergy.
  */
 export class SynergyEngine {
   readonly root = new THREE.Group();
@@ -149,11 +195,28 @@ export class SynergyEngine {
       if (f.player !== player || wanted.has(key)) continue;
       this.fadeOut(f);
     }
+    // rim seats already taken by the filaments that stay: a new socket never lands on one of them
+    const taken = new Map<string, Set<number>>();
+    const take = (key: string): number => {
+      let used = taken.get(key);
+      if (!used) taken.set(key, (used = new Set()));
+      let idx = 0;
+      while (used.has(idx)) idx++;
+      used.add(idx);
+      return idx;
+    };
+    for (const f of this.filaments.values()) {
+      if (f.player !== player) continue;
+      for (const seat of f.seats) {
+        if (!taken.has(seat.key)) taken.set(seat.key, new Set());
+        taken.get(seat.key)!.add(seat.idx);
+      }
+    }
     // add new
     let n = 0;
     for (const [key, w] of wanted) {
       if (this.filaments.has(key)) continue;
-      const f = this.build(key, player, w.link, w.a, w.b, w.lane);
+      const f = this.build(key, player, w.link, w.a, w.b, w.lane, take);
       this.filaments.set(key, f);
       const isFresh = fresh.some((l) => l.id === w.link.id);
       if (animate && isFresh) {
@@ -180,25 +243,49 @@ export class SynergyEngine {
     return fresh;
   }
 
-  private build(key: string, player: PlayerId, link: SynergyLink, a: number, b: number, lane: number): Filament {
+  /** `seat` hands out a free seat index for a rim point (no seating: every socket on the plain rim point). */
+  private build(
+    key: string,
+    player: PlayerId,
+    link: SynergyLink,
+    a: number,
+    b: number,
+    lane: number,
+    seat: (key: string) => number = () => 0,
+  ): Filament {
     const ca = slotCenter(player, a);
     const cb = slotCenter(player, b);
     const dir = cb.clone().sub(ca).setY(0).normalize();
-    const pa = rimPoint(ca, dir, new THREE.Vector3());
-    const pb = rimPoint(cb, dir.clone().negate(), new THREE.Vector3());
+    const back = dir.clone().negate();
+    // links leaving a slab from the same rim point (parallel synergies on one pair, or links that run the
+    // same way down a row) take side-by-side seats along the edge: additive sockets would stack otherwise
+    const baseA = rimSeatBase(player, a, dir);
+    const baseB = rimSeatBase(player, b, back);
+    const seats: [RimSeat, RimSeat] = [
+      { key: baseA.key, idx: seat(baseA.key) },
+      { key: baseB.key, idx: seat(baseB.key) },
+    ];
+    const offA = baseA.along.clone().multiplyScalar(seatStep(seats[0].idx) * SEAT_GAP);
+    const offB = baseB.along.clone().multiplyScalar(seatStep(seats[1].idx) * SEAT_GAP);
+    const pa = rimPoint(ca, dir, new THREE.Vector3(), offA);
+    const pb = rimPoint(cb, back, new THREE.Vector3(), offB);
+    // the arc bows out further on the side it was seated (parallel lanes separate over their span)
+    const side = offA.clone().add(offB).multiplyScalar(0.35);
     const dist = pa.distanceTo(pb);
-    const side = new THREE.Vector3().crossVectors(dir, UP).multiplyScalar((lane % 2 === 0 ? 1 : -1) * Math.ceil(lane / 2) * 0.16);
     const h = 0.24 + dist * 0.075 + lane * 0.095;
     const c1 = pa.clone().lerp(pb, 0.28).add(side).addScaledVector(UP, h);
     const c2 = pa.clone().lerp(pb, 0.72).add(side).addScaledVector(UP, h);
     const curve = new THREE.CubicBezierCurve3(pa, c1, c2, pb);
+    const len = curve.getLength();
 
-    const coreR = 0.009 + (lane === 0 ? 0.0025 : 0);
-    const sheathR = 0.026 + (lane === 0 ? 0.006 : 0);
+    const main = lane === 0;
+    const coreR = 0.009 + (main ? 0.0025 : 0);
+    const sheathR = 0.026 + (main ? 0.006 : 0);
     const coreGeo = tagShell(new THREE.TubeGeometry(curve, 56, coreR, 6, false), 0);
     const sheathGeo = tagShell(new THREE.TubeGeometry(curve, 56, sheathR, 8, false), 1);
-    const sockA = buildSocketGeometry(pa, dir, 0.02);
-    const sockB = buildSocketGeometry(pb, dir.clone().negate(), 0.98);
+    // collars follow the conduit where it leaves each rim (tangents pointing into the tube)
+    const sockA = buildSocketGeometry(pa, curve.getTangent(0, new THREE.Vector3()), dir, 0.02, main ? 1 : 0.82);
+    const sockB = buildSocketGeometry(pb, curve.getTangent(1, new THREE.Vector3()).negate(), back, 0.98, main ? 1 : 0.82);
     const geo = mergeGeometries([coreGeo, sheathGeo, sockA, sockB], false)!;
     coreGeo.dispose();
     sheathGeo.dispose();
@@ -212,6 +299,7 @@ export class SynergyEngine {
     // per-filament numbers are uniforms (not baked constants): one shader program serves every filament
     const density = floatUniform(Math.max(1.5, dist * 0.9));
     const speed = floatUniform(0.35 + (lane % 3) * 0.07);
+    const arcLen = floatUniform(len);
     const color = uniform(new THREE.Color(link.color));
     const mat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
@@ -221,39 +309,51 @@ export class SynergyEngine {
     });
     const s = uv().x;
     const v = uv().y;
+    /** Distance along the filament in world units: the helix and the breath keep one spacing on every link. */
+    const arc = s.mul(arcLen);
     const sh = attribute<'float'>('shell', 'float');
     const isCore = step(sh, 0.25);
     const isSheath = step(0.75, sh);
     const isSocket = float(1.0).sub(isCore).sub(isSheath).max(0.0);
+    const warm = vec3(WARM_WHITE.r, WARM_WHITE.g, WARM_WHITE.b);
 
     const draw = smoothstep(progress, progress.sub(0.05), s);
     const head = smoothstep(0.09, 0.0, progress.sub(s).abs()).mul(smoothstep(1.0, 0.96, progress));
     const packets = smoothstep(0.78, 1.0, fract(s.mul(density).sub(this.clock.mul(speed))));
     const ends = mix(smoothstep(0.0, 0.05, s).mul(smoothstep(1.0, 0.95, s)), float(1.0), isSocket);
     const wave = smoothstep(0.14, 0.0, s.sub(surge).abs());
-    // Helical braided energy ribbons spiralling around the outer sheath
-    const helix = sin(s.mul(26.0).add(v.mul(Math.PI * 4)).sub(this.clock.mul(3.4))).mul(0.5).add(0.5);
-    const sheathMask = helix.pow(2.2).mul(0.55).add(0.16);
-    const breath = this.clock.mul(1.7).add(s.mul(5)).sin().mul(0.12).add(0.88);
+    // two strands braided around the sheath, a gentle modulation of the link colour (not a plasma spiral)
+    const helix = sin(arc.mul(HELIX_RAD_PER_UNIT).add(v.mul(Math.PI * 4)).sub(this.clock.mul(3.4))).mul(0.5).add(0.5);
+    const sheathMask = helix.pow(1.8).mul(0.45).add(0.55);
+    // a slow breath so idle filaments feel alive rather than drawn on
+    const breath = this.clock.mul(1.7).add(arc.mul(3.0)).sin().mul(0.12).add(0.88);
     const sockPulse = this.clock.mul(2.8).sin().mul(0.2).add(0.95);
+    // the sockets are unlit: a fixed top-front light on their facets keeps them reading as solid studs
+    const facet = normalWorld.dot(vec3(0.33, 0.85, 0.41)).mul(0.5).add(0.5);
 
-    const baseGlow = float(0.6).mul(breath).add(packets.mul(1.75)).add(head.mul(3.8)).add(wave.mul(4.8));
-    const hotWhite = vec3(1.0, 0.97, 0.92).mul(isCore.mul(0.55).add(packets.mul(0.45)).add(wave.mul(0.7)).add(isSocket.mul(0.35)));
-    const shellGain = isCore.mul(1.25).add(isSheath.mul(sheathMask.mul(0.85))).add(isSocket.mul(sockPulse.mul(1.15)));
+    const baseGlow = float(0.6).mul(breath).add(packets.mul(1.6)).add(head.mul(3.6)).add(wave.mul(4.6));
+    // the link colour carries every shell; only the core and sockets lean slightly warm. White heat is kept
+    // for what moves (packets in the core, the draw-on head, the surge) so idle links stay colour-coded
+    const tint = mix(color, warm, isCore.add(isSocket).mul(CORE_WARMTH));
+    const hot = warm.mul(isCore.mul(packets).mul(0.4).add(head.mul(0.5)).add(wave.mul(0.55)));
+    const shellGain = isCore
+      .mul(1.1)
+      .add(isSheath.mul(sheathMask))
+      .add(isSocket.mul(sockPulse).mul(facet.mul(0.7).add(0.55)));
 
-    mat.colorNode = color.mul(baseGlow).add(hotWhite).mul(shellGain).mul(emphasis).mul(1.55);
+    mat.colorNode = tint.mul(baseGlow).add(hot).mul(shellGain).mul(emphasis).mul(1.6);
     mat.opacityNode = max(draw, head)
       .mul(ends)
       .mul(opacity)
       .mul(this.globalLevel)
-      .mul(isCore.mul(0.92).add(isSheath.mul(0.42)).add(isSocket.mul(0.95)))
-      .mul(float(0.58).add(packets.mul(0.42)).add(wave.mul(0.6)).clamp(0, 1));
+      .mul(isCore.mul(0.9).add(isSheath.mul(0.62)).add(isSocket.mul(0.95)))
+      .mul(float(0.6).add(packets.mul(0.4)).add(wave.mul(0.6)).clamp(0, 1));
 
     const mesh = new THREE.Mesh(geo, mat);
     mesh.renderOrder = 3;
     mesh.frustumCulled = false;
     this.root.add(mesh);
-    return { key, player, linkId: link.id, slots: [a, b], mesh, progress, opacity, emphasis, surge, tween: null };
+    return { key, player, linkId: link.id, slots: [a, b], mesh, progress, opacity, emphasis, surge, tween: null, seats };
   }
 
   private fadeOut(f: Filament): void {

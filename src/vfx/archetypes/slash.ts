@@ -2,14 +2,12 @@ import * as THREE from 'three/webgpu';
 import {
   attribute,
   abs,
-  color,
   float,
   length,
   max,
   mix,
   mx_noise_float,
   smoothstep,
-  step,
   uniform,
   uv,
   vec2,
@@ -38,6 +36,13 @@ import { reveal, enterFrom, settle, rattle, mixHex, slabPoint } from '../choreo'
  */
 
 type FU = THREE.UniformNode<'float', number>;
+
+/**
+ * Every colour / side switch below is a uniform, never a `color()` constant: the three crescents share one
+ * program, the two split halves share one, and the brand one, for all ~34 slash characters and their
+ * palettes (constants would compile a new pipeline per palette on the first frame of the reveal).
+ */
+const colorU = (hex: string) => uniform(new THREE.Color(hex));
 
 function additiveMat(fx: FxScope): THREE.MeshBasicNodeMaterial {
   return fx.track(
@@ -115,16 +120,17 @@ function makeCrescentArc(
   const al = attribute<'float'>('along', 'float');
   const ac = attribute<'float'>('across', 'float');
   const arcMask = smoothstep(tail, tail.add(0.28), al).mul(smoothstep(head.add(0.03), head.sub(0.03), al));
-  const razorEdge = smoothstep(0.76, 0.99, ac);
+  const razorEdge = smoothstep(0.8, 0.99, ac);
   const serration = mx_noise_float(vec3(al.mul(18.0).sub(flow.mul(16.0)), ac.mul(5.0), 1.9)).mul(0.42).add(0.68);
-  const wake = ac.pow(1.6).mul(serration).mul(smoothstep(0.0, 0.14, ac));
+  // a narrow serrated wake hugging the edge: a broad bright wake turned the three arcs into one glare disc
+  const wake = ac.pow(2.6).mul(serration).mul(smoothstep(0.0, 0.2, ac));
   const tipHot = smoothstep(0.12, 0.0, abs(al.sub(head))).mul(ac.pow(2.0));
 
-  const cWake = color(wakeHex);
-  const cBlade = color(bladeHex);
+  const cWake = colorU(wakeHex);
+  const cBlade = colorU(bladeHex);
   const col = mix(cWake, cBlade, ac.pow(1.4)).add(vec3(1.0, 0.98, 0.95).mul(razorEdge.mul(1.3).add(tipHot.mul(1.1))));
   mat.colorNode = col.mul(inten);
-  mat.opacityNode = max(razorEdge, wake.mul(0.82)).mul(arcMask).min(1.0);
+  mat.opacityNode = max(razorEdge, wake.mul(0.4)).mul(arcMask).min(1.0);
 
   const mesh = fx.add(new THREE.Mesh(geo, mat));
   mesh.renderOrder = 25;
@@ -135,20 +141,27 @@ function makeCrescentArc(
 /** Split-slab silhouette half (`side` = +1 upper-left or -1 lower-right along diagonal cut). */
 function makeSplitHalf(fx: FxScope, side: 1 | -1, tint: string): { mesh: THREE.Mesh; opacity: FU } {
   const opacity = uniform(0);
+  const sideU = uniform(side);
+  const cTint = colorU(tint);
   const mat = additiveMat(fx);
-  const q = uv().sub(0.5).mul(vec2(SLAB.W, SLAB.H));
-  const diag = q.y.sub(q.x.mul(0.95)).mul(side);
+  // the plane is 8% larger than the slab (room for the soft outline); q is in the plane's own world units
+  const PW = SLAB.W * 1.08;
+  const PH = SLAB.H * 1.08;
+  const q = uv().sub(0.5).mul(vec2(PW, PH));
+  const diag = q.y.sub(q.x.mul(0.95)).mul(sideU);
   const keep = smoothstep(-0.008, 0.012, diag);
-  const cutEdge = smoothstep(0.045, 0.0, abs(diag)).mul(keep);
-  const rimX = smoothstep(0.04, 0.0, abs(abs(q.x).sub(SLAB.W * 0.46)));
-  const rimY = smoothstep(0.04, 0.0, abs(abs(q.y).sub(SLAB.H * 0.47)));
-  const inBox = step(abs(q.x), SLAB.W * 0.47).mul(step(abs(q.y), SLAB.H * 0.48));
-  const bodyFill = float(0.14).add(max(rimX, rimY).mul(0.75)).mul(inBox);
+  // box distance to the slab outline (0 on the silhouette, < 0 inside)
+  const sd = max(abs(q.x).sub(SLAB.W * 0.5 - 0.012), abs(q.y).sub(SLAB.H * 0.5 - 0.012));
+  const inBox = smoothstep(0.006, -0.006, sd);
+  const rim = smoothstep(0.035, 0.0, abs(sd));
+  const cutEdge = smoothstep(0.045, 0.0, abs(diag)).mul(keep).mul(smoothstep(0.03, 0.0, sd));
+  // a thin outline and a faint body: the portrait under it must stay readable through the cut
+  const bodyFill = float(0.05).mul(inBox).add(rim.mul(0.75));
 
-  mat.colorNode = color(tint).mul(2.2).add(vec3(1, 1, 1).mul(cutEdge.mul(3.2)));
-  mat.opacityNode = bodyFill.add(cutEdge).mul(keep).mul(opacity).min(1.0);
+  mat.colorNode = cTint.mul(1.4).add(vec3(1, 1, 1).mul(cutEdge.mul(2.6)));
+  mat.opacityNode = bodyFill.mul(keep).add(cutEdge).mul(opacity).min(1.0);
 
-  const mesh = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(SLAB.W * 1.08, SLAB.H * 1.08), mat));
+  const mesh = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat));
   mesh.renderOrder = 24;
   mesh.frustumCulled = false;
   return { mesh, opacity };
@@ -173,7 +186,7 @@ function makePedestalBrand(fx: FxScope, bladeHex: string, emberHex: string): { m
   const core2 = smoothstep(0.014, 0.0, d2);
   const crossMark = max(cut1, cut2);
   const hotCore = max(core1, core2);
-  const glowCol = mix(color(emberHex), color(bladeHex), heat).mul(2.6).add(vec3(1.0, 0.96, 0.88).mul(hotCore).mul(heat.mul(3.0)));
+  const glowCol = mix(colorU(emberHex), colorU(bladeHex), heat).mul(2.6).add(vec3(1.0, 0.96, 0.88).mul(hotCore).mul(heat.mul(3.0)));
   mat.colorNode = glowCol;
   mat.opacityNode = crossMark.mul(taper).mul(smoothstep(1.0, 0.85, r)).mul(amp).min(1.0);
 
@@ -183,7 +196,7 @@ function makePedestalBrand(fx: FxScope, bladeHex: string, emberHex: string): { m
   return { mesh, open, heat, amp };
 }
 
-function sprayAlongCut(ctx: EntranceContext, at: THREE.Vector3, blade: string, angle: number, length: number): void {
+function sprayAlongCut(ctx: EntranceContext, at: THREE.Vector3, blade: string, angle: number, len: number): void {
   const { fx, colors } = ctx;
   const cam = fx.camera;
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
@@ -191,7 +204,7 @@ function sprayAlongCut(ctx: EntranceContext, at: THREE.Vector3, blade: string, a
   const along = right.clone().multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
   const across = right.clone().multiplyScalar(-Math.sin(angle)).addScaledVector(up, Math.cos(angle));
   for (const k of [-0.36, -0.12, 0.12, 0.36]) {
-    const p = at.clone().addScaledVector(along, k * length);
+    const p = at.clone().addScaledVector(along, k * len);
     for (const s of [1, -1]) {
       fx.burst({
         count: 6,
@@ -285,7 +298,7 @@ const slash: EntranceFn = (ctx, tl) => {
   }, [], 0);
 
   // 0.07 — FIRST 3D CRESCENT CUT
-  tl.set(arc1.inten, { value: 2.8 }, 0.065);
+  tl.set(arc1.inten, { value: 2.6 }, 0.065);
   tl.to(arc1.head, { value: 1.05, duration: 0.13, ease: 'power3.out' }, 0.065);
   tl.to(arc1.tail, { value: 1.08, duration: 0.24, ease: 'power2.in' }, 0.14);
   tl.set(arc1.inten, { value: 0 }, 0.4);
@@ -295,13 +308,13 @@ const slash: EntranceFn = (ctx, tl) => {
   }, [], 0.07);
 
   // 0.14 — SECOND 3D CRESCENT CUT + DIMENSIONAL SPLIT SILHOUETTE
-  tl.set(arc2.inten, { value: 3.0 }, 0.135);
+  tl.set(arc2.inten, { value: 2.7 }, 0.135);
   tl.to(arc2.head, { value: 1.05, duration: 0.13, ease: 'power3.out' }, 0.135);
   tl.to(arc2.tail, { value: 1.08, duration: 0.24, ease: 'power2.in' }, 0.21);
   tl.set(arc2.inten, { value: 0 }, 0.47);
 
-  tl.set(halfA.opacity, { value: 0.85 }, 0.14);
-  tl.set(halfB.opacity, { value: 0.85 }, 0.14);
+  tl.set(halfA.opacity, { value: 0.7 }, 0.14);
+  tl.set(halfB.opacity, { value: 0.7 }, 0.14);
   tl.to(halfA.mesh.position, { x: rest.position.x - 0.16, y: rest.position.y + 0.15, duration: 0.11, ease: 'expo.out' }, 0.14);
   tl.to(halfB.mesh.position, { x: rest.position.x + 0.16, y: rest.position.y - 0.15, duration: 0.11, ease: 'expo.out' }, 0.14);
   tl.to(halfA.mesh.position, { x: rest.position.x, y: rest.position.y, duration: 0.09, ease: 'power3.in' }, 0.25);
@@ -312,12 +325,11 @@ const slash: EntranceFn = (ctx, tl) => {
   tl.call(() => {
     fx.slash(at, { angle: -0.74, length: 3.5, width: 0.022, color: blade, duration: 0.6, intensity: 2.4, curve: -0.1 });
     sprayAlongCut(ctx, at, blade, -0.74, 3.3);
-    fx.light(at, { color: blade, intensity: 20, duration: 0.36 });
-    fx.flash(blade, 0.2, 0.18);
-    fx.post('chroma', 0.008, 0.04, 'none');
+    fx.light(at, { color: blade, intensity: 16, duration: 0.36 });
+    fx.flash(blade, 0.15, 0.18);
     fx.shake(0.22);
     fx.hitStop(0.038, 0.08);
-    fx.shock(at, { strength: 0.019, duration: 0.42, radius: 0.55 });
+    fx.shock(at, { strength: 0.016, duration: 0.42, radius: 0.5 });
     fx.burst({
       count: 20,
       at,
@@ -334,7 +346,6 @@ const slash: EntranceFn = (ctx, tl) => {
       intensity: 0.95,
     });
   }, [], 0.14);
-  tl.call(() => fx.post('chroma', 0, 0.25), [], 0.2);
 
   // 0.11 — THE DASH THROUGH THE WOUND
   reveal(ctx, tl, 0.11);
@@ -351,7 +362,7 @@ const slash: EntranceFn = (ctx, tl) => {
   tl.call(() => stopTrail?.(0.22), [], 0.44);
 
   // 0.34 — HORIZONTAL 3D SEVER + SCORED MOLTEN X-BRAND ON PEDESTAL
-  tl.set(arc3.inten, { value: 2.9 }, 0.335);
+  tl.set(arc3.inten, { value: 2.6 }, 0.335);
   tl.to(arc3.head, { value: 1.06, duration: 0.14, ease: 'power3.out' }, 0.335);
   tl.to(arc3.tail, { value: 1.1, duration: 0.22, ease: 'power2.in' }, 0.41);
   tl.set(arc3.inten, { value: 0 }, 0.65);

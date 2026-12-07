@@ -14,8 +14,10 @@ import {
   step,
   atan,
   sin,
+  cos,
   fract,
   normalView,
+  normalLocal,
   positionViewDirection,
   positionLocal,
   mx_noise_float,
@@ -94,6 +96,8 @@ class Handle<T extends THREE.Object3D> implements FxHandle<T> {
 }
 
 /* ── shared helpers ─────────────────────────────────────────────────────── */
+
+const TAU = Math.PI * 2;
 
 const fresnel = (power = 2.5) => float(1).sub(abs(dot(normalView, positionViewDirection))).pow(power);
 const facing = () => abs(dot(normalView, positionViewDirection));
@@ -179,11 +183,11 @@ export function shockwave(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3
   const mat = additive();
   const q = uv().sub(0.5).mul(2.0);
   const r = length(q);
-  const ang = atan(q.y, q.x);
   const band = smoothstep(thick, 0.0, abs(r.sub(prog)));
   const hotFront = smoothstep(thick.mul(0.28), 0.0, abs(r.sub(prog)));
-  // Polar radial streaks trailing inside the shock front
-  const spokes = mx_noise_float(vec3(ang.mul(5.5), r.mul(3.5).sub(prog.mul(2.2)), 1.3)).mul(0.45).add(0.72);
+  // Polar radial streaks trailing inside the shock front. The angle is sampled on a circle in noise space
+  // (q / r = (cos θ, sin θ), radius 5.5 ≈ the old θ·5.5 density): periodic, so no seam at θ = ±π.
+  const spokes = mx_noise_float(vec3(q.div(r.max(1e-4)).mul(5.5), r.mul(3.5).sub(prog.mul(2.2)))).mul(0.45).add(0.72);
   const echo = smoothstep(thick.mul(0.55), 0.0, abs(r.sub(prog.mul(0.76)))).mul(0.32);
   const trail = smoothstep(prog.sub(0.42), prog, r).mul(step(r, prog)).mul(0.24).mul(spokes);
   const life = float(1).sub(prog).pow(1.3);
@@ -334,8 +338,12 @@ export function pillar(parent: THREE.Object3D, at: Vec3In, o: PillarOptions = {}
   const swirl = uniform(o.swirl ?? 0.6);
   const mat = additive();
   const v = uv().y;
-  const n1 = mx_noise_float(vec3(uv().x.mul(7.0).add(time.mul(swirl)), v.mul(5.0).sub(time.mul(3.2)), 0.0));
-  const n2 = mx_noise_float(vec3(uv().x.mul(13.0).sub(time.mul(swirl.mul(0.75))), v.mul(8.5).sub(time.mul(4.8)), 4.1));
+  // Two counter-rotating noise layers sampled on circles in noise space (u → angle): periodic across the
+  // cylinder's u = 0/1 seam, which faces the camera. Same feature count (7, 13) and spin speed as u·7 / u·13.
+  const a1 = uv().x.add(time.mul(swirl).div(7.0)).mul(TAU);
+  const a2 = uv().x.sub(time.mul(swirl).mul(0.75 / 13.0)).mul(TAU);
+  const n1 = mx_noise_float(vec3(cos(a1).mul(7.0 / TAU), sin(a1).mul(7.0 / TAU), v.mul(5.0).sub(time.mul(3.2))));
+  const n2 = mx_noise_float(vec3(cos(a2).mul(13.0 / TAU).add(4.1), sin(a2).mul(13.0 / TAU), v.mul(8.5).sub(time.mul(4.8))));
   const streaks = smoothstep(0.1, 0.78, n1.mul(0.35).add(n2.mul(0.2)).add(0.5));
   const rootHot = smoothstep(0.22, 0.0, v).mul(0.55);
   const alpha = facing().pow(1.2).mul(float(1).sub(v).pow(1.4)).mul(streaks.mul(0.72).add(0.28)).add(rootHot.mul(facing())).mul(env);
@@ -462,14 +470,28 @@ export function bolt(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BoltOp
   coreMat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(inten.mul(0.65)));
   coreMat.opacityNode = flick;
 
-  const coronaMat = additive(THREE.FrontSide);
-  coronaMat.colorNode = col.mul(inten.mul(0.55));
-  coronaMat.opacityNode = flick.mul(0.32).mul(facing().pow(1.4));
+  // The corona sheath reuses the core's tube geometry, inflated along its normals in the vertex stage
+  // (one TubeGeometry per path instead of two). Offsets are uniforms: both coronas share one program.
+  const coronaMaterial = (inflate: number): THREE.MeshBasicNodeMaterial => {
+    const m = additive(THREE.FrontSide);
+    m.positionNode = positionLocal.add(normalLocal.mul(uniform(inflate)));
+    m.colorNode = col.mul(inten.mul(0.55));
+    m.opacityNode = flick.mul(0.32).mul(facing().pow(1.4));
+    return m;
+  };
+  const coronaMain = coronaMaterial(width * (2.5 - 0.85));
+  const coronaBranch = coronaMaterial(width * (1.6 - 0.55));
 
   const group = new THREE.Group();
+  const addPath = (pts: THREE.Vector3[], coreR: number, corona: THREE.MeshBasicNodeMaterial): void => {
+    const geo = polylineTube(pts, coreR);
+    group.add(new THREE.Mesh(geo, coreMat));
+    const sheath = new THREE.Mesh(geo, corona);
+    sheath.userData.sharedGeometry = true; // disposed once, with the core mesh
+    group.add(sheath);
+  };
   const main = jaggedPath(a, b, segs, jit);
-  group.add(new THREE.Mesh(polylineTube(main, width * 0.85), coreMat));
-  group.add(new THREE.Mesh(polylineTube(main, width * 2.5), coronaMat));
+  addPath(main, width * 0.85, coronaMain);
 
   for (let i = 0; i < (o.branches ?? 2); i++) {
     const k = 2 + Math.floor(Math.random() * (main.length - 4));
@@ -478,15 +500,13 @@ export function bolt(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BoltOp
       .clone()
       .add(new THREE.Vector3().subVectors(b, a).multiplyScalar(0.25 + Math.random() * 0.2))
       .add(new THREE.Vector3((Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.2));
-    const br = jaggedPath(start, end, 6, jit * 1.4);
-    group.add(new THREE.Mesh(polylineTube(br, width * 0.55), coreMat));
-    group.add(new THREE.Mesh(polylineTube(br, width * 1.6), coronaMat));
+    addPath(jaggedPath(start, end, 6, jit * 1.4), width * 0.55, coronaBranch);
   }
   group.children.forEach((c) => {
     (c as THREE.Mesh).renderOrder = 26;
     c.frustumCulled = false;
   });
-  const h = new Handle(group, parent).keep(coreMat, coronaMat);
+  const h = new Handle(group, parent).keep(coreMat, coronaMain, coronaBranch);
   const duration = o.duration ?? 0.35;
   const tl = gsap.timeline({ delay: o.delay ?? 0, onComplete: () => h.dispose() });
   const flashes = 3;
@@ -527,8 +547,10 @@ export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}):
   const w = mx_worley_noise_vec2(p.mul(scaleU));
   const edge = w.y.sub(w.x);
   const cells = smoothstep(0.075, 0.0, edge);
-  const fineCells = smoothstep(0.04, 0.0, mx_worley_noise_vec2(p.mul(scaleU.mul(2.1)).add(3.7)).y.sub(mx_worley_noise_vec2(p.mul(scaleU.mul(2.1)).add(3.7)).x)).mul(0.45);
-  const rays = smoothstep(0.035, 0.0, abs(fract(ang.mul(1.1459).add(mx_noise_float(p.mul(2.0)).mul(0.25))).sub(0.5)).mul(r));
+  const wf = mx_worley_noise_vec2(p.mul(scaleU.mul(2.1)).add(3.7));
+  const fineCells = smoothstep(0.04, 0.0, wf.y.sub(wf.x)).mul(0.45);
+  // exactly 7 rays per turn (θ·7/2π), so the fract() pattern closes at θ = ±π without a seam
+  const rays = smoothstep(0.035, 0.0, abs(fract(ang.mul(7.0 / TAU).add(mx_noise_float(p.mul(2.0)).mul(0.25))).sub(0.5)).mul(r));
   const lines = max(max(cells, fineCells), rays.mul(0.82));
   const front = smoothstep(grow, grow.sub(0.15), r);
   const core = smoothstep(0.35, 0.0, r).mul(0.42);
@@ -546,7 +568,7 @@ export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}):
   return h;
 }
 
-/* ── slab ghost (holographic scanline afterimages & echoes) ─────────────── */
+/* ── slab ghost (afterimages & echoes: outline, inner bevel line, portrait) ─ */
 
 export interface GhostOptions {
   color?: THREE.ColorRepresentation;
@@ -572,14 +594,13 @@ export function ghost(parent: THREE.Object3D, slab: Slab, o: GhostOptions = {}):
   const dy = abs(q.y).sub(halfH);
   const sd = max(dx, dy);
   const rim = smoothstep(0.05, 0.0, abs(sd)).add(smoothstep(0.015, 0.0, abs(sd.add(0.035))).mul(0.45)).add(smoothstep(0.0, -0.25, sd).mul(0.12));
-  const scan = sin(uv().y.mul(180.0).sub(time.mul(16.0))).mul(0.12).add(0.9);
   const pTex = slab.portraitNode.value as THREE.Texture;
   const winUv = uv().sub(vec2(0.06, 0.12)).div(vec2(0.88, 0.64));
   const inWin = step(0.0, winUv.x).mul(step(winUv.x, 1.0)).mul(step(0.0, winUv.y)).mul(step(winUv.y, 1.0));
   const pix = texture(pTex, winUv.mul(slab.portraitRepeat).add(slab.portraitOffset));
   const lum = dot(pix.rgb, vec3(0.3, 0.59, 0.11)).mul(pix.a).mul(inWin).mul(portShare);
   mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(smoothstep(0.012, 0.0, abs(sd))).mul(inten.mul(0.35)));
-  mat.opacityNode = rim.add(lum.mul(0.85)).mul(scan).mul(opacity).min(1.0);
+  mat.opacityNode = rim.add(lum.mul(0.85)).mul(opacity).min(1.0);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.W, SLAB.H), mat);
   mesh.renderOrder = 20;
   mesh.frustumCulled = false;

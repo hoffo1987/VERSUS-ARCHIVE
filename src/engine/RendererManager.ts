@@ -191,10 +191,9 @@ export class RendererManager {
       const bloomLum = luminance(bloomRgb);
       const halation = mix(bloomRgb, bloomRgb.mul(vec3(1.05, 0.99, 0.92)), clamp(bloomLum.mul(0.45), 0.0, 0.55));
       const base = chromaColor.add(halation).mul(p.exposure).toVar();
-      // Subtle editorial micro-contrast toe (keeps basalt shadows rich and crisp without crushing midtones)
-      const preLum = max(luminance(base), 0.0001);
-      const toe = preLum.mul(smoothstep(0.0, 0.055, preLum).mul(0.08).add(0.92));
-      base.mulAssign(toe.div(preLum));
+      // Subtle editorial micro-contrast toe: only the deepest shadows (luminance < 0.055) sink, by up to 8%, keeping
+      // the basalt rich and crisp without crushing the midtones
+      base.mulAssign(smoothstep(0.0, 0.055, luminance(base)).mul(0.08).add(0.92));
       // saturation
       const lum = luminance(base);
       base.assign(mix(vec3(lum, lum, lum), base, p.saturation));

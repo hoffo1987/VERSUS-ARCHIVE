@@ -2,20 +2,23 @@ import * as THREE from 'three/webgpu';
 import {
   abs,
   atan,
+  attribute,
   color,
+  cos,
   dot,
   float,
   fract,
+  fwidth,
   hash,
   instanceIndex,
   length,
+  min,
   mix,
   mx_noise_float,
   normalView,
   positionViewDirection,
   sin,
   smoothstep,
-  step,
   uniform,
   uv,
   vec3,
@@ -29,14 +32,14 @@ import { reveal, enterFrom, settle, slabPoint } from '../choreo';
  *
  *  0.00  CONVERGENCE — Azure ("Blue") and Crimson ("Red") pinpoints spiral together above the pedestal
  *        and collapse into a blinding white-cyan singularity; space bends inward.
- *  0.25  DOMAIN EXPANSION — an opaque black Event Horizon sphere opens surrounded by a tilted 3D
- *        relativistic Accretion Disk and a perpendicular Lensed Photon Halo; 72 instanced 3D radial
- *        "Infinite Information" warp filaments stream past the camera while every slab on the table
- *        drifts upward in zero gravity.
+ *  0.25  DOMAIN EXPANSION — an opaque black Event Horizon sphere opens, girdled by a tilted 3D
+ *        relativistic Accretion Disk just outside the horizon and wrapped in a camera-facing lensed
+ *        Photon Halo that hugs the sphere's silhouette; 72 instanced 3D radial "Infinite Information"
+ *        warp filaments stream past the camera while every slab on the table drifts up in zero gravity.
  *  0.80  INFINITE INFORMATION (INVERSION) — reality inverts to stark white/cyan monochrome; a 3D
  *        geodesic icosahedral domain barrier crystallises around the void and rings like glass.
- *  1.22  DOMAIN COLLAPSE — inversion snaps back, the geodesic barrier shatters outward, and the
- *        accretion rings implode into the singularity.
+ *  1.22  DOMAIN COLLAPSE — inversion snaps back, the geodesic barrier shatters outward into glass
+ *        shards, and the accretion rings implode into the singularity with the horizon.
  *  1.50  LANDING & SIX EYES — the slab materialises out of the collapsed horizon as table slabs drop
  *        back into their wells; twin crystalline Six-Eyes azure iris glints ignite (~2.50 s).
  */
@@ -45,6 +48,11 @@ const CYAN = '#7FE3FF';
 const DEEP_AZURE = '#1B6BFF';
 const CRIMSON = '#FF3855';
 const ICE = '#EAFBFF';
+
+/** World radius of the event-horizon sphere (fx.sphere 'void'). */
+const HORIZON_R = 1.62;
+/** Radius of the geodesic barrier. */
+const SHELL_R = 2.25;
 
 type FU = THREE.UniformNode<'float', number>;
 
@@ -60,19 +68,35 @@ function additiveMat(fx: FxScope, side: THREE.Side = THREE.DoubleSide): THREE.Me
   );
 }
 
-/** Relativistic 3D accretion disc / lensed photon halo around the black event horizon. */
-function makeAccretionDisk(fx: FxScope, flow: FU, innerR: number, outerR: number, spiralGain: number): { mesh: THREE.Mesh; amp: FU } {
+/**
+ * Relativistic accretion ring (annulus geometry in its own units: nothing is shaded in the hole or the
+ * corners). Radii and spiral are uniforms, so the disk and the halo share one program.
+ */
+function makeAccretionRing(
+  fx: FxScope,
+  flow: FU,
+  innerR: number,
+  outerR: number,
+  spiralGain: number,
+  parent?: THREE.Object3D,
+): { mesh: THREE.Mesh; amp: FU } {
   const amp = uniform(0);
+  const innerU = uniform(innerR);
+  const outerU = uniform(outerR);
+  const gainU = uniform(spiralGain);
   const mat = additiveMat(fx);
-  const q = uv().sub(0.5).mul(2.0);
+  // RingGeometry UVs are planar over the outer radius → q is in the ring's own units
+  const q = uv().sub(0.5).mul(outerU.mul(2.0));
   const r = length(q);
   const ang = atan(q.y, q.x);
-  const normR = r.sub(innerR).div(Math.max(0.05, outerR - innerR)).clamp(0, 1);
-  // Spiral relativistic plasma arms winding into the event horizon
-  const spiral = ang.mul(3.0).add(float(1.0).sub(normR).pow(1.4).mul(spiralGain)).sub(flow.mul(5.2));
+  const normR = r.sub(innerU).div(outerU.sub(innerU)).clamp(0, 1);
+  // Spiral relativistic plasma arms winding into the event horizon (integer arm count: seamless at ±π)
+  const spiral = ang.mul(3.0).add(float(1.0).sub(normR).pow(1.4).mul(gainU)).sub(flow.mul(5.2));
   const arms = mx_noise_float(vec3(sin(spiral).mul(2.2), normR.mul(6.0).sub(flow.mul(1.8)), 1.4)).mul(0.5).add(0.5);
-  const fine = mx_noise_float(vec3(ang.mul(8.0).sub(flow.mul(6.5)), normR.mul(12.0), 4.7)).mul(0.35).add(0.75);
-  // Bright photon ring right at the inner event-horizon boundary + Doppler beaming asymmetry
+  // Fine turbulence sampled on a circle in noise space (periodic in the angle, no seam at ±π)
+  const fa = ang.sub(flow.mul(0.8));
+  const fine = mx_noise_float(vec3(cos(fa).mul(8.0), sin(fa).mul(8.0), normR.mul(12.0))).mul(0.35).add(0.75);
+  // Bright photon ring right at the inner boundary + Doppler beaming asymmetry
   const photonRim = smoothstep(0.14, 0.0, abs(normR.sub(0.08))).mul(1.6);
   const body = smoothstep(0.0, 0.08, normR).mul(float(1.0).sub(normR).pow(1.5)).mul(arms.mul(0.8).add(0.3)).mul(fine);
   const doppler = sin(ang.add(0.6)).mul(0.28).add(0.86);
@@ -82,9 +106,9 @@ function makeAccretionDisk(fx: FxScope, flow: FU, innerR: number, outerR: number
     .mul(doppler)
     .mul(2.4);
   mat.colorNode = col;
-  mat.opacityNode = body.add(photonRim.mul(0.85)).mul(step(normR, 1.0)).mul(step(0.001, normR)).mul(amp).min(1.0);
+  mat.opacityNode = body.add(photonRim.mul(0.85)).mul(amp).min(1.0);
 
-  const mesh = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(outerR * 2.2, outerR * 2.2), mat));
+  const mesh = fx.add(new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, 128, 4), mat), parent);
   mesh.renderOrder = 24;
   mesh.frustumCulled = false;
   return { mesh, amp };
@@ -106,16 +130,22 @@ function makeWarpLattice(fx: FxScope, center: THREE.Vector3, flow: FU): { mesh: 
   mat.colorNode = mix(color(CYAN), color('#FFFFFF'), packet).mul(packet.mul(2.4).add(0.75)).mul(2.2);
   mat.opacityNode = taper.mul(across).mul(amp).min(1.0);
 
-  const mesh = fx.add(new THREE.InstancedMesh(geo, mat, N));
+  // InstancedMesh.dispose() releases the instance buffer: tracked so a skipped cinematic frees it too
+  const mesh = fx.track(fx.add(new THREE.InstancedMesh(geo, mat, N)));
   mesh.frustumCulled = false;
   mesh.renderOrder = 22;
 
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
+  const qa = new THREE.Quaternion();
   const p = new THREE.Vector3();
   const s = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   const dir = new THREE.Vector3();
+  const nrm = new THREE.Vector3();
+  const toCam = new THREE.Vector3();
+  const crs = new THREE.Vector3();
+  const camPos = new THREE.Vector3().setFromMatrixPosition(fx.camera.matrixWorld);
 
   for (let i = 0; i < N; i++) {
     // Golden-spiral distribution around a flattened sphere avoiding dead-centre occlusion
@@ -127,6 +157,15 @@ function makeWarpLattice(fx: FxScope, center: THREE.Vector3, flow: FU): { mesh: 
     const dist = 2.05 + (i % 5) * 0.42;
     p.copy(center).addScaledVector(dir, dist);
     q.setFromUnitVectors(up, dir);
+    // Spin each streak about its own axis so its face turns to the camera (no edge-on slivers)
+    nrm.set(0, 0, 1).applyQuaternion(q);
+    toCam.subVectors(camPos, p);
+    toCam.addScaledVector(dir, -toCam.dot(dir));
+    if (toCam.lengthSq() > 1e-8) {
+      toCam.normalize();
+      crs.crossVectors(nrm, toCam);
+      q.premultiply(qa.setFromAxisAngle(dir, Math.atan2(crs.dot(dir), nrm.dot(toCam))));
+    }
     s.set(0.8 + (i % 3) * 0.35, 0.75 + (i % 4) * 0.32, 1);
     m.compose(p, q, s);
     mesh.setMatrixAt(i, m);
@@ -135,35 +174,50 @@ function makeWarpLattice(fx: FxScope, center: THREE.Vector3, flow: FU): { mesh: 
   return { mesh, amp };
 }
 
-/** 3D geodesic icosahedral domain shell that crystallises at the inversion peak and shatters. */
-function makeGeodesicShell(fx: FxScope, center: THREE.Vector3): { group: THREE.Group; amp: FU } {
+/**
+ * 3D geodesic icosahedral domain barrier: flat crystal facets whose edges are drawn in the facet shader
+ * (barycentric distance, constant ~1.5 px width, antialiased) and brighten towards the silhouette, like
+ * glass catching grazing light — one draw instead of facets + a 1 px debug wireframe.
+ * Returns the unit directions of its vertices for the shatter.
+ */
+function makeGeodesicShell(fx: FxScope, center: THREE.Vector3): { mesh: THREE.Mesh; amp: FU; verts: THREE.Vector3[] } {
   const amp = uniform(0);
-  const group = fx.add(new THREE.Group());
-  group.position.copy(center);
-  group.scale.setScalar(0.01);
+  const geo = new THREE.IcosahedronGeometry(SHELL_R, 1); // non-indexed: 3 consecutive vertices per facet
+  geo.computeVertexNormals(); // flat facet normals
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const bary = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) bary[i * 3 + (i % 3)] = 1;
+  geo.setAttribute('bary', new THREE.BufferAttribute(bary, 3));
 
+  const b = attribute<'vec3'>('bary', 'vec3');
+  const e = min(min(b.x, b.y), b.z);
+  const px = fwidth(e).max(1e-5);
+  const edgeLine = smoothstep(px.mul(1.6), px.mul(0.5), e);
+  const edgeGlow = smoothstep(px.mul(5.0), 0.0, e).mul(0.22);
   const facing = abs(dot(normalView, positionViewDirection));
   const rim = float(1.0).sub(facing).pow(2.6);
-  const facetMat = additiveMat(fx, THREE.FrontSide);
-  facetMat.colorNode = color(ICE).mul(1.8).add(color(CYAN).mul(rim.mul(2.4)));
-  facetMat.opacityNode = rim.mul(0.65).add(0.06).mul(amp).min(1.0);
+  const edges = edgeLine.add(edgeGlow).mul(rim.mul(0.9).add(0.22));
 
-  const wireMat = additiveMat(fx);
-  wireMat.wireframe = true;
-  wireMat.colorNode = color('#FFFFFF').mul(2.6);
-  wireMat.opacityNode = amp.mul(0.55);
+  const mat = additiveMat(fx, THREE.FrontSide);
+  mat.colorNode = color(ICE).mul(1.6).add(color(CYAN).mul(rim.mul(2.2)));
+  mat.opacityNode = rim.mul(0.55).add(0.05).add(edges.mul(0.7)).mul(amp).min(1.0);
 
-  const icoGeo = new THREE.IcosahedronGeometry(2.25, 1);
-  const solid = new THREE.Mesh(icoGeo, facetMat);
-  const wire = new THREE.Mesh(icoGeo, wireMat);
-  wire.userData.sharedGeometry = true;
-  solid.renderOrder = 23;
-  wire.renderOrder = 24;
-  solid.frustumCulled = false;
-  wire.frustumCulled = false;
-  group.add(solid, wire);
+  const mesh = fx.add(new THREE.Mesh(geo, mat));
+  mesh.position.copy(center);
+  mesh.scale.setScalar(0.01);
+  mesh.renderOrder = 23;
+  mesh.frustumCulled = false;
 
-  return { group, amp };
+  // unique vertex directions (12 icosahedron corners + 30 edge midpoints) for the shard burst
+  const verts: THREE.Vector3[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${Math.round(pos.getX(i) * 100)},${Math.round(pos.getY(i) * 100)},${Math.round(pos.getZ(i) * 100)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    verts.push(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)).normalize());
+  }
+  return { mesh, amp, verts };
 }
 
 const domainVoid: CinematicDef = {
@@ -187,47 +241,59 @@ const domainVoid: CinematicDef = {
     });
 
     const flow = uniform(0);
-    // Build bespoke 3D domain structures up-front so pipelines compile cleanly during the prelude
-    const disk = makeAccretionDisk(fx, flow, 0.34, 0.96, 11.0);
+    // Build bespoke 3D domain structures up-front so pipelines compile cleanly during the prelude.
+    // Disk: world radii just outside the horizon (1.62), so its inner photon ring is never swallowed.
+    const disk = makeAccretionRing(fx, flow, HORIZON_R * 1.08, HORIZON_R * 1.64, 11.0);
     disk.mesh.position.copy(core);
     disk.mesh.rotation.set(Math.PI * 0.41, 0.14, -0.18);
     disk.mesh.scale.setScalar(0.01);
 
-    const halo = makeAccretionDisk(fx, flow, 0.44, 0.88, -8.5);
-    halo.mesh.position.copy(core);
-    halo.mesh.rotation.set(0.12, -0.22, 0.35);
-    halo.mesh.scale.setScalar(0.01);
+    // Halo: lensed photon ring around the horizon's silhouette. It lives in "silhouette units" (1 = the
+    // sphere's apparent radius in the plane through its centre) on a pivot that faces the camera and is
+    // rescaled every frame from the sphere's live radius, so it hugs the edge while the void grows and dies.
+    const haloPivot = fx.add(new THREE.Group());
+    haloPivot.position.copy(core);
+    haloPivot.scale.setScalar(0.0001);
+    const halo = makeAccretionRing(fx, flow, 0.97, 1.55, -8.5, haloPivot);
 
     const lattice = makeWarpLattice(fx, core, flow);
     const geodesic = makeGeodesicShell(fx, core);
 
-    // Twin Blue & Red convergence orbs for the opening mudra beat
-    const orbBlueMat = fx.glowMaterial({ color: DEEP_AZURE, intensity: 4.5, opacity: 0, fresnelPower: 1.4 });
-    const orbRedMat = fx.glowMaterial({ color: CRIMSON, intensity: 4.5, opacity: 0, fresnelPower: 1.4 });
+    // Twin convergence orbs for the opening mudra beat: Blue & Red for Gojo (Hollow Purple); any other
+    // character sharing this domain converges its own two colours instead.
+    const lore = character.id === 'gojo-satoru';
+    const orbAMat = fx.glowMaterial({ color: lore ? DEEP_AZURE : ctx.colors.primaryHex, intensity: 4.5, opacity: 0, fresnelPower: 1.4 });
+    const orbBMat = fx.glowMaterial({ color: lore ? CRIMSON : ctx.colors.secondaryHex, intensity: 4.5, opacity: 0, fresnelPower: 1.4 });
     const orbGeo = new THREE.SphereGeometry(0.11, 20, 14);
-    const orbBlue = fx.add(new THREE.Mesh(orbGeo, orbBlueMat.material));
-    const orbRed = fx.add(new THREE.Mesh(orbGeo, orbRedMat.material));
-    orbRed.userData.sharedGeometry = true;
-    orbBlue.renderOrder = 25;
-    orbRed.renderOrder = 25;
+    const orbA = fx.add(new THREE.Mesh(orbGeo, orbAMat.material));
+    const orbB = fx.add(new THREE.Mesh(orbGeo, orbBMat.material));
+    orbA.renderOrder = 25;
+    orbB.renderOrder = 25;
 
     const conv = { r: 0.72, a: 0 };
+    const camPos = new THREE.Vector3();
     fx.onUpdate((dt) => {
       flow.value += dt;
       disk.mesh.rotation.z -= dt * 0.85;
       halo.mesh.rotation.z += dt * 0.55;
-      geodesic.group.rotation.y += dt * 0.35;
-      geodesic.group.rotation.x -= dt * 0.18;
-      orbBlue.position.set(core.x + Math.cos(conv.a) * conv.r, core.y + Math.sin(conv.a) * conv.r * 0.45, core.z + 0.25);
-      orbRed.position.set(core.x - Math.cos(conv.a) * conv.r, core.y - Math.sin(conv.a) * conv.r * 0.45, core.z + 0.25);
+      geodesic.mesh.rotation.y += dt * 0.35;
+      geodesic.mesh.rotation.x -= dt * 0.18;
+      orbA.position.set(core.x + Math.cos(conv.a) * conv.r, core.y + Math.sin(conv.a) * conv.r * 0.45, core.z + 0.25);
+      orbB.position.set(core.x - Math.cos(conv.a) * conv.r, core.y - Math.sin(conv.a) * conv.r * 0.45, core.z + 0.25);
+      // perspective silhouette of a sphere of radius R seen from distance d: R·d / √(d² − R²)
+      const R = voidSphere ? voidSphere.object.scale.x : 0;
+      camPos.setFromMatrixPosition(fx.camera.matrixWorld);
+      const d = Math.max(R * 1.05, camPos.distanceTo(core));
+      haloPivot.scale.setScalar(R > 0.001 ? (R * d) / Math.sqrt(d * d - R * R) : 0.0001);
+      haloPivot.lookAt(camPos);
     });
 
     // 0.00 — CONVERGENCE: Blue & Red spiral inward into a white-cyan singularity
-    tl.set(orbBlueMat.opacity, { value: 1 }, 0);
-    tl.set(orbRedMat.opacity, { value: 1 }, 0);
+    tl.set(orbAMat.opacity, { value: 1 }, 0);
+    tl.set(orbBMat.opacity, { value: 1 }, 0);
     tl.to(conv, { r: 0, a: Math.PI * 1.65, duration: 0.24, ease: 'power3.in' }, 0);
-    tl.to(orbBlueMat.opacity, { value: 0, duration: 0.04 }, 0.22);
-    tl.to(orbRedMat.opacity, { value: 0, duration: 0.04 }, 0.22);
+    tl.to(orbAMat.opacity, { value: 0, duration: 0.04 }, 0.22);
+    tl.to(orbBMat.opacity, { value: 0, duration: 0.04 }, 0.22);
 
     tl.call(() => {
       fx.post('exposure', 0.52, 0.24);
@@ -248,15 +314,14 @@ const domainVoid: CinematicDef = {
     }, [], 0);
 
     // 0.25 — DOMAIN EXPANSION: Black Event Horizon + 3D Accretion Rings + Infinite Information Lattice
-    tl.to(disk.mesh.scale, { x: 2.35, y: 2.35, z: 2.35, duration: 0.55, ease: 'expo.out' }, 0.25);
+    tl.to(disk.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'expo.out' }, 0.25);
     tl.to(disk.amp, { value: 0.95, duration: 0.22, ease: 'power2.out' }, 0.25);
-    tl.to(halo.mesh.scale, { x: 1.95, y: 1.95, z: 1.95, duration: 0.6, ease: 'expo.out' }, 0.27);
-    tl.to(halo.amp, { value: 0.75, duration: 0.26, ease: 'power2.out' }, 0.27);
+    tl.to(halo.amp, { value: 0.6, duration: 0.26, ease: 'power2.out' }, 0.27);
     tl.to(lattice.amp, { value: 0.88, duration: 0.35, ease: 'power2.out' }, 0.28);
 
     tl.call(() => {
       fx.sfx(character.vfx.sfxKey || 'mythic_void', { volume: 1 });
-      voidSphere = fx.sphere(core, { mode: 'void', radius: 1.62, color: CYAN, intensity: 2.4, duration: 1.2, grow: 0.52, hold: true });
+      voidSphere = fx.sphere(core, { mode: 'void', radius: HORIZON_R, color: CYAN, intensity: 2.4, duration: 1.2, grow: 0.52, hold: true });
       fx.shockwave(core, { color: CYAN, radius: 3.4, duration: 0.68, facing: 'camera', intensity: 3.2, thickness: 0.05 });
       fx.fov(7.5);
       fx.shake(0.32);
@@ -321,7 +386,7 @@ const domainVoid: CinematicDef = {
     }, [], 0.25);
 
     // 0.80 — INVERSION: Infinite Information sensory overload + 3D geodesic barrier shell
-    tl.to(geodesic.group.scale, { x: 1, y: 1, z: 1, duration: 0.28, ease: 'expo.out' }, 0.8);
+    tl.to(geodesic.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.28, ease: 'expo.out' }, 0.8);
     tl.to(geodesic.amp, { value: 0.9, duration: 0.08 }, 0.8);
 
     tl.call(() => {
@@ -345,14 +410,50 @@ const domainVoid: CinematicDef = {
       fx.shockwave(core, { color: ICE, radius: 5.6, duration: 0.45, facing: 'camera', intensity: 2.4, thickness: 0.02 });
     }, [], 0.8);
 
-    // 1.22 — REALITY SNAPS BACK: Geodesic barrier shatters & accretion rings implode into the core
-    tl.to(geodesic.group.scale, { x: 1.55, y: 1.55, z: 1.55, duration: 0.22, ease: 'expo.out' }, 1.22);
-    tl.to(geodesic.amp, { value: 0, duration: 0.2, ease: 'power2.in' }, 1.22);
+    // 1.22 — REALITY SNAPS BACK: Geodesic barrier shatters & accretion rings implode with the horizon
+    // (the halo needs no tween: it follows the collapsing sphere's silhouette)
+    tl.to(geodesic.mesh.scale, { x: 1.4, y: 1.4, z: 1.4, duration: 0.16, ease: 'expo.out' }, 1.27);
+    tl.to(geodesic.amp, { value: 0, duration: 0.14, ease: 'power2.in' }, 1.27);
     tl.to(disk.mesh.scale, { x: 0.02, y: 0.02, z: 0.02, duration: 0.28, ease: 'expo.in' }, 1.22);
     tl.to(disk.amp, { value: 0, duration: 0.26, ease: 'power2.in' }, 1.22);
-    tl.to(halo.mesh.scale, { x: 0.02, y: 0.02, z: 0.02, duration: 0.28, ease: 'expo.in' }, 1.22);
     tl.to(halo.amp, { value: 0, duration: 0.26, ease: 'power2.in' }, 1.22);
     tl.to(lattice.amp, { value: 0, duration: 0.24, ease: 'power2.in' }, 1.22);
+
+    // the barrier breaks into glass a beat after the snap-back (mid-inversion everything is mid-grey):
+    // shards fly off every visible vertex of the (rotating) icosahedron, aimed across the frame rather
+    // than into the lens, and each break point flashes once
+    const vtx = new THREE.Vector3();
+    const toCam = new THREE.Vector3();
+    tl.call(() => {
+      const radius = SHELL_R * geodesic.mesh.scale.x;
+      camPos.setFromMatrixPosition(fx.camera.matrixWorld);
+      toCam.subVectors(camPos, core).normalize();
+      for (const v of geodesic.verts) {
+        vtx.copy(v).applyQuaternion(geodesic.mesh.quaternion);
+        const facing = vtx.dot(toCam);
+        if (facing < -0.25) continue; // far side: hidden behind the horizon
+        const at: [number, number, number] = [core.x + vtx.x * radius, core.y + vtx.y * radius, core.z + vtx.z * radius];
+        vtx.addScaledVector(toCam, -Math.max(0, facing) * 0.8);
+        fx.burst({
+          count: 3,
+          at,
+          spread: 0.1,
+          velocity: { dir: [vtx.x, vtx.y, vtx.z], cone: 0.5, speed: [1.6, 3.8] },
+          life: [0.5, 0.85],
+          size: [0.07, 0.15],
+          endScale: 0.6,
+          color: [ICE, CYAN, '#BFD4E6'],
+          gravity: 2.5,
+          drag: 1.2,
+          shape: 'shard',
+          spin: [-14, 14],
+          blend: 'alpha',
+          intensity: 1.5,
+        });
+        fx.burst({ count: 1, at, life: 0.28, size: 0.18, endScale: 0.25, color: ICE, shape: 'star', intensity: 3.4, spin: 2 });
+      }
+      fx.sfx('mythic_glass', { volume: 0.32, rate: 0.92 });
+    }, [], 1.27);
 
     tl.call(() => {
       fx.post('invert', 0, 0.12, 'power2.out');
@@ -389,12 +490,13 @@ const domainVoid: CinematicDef = {
     tl.call(() => {
       floatStop?.();
       orbitStop?.();
-      fx.remove(orbBlue);
-      fx.remove(orbRed);
+      fx.remove(orbA);
+      fx.remove(orbB);
       fx.remove(disk.mesh);
-      fx.remove(halo.mesh);
+      fx.remove(haloPivot);
       fx.remove(lattice.mesh);
-      fx.remove(geodesic.group);
+      lattice.mesh.dispose();
+      fx.remove(geodesic.mesh);
 
       fx.shockwave(ctx.pedestalTop.clone().setY(ctx.pedestalTop.y + 0.02), { color: CYAN, radius: 3.2, duration: 0.6, facing: 'y', intensity: 3.6 });
       fx.light(core, { color: CYAN, intensity: 34, duration: 0.6 });

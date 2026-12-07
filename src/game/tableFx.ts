@@ -48,6 +48,8 @@ export function flyToSlot(
     apex?: number;
     spin?: number;
     onLand?: () => void;
+    /** Glass glint + emission pulse on landing (default true; off for a slab coming home beaten). */
+    glint?: boolean;
     /** Draws a ribbon of light behind the slab for the flight (owned by `fx`). */
     trail?: { fx: FxScope; color: string; width?: number };
   } = {},
@@ -100,8 +102,10 @@ export function flyToSlot(
       stopTrail?.(0.22);
       // a slab removed from the table meanwhile (quit / new match) lands silently
       if (g.parent) {
-        slab.sweep(0.55, 1.35);
-        slab.pulse(1.9, 0.45);
+        if (o.glint !== false) {
+          slab.sweep(0.55, 1.35);
+          slab.pulse(1.9, 0.45);
+        }
         o.onLand?.();
       }
     });
@@ -232,8 +236,6 @@ export function liftOffFx(fx: FxScope, player: PlayerId, slot: number, color: st
   fx.vfx.sm.slots[player][slot]!.flare(1.4, 0.5);
 }
 
-
-
 /** Reroll: the slab is kicked off the pedestal, tumbling into the dark with sparks & ghost echoes. */
 export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
   killSlabTweens(slab);
@@ -241,12 +243,13 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
   const g = slab.group;
   const ped = pedestalAnchor();
   const accent = slab.spec.vfx.primaryColor;
+  // the pedestal's brass takes the kick; kintsugi gold stays the mythic signature
+  const metal = slab.spec.rarity === 'mythic' ? '#E6B84C' : '#A68B5B';
   let stopTrail: ((fade?: number) => void) | null = null;
   fx.sfx('ui_reroll', { volume: 0.95 });
   return new Promise((resolve) => {
     const tl = gsap.timeline({
       onComplete: () => {
-        stopTrail?.(0.15);
         slab.dispose();
         gsap.delayedCall(1.2, () => fx.dispose());
         resolve();
@@ -256,8 +259,9 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
     tl.to(g.position, { y: ped.y - 0.12, duration: 0.12, ease: 'power2.out' }, 0);
     tl.call(() => {
       vfx.sm.pedestal.kick(12, 0.95);
-      stopTrail = fx.trail(slab.body, { color: '#E6B84C', width: 0.16, length: 16, intensity: 1.8 });
-      fx.shockwave([ped.x, 0.32, ped.z], { color: '#E6B84C', radius: 1.6, duration: 0.42, facing: 'y', intensity: 1.8, thickness: 0.06 });
+      // the discarded character streams away in its own colour
+      stopTrail = fx.trail(slab.body, { color: accent, width: 0.1, length: 16, intensity: 2.2 });
+      fx.shockwave([ped.x, 0.32, ped.z], { color: metal, radius: 1.6, duration: 0.42, facing: 'y', intensity: 1.8, thickness: 0.06 });
       fx.burst({
         count: 26,
         at: [ped.x, 0.55, ped.z],
@@ -282,7 +286,7 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
         color: ['#FFD9A0', '#E6B84C', accent],
         gravity: 6.5,
         shape: 'spark',
-        stretch: 0.08,
+        stretch: 3.5,
         hot: 0.8,
         intensity: 2.6,
       });
@@ -297,9 +301,8 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
     tl.to(g.position, { y: ped.y + 2.6, z: ped.z - 5.5, x: ped.x + 1.4, duration: 0.65, ease: 'power2.in' }, 0.12);
     tl.to(g.rotation, { x: REST_TILT - 4.2, z: 1.6, y: 0.8, duration: 0.65, ease: 'power1.in' }, 0.12);
     tl.to(g.scale, { x: 0.6, y: 0.6, z: 0.6, duration: 0.65, ease: 'power2.in' }, 0.12);
-    tl.call(() => {
-      stopTrail?.(0.2);
-      slab.setDim(1, 0.3);
-    }, [], 0.3);
+    tl.call(() => slab.setDim(1, 0.3), [], 0.3);
+    // the trail follows the whole tumble and fades with the slab into the dark (gone before it is disposed)
+    tl.call(() => stopTrail?.(0.2), [], 0.56);
   });
 }

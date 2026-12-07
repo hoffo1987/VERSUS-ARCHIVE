@@ -19,12 +19,12 @@ import {
 } from 'three/tsl';
 
 /**
- * Vault atmosphere, all in-engine and cheap (additive quads with structured TSL volumetric shaders):
- *  - raking volumetric light shafts falling through the fissures of the back wall, with internal
- *    crepuscular ray striations and luminous pools on the honed stone floor;
- *  - multi-layered rolling floor mist around the monolith plinth;
+ * Vault atmosphere, all in-engine and cheap (a handful of additive quads, one or two noise taps each):
+ *  - raking light shafts falling through the fissures of the back wall, streaked with crepuscular rays (analytic
+ *    sines bent by the shaft's own noise, no extra noise tap), and the luminous pools they leave on the floor;
+ *  - a two-layer floor mist rolling around the plinth;
  *  - a travelling light bar that sweeps a player's inlay panel (victory);
- *  - radial notched caustic spill around the central pedestal.
+ *  - the pedestal channel's spill on the basalt, leaking through the vernier ring's teeth.
  * Every layer follows the room ambience (`level`) and flares with the haze pulses of the OP flashes (`pulse`).
  */
 
@@ -77,9 +77,12 @@ export class Atmosphere {
       const n = mx_noise_float(
         vec3(positionWorld.x.mul(0.22).add(phase), positionWorld.y.mul(0.09).sub(time.mul(0.018)), positionWorld.z.mul(0.22).add(time.mul(0.03))),
       );
-      // Fine crepuscular ray streaks aligned with the raking light slope
+      // Fine crepuscular ray streaks along the raking slope (0.48, the beam's top edge falls by 0.5): two sines at an
+      // irrational ratio whose phase is bent by the shaft noise `n`, so they waver and drift without a second noise tap
       const rayCoord = v.add(along.mul(0.48)).mul(16.0).add(phase);
-      const striations = mx_noise_float(vec3(rayCoord, along.mul(1.8).sub(time.mul(0.025)), float(phase))).mul(0.35).add(0.72);
+      const streakA = sin(rayCoord.add(n.mul(2.6)));
+      const streakB = sin(rayCoord.mul(2.31).sub(n.mul(3.4)).add(time.mul(0.05)));
+      const striations = streakA.mul(0.6).add(streakB.mul(0.4)).mul(0.2).add(0.72);
       const drift = n.mul(0.38).add(0.65).mul(striations);
       m.colorNode = lit.mul(float(1.0).add(coreBeam.mul(0.28)));
       // sheets seen edge-on fade out instead of drawing a hard line
@@ -192,19 +195,26 @@ export class PanelSweep {
   }
 }
 
-/** Soft caustic spill of the pedestal channel light on the basalt around the base. */
+/**
+ * Soft caustic spill of the pedestal channel light on the basalt around the base (6.6 × 6.6 plane: uv radius 1 =
+ * 3.3 units). `vernierPhase` is the inner vernier ring's angle (rotation.y, any multiple of a tooth pitch away) and
+ * `teeth` its tooth count: the light leaking between the teeth turns with the ring, kicks included.
+ */
 export function pedestalSpillMaterial(
   color: THREE.UniformNode<'color', THREE.Color>,
   intensity: THREE.UniformNode<'float', number>,
+  vernierPhase: THREE.UniformNode<'float', number>,
+  teeth: number,
 ): THREE.MeshBasicNodeMaterial {
   const m = additive();
   const q = uv().sub(0.5).mul(2.0);
   const r = length(q);
+  // the plane lies with its +v axis on world −z, so atan(v, u) grows with the ring's rotation.y
   const ang = atan(q.y, q.x);
   const halo = smoothstep(1.0, 0.4, r).mul(smoothstep(0.35, 0.49, r));
-  const rimRing = smoothstep(0.03, 0.0, abs(r.sub(0.43))).mul(0.55);
-  // Subtle rotating gear-notch caustic modulation cast onto the basalt
-  const spokes = sin(ang.mul(24.0).sub(time.mul(0.9))).mul(0.08).add(0.92);
+  // bright contact line just outside the foot of the stepped foundation (r 1.45 units ≈ 0.44 uv)
+  const rimRing = smoothstep(0.028, 0.0, abs(r.sub(0.462))).mul(0.55);
+  const spokes = sin(ang.sub(vernierPhase).mul(teeth)).mul(0.08).add(0.92);
   const breathe = mx_noise_float(vec3(uv().mul(vec2(5.0, 5.0)), time.mul(0.25))).mul(0.18).add(0.84);
   m.colorNode = color.mul(float(1.0).add(rimRing));
   m.opacityNode = halo.pow(1.55).mul(spokes).add(rimRing.mul(0.35)).mul(breathe).mul(intensity.mul(0.09).min(0.65));

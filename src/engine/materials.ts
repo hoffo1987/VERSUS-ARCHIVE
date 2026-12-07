@@ -22,6 +22,9 @@ import {
   positionViewDirection,
   faceDirection,
   dot,
+  luminance,
+  Fn,
+  If,
   mx_noise_float,
   mx_fractal_noise_float,
   mx_worley_noise_float,
@@ -33,7 +36,7 @@ import {
  * All surfaces are procedural (zero external texture maps): honed volcanic basalt,
  * porous Roman travertine, directional brushed brass, Tadao-Ando form-tie concrete,
  * CNC-milled steel, and joint-inlaid vault stone — all with real screen-space
- * Mikkelsen surface-gradient normal relief.
+ * Mikkelsen surface-gradient normal relief, band-limited to what the pixel grid can resolve.
  */
 
 export const PALETTE = {
@@ -50,11 +53,71 @@ export const PALETTE = {
 type FloatNode = THREE.Node<'float'>;
 type Vec3Node = THREE.Node<'vec3'>;
 
+/* ── surface detail tier ─────────────────────────────────────────────────── */
+/**
+ * Shader detail of the procedural surfaces. 'lite' drops the layers that cost the most per fragment
+ * for the least on screen (worley micro-pits / micro-pores, the animated portrait wisps) and the
+ * clearcoat lobe of the largest surfaces (travertine, floor). Pick it once at boot, before
+ * SceneManager / SlabFactory build their materials, e.g.
+ * `setSurfaceDetail(rm.backend === 'webgl2' || rm.quality === 'low' ? 'lite' : 'full')`.
+ * Every builder also takes an explicit `detail` argument that overrides this default.
+ */
+export type SurfaceDetail = 'full' | 'lite';
+let surfaceDetail: SurfaceDetail = 'full';
+
+export function setSurfaceDetail(detail: SurfaceDetail): void {
+  surfaceDetail = detail;
+}
+
+export function getSurfaceDetail(): SurfaceDetail {
+  return surfaceDetail;
+}
+
+/* ── band-limiting helpers ───────────────────────────────────────────────── */
+/** Size of one screen pixel at the fragment, in the units of `p` (world or object space). */
+export function pixelFootprint(p: Vec3Node = positionWorld): FloatNode {
+  return max(length(p.dFdx()), length(p.dFdy()));
+}
+
+/**
+ * Band limit for procedural detail of `freq` cycles per unit: 1 while a cycle spans 5+ pixels,
+ * 0 by the pixel Nyquist limit (2 px per cycle), where the detail could only sparkle and crawl.
+ */
+export function detailFade(footprint: FloatNode, freq: number): FloatNode {
+  return float(1).sub(smoothstep(0.2, 0.5, footprint.mul(freq)));
+}
+
+/**
+ * Pre-filtered soft line on a distance-like field `d` (0 on the line, profile `smoothstep(width, 0, d)`):
+ * widened to about a pixel when it gets thinner and dimmed by the same ratio, so sub-pixel lines fade
+ * evenly instead of breaking into dotted glitter. Identical to the plain profile up close.
+ */
+export function aaLine(d: FloatNode, width: number): FloatNode {
+  const w = length(vec2(d.dFdx(), d.dFdy())).mul(0.75).add(width);
+  return smoothstep(w, 0.0, d).mul(float(width).div(w));
+}
+
+/**
+ * Evaluates `build()` only where `weight` > 0 (a dynamic branch, coherent across the screen because
+ * the weight follows the pixel footprint): sub-pixel layers cost nothing at gameplay distance.
+ * The result is not faded; multiply it by `weight` where it is used.
+ */
+export function whenVisible(weight: FloatNode, build: () => FloatNode): FloatNode {
+  return Fn(() => {
+    const out = float(0).toVar();
+    If(weight.greaterThan(0.001), () => {
+      out.assign(build());
+    });
+    return out;
+  })() as unknown as FloatNode;
+}
+
 /**
  * Unparametrized screen-space surface-gradient bump mapping (Morten S. Mikkelsen).
  * Works directly on procedural world/local TSL height fields (unlike Three's `bumpMap`,
  * which only perturbs `TextureNode` UVs) and guards `fDet` against zero so grazing
- * silhouettes can never emit `NaN` into the HDR bloom chain.
+ * silhouettes can never emit `NaN` into the HDR bloom chain. Feed it band-limited heights
+ * (`detailFade` / `aaLine`): a height that varies within a pixel turns into specular glitter.
  */
 export function proceduralBump(height: FloatNode, scale: number | FloatNode = 1): Vec3Node {
   const s = typeof scale === 'number' ? float(scale) : scale;
@@ -71,14 +134,24 @@ export function proceduralBump(height: FloatNode, scale: number | FloatNode = 1)
 }
 
 /**
+ * Hot-core tint for a lit colour: the colour itself, bleached toward warm white only as far as its own
+ * luminance allows — warm-white lenses go white-hot, vermilion / cobalt stay saturated.
+ */
+function hotTint(c: THREE.UniformNode<'color', THREE.Color>) {
+  return mix(c, vec3(1.0, 0.96, 0.9), luminance(c).mul(0.6).clamp(0.0, 0.6));
+}
+
+/**
  * Builds a tailored procedural studio scene for `PMREMGenerator.fromScene(...)` matching the
- * Archivio Cinetico vault: warm overhead gallery louvers, warm brass rim reflectors, subtle
- * vermilion/cobalt lateral accents, travertine floor bounce, and a controlled dark zone along
- * the overhead-front mirror angle so slab glass never whites out while metals gleam richly.
+ * Archivio Cinetico vault: soft overhead gallery louvers, brass rim reflectors, restrained
+ * vermilion/cobalt lateral accents, a stone floor bounce, and a controlled dark zone along the
+ * overhead-front mirror angle so slab glass never whites out while metals gleam. The louvers and
+ * the bounce stay close to neutral: the warmth of the vault comes from its lights and its stone,
+ * a strongly tinted environment would cast sepia over every metal and the grey concrete.
  */
 export function buildVaultEnvironment(): { scene: THREE.Scene; dispose(): void } {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#090A0D');
+  scene.background = new THREE.Color('#090A0C');
   const disposables: { dispose(): void }[] = [];
 
   const panel = (
@@ -101,26 +174,26 @@ export function buildVaultEnvironment(): { scene: THREE.Scene; dispose(): void }
     disposables.push(geo, mat);
   };
 
-  // Overhead warm architectural louvers (split behind & to the sides of zenith so the -0.8 slab pitch stays clean)
-  panel(14, 3.2, '#FFEAD0', 3.4, [0, 11.5, -5.2], [0, 0, 0]);
-  panel(12, 2.4, '#FFF2E0', 2.4, [0, 12.0, -1.2], [0, 0, 0]);
-  panel(3.0, 11, '#FFE4BE', 2.6, [-7.5, 9.5, -1.0], [0, 0, 0]);
-  panel(3.0, 11, '#FFE4BE', 2.6, [7.5, 9.5, -1.0], [0, 0, 0]);
+  // Overhead gallery louvers (split behind & to the sides of zenith so the -0.8 slab pitch stays clean)
+  panel(14, 3.2, '#FFF3E6', 3.4, [0, 11.5, -5.2], [0, 0, 0]);
+  panel(12, 2.4, '#FFF7EE', 2.4, [0, 12.0, -1.2], [0, 0, 0]);
+  panel(3.0, 11, '#FFF0DE', 2.6, [-7.5, 9.5, -1.0], [0, 0, 0]);
+  panel(3.0, 11, '#FFF0DE', 2.6, [7.5, 9.5, -1.0], [0, 0, 0]);
 
-  // Warm brass horizon rim strips — give chamfered brass, bronze, milled steel & obsidian crisp specular edges
-  panel(18, 1.4, '#E6B86A', 2.2, [0, 2.6, -12], [0, 1.2, 0]);
-  panel(14, 1.1, '#D9AA66', 1.5, [-12, 3.2, 1.5], [0, 1.0, 0]);
-  panel(14, 1.1, '#D9AA66', 1.5, [12, 3.2, 1.5], [0, 1.0, 0]);
+  // Brass horizon rim strips — give chamfered brass, bronze, milled steel & obsidian crisp specular edges
+  panel(18, 1.4, '#E6CDA2', 2.2, [0, 2.6, -12], [0, 1.2, 0]);
+  panel(14, 1.1, '#DCC59F', 1.5, [-12, 3.2, 1.5], [0, 1.0, 0]);
+  panel(14, 1.1, '#DCC59F', 1.5, [12, 3.2, 1.5], [0, 1.0, 0]);
 
   // Subtle player-side atmospheric rim whispers (vermilion left, cobalt right — restrained, editorial)
   panel(8, 3.5, PALETTE.vermilion, 0.65, [-13, 5.5, 3.5], [0, 0.5, 0]);
   panel(8, 3.5, PALETTE.cobalt, 0.65, [13, 5.5, 3.5], [0, 0.5, 0]);
 
   // Soft low front fill (kept dim so glass stays transparent, just enough for front bevels)
-  panel(14, 1.8, '#F2E6D6', 0.75, [0, 2.0, 13.5], [0, 0.5, 0]);
+  panel(14, 1.8, '#F2ECE4', 0.75, [0, 2.0, 13.5], [0, 0.5, 0]);
 
-  // Warm travertine/basalt bounce from below
-  panel(22, 22, '#3A342C', 0.85, [0, -8, 0], [0, 0, 0]);
+  // Stone bounce from below (basalt/travertine average, barely warm)
+  panel(22, 22, '#34322E', 0.85, [0, -8, 0], [0, 0, 0]);
 
   return {
     scene,
@@ -130,41 +203,58 @@ export function buildVaultEnvironment(): { scene: THREE.Scene; dispose(): void }
   };
 }
 
-/** Dark honed volcanic basalt with micro-grain, stone relief, and sparse mineral flecks. */
-export function basaltMaterial(tint: string = PALETTE.basalt): THREE.MeshPhysicalNodeMaterial {
-  const m = new THREE.MeshPhysicalNodeMaterial({
-    metalness: 0,
-    roughness: 0.82,
-    clearcoat: 0.08,
-    clearcoatRoughness: 0.62,
-  });
+/**
+ * Dark honed volcanic basalt with micro-grain, stone relief, and sparse mineral flecks.
+ * Standard (no clearcoat): a 0.08 coat at roughness 0.62 was invisible but doubled the specular work
+ * of the largest surface on screen.
+ */
+export function basaltMaterial(
+  tint: string = PALETTE.basalt,
+  detail: SurfaceDetail = surfaceDetail,
+): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.82 });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   const grain = mx_fractal_noise_float(p.mul(7.5), 3, 2.0, 0.5, 1.0);
   const med = mx_noise_float(p.mul(28.0));
   const micro = mx_noise_float(p.mul(95.0));
   const fleck = smoothstep(0.6, 0.74, mx_noise_float(p.mul(165.0)));
-  const pit = smoothstep(0.09, 0.02, mx_worley_noise_float(p.mul(34.0)));
+  // Worley micro-pits (≈5 mm): only where they span pixels (close-ups), skipped entirely in 'lite'
+  let pit: FloatNode = float(0);
+  if (detail === 'full') {
+    const pitFade = detailFade(fp, 250);
+    pit = whenVisible(pitFade, () => smoothstep(0.09, 0.02, mx_worley_noise_float(p.mul(34.0)))).mul(pitFade);
+  }
   const base = color(tint);
   m.colorNode = base
     .mul(float(1.0).add(grain.mul(0.15)).add(med.mul(0.05)).add(micro.mul(0.05)).sub(pit.mul(0.22)))
     .add(vec3(fleck.mul(0.036), fleck.mul(0.032), fleck.mul(0.028)));
   m.roughnessNode = float(0.82).add(micro.mul(0.06)).add(pit.mul(0.12)).sub(fleck.mul(0.44)).clamp(0.18, 0.96);
   m.metalnessNode = fleck.mul(0.42);
-  const height = grain.mul(0.006).add(med.mul(0.0022)).add(micro.mul(0.0011)).sub(pit.mul(0.003)).add(fleck.mul(0.0007));
+  const height = grain
+    .mul(detailFade(fp, 7.5).mul(0.006))
+    .add(med.mul(detailFade(fp, 28.0).mul(0.0022)))
+    .add(micro.mul(detailFade(fp, 95.0).mul(0.0011)))
+    .sub(pit.mul(0.003))
+    .add(fleck.mul(detailFade(fp, 330.0).mul(0.0007)));
   m.normalNode = proceduralBump(height, 1.0);
   m.name = 'basalt';
   return m;
 }
 
 /** Warm honed Roman travertine with sedimentary vein banding and 3D recessed elongated pores. */
-export function travertineMaterial(): THREE.MeshPhysicalNodeMaterial {
-  const m = new THREE.MeshPhysicalNodeMaterial({
-    metalness: 0,
-    roughness: 0.58,
-    clearcoat: 0.14,
-    clearcoatRoughness: 0.48,
-  });
+export function travertineMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
+  const full = detail === 'full';
+  const m = full
+    ? new THREE.MeshPhysicalNodeMaterial({
+        metalness: 0,
+        roughness: 0.58,
+        clearcoat: 0.14,
+        clearcoatRoughness: 0.48,
+      })
+    : new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.6 });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   const warp = mx_fractal_noise_float(p.mul(0.9), 3, 2.0, 0.5, 1.0);
   const bands = sin(p.z.mul(5.2).add(p.x.mul(0.55)).add(warp.mul(3.6))).mul(0.5).add(0.5);
   const fineBands = sin(p.z.mul(19.0).add(warp.mul(6.2))).mul(0.5).add(0.5);
@@ -176,12 +266,24 @@ export function travertineMaterial(): THREE.MeshPhysicalNodeMaterial {
   const c2 = mix(c1, cC, cloud.mul(0.42));
   const pore = mx_worley_noise_float(p.mul(vec3(16.0, 16.0, 44.0)));
   const poreMask = smoothstep(0.13, 0.04, pore);
-  const microPore = smoothstep(0.08, 0.02, mx_worley_noise_float(p.mul(vec3(42.0, 42.0, 96.0)))).mul(0.45);
+  // Second worley octave of micro-pores: close-ups only, never in 'lite'
+  let microPore: FloatNode = float(0);
+  if (full) {
+    const microFade = detailFade(fp, 300);
+    microPore = whenVisible(microFade, () =>
+      smoothstep(0.08, 0.02, mx_worley_noise_float(p.mul(vec3(42.0, 42.0, 96.0)))).mul(0.45),
+    ).mul(microFade);
+  }
   const allPores = max(poreMask, microPore);
   const fine = mx_noise_float(p.mul(125.0)).mul(0.028);
   m.colorNode = c2.mul(float(1.0).sub(allPores.mul(0.52)).add(fine));
   m.roughnessNode = float(0.54).add(allPores.mul(0.36)).add(fine).clamp(0.28, 0.95);
-  const height = bands.mul(0.0025).add(fineBands.mul(0.0008)).sub(poreMask.mul(0.011)).sub(microPore.mul(0.004)).add(fine.mul(0.02));
+  const height = bands
+    .mul(0.0025)
+    .add(fineBands.mul(0.0008))
+    .sub(poreMask.mul(detailFade(fp, 120.0).mul(0.011)))
+    .sub(microPore.mul(0.004))
+    .add(fine.mul(detailFade(fp, 125.0).mul(0.02)));
   m.normalNode = proceduralBump(height, 1.0);
   m.name = 'travertine';
   return m;
@@ -199,18 +301,31 @@ export function brassMaterial(
     clearcoatRoughness: 0.24,
   });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   let streakCoord;
+  let streakFreq = 185.0;
   if (axis === 'x') streakCoord = vec3(p.x.mul(1.4), p.y.mul(185.0), p.z.mul(185.0));
   else if (axis === 'z') streakCoord = vec3(p.x.mul(185.0), p.y.mul(185.0), p.z.mul(1.4));
-  else streakCoord = vec3(length(vec2(p.x, p.z)).mul(230.0), p.y.mul(45.0), float(0.0));
-  const streak = mx_noise_float(streakCoord);
-  const fineStreak = mx_noise_float(streakCoord.mul(2.3));
+  else {
+    streakCoord = vec3(length(vec2(p.x, p.z)).mul(230.0), p.y.mul(45.0), float(0.0));
+    streakFreq = 230.0;
+  }
+  // Brushing streaks are millimetre-scale: band-limit them (colour, roughness and relief alike) and let
+  // the lost micro-relief widen the highlight instead, the way brushed metal reads from across a room.
+  const streakFade = detailFade(fp, streakFreq);
+  const fineFade = detailFade(fp, streakFreq * 2.3);
+  const streak = mx_noise_float(streakCoord).mul(streakFade);
+  const fineStreak = mx_noise_float(streakCoord.mul(2.3)).mul(fineFade);
   const patina = smoothstep(0.45, 0.92, mx_noise_float(p.mul(3.2))).mul(0.13);
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.2);
   const baseCol = color(tint);
   const warmEdge = color('#DEC089').mul(fres.mul(0.16));
   m.colorNode = baseCol.mul(float(1.04).add(streak.mul(0.075)).add(fineStreak.mul(0.03)).sub(patina)).add(warmEdge);
-  m.roughnessNode = float(0.24).add(streak.mul(0.07)).add(patina).clamp(0.12, 0.55);
+  m.roughnessNode = float(0.24)
+    .add(streak.mul(0.07))
+    .add(patina)
+    .add(float(1.0).sub(streakFade).mul(0.05))
+    .clamp(0.12, 0.55);
   m.normalNode = proceduralBump(streak.mul(0.75).add(fineStreak.mul(0.25)), 0.0011);
   m.name = 'brass';
   return m;
@@ -225,15 +340,24 @@ export function milledSteelMaterial(): THREE.MeshPhysicalNodeMaterial {
     clearcoatRoughness: 0.14,
   });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   const r = length(vec2(p.x, p.z));
-  const rings = sin(r.mul(420.0)).mul(0.5).add(0.5);
-  const fineRings = sin(r.mul(1100.0)).mul(0.5).add(0.5);
-  const n = mx_noise_float(p.mul(32.0));
+  // lathe rings at 420 / 1100 rad per unit = 67 / 175 cycles per unit: resolved only in close-ups,
+  // otherwise they settle to their mean (no moiré, no speckle) and widen the highlight a touch
+  const ringFade = detailFade(fp, 67.0);
+  const fineFade = detailFade(fp, 175.0);
+  const rings = mix(float(0.5), sin(r.mul(420.0)).mul(0.5).add(0.5), ringFade);
+  const fineRings = mix(float(0.5), sin(r.mul(1100.0)).mul(0.5).add(0.5), fineFade);
+  const n = mx_noise_float(p.mul(32.0)).mul(detailFade(fp, 32.0));
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.0);
   m.colorNode = color('#9498A0')
     .mul(float(0.92).add(rings.mul(0.08)).add(fineRings.mul(0.03)).add(n.mul(0.03)))
     .add(color('#C8D0DC').mul(fres.mul(0.1)));
-  m.roughnessNode = float(0.16).add(rings.mul(0.09)).add(n.mul(0.03)).clamp(0.09, 0.42);
+  m.roughnessNode = float(0.16)
+    .add(rings.mul(0.09))
+    .add(n.mul(0.03))
+    .add(float(1.0).sub(ringFade).mul(0.05))
+    .clamp(0.09, 0.42);
   m.normalNode = proceduralBump(rings.mul(0.0008).add(fineRings.mul(0.00025)).add(n.mul(0.0006)), 1.0);
   m.name = 'milled-steel';
   return m;
@@ -246,6 +370,7 @@ export function milledSteelMaterial(): THREE.MeshPhysicalNodeMaterial {
 export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.88 });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   const useX = step(0.5, abs(normalWorld.x));
   const useY = step(0.5, abs(normalWorld.y));
   const pu = mix(mix(p.x, p.z, useX), p.x, useY);
@@ -253,8 +378,9 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
   const panelW = 1.8;
   const panelH = 0.9;
   const f = fract(vec2(pu.div(panelW), pv.div(panelH)));
-  const seamX = max(smoothstep(0.007, 0.0, f.x), smoothstep(0.993, 1.0, f.x));
-  const seamY = max(smoothstep(0.014, 0.0, f.y), smoothstep(0.986, 1.0, f.y));
+  // formwork seams as pre-filtered lines: crisp up close, an even hairline at the far wall (no crawl)
+  const seamX = aaLine(min(f.x, float(1.0).sub(f.x)), 0.007);
+  const seamY = aaLine(min(f.y, float(1.0).sub(f.y)), 0.014);
   const seam = max(seamX, seamY);
   const hu = fract(f.x.mul(3.0)).sub(0.5).mul(panelW / 3);
   const hv = fract(f.y.mul(2.0)).sub(0.5).mul(panelH / 2);
@@ -262,7 +388,7 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
   const hole = smoothstep(0.035, 0.02, hd);
   const holeRim = smoothstep(0.052, 0.035, hd).sub(hole).mul(0.55);
   const blotch = mx_fractal_noise_float(p.mul(0.7), 3, 2.0, 0.5, 1.0);
-  const grain = mx_noise_float(vec3(pu.mul(6.0), pv.mul(38.0), float(0.0))).mul(0.04);
+  const grain = mx_noise_float(vec3(pu.mul(6.0), pv.mul(38.0), float(0.0))).mul(detailFade(fp, 38.0).mul(0.04));
   const pores = smoothstep(0.1, 0.03, mx_worley_noise_float(p.mul(22.0)));
   const base = color(tint);
   const shade = float(1.0)
@@ -280,28 +406,34 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
     .sub(seam.mul(0.0042))
     .sub(hole.mul(0.006))
     .add(holeRim.mul(0.0018))
-    .sub(pores.mul(0.005));
+    .sub(pores.mul(detailFade(fp, 160.0).mul(0.005)));
   m.normalNode = proceduralBump(height, 1.0);
   m.name = 'ando-concrete';
   return m;
 }
 
 /** Honed dark vault floor with subtle architectural stone slabs, brass/graphite joints, and light-pool sheen. */
-export function floorMaterial(): THREE.MeshPhysicalNodeMaterial {
-  const m = new THREE.MeshPhysicalNodeMaterial({
-    metalness: 0.08,
-    roughness: 0.34,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.36,
-  });
+export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
+  const m =
+    detail === 'full'
+      ? new THREE.MeshPhysicalNodeMaterial({
+          metalness: 0.08,
+          roughness: 0.34,
+          clearcoat: 0.22,
+          clearcoatRoughness: 0.36,
+        })
+      : new THREE.MeshStandardNodeMaterial({ metalness: 0.08, roughness: 0.33 });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   const tile = fract(vec2(p.x.div(3.6), p.z.div(3.6)));
   const jx = min(tile.x, float(1.0).sub(tile.x));
   const jz = min(tile.y, float(1.0).sub(tile.y));
-  const joint = smoothstep(0.0045, 0.001, min(jx, jz));
-  const brassInlay = smoothstep(0.0016, 0.0, min(jx, jz));
+  const jd = min(jx, jz);
+  // 1-2 cm joints seen at grazing distance: pre-filtered so they read as steady hairlines, not dashes
+  const joint = aaLine(jd, 0.0045);
+  const brassInlay = aaLine(jd, 0.0016);
   const blotch = mx_fractal_noise_float(p.mul(0.35), 3, 2.0, 0.5, 1.0);
-  const fine = mx_noise_float(p.mul(42.0));
+  const fine = mx_noise_float(p.mul(42.0)).mul(detailFade(fp, 42.0));
   const stoneCol = color('#101114').mul(float(1.0).add(blotch.mul(0.18)).sub(joint.mul(0.35)));
   m.colorNode = mix(stoneCol, color('#6E5B3B'), brassInlay.mul(0.55));
   m.roughnessNode = mix(float(0.31).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.65);
@@ -321,8 +453,8 @@ export interface EmissiveHandle {
 
 /**
  * Diffused optical LED / indicator lens material driven by uniforms (colour, intensity, pulse speed).
- * Unlit modules look like smoked acrylic/glass jewels with specular clearcoat; lit modules have a
- * hot inner diode filament core that blooms cleanly without washing out their hue.
+ * Unlit modules look like smoked acrylic/glass jewels with specular clearcoat; lit modules gain a hot,
+ * view-facing core in their own hue (warm-white lenses go white-hot, player LEDs stay vermilion/cobalt).
  */
 export function emissiveMaterial(hex: string, intensity = 1, pulseSpeed = 0): EmissiveHandle {
   const cU = uniform(new THREE.Color(hex));
@@ -344,7 +476,7 @@ export function emissiveMaterial(hex: string, intensity = 1, pulseSpeed = 0): Em
     .mul(iU)
     .mul(pulseMix)
     .mul(core.mul(0.32).add(0.82))
-    .add(vec3(1.0, 0.96, 0.9).mul(core.pow(3.0)).mul(iU.mul(0.14)).mul(active).mul(pulseMix));
+    .add(hotTint(cU).mul(core.pow(3.0)).mul(iU.mul(0.14)).mul(active).mul(pulseMix));
   m.name = 'emissive';
   return { material: m, color: cU, intensity: iU, pulse: pU };
 }
@@ -378,7 +510,7 @@ export function slotGlowMaterial(hex: string): GlowHandle {
   const pulseMix = mix(float(1.0), pulse, step(0.001, pU));
   const total = ring.add(hairline).add(cornerLine).add(inner);
   const hotCore = hairline.add(cornerLine).mul(0.35);
-  m.colorNode = cU.mul(total).add(vec3(1.0, 0.96, 0.88).mul(hotCore)).mul(oU).mul(pulseMix).mul(2.2);
+  m.colorNode = cU.mul(total).add(hotTint(cU).mul(hotCore)).mul(oU).mul(pulseMix).mul(2.2);
   m.name = 'slot-glow';
   return { material: m, color: cU, opacity: oU, pulse: pU };
 }
