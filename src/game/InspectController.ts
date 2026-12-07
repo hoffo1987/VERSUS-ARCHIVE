@@ -136,6 +136,7 @@ export class InspectController {
     if (!parent) return false;
     slab.setHover(false);
     killSlabTweens(slab);
+    gsap.killTweensOf(slab.crackHole);
     g.updateWorldMatrix(true, false);
     const pos = new THREE.Vector3();
     const quat = new THREE.Quaternion();
