@@ -682,7 +682,7 @@ function makePeril(fx: FxScope) {
   const core = smoothstep(0.82, 1.0, m);
   mat.colorNode = col.mul(m.mul(1.2)).add(hotC.mul(core.mul(0.6))).mul(inten);
   mat.opacityNode = m;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), mat);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), mat);
   mesh.renderOrder = 27;
   mesh.frustumCulled = false;
   fx.add(mesh);
@@ -758,7 +758,8 @@ const ashinaCross: CinematicDef = {
     const peril = makePeril(fx);
     cross.mesh.position.set(C.x, C.y + 0.02, C.z + 0.42);
     cross.mesh.lookAt(DRAW_POS);
-    peril.mesh.position.set(C.x, C.y + 0.98, C.z + 0.3);
+    // over the head in the portrait, below the HUD title band (above the slab top it hid behind the title)
+    peril.mesh.position.set(C.x, C.y + 0.36, C.z + 0.3);
     peril.mesh.lookAt(DRAW_POS);
     blade.pivot.position.set(C.x + 0.2, C.y + 0.78, C.z + 0.04);
     const crossRight = new THREE.Vector3(1, 0, 0).applyQuaternion(cross.mesh.quaternion);

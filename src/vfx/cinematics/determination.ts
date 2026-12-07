@@ -130,12 +130,14 @@ const LV_STEPS: readonly number[] = [1, 2, 4, 6, 9, 12, 15, 17, 19, 20];
 
 /* damage digits */
 const DIGITS = 7;
-const DPX = 0.036;
-const DIG_DX = 0.23;
+const DPX = 0.03;
+const DIG_DX = 0.19;
 const DIG_STAGGER = 0.03;
-const Y_BASE = 0.66;
+/** Row centre: below the HUD title/subtitle band, over the top of the mosaic (Undertale-style, over the target). */
+const Y_BASE = 0.34;
+/** Start just off the top edge; gravity is scaled so the longer drop still lands in ~0.22 s. */
 const Y_TOP = 1.16;
-const DIG_G = 20;
+const DIG_G = 34;
 const DIG_E = 0.35;
 const DIG_TF = Math.sqrt((2 * (Y_TOP - Y_BASE)) / DIG_G);
 const DIG_V1 = DIG_E * DIG_G * DIG_TF;

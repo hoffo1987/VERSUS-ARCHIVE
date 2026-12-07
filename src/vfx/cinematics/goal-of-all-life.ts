@@ -116,6 +116,11 @@ const REAPER_EYES: readonly (readonly [number, number])[] = [
   [-0.165, 4.63],
   [0.165, 4.63],
 ];
+/**
+ * Where reaperRoot settles (table-top units). Lowered so that, from the LOOM pose, the hood and the
+ * crimson eyes read below the HUD title band (eyes ~⅓ from the top, peering over the clock's rim).
+ */
+const REAPER_ROOT_Y = -0.75;
 /** The reaper's right hand (screen left): the scythe pivots on it. */
 const GRIP = [-2.75, 2.75] as const;
 const SCY_REST = 0.3;
@@ -1047,7 +1052,7 @@ const goalOfAllLife: CinematicDef = {
     backdrop.mesh.position.set(cx, 2.9, reaperZ - 0.7);
 
     const reaperRoot = fx.add(new THREE.Group());
-    reaperRoot.position.set(cx, -3.4, reaperZ);
+    reaperRoot.position.set(cx, REAPER_ROOT_Y - 3.4, reaperZ);
     const reaperSil = makeSilhouette(fx, wrap(fx, (reaperCanvas ??= drawReaper()), true), U.violet);
     const reaperY = REAPER_TOP - REAPER_H / 2;
     const reaperMesh = prep(new THREE.Mesh(new THREE.PlaneGeometry(REAPER_W, REAPER_H), reaperSil.material), 19);
@@ -1317,8 +1322,9 @@ const goalOfAllLife: CinematicDef = {
       fx.shock(hgPos, { strength: 0.026, duration: 0.55, radius: 1.1 });
       fx.shockwave(hgPos, { color: '#CFC6DE', radius: 4.2, duration: 0.55, facing: 'camera', intensity: 1.4, thickness: 0.04 });
       fx.edgeGlow(violet, 0.22, 0.2);
-      // only Ainz's magic moves: the lens pulls back and down to the looming shot
-      void fx.cameraTo(LOOM, { duration: 1.0, ease: 'sine.inOut' });
+      // only Ainz's magic moves: the lens pulls back and down to the looming shot (fast-out, so the
+      // reaper's hood is framed below the title by the time its eyes ignite at T_EYES)
+      void fx.cameraTo(LOOM, { duration: 1.0, ease: 'power4.out' });
     }, [], T_STOP);
 
     /* ── 0.60 — the clock irises open, the reaper rises ── */
@@ -1334,7 +1340,7 @@ const goalOfAllLife: CinematicDef = {
     tl.to(clockGroup.rotation, { z: 0, duration: 0.4, ease: 'power3.out' }, T_CLOCK);
     tl.to([handMat.opacity, hubMat.opacity], { value: 1, duration: 0.12 }, T_CLOCK + 0.16);
     tl.to(backdrop.glow, { value: 1, duration: 0.35, ease: 'power2.out' }, T_CLOCK);
-    tl.to(reaperRoot.position, { y: 0, duration: 0.42, ease: 'power3.out' }, T_CLOCK);
+    tl.to(reaperRoot.position, { y: REAPER_ROOT_Y, duration: 0.42, ease: 'power3.out' }, T_CLOCK);
     tl.to([reaperSil.op, scySil.op], { value: 1, duration: 0.2, ease: 'power1.out' }, T_CLOCK);
     // only the magic regains colour (the room stays drained and dark)
     tl.call(() => fx.post('saturation', 0.6, 0.3, 'power1.inOut'), [], T_CLOCK + 0.06);
@@ -1509,7 +1515,7 @@ const goalOfAllLife: CinematicDef = {
       fx.sfx('vfx_stealth', { volume: 0.6, rate: 0.8 });
       fx.burst({
         count: 34,
-        at: [cx, 3.6, reaperZ],
+        at: [cx, 3.6 + REAPER_ROOT_Y, reaperZ],
         spread: [2.6, 1.8, 0.3],
         velocity: { dir: [0, 1, 0], cone: 0.8, speed: [0.3, 0.9] },
         life: [0.5, 0.8],
@@ -1524,7 +1530,7 @@ const goalOfAllLife: CinematicDef = {
       });
       fx.burst({
         count: 50,
-        at: [cx, 3.0, reaperZ + 0.05],
+        at: [cx, 3.0 + REAPER_ROOT_Y, reaperZ + 0.05],
         spread: [2.4, 2.2, 0.2],
         velocity: { dir: [0, 1, 0], cone: 0.6, speed: [0.5, 1.6] },
         life: [0.4, 0.75],

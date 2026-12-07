@@ -199,7 +199,7 @@ const drawStrings =
     c.restore();
   };
 
-/** Top-down ant (128², head up) with a light rim so it reads on basalt. */
+/** Top-down ant (128², head up): dark body and legs with a thin pale rim so it reads on the travertine. */
 const ANT_LEGS = [
   [52, 22, 40, 34, 26],
   [58, 26, 60, 38, 64],
@@ -224,9 +224,9 @@ const drawAnt: Draw = (c, w) => {
       c.stroke();
     }
   };
-  legs('#FFB199', 7);
-  legs('#2A0B08', 3.5);
-  for (const [col, g] of [['#FFB199', 3], ['#B3261E', 0]] as const) {
+  // near-black red body, dark legs, thin pale body rim: crisp against the travertine
+  legs('#2A0B08', 7);
+  for (const [col, g] of [['#FFD8CC', 2.5], ['#3A0D0A', 0]] as const) {
     c.fillStyle = col;
     blob(c, 64, 92, 16 + g, 22 + g);
     c.fill();
@@ -235,6 +235,12 @@ const drawAnt: Draw = (c, w) => {
     blob(c, 64, 32, 11 + g, 10 + g);
     c.fill();
   }
+  // red sheen: still the red ants of the intent
+  c.fillStyle = '#D2392B';
+  blob(c, 59, 86, 6, 10);
+  c.fill();
+  blob(c, 60, 29, 4, 3.5);
+  c.fill();
 };
 
 /** Rabbit hole decal (256²): lumpy dirt rim around a black pit. */
@@ -396,9 +402,10 @@ const drawSpider: Draw = (c, w) => {
       }
     }
   };
-  legs(PAPER, 8);
-  legs('#111116', 4);
-  for (const [col, g] of [[PAPER, 3], ['#111116', 0]] as const) {
+  // thick paper outline: the spider has to read against the dark wall and the web
+  legs(PAPER, 13);
+  legs('#111116', 5.5);
+  for (const [col, g] of [[PAPER, 6], ['#111116', 0]] as const) {
     c.fillStyle = col;
     blob(c, 64, 80, 17 + g, 21 + g);
     c.fill();
@@ -600,7 +607,9 @@ const SET: SignatureSet = {
 
   // Ant-Man — Pym particles: red/silver rings collapse to a pinpoint on the pedestal and a file of tiny ants marches out of it.
   'ant-man': (s) => {
-    const pin = floorPt(s, 0.62, 0.3).setY(s.disc.y + 0.06);
+    const PIN_X = 0.58;
+    const PIN_Z = 0.2;
+    const pin = floorPt(s, PIN_X, PIN_Z).setY(s.disc.y + 0.06);
     const fr = frame(s);
     fr.position.copy(pin);
     const ringGeo = new THREE.TorusGeometry(1, 0.013, 6, 56);
@@ -619,34 +628,41 @@ const SET: SignatureSet = {
     });
     sfx(s, 0.36, 'ui_hover', 0.45, 1.5);
     s.drop(fr, 0.42, 0.06);
-    // the ants: single file across the pedestal
+    // the ants: a spaced single file marching out of the pinpoint toward the front-centre of the pedestal top
+    // (the column moves as one, so each ant keeps its own gap and the file never piles up or leaves the disc)
     const colony = s.fx.add(new THREE.Group());
     const antMat = spriteMat(s, canvasTex(s, drawAnt, 128), { blend: 'alpha' });
-    const antGeo = new THREE.PlaneGeometry(0.14, 0.14);
-    const start = floorPt(s, 0.62, 0.3).setY(s.disc.y + 0.014);
+    const antGeo = new THREE.PlaneGeometry(0.28, 0.28);
+    const start = floorPt(s, PIN_X, PIN_Z).setY(s.disc.y + 0.014);
     const hr = new THREE.Vector3(s.right.x, 0, s.right.z).normalize();
     const hz = new THREE.Vector3(s.toCam.x, 0, s.toCam.z).normalize();
-    const d = hr.multiplyScalar(0.9).addScaledVector(hz, 0.42).normalize();
+    const d = hr.multiplyScalar(-0.95).addScaledVector(hz, 0.3).normalize();
     const yaw = Math.atan2(-d.x, -d.z);
-    const end = start.clone().addScaledVector(d, 0.62);
-    for (let i = 0; i < 5; i++) {
+    const ANTS = 4;
+    const GAP = 0.3;
+    const SPEED = 2;
+    const march = (ANTS - 1) * GAP + 0.06;
+    for (let i = 0; i < ANTS; i++) {
       const ant = prop(s, antGeo, antMat, start, colony);
       ant.renderOrder = 31;
       ant.rotation.set(-Math.PI / 2, 0, yaw);
       ant.scale.setScalar(0.001);
-      const t = 0.38 + i * 0.07;
+      const t = 0.38 + (i * GAP) / SPEED;
+      const len = march - i * GAP;
+      const end = start.clone().addScaledVector(d, len);
       s.tl.to(ant.scale, { x: 1, y: 1, z: 1, duration: 0.08, ease: 'back.out(2)' }, t);
-      s.tl.to(ant.position, { x: end.x, z: end.z, duration: 0.5, ease: 'none' }, t);
-      s.tl.to(ant.rotation, { z: yaw + 0.22, duration: 0.06, ease: 'sine.inOut', yoyo: true, repeat: 7 }, t);
+      s.tl.to(ant.position, { x: end.x, z: end.z, duration: len / SPEED, ease: 'none' }, t);
+      s.tl.to(ant.rotation, { z: yaw + 0.22, duration: 0.06, ease: 'sine.inOut', yoyo: true, repeat: Math.max(1, 2 * Math.round(len / SPEED / 0.12) - 1) }, t);
     }
     s.drop(colony, 1.0, 0.16);
   },
 
   // Bugs Bunny — a rabbit hole opens on the pedestal, a carrot is yanked out and chomped down in three crunchy bites.
   'bugs-bunny': (s) => {
-    const HX = -0.8;
-    const HZ = 0.3;
-    const hole = sprite(s, { draw: drawHole, w: 0.5, px: 256, at: floorPt(s, HX, HZ), floor: true, blend: 'alpha' });
+    // well inside the travertine top (disc radius 0.92), clear of the rim and the dark bezel
+    const HX = -0.6;
+    const HZ = 0.38;
+    const hole = sprite(s, { draw: drawHole, w: 0.44, px: 256, at: floorPt(s, HX, HZ), floor: true, blend: 'alpha' });
     hole.obj.scale.setScalar(0.001);
     s.tl.to(hole.obj.scale, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'back.out(2.4)' }, 0);
     s.at(0.02, () =>
@@ -654,12 +670,12 @@ const SET: SignatureSet = {
     );
     const st = stand(s, HX, HZ);
     const carrot = group(s, st, 0, -0.5, 0);
-    const bodyGeo = new THREE.ConeGeometry(0.068, 0.42, 18);
+    const bodyGeo = new THREE.ConeGeometry(0.085, 0.52, 18);
     bodyGeo.rotateX(Math.PI);
-    bodyGeo.translate(0, -0.21, 0);
+    bodyGeo.translate(0, -0.26, 0);
     const body = part(s, carrot, bodyGeo, solidMat(s, '#F57C00', { metal: 0, rough: 0.55 }));
-    const leafGeo = new THREE.ConeGeometry(0.02, 0.2, 6);
-    leafGeo.translate(0, 0.1, 0);
+    const leafGeo = new THREE.ConeGeometry(0.025, 0.24, 6);
+    leafGeo.translate(0, 0.12, 0);
     const green = solidMat(s, '#43A047', { metal: 0, rough: 0.7 });
     for (let i = 0; i < 3; i++) part(s, carrot, leafGeo, green).rotation.z = (i - 1) * 0.38;
     // beat 1: yanked out of the ground, tip swung away from the slab
@@ -672,7 +688,7 @@ const SET: SignatureSet = {
       s.tl.fromTo(carrot.scale, { x: 1.12, y: 0.9, z: 1.12 }, { x: 1, y: 1, z: 1, duration: 0.1, ease: 'power2.out', immediateRender: false }, t);
       s.at(t, () => {
         carrot.updateWorldMatrix(true, false);
-        const tip = carrot.localToWorld(new THREE.Vector3(0, -0.42 * k - 0.01, 0));
+        const tip = carrot.localToWorld(new THREE.Vector3(0, -0.52 * k - 0.01, 0));
         flakes(s, tip, { color: ['#F57C00', '#FFB74D', '#FFE0B2'], shape: 'square', count: 9, size: [0.02, 0.035], speed: [1, 2.2], cone: 1.4, gravity: 6, spread: 0.03, life: [0.35, 0.6] });
       });
     });
@@ -714,59 +730,71 @@ const SET: SignatureSet = {
     });
     s.at(0.17, () => s.fx.light(s.p(-0.95, -0.2, 0.5), { color: '#E8F0FF', intensity: 10, duration: 0.3 }));
     sfx(s, 0.17, 'clash_hit', 0.35, 1.7);
-    // beat 2: Mjolnir
-    const ham = group(s, fr);
-    part(s, ham, new THREE.BoxGeometry(0.22, 0.13, 0.13), solidMat(s, '#A9B2BC', { metal: 0.95, rough: 0.3 }), 0, 0.13, 0);
-    part(s, ham, rodGeo(0.022, 0.2, 10), solidMat(s, '#5D4037', { metal: 0.05, rough: 0.75 }), 0, -0.135, 0);
-    part(s, ham, new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), solidMat(s, '#8D949C', { metal: 0.9, rough: 0.3 }), 0, -0.15, 0);
-    ham.rotation.z = 5.6;
+    // beat 2: Mjolnir — whirls in and lands the way it rests: head down on the pedestal top, handle up.
+    const HAM_X = 0.7;
+    const HAM_Z = 0.2;
+    const st = stand(s, HAM_X, HAM_Z);
+    const ham = group(s, st);
+    ham.scale.setScalar(1.4);
+    part(s, ham, new THREE.BoxGeometry(0.22, 0.13, 0.13), solidMat(s, '#B8C0CA', { metal: 0.8, rough: 0.34, emissive: '#56606C', emissiveIntensity: 0.7 }), 0, 0.13, 0);
+    part(s, ham, rodGeo(0.032, 0.2, 10), solidMat(s, '#8D6E63', { metal: 0.05, rough: 0.7 }), 0, -0.135, 0);
+    part(s, ham, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), solidMat(s, '#8D949C', { metal: 0.9, rough: 0.3 }), 0, -0.15, 0);
+    // upside down (z = π): the head's face (0.195 · 1.4 below the rig origin) touches the pedestal top
+    const REST = 0.273;
+    ham.rotation.z = Math.PI + 5.6;
     fly(s, ham, {
-      from: [1.95, 0.25, 0.3],
-      to: [0.95, -0.66, 0.16],
+      from: [1.3, 1.15, -0.1],
+      to: [0, REST, 0],
       t: 0.36,
       dur: 0.2,
       ease: 'power2.in',
       spin: [0, 0, -28],
       trail: { color: '#BFD9FF', width: 0.05 },
       onArrive: () => {
-        const head = s.p(0.95, -0.53, 0.16);
-        s.fx.bolt(s.p(1.2, 2.3, -0.1), head, { color: '#CFE3FF', branches: 2, duration: 0.24, intensity: 4 });
-        sparks(s, head, { color: ['#E3EEFF', '#9CC3FF'], count: 18, speed: [2, 5] });
-        s.fx.light(head, { color: '#9CC3FF', intensity: 24, duration: 0.4 });
+        const pommel = floorPt(s, HAM_X, HAM_Z);
+        pommel.y += REST + 0.23;
+        const mid = floorPt(s, HAM_X, HAM_Z);
+        mid.y += 0.2;
+        s.fx.bolt(s.p(1.2, 2.3, -0.1), pommel, { color: '#CFE3FF', branches: 2, duration: 0.24, intensity: 4 });
+        sparks(s, pommel, { color: ['#E3EEFF', '#9CC3FF'], count: 18, speed: [2, 5] });
+        s.fx.light(mid, { color: '#9CC3FF', intensity: 24, duration: 0.4 });
         s.fx.flash('#DCE8FF', 0.16, 0.2);
         s.fx.shake(0.16);
       },
     });
-    s.tl.fromTo(ham.rotation, { z: 0.12 }, { z: 0, duration: 0.3, ease: 'elastic.out(1.2, 0.3)', immediateRender: false }, 0.57);
+    s.tl.fromTo(ham.rotation, { z: Math.PI + 0.12 }, { z: Math.PI, duration: 0.3, ease: 'elastic.out(1.2, 0.3)', immediateRender: false }, 0.57);
     sfx(s, 0.56, 'mythic_thunder', 0.35, 1.15);
     s.drop(fr, 1.0, 0.2);
+    s.drop(st, 1.0, 0.2);
   },
 
   // Harley Quinn — BONK: the giant red-and-black mallet swings down beside the slab, rebounds, and harlequin diamonds spill.
   'harley-quinn': (s) => {
     const fr = frame(s);
-    const piv = group(s, fr, -0.6, -1.02, -0.12);
-    part(s, piv, rodGeo(0.024, 0.64, 10), solidMat(s, '#2B2B33', { metal: 0.4, rough: 0.45 }));
-    const hGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.2, 26);
-    const capGeo = new THREE.CylinderGeometry(0.158, 0.158, 0.035, 26);
+    // grip hidden behind the slab: the raised head peeks out past its top-left corner, the swing lands it on the
+    // pedestal's left rim with the handle sloping back behind the slab
+    const piv = group(s, fr, -0.25, -0.5, -0.12);
+    part(s, piv, rodGeo(0.036, 0.95, 10), solidMat(s, '#2B2B33', { metal: 0.4, rough: 0.45 }));
+    const hGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.32, 28);
+    const capGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.056, 28);
     const red = solidMat(s, s.c.primary, { metal: 0.15, rough: 0.4 });
     const blk = solidMat(s, '#18181D', { metal: 0.2, rough: 0.4 });
     const pieces: [number, THREE.Material, THREE.BufferGeometry][] = [
-      [-0.1, red, hGeo],
-      [0.1, blk, hGeo],
-      [-0.215, blk, capGeo],
-      [0.215, red, capGeo],
+      [-0.16, red, hGeo],
+      [0.16, blk, hGeo],
+      [-0.344, blk, capGeo],
+      [0.344, red, capGeo],
     ];
-    for (const [x, m, g] of pieces) part(s, piv, g, m, x, 0.72, 0).rotation.z = Math.PI / 2;
-    piv.rotation.z = -0.2;
-    popIn(s, piv, 0, 0.08);
-    s.tl.to(piv.rotation, { z: -0.42, duration: 0.07, ease: 'power2.out' }, 0);
-    s.tl.to(piv.rotation, { z: 1.52, duration: 0.11, ease: 'power3.in' }, 0.07);
-    s.tl.to(piv.rotation, { z: 1.12, duration: 0.09, ease: 'power2.out' }, 0.18);
-    s.tl.to(piv.rotation, { z: 1.52, duration: 0.22, ease: 'bounce.out' }, 0.27);
-    sfx(s, 0.18, 'clash_hit', 0.45, 0.85);
-    s.at(0.18, () => {
-      const hit = s.p(-1.32, -1.02, 0.1);
+    for (const [x, m, g] of pieces) part(s, piv, g, m, x, 1.05, 0).rotation.z = Math.PI / 2;
+    piv.rotation.z = 0.45;
+    popIn(s, piv, 0, 0.1);
+    s.tl.to(piv.rotation, { z: 0.22, duration: 0.12, ease: 'power2.out' }, 0);
+    s.tl.to(piv.rotation, { z: 2.0, duration: 0.11, ease: 'power3.in' }, 0.12);
+    s.tl.to(piv.rotation, { z: 1.62, duration: 0.09, ease: 'power2.out' }, 0.23);
+    s.tl.to(piv.rotation, { z: 2.0, duration: 0.22, ease: 'bounce.out' }, 0.32);
+    sfx(s, 0.23, 'clash_hit', 0.45, 0.85);
+    s.at(0.23, () => {
+      const hit = s.p(-1.08, -1.2, -0.05);
       s.fx.shockwave(hit, { color: s.c.primary, radius: 0.55, duration: 0.32, facing: 'camera', intensity: 2 });
       burst(s, {
         count: 26,
@@ -787,7 +815,7 @@ const SET: SignatureSet = {
       s.fx.shake(0.2);
       s.fx.hitStop(0.04);
     });
-    s.drop(fr, 0.74, 0.16);
+    s.drop(fr, 0.8, 0.16);
   },
 
   // Homer Simpson — a pink-frosted sprinkled donut rolls in, wobbles flat like a dropped coin, sprinkles pop: D'OH!
@@ -1097,12 +1125,13 @@ const SET: SignatureSet = {
     sfx(s, 0, 'card_whoosh', 0.32, 1.9);
     // beat 2: the web and the spider
     emblem(s, drawWeb, { t: 0.26, w: 2.7, px: 512, where: 'behind', blend: 'add', color: '#E8EEFF', opacity: 0.5, hold: 0.42, spin: 0.12, pop: 0.2, ease: 'power3.out' });
-    const top = 1.45;
+    // a short, dim thread of its own (not the pulsing silk) so the eye lands on the spider, not the line
+    const top = 1.1;
     const X = -0.8;
-    const thread = part(s, fr, lineGeo, silk.material, X, top, 0.04);
+    const thread = part(s, fr, lineGeo, glowMat(s, '#E8ECF4', { intensity: 0.8 }).material, X, top, 0.04);
     thread.rotation.z = Math.PI;
     thread.scale.set(1, 0.001, 1);
-    const spider = flat(s, fr, spriteMat(s, canvasTex(s, drawSpider, 128), { blend: 'alpha' }), 0.2, 0.2, X, top, 0.05);
+    const spider = flat(s, fr, spriteMat(s, canvasTex(s, drawSpider, 128), { blend: 'alpha' }), 0.36, 0.36, X, top, 0.05);
     spider.visible = false;
     const drop = { y: top };
     s.at(0.34, () => {
@@ -1116,7 +1145,7 @@ const SET: SignatureSet = {
         ease: 'elastic.out(1, 0.45)',
         onUpdate: () => {
           spider.position.y = drop.y;
-          thread.scale.y = Math.max(0.001, top - drop.y - 0.05);
+          thread.scale.y = Math.max(0.001, top - drop.y - 0.07);
         },
       },
       0.34,

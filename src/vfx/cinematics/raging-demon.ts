@@ -108,6 +108,10 @@ const FINAL: CameraPose = { position: [0, 2.42, 4.5], target: [0, 1.48, -0.55], 
 const KS = 4.6;
 const KY = PEDESTAL.slabY + 0.63;
 const KZ = PEDESTAL.z - 2.45;
+/** In the high FINAL shot Heaven sinks and shrinks with the camera rise, so its top stroke stays
+ *  just above the slab, under the HUD title band, instead of climbing behind the title. */
+const KS_FINAL = 3.6;
+const KY_FINAL = PEDESTAL.slabY - 0.22;
 
 /* ── deterministic choreography RNG (curated layout; particles stay random) ── */
 function mulberry32(seed: number): () => number {
@@ -915,7 +919,8 @@ const ragingDemon: CinematicDef = {
       // sparks spray from the brush tip as it writes
       unTip = fx.onUpdate(() => {
         const i = tipIndex(kt.gs, ink.write.value);
-        tipAt.set(center.x + (kt.xs[i]! - 0.5) * KS, KY + (0.5 - kt.ys[i]!) * KS, KZ + 0.06);
+        const ks = KS * skyMesh.scale.x;
+        tipAt.set(center.x + (kt.xs[i]! - 0.5) * ks, skyMesh.position.y + (0.5 - kt.ys[i]!) * ks, KZ + 0.06);
       });
       fx.stream({
         rate: 140,
@@ -1080,6 +1085,9 @@ const ragingDemon: CinematicDef = {
     tl.to(back.op, { value: 0, duration: 0.2, ease: 'power1.in' }, T_TURN + 0.1);
     // Heaven steps back so the portrait reads
     tl.to(sky.inten, { value: 2.2, duration: 0.4, ease: 'power1.inOut' }, T_TURN);
+    // …and sinks with the camera rise (same 0.5 s move), so 天 stays whole below the HUD title
+    tl.to(skyMesh.position, { y: KY_FINAL, duration: 0.5, ease: 'power2.inOut' }, T_TURN);
+    tl.to(skyMesh.scale, { x: KS_FINAL / KS, y: KS_FINAL / KS, duration: 0.5, ease: 'power2.inOut' }, T_TURN);
     tl.call(() => {
       fx.post('exposure', 1.0, 0.3);
       fx.post('vignette', 1.05, 0.4);

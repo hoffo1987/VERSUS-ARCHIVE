@@ -1618,7 +1618,8 @@ const SET: SignatureSet = {
       s.fx.shockwave(onDisc(s, 0, 0, 0.02), { color: GOLD, radius: 1.4, duration: 0.45, facing: 'y', intensity: 2.8, thickness: 0.07 });
       burst(s, { count: 26, at: onDisc(s, 0, 0, 0.05), ring: { radius: [0.6, 0.9] }, velocity: { dir: [0, 1, 0], cone: 0.5, speed: [1.5, 3.2] }, life: [0.3, 0.6], size: [0.018, 0.035], color: [GOLD, '#FFFFFF'], gravity: 4, drag: 1.4, shape: 'spark', stretch: 0.05, intensity: [2.4, 3.4] });
       s.fx.bolt(s.p(0.1, 2.8, -0.4), crownPt, { color: '#FFF6DA', width: 0.016, jitter: 0.1, segments: 12, branches: 2, duration: 0.2, intensity: 6 });
-      s.fx.light(s.p(0, 0.9, 0.4), { color: GOLD, intensity: 16, duration: 0.5, distance: 5 });
+      // strike glow at the bolt's foot (behind the slab), not at letter height: keeps the bolt face from blooming behind the S·H·A·Z·A·M row
+      s.fx.light(onDisc(s, -0.2, -0.35, 0.3), { color: GOLD, intensity: 14, duration: 0.4, distance: 3 });
       s.fx.shake(0.22);
       s.fx.fov(2.5);
       s.fx.flash('#FFE7A0', 0.15, 0.2);
@@ -1648,7 +1649,8 @@ const SET: SignatureSet = {
       const geo = new THREE.PlaneGeometry(LW, LW * 1.2);
       const uv = geo.attributes.uv as THREE.BufferAttribute;
       for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / 6);
-      const g = group(s, s.p((i - 2.5) * 0.27, 1.12, 0.1));
+      // well in front of the bolt (whose upper half leans toward the camera): the letters must never dip into its face
+      const g = group(s, s.p((i - 2.5) * 0.27, 1.06, 0.4));
       s.billboard(g);
       part(g, geo, mat).renderOrder = 32;
       popIn(s, g, 0.2 + i * 0.035, 0.14);
@@ -1669,7 +1671,7 @@ const SET: SignatureSet = {
           const e = f * f * (3 - 2 * f);
           for (let i = 0; i < letters.length; i++) {
             const a = Math.PI / 2 + (2.5 - i) * 0.3 - st.u * TAU * 0.85;
-            ringP.copy(s.center).addScaledVector(s.right, Math.cos(a) * 1.12).addScaledVector(s.up, Math.sin(a) * 1.12).addScaledVector(s.toCam, 0.1);
+            ringP.copy(s.center).addScaledVector(s.right, Math.cos(a) * 1.12).addScaledVector(s.up, Math.sin(a) * 1.12).addScaledVector(s.toCam, 0.4);
             letters[i]!.position.lerpVectors(lineAt[i]!, ringP, e);
           }
         },

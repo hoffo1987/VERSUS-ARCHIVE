@@ -1130,17 +1130,17 @@ const cruelSun: CinematicDef = {
       fx.post('chroma', 0.012, 0.04);
       fx.post('bloomStrength', bloom0 * 1.4, 0.05);
       fx.shock(ground, { strength: 0.045, radius: 0.95, duration: 0.6 });
-      fx.haze(HOT, 1.4, 1.2);
+      fx.haze(HOT, 0.8, 0.6);
       fx.ambience(1.25, 0.04);
       fx.key({ color: HOT, intensity: 2.4, angle: 0.5, duration: 0.04 });
       fx.pedestalGlow(HOT, 7, 0.04);
       fx.pedestalKick(36, 1.8);
-      fx.light([ground.x, ground.y + 0.8, ground.z + 0.4], { color: HOT, intensity: 80, duration: 0.8, distance: 14 });
-      fx.light([ground.x, 0.6, ground.z], { color: LION, intensity: 45, duration: 1.1, distance: 18 });
+      fx.light([ground.x, ground.y + 0.8, ground.z + 0.4], { color: HOT, intensity: 45, duration: 0.45, distance: 14 });
+      fx.light([ground.x, 0.6, ground.z], { color: LION, intensity: 25, duration: 0.6, distance: 18 });
       tmp.set(ground.x, ground.y + 0.2, ground.z);
       fx.sphere(tmp, { mode: 'energy', color: HOT, radius: 1.5, duration: 0.36, grow: 0.08, intensity: 4 });
-      fx.sphere(ground, { mode: 'shell', color: SUN, radius: 4.8, duration: 0.55, intensity: 1.2 });
-      fx.pillar(ground, { color: SUN, radius: 0.7, height: 7, duration: 0.46, intensity: 3.4, swirl: 1.4 });
+      fx.sphere(ground, { mode: 'shell', color: SUN, radius: 4.8, duration: 0.4, intensity: 1.2 });
+      fx.pillar(ground, { color: SUN, radius: 0.7, height: 7, duration: 0.32, intensity: 3.4, swirl: 1.4 });
       fx.shockwave([ground.x, ground.y + 0.4, ground.z], { color: HOT, radius: 2.4, duration: 0.3, facing: 'camera', intensity: 4 });
       fx.shockwave([ground.x, ground.y + 0.02, ground.z], { color: PALE, radius: 1.6, duration: 0.32, thickness: 0.1, intensity: 4 });
       fx.crack([ground.x, ground.y + 0.006, ground.z], { color: SUN, radius: 0.9, duration: 1.1, intensity: 5, scale: 3.6 });
@@ -1231,15 +1231,19 @@ const cruelSun: CinematicDef = {
     tl.fromTo(ring.prog, { value: 0 }, { value: 1, duration: RING_DUR, ease: 'power2.out', immediateRender: false }, T_IMPACT);
     tl.to(ring.inten, { value: 0, duration: 0.25, ease: 'power1.in' }, T_IMPACT + RING_DUR - 0.25);
     tl.to(dial.inten, { value: 5.5, duration: 0.03 }, T_IMPACT);
-    tl.to(dial.inten, { value: 0, duration: 0.55, ease: 'power2.in' }, T_IMPACT + 0.05);
+    tl.to(dial.inten, { value: 0, duration: 0.4, ease: 'power2.out' }, T_IMPACT + 0.05);
     tl.to(trav.inten, { value: 1.15, duration: 0.05 }, T_IMPACT);
-    tl.to(trav.inten, { value: 0, duration: 0.7, ease: 'power2.in' }, T_IMPACT + 0.08);
+    tl.to(trav.inten, { value: 0, duration: 0.3, ease: 'power2.out' }, T_IMPACT + 0.08);
     tl.to(pool.inten, { value: 3, duration: 0.04 }, T_IMPACT);
-    tl.to(pool.inten, { value: 0, duration: 0.65, ease: 'power2.in' }, T_IMPACT + 0.06);
+    tl.to(pool.inten, { value: 0, duration: 0.35, ease: 'power2.out' }, T_IMPACT + 0.06);
+    // the glare is short: exposure is back at baseline by ~1.75, so Rhitta and the lion read on the slab
     tl.call(() => {
-      fx.post('exposure', expo0 * 1.1, 0.4);
-      fx.post('chroma', 0, 0.45);
-      fx.post('bloomStrength', bloom0 * 1.1, 0.5);
+      fx.post('exposure', expo0, 0.18);
+      fx.post('chroma', 0, 0.3);
+      fx.post('bloomStrength', bloom0, 0.3);
+      fx.ambience(0.8, 0.25);
+      fx.key({ intensity: 1.4, duration: 0.25 });
+      fx.pedestalGlow(SUN, 3, 0.25);
     }, [], T_IMPACT + 0.06);
 
     /* ── 1.58 · DIVINE AXE RHITTA sweeps through the glare ────────────────── */
@@ -1277,7 +1281,7 @@ const cruelSun: CinematicDef = {
     reveal(ctx, tl, T_REVEAL);
     enterFrom(ctx, tl, T_REVEAL, { offset: [0.45, 0.06, 0.04], rot: [0.06, -0.5, 0.16], duration: 0.5, ease: 'power3.out' });
     tl.call(() => {
-      slab.pulse(4.2, 0.9);
+      slab.pulse(2.4, 0.5);
       slab.sweep(0.55, 2.2);
       slabPoint(ctx, 0.5, 0, 0.06, tmp);
       fx.burst({

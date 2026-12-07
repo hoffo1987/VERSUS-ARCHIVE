@@ -1451,15 +1451,20 @@ const SET: SignatureSet = {
     const a = floorPt(s, -0.9, 0.62, 0);
     const b = floorPt(s, 0.1, 0.62, 0);
     const back = s.right.clone().negate();
+    // sparks kick back and UP off the stone (a flat spray at disc height vanished into the pedestal)
+    const kick = back.clone().addScaledVector(UP, 0.8).addScaledVector(fwd(s), 0.25).normalize();
     holder.position.copy(a);
     holder.rotation.y = yawOf(s.right.x, s.right.z);
     const tilt = s.fx.add(new THREE.Group(), holder);
     tilt.rotation.z = 0.15;
     tilt.scale.setScalar(0.65);
-    // the tip glows hot from the drag
-    const hot = glowMat(s, '#FF8A30', { intensity: 3, opacity: 0 });
-    prop(s, new THREE.SphereGeometry(0.045, 10, 8), hot.material, undefined, holder);
+    // the tip glows hot from the drag: alpha-blended core (reads on the bright travertine) + additive halo
+    const hot = glowMat(s, '#FF3A00', { intensity: 1.1, opacity: 0, blend: 'alpha' });
+    prop(s, new THREE.SphereGeometry(0.045, 12, 8), hot.material, [0, 0.03, 0], holder);
+    const halo = glowMat(s, '#FF7A20', { intensity: 2.2, opacity: 0 });
+    prop(s, new THREE.SphereGeometry(0.08, 12, 8), halo.material, [0, 0.03, 0], holder);
     s.tl.to(hot.opacity, { value: 1, duration: 0.16 }, 0);
+    s.tl.to(halo.opacity, { value: 0.3, duration: 0.16 }, 0);
     const rust = solidMat(s, '#5A4636', { metal: 0.7, rough: 0.78, emissive: '#160A05', opacity: 0 });
     prop(s, anchored(GREAT_KNIFE, 0.03, 0.006), rust, undefined, tilt);
     prop(s, new THREE.BoxGeometry(0.32, 0.04, 0.04), rust, [1.24, 0.08, 0], tilt);
@@ -1467,9 +1472,10 @@ const SET: SignatureSet = {
     s.tl.to(holder.position, { x: b.x, y: b.y, z: b.z, duration: 0.7, ease: 'power1.inOut' }, 0.05);
     for (let i = 0; i < 9; i++) {
       s.at(0.08 + i * 0.075, () => {
-        sparks(s, holder.position, { dir: back, cone: 0.7, count: 7, speed: [2, 5], size: [0.03, 0.06], color: ['#FFB060', '#FF6A20', '#FFE0B0'], gravity: 6, life: [0.25, 0.5] });
+        const tip = holder.position.clone().addScaledVector(UP, 0.04);
+        burst(s, { count: 8, at: tip, spread: 0.03, velocity: { dir: kick, cone: 0.6, speed: [1.8, 4] }, life: [0.3, 0.55], size: [0.05, 0.09], color: ['#FFB060', '#FF6A20', '#FFE0B0'], gravity: 4, drag: 2.2, shape: 'spark', stretch: 0.22, hot: 0.6, intensity: [2.4, 3.4] });
         // saturated alpha streaks: additive sparks alone wash out on the bright travertine
-        burst(s, { count: 7, at: holder.position, spread: 0.02, velocity: { dir: back, cone: 0.7, speed: [2, 4.5] }, life: [0.25, 0.45], size: [0.025, 0.045], color: ['#FF5A00', '#E03A00', '#FFA020'], gravity: 6, drag: 2, shape: 'spark', stretch: 0.07, blend: 'alpha', intensity: 1 });
+        burst(s, { count: 10, at: tip, spread: 0.03, velocity: { dir: kick, cone: 0.6, speed: [1.5, 3.4] }, life: [0.3, 0.5], size: [0.055, 0.095], color: ['#FF4A00', '#D02E00', '#FF8A00'], gravity: 4, drag: 2, shape: 'spark', stretch: 0.22, blend: 'alpha', intensity: 1.3 });
       });
     }
     s.at(0.05, () => {
@@ -1478,7 +1484,7 @@ const SET: SignatureSet = {
     });
     s.at(0.4, () => {
       s.fx.sfx('clash_crack', { volume: 0.22, rate: 0.5 });
-      flakes(s, holder.position, { shape: 'square', color: ['#6E4A30', '#8B1A10', '#3A2A20'], count: 10, spread: 0.2, speed: [0.3, 1], gravity: 3, size: [0.012, 0.022], life: [0.4, 0.8] });
+      flakes(s, holder.position.clone().addScaledVector(UP, 0.05), { shape: 'square', color: ['#6E4A30', '#8B1A10', '#3A2A20'], count: 10, spread: 0.2, dir: kick, speed: [0.4, 1.2], gravity: 3, size: [0.014, 0.026], life: [0.4, 0.8] });
     });
     s.drop(holder, 0.85, 0.2);
   },

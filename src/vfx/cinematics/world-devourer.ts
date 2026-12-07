@@ -1069,7 +1069,7 @@ const worldDevourer: CinematicDef = {
     }, [], T_FLOOD);
     tl.fromTo(flood.prog, { value: 0 }, { value: 1, duration: FLOOD_DUR, ease: 'power2.out', immediateRender: false }, T_FLOOD);
     tl.fromTo(flood.inten, { value: 0 }, { value: 2.2, duration: 0.08, ease: 'power2.out', immediateRender: false }, T_FLOOD);
-    tl.to(flood.inten, { value: 0, duration: 0.45, ease: 'power1.in' }, T_FLOOD + 0.42);
+    tl.to(flood.inten, { value: 0, duration: 0.32, ease: 'power1.inOut' }, T_FLOOD + 0.34); // dark again (2.42) before the hold
     tl.call(() => fx.edgeGlow(VIOLET, 0.12, 0.5), [], T_FLOOD + 0.12);
     // arcs of Power Cosmic crawl out of the pedestal to the table (to placed slabs when there are some)
     for (const [i, t] of [T_FLOOD + 0.02, T_FLOOD + 0.11, T_FLOOD + 0.21].entries()) {
@@ -1150,8 +1150,8 @@ const worldDevourer: CinematicDef = {
     tl.call(() => {
       fx.sfx('card_place', { volume: 0.5, rate: 0.7 });
       const g = fx.ghost(slab, { color: CYAN, opacity: 0.85, intensity: 2.2, portrait: 0.2 });
-      fx.tween(g.object.scale, { x: g.object.scale.x * 1.32, y: g.object.scale.y * 1.32, duration: 0.36, ease: 'power2.out' });
-      fx.tween(g.opacity, { value: 0, duration: 0.36, ease: 'power1.in', onComplete: () => g.dispose() });
+      fx.tween(g.object.scale, { x: g.object.scale.x * 1.32, y: g.object.scale.y * 1.32, duration: 0.26, ease: 'power2.out' });
+      fx.tween(g.opacity, { value: 0, duration: 0.26, ease: 'power1.out', onComplete: () => g.dispose() });
       slab.sweep(0.6, 2.2);
       slab.pulse(4, 0.6);
       fx.shake(0.08);

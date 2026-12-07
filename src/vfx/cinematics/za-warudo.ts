@@ -67,9 +67,10 @@ const T_HIT = 2.02;
 /* road roller (world offsets from the core; model scale) */
 const ROLLER_S = 0.95;
 const PAINT = '#E3A51B';
-const HANG = { x: -0.45, y: 1.3, z: 0.35, rx: 0.12, ry: -0.3, rz: -0.55 };
-/** Drum centre lands just above the core (the slab then bursts out through it). */
-const SLAM = { x: -0.07, y: 0.98, z: 0.3, rz: -0.7 };
+/** Hangs over the ring's upper-left, low enough to read under the HUD title band. */
+const HANG = { x: -0.7, y: 0.85, z: 0.35, rx: 0.12, ry: -0.3, rz: -0.55 };
+/** The drum comes down squarely on the core (the slab then bursts out through it). */
+const SLAM = { x: -0.2, y: 0.58, z: 0.3, rz: -0.7 };
 
 /* knife ring (slab-plane local units) */
 const N_KNIVES = 12;
@@ -555,7 +556,7 @@ const zaWarudo: CinematicDef = {
       [-1.72, 1.02, 0.58],
       [-1.95, 1.72, 0.5],
       [1.78, 1.28, 0.6],
-      [2.02, 2.02, 0.46],
+      [2.25, 2.12, 0.46],
     ];
     for (const [gx, gy, size] of glyphSpots) {
       const op = uniform(0);
@@ -619,8 +620,8 @@ const zaWarudo: CinematicDef = {
       mesh.scale.setScalar(0.0001);
       return { mesh, op, x, y, w, h, pop: { v: 0 } };
     };
-    const rollerShout = makeShout('ROAD ROLLER DA!', 1.9, 0.37, 140, core.x + 1.08, core.y + 1.24, core.z + 0.55, 0.07);
-    const wry = makeShout('WRYYYY!', 2.6, 0.61, 200, core.x + 0.05, core.y + 1.36, core.z + 0.2, 0.06);
+    const rollerShout = makeShout('ROAD ROLLER DA!', 1.8, 0.35, 140, core.x + 1.08, core.y + 0.76, core.z + 0.55, 0.07);
+    const wry = makeShout('WRYYYY!', 2.35, 0.55, 200, core.x + 0.05, core.y + 0.76, core.z + 0.2, 0.06);
     wry.mesh.rotation.y = 0;
 
     // per-frame: core throb + glyph rumble, both driven by the (scaled) particle clock → they freeze too;
@@ -802,8 +803,9 @@ const zaWarudo: CinematicDef = {
       fx.key({ color: '#A9B860', intensity: 0.55, angle: 0.26, duration: 0.2 });
       // the frozen core keeps its warm light on the knives, fading only at the very end
       fx.light(core, { color: goldHot, intensity: 7, duration: 1.0, ease: 'expo.in', distance: 5 });
-      // only Dio moves: the lens drifts around the stopped scene
-      const arc: CameraPose = { position: [core.x + 1.65, 1.86, core.z + 4.62], target: [core.x, 1.47, core.z], fov: 40 };
+      // only Dio moves: the lens drifts around the stopped scene (tilted up and wide, so the hanging
+      // road roller and its shout read under the HUD title band)
+      const arc: CameraPose = { position: [core.x + 1.65, 1.86, core.z + 4.62], target: [core.x, 1.82, core.z], fov: 45 };
       void fx.cameraTo(arc, { duration: 1.0, ease: 'sine.inOut' });
     }, [], T_STOP);
 
@@ -959,7 +961,7 @@ const zaWarudo: CinematicDef = {
       // the roller's paint chips and steel splinters
       fx.burst({
         count: 30,
-        at: [core.x + 0.1, core.y + 0.55, core.z + SLAM.z],
+        at: [core.x - 0.03, core.y + 0.35, core.z + SLAM.z],
         spread: [0.35, 0.08, 0.3],
         velocity: { dir: [-0.3, 1, 0.4], cone: 1.2, speed: [2, 4.6] },
         life: [0.3, 0.5],
@@ -982,11 +984,11 @@ const zaWarudo: CinematicDef = {
     tl.to(roller.scale, { x: 0.0001, y: 0.0001, z: 0.0001, duration: 0.2, ease: 'power3.in' }, T_HIT + 0.035);
     tl.to(shadowOp, { value: 0, duration: 0.1, ease: 'power2.out' }, T_HIT);
 
-    // WRYYYY! — the shout erupts above the slab and is gone before the portrait needs the stage
+    // WRYYYY! — the shout erupts over the slab's crown (under the HUD title band) and is gone before the portrait needs the stage
     tl.fromTo(wry.pop, { v: 0.5 }, { v: 1.06, duration: 0.09, ease: 'back.out(3)', immediateRender: false }, T_HIT + 0.02);
     tl.to(wry.op, { value: 1, duration: 0.03 }, T_HIT + 0.02);
-    tl.to(wry.pop, { v: 1.28, duration: 0.13, ease: 'power1.in' }, 2.13);
-    tl.to(wry.op, { value: 0, duration: 0.11, ease: 'power2.in' }, 2.15);
+    tl.to(wry.pop, { v: 1.28, duration: 0.13, ease: 'power1.in' }, 2.12);
+    tl.to(wry.op, { value: 0, duration: 0.1, ease: 'power2.in' }, 2.13);
 
     // the knives ricochet off each other and tumble away
     knives.forEach((k) => {
