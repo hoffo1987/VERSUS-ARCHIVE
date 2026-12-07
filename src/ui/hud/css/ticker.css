@@ -1,0 +1,86 @@
+/* ───────────────────────────────────────────────────────────────
+   Ticker · .va-toasts (docs/UI-DESIGN.md §1 «Sinergie», §7.2 «Sinergia», §10)
+   Low band, one message at a time, on an opaque plate. Mono --t-meta, <strong> in Mono 700, the seal ■ / ●
+   of the player (never coloured text). Requires tokens.css and base.css.
+   The #hud prefix outranks the legacy hud.css rules for the same class (absolute bottom 262 px, transform).
+   ─────────────────────────────────────────────────────────────── */
+#hud .va-toasts {
+  position: absolute;
+  /* Ticker.ts writes --ticker-b to stand on top of a visible Scheda */
+  bottom: var(--ticker-b, var(--edge-b));
+  left: 0;
+  right: 0;
+  z-index: 4;
+  margin-inline: auto;
+  inline-size: fit-content;
+  max-inline-size: min(var(--span-8), calc(100 * var(--vw) - 2 * var(--edge)));
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--bl);
+  padding: var(--bl) calc(2 * var(--bl));
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-meta);
+  line-height: var(--lh-meta);
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-ink-1);
+  text-align: start;
+  text-transform: none;
+  white-space: normal;
+  pointer-events: none;
+  transform: none;
+  contain: layout paint;
+  transition:
+    opacity var(--dur-swap) var(--ease-enter),
+    transform var(--dur-swap) var(--ease-enter),
+    visibility 0s linear 0s;
+}
+/* hidden: lowered by --move-s (enters rising), exits in --dur-state */
+#hud .va-toasts.va-hidden {
+  transform: translateY(var(--move-s));
+  transition:
+    opacity var(--dur-state) var(--ease-exit),
+    transform var(--dur-state) var(--ease-exit),
+    visibility 0s linear var(--dur-state);
+}
+
+#hud .va-toasts__seal {
+  align-self: center;
+}
+#hud .va-toasts__msg {
+  min-inline-size: 0;
+  text-wrap: balance;
+}
+#hud .va-toasts__msg strong {
+  font-weight: 700;
+  color: var(--c-ink-1);
+}
+
+/* title screen: right of the brand column (44 % of the frame), above the audio corner */
+#hud .va-toasts[data-place='title'] {
+  left: auto;
+  right: calc(var(--frame-x) + var(--edge));
+  bottom: calc(var(--edge-b) + var(--hit) + var(--gut));
+  margin-inline: 0;
+  max-inline-size: calc(0.56 * var(--frame-w) - 2 * var(--edge));
+}
+
+/* §7.4: an opacity fade only (the 0 ms swap token would make the entry a cut) */
+@media (prefers-reduced-motion: reduce) {
+  #hud .va-toasts,
+  #hud .va-toasts.va-hidden {
+    transform: none;
+  }
+  #hud .va-toasts {
+    transition:
+      opacity var(--dur-state) var(--ease-enter),
+      visibility 0s linear 0s;
+  }
+  #hud .va-toasts.va-hidden {
+    transition:
+      opacity var(--dur-state) var(--ease-exit),
+      visibility 0s linear var(--dur-state);
+  }
+}

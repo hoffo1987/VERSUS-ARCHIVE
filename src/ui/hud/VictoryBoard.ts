@@ -39,6 +39,8 @@ export interface VictoryBoardOptions {
   waveDuration?: () => number | null;
   /** the foot entered: the LED rail is no longer protected (`zones.releaseSoft(true)`) */
   onFootIn?: () => void;
+  /** insert the root before this #hud child (e.g. `.va-audio`, so Tab reads Rivincita → Titolo → SFX → Volume) */
+  before?: Node | null;
 }
 
 export interface VictoryShowOptions {
@@ -250,7 +252,7 @@ export class VictoryBoard implements VictoryBoardApi {
       this.head,
       this.foot,
     );
-    host.appendChild(this.root);
+    host.insertBefore(this.root, opts.before && opts.before.parentNode === host ? opts.before : null);
 
     // Enter / Space only for keydowns born on the button after the actions appeared (§8.3); no auto-focus
     this.rematchPress = armedPress(

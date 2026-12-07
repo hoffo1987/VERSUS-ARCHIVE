@@ -1,0 +1,303 @@
+/* ───────────────────────────────────────────────────────────────
+   Sheet · .va-modal > .va-card[data-kind] (docs/UI-DESIGN.md §1 «Modificatore», «Abbandono», «Rete»;
+   §3.5; §7.2 «Pausa»; §8.3; §10)
+   One full-screen layer, one card. modifier: zone G under the Masthead, transparent layer.
+   pause / notice: low band, scrim 0.35 (scrimFull ≤ 0.4), the card replaces the low-band occupant.
+   Requires tokens.css, base.css and targa.css (the modifier title reuses .va-targa__line / __title).
+   The #hud prefix outranks the legacy hud.css rules for the same classes (.va-modal grid + 0.45 veil, .va-card).
+   ─────────────────────────────────────────────────────────────── */
+
+/* ── the layer ───────────────────────────────────────────────── */
+#hud .va-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: block;
+  background-color: var(--c-scrim);
+  pointer-events: auto;
+  contain: layout paint;
+  transition:
+    opacity var(--dur-state) var(--ease-enter),
+    background-color var(--dur-state) linear,
+    visibility 0s linear 0s;
+}
+#hud .va-modal.va-hidden {
+  transition:
+    opacity var(--dur-state) var(--ease-exit),
+    background-color var(--dur-state) linear,
+    visibility 0s linear var(--dur-state);
+}
+/* modifier: the layer only catches the click that starts the draft */
+#hud .va-modal[data-kind='modifier'] {
+  background-color: transparent;
+  cursor: pointer;
+}
+/* the modifier is leaving (FLIP to the MOD chip): the table is free again */
+#hud .va-modal.is-leaving {
+  pointer-events: none;
+  cursor: auto;
+}
+
+/* ── the card (common) ───────────────────────────────────────── */
+#hud .va-modal > .va-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  inline-size: fit-content;
+  min-inline-size: 0;
+  max-inline-size: min(var(--span-8), calc(100 * var(--vw) - 2 * var(--edge)));
+  padding: calc(2 * var(--bl)) calc(3 * var(--bl));
+  border: 1px solid var(--c-rule);
+  border-radius: 0;
+  background-color: var(--c-plate);
+  background-image: none;
+  color: var(--c-ink-1);
+  text-align: start;
+  text-transform: none;
+  letter-spacing: 0;
+  contain: layout paint;
+  transform: none;
+  transition:
+    opacity var(--dur-panel) var(--ease-enter),
+    transform var(--dur-panel) var(--ease-enter),
+    visibility 0s linear 0s;
+}
+#hud .va-modal > .va-card.va-hidden {
+  transition:
+    opacity var(--dur-state) var(--ease-exit),
+    transform var(--dur-state) var(--ease-exit),
+    visibility 0s linear var(--dur-state);
+}
+
+/* ── modifier: Targa L1 under the Masthead (§3.6.2, 60–208 at 720p) ── */
+#hud .va-modal > .va-card[data-kind='modifier'] {
+  top: calc(var(--mast-bot) + var(--gut));
+  bottom: auto;
+  pointer-events: none;
+}
+#hud .va-modal > .va-card[data-kind='modifier'].va-hidden {
+  transform: translateY(calc(-1 * var(--move-s)));
+}
+
+/* ── pause / notice: low band, ≈ 520 × 120 at 720p (§3.5), never narrower than 5 columns ── */
+#hud .va-modal > .va-card:is([data-kind='pause'], [data-kind='notice']) {
+  top: auto;
+  bottom: var(--edge-b);
+  min-inline-size: min(calc(5 * var(--col) + 4 * var(--gut)), calc(100 * var(--vw) - 2 * var(--edge)));
+  pointer-events: auto;
+  cursor: auto;
+}
+#hud .va-modal > .va-card:is([data-kind='pause'], [data-kind='notice']).va-hidden {
+  transform: translateY(var(--move-s));
+}
+
+/* ── modifier body ───────────────────────────────────────────── */
+#hud .va-sheet__mod {
+  position: relative;
+  display: block;
+}
+/* «MODIFICATORE DI PARTITA» ………… «Clic o Invio per iniziare» */
+#hud .va-sheet__kick {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(3 * var(--bl));
+  white-space: nowrap;
+}
+#hud .va-sheet__label {
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-label);
+  line-height: var(--lh-label);
+  letter-spacing: var(--tr-label);
+  text-transform: uppercase;
+  color: var(--c-ink-2);
+}
+#hud .va-sheet__hint {
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-meta);
+  line-height: var(--lh-meta);
+  color: var(--c-ink-2);
+}
+#hud .va-sheet__coarse {
+  display: none;
+}
+@media (pointer: coarse) {
+  #hud .va-sheet__fine {
+    display: none;
+  }
+  #hud .va-sheet__coarse {
+    display: inline;
+  }
+}
+/* the effect in one sentence: always shown (fixed-size occupant) */
+#hud .va-sheet__desc {
+  margin: var(--bl) 0 0;
+  max-inline-size: 52ch;
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  color: var(--c-ink-2);
+  white-space: normal;
+  text-wrap: balance;
+}
+/* 2 px bar in the modifier colour (a mark, never text), on the inner bottom edge; no layout height */
+#hud .va-sheet__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(-2 * var(--bl) + 1px);
+  display: block;
+  block-size: 2px;
+  background-color: var(--mc, var(--c-ink-1));
+  pointer-events: none;
+}
+
+/* ── pause / notice body ─────────────────────────────────────── */
+#hud :is(.va-sheet__pause, .va-sheet__notice) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--bl);
+}
+#hud .va-sheet__title {
+  margin: 0;
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: var(--t-title-s);
+  line-height: var(--lh-title-s);
+  letter-spacing: var(--tr-title-s);
+  color: var(--c-ink-1);
+  text-wrap: balance;
+}
+#hud .va-sheet__title.is-upper {
+  text-transform: uppercase;
+}
+#hud .va-sheet__warn {
+  margin: 0;
+  max-inline-size: 52ch;
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  color: var(--c-ink-1);
+}
+#hud .va-sheet__body {
+  margin: 0;
+  max-inline-size: 52ch;
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-body);
+  line-height: var(--lh-body);
+  color: var(--c-ink-2);
+  text-wrap: balance;
+}
+#hud .va-sheet__info {
+  margin: 0;
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-meta);
+  line-height: var(--lh-meta);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--c-ink-2);
+}
+#hud .va-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gut);
+  margin-block-start: var(--bl);
+}
+/* keys line: kbd + word, wraps; hidden on touch screens without hover (no keyboard to read it for) */
+#hud .va-sheet__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--bl) calc(2 * var(--bl));
+  margin: 0;
+  font-family: var(--f-mono);
+  font-weight: 400;
+  font-size: var(--t-meta);
+  line-height: var(--lh-meta);
+  color: var(--c-ink-2);
+}
+#hud .va-sheet__key {
+  white-space: nowrap;
+}
+@media (hover: none) and (pointer: coarse) {
+  #hud .va-sheet__keys {
+    display: none;
+  }
+}
+
+/* ── buttons: Oswald 500 uppercase, 1 px rule; primary on inverted paper ── */
+#hud .va-sheet__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bl);
+  min-block-size: var(--hit);
+  min-inline-size: var(--hit);
+  padding: 0 calc(2 * var(--bl));
+  border: 1px solid var(--c-rule);
+  background-color: var(--c-plate);
+  color: var(--c-ink-1);
+  font-family: var(--f-cond);
+  font-weight: 500;
+  font-size: var(--t-word);
+  line-height: var(--lh-word);
+  letter-spacing: var(--tr-word);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    border-color var(--dur-tap) linear,
+    background-color var(--dur-tap) linear,
+    color var(--dur-tap) linear;
+}
+#hud .va-sheet__btn:hover {
+  border-color: var(--c-ink-1);
+}
+#hud .va-sheet__btn.is-primary {
+  border-color: var(--c-paper);
+  background-color: var(--c-paper);
+  color: var(--c-ground);
+}
+#hud .va-sheet__btn.is-primary:hover {
+  box-shadow: inset 0 0 0 1px var(--c-ground);
+}
+/* the ring sits inside the card's padding (contain: paint clips outside it) */
+#hud .va-sheet__btn:focus-visible,
+#hud .va-sheet__btn.is-primary:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* ── the sheet replaces the low-band occupant (§7.2 «Pausa»): Scheda, Squadra, ticker, victory foot ── */
+#hud:is([data-va-sheet='pause'], [data-va-sheet='notice']) :is(.va-dossier, .va-team, .va-toasts, .va-victory__foot) {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-state) var(--ease-exit),
+    visibility 0s linear var(--dur-state);
+}
+
+/* §7.4: fades only */
+@media (prefers-reduced-motion: reduce) {
+  #hud .va-modal > .va-card,
+  #hud .va-modal > .va-card.va-hidden {
+    transform: none;
+  }
+}
+
+/* §6.6 forced colours: the layer keeps no veil, the card and the bar keep a system edge */
+@media (forced-colors: active) {
+  #hud .va-modal {
+    background-color: transparent;
+  }
+  #hud .va-sheet__bar {
+    background-color: CanvasText;
+  }
+}
