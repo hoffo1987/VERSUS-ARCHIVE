@@ -1,0 +1,74 @@
+import themesJson from '../data/themes.json';
+
+export type PhaseBedId = 'title' | 'draft' | 'showdown' | 'sudden_death' | 'victory';
+
+export type MoodId =
+  | 'epic_boss'
+  | 'shonen_hype'
+  | 'heroic_brass'
+  | 'dark_gothic'
+  | 'heavy_metal'
+  | 'cyber_synth'
+  | 'chiptune_retro'
+  | 'samurai_blade'
+  | 'jazz_noir'
+  | 'cosmic_ethereal'
+  | 'stealth_spy'
+  | 'fighting_arcade'
+  | 'comedy_meme'
+  | 'western_grit';
+
+export interface PhaseBedDef {
+  id: PhaseBedId;
+  url: string;
+  loop: boolean;
+  /** Mix trim relative to music bus (0..1). */
+  volume: number;
+}
+
+export interface MoodDef {
+  id: MoodId;
+  url: string;
+  label: string;
+  volume: number;
+}
+
+export interface CharacterThemeSpec {
+  mood: MoodId;
+  trackId?: number;
+  previewUrl?: string;
+  title?: string;
+  artist?: string;
+  startOffset?: number;
+}
+
+export const PHASE_BEDS: Record<PhaseBedId, PhaseBedDef> = {
+  title: { id: 'title', url: '/assets/music/bed_title.mp3', loop: true, volume: 0.56 },
+  draft: { id: 'draft', url: '/assets/music/bed_draft.mp3', loop: true, volume: 0.46 },
+  showdown: { id: 'showdown', url: '/assets/music/bed_showdown.mp3', loop: true, volume: 0.54 },
+  sudden_death: { id: 'sudden_death', url: '/assets/music/bed_sudden_death.mp3', loop: true, volume: 0.58 },
+  victory: { id: 'victory', url: '/assets/music/stinger_victory.mp3', loop: false, volume: 0.62 },
+};
+
+export const FALLBACK_MOODS: Record<MoodId, MoodDef> = {
+  epic_boss: { id: 'epic_boss', url: '/assets/themes/fallback/epic_boss.mp3', label: 'Tema Epico', volume: 0.62 },
+  shonen_hype: { id: 'shonen_hype', url: '/assets/themes/fallback/shonen_hype.mp3', label: 'Carica Shonen', volume: 0.62 },
+  heroic_brass: { id: 'heroic_brass', url: '/assets/themes/fallback/heroic_brass.mp3', label: 'Marcia Eroica', volume: 0.62 },
+  dark_gothic: { id: 'dark_gothic', url: '/assets/themes/fallback/dark_gothic.mp3', label: 'Ombra Gotica', volume: 0.62 },
+  heavy_metal: { id: 'heavy_metal', url: '/assets/themes/fallback/heavy_metal.mp3', label: 'Riff Metal', volume: 0.6 },
+  cyber_synth: { id: 'cyber_synth', url: '/assets/themes/fallback/cyber_synth.mp3', label: 'Sintesi Cyber', volume: 0.62 },
+  chiptune_retro: { id: 'chiptune_retro', url: '/assets/themes/fallback/chiptune_retro.mp3', label: 'Tema 8-Bit', volume: 0.58 },
+  samurai_blade: { id: 'samurai_blade', url: '/assets/themes/fallback/samurai_blade.mp3', label: 'Lama d’Oriente', volume: 0.62 },
+  jazz_noir: { id: 'jazz_noir', url: '/assets/themes/fallback/jazz_noir.mp3', label: 'Jazz Noir', volume: 0.62 },
+  cosmic_ethereal: { id: 'cosmic_ethereal', url: '/assets/themes/fallback/cosmic_ethereal.mp3', label: 'Cosmo Etereo', volume: 0.62 },
+  stealth_spy: { id: 'stealth_spy', url: '/assets/themes/fallback/stealth_spy.mp3', label: 'Infiltrazione', volume: 0.62 },
+  fighting_arcade: { id: 'fighting_arcade', url: '/assets/themes/fallback/fighting_arcade.mp3', label: 'Arena Arcade', volume: 0.6 },
+  comedy_meme: { id: 'comedy_meme', url: '/assets/themes/fallback/comedy_meme.mp3', label: 'Tema Cult', volume: 0.6 },
+  western_grit: { id: 'western_grit', url: '/assets/themes/fallback/western_grit.mp3', label: 'Frontiera', volume: 0.62 },
+};
+
+const THEMES_MAP = themesJson as Record<string, CharacterThemeSpec>;
+
+export function getCharacterTheme(id: string): CharacterThemeSpec {
+  return THEMES_MAP[id] ?? { mood: 'epic_boss' };
+}

@@ -1,4 +1,5 @@
 import type { AudioManager } from '../../engine/AudioManager';
+import type { MusicManager, NowPlaying } from '../../engine/MusicManager';
 import { flag, h, renderRichText, setText, setVar } from './dom';
 import { icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
@@ -114,17 +115,31 @@ export class SystemCorner {
   }
 }
 
+export interface AudioControlSnapshot {
+  muted: boolean;
+  volume: number;
+  musicMuted: boolean;
+  musicVolume: number;
+}
+
+type AudioStateListener = (muted: boolean, volume: number, musicMuted: boolean, musicVolume: number) => void;
+
 /**
  * Sound key (`.va-audio`), top right, always there: the icon key mutes (`[data-mute]`, a switch);
- * the volume slider (`[data-vol]`) lives in a small popover that opens on hover / focus.
+ * the dual SFX & Musica controls (`[data-vol]`, `[data-music-mute]`, `[data-music-vol]`) live
+ * inside a stacked enamel popover that opens on hover / focus.
  */
 export class AudioControl {
   readonly el: HTMLDivElement;
   private readonly btn: HTMLButtonElement;
   private readonly slider: HTMLInputElement;
-  private readonly listeners = new Set<(muted: boolean, volume: number) => void>();
+  private readonly musicBtn: HTMLButtonElement;
+  private readonly musicSlider: HTMLInputElement;
+  private readonly listeners = new Set<AudioStateListener>();
   private muted = false;
   private volume = 1;
+  private musicMuted = false;
+  private musicVolume = 0.72;
 
   constructor(private readonly audio: AudioManager) {
     this.btn = h(
@@ -149,38 +164,100 @@ export class AudioControl {
       'data-vol': '',
       'aria-label': 'Volume effetti sonori',
     });
-    const pop = h('div', 'va-audio__pop', null, icon('soundOff', 'va-ico va-audio__min'), this.slider, icon('soundOn', 'va-ico va-audio__max'));
+
+    this.musicBtn = h(
+      'button',
+      'va-audio__mbtn',
+      {
+        type: 'button',
+        'data-music-mute': '',
+        role: 'switch',
+        'aria-checked': 'true',
+        'aria-label': 'Musica',
+        title: 'Musica on/off',
+      },
+      icon('musicOn', 'va-ico va-audio__mon'),
+      icon('musicOff', 'va-ico va-audio__moff'),
+    );
+    this.musicSlider = h('input', 'va-range', {
+      type: 'range',
+      min: 0,
+      max: 100,
+      'data-music-vol': '',
+      'aria-label': 'Volume musica',
+    });
+
+    const rowSfx = h(
+      'div',
+      'va-audio__row',
+      null,
+      icon('soundOff', 'va-ico va-audio__min'),
+      this.slider,
+      icon('soundOn', 'va-ico va-audio__max'),
+    );
+    const rowMusic = h(
+      'div',
+      'va-audio__row va-audio__row--music',
+      null,
+      this.musicBtn,
+      this.musicSlider,
+      icon('musicOn', 'va-ico va-audio__max'),
+    );
+    const pop = h('div', 'va-audio__pop', null, rowSfx, rowMusic);
     this.el = h('div', 'va-audio', { 'data-interactive': '' }, this.btn, pop);
 
-    audio.onChange(({ muted, volume }) => {
+    audio.onChange(({ muted, volume, musicMuted, musicVolume }) => {
       this.muted = muted;
       this.volume = volume;
+      this.musicMuted = musicMuted;
+      this.musicVolume = musicVolume;
+
       this.btn.setAttribute('aria-checked', String(!muted));
       flag(this.el, 'is-muted', muted);
       this.slider.value = String(Math.round(volume * 100));
       setVar(this.slider, '--pct', `${Math.round(volume * 100)}%`);
-      for (const cb of this.listeners) cb(muted, volume);
+
+      this.musicBtn.setAttribute('aria-checked', String(!musicMuted));
+      flag(this.el, 'is-music-muted', musicMuted);
+      this.musicSlider.value = String(Math.round(musicVolume * 100));
+      setVar(this.musicSlider, '--pct', `${Math.round(musicVolume * 100)}%`);
+
+      for (const cb of this.listeners) cb(muted, volume, musicMuted, musicVolume);
     });
 
     this.btn.addEventListener('click', () => {
       this.btn.blur();
       audio.toggleMute();
     });
+    this.musicBtn.addEventListener('click', () => {
+      this.musicBtn.blur();
+      audio.toggleMusicMute();
+    });
     bindRange(this.slider, audio);
+    bindMusicRange(this.musicSlider, audio);
   }
 
   /** Other audio controls (the pause sheet) mirror the state. */
-  onState(cb: (muted: boolean, volume: number) => void): void {
+  onState(cb: AudioStateListener): void {
     this.listeners.add(cb);
-    cb(this.muted, this.volume);
+    cb(this.muted, this.volume, this.musicMuted, this.musicVolume);
   }
 
-  get state(): { muted: boolean; volume: number } {
-    return { muted: this.muted, volume: this.volume };
+  get state(): AudioControlSnapshot {
+    return {
+      muted: this.muted,
+      volume: this.volume,
+      musicMuted: this.musicMuted,
+      musicVolume: this.musicVolume,
+    };
   }
 
   toggleMute(): void {
     this.audio.toggleMute();
+  }
+
+  toggleMusicMute(): void {
+    this.audio.toggleMusicMute();
   }
 }
 
@@ -192,4 +269,63 @@ export function bindRange(slider: HTMLInputElement, audio: AudioManager): void {
     audio.setVolume(val / 100);
   });
   slider.addEventListener('change', () => audio.play('card_place', { volume: 0.85 }));
+}
+
+/** Music bus volume range wired to the audio manager (shared by the sound popover and the pause sheet). */
+export function bindMusicRange(slider: HTMLInputElement, audio: AudioManager): void {
+  slider.addEventListener('input', () => {
+    const val = Number(slider.value);
+    setVar(slider, '--pct', `${val}%`);
+    audio.setMusicVolume(val / 100);
+  });
+}
+
+/**
+ * Editorial Now-Playing micro-pill (`.va-nowplaying`) displayed beneath `.va-audio`
+ * whenever a character theme is active. Non-interactive, zero innerHTML, transform-only equalizer.
+ */
+export class NowPlayingBadge {
+  readonly el: HTMLDivElement;
+  private readonly titleEl: HTMLSpanElement;
+  private readonly artistEl: HTMLSpanElement;
+  private track: NowPlaying | null = null;
+  private muted = false;
+
+  constructor(audio: AudioManager, music?: MusicManager) {
+    const bars = h(
+      'span',
+      'va-np__bars',
+      { 'aria-hidden': 'true' },
+      h('i', 'va-np__bar'),
+      h('i', 'va-np__bar'),
+      h('i', 'va-np__bar'),
+    );
+    this.titleEl = h('span', 'va-np__title');
+    this.artistEl = h('span', 'va-np__artist');
+    const textCol = h('div', 'va-np__text', null, this.titleEl, this.artistEl);
+    this.el = h('div', 'va-nowplaying va-hidden', { 'aria-hidden': 'true' }, bars, textCol);
+    this.el.inert = true;
+
+    audio.onChange(({ muted, musicMuted }) => {
+      this.muted = muted || musicMuted;
+      this.sync();
+    });
+
+    music?.onTrackChange((t) => {
+      this.track = t;
+      this.sync();
+    });
+  }
+
+  private sync(): void {
+    const t = this.track;
+    if (!t) {
+      void dismiss(this.el, 'fade', { duration: 180 });
+      return;
+    }
+    setText(this.titleEl, t.title);
+    setText(this.artistEl, t.artist);
+    flag(this.el, 'is-muted', this.muted);
+    present(this.el, 'fade-lift', { duration: 220 });
+  }
 }

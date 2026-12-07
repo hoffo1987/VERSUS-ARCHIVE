@@ -884,11 +884,11 @@
   top: calc(100% + 10px);
   right: 0;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
-  width: 210px;
+  width: 244px;
   padding: 10px 12px;
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--surf-enamel);
   color: var(--paper-2);
   box-shadow: var(--sh-enamel);
@@ -899,6 +899,45 @@
     opacity var(--dur-state) ease,
     transform var(--dur-state) ease,
     visibility 0s linear var(--dur-state);
+}
+.va-audio__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.va-audio__row--music {
+  padding-top: 6px;
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+.va-audio__mbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  color: var(--paper-2);
+  cursor: pointer;
+  transition: background var(--dur-state) ease, color var(--dur-state) ease;
+}
+.va-audio__mbtn:hover,
+.va-audio__mbtn:focus-visible {
+  background: rgb(255 255 255 / 0.2);
+}
+.va-audio__moff,
+.va-audio.is-music-muted .va-audio__mon {
+  display: none;
+}
+.va-audio.is-music-muted .va-audio__moff {
+  display: block;
+}
+.va-audio.is-music-muted .va-audio__mbtn {
+  color: var(--paper-3);
 }
 .va-hud[data-gallery='1'] .va-audio__pop {
   right: auto;
@@ -921,6 +960,91 @@
   visibility: visible;
   transform: none;
   transition-delay: 0s;
+}
+
+.va-nowplaying {
+  position: absolute;
+  top: calc(var(--edge) + var(--hit) + 12px);
+  right: var(--edge);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(260px, 44vw);
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  background: var(--surf-enamel);
+  color: var(--paper-2);
+  box-shadow: var(--sh-enamel);
+  pointer-events: none;
+}
+.va-hud:has(.va-top:not(.va-hidden)) .va-nowplaying {
+  top: calc(var(--va-top-h) + 12px);
+}
+.va-hud:has(.va-net:not(.va-hidden)) .va-nowplaying {
+  top: calc(var(--va-top-h) + 52px);
+}
+.va-hud[data-gallery='1'] .va-nowplaying {
+  right: auto;
+  left: var(--edge);
+  top: calc(var(--edge) + var(--hit) + 12px);
+}
+.va-np__bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  flex: none;
+}
+.va-np__bar {
+  display: block;
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--accent, #e6b84c);
+  transform-origin: bottom center;
+  animation: va-eq 0.9s ease-in-out infinite alternate;
+}
+.va-np__bar:nth-child(2) {
+  animation-delay: 0.22s;
+  animation-duration: 0.72s;
+}
+.va-np__bar:nth-child(3) {
+  animation-delay: 0.44s;
+  animation-duration: 1.05s;
+}
+.va-nowplaying.is-muted .va-np__bar {
+  animation: none;
+  transform: scaleY(0.25);
+  opacity: 0.5;
+}
+@keyframes va-eq {
+  0% {
+    transform: scaleY(0.32);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+.va-np__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+.va-np__title {
+  font-size: var(--t-small);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.va-np__artist {
+  font-size: 10px;
+  color: var(--paper-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ══ masthead ══════════════════════════════════════════════════ */
@@ -2522,6 +2646,7 @@
   margin-top: 20px;
 }
 .va-card__keys [data-no],
+.va-card__keys [data-help],
 .va-card__keys [data-yes],
 .va-card__vol {
   grid-column: 1 / -1;
@@ -2532,6 +2657,7 @@
   font-size: var(--t-body);
 }
 .va-card__keys [data-no],
+.va-card__keys [data-help],
 .va-card__keys [data-yes] {
   justify-content: center;
 }
@@ -2539,10 +2665,13 @@
   margin-left: 4px;
 }
 .va-card__off,
-.va-card__audio.is-muted .va-card__on {
+.va-card__audio.is-muted .va-card__on,
+.va-card__moff,
+.va-card__music.is-muted .va-card__mon {
   display: none;
 }
-.va-card__audio.is-muted .va-card__off {
+.va-card__audio.is-muted .va-card__off,
+.va-card__music.is-muted .va-card__moff {
   display: block;
 }
 .va-card__vol {

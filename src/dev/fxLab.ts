@@ -4,6 +4,7 @@ import { RendererManager } from '../engine/RendererManager';
 import { SceneManager } from '../engine/SceneManager';
 import { SlabFactory, type Slab } from '../engine/SlabFactory';
 import { AudioManager } from '../engine/AudioManager';
+import { MusicManager } from '../engine/MusicManager';
 import { ensureFonts } from '../engine/textures';
 import { setSurfaceDetail } from '../engine/materials';
 import { slotCenter, pedestalAnchor } from '../engine/layout';
@@ -112,9 +113,11 @@ export async function runLab(): Promise<void> {
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
   const audio = new AudioManager();
   audio.attachUnlock();
+  const music = new MusicManager(audio);
   void audio.load(SFX_MANIFEST);
+  void music.init();
   const factory = new SlabFactory();
-  const vfx = new VFXManager(rm, sm, audio);
+  const vfx = new VFXManager(rm, sm, audio, music);
   const director = new EntranceDirector(vfx);
   const inspect = new InspectController(sm, rm.canvas, audio, (on) => rm.setFocus(on));
 

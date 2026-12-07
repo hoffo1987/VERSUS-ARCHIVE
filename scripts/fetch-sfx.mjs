@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 /**
- * VERSUS // ARCHIVE — SFX pipeline (real recordings only, zero music, zero synthesis).
+ * VERSUS // ARCHIVE — Restyled SFX pipeline (real recordings only, zero synthesis).
  *
  * Sources: scripts/sfx-sources.json — array of
- *   { key, url, backupUrl?, trimStart?, maxDuration?, title, pageUrl, license, attribution }
- *   discovered with Firecrawl (Openverse / Freesound CC0, BigSoundBank).
+ *   { key, url, backupUrl?, trimStart?, maxDuration?, highpass?, layers?, title, pageUrl, license, attribution }
+ *   sourced from Mixkit (Mixkit Sound Effects Free License) and Freesound (CC0-1.0).
  *
- * For every key: download → validate (audio content-type, size) → [ffmpeg] trim leading silence,
- * cut to maxDuration, peak-normalise to −1 dBFS, short fade-out → public/assets/sfx/<key>.mp3
+ * For every key: download (or layer composite real recordings) → validate (audio content-type, size) →
+ * [ffmpeg] trim leading silence, cut to maxDuration, optional highpass, 3ms anti-click fade-in,
+ * peak-normalise to −1 dBFS, gentle fade-out → public/assets/sfx/<key>.mp3
  * Also writes public/assets/sfx/CREDITS.md with licence + attribution of every clip.
  *
- * Usage: node scripts/fetch-sfx.mjs [--force] [--only key1,key2]
+ * Usage: node scripts/fetch-sfx.mjs [--force] [--prune] [--only key1,key2]
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, rmSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, rmSync, copyFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -23,10 +24,11 @@ const OUT_DIR = resolve(root, 'public/assets/sfx');
 const SOURCES = resolve(root, 'scripts/sfx-sources.json');
 const REPORT = resolve(root, 'scripts/sfx-report.json');
 const MIN_BYTES = 1500;
-const UA = 'VersusArchiveAssetFetcher/1.0 (+local game build)';
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
 const args = process.argv.slice(2);
 const force = args.includes('--force');
+const prune = args.includes('--prune') || force;
 const onlyArg = args.find((a) => a.startsWith('--only'));
 const only = onlyArg ? (onlyArg.includes('=') ? onlyArg.split('=')[1] : args[args.indexOf(onlyArg) + 1]).split(',') : null;
 
@@ -60,17 +62,27 @@ function peakDb(file) {
   return m ? parseFloat(m[1]) : 0;
 }
 
+function truePeakDb(file) {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' });
+  const m = /True peak:\s*\n\s*Peak:\s*(-?[\d.]+)\s*dBFS/.exec(r.stderr ?? '');
+  return m ? parseFloat(m[1]) : -99;
+}
+
 function master(inFile, outFile, s) {
   const trimmed = resolve(work, `${s.key}.trim.wav`);
   const pre = ['-hide_banner', '-loglevel', 'error', '-y'];
   const ss = Math.max(0, Number(s.trimStart) || 0);
   const maxD = Math.max(0.05, Number(s.maxDuration) || 3.5);
-  // 1) cut + remove leading silence
+  const hp = Number(s.highpass) || 24;
+  const trimFilter = s.keepLeadingSilence
+    ? 'anull'
+    : 'silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.004';
+  const af1 = `highpass=f=${hp},${trimFilter}`;
   execFileSync('ffmpeg', [
     ...pre,
     '-ss', String(ss),
     '-i', inFile,
-    '-af', 'silenceremove=start_periods=1:start_threshold=-48dB:start_silence=0.005',
+    '-af', af1,
     '-t', String(maxD),
     '-ac', '2',
     '-ar', '44100',
@@ -78,24 +90,85 @@ function master(inFile, outFile, s) {
   ]);
   const d = probeDuration(trimmed);
   if (d < 0.02) throw new Error('empty after trim');
-  // 2) peak-normalise to −1 dBFS + gentle fade-out
-  const gain = Math.min(18, -1 - peakDb(trimmed));
-  const fade = Math.min(0.15, d * 0.25);
-  execFileSync('ffmpeg', [
-    ...pre,
-    '-i', trimmed,
-    '-af', `volume=${gain.toFixed(2)}dB,afade=t=out:st=${Math.max(0, d - fade).toFixed(3)}:d=${fade.toFixed(3)}`,
-    '-codec:a', 'libmp3lame',
-    '-b:a', '160k',
-    outFile,
-  ]);
+  const drive = Math.max(0, Math.min(10, Number(s.driveDb) || 0));
+  const gain = Math.min(22, -2.0 - peakDb(trimmed) + drive);
+  const fadeIn = Math.min(0.003, d * 0.1);
+  const fadeOut = Math.min(s.fadeOut ?? 0.14, d * 0.28);
+  const encodeWith = (postTrimDb) => {
+    const post = postTrimDb < -0.05 ? `,volume=${postTrimDb.toFixed(2)}dB` : '';
+    execFileSync('ffmpeg', [
+      ...pre,
+      '-i', trimmed,
+      '-af', `volume=${gain.toFixed(2)}dB,alimiter=limit=0.75:attack=0.5:release=35:level=false${post},afade=t=in:ss=0:d=${fadeIn.toFixed(4)},afade=t=out:st=${Math.max(0, d - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`,
+      '-codec:a', 'libmp3lame',
+      '-b:a', '160k',
+      outFile,
+    ]);
+  };
+  encodeWith(0);
+  const tp = truePeakDb(outFile);
+  if (tp > -0.95) {
+    encodeWith(-1.6 - tp);
+  }
   rmSync(trimmed, { force: true });
   return { duration: probeDuration(outFile), gainDb: Math.round(gain * 10) / 10 };
+}
+
+async function handleComposite(s, out) {
+  if (!hasFfmpeg) throw new Error('ffmpeg required for composite SFX');
+  const pre = ['-hide_banner', '-loglevel', 'error', '-y'];
+  const layerFiles = [];
+  for (let i = 0; i < s.layers.length; i++) {
+    const L = s.layers[i];
+    const { buf, ext } = await download(L.url);
+    const raw = resolve(work, `${s.key}.L${i}.raw${ext}`);
+    const prep = resolve(work, `${s.key}.L${i}.wav`);
+    writeFileSync(raw, buf);
+    const filters = [];
+    if (!L.keepLeadingSilence) filters.push('silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.003');
+    if (L.gainDb) filters.push(`volume=${L.gainDb}dB`);
+    const ms = Math.round((Number(L.delay) || 0) * 1000);
+    if (ms > 0) filters.push(`adelay=${ms}|${ms}`);
+    execFileSync('ffmpeg', [
+      ...pre,
+      '-ss', String(Math.max(0, Number(L.trimStart) || 0)),
+      '-i', raw,
+      '-t', String(Number(L.duration) || 2),
+      '-ac', '2',
+      '-ar', '44100',
+      ...(filters.length ? ['-af', filters.join(',')] : []),
+      prep,
+    ]);
+    rmSync(raw, { force: true });
+    layerFiles.push(prep);
+  }
+  const mixed = resolve(work, `${s.key}.mix.wav`);
+  const inputs = layerFiles.flatMap((f) => ['-i', f]);
+  execFileSync('ffmpeg', [
+    ...pre,
+    ...inputs,
+    '-filter_complex', `amix=inputs=${layerFiles.length}:duration=longest:normalize=0`,
+    '-ac', '2',
+    '-ar', '44100',
+    mixed,
+  ]);
+  for (const f of layerFiles) rmSync(f, { force: true });
+  const info = master(mixed, out, { ...s, trimStart: 0, keepLeadingSilence: true });
+  rmSync(mixed, { force: true });
+  return { key: s.key, status: 'ok', url: s.url, ...info };
 }
 
 async function handle(s) {
   const out = resolve(OUT_DIR, `${s.key}.mp3`);
   if (!force && existsSync(out) && statSync(out).size >= MIN_BYTES) return { key: s.key, status: 'cached' };
+  if (Array.isArray(s.layers) && s.layers.length > 0) {
+    try {
+      return await handleComposite(s, out);
+    } catch (e) {
+      // fall through to standard url/backupUrl if composite failed
+      console.warn(`composite fallback for ${s.key}: ${e.message}`);
+    }
+  }
   const errors = [];
   for (const url of [s.url, s.backupUrl, ...(s.alternates ?? [])].filter(Boolean)) {
     try {
@@ -115,6 +188,16 @@ async function handle(s) {
   return { key: s.key, status: 'failed', errors };
 }
 
+if (prune && !only) {
+  const expected = new Set(sources.map((s) => `${s.key}.mp3`));
+  for (const f of readdirSync(OUT_DIR)) {
+    if (f.endsWith('.mp3') && !expected.has(f)) {
+      rmSync(resolve(OUT_DIR, f), { force: true });
+      console.log(`pruned stale ${f}`);
+    }
+  }
+}
+
 const list = sources.filter((s) => !only || only.includes(s.key));
 const results = [];
 for (let i = 0; i < list.length; i += 4) {
@@ -126,15 +209,14 @@ for (let i = 0; i < list.length; i += 4) {
   }
 }
 
-const prev = existsSync(REPORT) ? JSON.parse(readFileSync(REPORT, 'utf8')) : { results: {} };
+const prev = existsSync(REPORT) && only ? JSON.parse(readFileSync(REPORT, 'utf8')) : { results: {} };
 for (const r of results) prev.results[r.key] = r;
 writeFileSync(REPORT, JSON.stringify({ updated: new Date().toISOString(), results: prev.results }, null, 2));
 
-// credits
 const lines = [
   '# VERSUS // ARCHIVE — SFX credits',
   '',
-  'Real sound effects only (no music). Each file was trimmed / normalised for the game.',
+  'Real sound effects only (zero procedural synthesis). Each file was trimmed, cleaned, and peak-normalised for the game.',
   '',
   '| key | clip | licence | attribution | source |',
   '|---|---|---|---|---|',

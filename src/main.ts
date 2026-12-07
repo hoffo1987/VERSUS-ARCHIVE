@@ -12,6 +12,7 @@ import { RendererManager } from './engine/RendererManager';
 import { SceneManager } from './engine/SceneManager';
 import { SlabFactory } from './engine/SlabFactory';
 import { AudioManager } from './engine/AudioManager';
+import { MusicManager } from './engine/MusicManager';
 import { ensureFonts } from './engine/textures';
 import { setSurfaceDetail } from './engine/materials';
 import { SFX_MANIFEST } from './config/sfxManifest';
@@ -119,11 +120,13 @@ async function boot(): Promise<void> {
   curtain.set(0.55, 'effetti sonori');
   const audio = new AudioManager();
   audio.attachUnlock();
+  const music = new MusicManager(audio);
   await audio.load(SFX_MANIFEST, (done, total) => curtain.set(0.55 + 0.3 * (done / total), `effetti sonori ${done}/${total}`));
+  void music.init();
 
   curtain.set(0.9, 'archivio');
   const factory = new SlabFactory();
-  const vfx = new VFXManager(rm, sm, audio);
+  const vfx = new VFXManager(rm, sm, audio, music);
   // effects build their meshes when they play: a shader seen for the first time is compiled off the frame
   // instead of freezing it (see ShaderGate)
   const gate = new ShaderGate({
@@ -142,10 +145,10 @@ async function boot(): Promise<void> {
     vfx.density = q === 'low' ? 0.6 : 1;
   });
   const entrance = new EntranceDirector(vfx);
-  const hud = new HUDController(document.getElementById('hud')!, audio);
+  const hud = new HUDController(document.getElementById('hud')!, audio, music);
   // the HUD lays out from the camera's destination pose and drives the table's diegetic labels
   hud.attach({ rig: sm.rig, table: sm });
-  const director = new MatchDirector({ rm, sm, vfx, audio, factory, entrance, hud });
+  const director = new MatchDirector({ rm, sm, vfx, audio, music, factory, entrance, hud });
   director.bindInput(rm.canvas);
   probe.director = director;
   probe.phases = director.phaseLog;
@@ -212,7 +215,7 @@ async function boot(): Promise<void> {
   }
   probe.ready = true;
 
-  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, director, entrance, hud, THREE, gsap, backend };
+  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, music, director, entrance, hud, THREE, gsap, backend };
 }
 
 // phones: `data-form` on <html> before the first HUD paint (docs/UI-DESIGN.md «Telefono»)

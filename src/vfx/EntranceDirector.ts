@@ -130,7 +130,7 @@ class InternalHandle implements EntranceHandle {
 
     // ── prelude: the vault wakes up ──
     pre.call(() => {
-      fx.sfx('card_draw', { volume: 0.8 });
+      fx.sfx('card_draw', { volume: isMythic ? 0.35 : 0.8 });
       fx.pedestalGlow(meta.accent, 2 + meta.lightBoost * 1.2, 0.25);
       fx.pedestalKick(isMythic ? 14 : 5 + meta.tier * 2, 1.4);
       const keyCol = WARM.clone().lerp(primary, isMythic ? 0.35 : 0.22);
@@ -153,6 +153,12 @@ class InternalHandle implements EntranceHandle {
       } else {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
       }
+      vfx.music?.playCharacter(character.id, {
+        delay: isMythic ? 0.52 : 0.08,
+        fadeIn: isMythic ? 0.65 : 0.25,
+        duck: isMythic ? 0.36 : 0.62,
+        duckHold: isMythic ? Math.max(1.2, (this.duration || 2.5) - 0.5) : 0.75,
+      });
     }, [], 0);
 
     const tl = gsap.timeline({ paused: true });
@@ -179,6 +185,7 @@ class InternalHandle implements EntranceHandle {
   skip(): void {
     if (this.finished) return;
     this.master.kill();
+    this.vfx.audio.duckMusic(1, 0, 0.05, 0.35);
     this.finish(true);
   }
 

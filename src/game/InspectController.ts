@@ -190,7 +190,7 @@ export class InspectController {
     // maximum quality for the close-up: supersampled frame, reprinted plaque / stats / certificate
     this.focus?.(true);
     slab.setDetail(true);
-    this.audio?.play('card_whoosh', { volume: 0.7 });
+    this.audio?.play('card_inspect_open', { volume: 0.8 });
     this.onChange(slab);
     return true;
   }
@@ -203,7 +203,7 @@ export class InspectController {
     this.pointers.clear();
     this.anim?.kill();
     this.spinX = this.spinY = 0;
-    this.audio?.play('card_whoosh', { volume: 0.5, pitchJitter: 0.04 });
+    this.audio?.play('card_inspect_close', { volume: 0.7, pitchJitter: 0.04 });
     this.sm.setAmbience(held.ambience, 0.6);
     this.sm.rig.lensShift = held.lensShift;
     this.onChange(null);
@@ -267,7 +267,7 @@ export class InspectController {
   /** Turn the slab over (about the screen's vertical axis) to see its back, or back to the front. */
   flip(): void {
     if (!this.held || this.closing) return;
-    this.audio?.play('ui_swap', { volume: 0.55 });
+    this.audio?.play('card_inspect_flip', { volume: 0.75 });
     const turn = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI);
     this.rotateTo(turn.multiply(this.userQ.clone()));
   }

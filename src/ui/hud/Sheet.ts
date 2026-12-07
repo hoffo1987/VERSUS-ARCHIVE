@@ -1,7 +1,7 @@
 import type { AudioManager } from '../../engine/AudioManager';
 import type { ModifierDef } from '../../game/types';
 import type { AudioControl } from './Chrome';
-import { bindRange } from './Chrome';
+import { bindMusicRange, bindRange } from './Chrome';
 import { flag, h, setText, setVar } from './dom';
 import { icon, modIcon } from './glyphs';
 import { buildHowTo } from './HowTo';
@@ -19,8 +19,8 @@ const SPRING = 'cubic-bezier(0.34, 1.42, 0.64, 1)';
 /**
  * One centred ivory card (`.va-modal > .va-card[data-kind]`) for three mutually exclusive moments:
  * - `modifier`: the match rule, announced once, then it flies into the masthead chip;
- * - `pause`: «Partita in pausa» with big keys Riprendi / Come si gioca / Audio / Abbandona. The card *is* the
- *   confirmation: «Abbandona» (`[data-yes]`) quits, «Riprendi» (`[data-no]`) or Esc resumes;
+ * - `pause`: «Partita in pausa» with big keys Riprendi / Come si gioca / Audio / Musica / Abbandona. The card *is*
+ *   the confirmation: «Abbandona» (`[data-yes]`) quits, «Riprendi» (`[data-no]`) or Esc resumes;
  * - `notice`: online disconnects and closed rooms (`[data-ok]`).
  */
 export class Sheet {
@@ -41,6 +41,10 @@ export class Sheet {
   private readonly audioWord: HTMLSpanElement;
   private readonly volRow: HTMLDivElement;
   private readonly volSlider: HTMLInputElement;
+  private readonly musicBtn: HTMLButtonElement;
+  private readonly musicWord: HTMLSpanElement;
+  private readonly musicVolRow: HTMLDivElement;
+  private readonly musicVolSlider: HTMLInputElement;
   private readonly okBtn: HTMLButtonElement;
 
   private kind: SheetKind = 'none';
@@ -91,6 +95,19 @@ export class Sheet {
     );
     this.volSlider = h('input', 'va-range', { type: 'range', min: 0, max: 100, 'aria-label': 'Volume effetti sonori' });
     this.volRow = h('div', 'va-card__vol', null, icon('soundOff', 'va-ico'), this.volSlider, icon('soundOn', 'va-ico'));
+
+    this.musicWord = h('span', '', { text: 'Musica attiva' });
+    this.musicBtn = h(
+      'button',
+      'va-key va-key--tall va-card__music',
+      { type: 'button', 'data-music': '', role: 'switch', 'aria-checked': 'true' },
+      icon('musicOn', 'va-ico va-card__mon'),
+      icon('musicOff', 'va-ico va-card__moff'),
+      this.musicWord,
+    );
+    this.musicVolSlider = h('input', 'va-range', { type: 'range', min: 0, max: 100, 'data-music-vol': '', 'aria-label': 'Volume musica' });
+    this.musicVolRow = h('div', 'va-card__vol va-card__mvol', null, icon('musicOff', 'va-ico'), this.musicVolSlider, icon('musicOn', 'va-ico'));
+
     this.yesBtn = h(
       'button',
       'va-key va-key--danger va-key--tall',
@@ -100,7 +117,7 @@ export class Sheet {
     );
     this.okBtn = h('button', 'va-key va-key--brass va-key--wide va-hidden', { type: 'button', 'data-ok': '', text: 'Ok' });
 
-    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.helpBtn, this.audioBtn, this.volRow, this.yesBtn);
+    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.audioBtn, this.musicBtn, this.volRow, this.musicVolRow, this.helpBtn, this.yesBtn);
 
     this.noBtn.addEventListener('click', () => {
       this.onClickSfx();
@@ -117,6 +134,9 @@ export class Sheet {
     this.audioBtn.addEventListener('click', () => {
       audioControl.toggleMute();
     });
+    this.musicBtn.addEventListener('click', () => {
+      audioControl.toggleMusicMute();
+    });
     this.okBtn.addEventListener('click', () => {
       this.onClickSfx();
       const fn = this.noticeDone;
@@ -124,14 +144,21 @@ export class Sheet {
       fn?.();
     });
 
-    audioControl.onState((muted, volume) => {
+    audioControl.onState((muted, volume, musicMuted, musicVolume) => {
       this.audioBtn.setAttribute('aria-checked', String(!muted));
       flag(this.audioBtn, 'is-muted', muted);
       setText(this.audioWord, muted ? 'Audio spento' : 'Audio attivo');
       this.volSlider.value = String(Math.round(volume * 100));
       setVar(this.volSlider, '--pct', `${Math.round(volume * 100)}%`);
+
+      this.musicBtn.setAttribute('aria-checked', String(!musicMuted));
+      flag(this.musicBtn, 'is-muted', musicMuted);
+      setText(this.musicWord, musicMuted ? 'Musica spenta' : 'Musica attiva');
+      this.musicVolSlider.value = String(Math.round(musicVolume * 100));
+      setVar(this.musicVolSlider, '--pct', `${Math.round(musicVolume * 100)}%`);
     });
     bindRange(this.volSlider, audio);
+    bindMusicRange(this.musicVolSlider, audio);
 
     this.mainView = h(
       'div',
