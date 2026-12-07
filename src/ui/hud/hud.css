@@ -469,6 +469,7 @@
   font-size: var(--t-lead);
   font-weight: 500;
   color: var(--paper-2);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 0 14px rgb(0 0 0 / 0.45);
 }
 
 .va-title__menu {
@@ -1645,7 +1646,7 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: clamp(6px, calc(0.8 * var(--u)), 10px);
-  padding-top: 8px;
+  padding-top: 12px;
 }
 .va-dock__keys {
   display: flex;
@@ -1819,7 +1820,7 @@
 }
 .va-tile__flag {
   position: absolute;
-  top: -10px;
+  top: -15px;
   left: 50%;
   translate: -50% 0;
   z-index: 2;
