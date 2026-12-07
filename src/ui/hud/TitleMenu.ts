@@ -197,6 +197,7 @@ export class TitleMenu {
           btn,
           (_e, via) => {
             this.lastVia = via;
+            this.lobby.noteVia(via);
             this.click();
             actions[it.key]();
           },

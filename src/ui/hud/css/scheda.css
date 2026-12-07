@@ -58,6 +58,10 @@
   grid-template-areas:
     'id cols'
     'foot foot';
+  /* half a baseline between the columns and the foot: with the columns' 1 px rules the natural card is 140 px at
+     720p (4 + 104 + 2 + 24 + 4 + 2 rules), inside the 141 px the soft rail leaves, so the decision stays full with
+     its base+bonus bars (§3.5 «≈ 800 × 140», §3.6.1, §9) */
+  row-gap: var(--hb);
 }
 /* swap: no identity, no aggregate balance; the captain note (when present) is an implicit full-width row */
 .va-dossier[data-mode='swap'][data-stage='in'] {

@@ -635,6 +635,7 @@ export class Pedestal {
   /** Rad/s of the milled ring. */
   spinSpeed = 0.12;
   private spinBoost = 0;
+  private spinTween: ReturnType<typeof gsap.to> | null = null;
 
   constructor(mats: { basalt: THREE.Material; brass: THREE.Material; steel: THREE.Material; travertine: THREE.Material }) {
     this.group.position.set(PEDESTAL.x, 0, PEDESTAL.z);
@@ -776,11 +777,22 @@ export class Pedestal {
     gsap.to(this.channel.intensity, { value: intensity, duration, ease: 'power2.out' });
   }
 
-  /** Mechanical spin-up burst. */
+  /**
+   * Mechanical spin-up burst. One decay tween at a time, killed through its handle: a property-filtered
+   * `killTweensOf` on a tween not yet initialised (two kicks in one frame) only marks the property as overwritten,
+   * and the emptied tween then stayed on the global timeline for good (about +10 per match).
+   */
   kick(amount = 6, duration = 1.2): void {
-    gsap.killTweensOf(this, 'spinBoost');
+    this.spinTween?.kill();
     this.spinBoost = amount;
-    gsap.to(this, { spinBoost: 0, duration, ease: 'power3.out' });
+    this.spinTween = gsap.to(this, {
+      spinBoost: 0,
+      duration,
+      ease: 'power3.out',
+      onComplete: () => {
+        this.spinTween = null;
+      },
+    });
   }
 
   update(dt: number): void {
@@ -1756,10 +1768,11 @@ export class SceneManager implements DiegeticTable {
       for (const d of this.sideDecals) this.applySideDecal(d, null, '');
       return;
     }
-    const label = (p: PlayerId) => ({
-      name: names[p].replace(/\s+/g, ' ').trim().toUpperCase() || SIDE_DEFAULT_NAMES[p],
-      tail: localSeat === p ? 'TU' : '',
-    });
+    const label = (p: PlayerId) => {
+      const name = names[p].replace(/\s+/g, ' ').trim().toUpperCase();
+      // a player still named after the seat («P1») keeps the default decal, never «P1 · P1»
+      return { name: name && name !== PLAYER_NAMES[p] ? name : SIDE_DEFAULT_NAMES[p], tail: localSeat === p ? 'TU' : '' };
+    };
     const wanted = [label(0), label(1)] as const;
     void ensureFonts()
       .catch(() => undefined)

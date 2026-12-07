@@ -120,14 +120,18 @@ export class Ticker implements TickerApi {
     while (this.queue.length > QUEUE_MAX) this.queue.shift();
   }
 
-  /** Drop the message on screen and every waiting one. */
+  /** Drop the message on screen and every waiting one (at once: the panel leaves empty, nothing of the match stays). */
   clear(): void {
     this.queue = [];
     this.hold?.kill();
     this.gap?.kill();
     this.hold = this.gap = null;
     this.showing = false;
-    show(this.root, false);
+    show(this.root, false, true);
+    this.msg.replaceChildren();
+    this.sealGone(true);
+    this.sealSrGone(true);
+    this.sideAttr(null);
   }
 
   /**
@@ -165,17 +169,23 @@ export class Ticker implements TickerApi {
   private display(item: TickerItem): void {
     this.lift();
     const side: PlayerId | undefined = item.side;
-    if (side === 0 || side === 1) {
+    const sided = side === 0 || side === 1;
+    const content = item.content;
+    // the seal's words for a screen reader: «P2: SINERGIA …», never run into the message; none when the message
+    // already opens with the seat code («P1 · SCAMBIO …» for a player still named P1)
+    const seat = side === 0 ? 'P1' : 'P2';
+    const words = (typeof content === 'string' ? content : (content.textContent ?? '')).trimStart();
+    const sealSr = sided && !words.toLocaleUpperCase('it-IT').startsWith(seat);
+    if (sided) {
       setGlyph(this.seal, sideGlyph(side));
-      this.setSealSr(side === 0 ? 'P1' : 'P2');
+      this.setSealSr(`${seat}: `);
       this.sideAttr(side);
     } else this.sideAttr(null);
-    this.sealGone(side !== 0 && side !== 1);
-    this.sealSrGone(side !== 0 && side !== 1);
+    this.sealGone(!sided);
+    this.sealSrGone(!sealSr);
     // visible first, then the words: the status region announces a change of its content
     this.showing = true;
     show(this.root, true);
-    const content = item.content;
     if (typeof content === 'string') this.msg.replaceChildren(document.createTextNode(content));
     else this.msg.replaceChildren(content);
     const ms = item.hold ?? HOLD.ticker * 1000;

@@ -160,9 +160,10 @@ export class TeamSheet implements TeamSheetApi {
     const headRow = h('tr', null, h('td', { class: 'va-team__corner' }));
     const rows = {
       name0: h('tr', { class: 'va-team__row is-name', dataset: { side: 0 } }, h('th', { scope: 'row', class: 'va-team__rh' }, g('p1', 'P1'))),
-      tot0: h('tr', { class: 'va-team__row is-total', dataset: { side: 0 } }, h('th', { scope: 'row', class: 'va-team__rh' }, h('span', { class: 'va-sr' }, 'Totale P1'))),
+      // the totals carry their seal too: a row with `data-side` is never told apart by position alone (G8)
+      tot0: h('tr', { class: 'va-team__row is-total', dataset: { side: 0 } }, h('th', { scope: 'row', class: 'va-team__rh' }, g('p1', 'Totale P1'))),
       cmp: h('tr', { class: 'va-team__row is-cmp' }, h('th', { scope: 'row', class: 'va-team__rh' }, h('span', { class: 'va-sr' }, 'Avanti adesso'))),
-      tot1: h('tr', { class: 'va-team__row is-total', dataset: { side: 1 } }, h('th', { scope: 'row', class: 'va-team__rh' }, h('span', { class: 'va-sr' }, 'Totale P2'))),
+      tot1: h('tr', { class: 'va-team__row is-total', dataset: { side: 1 } }, h('th', { scope: 'row', class: 'va-team__rh' }, g('p2', 'Totale P2'))),
       name1: h('tr', { class: 'va-team__row is-name', dataset: { side: 1 } }, h('th', { scope: 'row', class: 'va-team__rh' }, g('p2', 'P2'))),
     };
     for (let i = 0; i < COLS; i++) {

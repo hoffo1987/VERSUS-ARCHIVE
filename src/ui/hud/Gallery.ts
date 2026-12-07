@@ -137,6 +137,8 @@ const ID = {
 const DEBOUNCE_MS = 80;
 /** Character name floor (§5 `--t-title-s`: fit down to 18 px, then two balanced lines). */
 const NAME_FLOOR = 18;
+/** thumbnail words from this many letters get a fitted size (gallery.css `[data-long]`) */
+const LONG_WORD = 9;
 /** Panel width floor (px). */
 const GAL_MIN = 300;
 /** «Playing» watch: poll step, how long a slab may take to load before its entrance starts, hard cap (s, GSAP clock). */
@@ -238,6 +240,9 @@ export class Gallery {
 
   /* layout */
   private fitKey = '';
+  /** thumbnail names with a long single word, and that word (upper case): fitted, never broken (§5) */
+  private readonly longNames: { el: HTMLElement; word: string }[] = [];
+  private longFitted = false;
   private raf = 0;
   private readonly onResize = (): void => {
     if (this.raf) return;
@@ -500,6 +505,7 @@ export class Gallery {
     if (this.dirty) this.applyFilter();
     this.fit();
     show(this.root, true);
+    this.fitLongNames();
     if (opts.focus) this.q.focus({ preventScroll: true });
   }
 
@@ -597,15 +603,47 @@ export class Gallery {
      Build
      ────────────────────────────────────────────────────────────── */
   private thumb(c: GalleryCard): HTMLButtonElement {
+    const label = c.short ?? c.name;
+    const name = h('span', { class: 'va-thumb__name va-t-word', 'aria-hidden': 'true' }, label);
+    // the longest run the browser cannot break (a hyphen is a break opportunity): from 9 letters it may not fit
+    const word = label
+      .toLocaleUpperCase('it-IT')
+      .split(/\s+/)
+      .flatMap((w) => w.split(/(?<=-)/))
+      .reduce((a, b) => (b.length > a.length ? b : a), '');
+    if (word.length >= LONG_WORD) {
+      name.dataset.long = '';
+      this.longNames.push({ el: name, word });
+    }
     return h(
       'button',
       { type: 'button', class: 'va-thumb', dataset: { id: c.id }, tabIndex: -1, style: { '--rc': `var(--c-r-${c.rarity})` } },
       // `loading` before `src`: the portrait is fetched only when its row comes near the scrollport
       h('img', { class: 'va-thumb__img', alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', width: '160', height: '160', src: c.image }),
       h('span', { class: 'va-thumb__bar', 'aria-hidden': 'true' }),
-      h('span', { class: 'va-thumb__name va-t-word', 'aria-hidden': 'true' }, c.short ?? c.name),
+      name,
       h('span', { class: 'va-sr' }, `${c.name} · ${RARITY[c.rarity].label}`),
     );
+  }
+
+  /**
+   * The em width of every long thumbnail word (`--em-w`, no tracking), measured once on a canvas after the fonts
+   * load: gallery.css fits it to the thumbnail (`100cqi / --em-w`), from `--t-word` down to the 11 px label floor,
+   * so «BARBABIANCA» stays whole instead of «BARBABIANC / A» (§5). No layout read.
+   */
+  private fitLongNames(): void {
+    if (this.longFitted || !this.longNames.length) return;
+    const fonts = document.fonts;
+    if (fonts && fonts.status !== 'loaded') {
+      void fonts.ready.then(() => this.fitLongNames());
+      return;
+    }
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return;
+    const cs = getComputedStyle(this.longNames[0].el);
+    ctx.font = `${cs.fontWeight} 100px ${cs.fontFamily}`;
+    for (const { el, word } of this.longNames) setVar(el, '--em-w', (ctx.measureText(word).width / 100).toFixed(3));
+    this.longFitted = true;
   }
 
   /* ──────────────────────────────────────────────────────────────

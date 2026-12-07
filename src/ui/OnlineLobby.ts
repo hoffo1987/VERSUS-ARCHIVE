@@ -99,6 +99,11 @@ export class OnlineLobby {
   private readonly onOpenChange: (open: boolean, hadFocus: boolean) => void;
 
   private view: View = 'closed';
+  /**
+   * How the last press that leads here was made (the title's «Online» item, «Annulla»): a tap or a click opens the
+   * form without focusing a field (no on-screen keyboard over it, G7 / G16); a key press focuses it.
+   */
+  private via: 'pointer' | 'key' | null = null;
   /** the join field's code */
   private code = '';
   /** the open room (waiting view) */
@@ -320,7 +325,8 @@ export class OnlineLobby {
         }),
       ],
       busy: [
-        armedPress(this.cancelBtn, () => {
+        armedPress(this.cancelBtn, (_e, via) => {
+          this.via = via;
           this.click();
           this.handlers.cancel();
         }),
@@ -340,7 +346,15 @@ export class OnlineLobby {
     return this.view !== 'closed';
   }
 
-  /** The lobby form: name + create / join. `code` prefills the join field (invite link); `error` goes under its field. */
+  /** The press that is about to open the lobby (the title menu tells it): see `via`. */
+  noteVia(via: 'pointer' | 'key' | null): void {
+    this.via = via;
+  }
+
+  /**
+   * The lobby form: name + create / join. `code` prefills the join field (invite link); `error` goes under its field.
+   * A field takes the focus after a key press, an invite link or an error; never after a tap or a click (§10).
+   */
   open(opts: { code?: string; error?: string } = {}): void {
     const fromClosed = this.view === 'closed';
     if (opts.code !== undefined) this.code = normalizeRoomCode(opts.code).slice(0, ROOM_CODE_LENGTH);
@@ -357,6 +371,7 @@ export class OnlineLobby {
       this.setError(field, opts.error);
       target = this.errors[field].input;
     }
+    if (this.via === 'pointer' && opts.error === undefined && opts.code === undefined) return;
     target.focus({ preventScroll: true });
     if (target === this.codeIn) this.codeIn.select();
   }

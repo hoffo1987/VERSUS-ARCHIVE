@@ -196,7 +196,17 @@
   padding: var(--hb) var(--hb) 0;
   color: var(--c-ink-2);
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* names break between words only (§5). A single long word («BARBABIANCA», «DEATHSTROKE») drops its tracking and is
+   fitted to the thumbnail from its measured em width (--em-w, Gallery.ts): from --t-word down to the 11 px floor of
+   an upper-case label; the thumbnail is the size container (100cqi = its width) */
+#hud .va-thumb {
+  container-type: inline-size;
+}
+.va-thumb__name[data-long] {
+  letter-spacing: 0;
+  font-size: clamp(11px, calc((100cqi - 2 * var(--hb) - 1px) / var(--em-w, 0.01)), var(--t-word));
 }
 #hud .va-thumb[aria-current='true'] {
   background-color: var(--c-kbd);

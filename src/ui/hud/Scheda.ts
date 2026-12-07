@@ -191,6 +191,8 @@ export class Scheda implements SchedaApi {
   private readonly nameEl: HTMLSpanElement;
   private readonly metaEl: HTMLSpanElement;
   private readonly idEl: HTMLDivElement;
+  /** focused and blurred when a decision opens with nothing focused: the next Tab lands on the columns (§10) */
+  private readonly tabStart: HTMLElement;
   private readonly seal: HTMLElement;
   private readonly chips: Chip[] = [];
   private readonly btns: { reroll: Btn; confirm: Btn; pass: Btn };
@@ -302,6 +304,9 @@ export class Scheda implements SchedaApi {
     const syn = h('div', { class: 'va-dossier__syn' }, ...this.chips.map((c) => c.el), more);
     this.idEl = h('div', { class: 'va-dossier__id' }, head, syn);
 
+    /* the decision's sequential-focus starting point, right before the columns (never in the Tab order itself) */
+    this.tabStart = h('span', { class: 'va-sr', tabIndex: -1, 'aria-hidden': 'true' });
+
     /* columns */
     for (let i = 0; i < COLS; i++) this.cols.push(this.buildCol(i));
     this.group = h('div', { class: 'va-dossier__cols', role: 'group', 'aria-label': 'Slot di P1' }, ...this.cols.map((c) => c.btn));
@@ -330,11 +335,12 @@ export class Scheda implements SchedaApi {
       'div',
       {
         class: 'va-dossier va-panel va-plate-bg va-fade va-hidden',
-        dataset: { mode: 'reveal', stage: 'pre', side: 0, rarity: 'common', density: 'full', drop: 0 },
+        dataset: { mode: 'reveal', stage: 'pre', player: 0, rarity: 'common', density: 'full', drop: 0 },
         inert: true,
         'aria-hidden': 'true',
       },
       this.idEl,
+      this.tabStart,
       this.group,
       this.foot,
       this.noteEl,
@@ -342,7 +348,9 @@ export class Scheda implements SchedaApi {
 
     this.modeAttr = attr(this.el, 'data-mode');
     this.stageAttr = attr(this.el, 'data-stage');
-    this.sideAttr = attr(this.el, 'data-side');
+    // the seat as plain data (`data-player`, not `data-side`): the card is not a side-coloured sign, and its seat
+    // reaches the eye through the prompt's seal when it shows one (G8: every `[data-side]` carries a `[data-g]`)
+    this.sideAttr = attr(this.el, 'data-player');
     this.rarityAttr = attr(this.el, 'data-rarity');
     this.densityAttr = attr(this.el, 'data-density');
     this.dropAttr = attr(this.el, 'data-drop');
@@ -1006,7 +1014,21 @@ export class Scheda implements SchedaApi {
       { scale: false },
     );
     if (!wasShown) show(this.el, true);
+    this.markTabStart();
     this.cascade();
+  }
+
+  /**
+   * «Niente focus automatico … la prima pressione di Tab porta al gruppo colonne» (§10): when nothing has the
+   * focus, the browser's sequential-focus starting point is moved right before the columns (focus + blur of a
+   * non-tabbable marker; the focus itself stays on the body, no ring). Without it the starting point stays where the
+   * last press was — the hidden title item that started the match — and the first Tab reaches SFX.
+   */
+  private markTabStart(): void {
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== document.documentElement) return;
+    this.tabStart.focus({ preventScroll: true });
+    this.tabStart.blur();
   }
 
   /** The reveal line enters: rises by --move-s over --dur-swap (opacity only under CALM). */

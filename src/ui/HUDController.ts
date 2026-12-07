@@ -34,7 +34,8 @@ import { VictoryBoard } from './hud/VictoryBoard';
 import { append, h, installMutationAudit, parseToast, type HChild } from './hud/dom';
 import { consume, hint, type HintKind } from './hud/hints';
 import { Live } from './hud/live';
-import { AUDIT, installGsapProbe } from './hud/motion';
+import { g } from './hud/glyphs';
+import { AUDIT, HOLD, installGsapProbe } from './hud/motion';
 import {
   NO_ACTIONS,
   captainNote,
@@ -127,6 +128,10 @@ function fragment(...parts: HChild[]): DocumentFragment {
 }
 
 const strong = (s: string): HTMLElement => h('strong', null, s);
+
+/** The seat tag («TU» / «CPU»), dropped when the name already says it (the CPU's default name is «CPU», G9). */
+const seatTag = (tag: 'TU' | 'CPU' | null, name: string): 'TU' | 'CPU' | null =>
+  tag && tag.toLocaleUpperCase('it-IT') === name.trim().toLocaleUpperCase('it-IT') ? null : tag;
 
 /** HUD phase of a match restored (or started) in `phase`. */
 function hudPhaseOf(phase: Phase): HudPhase {
@@ -233,6 +238,8 @@ export class HUDController {
   private revealed: CharacterEntry | null = null;
   /** the turn Targa's hold: the reveal line enters once it settles (§7.2) */
   private turnHeld: Promise<void> = Promise.resolve();
+  /** cancel of the corner's «Esc · menu» waiting for the camera to arrive (`dossier`) */
+  private cornerWait: (() => void) | null = null;
   private phase: HudPhase = 'title';
   private phaseCtx: ZoneContext | undefined = undefined;
   /** a pause / notice sheet blocks the match (zones phase `pause`) */
@@ -410,7 +417,7 @@ export class HUDController {
     this.ticker.setPlace('title');
     this.setPhase('title');
     this.solver.notePose('showTitle');
-    this.corner.set(null);
+    this.setCorner(null);
   }
 
   hideTitle(): void {
@@ -440,7 +447,7 @@ export class HUDController {
     this.attached?.table.setSideLabels(playerNames(gs), this.seat);
     this.setPhase(hudPhaseOf(gs.phase));
     this.solver.notePose('matchStart');
-    this.corner.set('menu');
+    this.setCorner('menu');
     this.syncTeam();
   }
 
@@ -453,7 +460,7 @@ export class HUDController {
       return {
         side: p,
         name: pl.name,
-        tag: this.seat === p ? 'TU' : pl.isCpu ? 'CPU' : null,
+        tag: seatTag(this.seat === p ? 'TU' : pl.isCpu ? 'CPU' : null, pl.name),
         reroll: pl.rerolls > 0,
         swap: !pl.swapDone,
         score: scoring ? score[p] : null,
@@ -543,7 +550,7 @@ export class HUDController {
       this.scheda.reveal(identityOf(c, p, gs), { after: this.turnHeld });
       this.reSuspend();
     }
-    this.corner.set('skip');
+    this.setCorner('skip');
   }
 
   mythicTitle(card: { title: string; subtitle: string } | null): void {
@@ -571,7 +578,13 @@ export class HUDController {
     this.setPhase('place', { player: p, free: gs.freeSlots(p) });
     this.solver.notePose('dossier');
     this.renderDraft(this.whoOf(p, gs));
-    this.corner.set('menu');
+    // «Esc · menu» joins with the Scheda, at 60% of the camera's return to idle: earlier the corner would stand on
+    // the slots the camera is still bringing into frame (G2: ≤ 2% in transitions). Until then the corner is empty.
+    this.setCorner(null);
+    this.cornerWait = this.solver.afterArrival(HOLD.arrival, () => {
+      this.cornerWait = null;
+      this.corner.set('menu');
+    });
     this.ticker.setBusy(false);
   }
 
@@ -660,7 +673,7 @@ export class HUDController {
     this.setPhase('swap');
     this.solver.notePose('swapIntro');
     this.masthead.hold('label', true);
-    this.corner.set('menu');
+    this.setCorner('menu');
     return this.slate.finalSwap({
       collapseTo: () => this.masthead.rectOf('label'),
       onLeft: () => {
@@ -683,7 +696,7 @@ export class HUDController {
     this.masthead.setLabel('SCAMBIO FINALE', p, gs.player(p).name);
     this.setPhase('swap', { player: p });
     this.renderSwap();
-    this.corner.set('menu');
+    this.setCorner('menu');
   }
 
   swapPicks(p: PlayerId, picks: number[], gs: GameState): void {
@@ -706,7 +719,8 @@ export class HUDController {
     this.scheda.setActions(NO_ACTIONS);
     const name = gs.player(p).name;
     const word = (i: number): string => CATEGORY_WORDS[i] ?? '';
-    this.ticker.push({ content: fragment(`${name} · `, strong('SCAMBIO'), ` ${word(a)} ⇄ ${word(b)}`), side: p });
+    // ⇄ is a glyph component, never a character (§5: the font subsets lack it)
+    this.ticker.push({ content: fragment(`${name} · `, strong('SCAMBIO'), ` ${word(a)} `, g('swap', 'e'), ` ${word(b)}`), side: p });
     this.live.polite(`${name} scambia ${categorySentence(a)} e ${categorySentence(b)}.`);
     this.update(gs);
   }
@@ -741,7 +755,7 @@ export class HUDController {
     this.setPhase('showdown');
     this.solver.notePose('showdownStart');
     this.update(gs);
-    this.corner.set('menu');
+    this.setCorner('menu');
   }
 
   showdownIntro(): Promise<void> {
@@ -828,7 +842,7 @@ export class HUDController {
     // a restored VICTORY has no LED wave to wait for
     this.victoryBoard.show(v, this.showdownRan ? {} : { footDelay: 0 });
     this.live.polite(victoryAnnouncement(v));
-    this.corner.set(null);
+    this.setCorner(null);
     this.syncTeam();
   }
 
@@ -872,7 +886,7 @@ export class HUDController {
     // with a rig the solver follows `rig.lensShift` (the director sets it from `galleryShift()`)
     this.solver.setLensShift(this.attached ? null : this.gallery.shift());
     this.gallery.open({ focus: this.titleMenu.lastVia === 'key' });
-    this.corner.set(null);
+    this.setCorner(null);
   }
 
   closeGallery(): void {
@@ -926,6 +940,8 @@ export class HUDController {
     this.masthead.hold('label', false);
     this.masthead.hold('mod', false);
     this.masthead.setActive(null);
+    // no tick stays «now» (its pulse would run on behind the title, §7.4)
+    this.masthead.setProgress(0, DRAFT_PICKS, 0, false);
     this.ticker.clear();
     this.ticker.setBusy(false);
     this.netLine.suppressLeft = false;
@@ -936,7 +952,7 @@ export class HUDController {
     const table = this.attached?.table;
     table?.highlightCategory(null);
     table?.setSideLabels(null);
-    this.corner.set(null);
+    this.setCorner(null);
     this.softReleased = false;
     this.solver.releaseSoft(false);
     this.curRound = null;
@@ -1020,6 +1036,13 @@ export class HUDController {
     this.netLine.quiet = true;
     this.teamSheet.toggle(false);
     this.syncTeam();
+  }
+
+  /** K-L corner: what it says now (a switch still waiting for the camera is dropped). */
+  private setCorner(kind: 'menu' | 'skip' | null): void {
+    this.cornerWait?.();
+    this.cornerWait = null;
+    this.corner.set(kind);
   }
 
   private exitCinema(): void {
