@@ -2688,6 +2688,9 @@
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  /* rows at their content height: the thumbs clip (overflow hidden), so `auto` rows would collapse to 0 px
+     inside this fixed-height scroller once 300+ portraits and their gaps exceed it */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: 10px 8px;
   padding: 4px 4px 6px;
