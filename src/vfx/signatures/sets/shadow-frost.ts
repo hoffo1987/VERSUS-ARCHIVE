@@ -221,12 +221,15 @@ const drawFlower: Draw = (c, w, h) => {
     c.translate(cx + Math.cos(a) * w * 0.2, cy + Math.sin(a) * h * 0.2);
     c.rotate(a + Math.PI / 2);
     const g = c.createLinearGradient(0, -h * 0.2, 0, h * 0.2);
-    g.addColorStop(0, '#E8F4FF');
-    g.addColorStop(1, '#7FB6F0');
+    g.addColorStop(0, '#CFE6FF');
+    g.addColorStop(1, '#3E7FD6');
     c.fillStyle = g;
+    c.strokeStyle = '#0F4A4A';
+    c.lineWidth = w * 0.022;
     c.beginPath();
     c.ellipse(0, 0, w * 0.12, h * 0.2, 0, 0, TAU);
     c.fill();
+    c.stroke();
     c.restore();
   }
   radial(c, cx, cy, w * 0.12, [[0, '#FFF6CC'], [0.6, '#E6C25A'], [1, 'rgba(201,164,76,0)']]);
@@ -336,11 +339,11 @@ const drawTsukuyomi: Draw = (c, w, h) => {
 };
 
 const drawCrow: Draw = (c, w, h) => {
-  poly(
+  glow(c, '#FF2A3A', w * 0.05, () => poly(
     c,
     CROW.map(([x, y]) => [x * w, y * h] as const),
     { fill: '#0B0B12' },
-  );
+  ));
   c.fillStyle = '#FF2A3A';
   c.beginPath();
   c.arc(w * 0.74, h * 0.47, w * 0.018, 0, TAU);
@@ -378,11 +381,11 @@ const drawSplat: Draw = (c, w, h) => {
   c.fillStyle = '#9E1010';
   c.strokeStyle = '#9E1010';
   c.beginPath();
-  c.arc(w / 2, h / 2, w * 0.2, 0, TAU);
+  c.arc(w / 2, h / 2, w * 0.28, 0, TAU);
   c.fill();
   for (let i = 0; i < 11; i++) {
     const a = i * 2.39;
-    const r = w * (0.2 + (i % 3) * 0.08);
+    const r = w * (0.26 + (i % 3) * 0.07);
     const rr = w * (0.025 + (i % 4) * 0.012);
     c.beginPath();
     c.arc(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, rr, 0, TAU);
@@ -393,7 +396,7 @@ const drawSplat: Draw = (c, w, h) => {
     c.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r);
     c.stroke();
   }
-  radial(c, w * 0.45, h * 0.45, w * 0.12, [[0, 'rgba(255,140,140,0.5)'], [1, 'rgba(255,140,140,0)']]);
+  radial(c, w * 0.44, h * 0.44, w * 0.16, [[0, 'rgba(255,140,140,0.5)'], [1, 'rgba(255,140,140,0)']]);
 };
 
 const drawShadowThread: Draw = (c, w, h) => {
@@ -512,9 +515,16 @@ function drawCodec(c: CanvasRenderingContext2D, w: number, h: number, line: bool
   c.lineWidth = 4;
   c.strokeRect(6, 6, w - 12, h - 12);
   c.strokeRect(w * 0.06, h * 0.14, w * 0.2, h * 0.56);
-  text(c, '140.85', { x: w * 0.62, y: h * 0.36, size: h * 0.28, font: 'mono', weight: 700, fill: G });
-  text(c, 'PTT', { x: w * 0.62, y: h * 0.6, size: h * 0.09, font: 'mono', weight: 700, fill: G });
-  if (line) text(c, 'KEPT YOU WAITING, HUH?', { x: w / 2, y: h * 0.85, size: h * 0.1, font: 'mono', weight: 700, fill: '#E8FFEE', maxWidth: w * 0.9 });
+  if (line) {
+    text(c, '140.85', { x: w * 0.62, y: h * 0.2, size: h * 0.15, font: 'mono', weight: 700, fill: G });
+    text(c, 'PTT', { x: w * 0.62, y: h * 0.33, size: h * 0.07, font: 'mono', weight: 700, fill: G });
+    ['KEPT YOU', 'WAITING,', 'HUH?'].forEach((ln, i) =>
+      glow(c, '#7CFFA0', h * 0.04, () => text(c, ln, { x: w * 0.62, y: h * (0.49 + i * 0.165), size: h * 0.16, font: 'mono', weight: 700, fill: '#E8FFEE', maxWidth: w * 0.64 })),
+    );
+  } else {
+    text(c, '140.85', { x: w * 0.62, y: h * 0.36, size: h * 0.28, font: 'mono', weight: 700, fill: G });
+    text(c, 'PTT', { x: w * 0.62, y: h * 0.6, size: h * 0.09, font: 'mono', weight: 700, fill: G });
+  }
   c.fillStyle = 'rgba(0,0,0,0.4)';
   for (let y = 0; y < h; y += 4) c.fillRect(0, y, w, 1.5);
 }
@@ -611,14 +621,17 @@ const drawFish: Draw = (c, w, h) => {
 const drawLazarus: Draw = (c, w, h) => {
   const cx = w / 2;
   const cy = h / 2;
-  radial(c, cx, cy, w * 0.5, [[0, 'rgba(190,255,170,0.95)'], [0.35, 'rgba(60,220,90,0.75)'], [0.75, 'rgba(20,120,40,0.35)'], [1, 'rgba(10,60,20,0)']]);
-  c.strokeStyle = 'rgba(200,255,190,0.55)';
-  c.lineWidth = w * 0.008;
-  for (let i = 1; i <= 4; i++) {
-    c.beginPath();
-    c.arc(cx, cy, w * 0.1 * i, 0, TAU);
-    c.stroke();
-  }
+  radial(c, cx, cy, w * 0.5, [[0, 'rgba(30,170,70,0.96)'], [0.4, 'rgba(10,105,38,0.94)'], [0.78, 'rgba(6,66,24,0.8)'], [1, 'rgba(4,40,14,0)']]);
+  radial(c, cx, cy, w * 0.14, [[0, 'rgba(200,255,190,0.75)'], [1, 'rgba(120,255,140,0)']]);
+  glow(c, '#7CFF8A', w * 0.02, () => {
+    c.strokeStyle = 'rgba(205,255,195,0.9)';
+    c.lineWidth = w * 0.009;
+    for (let i = 1; i <= 4; i++) {
+      c.beginPath();
+      c.arc(cx, cy, w * 0.1 * i, 0, TAU);
+      c.stroke();
+    }
+  });
 };
 
 const drawCape: Draw = (c, w, h) => {
@@ -754,9 +767,9 @@ const SET: SignatureSet = {
 
     // the Jackal: long black 13mm pistol
     const g = rig(s, s.p(1.0, 0.3, 0.12));
-    const gun = prop(s, anchored(JACKAL, 0.035, 0.006), solidMat(s, '#1C1C22', { metal: 0.85, rough: 0.3, emissive: '#B5001F', emissiveIntensity: 0.25 }), undefined, g);
+    const gun = prop(s, anchored(JACKAL, 0.035, 0.006), solidMat(s, '#2E2E38', { metal: 0.85, rough: 0.4, emissive: '#2A0008', emissiveIntensity: 0.6 }), undefined, g);
     gun.rotation.z = 1.1;
-    popIn(s, g, 0.26, 0.14);
+    popIn(s, g, 0.26, 0.14, 1.3);
     s.tl.to(gun.rotation, { z: 0.3, duration: 0.16, ease: 'back.out(2)' }, 0.26);
     const mz = new THREE.Vector3();
     const dir = new THREE.Vector3();
@@ -840,12 +853,13 @@ const SET: SignatureSet = {
   frieren: {
     offset: 0.08,
     main: (s) => {
-      const fl = planes(s, canvasTex(s, drawFlower, 128), 6, 0.24, { blend: 'alpha', billboard: false, renderOrder: 19 });
+      const fl = planes(s, canvasTex(s, drawFlower, 128), 6, 0.42, { blend: 'alpha', billboard: false, renderOrder: 19 });
+      const yaw = Math.atan2(s.toCam.x, s.toCam.z);
       fl.forEach((f, i) => {
         const a = i * 2.4 + 0.5;
         const r = 0.45 + (i / fl.length) * 0.6;
-        floorPt(s, Math.cos(a) * r, Math.sin(a) * r * 0.8, 0.012 + i * 0.0015, f.obj.position);
-        f.obj.rotation.set(-Math.PI / 2, 0, 0);
+        floorPt(s, Math.cos(a) * r, Math.sin(a) * r * 0.8, 0.1 + i * 0.0015, f.obj.position);
+        f.obj.rotation.set(-1.2, yaw, 0, 'YXZ');
         f.mesh.rotation.z = s.rng() * TAU;
         const t0 = 0.02 + i * 0.045;
         popIn(s, f.obj, t0, 0.22, 0.8 + s.rng() * 0.5, 'back.out(2)');
@@ -870,9 +884,9 @@ const SET: SignatureSet = {
       prop(s, new THREE.BoxGeometry(W, 0.055, D), solidMat(s, '#C9A44C', { metal: 0.85, rough: 0.35, emissive: '#3A2A08' }), [0, 0.0275, D / 2], lid);
       const bone = solidMat(s, '#F4EFE6', { metal: 0, rough: 0.5, emissive: '#3A3530' });
       for (let i = 0; i < 4; i++) prop(s, new THREE.ConeGeometry(0.016, 0.05, 5), bone, [-0.09 + i * 0.06, -0.02, D - 0.015], lid).rotation.x = Math.PI;
-      popIn(s, ch, 0.3, 0.18, 1, 'back.out(2.6)');
+      popIn(s, ch, 0.3, 0.18, 1.3, 'back.out(2.6)');
       const gp = ch.position.clone();
-      gp.y += 0.2;
+      gp.y += 0.26;
       const y0 = ch.position.y;
       s.at(0.42, () => {
         glint(s, gp, { color: '#FFE9A8', size: 0.26 });
@@ -895,13 +909,13 @@ const SET: SignatureSet = {
   // Griffith — the Crimson Behelit opens its misplaced eyes beside him, the Brand of Sacrifice bleeds behind the slab and white hawk feathers fall.
   griffith: (s) => {
     const egg = s.fx.add(new THREE.Group());
-    const ep = s.p(-0.82, -0.48, 0.2);
+    const ep = s.p(-0.85, -0.3, 0.25);
     egg.position.copy(ep);
     s.billboard(egg);
-    prop(s, new THREE.SphereGeometry(0.1, 24, 16), solidMat(s, '#B3122A', { metal: 0.35, rough: 0.22, emissive: '#4A0010', emissiveIntensity: 0.8 }), undefined, egg).scale.set(0.8, 1.12, 0.8);
+    prop(s, new THREE.SphereGeometry(0.17, 24, 16), solidMat(s, '#B3122A', { metal: 0.35, rough: 0.22, emissive: '#4A0010', emissiveIntensity: 0.8 }), undefined, egg).scale.set(0.8, 1.12, 0.8);
     const faceTex = canvasTex(s, behelitFace(false), 128, 1.3);
-    const [face] = planes(s, faceTex, 1, 0.15, { aspect: 1.3, blend: 'alpha', parent: egg });
-    face.obj.position.z = 0.085;
+    const [face] = planes(s, faceTex, 1, 0.26, { aspect: 1.3, blend: 'alpha', parent: egg });
+    face.obj.position.z = 0.14;
     popIn(s, egg, 0, 0.2);
     s.tl.to(egg.position, { y: ep.y + 0.06, duration: 0.5, ease: 'sine.inOut' }, 0.05);
     s.at(0.16, () => {
@@ -910,9 +924,9 @@ const SET: SignatureSet = {
       s.fx.light(ep, { color: '#FF2040', intensity: 6, duration: 0.5 });
     });
     s.at(0.22, () =>
-      burst(s, { count: 2, at: s.p(-0.84, -0.42, 0.3), velocity: { dir: [0, -1, 0], cone: 0.2, speed: [0.05, 0.2] }, life: [0.6, 0.9], size: [0.012, 0.018], color: '#C0001A', gravity: 2.5, shape: 'dot', blend: 'alpha', intensity: 1 }),
+      burst(s, { count: 3, at: s.p(-0.9, -0.22, 0.42), velocity: { dir: [0, -1, 0], cone: 0.2, speed: [0.05, 0.2] }, life: [0.6, 0.9], size: [0.026, 0.036], color: '#E0001A', gravity: 2.5, shape: 'dot', blend: 'alpha', intensity: 1 }),
     );
-    emblem(s, drawBrand, { t: 0.24, at: s.p(0, 0.1, -0.5), w: 1.45, aspect: 1.15, blend: 'add', hold: 0.42, drift: 1.07, pop: 0.22, ease: 'power2.out' });
+    emblem(s, drawBrand, { t: 0.24, at: s.p(0, 0.75, -0.5), w: 2.4, aspect: 1.15, px: 384, blend: 'add', hold: 0.42, drift: 1.07, pop: 0.22, ease: 'power2.out' });
     s.at(0.3, () => {
       flakes(s, s.p(0, 1.35, 0), { shape: 'feather', color: ['#FFFFFF', '#EDEBF5', '#D9D4EA'], count: 26, spread: [1.3, 0.15, 0.35], dir: [0, -1, 0], cone: 0.6, speed: [0.1, 0.5], gravity: 0.55, size: [0.06, 0.1], life: [1.0, 1.5] });
       s.fx.sfx('mythic_wings', { volume: 0.3, rate: 1.25 });
@@ -922,8 +936,8 @@ const SET: SignatureSet = {
 
   // Itachi — Tsukuyomi: a blood moon carrying the Mangekyō pinwheel rises behind him, then he breaks apart into a murder of crows.
   'itachi-uchiha': (s) => {
-    const lo = s.p(0, -0.3, -0.6);
-    const hi = s.p(0, 0.22, -0.6);
+    const lo = s.p(0, 0.4, -0.7);
+    const hi = s.p(0, 1.05, -0.7);
     const moon = emblem(s, drawTsukuyomi, { t: 0, at: hi, w: 1.85, blend: 'alpha', hold: 0.62, pop: 0.32, ease: 'power2.out', spin: -1.1, drift: 1.04 });
     s.tl.fromTo(moon.obj.position, { x: lo.x, y: lo.y, z: lo.z }, { x: hi.x, y: hi.y, z: hi.z, duration: 0.42, ease: 'power2.out', immediateRender: false }, 0);
     s.fx.light(s.p(0, 0.2, -0.4), { color: '#FF1A2E', intensity: 8, duration: 0.8, attack: 0.15 });
@@ -997,13 +1011,28 @@ const SET: SignatureSet = {
 
   // Light Yagami — the Death Note flips open at his side and a name gets written in it; then the potato chip: taken… and EATEN.
   'light-yagami': (s) => {
-    const g = rig(s, s.p(-0.98, -0.14, 0.14));
+    const g = rig(s, s.p(-1.0, 0.05, 0.4));
     const book = s.fx.add(new THREE.Group(), g);
     book.rotation.set(0.12, 0.38, -0.06);
     const black = solidMat(s, '#141416', { metal: 0.25, rough: 0.5, emissive: '#050506' });
     const BW = 0.3;
     const BH = 0.42;
+    // thin crimson rim so the black covers read against the dark wall
+    const rim = glowMat(s, '#C4142C', { intensity: 1.6, opacity: 0.85 }).material;
+    const rimGeo = () => {
+      const sh = new THREE.Shape();
+      const ox = BW / 2 + 0.014;
+      const oy = BH / 2 + 0.014;
+      sh.moveTo(-ox, -oy).lineTo(ox, -oy).lineTo(ox, oy).lineTo(-ox, oy).closePath();
+      const hole = new THREE.Path();
+      const ix = BW / 2 - 0.004;
+      const iy = BH / 2 - 0.004;
+      hole.moveTo(-ix, -iy).lineTo(-ix, iy).lineTo(ix, iy).lineTo(ix, -iy).closePath();
+      sh.holes.push(hole);
+      return new THREE.ShapeGeometry(sh);
+    };
     prop(s, new THREE.BoxGeometry(BW, BH, 0.012), black, [0, 0, -0.03], book);
+    prop(s, rimGeo(), rim, [0, 0, -0.03], book);
     prop(s, new THREE.BoxGeometry(BW - 0.02, BH - 0.02, 0.04), solidMat(s, '#E8E2D0', { metal: 0, rough: 0.9 }), [0, 0, -0.005], book);
     const lines = ['Lind L. Tailor', 'attacco cardiaco', '13:23'];
     const page =
@@ -1013,30 +1042,31 @@ const SET: SignatureSet = {
         c.fillRect(0, 0, w, h);
         c.strokeStyle = 'rgba(110,100,85,0.35)';
         c.lineWidth = 1.5;
-        for (let i = 0; i < 9; i++) {
-          const y = h * (0.16 + i * 0.09);
+        for (let i = 0; i < 6; i++) {
+          const y = h * (0.22 + i * 0.14);
           c.beginPath();
           c.moveTo(w * 0.06, y);
           c.lineTo(w * 0.94, y);
           c.stroke();
         }
         for (let i = 0; i < n; i++) {
-          text(c, lines[i]!, { x: w * 0.08, y: h * (0.13 + i * 0.09), size: h * 0.055, font: 'serif', italic: true, weight: 600, fill: '#141416', align: 'left', maxWidth: w * 0.86 });
+          text(c, lines[i]!, { x: w * 0.08, y: h * (0.165 + i * 0.14), size: h * 0.1, font: 'serif', italic: true, weight: 600, fill: '#141416', align: 'left', maxWidth: w * 0.86 });
         }
       };
-    const tex = canvasTex(s, page(0), 256, BH / BW);
+    const tex = canvasTex(s, page(0), 384, BH / BW);
     const [pg] = planes(s, tex, 1, BW - 0.03, { aspect: (BH - 0.03) / (BW - 0.03), blend: 'alpha', parent: book });
     pg.obj.position.z = 0.0165;
     const hinge = s.fx.add(new THREE.Group(), book);
     hinge.position.set(-BW / 2, 0, 0.022);
     prop(s, new THREE.BoxGeometry(BW, BH, 0.012), black, [BW / 2, 0, 0], hinge);
-    popIn(s, g, 0, 0.16);
+    prop(s, rimGeo(), rim, [BW / 2, 0, 0], hinge);
+    popIn(s, g, 0, 0.16, 1.8);
     s.tl.to(hinge.rotation, { y: -2.6, duration: 0.2, ease: 'power2.inOut' }, 0.08);
     s.at(0.08, () => s.fx.sfx('card_whoosh', { volume: 0.25, rate: 1.5 }));
     lines.forEach((_, i) => s.at(0.24 + i * 0.1, () => redraw(tex, page(i + 1))));
 
     // the potato chip
-    const chip = prop(s, new THREE.SphereGeometry(0.1, 16, 8, 0, TAU, 0, 0.6), solidMat(s, '#E9B949', { metal: 0.05, rough: 0.55, emissive: '#7A4A0A', emissiveIntensity: 0.55 }));
+    const chip = prop(s, new THREE.SphereGeometry(0.17, 16, 8, 0, TAU, 0, 0.6), solidMat(s, '#E9B949', { metal: 0.05, rough: 0.55, emissive: '#7A4A0A', emissiveIntensity: 0.55 }));
     chip.scale.set(1, 0.42, 0.78);
     const top = s.p(-0.66, 1.02, 0.25);
     fly(s, chip, { from: s.p(-0.92, 0.0, 0.25), to: top, t: 0.5, dur: 0.22, arc: 0.08, ease: 'power2.out', spin: [6, 2, 5] });
@@ -1105,16 +1135,16 @@ const SET: SignatureSet = {
 
   // Power — a Blood Hammer congeals out of a splash and BONKS the stone next to the slab, leaving a big red splat. Number one!
   'power-csm': (s) => {
-    const g = rig(s, s.p(1.35, -0.5, 0.2));
+    const g = rig(s, s.p(1.22, -0.5, 0.2));
     const arm = s.fx.add(new THREE.Group(), g);
     const blood = solidMat(s, '#B71C1C', { metal: 0.15, rough: 0.22, emissive: '#6A0000', emissiveIntensity: 0.7 });
     prop(s, new THREE.CylinderGeometry(0.028, 0.034, 0.6, 10), blood, [0, 0.3, 0], arm);
     prop(s, new THREE.BoxGeometry(0.34, 0.2, 0.2), blood, [0, 0.68, 0], arm);
     arm.rotation.z = -0.5;
     popIn(s, g, 0, 0.12);
-    burst(s, { count: 14, at: s.p(1.68, 0.1, 0.2), spread: 0.12, velocity: { cone: Math.PI, speed: [0.4, 1.6] }, life: [0.3, 0.6], size: [0.016, 0.03], color: ['#B71C1C', '#7A0000'], gravity: 4, shape: 'dot', blend: 'alpha', intensity: 1 });
+    burst(s, { count: 14, at: s.p(1.55, 0.1, 0.2), spread: 0.12, velocity: { cone: Math.PI, speed: [0.4, 1.6] }, life: [0.3, 0.6], size: [0.016, 0.03], color: ['#B71C1C', '#7A0000'], gravity: 4, shape: 'dot', blend: 'alpha', intensity: 1 });
     s.tl.to(arm.rotation, { z: 2.36, duration: 0.15, ease: 'power3.in' }, 0.14);
-    const fp = floorPt(s, 0.84, 0.3);
+    const fp = floorPt(s, 0.72, 0.34);
     s.at(0.29, () => {
       s.fx.shake(0.2);
       s.fx.hitStop(0.04);
@@ -1122,7 +1152,7 @@ const SET: SignatureSet = {
       burst(s, { count: 26, at: fp, spread: 0.1, velocity: { dir: [0, 1, 0], cone: 1.1, speed: [1.2, 3.2] }, life: [0.4, 0.8], size: [0.016, 0.034], color: ['#C62828', '#7A0000', '#F8BBD0'], gravity: 7, shape: 'dot', blend: 'alpha', intensity: 1 });
       s.fx.shockwave(fp, { color: '#F8BBD0', radius: 0.6, duration: 0.3, facing: 'y', intensity: 1.6, thickness: 0.08 });
     });
-    emblem(s, drawSplat, { t: 0.29, where: 'floor', at: floorPt(s, 0.84, 0.3, 0.016), w: 0.75, blend: 'alpha', hold: 0.5, pop: 0.08, ease: 'power3.out' });
+    emblem(s, drawSplat, { t: 0.29, where: 'floor', at: floorPt(s, 0.72, 0.34, 0.016), w: 1.2, blend: 'alpha', hold: 0.62, pop: 0.08, ease: 'power3.out' });
     s.tl.to(arm.rotation, { z: 2.1, duration: 0.12, ease: 'power2.out' }, 0.31);
     s.at(0.32, () => s.fx.sfx('card_place', { volume: 0.3, rate: 0.7 }));
     s.drop(g, 0.62, 0.18);
@@ -1195,7 +1225,7 @@ const SET: SignatureSet = {
     const inner = s.fx.add(new THREE.Group(), sword);
     inner.position.y = 0.34;
     const steel = solidMat(s, '#B4BEDD', { metal: 0.95, rough: 0.2, emissive: '#1A237E', emissiveIntensity: 0.45 });
-    const dark = solidMat(s, '#1E2236', { metal: 0.6, rough: 0.5, emissive: '#0A0C18' });
+    const dark = solidMat(s, '#5A6288', { metal: 0.6, rough: 0.45, emissive: '#283593', emissiveIntensity: 0.5 });
     const BL = 0.95;
     prop(s, shapeGeo([[-0.045, 0], [0.045, 0], [0.045, -BL + 0.09], [0, -BL], [-0.045, -BL + 0.09]], 0.016, 0.004), steel, [0, -BL / 2, 0], inner);
     prop(s, new THREE.BoxGeometry(0.3, 0.04, 0.05), dark, [0, 0, 0], inner);
@@ -1204,7 +1234,7 @@ const SET: SignatureSet = {
     const flip = -TAU * 1.25;
     const dur = 0.3;
     sword.rotation.z = 0.12 - flip;
-    fly(s, sword, { from: [-1.35, 1.85, 0.05], to: [-0.86, -0.64, 0.18], t: 0.04, dur, arc: 0.3, ease: 'power2.in', spin: [0, 0, flip / dur], trail: { color: '#7986CB', width: 0.1, length: 14 } });
+    fly(s, sword, { from: [-1.35, 1.85, 0.05], to: [-0.86, -0.5, 0.2], t: 0.04, dur, arc: 0.3, ease: 'power2.in', spin: [0, 0, flip / dur], trail: { color: '#7986CB', width: 0.1, length: 14 } });
     s.at(0.04, () => s.fx.sfx('card_whoosh', { volume: 0.32, rate: 0.7 }));
     const fp = floorPt(s, -0.82, 0.22);
     s.at(0.34, () => {
@@ -1221,8 +1251,8 @@ const SET: SignatureSet = {
       motes(s, fp, { color: ['#3949AB', '#9FA8DA', '#0D1033'], count: 16, spread: 0.25, speed: [0.1, 0.5] });
       smoke(s, fp, { color: ['#06081A', '#10143A'], count: 6, spread: 0.3, opacity: [0.3, 0.5], rise: [0.15, 0.4] });
     });
-    s.at(0.62, () => glint(s, s.p(-0.82, -0.5, 0.26), { color: '#E8EAF6', size: 0.32 }));
-    s.drop(g, 0.95, 0.25);
+    s.at(0.62, () => glint(s, s.p(-0.9, -0.16, 0.26), { color: '#E8EAF6', size: 0.32 }));
+    s.drop(g, 0.85, 0.25);
   },
 
   // Bayonetta — Witch Time ripples out, an Umbran circle opens and a colossal hair-woven stiletto (Wicked Weave) stomps the stone; butterflies scatter.
@@ -1280,7 +1310,7 @@ const SET: SignatureSet = {
       (c, w, h) =>
         drawCodec(c, w, h, line);
     const tex = canvasTex(s, draw(false), 512, 0.56);
-    const PW = 0.92;
+    const PW = 1.08;
     const PH = PW * 0.56;
     planes(s, tex, 1, PW, { aspect: 0.56, blend: 'add', parent: g, opacity: 0.95 });
     const green = glowMat(s, '#7CFFA0', { intensity: 2.2 });
@@ -1312,23 +1342,24 @@ const SET: SignatureSet = {
     const lo = s.p(-0.95, -0.35, 0.22);
     const hi = s.p(-0.95, 0.12, 0.22);
     cup.position.copy(lo);
-    popIn(s, cup, 0, 0.16);
+    popIn(s, cup, 0, 0.16, 1.8);
     s.tl.to(cup.position, { x: hi.x, y: hi.y, z: hi.z, duration: 0.2, ease: 'power2.out' }, 0.02);
     s.tl.to(cup.rotation, { z: -0.25, duration: 0.2, ease: 'power2.out' }, 0.02);
-    s.at(0.16, () => glint(s, s.p(-0.88, 0.26, 0.3), { color: '#FFE9A0', size: 0.28 }));
-    const tgt = floorPt(s, -0.72, 0.58, 0.08);
+    s.at(0.16, () => glint(s, s.p(-0.84, 0.38, 0.3), { color: '#FFE9A0', size: 0.32 }));
+    const tgt = floorPt(s, -0.58, 0.44, 0.08);
     s.tl.to(cup.rotation, { x: 6, z: -4, duration: 0.18, ease: 'none' }, 0.28);
     s.at(0.28, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 1.1 }));
     moveTo(s, cup, tgt, 0.28, 0.18, {
       ease: 'power2.in',
       trail: '#B0001A',
-      width: 0.06,
+      width: 0.1,
       onArrive: () => {
         cup.visible = false;
-        shards(s, tgt, { color: ['#FFE9A0', '#D4AF37', '#FFFFFF'], count: 18, speed: [1.2, 3.4], cone: 1.3 });
-        burst(s, { count: 30, at: tgt, spread: 0.05, velocity: { dir: [0, 1, 0], cone: 1.2, speed: [1, 3.2] }, life: [0.4, 0.8], size: [0.016, 0.032], color: ['#8A0010', '#B0001A', '#4A0E0E'], gravity: 7, drag: 1, shape: 'dot', blend: 'alpha', intensity: 1 });
+        shards(s, tgt, { color: ['#FFE9A0', '#D4AF37', '#FFFFFF'], count: 28, speed: [1.2, 3.4], cone: 1.3, size: [0.05, 0.1] });
+        burst(s, { count: 30, at: tgt, spread: 0.05, velocity: { dir: [0, 1, 0], cone: 1.2, speed: [1, 3.2] }, life: [0.4, 0.8], size: [0.035, 0.065], color: ['#D0102A', '#FF2A3A', '#8A0010'], gravity: 7, drag: 1, shape: 'dot', blend: 'alpha', intensity: 1 });
+        burst(s, { count: 12, at: tgt, spread: 0.05, velocity: { dir: [0, 1, 0], cone: 1.1, speed: [1.2, 3] }, life: [0.35, 0.6], size: [0.025, 0.045], color: ['#FF3040', '#FF6A6A'], gravity: 7, drag: 1, shape: 'dot', intensity: [1.6, 2.4] });
         s.fx.shockwave(tgt, { color: '#B0001A', radius: 0.55, duration: 0.35, facing: 'y', intensity: 1.6, thickness: 0.1 });
-        s.fx.light(tgt, { color: '#FF3A2A', intensity: 8, duration: 0.35 });
+        s.fx.light(tgt, { color: '#FF3A2A', intensity: 4, duration: 0.35 });
         s.fx.sfx('mythic_glass', { volume: 0.45, rate: 1.25 });
       },
     });
@@ -1372,14 +1403,14 @@ const SET: SignatureSet = {
 
   // Master Xehanort — a golden clock face wakes behind him and its hands spin backwards, his No Name Keyblade forms in a corridor of darkness and twirls, and thirteen lights (the Seekers) blink on.
   'master-xehanort': (s) => {
-    const cc = s.p(0, 0.12, -0.5);
+    const cc = s.p(0, 0.3, -0.5);
     emblem(s, drawClock, { t: 0, at: cc, w: 2.05, px: 512, blend: 'add', color: '#FFE08A', hold: 0.62, pop: 0.22, ease: 'power2.out' });
-    const hands = rig(s, cc);
+    const hands = rig(s, s.p(0, 0.3, -0.24));
     const hg = glowMat(s, '#FFD54F', { intensity: 2.4, opacity: 0 });
-    const hourGeo = new THREE.BoxGeometry(0.035, 0.55, 0.01);
-    hourGeo.translate(0, 0.27, 0);
-    const minGeo = new THREE.BoxGeometry(0.022, 0.85, 0.01);
-    minGeo.translate(0, 0.42, 0);
+    const hourGeo = new THREE.BoxGeometry(0.05, 0.66, 0.01);
+    hourGeo.translate(0, 0.33, 0);
+    const minGeo = new THREE.BoxGeometry(0.036, 0.92, 0.01);
+    minGeo.translate(0, 0.46, 0);
     const hh = prop(s, hourGeo, hg.material, undefined, hands);
     const mh = prop(s, minGeo, hg.material, undefined, hands);
     s.tl.to(hg.opacity, { value: 0.9, duration: 0.12 }, 0.05);
@@ -1407,7 +1438,7 @@ const SET: SignatureSet = {
     s.at(0.5, () => {
       for (let i = 0; i < 13; i++) {
         const a = Math.PI / 2 + (i / 13) * TAU;
-        s.fx.burst({ count: 1, at: s.p(Math.cos(a) * 1.12, 0.12 + Math.sin(a) * 1.12, -0.3), life: 0.4, size: 0.16, endScale: 0.2, color: i % 2 ? '#FFD54F' : '#FFF4D0', shape: 'star', intensity: 3.6, spin: 2, delay: i * 0.018 });
+        s.fx.burst({ count: 1, at: s.p(Math.cos(a) * 1.12, 0.3 + Math.sin(a) * 1.12, -0.3), life: 0.4, size: 0.16, endScale: 0.2, color: i % 2 ? '#FFD54F' : '#FFF4D0', shape: 'star', intensity: 3.6, spin: 2, delay: i * 0.018 });
       }
       s.fx.sfx('stat_tick', { volume: 0.32, rate: 0.55 });
     });
@@ -1417,26 +1448,33 @@ const SET: SignatureSet = {
   // Pyramid Head — the Great Knife is dragged slowly across the front of the pedestal, its tip screeching sparks over the stone.
   'pyramid-head': (s) => {
     const holder = s.fx.add(new THREE.Group());
-    const a = floorPt(s, -0.72, 0.62, 0);
-    const b = floorPt(s, 0.62, 0.62, 0);
+    const a = floorPt(s, -0.9, 0.62, 0);
+    const b = floorPt(s, 0.1, 0.62, 0);
     const back = s.right.clone().negate();
     holder.position.copy(a);
     holder.rotation.y = yawOf(s.right.x, s.right.z);
     const tilt = s.fx.add(new THREE.Group(), holder);
     tilt.rotation.z = 0.15;
+    tilt.scale.setScalar(0.65);
+    // the tip glows hot from the drag
+    const hot = glowMat(s, '#FF8A30', { intensity: 3, opacity: 0 });
+    prop(s, new THREE.SphereGeometry(0.045, 10, 8), hot.material, undefined, holder);
+    s.tl.to(hot.opacity, { value: 1, duration: 0.16 }, 0);
     const rust = solidMat(s, '#5A4636', { metal: 0.7, rough: 0.78, emissive: '#160A05', opacity: 0 });
     prop(s, anchored(GREAT_KNIFE, 0.03, 0.006), rust, undefined, tilt);
     prop(s, new THREE.BoxGeometry(0.32, 0.04, 0.04), rust, [1.24, 0.08, 0], tilt);
     s.tl.to(rust, { opacity: 1, duration: 0.16 }, 0);
     s.tl.to(holder.position, { x: b.x, y: b.y, z: b.z, duration: 0.7, ease: 'power1.inOut' }, 0.05);
     for (let i = 0; i < 9; i++) {
-      s.at(0.08 + i * 0.075, () =>
-        sparks(s, holder.position, { dir: back, cone: 0.7, count: 6, speed: [1.2, 3.6], color: ['#FFB060', '#FF6A20', '#FFE0B0'], gravity: 6, life: [0.15, 0.35] }),
-      );
+      s.at(0.08 + i * 0.075, () => {
+        sparks(s, holder.position, { dir: back, cone: 0.7, count: 7, speed: [2, 5], size: [0.03, 0.06], color: ['#FFB060', '#FF6A20', '#FFE0B0'], gravity: 6, life: [0.25, 0.5] });
+        // saturated alpha streaks: additive sparks alone wash out on the bright travertine
+        burst(s, { count: 7, at: holder.position, spread: 0.02, velocity: { dir: back, cone: 0.7, speed: [2, 4.5] }, life: [0.25, 0.45], size: [0.025, 0.045], color: ['#FF5A00', '#E03A00', '#FFA020'], gravity: 6, drag: 2, shape: 'spark', stretch: 0.07, blend: 'alpha', intensity: 1 });
+      });
     }
     s.at(0.05, () => {
       s.fx.sfx('mythic_sword_draw', { volume: 0.4, rate: 0.55 });
-      s.fx.light(floorPt(s, 0, 0.62, 0.25), { color: '#FF7A30', intensity: 4, duration: 0.8, attack: 0.1 });
+      s.fx.light(floorPt(s, -0.4, 0.62, 0.25), { color: '#FF7A30', intensity: 4, duration: 0.8, attack: 0.1 });
     });
     s.at(0.4, () => {
       s.fx.sfx('clash_crack', { volume: 0.22, rate: 0.5 });
@@ -1471,7 +1509,7 @@ const SET: SignatureSet = {
         sparks(s, to, { color: ['#FFFFFF', '#CFF3FF'], count: 14, speed: [2, 4.5] });
         glint(s, g1, { color: '#FFFFFF', size: 0.36 });
         glint(s, g2, { color: '#CFF3FF', size: 0.28 });
-        smoke(s, to, { color: ['#E8F6FF', '#CFE6F5'], count: 8, spread: 0.3, opacity: [0.18, 0.3] });
+        smoke(s, to, { color: ['#E8F6FF', '#CFE6F5'], count: 5, spread: 0.3, opacity: [0.12, 0.2], life: [0.35, 0.6] });
         s.fx.shake(0.12);
         s.fx.sfx('mythic_glass', { volume: 0.45, rate: 1.15 });
       });
@@ -1612,15 +1650,16 @@ const SET: SignatureSet = {
   // Ra's al Ghul — the Lazarus Pit wells up green on the pedestal, bubbling and steaming, and his scimitar is drawn in a golden arc.
   'ras-al-ghul': (s) => {
     const pool = floorPt(s, 0, 0.08, 0.014);
-    emblem(s, drawLazarus, { t: 0, where: 'floor', at: pool, w: 2.1, blend: 'add', hold: 0.6, pop: 0.26, ease: 'power2.out', drift: 1.12 });
-    s.fx.light(floorPt(s, 0, 0.2, 0.3), { color: '#3CFF6A', intensity: 9, duration: 0.8, attack: 0.15 });
+    emblem(s, drawLazarus, { t: 0, where: 'floor', at: pool, w: 2.1, blend: 'alpha', hold: 0.6, pop: 0.26, ease: 'power2.out', drift: 1.12 });
+    s.fx.light(floorPt(s, 0, 0.2, 0.3), { color: '#3CFF6A', intensity: 4, duration: 0.8, attack: 0.15 });
+    const fizz = floorPt(s, 0, 0.08, 0.06);
     s.fx.sfx('mythic_portal', { volume: 0.3, rate: 1.35 });
     for (let i = 0; i < 4; i++) {
       s.at(0.05 + i * 0.12, () =>
-        burst(s, { count: 10, at: pool, spread: [0.75, 0.02, 0.5], velocity: { dir: [0, 1, 0], cone: 0.25, speed: [0.3, 1.0] }, life: [0.4, 0.8], size: [0.02, 0.045], color: ['#76FF03', '#B9F6CA', '#2E7D32'], gravity: -0.4, drag: 0.8, shape: 'ring', intensity: [1.6, 2.6] }),
+        burst(s, { count: 10, at: fizz, spread: [0.75, 0.02, 0.5], velocity: { dir: [0, 1, 0], cone: 0.25, speed: [0.3, 1.0] }, life: [0.4, 0.8], size: [0.04, 0.08], color: ['#76FF03', '#B9F6CA', '#2E7D32'], gravity: -0.4, drag: 0.8, shape: 'ring', intensity: [1.6, 2.6] }),
       );
     }
-    s.at(0.1, () => smoke(s, floorPt(s, 0, 0.1, 0.1), { color: ['#5A8A5A', '#3A5A3A'], count: 8, spread: 0.6, opacity: [0.15, 0.25] }));
+    s.at(0.1, () => smoke(s, floorPt(s, 0, 0.1, 0.1), { color: ['#5A8A5A', '#3A5A3A'], count: 8, spread: 0.6, opacity: [0.26, 0.38] }));
 
     const g = rig(s, s.p(-0.92, -0.25, 0.15));
     const arm = s.fx.add(new THREE.Group(), g);
@@ -1644,7 +1683,8 @@ const SET: SignatureSet = {
     const sets: Blob[][] = [];
     for (let k = 0; k < 3; k++) {
       const b: Blob[] = [];
-      for (let i = 0; i < 10; i++) b.push([0.1 + s.rng() * 0.3, 0.14 + s.rng() * 0.72, 0.035 + s.rng() * 0.1, 0.03 + s.rng() * 0.1, s.rng() * 3]);
+      for (let i = 0; i < 10; i++) b.push([0.27 + s.rng() * 0.17, 0.14 + s.rng() * 0.72, 0.04 + s.rng() * 0.09, 0.03 + s.rng() * 0.1, s.rng() * 3]);
+      for (let i = 0; i < 2; i++) b.push([0.03 + s.rng() * 0.1, 0.07 + s.rng() * 0.07, 0.05 + s.rng() * 0.06, 0.025 + s.rng() * 0.035, s.rng() * 3]);
       sets.push(b);
     }
     const blot =
@@ -1727,10 +1767,10 @@ const SET: SignatureSet = {
 
   // Venom — symbiote goo splatters off the slab's edges, then a huge fanged grin opens above it, tongue lolling, and CHOMPS shut. «NOI SIAMO VENOM.»
   venom: (s) => {
-    const spots: [number, number][] = [[-0.52, 0.5], [0.52, 0.22], [-0.5, -0.42], [0.52, -0.6]];
+    const spots: [number, number][] = [[-0.52, 0.5], [0.52, 0.22], [-0.5, -0.75], [0.52, -0.75]];
     for (const [x, y] of spots) {
       const dir = s.right.clone().multiplyScalar(Math.sign(x)).addScaledVector(s.up, 0.25);
-      burst(s, { count: 10, at: s.p(x, y, 0.02), spread: 0.04, velocity: { dir, cone: 0.7, speed: [0.8, 2.4] }, life: [0.4, 0.8], size: [0.05, 0.1], endScale: 0.4, color: ['#06060A', '#14141C', '#2A2A38'], gravity: 4, drag: 1.5, shape: 'dot', blend: 'alpha', intensity: [0.9, 1] });
+      burst(s, { count: 10, at: s.p(x, y, 0.02), spread: 0.04, velocity: { dir, cone: 0.7, speed: [0.8, 2.4] }, life: [0.5, 0.9], size: [0.08, 0.14], endScale: 0.8, color: ['#06060A', '#22222E', '#4A4A5E', '#D8D8E8'], gravity: 4, drag: 1.5, shape: 'dot', blend: 'alpha', intensity: [0.9, 1] });
     }
     s.fx.sfx('vfx_shadow', { volume: 0.3, rate: 0.75 });
     const grin = sprite(s, { draw: drawGrin, w: 1.4, aspect: 0.5, px: 512, at: s.p(0, 1.2, -0.12), blend: 'alpha', opacity: 0, renderOrder: 31 });

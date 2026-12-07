@@ -870,7 +870,6 @@ const weirdmageddon: CinematicDef = {
         fx.post('saturation', 1.15, 0.25);
         fx.flash(GOLD_HOT, 0.6, 0.2);
       }, [], 0.045);
-      fx.post('chroma', 0.02, 0.01);
       fx.edgeGlow(YELLOW, 0, 0.2);
       rig.dutch(0, 0.25);
       fx.shake(0.65);
@@ -919,6 +918,8 @@ const weirdmageddon: CinematicDef = {
       }
       fx.sfx('card_place', { volume: 0.35, rate: 1.1, delay: 0.12 });
     }, [], T_SNAP);
+    // chroma kick lives on the timeline only (an fx.post here would kill the fade-out below)
+    tl.set(post.chroma, { value: 0.02 }, T_SNAP);
     tl.to(post.chroma, { value: 0, duration: 0.3, ease: 'power2.out' }, T_SNAP + 0.02);
     // the sigil flips edge-on and collapses into a point
     tl.to(sig.root.rotation, { y: Math.PI / 2, x: 0.1, duration: 0.05, ease: 'power2.in' }, T_SNAP - 0.04);

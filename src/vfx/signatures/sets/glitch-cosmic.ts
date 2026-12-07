@@ -329,28 +329,28 @@ const SET: SignatureSet = {
       c.stroke();
     };
     const tex = canvasTex(s, hand, 128, 1.4);
-    const g = rig(s, s.p(0, 1.1, 0.12));
-    const L = plate(s, g, tex, 0.3, 1.4, 'alpha').mesh;
-    const R = plate(s, g, tex, 0.3, 1.4, 'alpha').mesh;
+    const g = rig(s, s.p(0, 1.18, 0.12));
+    const L = plate(s, g, tex, 0.42, 1.4, 'alpha').mesh;
+    const R = plate(s, g, tex, 0.42, 1.4, 'alpha').mesh;
     R.scale.x = -1;
-    L.position.x = -0.62;
-    R.position.x = 0.62;
+    L.position.x = -0.66;
+    R.position.x = 0.66;
     L.rotation.z = -0.22;
     R.rotation.z = 0.22;
     const swing = (t: number, out: number, inDur: number) => {
-      s.tl.to(L.position, { x: -0.135, duration: inDur, ease: 'power3.in' }, t);
-      s.tl.to(R.position, { x: 0.135, duration: inDur, ease: 'power3.in' }, t);
+      s.tl.to(L.position, { x: -0.19, duration: inDur, ease: 'power3.in' }, t);
+      s.tl.to(R.position, { x: 0.19, duration: inDur, ease: 'power3.in' }, t);
       s.tl.to(L.position, { x: -out, duration: 0.1, ease: 'power2.out' }, t + inDur + 0.03);
       s.tl.to(R.position, { x: out, duration: 0.1, ease: 'power2.out' }, t + inDur + 0.03);
     };
-    swing(0, 0.36, 0.11);
-    swing(0.25, 0.5, 0.09);
+    swing(0, 0.42, 0.11);
+    swing(0.25, 0.56, 0.09);
     s.drop(g, 0.5, 0.15);
 
     // the pebbles that trade places on every clap
-    const stone = solidMat(s, '#8A857C', { metal: 0.05, rough: 0.85 });
-    const p1 = prop(s, new THREE.DodecahedronGeometry(0.065), stone, s.p(-0.92, -0.58, 0.2));
-    const p2 = prop(s, new THREE.DodecahedronGeometry(0.055), stone, s.p(0.92, 0.3, 0.15));
+    const stone = solidMat(s, '#CFC7B8', { metal: 0.05, rough: 0.7, emissive: '#F2A900', emissiveIntensity: 0.25 });
+    const p1 = prop(s, new THREE.DodecahedronGeometry(0.12), stone, s.p(-0.95, -0.58, 0.2));
+    const p2 = prop(s, new THREE.DodecahedronGeometry(0.11), stone, s.p(0.95, 0.3, 0.15));
     popIn(s, p1, 0, 0.12);
     popIn(s, p2, 0.02, 0.12);
     s.tl.to([p1.rotation, p2.rotation], { x: '+=4', y: '+=3', duration: 0.7, ease: 'none' }, 0);
@@ -419,12 +419,14 @@ const SET: SignatureSet = {
       [0.056, 0.262],
       [0.0001, 0.272],
     ];
-    const ebony = solidMat(s, '#17121D', { metal: 0.35, rough: 0.22, emissive: '#2E1A47', emissiveIntensity: 0.5 });
+    const ebony = solidMat(s, '#17121D', { metal: 0.35, rough: 0.22, emissive: '#4A1F66', emissiveIntensity: 0.45 });
     const king = s.fx.add(new THREE.Group());
+    king.scale.setScalar(1.8);
     prop(s, new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 28), ebony, undefined, king);
     prop(s, new THREE.BoxGeometry(0.016, 0.07, 0.016), ebony, [0, 0.3, 0], king);
     prop(s, new THREE.BoxGeometry(0.05, 0.016, 0.016), ebony, [0, 0.31, 0], king);
-    const F = floorAt(s, 0.8, 0.3, 0.002);
+    prop(s, new THREE.TorusGeometry(0.05, 0.005, 8, 32), glowMat(s, '#FF2A3D', { intensity: 2.6 }).material, [0, 0.188, 0], king).rotation.x = Math.PI / 2;
+    const F = floorAt(s, 0.7, 0.3, 0.002);
     fly(s, king, {
       from: F.clone().setY(F.y + 0.75),
       to: F,
@@ -436,7 +438,7 @@ const SET: SignatureSet = {
         s.fx.sfx('card_place', { volume: 0.35, rate: 1.7 });
         sparks(s, F, { count: 8, color: ['#FF4A5A', '#FFFFFF'], speed: [1, 2.5] });
         s.fx.shockwave(F.clone().setY(F.y + 0.01), { color: '#E3132B', radius: 0.45, duration: 0.35, thickness: 0.1, facing: 'y', intensity: 2.4 });
-        glint(s, F.clone().setY(F.y + 0.34), { color: '#FFB3BC', size: 0.22 });
+        glint(s, F.clone().setY(F.y + 0.58), { color: '#FFB3BC', size: 0.28 });
       },
     });
     s.tl.to(king.rotation, { z: 0.12, duration: 0.06, yoyo: true, repeat: 1, ease: 'sine.out' }, 0.38);
@@ -520,9 +522,11 @@ const SET: SignatureSet = {
         const cw = w / n;
         for (let i = 0; i < n; i++) {
           const x = i * cw + cw / 2;
-          c.strokeStyle = 'rgba(200,210,220,0.3)';
-          c.lineWidth = 2;
           rrect(c, x - cw * 0.38, h * 0.08, cw * 0.76, h * 0.84, cw * 0.3);
+          c.fillStyle = 'rgba(255,150,80,0.08)';
+          c.fill();
+          c.strokeStyle = 'rgba(200,210,220,0.75)';
+          c.lineWidth = 4;
           c.stroke();
           c.strokeStyle = 'rgba(255,140,60,0.12)';
           c.lineWidth = 1;
@@ -537,8 +541,9 @@ const SET: SignatureSet = {
         }
       };
     const rand = () => `${s.rng() < 0.5 ? 0 : 1}.${String(Math.floor(s.rng() * 1e6)).padStart(6, '0')}`;
-    const g = rig(s, s.p(0, 1.04, 0.05));
-    prop(s, new THREE.BoxGeometry(0.98, 0.05, 0.14), solidMat(s, '#2A2420', { metal: 0.2, rough: 0.5 }), [0, -0.14, 0], g);
+    const g = rig(s, s.p(0, 1.14, 0.05));
+    prop(s, new THREE.BoxGeometry(0.98, 0.05, 0.14), solidMat(s, '#4A3F36', { metal: 0.3, rough: 0.45 }), [0, -0.14, 0], g);
+    prop(s, new THREE.BoxGeometry(1.0, 0.012, 0.15), solidMat(s, '#A68B5B', { metal: 0.85, rough: 0.3, emissive: '#A68B5B', emissiveIntensity: 0.25 }), [0, -0.112, 0], g);
     const tex = canvasTex(s, meter(rand()), 512, 0.25);
     plate(s, g, tex, 0.94, 0.25, 'add');
     popIn(s, g, 0, 0.16, 1, 'back.out(2)');
@@ -577,12 +582,12 @@ const SET: SignatureSet = {
     sfx(s, 0, 'mythic_portal', 0.3, 1.5);
 
     const cube = s.fx.add(new THREE.Group(), g);
-    prop(s, new THREE.BoxGeometry(0.16, 0.16, 0.16), solidMat(s, '#C4C8CE', { metal: 0.55, rough: 0.35 }), undefined, cube);
+    prop(s, new THREE.BoxGeometry(0.24, 0.24, 0.24), solidMat(s, '#C4C8CE', { metal: 0.55, rough: 0.35 }), undefined, cube);
     const pink = glowMat(s, '#FF7BC0', { intensity: 2 }).material;
-    prop(s, shapeGeo(heartPts(0.045), 0.004), pink, [0, 0, 0.082], cube);
-    prop(s, shapeGeo(heartPts(0.045), 0.004), pink, [0, 0, -0.082], cube);
-    prop(s, shapeGeo(heartPts(0.045), 0.004), pink, [0.082, 0, 0], cube).rotation.y = Math.PI / 2;
-    const land = new THREE.Vector3(1.55, -0.95, 0.35);
+    prop(s, shapeGeo(heartPts(0.065), 0.004), pink, [0, 0, 0.122], cube);
+    prop(s, shapeGeo(heartPts(0.065), 0.004), pink, [0, 0, -0.122], cube);
+    prop(s, shapeGeo(heartPts(0.065), 0.004), pink, [0.122, 0, 0], cube).rotation.y = Math.PI / 2;
+    const land = new THREE.Vector3(1.2, -0.85, 0.35);
     fly(s, cube, {
       from: [-1.95, 0.85, 0.1],
       to: [-1.05, 0.15, 0],
@@ -610,7 +615,7 @@ const SET: SignatureSet = {
     });
     s.tl.to(cube.position, { y: land.y + 0.07, duration: 0.07, yoyo: true, repeat: 1, ease: 'power1.out' }, 0.51);
     s.drop(cube, 0.92, 0.18);
-    word(s, 'THE CAKE IS A LIE', { t: 0.42, at: s.p(-0.98, -0.72, 0.05), w: 1.1, fill: '#E0563A', font: 'mono', weight: 700, skew: -0.12, hold: 0.42 });
+    word(s, 'THE CAKE IS A LIE', { t: 0.42, at: s.p(-1.5, -0.6, 0.15), w: 1.25, fill: '#FF6A4A', stroke: '#1A0F0C', font: 'mono', weight: 700, skew: -0.12, hold: 0.42 });
   },
 
   // Gordon Freeman — the crowbar: it cartwheels in from off-frame and bites into the pedestal beside him with a
@@ -626,8 +631,9 @@ const SET: SignatureSet = {
       line.push([0.065 - 0.065 * Math.cos(a), 0.26 + 0.065 * Math.sin(a)]);
     }
     line.push([0.13, 0.215]);
-    const F = floorAt(s, 0.85, 0.25, 0);
+    const F = floorAt(s, 0.78, 0.25, 0);
     const g = upright(s, F);
+    g.scale.setScalar(1.5);
     const bar = prop(s, shapeGeo(band(line, 0.026), 0.022, 0.004), solidMat(s, '#B3261E', { metal: 0.55, rough: 0.35 }), undefined, g);
     const to = new THREE.Vector3(0.1, 0.33, 0);
     const dur = 0.3;
@@ -649,16 +655,16 @@ const SET: SignatureSet = {
     s.tl.to(bar.rotation, { z: -0.22, duration: 0.05, yoyo: true, repeat: 3, ease: 'sine.inOut' }, dur);
     s.drop(g, 0.66, 0.2);
     const lambda: Draw = (c, w, h) => {
-      glow(c, '#F07D1A', 20, () => {
-        c.strokeStyle = '#FF9A3C';
-        c.lineWidth = w * 0.045;
+      glow(c, '#F07D1A', 12, () => {
+        c.strokeStyle = '#F2780F';
+        c.lineWidth = w * 0.06;
         c.beginPath();
         c.arc(w / 2, h / 2, w * 0.4, 0, TAU);
         c.stroke();
-        text(c, 'λ', { x: w / 2, y: h * 0.52, size: w * 0.6, font: 'serif', fill: '#FFB067', weight: 700 });
+        text(c, 'λ', { x: w / 2, y: h * 0.52, size: w * 0.6, font: 'serif', fill: '#F2780F', stroke: '#4A2208', lineWidth: w * 0.02, weight: 700 });
       });
     };
-    emblem(s, lambda, { t: dur, at: F.clone().setY(s.disc.y + 0.012), where: 'floor', w: 0.42, blend: 'add', hold: 0.3, opacity: 0.85 });
+    emblem(s, lambda, { t: dur, at: floorAt(s, 0.6, 0.32, 0.012), where: 'floor', w: 0.62, blend: 'alpha', hold: 0.45, opacity: 0.95 });
   },
 
   // Goro Majima — Majima Everywhere: a traffic cone beside the slab hops twice, flies off, and out comes his dosu with
@@ -820,9 +826,10 @@ const SET: SignatureSet = {
   // the players: "EHI, TU! SÌ, PROPRIO TU."
   deadpool: (s) => {
     const g = rig(s, s.center);
-    const steel = solidMat(s, '#D9DEE4', { metal: 1, rough: 0.15 });
-    const gold = solidMat(s, '#B08D3C', { metal: 0.9, rough: 0.3 });
-    const grip = solidMat(s, '#1A1A1A', { metal: 0.1, rough: 0.6 });
+    const steel = solidMat(s, '#D9DEE4', { metal: 1, rough: 0.15, emissive: '#FFFFFF', emissiveIntensity: 0.2 });
+    const gold = solidMat(s, '#B08D3C', { metal: 0.9, rough: 0.3, emissive: '#B08D3C', emissiveIntensity: 0.2 });
+    const grip = solidMat(s, '#B5121B', { metal: 0.1, rough: 0.6, emissive: '#B5121B', emissiveIntensity: 0.35 });
+    const wrap = solidMat(s, '#111111', { metal: 0.1, rough: 0.7 });
     const bladeLine: P2[] = [
       [0, 0],
       [0.004, 0.15],
@@ -836,17 +843,19 @@ const SET: SignatureSet = {
       prop(s, shapeGeo(band(bladeLine, [0.038, 0.037, 0.036, 0.034, 0.03, 0.002]), 0.008, 0.002), steel, [0, 0.346, 0], k);
       prop(s, new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20), gold, [0, 0, 0], k);
       prop(s, new THREE.BoxGeometry(0.034, 0.2, 0.03), grip, [0, -0.106, 0], k);
+      for (const y of [-0.05, -0.1, -0.15]) prop(s, new THREE.BoxGeometry(0.04, 0.016, 0.036), wrap, [0, y, 0], k);
       k.rotation.z = rot;
-      const rest = new THREE.Vector3(x, 0.85, -0.15);
+      k.scale.setScalar(1.4);
+      const rest = new THREE.Vector3(x, 1.1, -0.15);
       const along = new THREE.Vector3(-Math.sin(rot), Math.cos(rot), 0);
       fly(s, k, { from: rest.clone().addScaledVector(along, -1.4), to: rest, t, dur: 0.14, ease: 'power3.out' });
-      s.at(t + 0.14, () => glint(s, g.localToWorld(rest.clone().addScaledVector(along, -0.2)), { color: '#FFFFFF', size: 0.22 }));
+      s.at(t + 0.14, () => glint(s, g.localToWorld(rest.clone().addScaledVector(along, -0.28)), { color: '#FFFFFF', size: 0.26 }));
       s.drop(k, 0.95, 0.2);
     };
-    katana(-0.5, Math.PI + 0.52, 0.02);
-    katana(0.5, Math.PI - 0.52, 0.08);
+    katana(-0.58, Math.PI + 0.52, 0.02);
+    katana(0.58, Math.PI - 0.52, 0.08);
     sfx(s, 0.1, 'mythic_sword_draw', 0.35, 1.2);
-    s.at(0.16, () => sparks(s, s.p(0, 0.78, -0.12), { count: 8, color: ['#FFFFFF', '#FF6B6B'], speed: [1, 2.5] }));
+    s.at(0.16, () => sparks(s, s.p(0, 0.86, -0.12), { count: 8, color: ['#FFFFFF', '#FF6B6B'], speed: [1, 2.5] }));
 
     const caption: Draw = (c, w, h) => {
       c.save();
@@ -929,24 +938,24 @@ const SET: SignatureSet = {
       const seg = (x: number, y: number, a: number, len: number, depth: number) => {
         const x2 = x + Math.cos(a) * len;
         const y2 = y + Math.sin(a) * len;
-        c.strokeStyle = depth % 2 ? '#26E0C8' : '#B388FF';
-        c.lineWidth = 1.2 + depth * 1.1;
+        c.strokeStyle = depth % 2 ? '#7FF5E3' : '#E6FFF9';
+        c.lineWidth = 2 + depth * 1.6;
         c.beginPath();
         c.moveTo(x, y);
         c.lineTo(x2, y2);
         c.stroke();
         if (depth > 0) {
-          seg(x2, y2, a - 0.3 - rng() * 0.25, len * 0.74, depth - 1);
-          seg(x2, y2, a + 0.3 + rng() * 0.25, len * 0.74, depth - 1);
+          seg(x2, y2, a - 0.55 - rng() * 0.25, len * 0.74, depth - 1);
+          seg(x2, y2, a + 0.55 + rng() * 0.25, len * 0.74, depth - 1);
         }
       };
-      glow(c, '#26E0C8', 10, () => seg(w / 2, h * 0.98, -Math.PI / 2, h * 0.24, 5));
+      glow(c, '#26E0C8', 10, () => seg(w / 2, h * 0.98, -Math.PI / 2, h * 0.28, 5));
     };
     const BW = 2.4;
-    const br = sprite(s, { draw: branches, w: BW, aspect: 0.8, px: 512, at: s.p(0, -0.72, -0.62), blend: 'add', opacity: 0 });
+    const br = sprite(s, { draw: branches, w: BW, aspect: 0.8, px: 512, at: s.p(0, -0.72, -0.3), blend: 'add', opacity: 0 });
     br.mesh.position.y = 0.48 * BW * 0.8;
     br.obj.scale.set(1, 0.02, 1);
-    s.tl.set(br.mat, { opacity: 0.9 }, 0.44);
+    s.tl.set(br.mat, { opacity: 1 }, 0.44);
     s.tl.to(br.obj.scale, { y: 1, duration: 0.2, ease: 'power2.out' }, 0.44);
     s.tl.to(br.obj.scale, { x: 0.03, duration: 0.14, ease: 'power3.in' }, 0.7);
     s.drop(br.obj, 0.84, 0.1);
@@ -1173,7 +1182,7 @@ const SET: SignatureSet = {
       const lab = (i: number, str: string, fill: string) => {
         const a = (seg(i) + seg(i + 1)) / 2;
         const r = (r0 + r1) / 2;
-        text(c, str, { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, size: w * 0.036, font: 'mono', fill, weight: 700 });
+        text(c, str, { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, size: w * 0.066, font: 'display', fill, weight: 700, stroke: '#0E0F12', lineWidth: w * 0.012, maxWidth: (r1 - r0) * 0.95 });
       };
       lab(0, 'PARAGON', '#CFE3FF');
       lab(2, 'RENEGADE', '#FFD0D6');
@@ -1192,9 +1201,9 @@ const SET: SignatureSet = {
         c.fill();
       });
     };
-    const g = rig(s, s.p(1.05, -0.3, 0.12));
-    plate(s, g, canvasTex(s, wheel, 512), 0.9, 1, 'alpha', 0.95);
-    const ov = plate(s, g, canvasTex(s, hot, 512), 0.9, 1, 'add', 0);
+    const g = rig(s, s.p(1.15, -0.3, 0.12));
+    plate(s, g, canvasTex(s, wheel, 512), 1.1, 1, 'alpha', 0.95);
+    const ov = plate(s, g, canvasTex(s, hot, 512), 1.1, 1, 'add', 0);
     ov.mesh.position.z = 0.005;
     ov.mesh.renderOrder = 32;
     popIn(s, g, 0, 0.16, 1, 'back.out(2)');
@@ -1204,7 +1213,7 @@ const SET: SignatureSet = {
     sfx(s, 0.14, 'ui_hover', 0.35);
     sfx(s, 0.28, 'ui_click', 0.5, 0.9);
     s.at(0.28, () => {
-      const p = g.localToWorld(new THREE.Vector3(Math.cos(Math.PI / 3) * 0.28, -Math.sin(Math.PI / 3) * 0.28, 0.02));
+      const p = g.localToWorld(new THREE.Vector3(Math.cos(Math.PI / 3) * 0.34, -Math.sin(Math.PI / 3) * 0.34, 0.02));
       sparks(s, p, { count: 12, color: ['#FF4A5A', '#FFFFFF'] });
       s.fx.light(p, { color: '#C8102E', intensity: 8, duration: 0.3 });
     });
@@ -1256,7 +1265,7 @@ const SET: SignatureSet = {
       s.fx.shake(0.1);
     });
     sfx(s, 0.15, 'clash_hit', 0.45, 1.25);
-    word(s, 'SMAAAAASH!!', { t: 0.16, at: s.p(-0.95, 0.6, 0.2), w: 1.4, fill: '#FFFFFF', stroke: '#E53935', italic: true, skew: -0.15, hold: 0.4 });
+    word(s, 'SMAAAAASH!!', { t: 0.16, at: s.p(-1.25, 0.6, 0.2), w: 1.2, fill: '#FFFFFF', stroke: '#E53935', italic: true, skew: -0.15, hold: 0.4 });
     s.drop(bp, 0.42, 0.12);
     s.drop(ball, 0.5, 0.02);
 
@@ -1264,19 +1273,20 @@ const SET: SignatureSet = {
     const rainbow = ['#FF4D6D', '#FFD23F', '#3EC1FF', '#7CFF6B', '#C77DFF'];
     s.at(0.32, () => {
       s.fx.burst({
-        count: 34,
+        count: 50,
         at: s.center,
         ring: { radius: [0.85, 1.2], axis: 'z' },
         velocity: { radial: [0.2, 0.8], swirl: [1.2, 2.4] },
         life: [0.5, 0.9],
-        size: [0.05, 0.09],
+        size: [0.12, 0.18],
+        endScale: 0.7,
         color: rainbow,
         shape: 'star',
         spin: [-3, 3],
         delay: [0, 0.15],
         intensity: [2.2, 3.4],
       });
-      motes(s, s.center, { color: rainbow, count: 20, spread: [1.0, 1.1, 0.2] });
+      motes(s, s.center, { color: rainbow, count: 20, spread: [1.0, 1.1, 0.2], shape: 'star' });
     });
     sfx(s, 0.32, 'mythic_star', 0.3, 1.6);
   },
@@ -1400,10 +1410,10 @@ const SET: SignatureSet = {
     });
     sfx(s, 0.14, 'mythic_laser', 0.3, 1.25);
 
-    const g = rig(s, s.p(0, 0.72, -0.4));
+    const g = rig(s, s.p(0, 1.0, -0.4));
     const star = prop(
       s,
-      shapeGeo(starShape(0.42, 0.16, 8), 0.04, 0.01),
+      shapeGeo(starShape(0.55, 0.21, 8), 0.04, 0.01),
       solidMat(s, '#F2C14E', { metal: 0.9, rough: 0.2, emissive: '#FBC02D', emissiveIntensity: 0.6 }),
       undefined,
       g,
@@ -1412,8 +1422,8 @@ const SET: SignatureSet = {
     popIn(s, g, 0.2, 0.22, 1, 'back.out(1.8)');
     s.tl.to(star.rotation, { y: 0, duration: 0.38, ease: 'power3.out' }, 0.2);
     s.at(0.56, () => {
-      glint(s, s.p(0, 1.14, -0.35), { color: '#FFF4C0', size: 0.4 });
-      s.fx.light(s.p(0, 0.9, -0.2), { color: '#FBC02D', intensity: 10, duration: 0.4 });
+      glint(s, s.p(0, 1.55, -0.35), { color: '#FFF4C0', size: 0.4 });
+      s.fx.light(s.p(0, 1.1, -0.2), { color: '#FBC02D', intensity: 10, duration: 0.4 });
     });
     s.drop(g, 0.85, 0.2);
 
@@ -1518,7 +1528,7 @@ const SET: SignatureSet = {
     geo.rotateX(-Math.PI / 2);
     geo.rotateY(Math.PI / 2);
     const bd = s.fx.add(new THREE.Group());
-    prop(s, geo, solidMat(s, '#E6EBF0', { metal: 1, rough: 0.08, emissive: '#3D7FD9', emissiveIntensity: 0.15 }), undefined, bd);
+    prop(s, geo, solidMat(s, '#E6EBF0', { metal: 0.7, rough: 0.25, emissive: '#BFD8FF', emissiveIntensity: 0.45 }), undefined, bd);
     const dur = 0.48;
     const speed = 9;
     orbit(s, [bd], { t: 0, dur, radius: [1.55, 1.0], speed, center: s.p(0, -0.98, -0.05), axisA: s.right, axisB: s.toCam, squash: 0.7, phase: 0.15 - dur * speed, face: true });

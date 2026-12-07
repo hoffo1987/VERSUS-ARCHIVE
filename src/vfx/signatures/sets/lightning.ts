@@ -368,9 +368,9 @@ const SET: SignatureSet = {
   // Izuku — the "Hero Analysis No.13" notebook pops up and sheds pages, then a Delaware Smash flick: air-pressure rings + SMASH!
   'izuku-midoriya': (s) => {
     const G = '#7CFF6B';
-    const book = group(s, s.p(-0.95, 0.2, 0.2));
+    const book = group(s, s.p(-1.05, 0.2, 0.2));
     faceCam(s, book, 0.2);
-    part(book, new THREE.BoxGeometry(0.34, 0.46, 0.035), solidMat(s, '#D9C59A', { metal: 0, rough: 0.8, emissive: '#3A3222', emissiveIntensity: 0.7 }));
+    part(book, new THREE.BoxGeometry(0.5, 0.68, 0.045), solidMat(s, '#D9C59A', { metal: 0, rough: 0.8, emissive: '#3A3222', emissiveIntensity: 0.7 }));
     const cover = canvasTex(
       s,
       (c, w, h) => {
@@ -379,18 +379,18 @@ const SET: SignatureSet = {
           [0.55, 'rgba(70,45,20,0.55)'],
           [1, 'rgba(70,45,20,0)'],
         ]);
-        c.fillStyle = 'rgba(255,255,255,0.92)';
-        c.fillRect(w * 0.12, h * 0.3, w * 0.76, h * 0.28);
-        text(c, 'HERO ANALYSIS', { x: w / 2, y: h * 0.37, size: w * 0.075, font: 'mono', fill: '#2A2A2A' });
-        text(c, 'FOR THE FUTURE', { x: w / 2, y: h * 0.43, size: w * 0.06, font: 'mono', fill: '#2A2A2A' });
-        text(c, 'No.13', { x: w / 2, y: h * 0.51, size: w * 0.11, fill: '#1E5E2A' });
+        c.fillStyle = 'rgba(255,255,255,0.94)';
+        c.fillRect(w * 0.08, h * 0.26, w * 0.84, h * 0.38);
+        text(c, 'HERO ANALYSIS', { x: w / 2, y: h * 0.34, size: w * 0.1, font: 'mono', fill: '#1E1E1E', maxWidth: w * 0.8 });
+        text(c, 'FOR THE FUTURE', { x: w / 2, y: h * 0.42, size: w * 0.085, font: 'mono', fill: '#1E1E1E', maxWidth: w * 0.8 });
+        text(c, 'No.13', { x: w / 2, y: h * 0.54, size: w * 0.17, fill: '#1E5E2A' });
       },
       256,
       1.35,
     );
-    part(book, new THREE.PlaneGeometry(0.34, 0.46), spriteMat(s, cover, { blend: 'alpha' }), 0, 0, 0.0185).renderOrder = 31;
+    part(book, new THREE.PlaneGeometry(0.5, 0.68), spriteMat(s, cover, { blend: 'alpha' }), 0, 0, 0.0235).renderOrder = 31;
     popIn(s, book, 0, 0.18);
-    s.at(0.08, () => flakes(s, book.position, { shape: 'square', color: ['#FFFFFF', '#ECE7DA'], count: 14, spread: 0.08, size: [0.04, 0.07], speed: [0.8, 1.8], cone: 0.9, gravity: 1.2 }));
+    s.at(0.08, () => flakes(s, book.position, { shape: 'square', color: ['#FFFFFF', '#ECE7DA'], count: 14, spread: 0.1, size: [0.06, 0.1], speed: [0.8, 1.8], cone: 0.9, gravity: 1.2 }));
     s.drop(book, 0.72, 0.2);
     // Delaware Smash — a flick on the other side of the slab
     const at = s.p(0.82, -0.3, 0.3);
@@ -412,32 +412,40 @@ const SET: SignatureSet = {
 
   // Kakashi — the Sharingan (scar and all) opens above the slab with its tomoe spinning, then a chirping Chidori rips out as a Raikiri dash.
   'kakashi-hatake': (s) => {
-    const eye = group(s, s.p(0, 1.1, 0.06));
+    const eye = group(s, s.p(0, 1.14, 0.06));
     s.billboard(eye);
-    const W = 0.56;
+    const W = 0.7;
+    const EA = 0.9;
     const white = canvasTex(
       s,
       (c, w, h) => {
+        // almond in the middle band (≈ 0.41 w tall), leaving room for the scar above and below
+        const cy = h / 2;
+        const k = w * 0.41;
         c.beginPath();
-        c.moveTo(w * 0.04, h * 0.5);
-        c.quadraticCurveTo(w * 0.5, -h * 0.32, w * 0.96, h * 0.5);
-        c.quadraticCurveTo(w * 0.5, h * 1.32, w * 0.04, h * 0.5);
+        c.moveTo(w * 0.04, cy);
+        c.quadraticCurveTo(w * 0.5, cy - k, w * 0.96, cy);
+        c.quadraticCurveTo(w * 0.5, cy + k, w * 0.04, cy);
         c.closePath();
         c.fillStyle = '#EFE7DE';
         c.fill();
-        c.lineWidth = h * 0.08;
+        c.lineWidth = w * 0.04;
         c.strokeStyle = '#0D0B0B';
         c.stroke();
-        // the vertical scar running through the eye
-        c.lineWidth = w * 0.018;
-        c.strokeStyle = 'rgba(150,50,50,0.85)';
+        // the vertical scar: from the brow, through the lid, down the cheek
+        c.lineCap = 'round';
         c.beginPath();
-        c.moveTo(w * 0.72, 0);
-        c.lineTo(w * 0.69, h);
+        c.moveTo(w * 0.73, h * 0.05);
+        c.lineTo(w * 0.69, h * 0.95);
+        c.lineWidth = w * 0.05;
+        c.strokeStyle = 'rgba(40,8,8,0.9)';
+        c.stroke();
+        c.lineWidth = w * 0.024;
+        c.strokeStyle = '#D9877A';
         c.stroke();
       },
       256,
-      0.5,
+      EA,
     );
     const iris = canvasTex(
       s,
@@ -455,23 +463,23 @@ const SET: SignatureSet = {
         c.arc(m, m, m * 0.17, 0, TAU);
         c.fill();
         c.strokeStyle = '#0A0102';
-        c.lineWidth = m * 0.1;
+        c.lineWidth = m * 0.14;
         for (let i = 0; i < 3; i++) {
           const a = -Math.PI / 2 + (i * TAU) / 3;
           c.beginPath();
-          c.arc(m + Math.cos(a) * m * 0.55, m + Math.sin(a) * m * 0.55, m * 0.12, 0, TAU);
+          c.arc(m + Math.cos(a) * m * 0.55, m + Math.sin(a) * m * 0.55, m * 0.18, 0, TAU);
           c.fill();
           c.beginPath();
           c.arc(m, m, m * 0.55, a, a + 0.6);
           c.stroke();
         }
       },
-      128,
+      256,
     );
     const wMat = spriteMat(s, white, { blend: 'alpha', opacity: 0 });
     const iMat = spriteMat(s, iris, { blend: 'alpha', opacity: 0 });
-    part(eye, new THREE.PlaneGeometry(W, W * 0.5), wMat).renderOrder = 30;
-    const irisMesh = part(eye, new THREE.PlaneGeometry(0.2, 0.2), iMat, 0, 0, 0.003);
+    part(eye, new THREE.PlaneGeometry(W, W * EA), wMat).renderOrder = 30;
+    const irisMesh = part(eye, new THREE.PlaneGeometry(0.26, 0.26), iMat, 0, 0, 0.003);
     irisMesh.renderOrder = 31;
     eye.scale.set(1, 0.02, 1);
     s.tl.set([wMat, iMat], { opacity: 1 }, 0);
@@ -479,7 +487,7 @@ const SET: SignatureSet = {
     s.tl.to(irisMesh.rotation, { z: -TAU * 1.5, duration: 0.6, ease: 'power2.inOut' }, 0.04);
     s.tl.to(eye.scale, { y: 0.02, duration: 0.08, ease: 'power2.in' }, 0.62);
     s.drop(eye, 0.7, 0.05);
-    lamp(s, 0.04, s.p(0, 1.1, 0.3), '#FF2A2A', 6, 0.6);
+    lamp(s, 0.04, s.p(0, 1.14, 0.3), '#FF2A2A', 6, 0.6);
     // Chidori: a chirping ball of lightning in the hand, then the Raikiri dash under the slab
     const orb = s.p(0.8, -0.6, 0.3);
     s.at(0.16, () => {
@@ -808,8 +816,20 @@ const SET: SignatureSet = {
   // Raiden (MK) — his straw kasa is flung like a crackling frisbee around the slab, then teleports in a thunderclap… onto the slab's head.
   'raiden-mk': (s) => {
     const hat = group(s);
-    part(hat, new THREE.ConeGeometry(0.34, 0.15, 32, 1), solidMat(s, '#D9C08A', { metal: 0, rough: 0.9, emissive: '#4A3A18', emissiveIntensity: 0.55 }));
-    part(hat, new THREE.TorusGeometry(0.335, 0.012, 6, 48), glowMat(s, '#9FD8FF', { intensity: 3 }).material, 0, -0.075, 0).rotation.x = Math.PI / 2;
+    const HH = 0.23;
+    part(hat, new THREE.ConeGeometry(0.34, HH, 32, 1), solidMat(s, '#D9C08A', { metal: 0, rough: 0.9, emissive: '#4A3A18', emissiveIntensity: 0.2 }));
+    part(hat, new THREE.TorusGeometry(0.335, 0.012, 6, 48), glowMat(s, '#9FD8FF', { intensity: 4 }).material, 0, -HH / 2, 0).rotation.x = Math.PI / 2;
+    // woven straw ribs running down from a small apex knob, so it reads as a conical kasa
+    part(hat, new THREE.CylinderGeometry(0.018, 0.03, 0.04, 12), solidMat(s, '#8A6A34', { metal: 0, rough: 0.85 }), 0, HH / 2 + 0.005, 0);
+    const ribGeo = new THREE.BoxGeometry(0.01, Math.hypot(0.34, HH), 0.006);
+    const ribMat = solidMat(s, '#7A5C2A', { metal: 0, rough: 0.9 });
+    const slant = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      slant.set(-0.34 * Math.cos(a), HH, -0.34 * Math.sin(a)).normalize();
+      const rib = part(hat, ribGeo, ribMat, 0.172 * Math.cos(a), 0.004, 0.172 * Math.sin(a));
+      rib.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), slant);
+    }
     const fwd = s.toCam.clone().setY(0).normalize();
     const c0 = s.p(0, -0.35, 0);
     hat.position.copy(c0).addScaledVector(s.right, -1.25);
@@ -818,7 +838,7 @@ const SET: SignatureSet = {
     orbit(s, [hat], { t: 0, dur: D, radius: [1.25, 0.95], speed: -12.6, center: c0, axisA: s.right, axisB: fwd, phase: Math.PI, squash: 0.8 });
     let spin = 24;
     s.fx.onUpdate((dt) => {
-      hat.rotation.y -= dt * spin;
+      hat.rotateY(-dt * spin);
     });
     trailFor(s, hat, 0, D, { color: '#9FD8FF', width: 0.05, length: 16, intensity: 2 });
     for (let i = 1; i <= 4; i++) s.at(i * 0.1, () => sparks(s, hat.position, { color: ['#BFE6FF', '#FFFFFF'], count: 4, speed: [0.8, 2] }));
@@ -833,9 +853,10 @@ const SET: SignatureSet = {
     });
     // ...and it lands, jaunty, on top of the slab
     s.at(D + 0.1, () => {
-      s.onSlab(0, 0.95, 0, hat.position);
-      hat.rotation.set(0, hat.rotation.y, -0.22);
-      spin = 3;
+      s.onSlab(0, 0.97, 0, hat.position);
+      // tilted sideways in the screen plane (roll about the flattened view axis), so the cone stays side-on
+      hat.quaternion.setFromAxisAngle(fwd, 0.22);
+      spin = 0.8;
       hat.visible = true;
       glint(s, hat.position, { color: '#DDF2FF', size: 0.4 });
       sparks(s, hat.position, { color: ['#9FD8FF', '#FFFFFF'], count: 10, speed: [1, 2.5] });
@@ -850,7 +871,7 @@ const SET: SignatureSet = {
     const ears = group(s);
     faceCam(s, ears);
     const low = s.p(0, 0.12, -0.14);
-    const high = s.p(0, 0.6, -0.14);
+    const high = s.p(0, 0.85, -0.14);
     ears.position.copy(low);
     const yellow = solidMat(s, '#FDD835', { metal: 0, rough: 0.55, emissive: '#6A5200', emissiveIntensity: 0.6 });
     const black = solidMat(s, '#151515', { metal: 0, rough: 0.6 });
@@ -861,7 +882,7 @@ const SET: SignatureSet = {
     const pivots: THREE.Group[] = [];
     for (const side of [-1, 1]) {
       const pv = new THREE.Group();
-      pv.position.set(side * 0.2, 0, 0);
+      pv.position.set(side * 0.26, 0, 0);
       pv.rotation.z = -side * 0.38;
       pv.scale.z = 0.55;
       ears.add(pv);
@@ -902,20 +923,22 @@ const SET: SignatureSet = {
     // the HF blade sweeps up beside the slab (down → right → up, never across the portrait)
     const kat = group(s, s.p(0.86, -0.62, 0.22));
     const BL: readonly Pt[] = [
-      [-0.014, 0],
-      [0.014, 0],
-      [0.014, 0.96],
-      [0.002, 1.04],
-      [-0.014, 0.98],
+      [-0.03, 0],
+      [0.03, 0],
+      [0.03, 0.94],
+      [0.004, 1.04],
+      [-0.03, 0.97],
     ];
-    part(kat, pivotGeo(BL, 0.006), solidMat(s, '#E8ECF2', { metal: 1, rough: 0.12, emissive: '#FF2236', emissiveIntensity: 0.4 }));
+    part(kat, pivotGeo(BL, 0.008), solidMat(s, '#E8ECF2', { metal: 0.55, rough: 0.28, emissive: '#8A96A8', emissiveIntensity: 0.25 }));
+    // the HF edge: only a thin red strip glows, so the steel body still reads
+    part(kat, new THREE.BoxGeometry(0.008, 0.92, 0.01), glowMat(s, '#FF3344', { intensity: 1.6 }).material, 0.03, 0.47, 0);
     part(kat, new THREE.CylinderGeometry(0.045, 0.045, 0.012, 16), solidMat(s, '#2A2A2E', { metal: 0.8, rough: 0.4 }));
     part(kat, new THREE.BoxGeometry(0.03, 0.24, 0.022), solidMat(s, '#18181C', { metal: 0.2, rough: 0.7 }), 0, -0.126, 0);
     faceCam(s, kat, -0.5);
     const z0 = kat.rotation.z;
     popIn(s, kat, 0, 0.08);
     s.tl.fromTo(kat.rotation, { z: z0 - 2.8 }, { z: z0, duration: 0.32, ease: 'power3.out' }, 0);
-    trailFor(s, kat, 0, 0.3, { color: '#FF3344', width: 0.06, length: 14, offset: [0, 0.98, 0] });
+    trailFor(s, kat, 0, 0.3, { color: '#FF3344', width: 0.06, length: 8, offset: [0, 0.98, 0] });
     s.drop(kat, 0.85, 0.2);
     // Zandatsu
     const sAt = s.p(-0.86, -0.32, 0.22);
@@ -1082,24 +1105,31 @@ const SET: SignatureSet = {
       { at: onDisc(s, 0, 0.05, 0.012), where: 'floor', w: 1.95, px: 512, blend: 'add', color: '#FFD98A', hold: 0.72, spin: -0.35 },
     );
     // storm clouds over the slab, lit from inside
-    s.at(0.06, () => smoke(s, s.p(0, 1.45, -0.3), { color: ['#3A3F4A', '#262A33', '#4A5160'], count: 14, spread: 0.5, size: [0.35, 0.6], rise: [0.05, 0.2], opacity: [0.35, 0.55], life: [0.9, 1.3] }));
-    lamp(s, 0.12, s.p(0, 1.5, -0.2), '#9FD8FF', 10, 0.12);
-    lamp(s, 0.22, s.p(0.3, 1.45, -0.2), '#9FD8FF', 8, 0.12);
-    // the keraunos forms in the clouds...
+    s.at(0.06, () => smoke(s, s.p(0, 1.28, -0.3), { color: ['#6A7385', '#525A6A', '#7A8394'], count: 14, spread: 0.5, size: [0.35, 0.6], rise: [0.05, 0.2], opacity: [0.55, 0.75], life: [0.9, 1.3] }));
+    lamp(s, 0.12, s.p(0, 1.32, -0.2), '#9FD8FF', 10, 0.12);
+    lamp(s, 0.22, s.p(0.3, 1.28, -0.2), '#9FD8FF', 8, 0.12);
+    // the keraunos forms in the clouds: a solid gold spindle, only a soft halo behind its zig-zag prongs
     const jav = group(s);
-    const jm = glowMat(s, '#E6F6FF', { intensity: 3 }).material;
-    part(jav, new THREE.OctahedronGeometry(0.06), jm).scale.set(1, 7.5, 1);
+    const gold = solidMat(s, '#E8C35A', { metal: 0.9, rough: 0.28, emissive: '#7A5410', emissiveIntensity: 0.6 });
+    const halo = glowMat(s, '#FFE6A0', { intensity: 1.3, opacity: 0.8 }).material;
+    part(jav, new THREE.OctahedronGeometry(0.06), gold).scale.set(1, 7.5, 1);
     const prong = boltShape(0.42, 1.8, 0.02);
-    part(jav, prong, jm, 0, 0.24, 0);
-    part(jav, prong, jm, 0, -0.24, 0).rotation.z = Math.PI;
-    part(jav, new THREE.TorusGeometry(0.05, 0.012, 6, 20), jm).rotation.x = Math.PI / 2;
-    const A = s.p(0.3, 1.65, -0.05);
-    const tip = onDisc(s, 0.8, 0.05, 0);
+    part(jav, prong, gold, 0, 0.24, 0);
+    part(jav, prong, gold, 0, -0.24, 0).rotation.z = Math.PI;
+    const h1 = part(jav, prong, halo, 0, 0.24, -0.012);
+    h1.scale.set(1.18, 1.08, 0.5);
+    const h2 = part(jav, prong, halo, 0, -0.24, -0.012);
+    h2.rotation.z = Math.PI;
+    h2.scale.set(1.18, 1.08, 0.5);
+    part(jav, new THREE.TorusGeometry(0.05, 0.012, 6, 20), gold).rotation.x = Math.PI / 2;
+    const JS = 1.25;
+    const A = s.p(0.5, 1.45, -0.05);
+    const tip = onDisc(s, 0.88, 0.05, 0);
     const dir = tip.clone().sub(A).normalize();
-    const C = tip.clone().addScaledVector(dir, -0.38);
+    const C = tip.clone().addScaledVector(dir, -0.38 * JS);
     aimY(jav, dir, s.toCam);
     jav.scale.setScalar(0.001);
-    s.tl.to(jav.scale, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'back.out(2)' }, 0.22);
+    s.tl.to(jav.scale, { x: JS, y: JS, z: JS, duration: 0.14, ease: 'back.out(2)' }, 0.22);
     // ...and is hurled into the stone
     const TH = 0.38;
     const TI = TH + 0.11;
@@ -1114,17 +1144,17 @@ const SET: SignatureSet = {
       zap(s, 0.24 + i * 0.045, A, A.clone().addScaledVector(s.right, Math.cos(a) * 0.3).addScaledVector(s.up, Math.sin(a) * 0.3), { color: '#BFE6FF', width: 0.005, jitter: 0.3, segments: 5, branches: 0, duration: 0.07, intensity: 5 });
     }
     s.at(TI, () => {
-      s.fx.shockwave(onDisc(s, 0.8, 0.05, 0.02), { color: '#BFE6FF', radius: 1.2, duration: 0.45, facing: 'y', intensity: 2.6, thickness: 0.08 });
+      s.fx.shockwave(onDisc(s, 0.88, 0.05, 0.02), { color: '#BFE6FF', radius: 1.2, duration: 0.45, facing: 'y', intensity: 2.6, thickness: 0.08 });
       sparks(s, tip, { color: ['#DDF2FF', '#FFFFFF'], count: 22, speed: [2.5, 5], cone: 1.2 });
       smoke(s, tip, { count: 5, size: [0.15, 0.3] });
-      s.fx.crack(onDisc(s, 0.8, 0.05, 0.004), { color: '#7FC8FF', radius: 0.45, duration: 0.9, intensity: 2 });
+      s.fx.crack(onDisc(s, 0.88, 0.05, 0.004), { color: '#7FC8FF', radius: 0.45, duration: 0.9, intensity: 2 });
       s.fx.light(tip, { color: '#BFE6FF', intensity: 16, duration: 0.45, distance: 4 });
       s.fx.shake(0.22);
       s.fx.fov(2.5);
       s.fx.flash('#E6F4FF', 0.12, 0.18);
     });
     zap(s, TI + 0.12, C, onDisc(s, 0.5, 0.35, 0.02), { color: '#BFE6FF', width: 0.006, jitter: 0.25, segments: 6, branches: 0, duration: 0.1, intensity: 5 });
-    zap(s, TI + 0.22, C, onDisc(s, 0.88, -0.2, 0.02), { color: '#BFE6FF', width: 0.006, jitter: 0.25, segments: 6, branches: 0, duration: 0.1, intensity: 5 });
+    zap(s, TI + 0.22, C, onDisc(s, 0.95, -0.2, 0.02), { color: '#BFE6FF', width: 0.006, jitter: 0.25, segments: 6, branches: 0, duration: 0.1, intensity: 5 });
     sfx(s, 0.06, 'mythic_rumble', 0.25, 1.3);
     sfx(s, TI, 'mythic_thunder', 0.38, 0.95);
     s.drop(jav, 0.88, 0.2);
@@ -1284,6 +1314,40 @@ const SET: SignatureSet = {
       glint(s, hub, { color: '#DDF0FF', size: 0.5 });
       s.fx.light(hub, { color: '#BFE6FF', intensity: 14, duration: 0.3, distance: 4 });
     });
+    // twin fire tracks, run right after the flash peak and left burning on the stone (scorch under the flames)
+    const T0 = 0.45;
+    const TD = 0.16;
+    const fireTex = canvasTex(
+      s,
+      (c, w, h) => {
+        const g = c.createLinearGradient(0, 0, w, 0);
+        g.addColorStop(0, '#FF2A0A');
+        g.addColorStop(0.55, '#FF6A1F');
+        g.addColorStop(1, '#FFD27A');
+        c.fillStyle = g;
+        c.fillRect(0, 0, w, h);
+        c.globalCompositeOperation = 'destination-in';
+        const v = c.createLinearGradient(0, 0, 0, h);
+        v.addColorStop(0, 'rgba(0,0,0,0)');
+        v.addColorStop(0.5, 'rgba(0,0,0,1)');
+        v.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = v;
+        c.fillRect(0, 0, w, h);
+        const e = c.createLinearGradient(0, 0, w, 0);
+        e.addColorStop(0, 'rgba(0,0,0,0)');
+        e.addColorStop(0.06, 'rgba(0,0,0,1)');
+        e.addColorStop(0.95, 'rgba(0,0,0,1)');
+        e.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = e;
+        c.fillRect(0, 0, w, h);
+        c.globalCompositeOperation = 'source-over';
+      },
+      256,
+      0.125,
+    );
+    const fireMat = spriteMat(s, fireTex, { blend: 'add', color: new THREE.Color(1.8, 1.8, 1.8), opacity: 1 });
+    const scorchMat = spriteMat(s, fireTex, { blend: 'alpha', color: '#2A1206', opacity: 0.8 });
+    const UP = new THREE.Vector3(0, 1, 0);
     const tracks: readonly Pt[] = [
       [0.24, 0.84],
       [0.52, 0.72],
@@ -1292,31 +1356,53 @@ const SET: SignatureSet = {
       const a = onDisc(s, -half, z, 0.02);
       const b = onDisc(s, half, z, 0.02);
       const car = prop(s, new THREE.SphereGeometry(0.03, 8, 6), glowMat(s, '#FFD08A', { intensity: 3 }).material);
-      fly(s, car, { from: a, to: b, t: 0.36, dur: 0.16, ease: 'none', trail: { color: '#FF8A2A', width: 0.06, length: 12, intensity: 2.2 } });
-      s.drop(car, 0.54, 0.05);
+      fly(s, car, { from: a, to: b, t: T0, dur: TD, ease: 'none', trail: { color: '#FF8A2A', width: 0.06, length: 12, intensity: 2.2 } });
+      s.drop(car, T0 + TD + 0.02, 0.05);
+      // the burning strip grows behind the car from a to b, then stays lit on the stone
+      const X = b.clone().sub(a).normalize();
+      const basis = new THREE.Matrix4().makeBasis(X, new THREE.Vector3().crossVectors(UP, X), UP);
+      const L = 2 * half;
+      for (const [wid, mat, lift, ro] of [
+        [0.26, scorchMat, 0.012, 28],
+        [0.16, fireMat, 0.016, 29],
+      ] as const) {
+        const geo = new THREE.PlaneGeometry(L, wid);
+        geo.translate(L / 2, 0, 0);
+        const strip = prop(s, geo, mat, onDisc(s, -half, z, lift));
+        strip.quaternion.setFromRotationMatrix(basis);
+        strip.renderOrder = ro;
+        strip.scale.x = 0.001;
+        s.tl.to(strip.scale, { x: 1, duration: TD, ease: 'none' }, T0);
+        s.drop(strip, mat === fireMat ? 1.0 : 1.02, 0.25);
+      }
       for (let j = 0; j <= 8; j++) {
         const pt = a.clone().lerp(b, j / 8);
-        s.at(0.36 + (j / 8) * 0.16, () =>
-          burst(s, { count: 4, at: pt, spread: [0.04, 0.01, 0.02], velocity: { dir: [0, 1, 0], cone: 0.3, speed: [0.2, 0.6] }, life: [0.4, 0.75], size: [0.05, 0.09], endScale: 0.3, color: ['#FFB347', '#FF6A1F', '#FFE08A'], gravity: -1.2, drag: 1, shape: 'ember', hot: 0.8, intensity: [2, 3] }),
+        s.at(T0 + (j / 8) * TD, () =>
+          burst(s, { count: 9, at: pt, spread: [0.05, 0.01, 0.025], velocity: { dir: [0, 1, 0], cone: 0.3, speed: [0.2, 0.6] }, life: [0.7, 1.1], size: [0.08, 0.14], endScale: 0.6, color: ['#FFB347', '#FF6A1F', '#FFE08A'], gravity: -1.2, drag: 1, shape: 'ember', hot: 0.8, intensity: [2, 3] }),
         );
       }
     }
+    s.tl.to(fireMat, { opacity: 0.7, duration: 0.07, yoyo: true, repeat: 3, ease: 'sine.inOut' }, T0 + TD);
+    lamp(s, T0 + 0.04, onDisc(s, 0, 0.4, 0.25), '#FF7A2A', 5, 0.5, 2.5);
     sfx(s, 0.04, 'mythic_charge', 0.3, 1.15);
-    sfx(s, 0.34, 'vfx_flame', 0.35, 1.4);
+    sfx(s, T0, 'vfx_flame', 0.35, 1.4);
   },
 
   // Nightwing — both electrified escrima sticks are thrown in spinning from the sides and clack into an X above the slab, crackling.
   nightwing: (s) => {
     const meet = s.p(0, 1.08, 0.15);
-    const stickMat = solidMat(s, '#15171C', { metal: 0.35, rough: 0.45, emissive: '#0A1830', emissiveIntensity: 0.6 });
+    const stickMat = solidMat(s, '#4A5262', { metal: 0.35, rough: 0.45, emissive: '#1E4A8A', emissiveIntensity: 1 });
     const tipMat = glowMat(s, '#3FA0FF', { intensity: 3 }).material;
-    const shaft = new THREE.CylinderGeometry(0.02, 0.02, 0.6, 12);
-    const tipGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.07, 12);
+    const coreMat = glowMat(s, '#5AB0FF', { intensity: 1.8 }).material;
+    const shaft = new THREE.CylinderGeometry(0.028, 0.028, 0.6, 12);
+    const core = new THREE.CylinderGeometry(0.008, 0.008, 0.52, 6);
+    const tipGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.07, 12);
     const D = 0.22;
     const sticks: THREE.Group[] = [];
     for (const side of [-1, 1]) {
       const st = group(s);
       part(st, shaft, stickMat);
+      part(st, core, coreMat, 0, 0, 0.024);
       part(st, tipGeo, tipMat, 0, 0.3, 0);
       part(st, tipGeo, tipMat, 0, -0.3, 0);
       faceCam(s, st, side * 0.72);
@@ -1348,14 +1434,79 @@ const SET: SignatureSet = {
     const c0 = s.p(0, 0, 0.15);
     const runner = prop(s, new THREE.SphereGeometry(0.05, 12, 8), glowMat(s, '#FFE27A', { intensity: 3.2 }).material, s.p(1.1, 0, 0.15));
     const D = 0.42;
-    orbit(s, [runner], { t: 0, dur: D, radius: [1.1, 1.0], speed: -30, center: c0, squash: 0.92 });
-    trailFor(s, runner, 0, D, { color: '#FFC93C', width: 0.07, length: 22, intensity: 2.4 });
-    let last = runner.position.clone();
-    for (let i = 1; i <= 13; i++) {
-      s.at(i * 0.03, () => {
-        const cur = runner.position.clone();
-        s.fx.bolt(last, cur, { color: '#FF2A2A', width: 0.007, jitter: 0.25, segments: 6, branches: 0, duration: 0.12, intensity: 5 });
-        last = cur;
+    const SP = -30;
+    const R0 = 1.1;
+    const R1 = 1.0;
+    const SQ = 0.92;
+    orbit(s, [runner], { t: 0, dur: D, radius: [R0, R1], speed: SP, center: c0, squash: SQ });
+    // analytic point on the lap at time t (same formula as orbit, phase 0)
+    const lapAt = (t: number, out: THREE.Vector3): THREE.Vector3 => {
+      const a = SP * t;
+      const r = R0 + (R1 - R0) * Math.min(1, t / D);
+      return out.copy(c0).addScaledVector(s.right, Math.cos(a) * r).addScaledVector(s.up, Math.sin(a) * r * SQ);
+    };
+    // the yellow blur: a strip laid along the orbit arc itself (smooth at any frame rate), tapering toward its tail
+    const N = 48;
+    const ARC = 2.6;
+    const BW = 0.055;
+    const pos = new Float32Array(N * 6);
+    const idx: number[] = [];
+    for (let i = 0; i < N - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const blurGeo = new THREE.BufferGeometry();
+    const blurAttr = new THREE.BufferAttribute(pos, 3);
+    blurAttr.setUsage(THREE.DynamicDrawUsage);
+    blurGeo.setAttribute('position', blurAttr);
+    blurGeo.setIndex(idx);
+    const blur = prop(s, blurGeo, glowMat(s, '#FFC93C', { intensity: 2.4 }).material);
+    blur.renderOrder = 23;
+    const R = s.right;
+    const U = s.up;
+    const lap = { u: 0 };
+    s.tl.to(
+      lap,
+      {
+        u: 1,
+        duration: D,
+        ease: 'none',
+        onUpdate: () => {
+          const head = SP * lap.u * D;
+          const r = R0 + (R1 - R0) * lap.u;
+          const len = Math.min(ARC, Math.abs(head));
+          for (let k = 0; k < N; k++) {
+            const f = k / (N - 1);
+            const a = head + f * len;
+            const ca = Math.cos(a);
+            const sa = Math.sin(a);
+            const w = BW * (1 - f) + 0.004;
+            const px = c0.x + R.x * ca * r + U.x * sa * r * SQ;
+            const py = c0.y + R.y * ca * r + U.y * sa * r * SQ;
+            const pz = c0.z + R.z * ca * r + U.z * sa * r * SQ;
+            const dx = R.x * ca + U.x * sa;
+            const dy = R.y * ca + U.y * sa;
+            const dz = R.z * ca + U.z * sa;
+            const o = k * 6;
+            pos[o] = px - dx * w;
+            pos[o + 1] = py - dy * w;
+            pos[o + 2] = pz - dz * w;
+            pos[o + 3] = px + dx * w;
+            pos[o + 4] = py + dy * w;
+            pos[o + 5] = pz + dz * w;
+          }
+          blurAttr.needsUpdate = true;
+        },
+      },
+      0,
+    );
+    s.drop(blur, D, 0.2);
+    // red lightning crackling along the lap, in short sub-arcs so it hugs the circle
+    for (let i = 1; i <= 26; i++) {
+      const a = lapAt((i - 1) * 0.015, new THREE.Vector3());
+      const b = lapAt(i * 0.015, new THREE.Vector3());
+      s.at(i * 0.015, () => {
+        s.fx.bolt(a, b, { color: '#FF2A2A', width: 0.007, jitter: 0.25, segments: 4, branches: 0, duration: 0.12, intensity: 5 });
       });
     }
     s.at(D, () => {
@@ -1458,7 +1609,7 @@ const SET: SignatureSet = {
   shazam: (s) => {
     const GOLD = '#FFD447';
     const bolt = group(s);
-    part(bolt, pivotGeo(BOLT, 0.07, 3.15 * 1.4, 3.15), solidMat(s, '#F6C443', { metal: 1, rough: 0.18, emissive: '#C88A10', emissiveIntensity: 1.1 }));
+    part(bolt, pivotGeo(BOLT, 0.07, 3.15 * 1.4, 3.15), solidMat(s, '#F6C443', { metal: 0.85, rough: 0.45, emissive: '#C88A10', emissiveIntensity: 0.6 }));
     bolt.rotation.z = -0.1;
     const tip = onDisc(s, -0.3, -0.45, -0.05);
     fly(s, bolt, { from: tip.clone().setY(tip.y + 3.2), to: tip, dur: 0.16, ease: 'power3.in' });
@@ -1472,7 +1623,7 @@ const SET: SignatureSet = {
       s.fx.fov(2.5);
       s.fx.flash('#FFE7A0', 0.15, 0.2);
     });
-    s.drop(bolt, 0.92, 0.25);
+    s.drop(bolt, 0.7, 0.2);
     // the magic word, letter by letter, then swirling around the frame
     const L = 'SHAZAM';
     const atlas = canvasTex(
@@ -1480,7 +1631,10 @@ const SET: SignatureSet = {
       (c, w, h) => {
         const cw = w / 6;
         for (let i = 0; i < 6; i++) {
-          glow(c, GOLD, 10, () => text(c, L.charAt(i), { x: (i + 0.5) * cw, y: h / 2, size: h * 0.8, fill: '#FFF6DA', stroke: '#B71C1C', lineWidth: h * 0.09, italic: true }));
+          const letter = () => text(c, L.charAt(i), { x: (i + 0.5) * cw, y: h / 2, size: h * 0.8, fill: '#FFF6DA', stroke: '#6A0A0A', lineWidth: h * 0.14, italic: true });
+          // dark halo first (keeps each letter readable where it crosses the gold bolt), then a soft gold glow
+          glow(c, '#1A0000', 12, letter);
+          glow(c, GOLD, 6, letter);
         }
       },
       512,

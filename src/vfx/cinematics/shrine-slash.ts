@@ -983,8 +983,9 @@ const shrineSlash: CinematicDef = {
       stopTrail?.(0.16);
       fx.sfx('mythic_explosion', { volume: 0.9, rate: 0.92 });
       fx.sfx('vfx_flame', { volume: 0.7, rate: 0.78 });
-      fx.sphere(fugaHit, { mode: 'energy', color: FLAME, radius: 3.4, duration: 0.46, intensity: 3, grow: 0.16 });
-      fx.pillar([0, SH_YC - 0.95 * SH_S, SH_Z + 0.3], { color: FLAME, radius: 2.4, height: 12, duration: 0.4, intensity: 2.4, swirl: 1.4 });
+      // short and sharp: dome and column are both spent by ~2.48 so the slab settles on clean dark
+      fx.sphere(fugaHit, { mode: 'energy', color: FLAME, radius: 2.4, duration: 0.26, intensity: 3, grow: 0.08 });
+      fx.pillar([0, SH_YC - 0.95 * SH_S, SH_Z + 0.3], { color: FLAME, radius: 2.4, height: 12, duration: 0.2, intensity: 2.4, swirl: 1.4 });
       fx.shockwave(fugaHit, { color: FLAME_HOT, radius: 7, duration: 0.42, facing: 'camera', intensity: 1.5, thickness: 0.05 });
       fx.burst({
         count: 70,
@@ -1016,10 +1017,10 @@ const shrineSlash: CinematicDef = {
         intensity: [0.5, 0.7],
       });
       // orange backlight rims the slab and the table
-      fx.light(new THREE.Vector3(0, 2.7, -3.4), { color: FLAME, intensity: 34, duration: 0.5, distance: 12 });
+      fx.light(new THREE.Vector3(0, 2.7, -3.4), { color: FLAME, intensity: 34, duration: 0.25, distance: 12 });
       fx.flash(FLAME, 0.1, 0.22);
       fx.post('exposure', 1.12, 0.04);
-      fx.haze(FLAME, 0.7, 0.55);
+      fx.haze(FLAME, 0.7, 0.3);
       fx.shake(0.26);
       fx.pedestalGlow(FLAME, 3, 0.08);
       // the burn front eats the four wedges from the hit outward, skulls and all

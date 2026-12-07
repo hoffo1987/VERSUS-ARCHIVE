@@ -182,7 +182,7 @@ function sword(s: Sig, parent: THREE.Object3D, o: SwordSpec): { g: THREE.Group; 
 }
 
 /** Lightsaber: hilt at the origin, blade group (scale.y 0 → 1 to ignite) along +y. 4 meshes. */
-function lightsaber(s: Sig, parent: THREE.Object3D, color: string, len = 1.05): { g: THREE.Group; blade: THREE.Group } {
+function lightsaber(s: Sig, parent: THREE.Object3D, color: string, len = 1.05, coreI = 3.2, haloO = 0.55): { g: THREE.Group; blade: THREE.Group } {
   const g = s.fx.add(new THREE.Group(), parent);
   prop(s, new THREE.CylinderGeometry(0.03, 0.034, 0.26, 14), solidMat(s, '#C4C8CE', { metal: 0.95, rough: 0.22 }), [0, -0.13, 0], g);
   prop(s, new THREE.CylinderGeometry(0.037, 0.037, 0.08, 14), solidMat(s, '#17171A', { metal: 0.5, rough: 0.55 }), [0, -0.18, 0], g);
@@ -191,8 +191,8 @@ function lightsaber(s: Sig, parent: THREE.Object3D, color: string, len = 1.05): 
   core.translate(0, len / 2, 0);
   const halo = new THREE.CylinderGeometry(0.04, 0.046, len + 0.03, 14);
   halo.translate(0, len / 2, 0);
-  prop(s, core, glowMat(s, '#FFFFFF', { intensity: 3.2 }).material, undefined, blade);
-  prop(s, halo, glowMat(s, color, { intensity: 2.6, opacity: 0.55 }).material, undefined, blade);
+  prop(s, core, glowMat(s, '#FFFFFF', { intensity: coreI }).material, undefined, blade);
+  prop(s, halo, glowMat(s, color, { intensity: 2.6, opacity: haloO }).material, undefined, blade);
   blade.scale.set(1, 0.001, 1);
   return { g, blade };
 }
@@ -279,6 +279,62 @@ function strip(
   return mesh;
 }
 
+/**
+ * A ribbon rebuilt every frame from `at(f)` (f = 0 at the root → 1 at the tip), so it keeps its full length while
+ * held still (strip() follows a history that collapses when its head stops). Width runs along `side` (or, without one,
+ * across the path facing the camera, for curves), tapering to the tip.
+ */
+function rope(
+  s: Sig,
+  o: { n: number; width: number; mat: THREE.Material; at: (f: number, out: THREE.Vector3) => void; side?: THREE.Vector3; taper?: number },
+): THREE.Mesh {
+  const n = o.n;
+  const pts = Array.from({ length: n }, () => new THREE.Vector3());
+  const geo = new THREE.PlaneGeometry(1, 1, n - 1, 1);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const nor = geo.attributes.normal as THREE.BufferAttribute;
+  pos.setUsage(THREE.DynamicDrawUsage);
+  nor.setUsage(THREE.DynamicDrawUsage);
+  const mesh = prop(s, geo, o.mat);
+  const fixed = o.side?.clone().normalize() ?? null;
+  const side = new THREE.Vector3();
+  const tan = new THREE.Vector3();
+  const nrm = new THREE.Vector3();
+  const taper = o.taper ?? 0.6;
+  const build = () => {
+    for (let i = 0; i < n; i++) o.at(i / (n - 1), pts[i]!);
+    for (let i = 0; i < n; i++) {
+      const p = pts[i]!;
+      tan.subVectors(pts[Math.min(n - 1, i + 1)]!, pts[Math.max(0, i - 1)]!);
+      if (fixed) side.copy(fixed);
+      else {
+        side.crossVectors(tan, s.toCam);
+        if (side.lengthSq() < 1e-10) side.copy(s.up);
+        else side.normalize();
+      }
+      nrm.crossVectors(tan, side);
+      if (nrm.lengthSq() < 1e-10) nrm.copy(s.toCam);
+      else nrm.normalize();
+      const w = o.width * 0.5 * (1 - taper * (i / (n - 1)));
+      pos.setXYZ(i, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w);
+      pos.setXYZ(n + i, p.x - side.x * w, p.y - side.y * w, p.z - side.z * w);
+      nor.setXYZ(i, nrm.x, nrm.y, nrm.z);
+      nor.setXYZ(n + i, nrm.x, nrm.y, nrm.z);
+    }
+    pos.needsUpdate = true;
+    nor.needsUpdate = true;
+  };
+  build();
+  const un = s.fx.onUpdate(() => {
+    if (!mesh.parent) {
+      un();
+      return;
+    }
+    build();
+  });
+  return mesh;
+}
+
 /** Cubic Bézier through four world points. */
 function bez(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, u: number, out: THREE.Vector3): THREE.Vector3 {
   const iu = 1 - u;
@@ -346,8 +402,8 @@ const SET: SignatureSet = {
         const tw = w * 0.26;
         for (let i = 0; i < n; i++) {
           const y = i * step;
-          poly(c, [[0, y + step * 0.95], [tw, y + step * 0.55], [tw * 0.55, y + step * 0.04], [tw * 0.12, y + step * 0.35]], { fill: '#3B3B40', stroke: '#F2E9DA', lineWidth: 2 });
-          poly(c, [[w, y + step * 0.45], [w - tw, y + step * 0.05], [w - tw * 0.55, y + step * 0.55], [w - tw * 0.12, y + step * 0.85]], { fill: '#3B3B40', stroke: '#F2E9DA', lineWidth: 2 });
+          poly(c, [[0, y + step * 0.95], [tw, y + step * 0.55], [tw * 0.55, y + step * 0.04], [tw * 0.12, y + step * 0.35]], { fill: '#D9D4CC', stroke: '#1A1A1E', lineWidth: 3 });
+          poly(c, [[w, y + step * 0.45], [w - tw, y + step * 0.05], [w - tw * 0.55, y + step * 0.55], [w - tw * 0.12, y + step * 0.85]], { fill: '#D9D4CC', stroke: '#1A1A1E', lineWidth: 3 });
         }
       },
       64,
@@ -359,23 +415,39 @@ const SET: SignatureSet = {
     const barMat = solidMat(s, '#9A9CA3', { metal: 0.9, rough: 0.32, emissive: orange, emissiveIntensity: 0.12 });
     const saws: { x: number; y: number; rz: number; len: number }[] = [
       { x: 0, y: 0.6, rz: 0, len: 0.8 },
-      { x: -0.42, y: -0.05, rz: 0.95, len: 0.62 },
-      { x: 0.42, y: -0.05, rz: -0.95, len: 0.62 },
+      { x: -0.55, y: -0.05, rz: 0.95, len: 0.62 },
+      { x: 0.55, y: -0.05, rz: -0.95, len: 0.62 },
     ];
     const stages: THREE.Group[] = [];
     saws.forEach((d, i) => {
       const S = stage(s, d.x, d.y, -0.12);
       const pv = pivot(s, S, 0, 0, 0, d.rz);
       extrude(s, pv, stadiumPts(0.15, d.len), barMat, 0.025);
-      const ch = prop(s, new THREE.PlaneGeometry(0.22, d.len), chainMat, [0, d.len / 2, 0.016], pv);
+      const ch = prop(s, new THREE.PlaneGeometry(0.28, d.len), chainMat, [0, d.len / 2, 0.016], pv);
       ch.renderOrder = 31;
       pv.scale.set(1, 0.001, 1);
       s.tl.to(pv.scale, { y: 1, duration: 0.13, ease: 'back.out(2.6)' }, 0.15 + i * 0.03);
       s.tl.to(pv.scale, { y: 0.001, duration: 0.12, ease: 'power2.in' }, 0.64);
       stages.push(S);
       const tip = s.p(d.x - Math.sin(d.rz) * d.len, d.y + Math.cos(d.rz) * d.len, -0.05);
+      const out = dirOf(s, -Math.sin(d.rz), Math.cos(d.rz));
+      const rip = s.p(d.x - Math.sin(d.rz) * 0.25, d.y + Math.cos(d.rz) * 0.25, 0.12);
       s.at(0.2 + i * 0.03, () => {
-        sparks(s, tip, { color: [orange, '#FFE2B0'], count: 16, dir: dirOf(s, -Math.sin(d.rz), Math.cos(d.rz)), cone: 1.1, speed: [2.5, 5.5] });
+        sparks(s, tip, { color: [orange, '#FFE2B0'], count: 16, dir: out, cone: 1.1, speed: [2.5, 5.5] });
+        burst(s, {
+          count: 7,
+          at: rip,
+          spread: 0.05,
+          velocity: { dir: out, cone: 1.0, speed: [1.2, 2.8] },
+          life: [0.4, 0.7],
+          size: [0.035, 0.06],
+          color: ['#C81E1E', '#7E0B0B'],
+          gravity: 6,
+          drag: 1,
+          shape: 'dot',
+          blend: 'alpha',
+          intensity: 1,
+        });
       });
     });
     s.tl.to(chainTex.offset, { y: -5, duration: 0.65, ease: 'none' }, 0.15);
@@ -383,20 +455,6 @@ const SET: SignatureSet = {
       s.fx.sfx('mythic_drill', { volume: 0.4, rate: 1.45 });
       s.fx.shake(0.12);
       s.fx.light(s.p(0, 1.0, 0.1), { color: orange, intensity: 9, duration: 0.5 });
-      burst(s, {
-        count: 12,
-        at: s.p(0, 1.15, 0),
-        spread: 0.1,
-        velocity: { dir: [0, 1, 0], cone: 1.2, speed: [1.2, 2.6] },
-        life: [0.4, 0.7],
-        size: [0.02, 0.04],
-        color: ['#A8140E', '#6E0A06'],
-        gravity: 6,
-        drag: 1,
-        shape: 'dot',
-        blend: 'alpha',
-        intensity: 0.9,
-      });
     });
     for (const S of stages) s.drop(S, 0.74, 0.08);
   },
@@ -616,18 +674,18 @@ const SET: SignatureSet = {
   // Thorfinn — his father's twin daggers whirl in and bite point-first into the pedestal, quivering; Vinland's wheat chaff rises.
   thorfinn: (s) => {
     const daggers: { x: number; z: number; tilt: number; t: number; from: THREE.Vector3 }[] = [
-      { x: -0.62, z: 0.32, tilt: 0.22, t: 0, from: s.p(-1.7, 1.2, 0.3) },
-      { x: 0.6, z: 0.36, tilt: -0.18, t: 0.07, from: s.p(-1.5, 1.45, 0.2) },
+      { x: -0.85, z: 0.5, tilt: 0.22, t: 0, from: s.p(-1.4, 0.9, 0.3) },
+      { x: 0.85, z: 0.5, tilt: -0.18, t: 0.07, from: s.p(-1.2, 1.1, 0.2) },
     ];
     const spin = -20;
     const dur = 0.2;
     for (const d of daggers) {
       const g = s.fx.add(new THREE.Group());
-      sword(s, g, { len: 0.42, w: 0.075, tip: 0.1, taper: 0.15, guardW: 0.17, guardColor: '#6B5B3E', grip: '#4A3626', gripLen: 0.15, gripR: 0.024 });
+      sword(s, g, { len: 0.6, w: 0.1, tip: 0.13, taper: 0.15, steel: '#B8BEC6', rough: 0.32, guardW: 0.22, guardColor: '#6B5B3E', grip: '#4A3626', gripLen: 0.19, gripR: 0.028 });
       const final = Math.PI + d.tilt;
       faceCam(s, g, final - spin * dur);
       const tip = floorPt(s, d.x, d.z);
-      const to = tip.clone().addScaledVector(s.up, 0.42 * 0.72);
+      const to = tip.clone().addScaledVector(s.up, 0.6 * 0.72);
       fly(s, g, {
         from: d.from,
         to,
@@ -650,9 +708,10 @@ const SET: SignatureSet = {
       s.fx.sfx('clash_hit', { volume: 0.35, rate: 1.6 });
       s.fx.shake(0.08);
     });
-    s.at(0.32, () =>
-      flakes(s, floorPt(s, 0, 0.1, 0.1), { color: ['#D4B06A', '#E8CF8E', '#BFA05A'], shape: 'feather', count: 20, gravity: -0.35, speed: [0.3, 0.9], spread: [0.8, 0.1, 0.4], life: [0.8, 1.3], size: [0.03, 0.06] }),
-    );
+    s.at(0.32, () => {
+      for (const d of daggers)
+        flakes(s, floorPt(s, d.x, d.z, 0.12), { color: ['#F2D98A', '#FFE9A8', '#D4B06A'], shape: 'feather', blend: 'add', count: 15, gravity: -0.5, speed: [0.4, 1.1], spread: [0.35, 0.1, 0.2], life: [0.8, 1.3], size: [0.06, 0.1] });
+    });
   },
 
   // Ash Williams — the boomstick twirls up, fires both barrels skyward, spits two red shells: "Groovy."
@@ -664,7 +723,7 @@ const SET: SignatureSet = {
     for (const x of [-0.032, 0.032]) prop(s, new THREE.CylinderGeometry(0.03, 0.03, 0.52, 12), steel, [x, 0.34, 0], pv);
     extrude(s, pv, [[-0.07, 0.1], [0.07, 0.1], [0.08, -0.1], [0.13, -0.38], [-0.03, -0.42], [-0.07, -0.12]], solidMat(s, '#6D4C41', { metal: 0.05, rough: 0.7 }), 0.07, 0.01);
     pv.scale.setScalar(0.001);
-    s.tl.to(pv.scale, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'back.out(2)' }, 0);
+    s.tl.to(pv.scale, { x: 1.3, y: 1.3, z: 1.3, duration: 0.14, ease: 'back.out(2)' }, 0);
     s.tl.to(pv.rotation, { z: aim, duration: 0.26, ease: 'power2.out' }, 0);
     // BOOM
     const kick = { x: Math.sin(aim) * 0.09, y: -Math.cos(aim) * 0.09 };
@@ -683,7 +742,7 @@ const SET: SignatureSet = {
     // two spent shells tumble out of the breech onto the pedestal
     const breech = s.p(0.95, -0.32, 0.16);
     [0, 1].forEach((i) => {
-      const shell = prop(s, new THREE.CylinderGeometry(0.022, 0.022, 0.075, 10), solidMat(s, '#C62828', { metal: 0.3, rough: 0.45, emissive: '#C9A227', emissiveIntensity: 0.15 }));
+      const shell = prop(s, new THREE.CylinderGeometry(0.04, 0.04, 0.13, 10), solidMat(s, '#C62828', { metal: 0.3, rough: 0.45, emissive: '#C9A227', emissiveIntensity: 0.4 }));
       faceCam(s, shell, 0.5);
       fly(s, shell, { from: breech, to: floorPt(s, 1.1 + i * 0.22, 0.28 - i * 0.12, 0.04), t: 0.36 + i * 0.05, dur: 0.32, arc: 0.28, ease: 'power1.in', spin: [9, 4, 14] });
       s.drop(shell, 0.98, 0.2);
@@ -752,7 +811,7 @@ const SET: SignatureSet = {
     const tip = lash(s, [P0, s.p(-1.25, 1.4, 0.2), s.p(0.55, 1.5, 0.3), P3], 0, 0.2, 'power2.in');
     let stopWhip: ((fade?: number) => void) | null = null;
     s.at(0, () => {
-      stopWhip = s.fx.trail(tip, { color: '#C9A27A', width: 0.035, length: 16, intensity: 1.3 });
+      stopWhip = s.fx.trail(tip, { color: '#E0B98A', width: 0.07, length: 16, intensity: 2 });
     });
     s.at(0.2, () => {
       s.fx.sfx('mythic_snap', { volume: 0.55, rate: 1.15 });
@@ -762,7 +821,7 @@ const SET: SignatureSet = {
     });
     s.at(0.3, () => stopWhip?.(0.15));
     const hat = sprite(s, {
-      w: 0.5,
+      w: 0.65,
       aspect: 0.6,
       px: 256,
       blend: 'alpha',
@@ -1058,10 +1117,10 @@ const SET: SignatureSet = {
     const st = { u: 0 };
     const head = (out: THREE.Vector3) => {
       const u = st.u;
-      s.p(-1.6 + u * 3.3, 0.32 + u * 0.3 + Math.sin(u * 9) * 0.12, -0.28 + Math.sin(u * 4) * 0.06, out);
+      s.p(-1.6 + u * 3.3, 0.05 + u * 0.25 + Math.sin(u * 9) * 0.12, -0.12 + Math.sin(u * 4) * 0.06, out);
     };
     s.tl.to(st, { u: 1, duration: 0.62, ease: 'power1.inOut' }, 0);
-    const scarf = strip(s, { n: 26, width: 0.17, taper: 0.35, mat: solidMat(s, '#9E1B24', { metal: 0, rough: 0.85, emissive: '#3A0508', emissiveIntensity: 0.6 }), head });
+    const scarf = strip(s, { n: 26, width: 0.28, taper: 0.35, mat: solidMat(s, '#D42A32', { metal: 0, rough: 0.85, emissive: '#7A0F14', emissiveIntensity: 1.2 }), head });
     s.drop(scarf, 0.72, 0.2);
     s.at(0, () => {
       s.fx.sfx('card_whoosh', { volume: 0.35, rate: 0.7 });
@@ -1069,7 +1128,7 @@ const SET: SignatureSet = {
     });
     // two dulled blade segments snap off and tumble onto the pedestal
     [-1, 1].forEach((e, i) => {
-      const seg = prop(s, new THREE.BoxGeometry(0.07, 0.3, 0.012), solidMat(s, '#D9DEE5', { metal: 0.95, rough: 0.2 }));
+      const seg = prop(s, new THREE.BoxGeometry(0.1, 0.42, 0.014), solidMat(s, '#E8EDF3', { metal: 0.8, rough: 0.18, emissive: '#9FB3C8', emissiveIntensity: 0.55 }));
       faceCam(s, seg, e * 0.4);
       const to = floorPt(s, e * 0.95, 0.25 + i * 0.1, 0.03);
       fly(s, seg, {
@@ -1256,7 +1315,7 @@ const SET: SignatureSet = {
 
   // Carnage — glossy red symbiote tendrils lash out from behind the slab and spatter; a jagged white-fanged grin leers above it.
   carnage: (s) => {
-    const goo = solidMat(s, '#B71C1C', { metal: 0.25, rough: 0.22, emissive: '#3A0000', emissiveIntensity: 0.8 });
+    const goo = solidMat(s, '#B71C1C', { metal: 0.25, rough: 0.22, emissive: '#7A0A0A', emissiveIntensity: 1.3 });
     const T = [
       { a: 0.35, len: 1.0, ph: 0 },
       { a: 1.25, len: 0.85, ph: 1.3 },
@@ -1266,24 +1325,26 @@ const SET: SignatureSet = {
       { a: -2.55, len: 1.0, ph: 2.6 },
     ];
     T.forEach((d, i) => {
-      const st = { u: 0 };
+      const st = { u: 0, w: 0 };
       const ca = Math.cos(d.a);
       const sa = Math.sin(d.a);
       const ox = ca * 0.45;
       const oy = sa * 0.72;
-      const head = (out: THREE.Vector3) => {
+      // rebuilt root → tip every frame (full length while held), writhing; the root tucks behind the slab's edge
+      const at = (f: number, out: THREE.Vector3) => {
         const u = st.u;
-        const r = d.len * u;
-        const wig = Math.sin(u * 9 + d.ph) * 0.12 * u;
-        s.p(ox + ca * r - sa * wig, oy + sa * r + ca * wig, -0.1, out);
+        const r = d.len * u * f;
+        const wig = Math.sin(f * 7 + d.ph + st.w) * 0.12 * u * f;
+        s.p(ox + ca * r - sa * wig, oy + sa * r + ca * wig, -0.08 + 0.13 * Math.min(1, r / 0.25), out);
       };
       s.tl.to(st, { u: 1, duration: 0.28, ease: 'power2.out' }, i * 0.025);
+      s.tl.to(st, { w: 8, duration: 0.82, ease: 'none' }, 0);
       s.tl.to(st, { u: 0.35, duration: 0.25, ease: 'power2.in' }, 0.55);
-      s.drop(strip(s, { n: 16, width: 0.075, taper: 0.85, mat: goo, head, side: dirOf(s, -sa, ca) }), 0.82, 0.15);
+      s.drop(rope(s, { n: 16, width: 0.12, taper: 0.6, mat: goo, at, side: dirOf(s, -sa, ca) }), 0.82, 0.15);
       s.at(0.26 + i * 0.025, () =>
         s.fx.burst({
           count: 5,
-          at: s.p(ox + ca * d.len, oy + sa * d.len, -0.1),
+          at: s.p(ox + ca * d.len, oy + sa * d.len, 0.05),
           spread: 0.04,
           velocity: { dir: dirOf(s, ca, sa), cone: 0.8, speed: [0.8, 2] },
           life: [0.4, 0.7],
@@ -1493,23 +1554,25 @@ const SET: SignatureSet = {
 
   // Guts — the Dragonslayer, a heap of raw iron, swings over his shoulder and buries itself in the pedestal; the Brand of Sacrifice bleeds above.
   guts: (s) => {
-    const G = stage(s, 0.2, 0.25, -0.5);
+    const G = stage(s, 0.45, 0.25, -0.15);
     const pv = pivot(s, G, 0, 0, 0, 0.75);
-    extrude(s, pv, [[-0.16, 0.04], [0.16, 0.04], [0.16, 1.8], [0.06, 2.02], [-0.12, 1.92], [-0.16, 1.72]], solidMat(s, '#4A4A52', { metal: 0.85, rough: 0.55 }), 0.07, 0.012);
+    extrude(s, pv, [[-0.16, 0.04], [0.16, 0.04], [0.16, 1.8], [0.06, 2.02], [-0.12, 1.92], [-0.16, 1.72]], solidMat(s, '#6A6A74', { metal: 0.85, rough: 0.4 }), 0.07, 0.012);
     prop(s, new THREE.BoxGeometry(0.44, 0.07, 0.1), solidMat(s, '#2A2A2E', { metal: 0.8, rough: 0.45 }), [0, 0, 0], pv);
     prop(s, new THREE.CylinderGeometry(0.035, 0.035, 0.34, 10), solidMat(s, '#2B2320', { metal: 0.05, rough: 0.85 }), [0, -0.2, 0], pv);
-    const tipObj = s.fx.add(new THREE.Object3D(), pv);
-    tipObj.position.set(0, 1.95, 0);
+    // the swing: a smooth heavy arc swept behind the blade, rebuilt from the blade angle every frame
+    const swing = glowMat(s, '#C23A2A', { intensity: 1.6, opacity: 0 });
+    const arcPt = (f: number, out: THREE.Vector3) => {
+      const th = pv.rotation.z + f * Math.min(1.5, Math.max(0, 1.0 - pv.rotation.z));
+      worldOf(G, -Math.sin(th) * 1.6, Math.cos(th) * 1.6, 0.04, out);
+    };
+    const arc = rope(s, { n: 20, width: 0.5, taper: 0.85, mat: swing.material, at: arcPt });
+    s.tl.set(swing.opacity, { value: 0.75 }, 0.12);
+    s.drop(arc, 0.3, 0.18);
     popIn(s, G, 0, 0.12);
     s.tl.to(pv.rotation, { z: 1.0, duration: 0.12, ease: 'power2.out' }, 0);
     s.tl.to(pv.rotation, { z: -2.72, duration: 0.18, ease: 'power3.in' }, 0.12);
-    let stop: ((fade?: number) => void) | null = null;
-    s.at(0.12, () => {
-      stop = s.fx.trail(tipObj, { color: '#C23A2A', width: 0.16, length: 10, intensity: 1.4 });
-      s.fx.sfx('card_whoosh', { volume: 0.5, rate: 0.5 });
-    });
+    s.at(0.12, () => s.fx.sfx('card_whoosh', { volume: 0.5, rate: 0.5 }));
     s.at(0.3, () => {
-      stop?.(0.15);
       const hit = worldOf(pv, 0, 1.4, 0.05);
       s.fx.sfx('mythic_punch', { volume: 0.5, rate: 0.7 });
       s.fx.shake(0.24);
@@ -1574,27 +1637,27 @@ const SET: SignatureSet = {
   'ichigo-kurosaki': (s) => {
     const Z = stage(s, 0.95, -0.4, -0.16);
     const pv = pivot(s, Z, 0, -0.7, 0, 0);
-    extrude(s, pv, [[-0.12, 0], [0.14, 0], [0.17, 1.18], [-0.02, 1.44], [-0.12, 1.34]], solidMat(s, '#CDD1D7', { metal: 0.95, rough: 0.18, emissive: '#FF7A1A', emissiveIntensity: 0.1 }), 0.035, 0.008);
+    extrude(s, pv, [[-0.12, 0], [0.14, 0], [0.17, 1.18], [-0.02, 1.44], [-0.12, 1.34]], solidMat(s, '#CDD1D7', { metal: 0.95, rough: 0.18, emissive: '#FF7A1A', emissiveIntensity: 0.35 }), 0.035, 0.008);
     prop(s, new THREE.CylinderGeometry(0.032, 0.032, 0.34, 10), solidMat(s, '#EDEDE8', { metal: 0, rough: 0.9 }), [-0.01, -0.18, 0], pv);
     prop(s, new THREE.TorusGeometry(0.05, 0.012, 6, 16), solidMat(s, '#B8BCC2', { metal: 0.9, rough: 0.3 }), [-0.01, -0.39, 0], pv);
     s.tl.to(pv.position, { y: 0, duration: 0.18, ease: 'power3.out' }, 0);
     s.tl.to(pv.rotation, { z: 0.55, duration: 0.12, ease: 'power2.out' }, 0.16);
-    s.tl.to(pv.rotation, { z: -1.7, duration: 0.09, ease: 'power4.in' }, 0.28);
-    s.at(0, () => {
+    s.tl.to(pv.rotation, { z: -1.05, duration: 0.09, ease: 'power4.in' }, 0.28);
+    s.at(0.15, () => {
       s.fx.burst({
         count: 16,
-        at: s.p(0.9, -0.2, -0.2),
+        at: s.p(0.95, 0.15, -0.05),
         spread: [0.25, 0.4, 0.1],
         velocity: { dir: [0, 1, 0], cone: 0.4, speed: [0.6, 1.6] },
         life: [0.5, 0.9],
         size: [0.18, 0.34],
         endScale: 1.8,
-        color: ['#0B0B0E', '#1E0A06'],
+        color: ['#0B0B0E', '#2A0806'],
         gravity: -0.8,
         drag: 1.4,
         shape: 'smoke',
         blend: 'alpha',
-        intensity: [0.45, 0.7],
+        intensity: [0.6, 0.85],
         spin: [-1, 1],
       });
       embers(s, s.p(0.9, -0.3, -0.1), { color: ['#FF3B1F', '#FF7A1A'], count: 16, spread: 0.35 });
@@ -1636,9 +1699,11 @@ const SET: SignatureSet = {
         c.stroke();
       },
     });
-    cres.mesh.rotation.z = -0.35;
+    // mirrored so the convex edge leads: it flies the way the blade swung (to the right)
+    cres.mesh.scale.x = -1;
+    cres.mesh.rotation.z = 0.35;
     s.tl.set(cres.mat, { opacity: 1 }, 0.36);
-    fly(s, cres.obj, { from: cres.obj.position.clone(), to: s.p(-2.3, 0.95, 0.42), t: 0.36, dur: 0.28, ease: 'power2.in' });
+    fly(s, cres.obj, { from: cres.obj.position.clone(), to: s.p(2.3, 0.95, 0.42), t: 0.36, dur: 0.28, ease: 'power2.in' });
     s.tl.fromTo(cres.obj.scale, { x: 0.8, y: 0.8, z: 0.8 }, { x: 2, y: 2, z: 2, duration: 0.28, ease: 'power1.in', immediateRender: false }, 0.36);
     s.drop(cres.obj, 0.6, 0.06);
     s.at(0.36, () => {
@@ -1648,11 +1713,11 @@ const SET: SignatureSet = {
       s.fx.light(s.p(0.3, 0.5, 0.4), { color: '#FF5A1A', intensity: 14, duration: 0.4 });
     });
     s.at(0.48, () => {
-      embers(s, s.p(-0.6, 0.75, 0.35), { color: ['#FF3B1F', '#FFB070'], count: 18, spread: 0.6, rise: [0.2, 0.8] });
-      smoke(s, s.p(-0.4, 0.7, 0.3), { count: 8, color: ['#0B0B0E', '#1E0A06'], opacity: [0.3, 0.5], spread: 0.5 });
+      embers(s, s.p(1.3, 0.75, 0.35), { color: ['#FF3B1F', '#FFB070'], count: 18, spread: 0.6, rise: [0.2, 0.8] });
+      smoke(s, s.p(1.1, 0.7, 0.3), { count: 8, color: ['#0B0B0E', '#1E0A06'], opacity: [0.3, 0.5], spread: 0.5 });
     });
     word(s, 'GETSUGA TENSHŌ!', { t: 0.34, italic: true, weight: 900, skew: -0.15, fill: '#F2EDE4', stroke: '#141418', halo: '#FF7A1A', w: 1.6, hold: 0.42 });
-    s.drop(Z, 0.8, 0.2);
+    s.drop(Z, 0.58, 0.18);
   },
 
   // Zoro — Santōryū: three katana fan out (one clenched "in the mouth" over the slab), cross in ONI GIRI; then he's lost again.
@@ -1694,12 +1759,12 @@ const SET: SignatureSet = {
     for (const g of [L, R, M]) s.drop(g, 0.6, 0.15);
     // ...and then he's lost: a signpost arrow spins, undecided, and points nowhere useful
     const sign = sprite(s, {
-      w: 0.5,
+      w: 0.9,
       aspect: 0.5,
       px: 256,
       blend: 'alpha',
       opacity: 0,
-      at: s.p(1.05, 0.88, 0.08),
+      at: s.p(0.95, 0.75, 0.1),
       draw: (c, w, h) => {
         poly(c, [[w * 0.06, h * 0.25], [w * 0.7, h * 0.25], [w * 0.7, h * 0.06], [w * 0.96, h * 0.5], [w * 0.7, h * 0.94], [w * 0.7, h * 0.75], [w * 0.06, h * 0.75]], { fill: '#8D6E4A', stroke: '#3E2C1C', lineWidth: 5 });
         c.strokeStyle = 'rgba(62,44,28,0.45)';
@@ -1710,7 +1775,7 @@ const SET: SignatureSet = {
         c.moveTo(w * 0.1, h * 0.6);
         c.lineTo(w * 0.62, h * 0.62);
         c.stroke();
-        text(c, '?', { x: w * 0.4, y: h * 0.52, size: h * 0.46, font: 'display', weight: 900, fill: '#F2EDE4', stroke: '#3E2C1C', lineWidth: 4 });
+        text(c, '?', { x: w * 0.4, y: h * 0.52, size: h * 0.6, font: 'display', weight: 900, fill: '#F2EDE4', stroke: '#3E2C1C', lineWidth: 5 });
       },
     });
     s.tl.set(sign.mat, { opacity: 1 }, 0.58);
@@ -1869,9 +1934,9 @@ const SET: SignatureSet = {
 
   // Dante — Ebony & Ivory orbit the slab blazing in every direction while the style meter climbs D → SSS: "JACKPOT!"
   dante: (s) => {
-    const guns = ['#1E1E22', '#EDEDE6'].map((col, i) => {
+    const guns = ['#4A4D55', '#EDEDE6'].map((col, i) => {
       const g = s.fx.add(new THREE.Group());
-      const m = solidMat(s, col, { metal: i ? 0.55 : 0.85, rough: 0.28 });
+      const m = solidMat(s, col, { metal: i ? 0.55 : 0.85, rough: 0.28, emissive: i ? '#000000' : '#FF9A3A', emissiveIntensity: i ? 1 : 0.25 });
       prop(s, new THREE.BoxGeometry(0.36, 0.07, 0.045), m, [0.06, 0, 0], g);
       const grip = prop(s, new THREE.BoxGeometry(0.07, 0.17, 0.05), m, [-0.07, -0.09, 0], g);
       grip.rotation.z = 0.28;
@@ -1888,7 +1953,7 @@ const SET: SignatureSet = {
       });
     };
     place();
-    for (const g of guns) popIn(s, g, 0, 0.14);
+    for (const g of guns) popIn(s, g, 0, 0.14, 1.6);
     s.tl.to(st, { u: 1, duration: 0.62, ease: 'power1.inOut', onUpdate: place }, 0);
     const muzzle = new THREE.Vector3();
     const dir = new THREE.Vector3();
@@ -1899,7 +1964,7 @@ const SET: SignatureSet = {
         dir.set(1, 0, 0).applyQuaternion(g.quaternion);
         s.fx.burst({ count: 1, at: muzzle, life: 0.07, size: 0.22, endScale: 0.4, color: '#FFE2A8', shape: 'star', intensity: 5 });
         sparks(s, muzzle, { color: ['#FFE2A8', '#FF9A3A'], count: 6, dir, cone: 0.2, speed: [4, 8] });
-        s.fx.burst({ count: 1, at: muzzle, spread: 0.02, velocity: { dir: s.up, cone: 0.6, speed: [1, 2] }, life: 0.5, size: 0.025, color: '#D4AF37', gravity: 7, drag: 0.5, shape: 'square', spin: [-12, 12], intensity: 1.6 });
+        s.fx.burst({ count: 1, at: muzzle, spread: 0.02, velocity: { dir: s.up, cone: 0.6, speed: [1, 2] }, life: 0.5, size: 0.045, color: '#D4AF37', gravity: 7, drag: 0.5, shape: 'square', spin: [-12, 12], intensity: 1.6 });
         s.fx.light(muzzle, { color: '#FFB060', intensity: 6, duration: 0.1 });
       });
     });
@@ -1956,7 +2021,7 @@ const SET: SignatureSet = {
 
   // Link — "item get!": the Master Sword rises over the slab in golden rays; a Spin Attack rings the pedestal; three heart containers pop.
   link: (s) => {
-    const I = stage(s, 0, 0.98, -0.06);
+    const I = stage(s, 0, 1.12, -0.06);
     const rays = plane(
       s,
       I,
@@ -1973,21 +2038,21 @@ const SET: SignatureSet = {
         radial(c, cx, cx, cx, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,0.8)'], [1, 'rgba(255,255,255,0)']]);
         c.globalCompositeOperation = 'source-over';
       },
-      { w: 1.7, px: 256, color: '#FFE9A0', opacity: 0, at: [0, 0.45, -0.08] },
+      { w: 1.7, px: 256, color: '#E6B84C', opacity: 0, at: [0, 0.45, -0.3] },
     );
     const pv = pivot(s, I, 0, -0.6, 0);
-    sword(s, pv, { len: 0.95, w: 0.075, tip: 0.12, taper: 0.12, steel: '#E8EDF3', guard: 'none', grip: '#283593', gripLen: 0.2 });
+    sword(s, pv, { len: 0.75, w: 0.075, tip: 0.12, taper: 0.12, steel: '#E8EDF3', emissive: '#5C8DFF', glowI: 0.6, guard: 'none', grip: '#283593', gripLen: 0.2 });
     extrude(s, pv, [[-0.2, 0.06], [-0.07, -0.02], [0, 0.02], [0.07, -0.02], [0.2, 0.06], [0.13, -0.05], [0, -0.04], [-0.13, -0.05]], solidMat(s, '#3949AB', { metal: 0.8, rough: 0.3 }), 0.04, 0.006);
     prop(s, new THREE.SphereGeometry(0.022, 10, 8), glowMat(s, '#FFE14D', { intensity: 2.2 }).material, [0, -0.01, 0.035], pv);
     s.tl.to(pv.position, { y: 0, duration: 0.25, ease: 'power2.out' }, 0.02);
-    s.tl.to(rays.mat, { opacity: 0.8, duration: 0.12 }, 0.1);
+    s.tl.to(rays.mat, { opacity: 0.45, duration: 0.12 }, 0.1);
     s.tl.to(rays.mesh.rotation, { z: 0.8, duration: 0.6, ease: 'none' }, 0.1);
     s.at(0.18, () => {
       s.fx.sfx('rarity_rare', { volume: 0.5, rate: 1.0 });
-      s.fx.light(s.p(0, 1.3, 0.2), { color: '#FFE9A0', intensity: 10, duration: 0.5 });
-      motes(s, s.p(0, 1.35, 0), { color: ['#FFE9A0', '#FFFFFF'], count: 18, spread: 0.4, shape: 'star' });
+      s.fx.light(s.p(0, 1.3, 0.2), { color: '#FFE9A0', intensity: 6, duration: 0.5 });
+      motes(s, s.p(0, 1.4, -0.2), { color: ['#FFE9A0', '#FFFFFF'], count: 18, spread: 0.7, shape: 'star' });
     });
-    s.at(0.28, () => glint(s, worldOf(pv, 0, 0.95, 0.04), { size: 0.34 }));
+    s.at(0.28, () => glint(s, worldOf(pv, 0, 0.75, 0.04), { size: 0.34 }));
     s.drop(I, 0.5, 0.15);
     // Spin Attack: a blade of light whirls once around the slab, ringing the pedestal
     const rt = s.right.clone().setY(0).normalize();
@@ -2057,7 +2122,19 @@ const SET: SignatureSet = {
     hinges.forEach((H, i) => s.tl.to(H.rotation, { x: 1.38, duration: 0.3, ease: 'back.out(1.6)' }, 0.02 + (i % 2) * 0.04));
     s.at(0, () => s.fx.sfx('vfx_flame', { volume: 0.35, rate: 0.65 }));
     s.at(0.3, () => {
-      motes(s, floorPt(s, 0, 0, 0.15), { color: ['#FF6A3A', '#FF2A2A', '#FFB070'], count: 40, spread: 0.7, speed: [0.3, 1.0], gravity: -0.4, shape: 'ember' });
+      burst(s, {
+        count: 40,
+        at: floorPt(s, 0, 0.3, 0.15),
+        spread: 0.7,
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.6, 1.6], swirl: [0.2, 0.9] },
+        life: [0.7, 1.3],
+        size: [0.04, 0.07],
+        color: ['#FFD08A', '#FF8A4A', '#FFF0C0'],
+        gravity: -0.8,
+        drag: 1.2,
+        shape: 'ember',
+        intensity: [2.4, 3.6],
+      });
       smoke(s, floorPt(s, 0, 0, 0.1), { count: 8, color: ['#9C2B1E', '#6E1A14'], opacity: [0.18, 0.3], spread: 0.5 });
       s.fx.light(floorPt(s, 0, 0, 0.3), { color: '#FF4A3A', intensity: 10, duration: 0.6 });
     });
@@ -2068,17 +2145,19 @@ const SET: SignatureSet = {
         for (let j = 0; j < 3; j++) {
           const a = s.rng() * TAU;
           const r = 0.85 + s.rng() * 0.3;
-          s.fx.slash(s.p(Math.cos(a) * r, Math.sin(a) * r * 1.1, 0.15), {
+          const at = s.p(Math.cos(a) * r, Math.sin(a) * r * 1.1, 0.15);
+          s.fx.slash(at, {
             angle: s.rng() * Math.PI,
             length: 0.55 + s.rng() * 0.35,
-            width: 0.02,
+            width: 0.035,
             color: j % 2 ? '#FFC4A8' : '#E6C35C',
             duration: 0.2,
             intensity: 3.2,
             delay: j * 0.025,
           });
+          // crimson feathers burst where each cut lands (around the slab, never over the portrait)
+          flakes(s, at, { color: ['#D7263D', '#8E1020', '#E6C35C'], shape: 'feather', count: 5, speed: [0.8, 2], spread: 0.2, gravity: 0.8, size: [0.09, 0.16] });
         }
-        flakes(s, s.p(0, 0.1, 0.05), { color: ['#D7263D', '#8E1020', '#E6C35C'], shape: 'feather', count: 10, speed: [1.2, 2.6], spread: 0.6, gravity: 0.8, size: [0.04, 0.08] });
         if (k === 0) s.fx.sfx('mythic_wings', { volume: 0.4, rate: 1.3 });
       }),
     );
@@ -2135,9 +2214,9 @@ const SET: SignatureSet = {
       s.at(t, () =>
         s.fx.burst({
           count: 6,
-          at: s.p(0, 0.88, 0.12),
+          at: s.p(-0.35, 0.95, 0.15),
           spread: 0.04,
-          velocity: { dir: dirOf(s, 0, -0.3, 1), cone: 0.5, speed: [0.3, 0.7] },
+          velocity: { dir: dirOf(s, -0.4, -0.1, 1), cone: 0.5, speed: [0.3, 0.7] },
           life: [0.5, 0.8],
           size: [0.1, 0.18],
           endScale: 2.4,
@@ -2146,14 +2225,14 @@ const SET: SignatureSet = {
           gravity: -0.2,
           shape: 'smoke',
           blend: 'alpha',
-          intensity: [0.18, 0.3],
+          intensity: [0.45, 0.6],
         }),
       );
     }
     s.at(0, () => s.fx.sfx('vfx_stealth', { volume: 0.35, rate: 0.6 }));
     const V = stage(s, -0.86, -0.55, 0.12);
     const pv = pivot(s, V, 0, 0, 0, -0.45);
-    const ls = lightsaber(s, pv, '#FF1A1A', 1.1);
+    const ls = lightsaber(s, pv, '#FF1A1A', 1.1, 2, 0.75);
     popIn(s, V, 0.06, 0.1);
     s.tl.to(ls.blade.scale, { y: 1, duration: 0.13, ease: 'power2.out' }, 0.14);
     s.tl.to(ls.blade.scale, { y: 0.001, duration: 0.1, ease: 'power2.in' }, 0.84);

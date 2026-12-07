@@ -93,8 +93,8 @@ const CAPE_ROWS = 26;
 const CAPE_COLS = 12;
 const CAPE_LEN = 1.7;
 const CAPE_W0 = 0.56;
-const CAPE_W1 = 1.24;
-const CAPE_Y = 0.6;
+const CAPE_W1 = 1.5;
+const CAPE_Y = 0.72;
 const CAPE_Z = -(SLAB.D / 2 + 0.014);
 const TAU = Math.PI * 2;
 
@@ -387,7 +387,7 @@ function makeCape(fx: FxScope, slab: Slab, color: string): Cape {
 
   const s: CapeState = {
     heading: 2.85,
-    bend: -0.4,
+    bend: -0.15,
     flutter: 0.2,
     waves: 1.7,
     freq: 17,
@@ -700,14 +700,17 @@ const solarFlare: CinematicDef = {
       }, [], t);
     }
 
-    /* the cape streams straight up while he falls fast, sun on its folds, then sinks back into a
-       slow billow as he decelerates (sine.inOut: it stays up through the fast part of the fall) */
+    /* the cape streams straight up while he falls fast, sun on its folds (held high above the top
+       edge until ~1.25 so it reads from the low camera), then sinks back into a slow billow as he
+       decelerates */
     tl.call(() => {
       fx.add(cape.mesh, slab.body);
       cape.mesh.position.set(0, 0, 0);
     }, [], T_ENTER);
     tl.to(cape.rim, { value: 0.9, duration: 0.3, ease: 'power2.out' }, T_ENTER);
-    tl.to(cs, { heading: 1.95, bend: -0.55, flutter: 0.3, waves: 1.15, freq: 7, ripple: 0.065, duration: T_DROP - T_ENTER, ease: 'sine.inOut' }, T_ENTER);
+    const T_BILLOW = 1.25;
+    tl.to(cs, { heading: 2.72, bend: -0.18, flutter: 0.26, waves: 1.4, freq: 13, ripple: 0.06, duration: T_BILLOW - T_ENTER, ease: 'sine.inOut' }, T_ENTER);
+    tl.to(cs, { heading: 2.0, bend: -0.5, flutter: 0.3, waves: 1.15, freq: 7, ripple: 0.065, duration: T_DROP - T_BILLOW, ease: 'sine.inOut' }, T_BILLOW);
     tl.call(() => fx.sfx('mythic_wings', { volume: 0.22, rate: 0.8 }), [], T_HOVER - 0.1);
 
     /* ── 1.38 · a breath — then he plants it ──────────────────────────────── */

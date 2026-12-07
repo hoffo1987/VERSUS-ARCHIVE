@@ -166,6 +166,17 @@ const TEETH: [number, number][] = [[0, 0], [0.13, 0], [0.13, 0.035], [0.095, 0.0
 
 /* ── canvas drawings ────────────────────────────────────────────────────── */
 
+/** Flashlight beam falloff along the cone (top row = the lens end). */
+const drawBeamFade: Draw = (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.3, 'rgba(255,255,255,0.5)');
+  g.addColorStop(0.75, 'rgba(255,255,255,0.2)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, w, h);
+};
+
 /** A little white mansion ghost, startled. */
 const drawBoo: Draw = (c, w, h) => {
   c.beginPath();
@@ -755,13 +766,17 @@ const SET: SignatureSet = {
     const cone = new THREE.ConeGeometry(0.34, 1.3, 28, 1, true);
     cone.rotateX(Math.PI);
     cone.translate(0, 0.75, 0);
-    const beamH = glowMat(s, '#FFF1B8', { intensity: 1.1, opacity: 0 });
-    prop(s, cone, beamH.material, undefined, arm);
-    prop(s, new THREE.CylinderGeometry(0.042, 0.032, 0.2, 14), solidMat(s, '#9AA3AD', { metal: 0.85, rough: 0.3 }), undefined, arm);
-    prop(s, new THREE.CylinderGeometry(0.036, 0.036, 0.012, 14), glowMat(s, '#FFF6D0', { intensity: 3 }).material, [0, 0.102, 0], arm);
+    // soft light, not a solid: bright at the lens, fading to nothing at the wide end (the cone's apex is uv.y = 1)
+    const beamM = spriteMat(s, canvasTex(s, drawBeamFade, 32, 4), { blend: 'add', color: '#FFF1B8', opacity: 0 });
+    prop(s, cone, beamM, undefined, arm);
+    const torch = s.fx.add(new THREE.Group(), arm);
+    torch.scale.setScalar(1.6);
+    torch.position.y = -0.062;
+    prop(s, new THREE.CylinderGeometry(0.042, 0.032, 0.2, 14), solidMat(s, '#B8C0C8', { metal: 0.6, rough: 0.35, emissive: '#3A3F46', emissiveIntensity: 0.6 }), undefined, torch);
+    prop(s, new THREE.CylinderGeometry(0.036, 0.036, 0.012, 14), glowMat(s, '#FFF6D0', { intensity: 3 }).material, [0, 0.102, 0], torch);
     popIn(s, base, 0, 0.1);
-    s.tl.to(beamH.opacity, { value: 0.3, duration: 0.04 }, 0.04);
-    s.tl.to(beamH.opacity, { value: 0.1, duration: 0.03, yoyo: true, repeat: 3 }, 0.08);
+    s.tl.to(beamM, { opacity: 0.24, duration: 0.04 }, 0.04);
+    s.tl.to(beamM, { opacity: 0.08, duration: 0.03, yoyo: true, repeat: 3 }, 0.08);
     s.tl.to(arm.rotation, { z: -0.6, duration: 0.28, ease: 'power2.inOut' }, 0.06);
     s.at(0.05, () => s.fx.light(s.p(0.9, 0.1, 0.1), { color: '#FFF1B8', intensity: 8, duration: 0.6, attack: 0.05, distance: 3 }));
     sfx(s, 0.03, 'ui_click', 0.55, 0.8);
@@ -932,21 +947,21 @@ const SET: SignatureSet = {
 
   // Kenpachi — the bells in his hair jingle, he tears off his eyepatch and his yellow skull-shaped reiatsu erupts behind him.
   'kenpachi-zaraki': (s) => {
-    const hair = rig(s, s.p(0, 0.86, 0.03));
+    const hair = rig(s, s.p(0, 0.86, 0.12));
     const gold = solidMat(s, '#E8C547', { metal: 0.95, rough: 0.2, emissive: '#4A3A08', emissiveIntensity: 0.5 });
-    const bellGeo = new THREE.CylinderGeometry(0.014, 0.034, 0.05, 12);
-    const knobGeo = new THREE.SphereGeometry(0.012, 8, 6);
-    const spots: [number, number][] = [[-0.3, 0.02], [-0.1, 0.1], [0.12, 0.09], [0.32, 0.02]];
+    const bellGeo = new THREE.CylinderGeometry(0.035, 0.085, 0.12, 12);
+    const knobGeo = new THREE.SphereGeometry(0.03, 8, 6);
+    const spots: [number, number][] = [[-0.38, 0.04], [-0.13, 0.12], [0.14, 0.11], [0.39, 0.04]];
     spots.forEach(([x, y], i) => {
       const bell = s.fx.add(new THREE.Group(), hair);
       bell.position.set(x, y, 0);
       prop(s, bellGeo, gold, undefined, bell);
-      prop(s, knobGeo, gold, [0, 0.03, 0], bell);
+      prop(s, knobGeo, gold, [0, 0.075, 0], bell);
       popIn(s, bell, i * 0.03, 0.1);
       s.tl.fromTo(bell.rotation, { z: -0.5 }, { z: 0.5, duration: 0.055, yoyo: true, repeat: 5, ease: 'sine.inOut', immediateRender: false }, 0.04 + i * 0.02);
     });
     sfx(s, 0.03, 'mythic_coin', 0.22, 2.1);
-    s.drop(hair, 0.5, 0.15);
+    s.drop(hair, 0.44, 0.12);
     // the eyepatch: in front of the glass for barely a tenth of a second, then torn away
     const patchAt = s.p(0.17, 0.42, 0.14);
     const patch = rig(s, patchAt);
@@ -957,7 +972,7 @@ const SET: SignatureSet = {
     fly(s, patch, { from: patchAt, to: s.p(1.7, 1.45, 0.45), t: 0.24, dur: 0.18, ease: 'power2.out', spin: [8, 3, 18] });
     park(patch, patchAt);
     s.drop(patch, 0.42, 0.04);
-    emblem(s, drawReiatsu, { t: 0.26, w: 2.0, at: s.p(0, 0.98, -0.5), blend: 'add', pop: 0.14, ease: 'back.out(1.6)', hold: 0.38, drift: 1.12 });
+    emblem(s, drawReiatsu, { t: 0.26, w: 1.7, at: s.p(0, 1.15, -0.5), blend: 'add', pop: 0.14, ease: 'back.out(1.6)', hold: 0.38, drift: 1.12 });
     s.at(0.26, () => {
       sparks(s, s.p(-0.6, 0.4, -0.1), { color: ['#FFE27A', '#FFFFFF'], count: 12, dir: dirOf(s, -1, 0.6), cone: 0.8 });
       sparks(s, s.p(0.6, 0.4, -0.1), { color: ['#FFE27A', '#FFFFFF'], count: 12, dir: dirOf(s, 1, 0.6), cone: 0.8 });
@@ -1016,15 +1031,15 @@ const SET: SignatureSet = {
     embers(s, s.p(-0.7, -0.2, -0.2), { color: ['#3A6FD8', '#9FC2FF'], count: 10 });
     embers(s, s.p(0.7, -0.2, -0.2), { color: ['#3A6FD8', '#9FC2FF'], count: 10 });
     sfx(s, 0, 'card_whoosh', 0.35, 0.7);
-    const mic = rig(s, s.p(-0.86, -0.45, 0.2));
+    const mic = rig(s, s.p(-0.84, -0.3, 0.25));
     const hold = s.fx.add(new THREE.Group(), mic);
     hold.rotation.z = 0.3;
     prop(s, new THREE.CylinderGeometry(0.026, 0.019, 0.26, 12), solidMat(s, '#18181A', { metal: 0.5, rough: 0.4 }), [0, -0.13, 0], hold);
     prop(s, new THREE.SphereGeometry(0.058, 16, 12), solidMat(s, '#C9CDD2', { metal: 0.9, rough: 0.38 }), [0, 0.035, 0], hold);
     prop(s, new THREE.TorusGeometry(0.05, 0.008, 6, 20), solidMat(s, '#D4AF37', { metal: 0.9, rough: 0.25 }), [0, 0, 0], hold).rotation.x = Math.PI / 2;
-    popIn(s, mic, 0.3, 0.14);
+    popIn(s, mic, 0.3, 0.14, 2.2);
     s.tl.to(hold.rotation, { z: -0.15, duration: 0.12, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0.42);
-    const notes = emblem(s, drawNotes, { t: 0.38, w: 0.62, at: s.p(-0.88, -0.05, 0.18), blend: 'alpha', hold: 0.42, pop: 0.14 });
+    const notes = emblem(s, drawNotes, { t: 0.38, w: 0.62, at: s.p(-0.9, 0.22, 0.18), blend: 'alpha', hold: 0.42, pop: 0.14 });
     s.tl.to(notes.obj.position, { y: notes.obj.position.y + 0.25, duration: 0.8, ease: 'power1.out' }, 0.38);
     s.tl.to(notes.mesh.rotation, { z: 0.15, duration: 0.15, yoyo: true, repeat: 4, ease: 'sine.inOut' }, 0.38);
     sfx(s, 0.38, 'rarity_rare', 0.3, 1.2);
@@ -1189,8 +1204,10 @@ const SET: SignatureSet = {
     word(s, '木遁', { t: 0, w: 0.9, aspect: 0.5, font: 'cjk', fill: '#F3E9CC', stroke: '#1E3A12', halo: '#8EE06A', hold: 0.45 });
     const forest = s.fx.add(new THREE.Group());
     const bark = solidMat(s, '#6B4A2B', { metal: 0.05, rough: 0.92 });
-    const geo = new THREE.CylinderGeometry(0.055, 0.1, 1, 7);
+    const leafM = solidMat(s, '#3E8A2A', { metal: 0.05, rough: 0.8, emissive: '#1E5210', emissiveIntensity: 0.55 });
+    const geo = new THREE.CylinderGeometry(0.1, 0.17, 1, 9);
     geo.translate(0, 0.5, 0);
+    const crownGeo = new THREE.IcosahedronGeometry(0.2, 0);
     const tops: THREE.Vector3[] = [];
     const N = 7;
     for (let i = 0; i < N; i++) {
@@ -1205,6 +1222,11 @@ const SET: SignatureSet = {
       const t = 0.05 + i * 0.035;
       s.tl.to(trunk.scale, { y: H, duration: 0.2, ease: 'back.out(1.5)' }, t);
       s.tl.to(trunk.scale, { y: 0.001, duration: 0.22, ease: 'power2.in' }, 0.66 + i * 0.015);
+      // a leafy crown bursts open on top once the trunk is up, and folds away before it sinks
+      const crown = prop(s, crownGeo, leafM, [0, H - 0.04, 0], g);
+      crown.rotation.set(s.rng() * TAU, s.rng() * TAU, 0);
+      popIn(s, crown, t + 0.12, 0.16, 1 + s.rng() * 0.3);
+      s.tl.to(crown.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.12, ease: 'power2.in' }, 0.6 + i * 0.015);
       s.at(t, () => {
         smoke(s, base, { color: ['#8C7B66', '#6A5D4C'], count: 4, spread: 0.08, size: [0.12, 0.2], rise: [0.3, 0.7] });
         shards(s, base, { color: ['#5A3E24', '#CFC7B8'], count: 4, speed: [1, 2.2], size: [0.02, 0.035] });
@@ -1213,7 +1235,7 @@ const SET: SignatureSet = {
     }
     s.at(0.3, () => {
       for (let i = 0; i < tops.length; i += 2) {
-        flakes(s, tops[i]!, { color: ['#4E9A2E', '#7CC24E', '#C8A165'], count: 6, spread: 0.18, shape: 'feather', size: [0.04, 0.07], speed: [0.2, 0.8], gravity: 1.1, life: [0.9, 1.4] });
+        flakes(s, tops[i]!, { color: ['#4E9A2E', '#7CC24E', '#C8A165'], count: 14, spread: 0.22, shape: 'feather', size: [0.07, 0.12], speed: [0.2, 0.8], gravity: 1.1, life: [0.9, 1.4] });
       }
     });
     s.at(0.05, () => s.fx.light(s.disc.clone().setY(s.disc.y + 0.5), { color: '#9BE27A', intensity: 18, attack: 0.1, duration: 0.8, distance: 4 }));
@@ -1232,22 +1254,24 @@ const SET: SignatureSet = {
       motes(s, s.p(0, 0.9, 0), { color: ['#FFE9B0', '#E8C66B'], count: 14, spread: 0.25 });
     });
     sfx(s, 0.02, 'clash_hit', 0.25, 1.7);
-    const hover = floorAt(s, 1.0, 0.05, 0.95);
-    const land = floorAt(s, 1.0, 0.05, 0.05);
+    const hover = floorAt(s, 1.0, 0.05, 1.3);
+    // tilted toward the camera, its wrist edge touches down: the group lands a little above the floor
+    const land = floorAt(s, 1.0, 0.05, 0.24);
+    const hit = floorAt(s, 1.0, 0.05, 0.05);
     const g = upright(s, hover);
     const palm = prop(s, shapeGeo(HAND, 0.06, 0.012), solidMat(s, '#E8C66B', { metal: 0.85, rough: 0.3, emissive: '#7A5A10', emissiveIntensity: 0.8 }), undefined, g);
-    palm.rotation.x = -Math.PI / 2;
-    palm.scale.setScalar(1.1);
+    palm.rotation.x = -1.25;
+    palm.scale.setScalar(1.8);
     popIn(s, g, 0.24, 0.08, 1, 'power2.out');
     s.tl.to(g.position, { y: land.y, duration: 0.12, ease: 'power4.in' }, 0.32);
     s.at(0.44, () => {
       s.fx.crack(floorAt(s, 1.0, 0.05, 0.004), { color: '#FFD27A', radius: 0.6, duration: 0.8, intensity: 1.5 });
-      smoke(s, land, { color: ['#B8A98E', '#8C7E68'], count: 10, spread: 0.3, size: [0.16, 0.3], rise: [0.3, 0.9] });
-      shards(s, land, { color: ['#CFC7B8', '#6E6A64', '#E8C66B'], count: 14, speed: [1.5, 3.4] });
-      s.fx.shock(land, { strength: 0.04, radius: 0.35, duration: 0.4 });
+      smoke(s, hit, { color: ['#B8A98E', '#8C7E68'], count: 10, spread: 0.3, size: [0.16, 0.3], rise: [0.3, 0.9] });
+      shards(s, hit, { color: ['#CFC7B8', '#6E6A64', '#E8C66B'], count: 14, speed: [1.5, 3.4] });
+      s.fx.shock(hit, { strength: 0.04, radius: 0.35, duration: 0.4 });
       s.fx.shake(0.22);
       s.fx.hitStop(0.04, 0.08);
-      s.fx.light(land.clone().setY(land.y + 0.3), { color: '#FFD98A', intensity: 32, duration: 0.45, distance: 4 });
+      s.fx.light(hit.clone().setY(hit.y + 0.3), { color: '#FFD98A', intensity: 18, duration: 0.45, distance: 4 });
     });
     sfx(s, 0.44, 'mythic_punch', 0.5, 0.75);
     s.drop(g, 0.9, 0.2);
@@ -1255,13 +1279,13 @@ const SET: SignatureSet = {
 
   // Mob — ESP: a spoon floats up and bends, the meter slams "100%"… then flips to a rainbow "???%" and the spoon snaps.
   'mob-kageyama': (s) => {
-    const silver = solidMat(s, '#D9DEE4', { metal: 1, rough: 0.14 });
-    const spoonAt = s.p(-0.86, -0.4, 0.18);
+    const silver = solidMat(s, '#D9DEE4', { metal: 0.85, rough: 0.2, emissive: '#3FD0FF', emissiveIntensity: 0.5 });
+    const spoonAt = s.p(-0.95, -0.1, 0.25);
     const spoon = rig(s, spoonAt);
-    prop(s, new THREE.BoxGeometry(0.03, 0.24, 0.012), silver, undefined, spoon);
+    prop(s, new THREE.BoxGeometry(0.06, 0.48, 0.02), silver, undefined, spoon);
     const neck = s.fx.add(new THREE.Group(), spoon);
-    neck.position.y = 0.12;
-    prop(s, new THREE.SphereGeometry(0.05, 14, 10), silver, [0, 0.065, 0], neck).scale.set(0.85, 1.35, 0.3);
+    neck.position.y = 0.24;
+    prop(s, new THREE.SphereGeometry(0.1, 14, 10), silver, [0, 0.13, 0], neck).scale.set(0.85, 1.35, 0.3);
     popIn(s, spoon, 0, 0.12);
     const lifted = spoonAt.clone().addScaledVector(s.up, 0.26);
     s.tl.to(spoon.position, { x: lifted.x, y: lifted.y, z: lifted.z, duration: 0.55, ease: 'sine.out' }, 0);
@@ -1295,7 +1319,7 @@ const SET: SignatureSet = {
       });
     });
     // the bowl snaps off and tumbles away
-    s.tl.to(neck.position, { x: 0.25, y: 0.45, duration: 0.3, ease: 'power2.out' }, 0.56);
+    s.tl.to(neck.position, { x: 0.35, y: 0.7, duration: 0.3, ease: 'power2.out' }, 0.56);
     s.tl.to(neck.rotation, { z: 6, duration: 0.3, ease: 'power1.out' }, 0.56);
     s.drop(meter.obj, 0.84, 0.18);
     s.drop(spoon, 0.84, 0.18);
@@ -1411,15 +1435,16 @@ const SET: SignatureSet = {
 
   // Vegeta — the scouter reads the power level, "8000… 9000… 9001!", and its lens bursts: È PIÙ DI 9000!
   vegeta: (s) => {
-    const at = s.p(0.8, 0.52, 0.22);
+    const at = s.p(1.0, 0.45, 0.3);
     const sc = rig(s, at);
-    const lensMesh = prop(s, new THREE.BoxGeometry(0.27, 0.18, 0.008), glowMat(s, '#38FF6A', { intensity: 1.1, opacity: 0.45, blend: 'alpha' }).material, undefined, sc);
-    const metal = solidMat(s, '#2B2F36', { metal: 0.7, rough: 0.35 });
+    // dark tinted glass: the additive green digits read on it instead of drowning in a blooming green box
+    const lensMesh = prop(s, new THREE.BoxGeometry(0.27, 0.18, 0.008), glowMat(s, '#0E4A1E', { intensity: 0.35, opacity: 0.3, blend: 'alpha' }).material, undefined, sc);
+    const metal = solidMat(s, '#4A505A', { metal: 0.7, rough: 0.35, emissive: '#1A1E24', emissiveIntensity: 0.6 });
     prop(s, new THREE.BoxGeometry(0.035, 0.22, 0.04), metal, [0.15, -0.01, -0.01], sc);
     prop(s, new THREE.CylinderGeometry(0.05, 0.05, 0.05, 18), metal, [0.19, -0.1, -0.04], sc).rotation.x = Math.PI / 2;
     const read = plate(s, sc, drawReadout('8000'), 0.25, 0.66, 256, 'add');
     read.mesh.position.z = 0.006;
-    popIn(s, sc, 0, 0.14);
+    popIn(s, sc, 0, 0.14, 2.2);
     s.at(0.13, () => repaint(read.tex, drawReadout('9000')));
     s.at(0.25, () => repaint(read.tex, drawReadout('9001!')));
     s.at(0.32, () => repaint(read.tex, drawReadout('ERR')));
@@ -1437,7 +1462,7 @@ const SET: SignatureSet = {
     sfx(s, 0.38, 'mythic_glass', 0.4, 1.1);
     s.drop(lensMesh, 0.38, 0.02);
     s.drop(read.mesh, 0.38, 0.02);
-    const fall = at.clone().addScaledVector(s.up, -0.5).addScaledVector(s.right, 0.3);
+    const fall = at.clone().addScaledVector(s.up, -0.6).addScaledVector(s.right, 0.3);
     s.tl.to(sc.position, { x: fall.x, y: fall.y, z: fall.z, duration: 0.35, ease: 'power2.in' }, 0.4);
     s.tl.to(sc.rotation, { z: sc.rotation.z - 2.5, duration: 0.35, ease: 'power1.in' }, 0.4);
     s.drop(sc, 0.7, 0.12);
@@ -1447,17 +1472,17 @@ const SET: SignatureSet = {
   // Asura — wrath unbound: six arms of molten light fan out behind him, hammer a flurry of fists, and 怒 blazes overhead.
   asura: (s) => {
     const body = rig(s, s.p(0, 0.18, -0.22));
-    const armGeo = new THREE.CylinderGeometry(0.032, 0.058, 0.72, 8);
-    armGeo.translate(0, 0.36, 0);
+    const armGeo = new THREE.CylinderGeometry(0.05, 0.09, 1.25, 8);
+    armGeo.translate(0, 0.625, 0);
     const fistGeo = new THREE.SphereGeometry(0.085, 14, 10);
-    const armM = glowMat(s, '#FF5A22', { intensity: 2.2, opacity: 0.85 });
+    const armM = glowMat(s, '#FF5A22', { intensity: 2.8, opacity: 1 });
     const fistM = glowMat(s, '#FFD27A', { intensity: 2.8 });
     const fan = [0.75, -0.75, 1.45, -1.45, 2.15, -2.15];
     const arms: THREE.Mesh[] = [];
     const fists: THREE.Mesh[] = [];
     fan.forEach((ang, i) => {
       const arm = prop(s, armGeo, armM.material, undefined, body);
-      fists.push(prop(s, fistGeo, fistM.material, [0, 0.76, 0], arm));
+      fists.push(prop(s, fistGeo, fistM.material, [0, 1.3, 0], arm));
       arms.push(arm);
       popIn(s, arm, i * 0.025, 0.16, 1, 'power2.out');
       s.tl.to(arm.rotation, { z: ang, duration: 0.24, ease: 'back.out(1.6)' }, i * 0.025);
@@ -1678,23 +1703,24 @@ const SET: SignatureSet = {
     });
     s.drop(lasso, 0.78, 0.15);
     // the bracelets
-    const brAt = s.p(0.86, 0.08, 0.24);
+    const brAt = s.p(0.92, 0.08, 0.24);
     const br = rig(s, brAt);
-    const steel = solidMat(s, '#D5DAE0', { metal: 1, rough: 0.18 });
-    const gold = solidMat(s, '#FBC02D', { metal: 0.9, rough: 0.25 });
-    const cuff = new THREE.CylinderGeometry(0.068, 0.074, 0.14, 22);
-    const band = new THREE.TorusGeometry(0.07, 0.008, 6, 22);
+    const steel = solidMat(s, '#D5DAE0', { metal: 0.9, rough: 0.25, emissive: '#3A4048', emissiveIntensity: 0.5 });
+    const gold = solidMat(s, '#FBC02D', { metal: 0.9, rough: 0.25, emissive: '#5A4008', emissiveIntensity: 0.5 });
+    const cuff = new THREE.CylinderGeometry(0.058, 0.066, 0.26, 22);
+    const band = new THREE.TorusGeometry(0.064, 0.009, 6, 22);
     for (const sd of [-1, 1]) {
       const arm = s.fx.add(new THREE.Group(), br);
-      arm.rotation.z = sd * 0.62;
+      arm.rotation.z = sd * 0.72;
+      arm.position.z = sd * 0.02;
       prop(s, cuff, steel, undefined, arm);
-      prop(s, band, gold, [0, 0.06, 0], arm).rotation.x = Math.PI / 2;
-      prop(s, band, gold, [0, -0.06, 0], arm).rotation.x = Math.PI / 2;
+      prop(s, band, gold, [0, 0.115, 0], arm).rotation.x = Math.PI / 2;
+      prop(s, band, gold, [0, -0.115, 0], arm).rotation.x = Math.PI / 2;
     }
-    popIn(s, br, 0.42, 0.1);
+    popIn(s, br, 0.42, 0.1, 2.2);
     [0.48, 0.55, 0.61].forEach((t, i) =>
       s.at(t, () => {
-        const p = brAt.clone().addScaledVector(s.up, (i - 1) * 0.06).addScaledVector(s.right, i % 2 ? -0.03 : 0.03);
+        const p = brAt.clone().addScaledVector(s.up, (i - 1) * 0.12).addScaledVector(s.right, i % 2 ? -0.06 : 0.06);
         sparks(s, p, { color: ['#FFFFFF', '#FFE6A0'], count: 8, speed: [2.5, 5], dir: s.right, cone: 1.2 });
         streaks(s, p, dirOf(s, 0.6 + 0.4 * s.rng(), (s.rng() - 0.5) * 1.4, 0.2), { count: 3, spread: 0.02 });
         glint(s, p, { size: 0.2, life: 0.15 });

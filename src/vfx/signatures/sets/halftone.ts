@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   type Draw,
   type Sig,
@@ -352,16 +353,17 @@ const drawBones: Draw = (c, w, h) => {
   });
 };
 
-/** The Goose: long S-neck, head, beak wide open mid-HONK. */
+/** The Goose: long S-neck (entering from the bottom-left corner, fading out there), head, beak wide open mid-HONK. */
 const drawGoose: Draw = (c, w, h) => {
   const neck = (): void => {
     c.beginPath();
-    c.moveTo(w * 0.42, h * 1.02);
-    c.bezierCurveTo(w * 0.64, h * 0.72, w * 0.16, h * 0.5, w * 0.42, h * 0.26);
+    c.moveTo(-w * 0.25, h + w * 0.12);
+    c.bezierCurveTo(w * 0.25, h - w * 0.05, w * 0.6, h - w * 0.4, w * 0.55, h - w * 0.9);
+    c.bezierCurveTo(w * 0.5, w * 1.05, w * 0.14, w * 0.8, w * 0.42, w * 0.39);
   };
   const head = (): void => {
     c.beginPath();
-    c.ellipse(w * 0.47, h * 0.2, w * 0.17, h * 0.075, -0.08, 0, TAU);
+    c.ellipse(w * 0.47, w * 0.3, w * 0.17, w * 0.1125, -0.08, 0, TAU);
   };
   c.lineCap = 'round';
   neck();
@@ -378,9 +380,17 @@ const drawGoose: Draw = (c, w, h) => {
   head();
   c.fillStyle = '#F7F5F0';
   c.fill();
-  poly(c, [[w * 0.6, h * 0.165], [w * 0.95, h * 0.12], [w * 0.62, h * 0.215]], { fill: '#FF8F00', stroke: INK, lineWidth: 5 });
-  poly(c, [[w * 0.61, h * 0.23], [w * 0.9, h * 0.29], [w * 0.59, h * 0.26]], { fill: '#E07800', stroke: INK, lineWidth: 5 });
-  dot(c, w * 0.5, h * 0.175, w * 0.028, INK);
+  poly(c, [[w * 0.6, w * 0.2475], [w * 0.95, w * 0.18], [w * 0.62, w * 0.3225]], { fill: '#FF8F00', stroke: INK, lineWidth: 5 });
+  poly(c, [[w * 0.61, w * 0.345], [w * 0.9, w * 0.435], [w * 0.59, w * 0.39]], { fill: '#E07800', stroke: INK, lineWidth: 5 });
+  dot(c, w * 0.5, w * 0.2625, w * 0.028, INK);
+  // the base trails off toward the bottom-left corner (no cut end)
+  const fade = c.createLinearGradient(w * 0.42, h - w * 0.62, w * 0.02, h - w * 0.02);
+  fade.addColorStop(0, 'rgba(0,0,0,0)');
+  fade.addColorStop(1, 'rgba(0,0,0,1)');
+  c.globalCompositeOperation = 'destination-out';
+  c.fillStyle = fade;
+  c.fillRect(0, h - w * 0.75, w, w * 0.75);
+  c.globalCompositeOperation = 'source-over';
 };
 
 /* ── the set ────────────────────────────────────────────────────────────── */
@@ -390,7 +400,7 @@ const SET: SignatureSet = {
   // hair springs up behind the slab, then the inevitable cough of blood ("COF!").
   'all-might': (s) => {
     const gold = s.c.secondary;
-    s.fx.pillar(floorAt(s, 0, -0.45), { color: '#D6E2FF', radius: 0.44, height: 4.2, duration: 0.8, intensity: 2.2, swirl: 2.6 });
+    s.fx.pillar(floorAt(s, 0, -0.9), { color: '#D6E2FF', radius: 0.36, height: 4.2, duration: 0.8, intensity: 1.6, swirl: 2.6 });
     streaks(s, s.p(0, -0.1, -0.3), s.up, { count: 22, spread: [0.85, 0.7, 0.2], speed: [10, 16], life: [0.1, 0.2], color: [PAPER, '#CFE0FF'] });
     burst(s, {
       count: 14,
@@ -433,16 +443,16 @@ const SET: SignatureSet = {
     s.drop(hair, 0.95, 0.22);
 
     // ...and the cough
-    word(s, 'COF!', { t: 0.6, at: s.p(-0.98, 0.5, 0.12), w: 0.52, fill: PAPER, stroke: '#7E0F16', skew: -0.15, hold: 0.28 });
+    word(s, 'COF!', { t: 0.6, at: s.p(-0.74, 0.55, 0.15), w: 0.7, fill: PAPER, stroke: '#7E0F16', skew: -0.15, hold: 0.28 });
     s.at(0.6, () => {
       const dir = s.right.clone().negate().addScaledVector(s.up, 0.7).normalize();
       burst(s, {
-        count: 10,
+        count: 16,
         at: s.p(-0.44, 0.38, 0.22),
         spread: 0.03,
         velocity: { dir, cone: 0.35, speed: [1.2, 2.4] },
         life: [0.35, 0.6],
-        size: [0.022, 0.04],
+        size: [0.05, 0.08],
         endScale: 0.6,
         color: ['#B3121B', '#D8222A'],
         gravity: 6,
@@ -459,10 +469,18 @@ const SET: SignatureSet = {
   buggy: (s) => {
     const glove = solidMat(s, '#F4F1EA', { metal: 0.05, rough: 0.7, emissive: '#F4F1EA', emissiveIntensity: 0.3 });
     const cuffM = solidMat(s, s.c.primary, { metal: 0.1, rough: 0.6, emissive: s.c.primary, emissiveIntensity: 0.3 });
-    const steel = solidMat(s, '#D7DCE2', { metal: 0.95, rough: 0.18, emissive: '#8F98A3', emissiveIntensity: 0.2 });
-    const gloveGeo = new THREE.SphereGeometry(0.085, 14, 10);
-    const cuffGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.05, 12, 1, true);
-    const bladeGeo = new THREE.ConeGeometry(0.04, 0.28, 4);
+    const steel = solidMat(s, '#D7DCE2', { metal: 0.95, rough: 0.18, emissive: '#A9B2BC', emissiveIntensity: 0.35 });
+    const hilt = solidMat(s, '#3A2A22', { metal: 0.2, rough: 0.6 });
+    // A cartoon glove in profile (screen plane), gripping a knife that points along +x: puffy palm, three curled
+    // fingers along the bottom, a thumb wrapped over the top.
+    const parts: THREE.BufferGeometry[] = [new THREE.SphereGeometry(0.13, 16, 12).scale(1.15, 0.9, 0.62)];
+    for (let i = 0; i < 3; i++) parts.push(new THREE.SphereGeometry(0.05, 12, 8).scale(1, 1, 1.3).translate(-0.065 + i * 0.075, -0.1, 0.02));
+    parts.push(new THREE.SphereGeometry(0.05, 12, 8).scale(1.7, 0.85, 1).rotateZ(-0.35).translate(0.07, 0.085, 0.03));
+    const gloveGeo = mergeGeometries(parts, false)!;
+    for (const g of parts) g.dispose();
+    const cuffGeo = new THREE.CylinderGeometry(0.085, 0.095, 0.08, 14).rotateZ(Math.PI / 2);
+    const guardGeo = new THREE.BoxGeometry(0.03, 0.12, 0.05);
+    const bladeGeo = new THREE.ConeGeometry(0.06, 0.36, 4).scale(1, 1, 0.3).rotateZ(-Math.PI / 2);
     const C = s.p(0, 0.02, 0.04);
     const R0 = 1.22;
     const R1 = 1.0;
@@ -471,14 +489,15 @@ const SET: SignatureSet = {
     const DUR = 0.52;
     const hands: THREE.Group[] = [];
     for (let i = 0; i < 2; i++) {
-      const h = s.fx.add(new THREE.Group());
       const a = Math.PI + i * Math.PI;
-      h.position.copy(C).addScaledVector(s.right, Math.cos(a) * R0).addScaledVector(s.up, Math.sin(a) * R0 * SQ);
-      prop(s, gloveGeo, glove, undefined, h).scale.set(1, 0.85, 1.15);
-      prop(s, cuffGeo, cuffM, [0, 0, -0.1], h).rotation.x = Math.PI / 2;
-      const bl = prop(s, bladeGeo, steel, [0, 0, 0.22], h);
-      bl.rotation.x = Math.PI / 2;
-      bl.scale.set(1, 1, 0.28);
+      const h = plane(s, C.clone().addScaledVector(s.right, Math.cos(a) * R0).addScaledVector(s.up, Math.sin(a) * R0 * SQ));
+      // the hand turns in the screen plane so its knife always leads along the orbit
+      const turn = child(h);
+      prop(s, gloveGeo, glove, undefined, turn);
+      prop(s, cuffGeo, cuffM, [-0.17, 0, 0], turn);
+      prop(s, guardGeo, hilt, [0.155, 0, 0], turn);
+      prop(s, bladeGeo, steel, [0.34, 0, 0], turn);
+      s.tl.fromTo(turn.rotation, { z: a + Math.PI / 2 }, { z: a + Math.PI / 2 + DUR * SP, duration: DUR, ease: 'none' }, 0.04);
       popIn(s, h, 0, 0.12);
       hands.push(h);
     }
@@ -486,7 +505,7 @@ const SET: SignatureSet = {
       for (const h of hands) smoke(s, h.position, { count: 4, size: [0.1, 0.18], rise: [0.1, 0.3], color: ['#E9E4DA', '#CFC8BC'] });
     });
     s.at(0.02, () => s.fx.sfx('vfx_slash', { volume: 0.3, rate: 1.7 }));
-    orbit(s, hands, { t: 0.04, dur: DUR, radius: [R0, R1], speed: SP, squash: SQ, phase: Math.PI, center: C, face: true });
+    orbit(s, hands, { t: 0.04, dur: DUR, radius: [R0, R1], speed: SP, squash: SQ, phase: Math.PI, center: C });
     const stops: ((fade?: number) => void)[] = [];
     s.at(0.05, () => {
       for (const h of hands) stops.push(s.fx.trail(h, { color: s.c.primary, width: 0.05, length: 10, intensity: 1.3 }));
@@ -709,7 +728,7 @@ const SET: SignatureSet = {
     // the straw hat
     const straw = solidMat(s, '#EBCB7A', { metal: 0.05, rough: 0.8, emissive: '#EBCB7A', emissiveIntensity: 0.28 });
     const band = solidMat(s, '#C8102E', { metal: 0.05, rough: 0.7, emissive: '#C8102E', emissiveIntensity: 0.25 });
-    const hatAt = s.p(0.02, 0.98, 0.02);
+    const hatAt = s.p(0.02, 0.84, 0.02);
     const hat = s.fx.add(new THREE.Group());
     hat.rotation.z = -0.12;
     const hatSpin = child(hat);
@@ -725,7 +744,7 @@ const SET: SignatureSet = {
       ease: 'power2.out',
       onArrive: () => {
         flakes(s, hatAt, { count: 8, color: ['#EBCB7A', '#C9A44E'], shape: 'square', size: [0.015, 0.03], spread: 0.25 });
-        glint(s, s.p(0.3, 1.0, 0.1), { color: '#FFF3C4', size: 0.28 });
+        glint(s, s.p(0.3, 0.88, 0.1), { color: '#FFF3C4', size: 0.28 });
       },
     });
     s.tl.fromTo(hatSpin.rotation, { y: 0 }, { y: 14, duration: 0.36, ease: 'power2.out', immediateRender: false }, 0.36);
@@ -881,7 +900,7 @@ const SET: SignatureSet = {
       s.p(-1.12, -0.35, 0.15),
       s.p(-1.0, 0.65, 0.05),
       s.p(-0.45, 1.12, 0.0),
-      s.p(0.08, 0.98, 0.02),
+      s.p(0.08, 0.85, 0.02),
     ]);
     const hat = s.fx.add(new THREE.Group());
     curve.getPointAt(0, hat.position);
@@ -908,7 +927,7 @@ const SET: SignatureSet = {
     });
     // lands on top, a gentleman's tip of the hat
     s.tl.to(tilt.rotation, { x: -0.25, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.72);
-    s.at(0.62, () => glint(s, s.p(0.33, 1.0, 0.1), { color: '#FFFFFF', size: 0.3 }));
+    s.at(0.62, () => glint(s, s.p(0.33, 0.9, 0.1), { color: '#FFFFFF', size: 0.3 }));
     s.drop(hat, 1.0, 0.18);
   },
 
@@ -943,7 +962,7 @@ const SET: SignatureSet = {
   // Yamcha — a Saibaman-sized pop on the pedestal, the smoke clears... and there he is, curled in his crater in THE
   // pose. The crater thanks you.
   yamcha: (s) => {
-    const F = floorAt(s, -0.5, 0.42, 0.014);
+    const F = floorAt(s, -0.32, 0.5, 0.014);
     s.fx.burst({ count: 1, at: F.clone().setY(F.y + 0.1), life: 0.16, size: 0.9, endScale: 1.5, color: '#FFB35A', shape: 'dot', intensity: 3 });
     sparks(s, F, { count: 14, color: ['#FFB35A', '#FFF0C8'], speed: [2, 4] });
     smoke(s, F, { count: 10, size: [0.2, 0.36], rise: [0.2, 0.6], color: ['#9C8F7E', '#7A6F62'], opacity: [0.3, 0.45] });
@@ -951,7 +970,11 @@ const SET: SignatureSet = {
     s.fx.light(F.clone().setY(F.y + 0.25), { color: '#FF9A3A', intensity: 8, duration: 0.4 });
     s.fx.shake(0.12);
     s.fx.sfx('vfx_impact', { volume: 0.35, rate: 1.3 });
-    emblem(s, drawCrater, { t: 0.2, at: F, where: 'floor', w: 0.72, aspect: 0.75, px: 384, blend: 'alpha', hold: 0.62, pop: 0.12, ease: 'power2.out' });
+    // a slanted sticker leaning back 0.6 rad off the floor (bottom edge on the disc) so the pose reads from the camera
+    const lean = 0.6;
+    const crater = emblem(s, drawCrater, { t: 0.2, at: floorAt(s, -0.32, 0.5, 0.375 * Math.sin(lean) + 0.01), where: 'floor', w: 1.0, aspect: 0.75, px: 384, blend: 'alpha', hold: 0.62, pop: 0.12, ease: 'power2.out' });
+    standUp(s, crater.obj);
+    crater.obj.rotateX(lean - Math.PI / 2);
     s.at(0.6, () => smoke(s, F, { count: 3, size: [0.08, 0.14], rise: [0.3, 0.5], color: ['#B8AFA2', '#968C7E'], opacity: [0.15, 0.25] }));
   },
 
@@ -1068,8 +1091,9 @@ const SET: SignatureSet = {
   // The Goose — a long white neck pokes in from the left edge, beak wide open: HONK! Feathers everywhere, then it
   // retracts, entirely unrepentant.
   'untitled-goose': (s) => {
-    const home = s.p(-0.92, -0.24, 0.04);
-    const goose = sprite(s, { draw: drawGoose, w: 0.5, aspect: 1.5, px: 256, at: s.p(-1.75, -0.5, 0.04), blend: 'alpha', renderOrder: 32 });
+    const home = s.p(-0.95, -0.45, 0.04);
+    const out = s.p(-3.4, -0.9, 0.04);
+    const goose = sprite(s, { draw: drawGoose, w: 0.5, aspect: 2.4, px: 210, at: out, blend: 'alpha', renderOrder: 32 });
     moveTo(s, goose.obj, home, 0, 0.13, 'back.out(2)');
     s.fx.sfx('card_whoosh', { volume: 0.25, rate: 1.3 });
     s.at(0.2, () => {
@@ -1080,7 +1104,7 @@ const SET: SignatureSet = {
     boing(s, goose.obj, 0.2, 1, 1.12, 0.2);
     s.tl.to(goose.mesh.rotation, { z: 0.16, duration: 0.06, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.2);
     word(s, 'HONK!', { t: 0.2, at: s.p(-0.9, 0.56, 0.1), w: 0.62, fill: '#FFFFFF', stroke: INK, skew: -0.15, hold: 0.32 });
-    moveTo(s, goose.obj, s.p(-1.8, -0.5, 0.04), 0.56, 0.15, 'back.in(2)');
+    moveTo(s, goose.obj, out, 0.56, 0.15, 'back.in(2)');
     s.drop(goose.obj, 0.7, 0.04);
   },
 

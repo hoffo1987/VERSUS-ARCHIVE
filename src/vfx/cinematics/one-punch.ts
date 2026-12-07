@@ -302,9 +302,10 @@ interface Cape {
 
 const CAPE_TOP = 0.6;
 const CAPE_Z = -0.085;
-const CAPE_LEN = 1.6;
+/* hem ~ at the slab's bottom edge: the cloth shows as flared, fluttering wings, never as a stand on the pedestal */
+const CAPE_LEN = 1.4;
 const CAPE_TOP_W = 0.84;
-const CAPE_HEM_W = 1.5;
+const CAPE_HEM_W = 1.32;
 
 function makeCape(fx: FxScope): Cape {
   const time = uniform(0);
@@ -319,22 +320,43 @@ function makeCape(fx: FxScope): Cape {
   const ph = s.mul(6.2).sub(time.mul(5.4)).add(xr.mul(2.6));
   const ripple = sin(ph).mul(0.16).add(sin(s.mul(11.0).sub(time.mul(8.7)).add(xr.mul(5.1))).mul(0.06));
   const flap = sin(s.mul(19.0).sub(time.mul(31.0)).add(xr.mul(3.3)));
+  const flutter = wind.add(blow).min(1.0);
+  // vertical drape folds fanning out from the shoulders (always there; the breeze slides them sideways)
+  const fold = sin(
+    xr
+      .mul(Math.PI * 11)
+      .add(0.7)
+      .add(sin(s.mul(4.0).sub(time.mul(3.1))).mul(wind).mul(0.9))
+      .add(flap.mul(blow).mul(0.5)),
+  );
   const width = mix(float(CAPE_TOP_W), mix(float(CAPE_TOP_W), float(CAPE_HEM_W), s.pow(0.75)), len);
-  const sway = sin(s.mul(3.1).sub(time.mul(3.3))).mul(wind).mul(amp).mul(0.07);
+  const sway = sin(s.mul(3.1).sub(time.mul(3.3))).mul(wind).mul(amp).mul(0.18);
+  // wavy side edges (the front camera only sees x/y): they breathe in and out, gently even in still air
+  const edge = xr
+    .mul(2.0)
+    .mul(s)
+    .mul(sin(s.mul(7.5).add(0.6)).mul(0.025).add(sin(s.mul(8.0).sub(time.mul(4.2)).add(xr.mul(3.0))).mul(flutter).mul(0.05)));
+  // scalloped hem: the drape folds plus a wave running along it in the wind
+  const hem = s.mul(s).mul(fold.mul(0.035).add(sin(xr.mul(10.0).sub(time.mul(4.0))).mul(flutter.mul(0.05).add(0.012))));
   // every offset from the shoulder line scales with `len`, so len 0 collapses to a line (zero area)
-  const dy = s.mul(-CAPE_LEN).add(blow.mul(s.pow(1.2)).mul(CAPE_LEN * 0.85));
+  const dy = s.mul(-CAPE_LEN).add(blow.mul(s.pow(1.2)).mul(CAPE_LEN * 0.85)).add(hem);
   const dz = s
     .mul(-0.05)
+    .sub(s.mul(s).mul(0.25)) // bowed backwards, away from the slab
+    .add(fold.mul(s).mul(0.012))
     .add(ripple.mul(wind).mul(amp))
     .sub(blow.mul(s).mul(CAPE_LEN * 0.8))
     .add(flap.mul(blow).mul(amp).mul(0.1));
-  mat.positionNode = vec3(xr.mul(width).add(sway.mul(len)), dy.mul(len).add(CAPE_TOP), dz.mul(len).add(CAPE_Z));
+  mat.positionNode = vec3(xr.mul(width).add(sway.add(edge).mul(len)), dy.mul(len).add(CAPE_TOP), dz.mul(len).add(CAPE_Z));
   // fake fold shading riding the same waves (the plane keeps its flat normal)
-  const shade = float(0.82)
-    .add(sin(ph.add(1.3)).mul(wind.add(blow).min(1.0)).mul(0.14))
+  const shade = float(0.86)
+    .add(fold.mul(s.mul(0.65).add(0.35)).mul(0.13))
+    .add(sin(ph.add(1.3)).mul(flutter).mul(0.1))
     .add(flap.mul(blow).mul(amp).mul(0.06))
-    .sub(s.mul(0.07));
+    .sub(s.mul(0.06));
   mat.colorNode = tint.mul(shade);
+  // emissive lift: white cloth, not grey, under the grazing key light of the dim vault
+  mat.emissiveNode = tint.mul(shade).mul(0.28);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 12, 24), mat);
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = false;
