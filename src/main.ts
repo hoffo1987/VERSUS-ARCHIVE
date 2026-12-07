@@ -10,7 +10,7 @@ import gsap from 'gsap';
 import * as THREE from 'three/webgpu';
 import { RendererManager } from './engine/RendererManager';
 import { SceneManager } from './engine/SceneManager';
-import { SlabFactory } from './engine/SlabFactory';
+import { SlabFactory, setSlabTessellation } from './engine/SlabFactory';
 import { AudioManager } from './engine/AudioManager';
 import { MusicManager } from './engine/MusicManager';
 import { ensureFonts } from './engine/textures';
@@ -32,7 +32,8 @@ import { ShaderGate } from './engine/ShaderGate';
  *     &speed=3          global time scale for autoplay
  *     &skip             skip every entrance after a beat
  *   ?seed=1234          reproducible match deck
- *   ?q=low|high         pin the render quality tier (default: high, steps down by itself on slow machines)
+ *   ?q=low|high|ultra   pin the render quality tier (default: high, steps down by itself on slow machines;
+ *                       ULTRA is otherwise the player's switch in the sound popover / pause sheet, remembered)
  *   ?room=K7Q2M         online invite link: opens the lobby with the room code filled in
  *   ?netbot             online test bot: the CPU plays this screen's seat (with &speed / &skip)
  */
@@ -108,8 +109,9 @@ async function boot(): Promise<void> {
     fatal('GPU persa', `Il contesto grafico ${info.api} si è interrotto (driver, sospensione o memoria esaurita). Ricarica per riaprire il caveau.`);
   };
 
-  // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high
-  setSurfaceDetail((rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
+  // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high;
+  // a boot in ULTRA always gets the full surfaces
+  setSurfaceDetail(!rm.ultra && (rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
@@ -139,15 +141,32 @@ async function boot(): Promise<void> {
     compile: (obj) => rm.precompile(obj, sm.scene, sm.rig.camera).then(() => gate.prime(obj)),
     upload: (tex) => rm.renderer.initTexture(tex),
   });
-  // quality tier: fewer atmospheric layers and particles when the machine cannot hold the frame rate
+  // quality tier: fewer atmospheric layers and particles when the machine cannot hold the frame rate; ULTRA adds
+  // larger shadow maps and the finely tessellated slab set (the render graph itself lives in the RendererManager)
   rm.onQuality((q) => {
-    sm.setQuality(q === 'low');
+    sm.setQuality(q);
     vfx.density = q === 'low' ? 0.6 : 1;
+    setSlabTessellation(q === 'ultra' ? 'fine' : 'standard');
   });
   const entrance = new EntranceDirector(vfx);
   const hud = new HUDController(document.getElementById('hud')!, audio, music);
   // the HUD lays out from the camera's destination pose and drives the table's diegetic labels
-  hud.attach({ rig: sm.rig, table: sm });
+  hud.attach({
+    rig: sm.rig,
+    table: sm,
+    graphics: {
+      get ultra() {
+        return rm.ultra;
+      },
+      async setUltra(on) {
+        await rm.setUltra(on);
+        // the scene now draws into other attachments: what was compiled for the old graph is unknown to the new
+        // one, except the scene itself, which setUltra compiled before switching
+        gate.reset();
+        gate.prime(sm.scene);
+      },
+    },
+  });
   const director = new MatchDirector({ rm, sm, vfx, audio, music, factory, entrance, hud });
   director.bindInput(rm.canvas);
   probe.director = director;
@@ -183,6 +202,8 @@ async function boot(): Promise<void> {
     sm.update(dt, t);
     // after the camera rig: a held slab is placed relative to the lens of THIS frame
     director.inspect.update(dt);
+    // ULTRA depth of field: focus on the slab held up to the lens, else on what the camera pose looks at
+    rm.setLens(director.inspect.active ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000));
     gate.scan();
     rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;

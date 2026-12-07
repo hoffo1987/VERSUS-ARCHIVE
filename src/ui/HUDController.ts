@@ -29,7 +29,7 @@ import { TeamSheet } from './hud/TeamSheet';
 import { Duel } from './hud/Duel';
 import { VictoryBoard } from './hud/VictoryBoard';
 import { Sheet } from './hud/Sheet';
-import { AudioControl, NetLine, NowPlayingBadge, SystemCorner, Ticker } from './hud/Chrome';
+import { AudioControl, GraphicsControl, NetLine, NowPlayingBadge, SystemCorner, Ticker, type GraphicsHost } from './hud/Chrome';
 import { TitleMenu } from './hud/TitleMenu';
 import { Gallery } from './hud/Gallery';
 import { RotateHint } from './hud/RotateHint';
@@ -106,6 +106,7 @@ export class HUDController {
   private readonly ticker: Ticker;
   private readonly sysCorner: SystemCorner;
   private readonly audioControl: AudioControl;
+  private readonly graphics: GraphicsControl;
   private readonly nowPlayingBadge: NowPlayingBadge;
   private readonly titleMenu: TitleMenu;
   private readonly gallery: Gallery;
@@ -178,8 +179,9 @@ export class HUDController {
       this.click();
       this.handlers.pause?.();
     });
-    this.audioControl = new AudioControl(this.audio);
-    this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio);
+    this.graphics = new GraphicsControl(() => this.click());
+    this.audioControl = new AudioControl(this.audio, this.graphics);
+    this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio, this.graphics);
     this.nowPlayingBadge = new NowPlayingBadge(this.audio, music);
 
     this.titleMenu = new TitleMenu(
@@ -297,9 +299,10 @@ export class HUDController {
   }
 
   /** Attach engine rig & table hooks so ZoneSolver and diegetic table lights follow HUD state. */
-  attach(deps: { rig: CameraRig; table: SceneManager }): void {
+  attach(deps: { rig: CameraRig; table: SceneManager; graphics?: GraphicsHost }): void {
     this.table = deps.table;
     this.zonesSolver.attach(deps.rig);
+    if (deps.graphics) this.graphics.attach(deps.graphics);
   }
 
   zones(): ZoneSnapshot {

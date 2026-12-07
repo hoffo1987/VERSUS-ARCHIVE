@@ -124,10 +124,67 @@ export interface AudioControlSnapshot {
 
 type AudioStateListener = (muted: boolean, volume: number, musicMuted: boolean, musicVolume: number) => void;
 
+/** What the «Grafica ULTRA» switch drives (the renderer, behind the boot's wiring). */
+export interface GraphicsHost {
+  readonly ultra: boolean;
+  setUltra(on: boolean): Promise<void>;
+}
+
+/**
+ * «Grafica ULTRA», on or off at the player's discretion: one state, any number of switches (the sound popover,
+ * the pause sheet). Turning it on compiles the scene for the richer render graph first, so a switch reads
+ * "preparo…" for the moment that takes; the renderer remembers the choice across sessions.
+ */
+export class GraphicsControl {
+  private host: GraphicsHost | null = null;
+  private readonly switches: { btn: HTMLButtonElement; word: HTMLElement | null }[] = [];
+  private busy = false;
+
+  constructor(private readonly onClickSfx: () => void) {}
+
+  attach(host: GraphicsHost): void {
+    this.host = host;
+    this.sync();
+  }
+
+  /** Wires a switch (`role="switch"`) to the mode; `word`, if given, spells the state out. */
+  bind(btn: HTMLButtonElement, word: HTMLElement | null = null): void {
+    this.switches.push({ btn, word });
+    btn.addEventListener('click', () => void this.toggle());
+    this.sync();
+  }
+
+  private async toggle(): Promise<void> {
+    const host = this.host;
+    if (!host || this.busy) return;
+    this.onClickSfx();
+    this.busy = true;
+    this.sync();
+    try {
+      await host.setUltra(!host.ultra);
+    } finally {
+      this.busy = false;
+      this.sync();
+    }
+  }
+
+  private sync(): void {
+    const on = this.host?.ultra ?? false;
+    for (const { btn, word } of this.switches) {
+      btn.setAttribute('aria-checked', String(on));
+      btn.setAttribute('aria-busy', String(this.busy));
+      flag(btn, 'is-on', on);
+      flag(btn, 'is-busy', this.busy);
+      if (word) setText(word, this.busy ? 'Grafica: preparo…' : on ? 'Grafica ULTRA attiva' : 'Grafica ULTRA spenta');
+    }
+  }
+}
+
 /**
  * Sound key (`.va-audio`), top right, always there: the icon key mutes (`[data-mute]`, a switch);
  * the dual SFX & Musica controls (`[data-vol]`, `[data-music-mute]`, `[data-music-vol]`) live
- * inside a stacked enamel popover that opens on hover / focus.
+ * inside a stacked enamel popover that opens on hover / focus; its last row is the «Grafica ULTRA» switch
+ * (`[data-gfx]`).
  */
 export class AudioControl {
   readonly el: HTMLDivElement;
@@ -141,7 +198,10 @@ export class AudioControl {
   private musicMuted = false;
   private musicVolume = 0.72;
 
-  constructor(private readonly audio: AudioManager) {
+  constructor(
+    private readonly audio: AudioManager,
+    graphics?: GraphicsControl,
+  ) {
     this.btn = h(
       'button',
       'va-key va-key--enamel va-key--icon va-audio__mute',
@@ -204,6 +264,25 @@ export class AudioControl {
       icon('musicOn', 'va-ico va-audio__max'),
     );
     const pop = h('div', 'va-audio__pop', null, rowSfx, rowMusic);
+    if (graphics) {
+      const gfx = h(
+        'button',
+        'va-gfx',
+        {
+          type: 'button',
+          'data-gfx': '',
+          role: 'switch',
+          'aria-checked': 'false',
+          'aria-label': 'Grafica ULTRA',
+          title: 'Occlusione ambientale, riflessi, profondità di campo, ombre e lastre più definite. Chiede una scheda video capace.',
+        },
+        icon('ultra'),
+        h('span', 'va-gfx__label', { text: 'Grafica ULTRA' }),
+        h('span', 'va-gfx__track', null, h('i', '')),
+      );
+      graphics.bind(gfx);
+      pop.appendChild(h('div', 'va-audio__row va-audio__row--gfx', null, gfx));
+    }
     this.el = h('div', 'va-audio', { 'data-interactive': '' }, this.btn, pop);
 
     audio.onChange(({ muted, volume, musicMuted, musicVolume }) => {

@@ -60,6 +60,28 @@ const CREST: Record<Rarity, Crest | null> = {
   mythic: { half: 0.2, flat: 0.08, rise: 0.021, dome: 0.004 },
 };
 
+/**
+ * Tessellation of the slab set. 'fine' (the ULTRA graphics mode) rounds every bevel, arc, crest and turned part
+ * with two to three times the segments, so silhouettes and highlights stay smooth with a slab held up to the lens;
+ * edges that are facets by design (the steel slab's single chamfer, the brilliant-cut stones) keep their cut.
+ * Both sets are cached: switching back and forth only swaps buffers.
+ */
+export type SlabDetail = 'standard' | 'fine';
+let DETAIL: SlabDetail = 'standard';
+
+export function setSlabDetail(detail: SlabDetail): void {
+  DETAIL = detail;
+}
+
+export function getSlabDetail(): SlabDetail {
+  return DETAIL;
+}
+
+/** Segment count for the current detail level. */
+const seg = (standard: number, fine: number): number => (DETAIL === 'fine' ? fine : standard);
+/** Bevel segments: rounded bevels (two or more segments) get finer, a single-segment chamfer stays a chamfer. */
+const bevelSegs = (n: number): number => (DETAIL === 'fine' && n >= 2 ? n * 2 + 1 : n);
+
 /** Height of the crest above the straight top edge at `x` (0 outside it; tangent to the edge where it starts). */
 function crestRise(c: Crest | null, x: number): number {
   if (!c) return 0;
@@ -112,7 +134,7 @@ function trace(p: THREE.Path, w: number, h: number, k: Corner, cx = 0, cy = 0, c
   p.lineTo(x1, y1 - L);
   corner(x1, y1, 0, 1, -1, 0);
   if (crest) {
-    const n = 48;
+    const n = seg(48, 112);
     for (let i = 0; i <= n; i++) {
       const x = crest.half - (2 * crest.half * i) / n;
       p.lineTo(cx + x, y1 + crestRise(crest, x));
@@ -159,8 +181,8 @@ function layer(shape: THREE.Shape, base: number, top: number, bt: number, bs: nu
     bevelEnabled: true,
     bevelThickness: bt,
     bevelSize: bs,
-    bevelSegments: segs,
-    curveSegments: 16,
+    bevelSegments: bevelSegs(segs),
+    curveSegments: seg(16, 36),
   });
   g.translate(0, 0, base);
   const creased = toCreasedNormals(g, crease);
@@ -172,14 +194,15 @@ function layer(shape: THREE.Shape, base: number, top: number, bt: number, bs: nu
 
 /** Domed rivet / boss, facing +z (front) or −z. */
 function rivet(x: number, y: number, z: number, r: number, face: 1 | -1 = 1, hMul = 0.55): THREE.BufferGeometry {
-  const prof = [
-    new THREE.Vector2(r, -0.004),
+  const dome = [
     new THREE.Vector2(r, 0),
     new THREE.Vector2(r * 0.92, r * hMul * 0.55),
     new THREE.Vector2(r * 0.6, r * hMul * 0.93),
     new THREE.Vector2(0, r * hMul),
   ];
-  const g = new THREE.LatheGeometry(prof, 20);
+  // fine: the dome is a spline through the same four points instead of three flat bands
+  const prof = [new THREE.Vector2(r, -0.004), ...(DETAIL === 'fine' ? new THREE.SplineCurve(dome).getPoints(12) : dome)];
+  const g = new THREE.LatheGeometry(prof, seg(20, 48));
   g.rotateX((face * Math.PI) / 2);
   g.translate(x, y, z);
   return clean(g);
@@ -224,7 +247,7 @@ export interface SharedGeometry {
 }
 
 let SHARED: SharedGeometry | null = null;
-const SETS = new Map<Rarity, SlabGeometry>();
+const SETS = new Map<string, SlabGeometry>();
 
 export function sharedGeometry(): SharedGeometry {
   if (SHARED) return SHARED;
@@ -241,10 +264,11 @@ export function sharedGeometry(): SharedGeometry {
 }
 
 export function slabGeometry(rarity: Rarity): SlabGeometry {
-  const hit = SETS.get(rarity);
+  const key = `${DETAIL}:${rarity}`;
+  const hit = SETS.get(key);
   if (hit) return hit;
   const set = build(rarity);
-  SETS.set(rarity, set);
+  SETS.set(key, set);
   return set;
 }
 
@@ -426,7 +450,7 @@ function build(rarity: Rarity): SlabGeometry {
         [-1, -FACE_Z - 0.01],
       ] as const) {
         if (face === 1 && rarity !== 'common') continue;
-        const pin = new THREE.LatheGeometry(pinProfile, 16);
+        const pin = new THREE.LatheGeometry(pinProfile, seg(16, 40));
         const pos = pin.getAttribute('position');
         const uvs = pin.getAttribute('uv');
         for (let i = 0; i < pos.count; i++) uvs.setXY(i, pos.getX(i) / pinR, pos.getZ(i) / pinR);
@@ -446,14 +470,14 @@ function build(rarity: Rarity): SlabGeometry {
     bevelEnabled: true,
     bevelThickness: 0.0024,
     bevelSize: 0.0024,
-    bevelSegments: 2,
-    curveSegments: 16,
+    bevelSegments: bevelSegs(2),
+    curveSegments: seg(16, 36),
   });
 
   // rear vault rim, framing the engraved backplate (same silhouette as the front)
   const backRim = shapeOf(W - 0.016, H - 0.016, inset(k, 0.008), crest);
   backRim.holes.push(holeOfStyle(W - 0.11, H - 0.11, inset(k, 0.055)));
-  const back = new THREE.ExtrudeGeometry(backRim, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 16 });
+  const back = new THREE.ExtrudeGeometry(backRim, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: bevelSegs(3), curveSegments: seg(16, 36) });
   back.translate(0, 0, -FACE_Z - 0.007);
   casing.push(clean(back));
   back.dispose();
@@ -466,7 +490,7 @@ function build(rarity: Rarity): SlabGeometry {
     trim: merged(trim),
     gems: merged(gems),
     fasteners,
-    rimLine: new THREE.ShapeGeometry(lineShape, 8),
+    rimLine: new THREE.ShapeGeometry(lineShape, seg(8, 24)),
     glass,
     crestTop,
   };
@@ -571,7 +595,7 @@ function bezel(r: number, x: number, y: number, z: number, milgrain = false): TH
     new THREE.Vector2(1.06 * r, 0.2 * r + 0.0014),
     new THREE.Vector2(0.96 * r, 0.12 * r + 0.0008),
   ];
-  const ring = new THREE.LatheGeometry(prof, 28);
+  const ring = new THREE.LatheGeometry(prof, seg(28, 64));
   ring.rotateX(Math.PI / 2);
   ring.translate(x, y, z);
   const parts = [clean(ring)];
@@ -581,7 +605,7 @@ function bezel(r: number, x: number, y: number, z: number, milgrain = false): TH
     const br = Math.max(0.0011, r * 0.11);
     for (let i = 0; i < beads; i++) {
       const a = (i / beads) * Math.PI * 2;
-      const b = new THREE.IcosahedronGeometry(br, 1);
+      const b = new THREE.IcosahedronGeometry(br, seg(1, 2));
       b.translate(x + Math.cos(a) * 1.52 * r, y + Math.sin(a) * 1.52 * r, z + 0.0002);
       parts.push(clean(b));
       b.dispose();

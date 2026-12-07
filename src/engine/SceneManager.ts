@@ -1,3 +1,4 @@
+import type { QualityTier } from './RendererManager';
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import {
@@ -1090,6 +1091,7 @@ export class SceneManager implements DiegeticTable {
   private sideLabelToken = 0;
   private litCategory: number | null = null;
   private shadowTurn = 0;
+  private shadowEveryFrame = false;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly hitMeshes: THREE.Mesh[] = [];
@@ -1627,10 +1629,25 @@ export class SceneManager implements DiegeticTable {
     this.dust = dust;
   }
 
-  /** Low tier: half the dust motes, single-sheet light shafts, one mist layer. */
-  setQuality(low: boolean): void {
+  /**
+   * Low tier: half the dust motes, single-sheet light shafts, one mist layer.
+   * Ultra tier: shadow maps at twice the resolution (the PCF radius follows, in texels, so the penumbra keeps its
+   * world-space softness while contact edges tighten) and both side lights redrawn every frame.
+   */
+  setQuality(tier: QualityTier): void {
+    const low = tier === 'low';
+    const ultra = tier === 'ultra';
     this.atmosphere.setQuality(low);
     if (this.dust) this.dust.count = low ? 260 : 520;
+    const key = this.key.spot.shadow;
+    key.mapSize.setScalar(ultra ? 4096 : 2048);
+    key.radius = ultra ? 7 : 4;
+    for (const side of this.sideLights) {
+      side.shadow.mapSize.setScalar(ultra ? 2048 : 1024);
+      side.shadow.radius = ultra ? 5.5 : 3;
+      side.shadow.needsUpdate = true;
+    }
+    this.shadowEveryFrame = ultra;
   }
 
   /* ── public API ─────────────────────────────────────────────── */
@@ -1909,6 +1926,7 @@ export class SceneManager implements DiegeticTable {
     // the side lights' soft shadows refresh in turn (30 Hz each at 60 fps): a slab in flight lags one frame
     this.shadowTurn ^= 1;
     this.sideLights[this.shadowTurn as PlayerId].shadow.needsUpdate = true;
+    if (this.shadowEveryFrame) this.sideLights[(this.shadowTurn ^ 1) as PlayerId].shadow.needsUpdate = true;
   }
 }
 

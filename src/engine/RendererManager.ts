@@ -21,12 +21,33 @@ import {
   max,
   min,
   pow,
+  mrt,
+  output,
+  metalness,
+  roughness,
+  packNormalToRGB,
+  unpackRGBToNormal,
+  sample as sampleAt,
+  sign,
+  normalViewGeometry,
+  faceDirection,
+  convertToTexture,
+  builtinAOContext,
+  passTexture,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
+import { ssr } from 'three/addons/tsl/display/SSRNode.js';
+import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 
 export type BackendKind = 'webgpu' | 'webgl2';
-/** Render quality tier: 'low' trades resolution and a few atmospheric layers for frame rate. */
-export type QualityTier = 'high' | 'low';
+/**
+ * Render quality tier. 'low' trades resolution and a few atmospheric layers for frame rate; 'ultra' is the opt-in
+ * showcase mode (see `setUltra`): ambient occlusion, screen-space reflections, depth of field, supersampling,
+ * larger shadow maps and finer slab geometry.
+ */
+export type QualityTier = 'ultra' | 'high' | 'low';
 
 /**
  * Uniform post-processing "knobs" exposed to the rest of the game (VFX, camera, game state).
@@ -88,6 +109,36 @@ const SCALE_LADDER = [1.3, 1, 0.86, 0.74] as const;
  */
 const FOCUS_PIXELS = 2880 * 1620;
 const START_RUNG = 1;
+/**
+ * ULTRA: fill-rate ceiling of the supersampled frame. The scene pass alone is two MSAA attachments, and the
+ * screen-space buffers follow its size: ≈ 3200×1800 device pixels keeps the whole graph well inside 1 GB.
+ */
+const ULTRA_PIXELS = 3200 * 1800;
+/**
+ * ULTRA supersampling steps (× the device pixel ratio, on panels under 1.5 DPR; denser panels render native).
+ * Two slow windows in a row step down: the effects stay, only the extra resolution goes.
+ */
+const ULTRA_SCALES = [1.5, 1.25, 1] as const;
+/** Where the player's choice is remembered. */
+const ULTRA_KEY = 'va.gfx';
+
+function storedUltra(): boolean {
+  try {
+    return localStorage.getItem(ULTRA_KEY) === 'ultra';
+  } catch {
+    return false;
+  }
+}
+
+/** What the ULTRA graph needs to stay addressable after it is built. */
+interface UltraGraph {
+  pass: ReturnType<typeof pass>;
+  prePass: ReturnType<typeof pass>;
+  mrt: ReturnType<typeof mrt>;
+  output: THREE.Node;
+  /** Intermediate buffers, for `?ultraview=` (debugging the graph stage by stage). */
+  views: Record<string, THREE.Node>;
+}
 /** Average frame time (ms) above which a sampling window counts as slow (≈ 37 fps). */
 const SLOW_FRAME_MS = 27;
 /** A window this fast (≈ a steady 60 fps or better) lets the renderer probe the supersampled rung. */
@@ -120,6 +171,31 @@ export class RendererManager {
   private rung: number = START_RUNG;
   /** Close-up focus: render scale pinned high, ladder sampling paused (see `setFocus`). */
   private focus = false;
+
+  /* ── ULTRA ── */
+  private scene: THREE.Scene | null = null;
+  private camera: THREE.Camera | null = null;
+  private standardPass: ReturnType<typeof pass> | null = null;
+  private standardOutput: THREE.Node | null = null;
+  private ultraGraph: UltraGraph | null = null;
+  /** The renderer's own context node (the standard graph renders with it; the ULTRA scene pass extends it). */
+  private homeContext: THREE.WebGPURenderer['contextNode'] | null = null;
+  /** Set while a compile for the ULTRA scene pass is in flight (see `compileFor`, `render`). */
+  private graphCompile: THREE.WebGPURenderer['contextNode'] | null = null;
+  /** Index into ULTRA_SCALES. */
+  private ultraStep = 0;
+  private switching = false;
+  /** Lens focus (world units along the view direction), eased towards `focusTarget` every frame. */
+  private readonly lens = {
+    focus: uniform(12),
+    /** half-depth of the band around the focal plane that stays perfectly sharp */
+    dead: uniform(5),
+    /** distance past the band over which the blur reaches full strength */
+    range: uniform(14),
+    /** bokeh radius in scene-pass texels */
+    bokeh: uniform(3),
+  };
+  private focusTarget = 12;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -156,9 +232,11 @@ export class RendererManager {
     };
     const q = params.get('q');
     if (q === 'low' || q === 'high' || q === 'ultra') {
-      this.quality = q === 'low' ? 'low' : 'high';
-      this.rung = q === 'ultra' ? 0 : q === 'low' ? SCALE_LADDER.length - 1 : START_RUNG;
+      this.quality = q;
+      this.rung = q === 'low' ? SCALE_LADDER.length - 1 : START_RUNG;
       this.qualityPinned = true;
+    } else if (storedUltra()) {
+      this.quality = 'ultra';
     }
   }
 
@@ -189,11 +267,144 @@ export class RendererManager {
     return this.backend;
   }
 
-  /** Builds the cinematic post chain: scene → chroma → bloom → grade → vignette → grain. */
+  /**
+   * Builds the post chain. The standard graph is scene → chroma → bloom → grade; the ULTRA graph (built on demand,
+   * see `buildUltra`) feeds the same grade from a scene pass with occlusion, reflections and depth of field.
+   */
   setupPipeline(scene: THREE.Scene, camera: THREE.Camera): void {
-    const p = this.post;
+    this.scene = scene;
+    this.camera = camera;
+    const pipeline = new THREE.RenderPipeline(this.renderer);
+    this.pipeline = pipeline;
+    this.standardPass = pass(scene, camera);
+    this.standardOutput = this.grade(this.standardPass.getTextureNode('output'));
+    this.homeContext = this.renderer.contextNode;
+    this.useGraph(this.quality === 'ultra');
+  }
+
+  /** Points the pipeline at the standard or the ULTRA graph. */
+  private useGraph(ultra: boolean): void {
+    const pipeline = this.pipeline;
+    if (!pipeline || !this.standardOutput) return;
+    if (ultra) this.ultraGraph ??= this.buildUltra();
+    const view = new URLSearchParams(window.location.search).get('ultraview');
+    const g = ultra ? this.ultraGraph : null;
+    pipeline.outputNode = g ? ((view && g.views[view]) || g.output) : this.standardOutput;
+    pipeline.needsUpdate = true;
+    // the graph left behind keeps no GPU memory: its scene targets are re-allocated if it is used again
+    if (g) this.standardPass?.renderTarget.dispose();
+    else if (this.ultraGraph) {
+      this.ultraGraph.pass.renderTarget.dispose();
+      this.ultraGraph.prePass.renderTarget.dispose();
+    }
+  }
+
+  /**
+   * ULTRA scene graph.
+   *  - A depth / normal pre-pass of the solid geometry (one override material, no lighting, no MSAA) feeds
+   *    everything screen-space. Effects, haze, light cones and the slab crystal are blended draws and stay out of
+   *    it, so the surface data always belongs to the solid behind them.
+   *  - GTAO at half resolution, denoised, enters the scene pass through three's ambient-occlusion context:
+   *    every solid material multiplies its *ambient* light by it. Direct light, emissives and effects keep their
+   *    energy; slabs, rails and inlays gain the contact shadow the hemisphere and the environment cannot give.
+   *    The context also gives the pass its own shader cache, apart from the standard graph's.
+   *  - The scene pass keeps the standard MSAA and writes a second attachment, metalness / roughness.
+   *  - Screen-space reflections, blurred by roughness: the brass and the slab metals mirror what stands next to
+   *    them, the stone keeps a faint polished bounce at grazing angles.
+   *  - Depth of field with a sharp band around the subject (the whole table from the overview, one slab up close).
+   *  - Then the usual chroma / bloom / grade.
+   */
+  private buildUltra(): UltraGraph {
+    const scene = this.scene!;
+    const camera = this.camera!;
+
+    const prePass = pass(scene, camera, { samples: 0 });
+    prePass.name = 'ultra-prepass';
+    prePass.transparent = false;
+    const normals = new THREE.NodeMaterial();
+    normals.fog = false;
+    normals.lights = false;
+    normals.fragmentNode = vec4(packNormalToRGB(normalViewGeometry.mul(faceDirection)), 1.0);
+    prePass.overrideMaterial = normals;
+    const depthTex = prePass.getTextureNode('depth');
+    const normalTex = prePass.getTextureNode('output');
+    const viewNormal = sampleAt((uv) => unpackRGBToNormal(normalTex.sample(uv)));
+
+    const occlusion = ao(depthTex, viewNormal, camera);
+    occlusion.resolutionScale = 0.5;
+    occlusion.radius.value = 0.3;
+    occlusion.thickness.value = 1.2;
+    occlusion.scale.value = 1.15;
+    occlusion.samples.value = 16;
+    const occlusionTex = convertToTexture(denoise(occlusion.getTextureNode(), depthTex, viewNormal, camera));
+
     const scenePass = pass(scene, camera);
-    const sceneTex = scenePass.getTextureNode('output');
+    scenePass.name = 'ultra-scene';
+    scenePass.contextNode = builtinAOContext(occlusionTex.sample(screenUV).r);
+    // 1 on solid materials, 0 on blended ones: with alpha blending on the attachment, a blended draw writes nothing
+    // (a parameterless Fn is called with the node builder of the material being compiled)
+    type Built = { material: THREE.Material & { isMeshStandardNodeMaterial?: boolean } };
+    const perMaterial = Fn as unknown as (build: (b: Built) => THREE.Node) => () => THREE.Node;
+    const solid = (b: Built): number => (b.material.transparent ? 0 : 1);
+    const surfaceOut = perMaterial((b) =>
+      // unlit materials carry no PBR data: fully rough, so they neither mirror nor glint
+      b.material.isMeshStandardNodeMaterial ? vec4(metalness, roughness, 0, solid(b)) : vec4(0, 1, 0, solid(b)),
+    );
+    const targets = mrt({ output, surface: surfaceOut() });
+    targets.setBlendMode('surface', new THREE.BlendMode(THREE.NormalBlending));
+    scenePass.setMRT(targets);
+    scenePass.getTexture('surface').type = THREE.UnsignedByteType;
+    const colorTex = scenePass.getTextureNode('output');
+    const surfaceTex = scenePass.getTextureNode('surface');
+
+    const reflections = ssr(colorTex, depthTex, viewNormal, {
+      metalnessNode: surfaceTex.r,
+      roughnessNode: surfaceTex.g,
+      reflectNonMetals: true,
+      camera,
+    });
+    reflections.resolutionScale = 0.5;
+    reflections.maxDistance.value = 2.6;
+    reflections.thickness.value = 0.06;
+    reflections.quality.value = 0.5;
+    reflections.maxLuminance.value = 6;
+    reflections.screenEdgeFadeBlack = true;
+    const reflectionTex = reflections.getTextureNode();
+
+    const lit = Fn(() => {
+      const gloss = float(1).sub(surfaceTex.g);
+      const weight = mix(gloss.mul(gloss).mul(0.4).add(0.03), gloss.mul(0.5).add(0.18), surfaceTex.r);
+      return vec4(colorTex.rgb.add(reflectionTex.rgb.mul(weight)), 1.0);
+    })();
+
+    // sharp band around the focal plane: distances inside it read as "in focus" to the depth-of-field node
+    const lens = this.lens;
+    const fromFocus = prePass.getViewZNode().negate().sub(lens.focus);
+    const outside = sign(fromFocus).mul(max(abs(fromFocus).sub(lens.dead), 0.0));
+    const lensZ = lens.focus.add(outside).negate();
+    const focused = dof(lit, lensZ, lens.focus, lens.range, lens.bokeh);
+
+    // the grade samples the frame at its own UVs (shock ring, chroma, sharpen): a pass texture keeps the
+    // depth-of-field node in the graph, so it still renders every frame
+    const focusedRT = (focused as unknown as { _compositeRT: THREE.RenderTarget })._compositeRT;
+    const linkTexture = passTexture as unknown as (owner: THREE.Node, texture: THREE.Texture) => THREE.TextureNode;
+    const graded = this.grade(linkTexture(focused, focusedRT.texture));
+    const views = {
+      color: colorTex,
+      normal: normalTex,
+      depth: prePass.getLinearDepthNode(),
+      ao: vec4(occlusionTex.r, occlusionTex.r, occlusionTex.r, 1.0),
+      surface: surfaceTex,
+      ssr: vec4(reflectionTex.rgb, 1.0),
+      lit,
+      dof: focused,
+    };
+    return { pass: scenePass, prePass, mrt: targets, output: graded, views };
+  }
+
+  /** chroma / shock / sharpen → bloom → grade → vignette → grain, on a scene-referred frame. */
+  private grade(sceneTex: THREE.TextureNode): THREE.Node {
+    const p = this.post;
 
     // Shock ring refraction + radial chromatic aberration, sampled directly from the scene texture (no extra RTT).
     const chromaColor = Fn(() => {
@@ -265,10 +476,7 @@ export class RendererManager {
       base.mulAssign(float(1.0).sub(p.curtain));
       return vec4(base, 1.0);
     })();
-
-    const pipeline = new THREE.RenderPipeline(this.renderer);
-    pipeline.outputNode = graded;
-    this.pipeline = pipeline;
+    return graded;
   }
 
   private compileQueue: Promise<void> = Promise.resolve();
@@ -290,12 +498,13 @@ export class RendererManager {
   /**
    * Builds node shaders, GPU pipelines and texture uploads for `object` (it need not be in the scene yet)
    * exactly as it will render inside `scene`, sliced by three's compile scheduler (~8 ms per frame) so the
-   * animation keeps flowing. No render target is set on purpose: the renderer's framebuffer target has the
-   * same attachment state (HalfFloat RGBA, MSAA samples, depth) as the post pipeline's scene pass, so the
-   * render objects built here are the ones the scene pass reuses. Calls are serialized: concurrent
-   * compileAsync() calls would interleave the renderer's shared pre-compile state.
+   * animation keeps flowing. On the standard graph no render target is set on purpose: the renderer's
+   * framebuffer target has the same attachment state (HalfFloat RGBA, MSAA samples, depth) as the post
+   * pipeline's scene pass, so the render objects built here are the ones the scene pass reuses. On the ULTRA
+   * graph the scene pass has its own attachments, MRT and context: see `compileFor`. Calls are serialized:
+   * concurrent compileAsync() calls would interleave the renderer's shared pre-compile state.
    */
-  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera): Promise<void> {
+  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera, graph: 'current' | 'standard' | 'ultra' = 'current'): Promise<void> {
     const run = async (): Promise<void> => {
       // compile even what the current camera pose would cull (staging slabs sit at the origin)
       const culled: THREE.Object3D[] = [];
@@ -305,8 +514,9 @@ export class RendererManager {
           culled.push(o);
         }
       });
+      const ultra = graph === 'current' ? this.quality === 'ultra' : graph === 'ultra';
       try {
-        await this.renderer.compileAsync(object, camera, scene);
+        await this.compileFor(ultra ? this.ultraGraph : null, object, camera, scene);
       } finally {
         for (const o of culled) o.frustumCulled = true;
       }
@@ -323,6 +533,37 @@ export class RendererManager {
       this.releaseTimer = null;
     }
     return job;
+  }
+
+  /**
+   * compileAsync() for the standard graph (`g` null) or for the ULTRA scene pass: its render target (MSAA, two
+   * attachments), its MRT and its context node are set like the pass sets them when it renders. three keeps
+   * re-applying that state while the compile runs, and leaves it applied between its time slices: `render()`
+   * clears it for each frame drawn meanwhile, and it is cleared for good when the compile ends.
+   */
+  private compileFor(g: UltraGraph | null, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
+    const r = this.renderer;
+    if (!g) return r.compileAsync(object, camera, scene);
+    const home = this.homeContext ?? r.contextNode;
+    const db = r.getDrawingBufferSize(new THREE.Vector2());
+    g.pass.renderTarget.samples = r.samples;
+    g.pass.setSize(db.x, db.y);
+    r.contextNode = home;
+    const context = (g.pass as unknown as { _getContextNode(r: THREE.WebGPURenderer): THREE.WebGPURenderer['contextNode'] })._getContextNode(r);
+    r.setRenderTarget(g.pass.renderTarget);
+    r.setMRT(g.mrt);
+    r.contextNode = context;
+    this.graphCompile = context;
+    const done = (): void => {
+      this.graphCompile = null;
+      r.setRenderTarget(null);
+      r.setMRT(null);
+      r.contextNode = home;
+    };
+    return r.compileAsync(object, camera, scene).then(done, (err: unknown) => {
+      done();
+      throw err;
+    });
   }
 
   /**
@@ -352,15 +593,30 @@ export class RendererManager {
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
-    if (this.pipeline) this.pipeline.render();
-    else this.renderer.render(scene, camera);
+    const r = this.renderer;
+    if (!this.pipeline) {
+      r.render(scene, camera);
+      return;
+    }
+    const compiling = this.graphCompile;
+    if (!compiling || !this.homeContext) {
+      this.pipeline.render();
+      return;
+    }
+    // a compile for the ULTRA scene pass is between two time slices: draw this frame with a clean renderer
+    // state, then hand the compile its context back (it re-applies its own target and MRT)
+    r.setRenderTarget(null);
+    r.setMRT(null);
+    r.contextNode = this.homeContext;
+    this.pipeline.render();
+    r.contextNode = compiling;
   }
 
   setAnimationLoop(fn: ((time: number) => void) | null): void {
     void this.renderer.setAnimationLoop(fn);
   }
 
-  /** True when `?q=low|high` pinned the tier (the automatic downgrade is off). */
+  /** True when `?q=low|high|ultra` pinned the tier (the automatic downgrade is off). */
   get isQualityPinned(): boolean {
     return this.qualityPinned;
   }
@@ -379,6 +635,60 @@ export class RendererManager {
     for (const l of this.qualityListeners) l(q);
   }
 
+  get ultra(): boolean {
+    return this.quality === 'ultra';
+  }
+
+  /**
+   * ULTRA on / off, at the player's discretion and remembered across sessions. The scene is compiled for the
+   * graph it is about to be drawn with while the current one keeps rendering, then the pipeline switches: the
+   * only wait left is the post chain's own shaders, the first time ULTRA is turned on.
+   * Listeners (`onQuality`) get the new tier first, so shadow maps and slab geometry are already in place.
+   */
+  async setUltra(on: boolean): Promise<void> {
+    if (on === this.ultra || this.switching || !this.scene || !this.camera) return;
+    this.switching = true;
+    try {
+      try {
+        localStorage.setItem(ULTRA_KEY, on ? 'ultra' : 'standard');
+      } catch {
+        // private mode: the choice lasts for this session
+      }
+      if (on) this.ultraGraph ??= this.buildUltra();
+      else this.rung = START_RUNG;
+      this.ultraStep = 0;
+      this.perf.acc = this.perf.frames = this.perf.slowWindows = this.perf.fastWindows = 0;
+      this.qualityPinned = false;
+      const scene = this.scene;
+      const camera = this.camera;
+      // the tier changes after the compile is queued: `precompile` calls made meanwhile already target the new graph
+      const compiled = this.precompile(scene, scene, camera, on ? 'ultra' : 'standard');
+      this.setQuality(on ? 'ultra' : 'high');
+      await compiled.catch(() => undefined);
+      this.useGraph(on);
+    } finally {
+      this.switching = false;
+    }
+  }
+
+  /**
+   * Lens focus for ULTRA's depth of field: the distance (world units) from the camera to what the shot is about,
+   * eased so a cut between poses pulls focus instead of snapping. From the overview the whole table sits inside
+   * the sharp band and only the vault behind it softens; the closer the subject, the narrower the band, until a
+   * slab held up to the lens stands alone and the table behind it melts away.
+   */
+  setLens(distance: number, dt: number): void {
+    if (!this.ultra) return;
+    const l = this.lens;
+    this.focusTarget = Math.max(0.4, distance);
+    const k = 1 - Math.exp(-dt * 7);
+    const f = l.focus.value + (this.focusTarget - l.focus.value) * k;
+    l.focus.value = f;
+    const closeUp = Math.min(1, Math.max(0, (6.5 - f) / 4));
+    l.dead.value = f * (0.52 - 0.24 * closeUp);
+    l.range.value = f * (1.2 - 0.4 * closeUp) + 0.8;
+  }
+
   /**
    * Feed the real duration of every frame (ms), in ~2 s windows of 120 frames; hidden tabs, hitches over 250 ms
    * and the first seconds after boot are ignored.
@@ -388,7 +698,7 @@ export class RendererManager {
    *    on panels where it adds pixels; the first window that misses ~54 fps falls back and ends the probing.
    */
   sample(ms: number): void {
-    if (this.qualityPinned || this.focus) return;
+    if (this.qualityPinned || this.focus || this.switching) return;
     const f = this.perf;
     if (ms > 250 || document.hidden) {
       f.acc = 0;
@@ -404,6 +714,16 @@ export class RendererManager {
     const avg = f.acc / f.frames;
     f.acc = 0;
     f.frames = 0;
+    if (this.ultra) {
+      // ULTRA is the player's call: it never switches itself off, it only gives back its supersampling
+      f.slowWindows = avg > SLOW_FRAME_MS ? f.slowWindows + 1 : 0;
+      if (f.slowWindows >= 2 && this.ultraStep < ULTRA_SCALES.length - 1) {
+        f.slowWindows = 0;
+        this.ultraStep++;
+        this.applySize(true);
+      }
+      return;
+    }
     if (this.rung === 0) {
       if (avg > PROBE_FAIL_MS) {
         f.probeLocked = true;
@@ -443,6 +763,13 @@ export class RendererManager {
     const dpr = window.devicePixelRatio || 1;
     const want = Math.min(2, dpr < 1.5 ? dpr * 1.35 : dpr);
     return Math.max(this.baseDpr(), Math.min(want, Math.sqrt(FOCUS_PIXELS / (this.width * this.height))));
+  }
+
+  /** ULTRA device pixel ratio: supersampled on ordinary panels, native on dense ones, inside a 4K fill budget. */
+  private ultraDpr(): number {
+    const dpr = window.devicePixelRatio || 1;
+    const want = dpr < 1.5 ? Math.min(2, dpr * ULTRA_SCALES[this.ultraStep]) : Math.min(dpr, 2);
+    return Math.max(0.6, Math.min(want, Math.sqrt(ULTRA_PIXELS / (this.width * this.height))));
   }
 
   private setRung(rung: number): void {
@@ -492,7 +819,7 @@ export class RendererManager {
     // A 4K / Retina laptop panel at full DPR is 6–8 MP through MSAA + bloom: cap the device pixels instead, then
     // apply the ladder's rung (supersampled, native, or one of two reduced scales).
     const scale = SCALE_LADDER[this.rung] ?? 1;
-    let dpr = this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
+    let dpr = this.ultra ? this.ultraDpr() : this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
     if (this.focus) dpr = Math.max(dpr, this.focusDpr());
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
@@ -501,6 +828,8 @@ export class RendererManager {
     // the sharpener follows the sampling: gentle when supersampled, stronger when the frame is upscaled
     const density = dpr / (window.devicePixelRatio || 1);
     this.post.sharpen.value = density > 1.05 ? 0.22 : density > 0.95 ? 0.34 : 0.55;
+    // bokeh radius in texels, constant on screen whatever the render scale
+    this.lens.bokeh.value = Math.max(1.5, db.y / 360);
     for (const l of this.resizeListeners) l(w, h);
   }
 

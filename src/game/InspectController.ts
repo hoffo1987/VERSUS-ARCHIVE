@@ -60,6 +60,8 @@ export class InspectController {
   private closing = false;
   /** 0 = on the table, 1 = fully held up; drives the blend between the two transforms. */
   private readonly prog = { v: 0 };
+  /** Lens-to-slab distance of the held slab, refreshed by `update` (depth-of-field focus). */
+  focusDistance = 0;
   private anim: gsap.core.Animation | null = null;
 
   /** user orientation relative to the camera (identity = face towards the lens) */
@@ -446,6 +448,8 @@ export class InspectController {
     t.pos.lerpVectors(held.pos, t.pos, eb);
     t.quat.copy(held.quat).slerp(t.goal, eb);
     const scale = THREE.MathUtils.lerp(held.scale, 1, eb);
+
+    this.focusDistance = cam.position.distanceTo(t.pos);
 
     // world → the slab's parent space
     const g = held.slab.group;

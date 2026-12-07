@@ -1,6 +1,6 @@
 import type { AudioManager } from '../../engine/AudioManager';
 import type { ModifierDef } from '../../game/types';
-import type { AudioControl } from './Chrome';
+import type { AudioControl, GraphicsControl } from './Chrome';
 import { bindMusicRange, bindRange } from './Chrome';
 import { flag, h, setText, setVar } from './dom';
 import { icon, modIcon } from './glyphs';
@@ -61,6 +61,7 @@ export class Sheet {
     private readonly onClickSfx: () => void,
     audioControl: AudioControl,
     audio: AudioManager,
+    graphics: GraphicsControl,
   ) {
     this.seal = h('span', 'va-card__seal');
     this.titleEl = h('h2', 'va-card__title');
@@ -108,6 +109,16 @@ export class Sheet {
     this.musicVolSlider = h('input', 'va-range', { type: 'range', min: 0, max: 100, 'data-music-vol': '', 'aria-label': 'Volume musica' });
     this.musicVolRow = h('div', 'va-card__vol va-card__mvol', null, icon('musicOff', 'va-ico'), this.musicVolSlider, icon('musicOn', 'va-ico'));
 
+    const gfxWord = h('span', '', { text: 'Grafica ULTRA spenta' });
+    const gfxBtn = h(
+      'button',
+      'va-key va-key--tall va-card__gfx',
+      { type: 'button', 'data-gfx': '', role: 'switch', 'aria-checked': 'false' },
+      icon('ultra'),
+      gfxWord,
+    );
+    graphics.bind(gfxBtn, gfxWord);
+
     this.yesBtn = h(
       'button',
       'va-key va-key--danger va-key--tall',
@@ -117,7 +128,7 @@ export class Sheet {
     );
     this.okBtn = h('button', 'va-key va-key--brass va-key--wide va-hidden', { type: 'button', 'data-ok': '', text: 'Ok' });
 
-    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.audioBtn, this.musicBtn, this.volRow, this.musicVolRow, this.helpBtn, this.yesBtn);
+    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.audioBtn, this.musicBtn, this.volRow, this.musicVolRow, gfxBtn, this.helpBtn, this.yesBtn);
 
     this.noBtn.addEventListener('click', () => {
       this.onClickSfx();

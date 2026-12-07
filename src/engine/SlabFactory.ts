@@ -46,7 +46,7 @@ import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } from './materials';
 import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec } from './textures';
-import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, W, WINDOW, Z_F, sharedGeometry, slabGeometry } from './slabParts';
+import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
 export interface SlabSpec {
@@ -385,6 +385,22 @@ function gemMaterial(rarity: Rarity, boost: BoostU, dimFactor: THREE.Node<'float
 }
 
 /* ── slab ───────────────────────────────────────────────────────────────── */
+type SlabGeoPart = 'frame' | 'casing' | 'fasteners' | 'gasket' | 'trim' | 'gems' | 'rimLine' | 'glass';
+// every part is a geometry (or null) of the set: a renamed field fails here, not at run time
+const _partCheck: SlabGeometry[SlabGeoPart] | undefined = undefined;
+void _partCheck;
+/** Slabs alive right now (built, not yet disposed): the ones a detail switch has to re-point. */
+const LIVE_SLABS = new Set<Slab>();
+
+/**
+ * Slab tessellation, live: every slab already built swaps to the other geometry set (both are cached), every
+ * slab built from now on starts with it.
+ */
+export function setSlabTessellation(detail: SlabDetail): void {
+  setSlabDetail(detail);
+  for (const slab of LIVE_SLABS) slab.retessellate();
+}
+
 export class Slab {
   readonly spec: SlabSpec;
   /** Root: position/rotate this in world space. */
@@ -418,6 +434,8 @@ export class Slab {
   private readonly sealedFooter: THREE.Texture;
   private openFooter: THREE.Texture | null = null;
   private disposables: { dispose(): void }[] = [];
+  /** Meshes drawn from the rarity's shared geometry set, with the part each one shows (see `retessellate`). */
+  private readonly setParts: [THREE.Mesh, SlabGeoPart][] = [];
   private hovered = false;
   private hoverTween: gsap.core.Tween | null = null;
   ready: Promise<void> = Promise.resolve();
@@ -434,27 +452,32 @@ export class Slab {
     // 1. Main monolith block + merged 3D casing details (front/back bevel rims, 3-bay inner divider bezel, flank flutes, crown)
     const frameMat = frameMaterial(rarity, this.boost);
     this.frame = new THREE.Mesh(g.frame, frameMat);
+    this.setParts.push([this.frame, 'frame']);
     this.frame.castShadow = true;
     this.frame.receiveShadow = true;
     this.body.add(this.frame);
 
     const casing = new THREE.Mesh(g.casing, frameMat);
+    this.setParts.push([casing, 'casing']);
     casing.castShadow = true;
     casing.receiveShadow = true;
     this.body.add(casing);
 
     // 8 brass corner fasteners (shared material; 1.5 mm proud, too small to matter in the shadow pass)
     const fasteners = new THREE.Mesh(g.fasteners, fastenerMaterial());
+    this.setParts.push([fasteners, 'fasteners']);
     fasteners.receiveShadow = true;
     this.body.add(fasteners);
 
     // rubber ledge under the crystal, and the rarity's own ornaments in a contrasting metal
     const gasket = new THREE.Mesh(g.gasket, gasketMaterial());
+    this.setParts.push([gasket, 'gasket']);
     gasket.receiveShadow = true;
     this.body.add(gasket);
     const trimMat = trimMaterial(rarity);
     if (g.trim && trimMat) {
       const trim = new THREE.Mesh(g.trim, trimMat);
+      this.setParts.push([trim, 'trim']);
       // casts onto the frame; does not receive: millimetre tiers under a table-sized shadow map only show acne
       trim.castShadow = true;
       trim.receiveShadow = false;
@@ -462,7 +485,9 @@ export class Slab {
     }
     const gemMat = gemMaterial(rarity, this.boost, dimFactor);
     if (g.gems && gemMat) {
-      this.body.add(new THREE.Mesh(g.gems, gemMat));
+      const gems = new THREE.Mesh(g.gems, gemMat);
+      this.setParts.push([gems, 'gems']);
+      this.body.add(gems);
       this.disposables.push(gemMat);
     }
 
@@ -490,6 +515,7 @@ export class Slab {
       }
       lineMat.colorNode = lineCol.mul(this.boost).mul(dimFactor);
       const line = new THREE.Mesh(g.rimLine, lineMat);
+      this.setParts.push([line, 'rimLine']);
       line.position.z = FACE_Z + 0.0162;
       this.body.add(line);
       this.disposables.push(lineMat);
@@ -730,6 +756,7 @@ export class Slab {
     glassMat.emissiveNode = glassGlow;
     glassMat.outputNode = glassShoulder(glassGlow);
     const glass = new THREE.Mesh(g.glass, glassMat);
+    this.setParts.push([glass, 'glass']);
     glass.position.z = GLASS_Z;
     glass.renderOrder = 5;
     this.body.add(glass);
@@ -737,6 +764,16 @@ export class Slab {
     this.disposables.push(frameMat, backingMat, backMat, portraitMat, plaqueMat, footerMat, glassMat, pTex);
 
     if (rarity === 'mythic') this.addMotes();
+    LIVE_SLABS.add(this);
+  }
+
+  /** Re-points the slab's meshes at the geometry set of the current detail level (see `setSlabDetail`). */
+  retessellate(): void {
+    const g = slabGeometry(this.spec.rarity);
+    for (const [mesh, part] of this.setParts) {
+      const geo = g[part];
+      if (geo) mesh.geometry = geo;
+    }
   }
 
   /** Golden Kintsugi leaf shards & rising embers drifting around mythic slabs. */
@@ -909,6 +946,7 @@ export class Slab {
   }
 
   dispose(): void {
+    LIVE_SLABS.delete(this);
     this.group.removeFromParent();
     this.setDetail(false);
     this.openFooter?.dispose();

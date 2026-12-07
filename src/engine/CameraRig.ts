@@ -161,6 +161,8 @@ export class CameraRig {
   private readonly pointer = new THREE.Vector2();
   private readonly pointerSmooth = new THREE.Vector2();
   private readonly tmpTarget = new THREE.Vector3();
+  /** Distance from the lens to what the shot looks at (depth-of-field focus), refreshed by `update`. */
+  focusDistance = 12;
   /** Breathing amplitude multiplier (0 = locked off). */
   breathing = 1;
   /** Pointer parallax amplitude multiplier. */
@@ -474,6 +476,7 @@ export class CameraRig {
     this.camera.position.set(px, py, pz);
     this.tmpTarget.set(s.tx + kp.x + n(21, 5.1) * shakeAmp * 0.4, s.ty + kp.y + n(25, 2.2) * shakeAmp * 0.4, s.tz + kp.z);
     this.camera.lookAt(this.tmpTarget);
+    this.focusDistance = this.camera.position.distanceTo(this.tmpTarget);
     this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll);
 
     this.fovPunch *= Math.exp(-dt * 5);

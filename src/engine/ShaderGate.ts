@@ -30,7 +30,7 @@ export class ShaderGate {
   private readonly compile: Compile;
   private readonly camera: THREE.Camera;
   /** Objects already handled (rendered as is, or released after their compile). */
-  private readonly seen = new WeakSet<THREE.Object3D>();
+  private seen = new WeakSet<THREE.Object3D>();
   /** Shader structures known to be compiled. */
   private readonly ready = new Set<string>();
   /** Waiting for the next compile batch. */
@@ -53,6 +53,15 @@ export class ShaderGate {
       const key = drawKey(o);
       if (key) this.ready.add(key);
     });
+  }
+
+  /**
+   * Forget every compiled shader: the scene is about to be drawn into different attachments (render graph
+   * switch), where each material needs its own pipelines. Follow with `prime()` on what is already compiled.
+   */
+  reset(): void {
+    this.seen = new WeakSet<THREE.Object3D>();
+    this.ready.clear();
   }
 
   /** Call once per frame, right before rendering. */
