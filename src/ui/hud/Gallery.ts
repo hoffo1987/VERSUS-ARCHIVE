@@ -47,6 +47,7 @@ export class Gallery {
   private readonly detOvr: HTMLSpanElement;
   private readonly detBars: StatBarRefs[] = [];
   private readonly replayBtn: HTMLButtonElement;
+  private readonly inspectBtn: HTMLButtonElement;
 
   private filter: { medium: Medium | 'all'; rarity: Rarity | 'all'; q: string } = { medium: 'all', rarity: 'all', q: '' };
   private selectedId: string | null = null;
@@ -57,6 +58,7 @@ export class Gallery {
     private readonly onClose: () => void,
     private readonly onPlay: (id: string) => void,
     private readonly onClickSfx: () => void,
+    private readonly onInspect: () => void = () => {},
   ) {
     const closeBtn = h(
       'button',
@@ -180,6 +182,20 @@ export class Gallery {
       this.onClickSfx();
       if (this.playingEntry) this.onPlay(this.playingEntry.id);
     });
+    this.inspectBtn = h(
+      'button',
+      'va-key va-gallery__inspect',
+      { type: 'button', 'data-inspect-open': '', title: 'Porta la lastra vicino alla camera e ruotala (I)' },
+      icon('search'),
+      h('span', '', { text: 'Ispeziona' }),
+      h('kbd', '', { text: 'I' }),
+    );
+    this.inspectBtn.addEventListener('click', () => {
+      this.inspectBtn.blur();
+      this.onClickSfx();
+      this.onInspect();
+    });
+
     this.detBody = h(
       'div',
       'va-gallery__det va-hidden',
@@ -193,7 +209,7 @@ export class Gallery {
         this.detOvr,
       ),
       bars,
-      this.replayBtn,
+      h('div', 'va-gallery__det-act', null, this.replayBtn, this.inspectBtn),
     );
     this.detail = h('div', 'va-gallery__detail', { 'data-detail': '' }, this.hintEl, this.detBody);
 

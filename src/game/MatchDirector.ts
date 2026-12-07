@@ -23,6 +23,7 @@ import { GameState } from './GameState';
 import { CpuOpponent, previewLine } from './CpuOpponent';
 import { SynergyEngine } from './SynergyEngine';
 import { Showdown } from './Showdown';
+import { InspectController } from './InspectController';
 import { MODIFIERS } from './rules';
 import { mulberry32, randomSeed } from './pool';
 import { ejectSlab, flyToSlot, hopSlab, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
@@ -103,6 +104,8 @@ const fatalText = (code: string): string => FATAL_TEXT[code] ?? `Connessione chi
 export class MatchDirector {
   readonly gs = new GameState();
   readonly synergy: SynergyEngine;
+  /** a slab held up to the camera: free look / rotate (right-click or I on a slab, the gallery's Ispeziona) */
+  readonly inspect: InspectController;
   readonly slabs: [(Slab | null)[], (Slab | null)[]] = [emptyRow(), emptyRow()];
   private readonly showdown: Showdown;
   private readonly d: DirectorDeps;
@@ -116,6 +119,7 @@ export class MatchDirector {
   /** The hover comes from a dossier column (pointer over the HUD, not over the canvas). */
   private hudHover = false;
   private canvas: HTMLCanvasElement | null = null;
+  private readonly pickRay = new THREE.Raycaster();
   private readonly ndc = new THREE.Vector2(-10, -10);
   private pointerActive = false;
   /** The last aim came from a touch tap: it picks on click but never drives the per-frame hover. */
@@ -141,6 +145,16 @@ export class MatchDirector {
 
   constructor(d: DirectorDeps) {
     this.d = d;
+    this.inspect = new InspectController(d.sm, d.rm.canvas, d.audio);
+    this.inspect.onChange = (slab) => {
+      if (slab) d.hud.inspectOpen({ name: slab.spec.name, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
+      else d.hud.inspectClose();
+    };
+    d.hud.inspectUi.onAction = (a) => {
+      if (a === 'close') void this.closeInspect();
+      else if (a === 'flip') this.inspect.flip();
+      else this.inspect.reset();
+    };
     // the gallery panel is sized from the UI scale: re-centre the pedestal beside it on resize
     d.rm.onResize(() => {
       if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
@@ -172,6 +186,7 @@ export class MatchDirector {
       gallery: () => this.openGallery(),
       galleryClose: () => this.toTitle(),
       galleryPlay: (id) => void this.playGallery(id),
+      galleryInspect: () => this.tryInspect(false),
       reroll: () => this.requestReroll(),
       swapConfirm: () => this.confirmSwap(),
       swapPass: () => this.passSwap(),
@@ -219,10 +234,18 @@ export class MatchDirector {
       this.pointerActive = false;
     });
     canvas.addEventListener('click', () => this.onCanvasClick());
+    // right-click on a slab: hold it up to the camera (while held, the controller owns the right button: pan)
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (this.inspect.active) return;
+      aim(e as PointerEvent);
+      this.tryInspect(true);
+    });
     window.addEventListener('keydown', (e) => this.onKey(e));
   }
 
   private onCanvasClick(): void {
+    if (this.inspect.active) return;
     const active = this.d.entrance.active;
     if (active) {
       active.skip();
@@ -250,6 +273,12 @@ export class MatchDirector {
       return;
     }
     const k = e.key.toLowerCase();
+    // a slab is held up to the camera: it owns the keys (Esc / I put it back); only the mute stays reachable
+    if (this.inspect.active) {
+      if (k === 'm') this.d.audio.toggleMute();
+      else if (!e.repeat || k.startsWith('arrow') || k === '+' || k === '-' || k === '=') this.inspect.handleKey(e);
+      return;
+    }
     // a key held down acts once: its auto-repeat never reaches the next decision, the next entrance or the other
     // seat's turn (§8.3 «armatura», §11.12); Esc is safe (the pause opens once and ignores repeats itself)
     if (e.repeat && k !== 'escape') return;
@@ -273,6 +302,10 @@ export class MatchDirector {
     if (k === 'escape') {
       if (this.inGallery) this.toTitle();
       else this.openPause();
+      return;
+    }
+    if (k === 'i') {
+      this.tryInspect(true);
       return;
     }
     if (k === 'r') {
@@ -393,7 +426,7 @@ export class MatchDirector {
      ────────────────────────────────────────────────────────────── */
   update(dt: number, t: number): void {
     this.synergy.update(dt, t);
-    if (this.input.kind === 'place' || this.input.kind === 'swap') {
+    if (!this.inspect.active && (this.input.kind === 'place' || this.input.kind === 'swap')) {
       // only a hovering pointer (mouse/pen) tracks the table every frame; a touch tap aims once, on click
       const tracking = this.pointerActive && !this.touchAim;
       if (!tracking || this.d.entrance.active) {
@@ -480,9 +513,62 @@ export class MatchDirector {
   }
 
   /* ──────────────────────────────────────────────────────────────
+     Inspect: a slab held up to the camera
+     ────────────────────────────────────────────────────────────── */
+  /** Every slab that can be picked up: the teams on the table, the card on the pedestal, the gallery's props. */
+  private inspectables(): Slab[] {
+    const out: Slab[] = [];
+    for (const row of this.slabs) for (const s of row) if (s) out.push(s);
+    if (this.pedestalSlab) out.push(this.pedestalSlab);
+    out.push(...this.galleryProps);
+    return out;
+  }
+
+  /** The nearest slab under the pointer. */
+  private pickSlab(): Slab | null {
+    this.pickRay.setFromCamera(this.ndc, this.sm.rig.camera);
+    let best: Slab | null = null;
+    let bestD = Infinity;
+    for (const s of this.inspectables()) {
+      if (!s.group.visible) continue;
+      const hit = this.pickRay.intersectObject(s.group, true)[0];
+      if (hit && hit.distance < bestD) {
+        best = s;
+        bestD = hit.distance;
+      }
+    }
+    return best;
+  }
+
+  /** Slabs sit still only while a human decides (placing, swapping), after the match, or in the gallery. */
+  private canInspect(): boolean {
+    if (this.pauseOpen || this.d.entrance.active) return false;
+    if (this.inGallery) return true;
+    return this.input.kind === 'place' || this.input.kind === 'swap' || this.gs.phase === 'VICTORY';
+  }
+
+  /** `atPointer`: the slab under the cursor first (right-click, I); the card on the pedestal otherwise. */
+  private tryInspect(atPointer: boolean): void {
+    if (this.inspect.active || !this.canInspect()) return;
+    let slab = atPointer && this.pointerActive ? this.pickSlab() : null;
+    slab ??= this.pedestalSlab;
+    if (!slab) return;
+    if (this.hovered) this.setHover(null, true);
+    this.inspect.open(slab);
+  }
+
+  private async closeInspect(): Promise<void> {
+    const slab = this.inspect.slab;
+    await this.inspect.close();
+    // the card on the pedestal floats again
+    if (slab && slab === this.pedestalSlab && this.input.kind === 'place') this.bobPedestal(slab, 0);
+  }
+
+  /* ──────────────────────────────────────────────────────────────
      Table housekeeping
      ────────────────────────────────────────────────────────────── */
   private clearTable(): void {
+    this.inspect.abort();
     this.d.factory.discardPrepared();
     for (const row of this.slabs) {
       row.forEach((s, i) => {
@@ -788,8 +874,12 @@ export class MatchDirector {
     const base = pedestalAnchor();
     gsap.to(slab.group.position, { x: base.x, y: base.y + PRESENT_LIFT, z: base.z, duration: 0.6, ease: 'power2.out' });
     gsap.to(slab.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
+    this.bobPedestal(slab, 0.6);
+  }
+
+  private bobPedestal(slab: Slab, delay: number): void {
     this.idleTween?.kill();
-    this.idleTween = gsap.to(slab.body.position, { y: PRESENT_BOB, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: 0.6 });
+    this.idleTween = gsap.to(slab.body.position, { y: PRESENT_BOB, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay });
   }
 
   private async draftTurn(live: () => void): Promise<void> {
@@ -850,6 +940,7 @@ export class MatchDirector {
     this.d.hud.placePrompt(player, this.gs);
     return new Promise((resolve, reject) => {
       this.input = { kind: 'place', player, resolve, reject };
+      this.d.hud.inspectTip();
     });
   }
 

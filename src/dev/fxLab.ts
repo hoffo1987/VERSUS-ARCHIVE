@@ -12,6 +12,7 @@ import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from
 import { VFXManager } from '../vfx/VFXManager';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
 import { CINEMATIC_IDS } from '../vfx/mythicCinematics';
+import { InspectController } from '../game/InspectController';
 
 /**
  * FX LAB — developer stage for entrance choreographies.
@@ -115,6 +116,7 @@ export async function runLab(): Promise<void> {
   const factory = new SlabFactory();
   const vfx = new VFXManager(rm, sm, audio);
   const director = new EntranceDirector(vfx);
+  const inspect = new InspectController(sm, rm.canvas, audio);
 
   // a few slabs already on the table for context (and for "jolt" effects)
   const tableSlabs: Slab[] = [];
@@ -256,12 +258,13 @@ export async function runLab(): Promise<void> {
     return a;
   };
 
-  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, director, factory, audio, THREE, gsap };
+  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, director, factory, audio, THREE, gsap, inspect };
   let t = 0;
   const frame = (dt: number) => {
     t += dt;
     vfx.update(dt, t);
     sm.update(dt, t);
+    inspect.update(dt);
     rm.render(sm.scene, sm.rig.camera);
   };
 
@@ -278,6 +281,7 @@ export async function runLab(): Promise<void> {
         gsap.updateRoot(simMs / 1000);
         vfx.update(d / 1000, simMs / 1000);
         sm.update(d / 1000, simMs / 1000);
+        inspect.update(d / 1000);
       }
     };
     let base = 0;
