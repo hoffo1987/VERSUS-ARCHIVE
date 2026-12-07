@@ -97,7 +97,9 @@ export class Showdown {
 
   async intro(): Promise<void> {
     const fx = this.scope();
-    fx.sfx('rarity_epic', { volume: 0.6 });
+    this.vfx.music?.stopCharacter(0.4);
+    this.vfx.music?.playPhase('showdown', { delay: 0.95, fadeIn: 1.4 });
+    fx.sfx('match_showdown_intro', { volume: 0.9 });
     this.synergy.setLevel(0.3, 0.8);
     this.sm.setTurn(null);
     this.sm.setAmbience(0.72, 0.8);
@@ -428,7 +430,8 @@ export class Showdown {
       tl.to(s.group.rotation, { z: 0, duration: 0.45, ease: 'elastic.out(1, 0.5)' }, 0.48);
     });
     tl.call(() => {
-      fx.sfx('clash_hit', { volume: 0.75, rate: 0.92 });
+      fx.sfx('clash_standoff', { volume: 0.8 });
+      fx.sfx('clash_hit', { volume: 0.7, rate: 0.92 });
       fx.burst({
         count: 70,
         at: mid,
@@ -498,9 +501,9 @@ export class Showdown {
     const fx = this.scope();
     const post = this.vfx.rm.post;
     const rig = this.sm.rig;
-    fx.sfx('rarity_mythic_alert', { volume: 0.85 });
-    // the dedicated heartbeat stinger (sudden_death.mp3) was loaded but never played
-    fx.sfx('sudden_death', { volume: 1, delay: 0.3 });
+    this.vfx.music?.playPhase('sudden_death', { delay: 0.8, fadeIn: 1.2 });
+    // the dedicated heartbeat stinger (sudden_death.mp3)
+    fx.sfx('sudden_death', { volume: 1 });
     this.sm.setAmbience(0.35, 0.6);
     this.sm.key.setColor('#FFD9A0', 0.5);
     // the vault closes in: colour drains, the frame tilts and creeps forward, the edges beat in brass
@@ -577,6 +580,7 @@ export class Showdown {
     this.sm.setTurn(w);
     this.sm.setScore(w, Math.min(7, s.scores[w]));
     void rig.goTo('victory', { duration: 1.6, ease: 'power3.inOut' });
+    this.vfx.music?.playPhase('victory', { loop: false, delay: 2.0, fadeIn: 1.4 });
     fx.sfx('match_victory', { volume: 1 });
     fx.haze(col, 1.4, 2.2);
     fx.flash(col, 0.35, 0.6);

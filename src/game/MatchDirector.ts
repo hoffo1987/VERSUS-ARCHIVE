@@ -4,6 +4,7 @@ import type { RendererManager } from '../engine/RendererManager';
 import type { SceneManager, SlotAnchor } from '../engine/SceneManager';
 import type { SlabFactory, Slab } from '../engine/SlabFactory';
 import type { AudioManager } from '../engine/AudioManager';
+import type { MusicManager } from '../engine/MusicManager';
 import {
   PEDESTAL,
   PLAYER_COLORS,
@@ -41,6 +42,7 @@ export interface DirectorDeps {
   sm: SceneManager;
   vfx: VFXManager;
   audio: AudioManager;
+  music?: MusicManager;
   factory: SlabFactory;
   entrance: EntranceDirector;
   hud: HUDController;
@@ -142,13 +144,29 @@ export class MatchDirector {
   private online: OnlineRun | null = null;
   /** online room being opened / joined / resumed from the lobby (not playing yet) */
   private lobbyNet: OnlineSession | null = null;
+  private preInspectCharId: string | null = null;
 
   constructor(d: DirectorDeps) {
     this.d = d;
     this.inspect = new InspectController(d.sm, d.rm.canvas, d.audio, (on) => d.rm.setFocus(on));
     this.inspect.onChange = (slab) => {
-      if (slab) d.hud.inspectOpen({ name: slab.spec.name, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
-      else d.hud.inspectClose();
+      if (slab) {
+        this.preInspectCharId = d.music?.currentCharacterId ?? null;
+        d.music?.playCharacter(slab.spec.id);
+        d.hud.inspectOpen({ name: slab.spec.name, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
+      } else {
+        d.hud.inspectClose();
+        if (this.gs.phase === 'DRAFT_PLACE' && this.pedestalSlab) {
+          if (d.music?.currentCharacterId !== this.pedestalSlab.spec.id) {
+            d.music?.playCharacter(this.pedestalSlab.spec.id);
+          }
+        } else if (this.inGallery && this.preInspectCharId && d.music?.currentCharacterId !== this.preInspectCharId) {
+          d.music?.playCharacter(this.preInspectCharId);
+        } else if (!this.inGallery && this.preInspectCharId === null) {
+          d.music?.stopCharacter(0.55);
+        }
+        this.preInspectCharId = null;
+      }
     };
     d.hud.inspectUi.onAction = (a) => {
       if (a === 'close') void this.closeInspect();
@@ -327,10 +345,14 @@ export class MatchDirector {
   private openPause(): void {
     if (this.inGallery || this.gs.phase === 'TITLE' || this.pauseOpen) return;
     this.pauseOpen = true;
+    this.d.audio.setPaused(true);
+    this.d.audio.play('ui_panel_open', { volume: 0.75 });
     const scale = gsap.globalTimeline.timeScale();
     gsap.globalTimeline.timeScale(0);
     void this.d.hud.confirmQuit().then((yes) => {
       this.pauseOpen = false;
+      this.d.audio.setPaused(false);
+      if (!yes) this.d.audio.play('ui_panel_close', { volume: 0.75 });
       if (gsap.globalTimeline.timeScale() === 0) gsap.globalTimeline.timeScale(scale);
       if (yes) this.toTitle();
     });
@@ -355,7 +377,7 @@ export class MatchDirector {
   private nudgeTaken(p: PlayerId, i: number): void {
     const s = this.slabs[p][i];
     if (!s) return;
-    this.d.audio.play('ui_hover', { volume: 1.6, rate: 0.62 });
+    this.d.audio.play('ui_denied', { volume: 0.85 });
     gsap.fromTo(s.body.rotation, { z: 0.08 }, { z: 0, duration: 0.5, ease: 'elastic.out(1.1, 0.25)', overwrite: 'auto' });
     this.sm.slots[p][i]!.flashLed(5, 0.4);
   }
@@ -392,7 +414,7 @@ export class MatchDirector {
       if (picks.length >= 2) picks.shift();
       picks.push(i);
     }
-    this.d.audio.play('ui_click', { volume: 0.7, rate: picks.length === 2 ? 1.12 : 1 });
+    this.d.audio.play('ui_select_pick', { volume: 0.8, rate: picks.length === 2 ? 1.12 : 1 });
     this.refreshSwapSlots();
     this.d.hud.swapPicks(this.input.player, picks.slice(), this.gs);
   }
@@ -640,6 +662,7 @@ export class MatchDirector {
     this.session++;
     this.leaveOnline();
     gsap.globalTimeline.timeScale(1);
+    this.d.audio.setPaused(false);
     this.cancelInput();
     this.d.entrance.skipActive();
     this.inGallery = false;
@@ -653,6 +676,8 @@ export class MatchDirector {
     this.sm.setAmbience(1, 0.8);
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.6);
     this.d.hud.showTitle(this.lastMode);
+    this.d.music?.stopCharacter(0.45);
+    this.d.music?.playPhase('title');
     // attract mode: slow cinematic shots around the vault, the pedestal cycling through the archive's finest
     this.attract.start();
   }
@@ -668,6 +693,9 @@ export class MatchDirector {
     gsap.globalTimeline.timeScale(1);
     this.attract.stop();
     this.clearTable();
+    this.d.audio.play('ui_panel_open', { volume: 0.8 });
+    this.d.music?.stopPhase(0.45);
+    this.d.music?.stopCharacter(0.35);
     this.sm.rig.orbitSpeed = 0;
     // keep the pedestal centred in the space right of the gallery panel (its width follows the UI scale)
     this.sm.rig.lensShift = this.d.hud.galleryShift();
@@ -783,9 +811,14 @@ export class MatchDirector {
     await this.d.factory.preload([...onTable, ...(next ? [next] : []), ...deck.main.slice(gs.drawIndex + 1, gs.drawIndex + 2)]);
     live();
     if (onTable.length) this.restoreTable();
-    if (next && !gs.draftDone) this.d.factory.prepare(next);
+    if (next && !gs.draftDone) {
+      this.d.factory.prepare(next);
+      this.d.music?.prefetchCharacter(next.id);
+    }
     void this.d.factory.stream([...deck.main.slice(gs.drawIndex + 2), ...deck.spares]);
 
+    this.d.music?.stopCharacter(0.3);
+    this.d.music?.playPhase('draft');
     this.d.hud.matchStart(gs);
     void this.sm.rig.goTo('idle', { duration: 1.6, ease: 'power3.inOut' });
     if (gs.phase === 'MODIFIER') {
@@ -824,7 +857,7 @@ export class MatchDirector {
   private async announceModifier(): Promise<void> {
     const def = MODIFIERS[this.gs.modifier];
     const fx = this.d.vfx.scope();
-    fx.sfx(def.id === 'standard' ? 'rarity_rare' : 'rarity_epic', { volume: 0.7 });
+    fx.sfx('match_modifier', { volume: 0.85 });
     fx.pedestalGlow(def.color, 2.4, 0.4);
     fx.pedestalKick(8, 1.2);
     this.sm.hazePulse(def.color, 0.5, 1.4);
@@ -904,6 +937,7 @@ export class MatchDirector {
       }
       // reroll
       this.idleTween?.kill();
+      this.d.music?.stopCharacter(0.35);
       this.d.hud.rerolled(player, c);
       this.pedestalSlab = null;
       await ejectSlab(this.d.vfx, slab);
@@ -918,7 +952,10 @@ export class MatchDirector {
 
   /** Build + precompile the next pedestal slabs (next draw, next reroll spare) while the player decides. */
   private prepareUpcoming(): void {
-    for (const next of this.gs.upcoming(1)) this.d.factory.prepare(next);
+    for (const next of this.gs.upcoming(1)) {
+      this.d.factory.prepare(next);
+      this.d.music?.prefetchCharacter(next.id);
+    }
   }
 
   private decidePlacement(player: PlayerId, live: () => void): Promise<PlacementDecision> {
@@ -986,6 +1023,7 @@ export class MatchDirector {
     anchor.occupied = true;
     // the landing target stays lit (and flares) while the slab flies in: click, key or CPU alike
     anchor.setState('hover');
+    this.d.music?.stopCharacter(0.7);
     this.d.hud.placed(player, slot, c, this.gs);
     this.d.audio.play('card_whoosh', { volume: 0.5, pan: player === 0 ? -0.3 : 0.3 });
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
@@ -1021,6 +1059,7 @@ export class MatchDirector {
     this.sm.setTurn(null);
     void this.sm.rig.goTo('swap', { duration: 1.3, ease: 'power3.inOut' });
     this.sm.pedestal.setGlow('#E6B84C', 1.2, 0.6);
+    this.d.audio.play('match_swap_intro', { volume: 0.85 });
     await this.d.hud.swapIntro();
     live();
     while (gs.phase === 'FINAL_SWAP') {
@@ -1158,16 +1197,23 @@ export class MatchDirector {
       for (const off of offs) off();
       if (this.lobbyNet === net) this.lobbyNet = null;
     };
+    let waitPinged = false;
     offs.push(
       net.on('change', () => {
         if (this.lobbyNet !== net) return;
         if (net.status === 'reconnecting') lobby.busy('linea persa · riconnessione…');
-        else if (net.status === 'online' && net.room && !net.full) lobby.waiting(net.room, roomLink(net.room));
-        else if (net.status === 'online' && net.full) lobby.busy(`in attesa di ${net.meta!.names[net.seat === 0 ? 1 : 0]}…`);
+        else if (net.status === 'online' && net.room && !net.full) {
+          if (!waitPinged) {
+            waitPinged = true;
+            this.d.audio.play('ui_net_event', { volume: 0.65 });
+          }
+          lobby.waiting(net.room, roomLink(net.room));
+        } else if (net.status === 'online' && net.full) lobby.busy(`in attesa di ${net.meta!.names[net.seat === 0 ? 1 : 0]}…`);
       }),
       net.on('ready', () => {
         if (this.lobbyNet !== net) return;
         done();
+        this.d.audio.play('ui_net_event', { volume: 0.8, rate: 1.1 });
         void this.startOnline(net);
       }),
       net.on('bye', () => {
@@ -1338,7 +1384,7 @@ export class MatchDirector {
         run.voted = false;
         return;
       }
-      if (e.seat !== run.seat) this.d.audio.play('ui_swap', { volume: 0.7 });
+      if (e.seat !== run.seat) this.d.audio.play('ui_net_event', { volume: 0.75 });
       this.rematchHud(run);
     }
   }
@@ -1382,6 +1428,7 @@ export class MatchDirector {
     else hud.netStatus(`online · stanza ${net.room ?? ''} · ${name} connesso`, 'ok', 'me');
     if (net.status === 'online' && oppOnline !== run.oppOnline && !net.left[opp]) {
       run.oppOnline = oppOnline;
+      this.d.audio.play('ui_net_event', { volume: 0.7, rate: oppOnline ? 1.08 : 0.85 });
       hud.toast(
         oppOnline ? `<b>${esc(name)}</b> è rientrato` : `<b>${esc(name)}</b> si è disconnesso · la partita lo aspetta`,
         oppOnline ? '#6FBF73' : '#E6B84C',

@@ -7,6 +7,7 @@ import './hud/css/phone.css';
 import './hud/css/rotate.css';
 import './hud/css/archivio.css';
 import type { AudioManager } from '../engine/AudioManager';
+import type { MusicManager } from '../engine/MusicManager';
 import type { CameraRig } from '../engine/CameraRig';
 import type { SceneManager } from '../engine/SceneManager';
 import { PLAYER_COLORS, type PlayerId } from '../engine/layout';
@@ -28,7 +29,7 @@ import { TeamSheet } from './hud/TeamSheet';
 import { Duel } from './hud/Duel';
 import { VictoryBoard } from './hud/VictoryBoard';
 import { Sheet } from './hud/Sheet';
-import { AudioControl, NetLine, SystemCorner, Ticker } from './hud/Chrome';
+import { AudioControl, NetLine, NowPlayingBadge, SystemCorner, Ticker } from './hud/Chrome';
 import { TitleMenu } from './hud/TitleMenu';
 import { Gallery } from './hud/Gallery';
 import { RotateHint } from './hud/RotateHint';
@@ -105,6 +106,7 @@ export class HUDController {
   private readonly ticker: Ticker;
   private readonly sysCorner: SystemCorner;
   private readonly audioControl: AudioControl;
+  private readonly nowPlayingBadge: NowPlayingBadge;
   private readonly titleMenu: TitleMenu;
   private readonly gallery: Gallery;
   private readonly rotateHint: RotateHint;
@@ -121,7 +123,7 @@ export class HUDController {
   private lastHoverBtn: HTMLButtonElement | null = null;
   private inspectTipShown = false;
 
-  constructor(host: HTMLElement, audio: AudioManager) {
+  constructor(host: HTMLElement, audio: AudioManager, music?: MusicManager) {
     this.audio = audio;
     installInputModality();
     this.root = h('div', 'va-hud');
@@ -178,6 +180,7 @@ export class HUDController {
     });
     this.audioControl = new AudioControl(this.audio);
     this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio);
+    this.nowPlayingBadge = new NowPlayingBadge(this.audio, music);
 
     this.titleMenu = new TitleMenu(
       {
@@ -195,6 +198,7 @@ export class HUDController {
       (id) => this.handlers.galleryPlay(id),
       () => this.click(),
       () => this.handlers.galleryInspect?.(),
+      music ? (id) => music.prefetchCharacter(id) : undefined,
     );
 
     this.rotateHint = new RotateHint(this.root, { click: () => this.click() });
@@ -217,6 +221,7 @@ export class HUDController {
       this.gallery.el,
       this.sysCorner.el,
       this.audioControl.el,
+      this.nowPlayingBadge.el,
       this.sheet.el,
       this.live.el,
     );
@@ -276,9 +281,11 @@ export class HUDController {
   }
 
   private closeTeamSheet(): void {
+    const wasOpen = this.teamSheet.isOpen;
     this.teamSheet.hide();
     this.masthead.setTeamOpen(false);
     this.scheda.setSuppressed(false);
+    if (wasOpen) this.audio.play('ui_panel_close', { volume: 0.7 });
   }
 
   private toggleTeamSheet(focus?: PlayerId): void {
@@ -286,6 +293,7 @@ export class HUDController {
     const opened = this.teamSheet.toggle(this.gs, focus);
     this.masthead.setTeamOpen(opened);
     this.scheda.setSuppressed(opened);
+    this.audio.play(opened ? 'ui_panel_open' : 'ui_panel_close', { volume: 0.75 });
   }
 
   /** Attach engine rig & table hooks so ZoneSolver and diegetic table lights follow HUD state. */
@@ -571,7 +579,7 @@ export class HUDController {
     this.activeRound = index;
     if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
     this.table?.highlightCategory(index);
-    this.audio.play('ui_click', { volume: 0.6, rate: 0.9 });
+    this.audio.play('round_plate', { volume: 0.85 });
     await this.targa.showSlate({
       title: CAT_WORDS[index] ?? sentence(label),
       body: `Round ${index + 1} di 7`,

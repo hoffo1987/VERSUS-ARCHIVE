@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Asset audit gate: 100% local portraits + 100% local SFX, all decodable.
+ * Asset audit gate: 100% local portraits + 100% local SFX (+ variants) + 100% local music phase beds
+ * & fallback mood themes + 100% character theme manifest coverage.
  * Usage: node scripts/audit-assets.mjs
  */
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
@@ -14,6 +15,8 @@ const roster = JSON.parse(readFileSync(resolve(root, 'src/data/roster.json'), 'u
 const manifestSrc = readFileSync(resolve(root, 'src/config/sfxManifest.ts'), 'utf8');
 const groupsBlock = manifestSrc.slice(manifestSrc.indexOf('SFX_GROUPS'), manifestSrc.indexOf('} as const'));
 const sfxKeys = [...groupsBlock.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]);
+const loudnessBlock = manifestSrc.slice(manifestSrc.indexOf('const LOUDNESS'), manifestSrc.indexOf('const VARIANT_KEYS'));
+const allSfxFiles = [...loudnessBlock.matchAll(/^\s*([a-z0-9_]+):/gm)].map((m) => m[1]);
 const hasProbe = spawnSync('ffprobe', ['-version']).status === 0;
 
 const problems = [];
@@ -40,7 +43,7 @@ for (const c of roster) {
 
 let sfxOk = 0;
 const durations = {};
-for (const k of sfxKeys) {
+for (const k of allSfxFiles) {
   const p = resolve(root, 'public/assets/sfx', `${k}.mp3`);
   if (!existsSync(p)) {
     problems.push(`sfx missing: ${k}`);
@@ -82,23 +85,85 @@ for (const k of played) if (!sfxKeys.includes(k)) problems.push(`sfx key used bu
 const neverPlayed = sfxKeys.filter((k) => !played.has(k));
 const creditsPath = resolve(root, 'public/assets/sfx/CREDITS.md');
 const credits = existsSync(creditsPath) ? readFileSync(creditsPath, 'utf8') : '';
-for (const k of sfxKeys) if (!credits.includes(`| ${k} |`)) problems.push(`sfx not credited in public/assets/sfx/CREDITS.md: ${k}`);
+for (const k of allSfxFiles) if (!credits.includes(`| ${k} |`)) problems.push(`sfx not credited in public/assets/sfx/CREDITS.md: ${k}`);
+
 const portraitSources = JSON.parse(readFileSync(resolve(root, 'scripts/portrait-sources.json'), 'utf8'));
 for (const c of roster) if (!portraitSources[c.id]?.url) problems.push(`portrait without recorded source: ${c.id}`);
 const rosterFiles = new Set(roster.map((c) => c.imagePath.split('/').pop()));
 const extraPortraits = readdirSync(resolve(root, 'public/assets/portraits')).filter((f) => !f.endsWith('.md') && !rosterFiles.has(f));
+const extraSfx = readdirSync(resolve(root, 'public/assets/sfx')).filter((f) => f.endsWith('.mp3') && !allSfxFiles.includes(f.slice(0, -4)));
 
-const extraSfx = readdirSync(resolve(root, 'public/assets/sfx')).filter((f) => f.endsWith('.mp3') && !sfxKeys.includes(f.slice(0, -4)));
+// Music phase beds & 14 fallback moods + 332 character theme mappings
+const musicSources = JSON.parse(readFileSync(resolve(root, 'scripts/music-sources.json'), 'utf8'));
+const musicCreditsPath = resolve(root, 'public/assets/music/CREDITS.md');
+const musicCredits = existsSync(musicCreditsPath) ? readFileSync(musicCreditsPath, 'utf8') : '';
+const validMoods = new Set();
+let musicOk = 0;
+
+for (const m of musicSources) {
+  if (m.kind === 'fallback') validMoods.add(m.key);
+  const p = resolve(root, m.outPath);
+  if (!existsSync(p) || statSync(p).size < 8000) {
+    problems.push(`music file missing or too small: ${m.outPath}`);
+    continue;
+  }
+  if (hasProbe) {
+    const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p], { encoding: 'utf8' });
+    const d = parseFloat(r.stdout);
+    if (!(d >= 5 && d <= 60)) {
+      problems.push(`music invalid duration: ${m.outPath} (${d}s)`);
+      continue;
+    }
+  }
+  if (!musicCredits.includes(`| ${m.key} |`)) problems.push(`music not credited in public/assets/music/CREDITS.md: ${m.key}`);
+  musicOk++;
+}
+
+let themesOk = 0;
+const themesPath = resolve(root, 'src/data/themes.json');
+if (!existsSync(themesPath)) {
+  problems.push('themes.json missing: run npm run fetch:themes');
+} else {
+  const themes = JSON.parse(readFileSync(themesPath, 'utf8'));
+  for (const c of roster) {
+    const t = themes[c.id];
+    if (!t) {
+      problems.push(`theme missing for character: ${c.id}`);
+      continue;
+    }
+    if (!validMoods.has(t.mood)) {
+      problems.push(`invalid theme mood for ${c.id}: ${t.mood}`);
+      continue;
+    }
+    if (t.previewUrl && !String(t.previewUrl).startsWith('https://')) {
+      problems.push(`invalid previewUrl for ${c.id}: ${t.previewUrl}`);
+      continue;
+    }
+    themesOk++;
+  }
+}
+
+const customManifestPath = resolve(root, 'public/assets/themes/custom/manifest.json');
+try {
+  JSON.parse(readFileSync(customManifestPath, 'utf8'));
+} catch (e) {
+  problems.push(`invalid custom/manifest.json: ${e.message}`);
+}
+
 const pPct = Math.round((portraitsOk / roster.length) * 1000) / 10;
-const sPct = Math.round((sfxOk / sfxKeys.length) * 1000) / 10;
+const sPct = Math.round((sfxOk / allSfxFiles.length) * 1000) / 10;
+const mPct = Math.round((musicOk / musicSources.length) * 1000) / 10;
+const tPct = Math.round((themesOk / roster.length) * 1000) / 10;
 console.log(`PORTRAITS  ${portraitsOk}/${roster.length}  (${pPct}%)`);
-console.log(`SFX        ${sfxOk}/${sfxKeys.length}  (${sPct}%)${hasProbe ? '' : '  [ffprobe unavailable: durations not checked]'}`);
+console.log(`SFX        ${sfxOk}/${allSfxFiles.length}  (${sPct}%) · ${sfxKeys.length} semantic keys${hasProbe ? '' : '  [ffprobe unavailable]'}`);
+console.log(`MUSIC      ${musicOk}/${musicSources.length}  (${mPct}%) · phase beds + fallback moods`);
+console.log(`THEMES     ${themesOk}/${roster.length}  (${tPct}%) · character OSTs & fallback moods`);
 if (extraSfx.length) console.log(`note: unreferenced sfx files: ${extraSfx.join(', ')}`);
 if (extraPortraits.length) console.log(`note: portrait files not in the roster: ${extraPortraits.join(', ')}`);
 if (neverPlayed.length) console.log(`note: sfx loaded but never played by the code: ${neverPlayed.join(', ')}`);
-console.log(`CROSSCHECK ${played.size} keys played by code/roster · ${sfxKeys.length} credited · ${roster.length} portrait sources`);
+console.log(`CROSSCHECK ${played.size} keys played by code/roster · ${allSfxFiles.length} SFX files credited · ${roster.length} portrait sources`);
 if (problems.length) {
   for (const p of problems) console.error('✗', p);
   process.exit(1);
 }
-console.log('AUDIT OK — 100% local portraits, 100% local SFX');
+console.log('AUDIT OK — 100% local portraits, 100% local SFX, 100% local music beds/fallbacks, 100% character themes');

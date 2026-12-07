@@ -4,6 +4,7 @@ import { texture, uniform } from 'three/tsl';
 import type { RendererManager, PostUniforms } from '../engine/RendererManager';
 import type { SceneManager } from '../engine/SceneManager';
 import type { AudioManager, PlayOptions, Voice } from '../engine/AudioManager';
+import type { MusicManager } from '../engine/MusicManager';
 import type { Slab } from '../engine/SlabFactory';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { ParticlePool, expandBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
@@ -137,6 +138,7 @@ export class VFXManager {
   readonly rm: RendererManager;
   readonly sm: SceneManager;
   readonly audio: AudioManager;
+  readonly music: MusicManager | null;
   /** World-space parent of every temporary effect. */
   readonly root = new THREE.Group();
   /** Particle simulation clock (affected by timeScale / hit-stop). */
@@ -160,10 +162,11 @@ export class VFXManager {
   /** Timelines slowed by hit-stop (the active entrance / showdown choreography). */
   private readonly slowables = new Set<gsap.core.Animation>();
 
-  constructor(rm: RendererManager, sm: SceneManager, audio: AudioManager) {
+  constructor(rm: RendererManager, sm: SceneManager, audio: AudioManager, music: MusicManager | null = null) {
     this.rm = rm;
     this.sm = sm;
     this.audio = audio;
+    this.music = music;
     this.root.name = 'vfx-root';
     sm.scene.add(this.root);
     this.additive = new ParticlePool(6000, 'add', this.simTime);

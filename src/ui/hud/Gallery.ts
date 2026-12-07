@@ -53,12 +53,14 @@ export class Gallery {
   private selectedId: string | null = null;
   private playingEntry: CharacterEntry | null = null;
   private filterTimer = 0;
+  private hoverTimer = 0;
 
   constructor(
     private readonly onClose: () => void,
     private readonly onPlay: (id: string) => void,
     private readonly onClickSfx: () => void,
     private readonly onInspect: () => void = () => {},
+    private readonly onHover?: (id: string) => void,
   ) {
     const closeBtn = h(
       'button',
@@ -144,6 +146,14 @@ export class Gallery {
         this.selectCard(c.id);
         this.onPlay(c.id);
       });
+      if (this.onHover) {
+        const scheduleHover = () => {
+          window.clearTimeout(this.hoverTimer);
+          this.hoverTimer = window.setTimeout(() => this.onHover?.(c.id), 90);
+        };
+        card.addEventListener('pointerenter', scheduleHover);
+        card.addEventListener('focus', scheduleHover);
+      }
       this.cardCache.set(c.id, card);
     }
 
@@ -237,6 +247,7 @@ export class Gallery {
 
   close(immediate = false): void {
     window.clearTimeout(this.filterTimer);
+    window.clearTimeout(this.hoverTimer);
     void dismiss(this.el, formFactor() === 'phone-portrait' ? 'dock-up' : 'slide-right', { immediate, duration: 200 });
   }
 

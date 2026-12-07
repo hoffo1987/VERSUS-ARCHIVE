@@ -199,6 +199,7 @@ export class Duel {
     });
 
     let t = 0.72;
+    let bonusIdx = 0;
     const parts = ['synergy', 'captain', 'modifier'] as const;
 
     for (const part of parts) {
@@ -206,6 +207,8 @@ export class Duel {
       ([0, 1] as PlayerId[]).forEach((p) => {
         const add = r.lines[p][part];
         if (!add) return;
+        const rate = 1 + bonusIdx * 0.08;
+        bonusIdx++;
         tl.call(
           () => {
             const chip = h('span', `va-duel__chip is-${part}`, null, h('b', 'va-num', { text: `${add > 0 ? '+' : ''}${add}` }), ` ${PART_WORDS[part]}`);
@@ -220,7 +223,7 @@ export class Duel {
               );
             }
             pulseNum(this.cards[p].num, { scale: 1.16, y: -4, duration: 220, scope: this.scope });
-            this.audio.play('stat_tick', { volume: 0.6, rate: 1.25 });
+            this.audio.play('stat_bonus', { volume: 0.78, rate });
             onPart(p, part);
           },
           [],
