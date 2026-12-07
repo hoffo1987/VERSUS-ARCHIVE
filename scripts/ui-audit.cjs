@@ -969,7 +969,8 @@ const ensureMods = (page) => page.evaluate(modsInPage, ROSTER_HINT);
  * - mut: mutation counts of #hud (the HUD registry `__VA_HUD_AUDIT.mutations` when ?audit is honoured, and an
  *   observer of ours in every build, with style-attribute writes apart);
  * - duelCount: duel digit box widths sampled on every tick (MutationObserver) and rAF (G13); armed, it freezes
- *   the game at the impact of the next clash (count resolved + 0.22 s wait + 0.40 s into the clash timeline);
+ *   the game at the impact of the next decisive clash: a call placed 0.40 s into the clash timeline (the first one
+ *   registered with vfx.registerSlowable after the count; fallback: count resolved + 0.62 s of global time);
  * - duelOutcome: armed, freezes 0.25 s after the outcome (the loser back at rest, the stamp landed);
  * - revealStart + rig.onPose (or rig.goTo on older builds): armed, freezes at 50% of the next reveal → idle move;
  * - director.slotKey: counted (touch run).
@@ -992,8 +993,12 @@ function hooksInPage() {
     armOutcome: false,
     armIdleOnReveal: false,
     armIdle: false,
+    // impact: 0.40 s into the clash timeline (contact call at 0.37); without a hookable timeline, duelCount
+    // resolved + 0.22 s pause + 0.40 s of global time
+    impactAt: 0.4,
     impactDelay: 0.62,
     outcomeDelay: 0.25,
+    armClash: null,
     slotKeyCalls: 0,
     slotKeyArgs: [],
     lastMeta: null,
@@ -1032,6 +1037,28 @@ function hooksInPage() {
       return { registry: r && typeof r.read === 'function' ? r.read() : null, observer: { ...own } };
     },
   };
+
+  /* the clash timeline is the first choreography registered as slowable once the duel count has resolved: the
+     impact freeze is placed on that timeline itself (hit-stop slows it, and a software-rendered frame is
+     compressed by GSAP's lag smoothing, so global time is not its time) */
+  const vfx = VA.vfx;
+  const slowableHook = !!(vfx && typeof vfx.registerSlowable === 'function');
+  if (slowableHook) {
+    const reg0 = vfx.registerSlowable;
+    vfx.registerSlowable = function (anim, ...rest) {
+      const ret = reg0.call(this, anim, ...rest);
+      try {
+        if (H.armClash && anim && typeof anim.call === 'function') {
+          const meta = H.armClash;
+          H.armClash = null;
+          anim.call(() => freeze('showdown-impact', { ...meta, via: 'clash timeline', at: H.impactAt }), [], H.impactAt);
+        }
+      } catch (e) {
+        H.errors.push(`registerSlowable: ${e && e.message}`);
+      }
+      return ret;
+    };
+  }
 
   /* duel: digit widths (G13) and the scripted impact / recoil captures */
   const numBoxes = () =>
@@ -1077,13 +1104,16 @@ function hooksInPage() {
           };
           Promise.resolve(ret).then(stop, stop);
         }
-        if (H.armDuel) {
+        // a tied round has no clash: the arm waits for the next decisive one
+        if (H.armDuel && winner !== null) {
           H.armDuel = false;
           H.armOutcome = true;
           Promise.resolve(ret).then(() => {
-            g.delayedCall(H.impactDelay, () => {
-              freeze('showdown-impact', { round, winner });
-            });
+            if (slowableHook) H.armClash = { round, winner };
+            else
+              g.delayedCall(H.impactDelay, () => {
+                freeze('showdown-impact', { round, winner, via: 'delay' });
+              });
           });
         }
       } catch (e) {
@@ -1097,6 +1127,10 @@ function hooksInPage() {
     hud.duelOutcome = function (...a) {
       const ret = orig.apply(this, a);
       try {
+        if (H.armClash) {
+          H.errors.push(`no clash timeline in round ${H.armClash.round}: impact not captured`);
+          H.armClash = null;
+        }
         if (H.armOutcome) {
           H.armOutcome = false;
           const round = a[0] && typeof a[0].index === 'number' ? a[0].index : null;
@@ -1594,7 +1628,7 @@ async function localMatch(page, ctx, cfg) {
       const name = st.freeze;
       const meta = await page.evaluate(() => window.__auditHooks.lastMeta);
       if (name === 'reveal-idle-mid') await once(name, () => capture(name, { targets: 'place', scripted: 'reveal → idle, 50% of the arrival move', meta }));
-      else if (name === 'showdown-impact') await once(name, () => capture(name, { targets: 'duel', duelIndex: meta?.round ?? 0, scripted: 'impact of the clash (duelCount + 0.22 s + 0.40 s)', meta }));
+      else if (name === 'showdown-impact') await once(name, () => capture(name, { targets: 'duel', duelIndex: meta?.round ?? 0, scripted: 'impact of the clash (0.40 s into the clash timeline)', meta }));
       else if (name === 'showdown-recoil') await once(name, () => capture(name, { targets: 'duel', duelIndex: meta?.round ?? 0, scripted: 'after the recoil (duelOutcome + 0.25 s)', meta }));
       // capture() resumes the clock; a state left out by --only (or already taken) is resumed here
       await page.evaluate((s) => {
@@ -2223,12 +2257,12 @@ async function galleryFilterTimed(page, q) {
     return {
       query,
       // input → first grid change: the debounce (0 when the filter runs in the input handler)
-      debounceMs: first ? r1(first.at - F.input) : null,
+      debounceMs: work.length ? r1(work[0].start - F.input) : first ? r1(first.at - F.input) : null,
       // filter work: the synchronous handler, or the debounce timer that changed the grid (JS + style/layout)
       syncMs: F.syncMs,
       timerMs: work.length ? Math.max(...work.map((t) => t.ms)) : null,
       timerDelayMs: work.length ? work[0].delay : null,
-      workMs: F.syncMs ?? (work.length ? Math.max(...work.map((t) => t.ms)) : null),
+      workMs: F.syncMs === null && !work.length ? null : Math.max(F.syncMs ?? 0, ...work.map((t) => t.ms)),
       gridMutations: F.mut.length,
       results: document.querySelectorAll('#hud .va-gallery [data-id]').length,
       longTasks: lt,
