@@ -74,10 +74,11 @@ function master(inFile, outFile, s) {
   const ss = Math.max(0, Number(s.trimStart) || 0);
   const maxD = Math.max(0.05, Number(s.maxDuration) || 3.5);
   const hp = Number(s.highpass) || 24;
+  const lp = Number(s.lowpass) ? `,lowpass=f=${Number(s.lowpass)}` : '';
   const trimFilter = s.keepLeadingSilence
     ? 'anull'
     : 'silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.004';
-  const af1 = `highpass=f=${hp},${trimFilter}`;
+  const af1 = `highpass=f=${hp}${lp},${trimFilter}`;
   execFileSync('ffmpeg', [
     ...pre,
     '-ss', String(ss),
@@ -122,13 +123,13 @@ async function handleComposite(s, out) {
     const L = s.layers[i];
     const { buf, ext } = await download(L.url);
     const raw = resolve(work, `${s.key}.L${i}.raw${ext}`);
+    const prepRaw = resolve(work, `${s.key}.L${i}.pre.wav`);
     const prep = resolve(work, `${s.key}.L${i}.wav`);
     writeFileSync(raw, buf);
-    const filters = [];
-    if (!L.keepLeadingSilence) filters.push('silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.003');
-    if (L.gainDb) filters.push(`volume=${L.gainDb}dB`);
-    const ms = Math.round((Number(L.delay) || 0) * 1000);
-    if (ms > 0) filters.push(`adelay=${ms}|${ms}`);
+    const stage1 = [];
+    if (!L.keepLeadingSilence) stage1.push('silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.003');
+    if (L.highpass) stage1.push(`highpass=f=${Number(L.highpass)}`);
+    if (L.lowpass) stage1.push(`lowpass=f=${Number(L.lowpass)}`);
     execFileSync('ffmpeg', [
       ...pre,
       '-ss', String(Math.max(0, Number(L.trimStart) || 0)),
@@ -136,11 +137,39 @@ async function handleComposite(s, out) {
       '-t', String(Number(L.duration) || 2),
       '-ac', '2',
       '-ar', '44100',
-      ...(filters.length ? ['-af', filters.join(',')] : []),
-      prep,
+      ...(stage1.length ? ['-af', stage1.join(',')] : []),
+      prepRaw,
     ]);
     rmSync(raw, { force: true });
-    layerFiles.push(prep);
+
+    const ldur = probeDuration(prepRaw);
+    const stage2 = [];
+    if (L.fadeIn && ldur > 0.02) {
+      const fi = Math.min(Number(L.fadeIn), ldur * 0.45);
+      if (fi > 0.001) stage2.push(`afade=t=in:ss=0:d=${fi.toFixed(4)}`);
+    }
+    if (L.fadeOut && ldur > 0.02) {
+      const fo = Math.min(Number(L.fadeOut), ldur * 0.45);
+      if (fo > 0.001) stage2.push(`afade=t=out:st=${Math.max(0, ldur - fo).toFixed(4)}:d=${fo.toFixed(4)}`);
+    }
+    if (L.gainDb) stage2.push(`volume=${Number(L.gainDb)}dB`);
+    const ms = Math.round((Number(L.delay) || 0) * 1000);
+    if (ms > 0) stage2.push(`adelay=${ms}|${ms}`);
+
+    if (stage2.length) {
+      execFileSync('ffmpeg', [
+        ...pre,
+        '-i', prepRaw,
+        '-ac', '2',
+        '-ar', '44100',
+        '-af', stage2.join(','),
+        prep,
+      ]);
+      rmSync(prepRaw, { force: true });
+      layerFiles.push(prep);
+    } else {
+      layerFiles.push(prepRaw);
+    }
   }
   const mixed = resolve(work, `${s.key}.mix.wav`);
   const inputs = layerFiles.flatMap((f) => ['-i', f]);

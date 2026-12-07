@@ -25,15 +25,15 @@
   },
   {
     "key": "ui_hover_3",
-    "title": "Gear fast lock tap",
-    "url": "https://assets.mixkit.co/active_storage/sfx/2857/2857-preview.mp3",
+    "title": "Old camera shutter click",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1137/1137-preview.mp3",
     "backupUrl": "https://cdn.freesound.org/previews/384/384187_6712901-hq.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/click/",
+    "pageUrl": "https://mixkit.co/free-sound-effects/camera/",
     "license": "Mixkit-Free",
-    "attribution": "\"Gear fast lock tap\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "attribution": "\"Old camera shutter click\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
     "trimStart": 0,
-    "maxDuration": 0.075,
-    "highpass": 120
+    "maxDuration": 0.065,
+    "highpass": 180
   },
   {
     "key": "ui_click",
@@ -61,73 +61,92 @@
   },
   {
     "key": "ui_click_3",
-    "title": "Select click",
-    "url": "https://assets.mixkit.co/active_storage/sfx/1109/1109-preview.mp3",
-    "backupUrl": "https://cdn.freesound.org/previews/423/423957_6164481-hq.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/interface/",
+    "title": "Vintage camera shutter",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1438/1438-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/1133/1133-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/camera/",
     "license": "Mixkit-Free",
-    "attribution": "\"Select click\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "attribution": "\"Vintage camera shutter\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
     "trimStart": 0,
     "maxDuration": 0.14,
-    "highpass": 80
+    "highpass": 100
   },
   {
     "key": "ui_reroll",
-    "title": "Industrial metal sliding door",
-    "url": "https://assets.mixkit.co/active_storage/sfx/200/200-preview.mp3",
+    "title": "Gear metallic lock + Transition windy swoosh",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1474/1474-preview.mp3",
     "backupUrl": "https://cdn.freesound.org/previews/481/481789_3544425-hq.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/metal/",
+    "pageUrl": "https://mixkit.co/free-sound-effects/wind/",
     "license": "Mixkit-Free",
-    "attribution": "\"Industrial metal sliding door\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.65
+    "attribution": "Composite of \"Gear metallic lock sound\" & \"Transition windy swoosh\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.64,
+    "highpass": 45,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2858/2858-preview.mp3", "trimStart": 0, "duration": 0.18, "delay": 0, "highpass": 200, "gainDb": -3 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1474/1474-preview.mp3", "trimStart": 0, "duration": 0.52, "delay": 0.08, "highpass": 60, "gainDb": -1 }
+    ]
   },
   {
     "key": "ui_swap",
-    "title": "Fast sci fi transition sweep",
-    "url": "https://assets.mixkit.co/active_storage/sfx/3114/3114-preview.mp3",
+    "title": "Dual slab sweep + Safe lock detent",
+    "url": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3",
     "backupUrl": "https://cdn.freesound.org/previews/60/60025_71257-hq.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/sci-fi/",
+    "pageUrl": "https://mixkit.co/free-sound-effects/transition/",
     "license": "Mixkit-Free",
-    "attribution": "\"Fast sci fi transition sweep\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.9,
-    "highpass": 40
+    "attribution": "Composite of \"Fast small sweep transition\", \"Fast air transition sweep\" & \"Safe lock\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.65,
+    "highpass": 40,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3", "trimStart": 0, "duration": 0.52, "delay": 0, "gainDb": -2 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2637/2637-preview.mp3", "trimStart": 0, "duration": 0.42, "delay": 0.04, "highpass": 900, "gainDb": -5 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2853/2853-preview.mp3", "trimStart": 0, "duration": 0.26, "delay": 0.24, "highpass": 600, "gainDb": -8 }
+    ]
   },
   {
     "key": "ui_denied",
-    "title": "Negative tone interface tap",
-    "url": "https://assets.mixkit.co/active_storage/sfx/2569/2569-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/1110/1110-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/interface/",
+    "title": "Double wood slab knock + Sub thud",
+    "url": "https://assets.mixkit.co/active_storage/sfx/2182/2182-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2569/2569-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/wood/",
     "license": "Mixkit-Free",
-    "attribution": "\"Negative tone interface tap\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.35
+    "attribution": "Composite of \"Wood hard hit\" & \"Short bass hit\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.36,
+    "highpass": 40,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2182/2182-preview.mp3", "trimStart": 0, "duration": 0.16, "delay": 0, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2182/2182-preview.mp3", "trimStart": 0, "duration": 0.2, "delay": 0.11, "lowpass": 1600, "gainDb": -5 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2299/2299-preview.mp3", "trimStart": 0, "duration": 0.22, "delay": 0, "lowpass": 180, "gainDb": -10 }
+    ]
   },
   {
     "key": "ui_panel_open",
-    "title": "Software interface start",
-    "url": "https://assets.mixkit.co/active_storage/sfx/2574/2574-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2578/2578-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/interface/",
+    "title": "Archival paper slide + Brass latch click",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1530/1530-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2574/2574-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/paper/",
     "license": "Mixkit-Free",
-    "attribution": "\"Software interface start\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.55,
-    "highpass": 40
+    "attribution": "Composite of \"Paper slide\" & \"Quick lock sound\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.45,
+    "highpass": 60,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1530/1530-preview.mp3", "trimStart": 0, "duration": 0.36, "delay": 0, "highpass": 140, "fadeOut": 0.08, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2854/2854-preview.mp3", "trimStart": 0, "duration": 0.22, "delay": 0.03, "highpass": 600, "gainDb": -8 }
+    ]
   },
   {
     "key": "ui_panel_close",
-    "title": "Software interface back",
-    "url": "https://assets.mixkit.co/active_storage/sfx/2575/2575-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2576/2576-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/interface/",
+    "title": "Folio page settle + Shut and lock",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1104/1104-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2575/2575-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/page/",
     "license": "Mixkit-Free",
-    "attribution": "\"Software interface back\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.45,
-    "highpass": 40
+    "attribution": "Composite of \"Page turn single\" & \"Shut and lock\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.38,
+    "highpass": 60,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1104/1104-preview.mp3", "trimStart": 0, "duration": 0.26, "delay": 0, "highpass": 180, "gainDb": 0 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2849/2849-preview.mp3", "trimStart": 0, "duration": 0.25, "delay": 0.06, "highpass": 350, "gainDb": -7 }
+    ]
   },
   {
     "key": "ui_select_pick",
@@ -143,60 +162,81 @@
   },
   {
     "key": "ui_net_event",
-    "title": "Cybernetic technology affirmation",
-    "url": "https://assets.mixkit.co/active_storage/sfx/3116/3116-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/266/266-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/sci-fi/",
+    "title": "Brass desk bell + Relay shutter click",
+    "url": "https://assets.mixkit.co/active_storage/sfx/931/931-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/3116/3116-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/bell/",
     "license": "Mixkit-Free",
-    "attribution": "\"Cybernetic technology affirmation\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.65,
-    "highpass": 50
+    "attribution": "Composite of \"Service bell\" & \"Old camera shutter click\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.62,
+    "highpass": 120,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/931/931-preview.mp3", "trimStart": 0, "duration": 0.58, "delay": 0, "highpass": 300, "lowpass": 8500, "gainDb": -3 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1137/1137-preview.mp3", "trimStart": 0, "duration": 0.12, "delay": 0, "highpass": 500, "gainDb": -7 }
+    ]
   },
   {
     "key": "card_draw",
-    "title": "Magical stone slide",
+    "title": "Magical stone slide + Brass latch + Folio slide",
     "url": "https://assets.mixkit.co/active_storage/sfx/1528/1528-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2639/2639-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/stone/",
     "license": "Mixkit-Free",
-    "attribution": "\"Magical stone slide\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 1.15
+    "attribution": "Composite of \"Magical stone slide\", \"Quick lock sound\" & \"Paper slide\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 1.05,
+    "highpass": 35,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1528/1528-preview.mp3", "trimStart": 0, "duration": 1.0, "delay": 0, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2854/2854-preview.mp3", "trimStart": 0, "duration": 0.18, "delay": 0, "highpass": 900, "gainDb": -10 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1530/1530-preview.mp3", "trimStart": 0, "duration": 0.45, "delay": 0.06, "highpass": 1200, "gainDb": -11 }
+    ]
   },
   {
     "key": "card_place",
-    "title": "Landing_Stone_1.wav",
+    "title": "Basalt slab stone thud + Brass bezel seat",
     "url": "https://cdn.freesound.org/previews/422/422753_6616210-hq.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/549/549-preview.mp3",
     "pageUrl": "https://freesound.org/people/KieranKeegan/sounds/422753/",
-    "license": "CC0-1.0",
-    "attribution": "\"Landing_Stone_1.wav\" by KieranKeegan is marked with CC0 1.0.",
-    "trimStart": 0,
-    "maxDuration": 0.55
+    "license": "CC0-1.0 + Mixkit-Free",
+    "attribution": "Composite of \"Landing_Stone_1.wav\" by KieranKeegan (CC0 1.0) + \"Quick lock sound\" (Mixkit Free)",
+    "maxDuration": 0.55,
+    "highpass": 30,
+    "layers": [
+      { "url": "https://cdn.freesound.org/previews/422/422753_6616210-hq.mp3", "trimStart": 0, "duration": 0.52, "delay": 0, "gainDb": 0 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2854/2854-preview.mp3", "trimStart": 0, "duration": 0.16, "delay": 0.015, "highpass": 1200, "gainDb": -13 }
+    ]
   },
   {
     "key": "card_place_2",
-    "title": "Stone dropping to ground_northern87",
-    "url": "https://cdn.freesound.org/previews/369/369981_1196518-hq.mp3",
+    "title": "Stone impact + Low thud + Safe lock rim",
+    "url": "https://cdn.freesound.org/previews/666/666673_11885204-hq.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/549/549-preview.mp3",
-    "pageUrl": "https://freesound.org/people/northern87/sounds/369981/",
-    "license": "CC0-1.0",
-    "attribution": "\"Stone dropping to ground_northern87\" by northern87 is marked with CC0 1.0.",
-    "trimStart": 0,
+    "pageUrl": "https://freesound.org/sounds/666673/",
+    "license": "CC0-1.0 + Mixkit-Free",
+    "attribution": "Composite of Stone Impact 666673 (CC0 1.0) + \"Short bass hit\" & \"Safe lock\" (Mixkit Free)",
     "maxDuration": 0.55,
-    "driveDb": 10
+    "highpass": 30,
+    "layers": [
+      { "url": "https://cdn.freesound.org/previews/666/666673_11885204-hq.mp3", "trimStart": 0, "duration": 0.52, "delay": 0, "gainDb": 0 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2299/2299-preview.mp3", "trimStart": 0, "duration": 0.3, "delay": 0, "lowpass": 200, "gainDb": -9 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2853/2853-preview.mp3", "trimStart": 0, "duration": 0.16, "delay": 0.012, "highpass": 1200, "gainDb": -14 }
+    ]
   },
   {
     "key": "card_place_3",
-    "title": "Metal hammer hit",
-    "url": "https://assets.mixkit.co/active_storage/sfx/833/833-preview.mp3",
+    "title": "Golem stomp slab + Card seat + Shut latch",
+    "url": "https://assets.mixkit.co/active_storage/sfx/3046/3046-preview.mp3",
     "backupUrl": "https://cdn.freesound.org/previews/666/666673_11885204-hq.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/metal/",
+    "pageUrl": "https://mixkit.co/free-sound-effects/impact/",
     "license": "Mixkit-Free",
-    "attribution": "\"Metal hammer hit\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.6
+    "attribution": "Composite of \"Golem stomp c\", \"Poker card placement\" & \"Shut and lock\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.55,
+    "highpass": 30,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/3046/3046-preview.mp3", "trimStart": 0, "duration": 0.52, "delay": 0, "lowpass": 2600, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2001/2001-preview.mp3", "trimStart": 0, "duration": 0.25, "delay": 0, "highpass": 500, "gainDb": -8 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2849/2849-preview.mp3", "trimStart": 0, "duration": 0.16, "delay": 0.015, "highpass": 1400, "gainDb": -14 }
+    ]
   },
   {
     "key": "card_whoosh",
@@ -236,39 +276,49 @@
   },
   {
     "key": "card_inspect_open",
-    "title": "Magical light transition",
-    "url": "https://assets.mixkit.co/active_storage/sfx/2583/2583-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2586/2586-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/magic/",
+    "title": "Slab lift sweep + Crystal sheen",
+    "url": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2583/2583-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/transition/",
     "license": "Mixkit-Free",
-    "attribution": "\"Magical light transition\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.75,
-    "highpass": 40
+    "attribution": "Composite of \"Fast small sweep transition\" & \"Glass hitting a metal\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.55,
+    "highpass": 50,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3", "trimStart": 0, "duration": 0.45, "delay": 0, "highpass": 90, "gainDb": -2 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2183/2183-preview.mp3", "trimStart": 0, "duration": 0.35, "delay": 0.08, "highpass": 1800, "gainDb": -14 }
+    ]
   },
   {
     "key": "card_inspect_close",
-    "title": "Short transition sweep",
-    "url": "https://assets.mixkit.co/active_storage/sfx/175/175-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/transition/",
+    "title": "Fast air drop + Card settle + Table thud",
+    "url": "https://assets.mixkit.co/active_storage/sfx/2001/2001-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/175/175-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/card/",
     "license": "Mixkit-Free",
-    "attribution": "\"Short transition sweep\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.6,
-    "highpass": 40
+    "attribution": "Composite of \"Fast air transition sweep\", \"Poker card placement\" & \"Short bass hit\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.42,
+    "highpass": 45,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2637/2637-preview.mp3", "trimStart": 0, "duration": 0.3, "delay": 0, "lowpass": 2800, "gainDb": -4 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2001/2001-preview.mp3", "trimStart": 0, "duration": 0.25, "delay": 0.1, "gainDb": -3 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2299/2299-preview.mp3", "trimStart": 0, "duration": 0.22, "delay": 0.11, "lowpass": 180, "gainDb": -13 }
+    ]
   },
   {
     "key": "card_inspect_flip",
-    "title": "Page turn chime",
-    "url": "https://assets.mixkit.co/active_storage/sfx/1106/1106-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/1107/1107-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/chime/",
+    "title": "Card flick + Fast air turn",
+    "url": "https://assets.mixkit.co/active_storage/sfx/2002/2002-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/1106/1106-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/card/",
     "license": "Mixkit-Free",
-    "attribution": "\"Page turn chime\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.48,
-    "highpass": 50
+    "attribution": "Composite of \"Poker card flick\" & \"Fast air transition sweep\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.38,
+    "highpass": 80,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2002/2002-preview.mp3", "trimStart": 0, "duration": 0.28, "delay": 0, "highpass": 180, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2637/2637-preview.mp3", "trimStart": 0, "duration": 0.3, "delay": 0.02, "highpass": 500, "gainDb": -7 }
+    ]
   },
   {
     "key": "rarity_rare",
@@ -283,25 +333,34 @@
   },
   {
     "key": "rarity_epic",
-    "title": "Magic astral sweep effect",
+    "title": "Magic astral sweep + Obsidian bass swell",
     "url": "https://assets.mixkit.co/active_storage/sfx/2629/2629-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2638/2638-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/magic/",
     "license": "Mixkit-Free",
-    "attribution": "\"Magic astral sweep effect\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 2.2
+    "attribution": "Composite of \"Magic astral sweep effect\", \"Mysterious long swell\" & \"Deep cinematic subtle drum impact\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 2.15,
+    "highpass": 28,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2629/2629-preview.mp3", "trimStart": 0, "duration": 2.0, "delay": 0, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2671/2671-preview.mp3", "trimStart": 0, "duration": 2.0, "delay": 0, "lowpass": 320, "fadeIn": 0.12, "gainDb": -5 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/549/549-preview.mp3", "trimStart": 0, "duration": 1.4, "delay": 0.04, "lowpass": 240, "gainDb": -7 }
+    ]
   },
   {
     "key": "rarity_mythic_alert",
-    "title": "Movie trailer epic impact",
+    "title": "Movie trailer epic impact + Dark bronze bell",
     "url": "https://assets.mixkit.co/active_storage/sfx/2908/2908-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2900/2900-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/impact/",
     "license": "Mixkit-Free",
-    "attribution": "\"Movie trailer epic impact\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 3.0
+    "attribution": "Composite of \"Movie trailer epic impact\" & \"Cinematic church bell hit\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 3.0,
+    "highpass": 24,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2908/2908-preview.mp3", "trimStart": 0, "duration": 2.95, "delay": 0, "gainDb": 0 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/619/619-preview.mp3", "trimStart": 0, "duration": 2.85, "delay": 0.03, "highpass": 180, "gainDb": -8 }
+    ]
   },
   {
     "key": "vfx_slash",
@@ -371,14 +430,18 @@
   },
   {
     "key": "vfx_cosmic",
-    "title": "Magic transition sweep presentation",
+    "title": "Celestial bass swell + Magic transition sweep",
     "url": "https://assets.mixkit.co/active_storage/sfx/2638/2638-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2523/2523-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/magic/",
     "license": "Mixkit-Free",
-    "attribution": "\"Magic transition sweep presentation\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 2.0
+    "attribution": "Composite of \"Mysterious long swell\" & \"Magic transition sweep presentation\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 2.0,
+    "highpass": 28,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2671/2671-preview.mp3", "trimStart": 0, "duration": 1.95, "delay": 0, "lowpass": 500, "fadeIn": 0.1, "gainDb": -4 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2638/2638-preview.mp3", "trimStart": 0, "duration": 1.95, "delay": 0, "highpass": 450, "gainDb": -1 }
+    ]
   },
   {
     "key": "vfx_lightning",
@@ -393,15 +456,18 @@
   },
   {
     "key": "vfx_halftone",
-    "title": "Explainer video pops whoosh light pop",
-    "url": "https://assets.mixkit.co/active_storage/sfx/3005/3005-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2364/2364-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/pop/",
+    "title": "Comic whip crack + Hard punch slam",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1513/1513-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/3005/3005-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/whip/",
     "license": "Mixkit-Free",
-    "attribution": "\"Explainer video pops whoosh light pop\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.45,
-    "highpass": 45
+    "attribution": "Composite of \"Lasso fast whip\" & \"Hard and quick punch\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.46,
+    "highpass": 40,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1513/1513-preview.mp3", "trimStart": 0, "duration": 0.36, "delay": 0, "highpass": 200, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2143/2143-preview.mp3", "trimStart": 0, "duration": 0.36, "delay": 0.07, "gainDb": -2 }
+    ]
   },
   {
     "key": "vfx_aura",
@@ -465,15 +531,18 @@
   },
   {
     "key": "mythic_snap",
-    "title": "snap layered.wav",
-    "url": "https://cdn.freesound.org/previews/593/593224_8407837-hq.mp3",
-    "backupUrl": "https://cdn.freesound.org/previews/106/106095_1554918-hq.mp3",
-    "pageUrl": "https://freesound.org/people/ilip33/sounds/593224/",
-    "license": "CC0-1.0",
-    "attribution": "\"snap layered.wav\" by ilip33 is marked with CC0 1.0.",
-    "trimStart": 0,
-    "maxDuration": 0.45,
-    "driveDb": 9
+    "title": "Crisp finger snap + Sub reality drop",
+    "url": "https://cdn.freesound.org/previews/106/106095_1554918-hq.mp3",
+    "backupUrl": "https://cdn.freesound.org/previews/593/593224_8407837-hq.mp3",
+    "pageUrl": "https://freesound.org/sounds/106095/",
+    "license": "CC0-1.0 + Mixkit-Free",
+    "attribution": "Composite of Finger Snap 106095 (CC0 1.0) + \"Short bass hit\" (Mixkit Free)",
+    "maxDuration": 0.52,
+    "highpass": 28,
+    "layers": [
+      { "url": "https://cdn.freesound.org/previews/106/106095_1554918-hq.mp3", "trimStart": 0, "duration": 0.24, "delay": 0, "highpass": 280, "gainDb": 1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2299/2299-preview.mp3", "trimStart": 0, "duration": 0.42, "delay": 0.045, "lowpass": 180, "gainDb": -5 }
+    ]
   },
   {
     "key": "mythic_coin",
@@ -522,14 +591,19 @@
   },
   {
     "key": "mythic_wings",
-    "title": "Wing Flap Heavy (prototype).mp3",
+    "title": "Heavy wing flap + Windy air rush + Feather snap",
     "url": "https://cdn.freesound.org/previews/561/561364_4582672-hq.mp3",
     "backupUrl": "https://cdn.freesound.org/previews/386/386706_5798760-hq.mp3",
     "pageUrl": "https://freesound.org/people/GearArcanaNo37/sounds/561364/",
-    "license": "CC0-1.0",
-    "attribution": "\"Wing Flap Heavy (prototype).mp3\" by GearArcanaNo37 is marked with CC0 1.0.",
-    "trimStart": 0.04,
-    "maxDuration": 1.35
+    "license": "CC0-1.0 + Mixkit-Free",
+    "attribution": "Composite of \"Wing Flap Heavy\" by GearArcanaNo37 (CC0 1.0) + \"Transition windy swoosh\" & \"Stiff paper book paging\" (Mixkit Free)",
+    "maxDuration": 1.35,
+    "highpass": 28,
+    "layers": [
+      { "url": "https://cdn.freesound.org/previews/561/561364_4582672-hq.mp3", "trimStart": 0.04, "duration": 1.3, "delay": 0, "lowpass": 500, "gainDb": -2 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1474/1474-preview.mp3", "trimStart": 0, "duration": 1.25, "delay": 0.04, "highpass": 350, "gainDb": -3 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1103/1103-preview.mp3", "trimStart": 0, "duration": 0.55, "delay": 0.02, "highpass": 1400, "gainDb": -10 }
+    ]
   },
   {
     "key": "mythic_portal",
@@ -635,27 +709,30 @@
   },
   {
     "key": "stat_tick_2",
-    "title": "Modern click box check",
-    "url": "https://assets.mixkit.co/active_storage/sfx/1120/1120-preview.mp3",
+    "title": "Clock ticker single",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1061/1061-preview.mp3",
     "backupUrl": "https://cdn.freesound.org/previews/422/422642_6227951-hq.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/click/",
+    "pageUrl": "https://mixkit.co/free-sound-effects/clock/",
     "license": "Mixkit-Free",
-    "attribution": "\"Modern click box check\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "attribution": "\"Clock ticker single\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
     "trimStart": 0,
     "maxDuration": 0.07,
-    "highpass": 100
+    "highpass": 180
   },
   {
     "key": "stat_bonus",
-    "title": "Game treasure coin",
-    "url": "https://assets.mixkit.co/active_storage/sfx/2038/2038-preview.mp3",
-    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2039/2039-preview.mp3",
-    "pageUrl": "https://mixkit.co/free-sound-effects/coin/",
+    "title": "Antique brass chime + Mechanical detent",
+    "url": "https://assets.mixkit.co/active_storage/sfx/1065/1065-preview.mp3",
+    "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2038/2038-preview.mp3",
+    "pageUrl": "https://mixkit.co/free-sound-effects/chime/",
     "license": "Mixkit-Free",
-    "attribution": "\"Game treasure coin\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
+    "attribution": "Composite of \"Antique wood chime bell ring\" & \"Quick lock sound\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
     "maxDuration": 0.4,
-    "highpass": 60
+    "highpass": 90,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/1065/1065-preview.mp3", "trimStart": 0, "duration": 0.36, "delay": 0, "highpass": 220, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2854/2854-preview.mp3", "trimStart": 0, "duration": 0.12, "delay": 0, "highpass": 800, "gainDb": -9 }
+    ]
   },
   {
     "key": "match_modifier",
@@ -692,14 +769,18 @@
   },
   {
     "key": "round_plate",
-    "title": "Metallic cinematic drum trailer sound",
+    "title": "Metallic drum trailer hit + Brass plate engraving",
     "url": "https://assets.mixkit.co/active_storage/sfx/551/551-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/546/546-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/drum/",
     "license": "Mixkit-Free",
-    "attribution": "\"Metallic cinematic drum trailer sound\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.75
+    "attribution": "Composite of \"Metallic cinematic drum trailer sound\" & \"Thin metal plate drop\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.75,
+    "highpass": 28,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/551/551-preview.mp3", "trimStart": 0, "duration": 0.72, "delay": 0, "gainDb": -1 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/3158/3158-preview.mp3", "trimStart": 0, "duration": 0.45, "delay": 0.01, "highpass": 1100, "gainDb": -9 }
+    ]
   },
   {
     "key": "clash_hit",
@@ -759,25 +840,34 @@
   },
   {
     "key": "synergy_link",
-    "title": "Shot light energy flowing",
+    "title": "Light energy flowing + Crystal resonance lock",
     "url": "https://assets.mixkit.co/active_storage/sfx/2589/2589-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2584/2584-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/magic/",
     "license": "Mixkit-Free",
-    "attribution": "\"Shot light energy flowing\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 1.15
+    "attribution": "Composite of \"Shot light energy flowing\" & \"Wine glass clink\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 1.12,
+    "highpass": 45,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2589/2589-preview.mp3", "trimStart": 0, "duration": 1.05, "delay": 0, "gainDb": -2 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/2936/2936-preview.mp3", "trimStart": 0, "duration": 0.65, "delay": 0.04, "highpass": 1200, "gainDb": -8 }
+    ]
   },
   {
     "key": "round_win",
-    "title": "Achievement bell",
+    "title": "Victory bronze bell + Deep drum weight",
     "url": "https://assets.mixkit.co/active_storage/sfx/600/600-preview.mp3",
     "backupUrl": "https://assets.mixkit.co/active_storage/sfx/2015/2015-preview.mp3",
     "pageUrl": "https://mixkit.co/free-sound-effects/win/",
     "license": "Mixkit-Free",
-    "attribution": "\"Achievement bell\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
-    "trimStart": 0,
-    "maxDuration": 0.9
+    "attribution": "Composite of \"Achievement bell\", \"Cinematic church bell hit\" & \"Deep cinematic subtle drum impact\", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree)",
+    "maxDuration": 0.92,
+    "highpass": 28,
+    "layers": [
+      { "url": "https://assets.mixkit.co/active_storage/sfx/600/600-preview.mp3", "trimStart": 0, "duration": 0.85, "delay": 0, "gainDb": -2 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/619/619-preview.mp3", "trimStart": 0, "duration": 0.88, "delay": 0, "lowpass": 1400, "gainDb": -6 },
+      { "url": "https://assets.mixkit.co/active_storage/sfx/549/549-preview.mp3", "trimStart": 0, "duration": 0.7, "delay": 0, "lowpass": 220, "gainDb": -7 }
+    ]
   },
   {
     "key": "match_victory",

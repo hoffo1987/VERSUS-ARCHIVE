@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T20:04:52.697Z",
+  "updated": "2026-12-07T22:58:03.128Z",
   "results": {
     "ui_hover": {
       "key": "ui_hover",
@@ -18,9 +18,9 @@
     "ui_hover_3": {
       "key": "ui_hover_3",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/2857/2857-preview.mp3",
+      "url": "https://assets.mixkit.co/active_storage/sfx/1137/1137-preview.mp3",
       "duration": 0.10449,
-      "gainDb": 8.5
+      "gainDb": 6
     },
     "ui_click": {
       "key": "ui_click",
@@ -39,44 +39,44 @@
     "ui_click_3": {
       "key": "ui_click_3",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/1109/1109-preview.mp3",
+      "url": "https://assets.mixkit.co/active_storage/sfx/1438/1438-preview.mp3",
       "duration": 0.182857,
-      "gainDb": 1.8
+      "gainDb": 0.2
     },
     "ui_reroll": {
       "key": "ui_reroll",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/200/200-preview.mp3",
-      "duration": 0.679184,
-      "gainDb": -2
+      "url": "https://assets.mixkit.co/active_storage/sfx/1474/1474-preview.mp3",
+      "duration": 0.626939,
+      "gainDb": 3.6
     },
     "ui_swap": {
       "key": "ui_swap",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/3114/3114-preview.mp3",
-      "duration": 0.940408,
-      "gainDb": 3.9
+      "url": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3",
+      "duration": 0.548571,
+      "gainDb": -1.6
     },
     "ui_denied": {
       "key": "ui_denied",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/2569/2569-preview.mp3",
-      "duration": 0.391837,
-      "gainDb": 1.1
+      "url": "https://assets.mixkit.co/active_storage/sfx/2182/2182-preview.mp3",
+      "duration": 0.339592,
+      "gainDb": 0.2
     },
     "ui_panel_open": {
       "key": "ui_panel_open",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/2574/2574-preview.mp3",
-      "duration": 0.600816,
-      "gainDb": -1.1
+      "url": "https://assets.mixkit.co/active_storage/sfx/1530/1530-preview.mp3",
+      "duration": 0.391837,
+      "gainDb": 5.4
     },
     "ui_panel_close": {
       "key": "ui_panel_close",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/2575/2575-preview.mp3",
-      "duration": 0.496327,
-      "gainDb": -1
+      "url": "https://assets.mixkit.co/active_storage/sfx/1104/1104-preview.mp3",
+      "duration": 0.339592,
+      "gainDb": 0.8
     },
     "ui_select_pick": {
       "key": "ui_select_pick",
@@ -88,37 +88,37 @@
     "ui_net_event": {
       "key": "ui_net_event",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/3116/3116-preview.mp3",
-      "duration": 0.679184,
-      "gainDb": 5.7
+      "url": "https://assets.mixkit.co/active_storage/sfx/931/931-preview.mp3",
+      "duration": 0.626939,
+      "gainDb": 3.3
     },
     "card_draw": {
       "key": "card_draw",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/1528/1528-preview.mp3",
-      "duration": 1.201633,
-      "gainDb": 3.7
+      "duration": 1.044898,
+      "gainDb": 4.5
     },
     "card_place": {
       "key": "card_place",
       "status": "ok",
       "url": "https://cdn.freesound.org/previews/422/422753_6616210-hq.mp3",
       "duration": 0.235102,
-      "gainDb": 2.3
+      "gainDb": 2
     },
     "card_place_2": {
       "key": "card_place_2",
       "status": "ok",
-      "url": "https://cdn.freesound.org/previews/369/369981_1196518-hq.mp3",
-      "duration": 0.600816,
-      "gainDb": 12.9
+      "url": "https://cdn.freesound.org/previews/666/666673_11885204-hq.mp3",
+      "duration": 0.548571,
+      "gainDb": -2
     },
     "card_place_3": {
       "key": "card_place_3",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/833/833-preview.mp3",
-      "duration": 0.626939,
-      "gainDb": 1.4
+      "url": "https://assets.mixkit.co/active_storage/sfx/3046/3046-preview.mp3",
+      "duration": 0.548571,
+      "gainDb": 3.9
     },
     "card_whoosh": {
       "key": "card_whoosh",
@@ -144,23 +144,23 @@
     "card_inspect_open": {
       "key": "card_inspect_open",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/2583/2583-preview.mp3",
-      "duration": 0.783673,
-      "gainDb": 22
+      "url": "https://assets.mixkit.co/active_storage/sfx/166/166-preview.mp3",
+      "duration": 0.496327,
+      "gainDb": 2.3
     },
     "card_inspect_close": {
       "key": "card_inspect_close",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/175/175-preview.mp3",
-      "duration": 0.444082,
-      "gainDb": 0.8
+      "url": "https://assets.mixkit.co/active_storage/sfx/2001/2001-preview.mp3",
+      "duration": 0.391837,
+      "gainDb": 2.7
     },
     "card_inspect_flip": {
       "key": "card_inspect_flip",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/1106/1106-preview.mp3",
-      "duration": 0.522449,
-      "gainDb": 4.7
+      "url": "https://assets.mixkit.co/active_storage/sfx/2002/2002-preview.mp3",
+      "duration": 0.365714,
+      "gainDb": 4.4
     },
     "rarity_rare": {
       "key": "rarity_rare",
@@ -173,14 +173,14 @@
       "key": "rarity_epic",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/2629/2629-preview.mp3",
-      "duration": 2.246531,
-      "gainDb": -1.7
+      "duration": 2.037551,
+      "gainDb": -0.9
     },
     "rarity_mythic_alert": {
       "key": "rarity_mythic_alert",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/2908/2908-preview.mp3",
-      "duration": 3.030204,
+      "duration": 2.977959,
       "gainDb": -2
     },
     "vfx_slash": {
@@ -229,8 +229,8 @@
       "key": "vfx_cosmic",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/2638/2638-preview.mp3",
-      "duration": 2.037551,
-      "gainDb": 1.5
+      "duration": 1.985306,
+      "gainDb": 3.2
     },
     "vfx_lightning": {
       "key": "vfx_lightning",
@@ -242,9 +242,9 @@
     "vfx_halftone": {
       "key": "vfx_halftone",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/3005/3005-preview.mp3",
-      "duration": 0.20898,
-      "gainDb": -0.6
+      "url": "https://assets.mixkit.co/active_storage/sfx/1513/1513-preview.mp3",
+      "duration": 0.470204,
+      "gainDb": -0.8
     },
     "vfx_aura": {
       "key": "vfx_aura",
@@ -284,9 +284,9 @@
     "mythic_snap": {
       "key": "mythic_snap",
       "status": "ok",
-      "url": "https://cdn.freesound.org/previews/593/593224_8407837-hq.mp3",
+      "url": "https://cdn.freesound.org/previews/106/106095_1554918-hq.mp3",
       "duration": 0.496327,
-      "gainDb": 8.1
+      "gainDb": -2
     },
     "mythic_coin": {
       "key": "mythic_coin",
@@ -320,8 +320,8 @@
       "key": "mythic_wings",
       "status": "ok",
       "url": "https://cdn.freesound.org/previews/561/561364_4582672-hq.mp3",
-      "duration": 1.38449,
-      "gainDb": 0.4
+      "duration": 1.332245,
+      "gainDb": 0.9
     },
     "mythic_portal": {
       "key": "mythic_portal",
@@ -389,16 +389,16 @@
     "stat_tick_2": {
       "key": "stat_tick_2",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/1120/1120-preview.mp3",
+      "url": "https://assets.mixkit.co/active_storage/sfx/1061/1061-preview.mp3",
       "duration": 0.10449,
-      "gainDb": 7.9
+      "gainDb": 14.9
     },
     "stat_bonus": {
       "key": "stat_bonus",
       "status": "ok",
-      "url": "https://assets.mixkit.co/active_storage/sfx/2038/2038-preview.mp3",
-      "duration": 0.444082,
-      "gainDb": 2.1
+      "url": "https://assets.mixkit.co/active_storage/sfx/1065/1065-preview.mp3",
+      "duration": 0.391837,
+      "gainDb": 8.6
     },
     "match_modifier": {
       "key": "match_modifier",
@@ -425,8 +425,8 @@
       "key": "round_plate",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/551/551-preview.mp3",
-      "duration": 0.783673,
-      "gainDb": -0.6
+      "duration": 0.757551,
+      "gainDb": 0.7
     },
     "clash_hit": {
       "key": "clash_hit",
@@ -467,15 +467,15 @@
       "key": "synergy_link",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/2589/2589-preview.mp3",
-      "duration": 1.201633,
-      "gainDb": -1.4
+      "duration": 1.097143,
+      "gainDb": 2.5
     },
     "round_win": {
       "key": "round_win",
       "status": "ok",
       "url": "https://assets.mixkit.co/active_storage/sfx/600/600-preview.mp3",
-      "duration": 0.940408,
-      "gainDb": -1.1
+      "duration": 0.914286,
+      "gainDb": -1.7
     },
     "match_victory": {
       "key": "match_victory",
