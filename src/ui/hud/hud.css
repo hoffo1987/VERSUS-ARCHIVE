@@ -1,0 +1,19 @@
+/* ───────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — HUD stylesheet index (docs/UI-DESIGN.md §8.1)
+   Tokens first, then the shared primitives, then one file per component.
+   Imported once by HUDController.ts.
+   ─────────────────────────────────────────────────────────────── */
+@import './tokens.css';
+@import './base.css';
+@import './css/targa.css';
+@import './css/masthead.css';
+@import './css/corners.css';
+@import './css/scheda.css';
+@import './css/duel.css';
+@import './css/victory.css';
+@import './css/sheet.css';
+@import './css/ticker.css';
+@import './css/team.css';
+@import './css/title.css';
+@import './css/lobby.css';
+@import './css/gallery.css';

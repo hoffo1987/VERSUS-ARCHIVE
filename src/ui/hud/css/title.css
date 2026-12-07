@@ -1,0 +1,179 @@
+/* ───────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — title column (docs/UI-DESIGN.md §1 «Titolo», §2 zone L, §5 --t-brand / --t-menu, §6 point 3, §10)
+   .va-title          unmeasured column, left of the 16:9 frame: ≤ 44% of the frame and short of the projected
+                      title slab (--title-col-w, written by TitleMenu.ts). No full-height ground.
+   .va-title__brand   measured panel: «VERSUS // ARCHIVE» (Syne 800, --t-brand) + the one-sentence rules
+   .va-title__menu    measured panel: the 4 entries (Oswald 600 --t-menu + description)
+   .va-title__foot    measured panel: the keys line
+   .va-lobby          measured panel (lobby.css), same grid area as the menu
+   Plates only behind brand, menu and foot. Never: backdrop-filter, glows, radial veils, text in a player colour.
+   Requires tokens.css + base.css.
+   ─────────────────────────────────────────────────────────────── */
+
+.va-title {
+  /* fallback until TitleMenu.ts writes the measured column */
+  --title-col-w: calc(0.44 * var(--frame-w) - var(--edge));
+  --title-pad-x: calc(2 * var(--bl));
+  --title-menu-w: min(100%, calc(58.3 * var(--u)));
+  --c-brass: #a68b5b; /* table brass: the «//» of the brand (large text, 5.9:1 on the plate) */
+  /* the brand fits the column (tokens.css computes these on :root, against the 44% column: recomputed here) */
+  --brand-col: calc(var(--title-col-w) - 2 * var(--title-pad-x) - 2px);
+  --t-brand: min(calc(14.4 * var(--u)), calc(var(--brand-col) / var(--brand-ratio)));
+
+  position: absolute;
+  inset-block: var(--edge) var(--edge-b);
+  inset-inline-start: calc(var(--frame-x) + var(--edge));
+  inline-size: var(--title-col-w);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'brand'
+    'slot'
+    '.'
+    'foot';
+  justify-items: start;
+  align-items: start;
+  row-gap: calc(2 * var(--gut));
+  pointer-events: none;
+}
+
+/* ── brand ───────────────────────────────────────────────────── */
+.va-title__brand {
+  grid-area: brand;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: calc(1.5 * var(--bl)) var(--title-pad-x) calc(2 * var(--bl));
+}
+.va-title__h1 {
+  margin: 0;
+  font: inherit;
+}
+.va-title__word {
+  display: block;
+  color: var(--c-ink-1);
+}
+.va-title__line {
+  display: block;
+  inline-size: max-content;
+  white-space: nowrap;
+}
+.va-title__slash {
+  color: var(--c-brass);
+}
+.va-title__rules {
+  margin: calc(1.5 * var(--bl)) 0 0;
+  max-inline-size: min(52ch, 100%);
+  color: var(--c-ink-2);
+  text-wrap: pretty;
+}
+
+/* lobby open: brand at 60%, no rules (the menu itself is hidden by TitleMenu.ts) */
+.va-title--lobby .va-title__word {
+  font-size: calc(var(--t-brand) * 0.6);
+}
+.va-title--lobby .va-title__rules {
+  display: none;
+}
+
+/* ── menu ────────────────────────────────────────────────────── */
+.va-title__menu {
+  grid-area: slot;
+  inline-size: var(--title-menu-w);
+  display: flex;
+  flex-direction: column;
+}
+.va-title__item {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr);
+  column-gap: calc(1.5 * var(--bl));
+  align-items: baseline;
+  align-content: center;
+  inline-size: 100%;
+  min-block-size: max(var(--hit), calc(5.5 * var(--u)));
+  padding: var(--bl) var(--title-pad-x);
+  text-align: start;
+  transition: background-color var(--dur-tap) var(--ease-enter);
+}
+.va-title__item + .va-title__item {
+  border-top: 1px solid var(--c-rule);
+}
+.va-title__num {
+  color: var(--c-ink-2);
+}
+.va-title__label {
+  display: block;
+  min-inline-size: 0;
+}
+.va-title__main {
+  color: var(--c-ink-1);
+}
+.va-title__desc {
+  margin-inline-start: var(--hb);
+  color: var(--c-ink-2);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .va-title__item:hover {
+    background-color: var(--c-kbd);
+  }
+  .va-title__item:hover .va-title__desc,
+  .va-title__item:hover .va-title__num {
+    color: var(--c-ink-1);
+  }
+}
+
+/* ── foot: the keys line ─────────────────────────────────────── */
+.va-title__foot {
+  grid-area: foot;
+  align-self: end;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: var(--hb) var(--title-pad-x);
+}
+.va-title__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: calc(1.5 * var(--bl));
+  row-gap: var(--hb);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.va-title__key {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--hb);
+  white-space: nowrap;
+}
+.va-title__keyword {
+  color: var(--c-ink-2);
+}
+/* touch screens have no keys */
+@media (hover: none) and (pointer: coarse) {
+  .va-title__foot {
+    display: none;
+  }
+}
+
+/* ── focus: inside the contained plates (paint containment clips an outer ring) ── */
+#hud .va-title__menu :focus-visible {
+  outline-offset: -2px;
+  box-shadow:
+    inset 0 0 0 2px var(--c-ink-1),
+    inset 0 0 0 4px var(--c-ground);
+}
+
+@media (forced-colors: active) {
+  #hud .va-title__menu :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+  .va-title__slash {
+    color: CanvasText;
+  }
+  .va-title__item + .va-title__item {
+    border-top-color: CanvasText;
+  }
+}

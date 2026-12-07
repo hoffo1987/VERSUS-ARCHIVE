@@ -5,8 +5,6 @@
    Requires tokens.css and base.css.
    ─────────────────────────────────────────────────────────────── */
 #hud .va-team {
-  /* one category column: 104 px at 720p */
-  --team-col: calc(26 * var(--bl));
   position: absolute;
   z-index: 5;
   contain: layout paint;
@@ -38,12 +36,16 @@
 
 /* ══ band ═══════════════════════════════════════════════════════ */
 #hud .va-team[data-variant='band'] {
+  --team-max: min(var(--span-8), calc(100 * var(--vw) - 2 * var(--edge)));
+  /* content width: 189 baselines (756 px at 720p: 7 columns of ≈ 102 + the seal column + the gaps),
+     capped by the band; the fixed table layout shares it equally between the 7 categories */
+  --team-w: min(calc(189 * var(--bl)), calc(var(--team-max) - 4 * var(--bl) - 2px));
   bottom: var(--edge-b);
   left: 0;
   right: 0;
   margin-inline: auto;
-  inline-size: fit-content;
-  max-inline-size: min(var(--span-8), calc(100 * var(--vw) - 2 * var(--edge)));
+  inline-size: calc(var(--team-w) + 4 * var(--bl) + 2px);
+  max-inline-size: var(--team-max);
   padding: var(--bl) calc(2 * var(--bl));
   /* the plate keeps its presses: a press on it is not a press «outside» (which closes the panel) */
   pointer-events: auto;
@@ -52,8 +54,11 @@
   transform: translateY(var(--move-s));
 }
 
+/* separate borders: the spacing also sits at both outer edges, hence the table is 2 baselines wider than the
+   content box and pulled back by one on each side */
 #hud .va-team__table {
   table-layout: fixed;
+  inline-size: calc(var(--team-w) + 2 * var(--bl));
   border-collapse: separate;
   border-spacing: var(--bl) 0;
   margin: 0 calc(-1 * var(--bl));
@@ -62,7 +67,7 @@
   font-size: var(--t-meta);
   line-height: var(--lh-meta);
 }
-#hud .va-team__table :is(th, td) {
+#hud .va-team__table :where(th, td) {
   padding: 0;
   font-weight: inherit;
   text-align: center;
@@ -79,7 +84,6 @@
 
 /* row 1: the category word (Oswald 500 UPPER); the current round on inverted paper */
 #hud .va-team__word {
-  inline-size: var(--team-col);
   font-family: var(--f-cond);
   font-weight: 500;
   font-size: var(--t-word);

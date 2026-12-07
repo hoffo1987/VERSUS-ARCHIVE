@@ -92,6 +92,8 @@ interface Lane {
 
 interface CountBtn {
   el: HTMLButtonElement;
+  /** the detail for screen readers (`aria-describedby`), outside the button so it is not part of its name */
+  detailEl: HTMLSpanElement;
   text: Setter;
   sr: Setter;
   detailSr: Setter;
@@ -245,10 +247,9 @@ export class TeamSheet implements TeamSheetApi {
         vis,
         p === 1 ? g('p2') : null,
         sr,
-        dsr,
       );
       const press = armedPress(el, () => this.pinCount(p), { stopKeys: true });
-      return { el, text: text(vis), sr: text(sr), detailSr: text(dsr), pressed: attr(el, 'aria-pressed'), press };
+      return { el, detailEl: dsr, text: text(vis), sr: text(sr), detailSr: text(dsr), pressed: attr(el, 'aria-pressed'), press };
     };
     this.counts = [countBtn(0), countBtn(1)];
     this.detailSeal = h('i', { class: 'va-g', dataset: { g: 'p1' }, 'aria-hidden': 'true' });
@@ -275,7 +276,16 @@ export class TeamSheet implements TeamSheetApi {
       },
       { stopKeys: true },
     );
-    const foot = h('div', { class: 'va-team__foot' }, this.counts[0].el, prompt, this.counts[1].el, closeBtn);
+    const foot = h(
+      'div',
+      { class: 'va-team__foot' },
+      this.counts[0].el,
+      prompt,
+      this.counts[1].el,
+      closeBtn,
+      this.counts[0].detailEl,
+      this.counts[1].detailEl,
+    );
     const band = h('div', { class: 'va-team__band' }, table, foot);
 
     /* ── lanes: two vertical plates ── */
