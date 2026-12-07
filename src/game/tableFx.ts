@@ -48,6 +48,8 @@ export function flyToSlot(
     apex?: number;
     spin?: number;
     onLand?: () => void;
+    /** Glass glint + emission pulse on landing (default true; off for a slab coming home beaten). */
+    glint?: boolean;
     /** Draws a ribbon of light behind the slab for the flight (owned by `fx`). */
     trail?: { fx: FxScope; color: string; width?: number };
   } = {},
@@ -99,7 +101,13 @@ export function flyToSlot(
       slab.body.rotation.set(0, 0, 0);
       stopTrail?.(0.22);
       // a slab removed from the table meanwhile (quit / new match) lands silently
-      if (g.parent) o.onLand?.();
+      if (g.parent) {
+        if (o.glint !== false) {
+          slab.sweep(0.55, 1.35);
+          slab.pulse(1.9, 0.45);
+        }
+        o.onLand?.();
+      }
     });
     // squash on contact (body scale in local z = vertical when flat)
     tl.to(slab.body.scale, { x: 1.04, y: 1.03, z: 0.7, duration: 0.05, ease: 'power2.out' });
@@ -228,14 +236,16 @@ export function liftOffFx(fx: FxScope, player: PlayerId, slot: number, color: st
   fx.vfx.sm.slots[player][slot]!.flare(1.4, 0.5);
 }
 
-
-
-/** Reroll: the slab is kicked off the pedestal, tumbling into the dark. */
+/** Reroll: the slab is kicked off the pedestal, tumbling into the dark with sparks & ghost echoes. */
 export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
   killSlabTweens(slab);
   const fx = vfx.scope();
   const g = slab.group;
   const ped = pedestalAnchor();
+  const accent = slab.spec.vfx.primaryColor;
+  // the pedestal's brass takes the kick; kintsugi gold stays the mythic signature
+  const metal = slab.spec.rarity === 'mythic' ? '#E6B84C' : '#A68B5B';
+  let stopTrail: ((fade?: number) => void) | null = null;
   fx.sfx('ui_reroll', { volume: 0.95 });
   return new Promise((resolve) => {
     const tl = gsap.timeline({
@@ -248,12 +258,15 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
     tl.to(g.rotation, { x: REST_TILT - 0.35, duration: 0.12, ease: 'power2.out' }, 0);
     tl.to(g.position, { y: ped.y - 0.12, duration: 0.12, ease: 'power2.out' }, 0);
     tl.call(() => {
-      vfx.sm.pedestal.kick(10, 0.9);
+      vfx.sm.pedestal.kick(12, 0.95);
+      // the discarded character streams away in its own colour
+      stopTrail = fx.trail(slab.body, { color: accent, width: 0.1, length: 16, intensity: 2.2 });
+      fx.shockwave([ped.x, 0.32, ped.z], { color: metal, radius: 1.6, duration: 0.42, facing: 'y', intensity: 1.8, thickness: 0.06 });
       fx.burst({
         count: 26,
         at: [ped.x, 0.55, ped.z],
-        ring: { radius: [0.5, 0.8] },
-        velocity: { radial: [0.8, 2], dir: [0, 1, -0.4], speed: [0.3, 0.8] },
+        ring: { radius: [0.5, 0.85] },
+        velocity: { radial: [0.8, 2.2], dir: [0, 1, -0.4], speed: [0.3, 0.9] },
         life: [0.5, 0.9],
         size: [0.22, 0.36],
         endScale: 2.2,
@@ -263,11 +276,33 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
         blend: 'alpha',
         intensity: [0.25, 0.4],
       });
+      fx.burst({
+        count: 22,
+        at: [ped.x, 0.4, ped.z],
+        ring: { radius: [0.7, 1.05] },
+        velocity: { dir: [0.2, 1, -0.5], cone: 0.7, speed: [2.2, 5.2] },
+        life: [0.22, 0.48],
+        size: [0.02, 0.042],
+        color: ['#FFD9A0', '#E6B84C', accent],
+        gravity: 6.5,
+        shape: 'spark',
+        stretch: 3.5,
+        hot: 0.8,
+        intensity: 2.6,
+      });
       vfx.sm.rig.addTrauma(0.18);
     }, [], 0.12);
+    for (const gt of [0.18, 0.28]) {
+      tl.call(() => {
+        const gh = fx.ghost(slab, { color: accent, opacity: 0.38, intensity: 1.2, portrait: 0.4, duration: 0.25 });
+        fx.tween(gh.opacity, { value: 0, duration: 0.22, ease: 'power1.in' });
+      }, [], gt);
+    }
     tl.to(g.position, { y: ped.y + 2.6, z: ped.z - 5.5, x: ped.x + 1.4, duration: 0.65, ease: 'power2.in' }, 0.12);
     tl.to(g.rotation, { x: REST_TILT - 4.2, z: 1.6, y: 0.8, duration: 0.65, ease: 'power1.in' }, 0.12);
     tl.to(g.scale, { x: 0.6, y: 0.6, z: 0.6, duration: 0.65, ease: 'power2.in' }, 0.12);
     tl.call(() => slab.setDim(1, 0.3), [], 0.3);
+    // the trail follows the whole tumble and fades with the slab into the dark (gone before it is disposed)
+    tl.call(() => stopTrail?.(0.2), [], 0.56);
   });
 }

@@ -580,6 +580,7 @@ const supernovaWing: CinematicDef = {
   id: 'supernova-wing',
   title: 'ALA DELLA SUPERNOVA',
   subtitle: "Sephiroth — un'ala sola basta",
+  owner: 'sephiroth',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character } = ctx;
     const flock = createFlock(ctx);

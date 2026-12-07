@@ -176,6 +176,7 @@ const ultrakillRicochet: CinematicDef = {
   id: 'ultrakill-ricochet',
   title: 'RIMBALZO ULTRAKILL',
   subtitle: 'V1 — la moneta decide. Il sangue è carburante.',
+  owner: 'v1',
   fn: (ctx, tl) => {
     const { fx, character, colors, slab } = ctx;
     const BLUE = colors.primaryHex; // #2A6BFF

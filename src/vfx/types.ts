@@ -47,6 +47,14 @@ export interface CinematicDef {
   id: string;
   /** Editorial title card shown by the HUD (Italian / original-flavoured). */
   title: string;
+  /** «Name — line», written for `owner`. The HUD gets it through `cinematicCard()` (mythicCinematics.ts). */
   subtitle: string;
+  /**
+   * Roster id of the character the subtitle names (null: it names no one and fits whoever plays it). Any other
+   * character that borrows the sequence gets a card under its own name.
+   */
+  owner: string | null;
+  /** Other roster ids the subtitle's line also fits: they get it after their own name instead of their tagline. */
+  lineFits?: readonly string[];
   fn: EntranceFn;
 }

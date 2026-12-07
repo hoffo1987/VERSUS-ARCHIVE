@@ -357,6 +357,7 @@ const judgmentCut: CinematicDef = {
   id: 'judgment-cut',
   title: 'TAGLIO DEL GIUDIZIO',
   subtitle: 'Vergil — lo spazio si apre in otto. Clic.',
+  owner: 'vergil',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, colors } = ctx;
     const BLUE = colors.primaryHex; // #2A4BD7

@@ -267,6 +267,7 @@ const onePunch: CinematicDef = {
   id: 'one-punch',
   title: 'UN PUGNO. BASTA.',
   subtitle: 'Saitama — Pugno Normale. Niente di speciale.',
+  owner: 'saitama',
   fn: (ctx, tl) => {
     const { fx, slab, character, pedestalTop, tableSlabs } = ctx;
     const rig = ctx.sm.rig;

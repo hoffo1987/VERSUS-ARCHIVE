@@ -406,6 +406,7 @@ const kyokaSuigetsu: CinematicDef = {
   id: 'kyoka-suigetsu',
   title: "SPECCHIO E LUNA NELL'ACQUA",
   subtitle: "Aizen — da quando ti sei illuso che fosse lì?",
+  owner: 'sosuke-aizen',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character } = ctx;
     const camera = fx.camera;

@@ -421,6 +421,8 @@ const ripAndTear: CinematicDef = {
   id: 'rip-and-tear',
   title: 'STRAPPA E LACERA',
   subtitle: "Doom Slayer — l'inferno ha bussato",
+  owner: 'doom-slayer',
+  lineFits: ['darkseid'],
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, pedestalTop, tableSlabs } = ctx;
     const sfxKey = character.vfx.sfxKey || 'mythic_rumble';

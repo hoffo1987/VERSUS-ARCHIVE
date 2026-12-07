@@ -210,6 +210,7 @@ const speedforceBlitz: CinematicDef = {
   id: 'speedforce-blitz',
   title: 'BLITZ DELLA FORZA VELOCE',
   subtitle: 'Tre giri di tavolo prima che tu batta ciglio',
+  owner: null,
   fn: (ctx, tl) => {
     const { fx, slab, rest, colors, character } = ctx;
     const R = rest.position;

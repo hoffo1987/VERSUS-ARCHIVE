@@ -273,6 +273,7 @@ const atomicReassemble: CinematicDef = {
   id: 'atomic-reassemble',
   title: 'RICOMPOSIZIONE ATOMICA',
   subtitle: 'Dr. Manhattan — ogni atomo al suo posto',
+  owner: 'dr-manhattan',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, colors } = ctx;
     const BLUE = colors.primaryHex || BLUE_FALLBACK;

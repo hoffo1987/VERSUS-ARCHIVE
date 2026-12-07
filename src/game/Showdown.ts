@@ -5,6 +5,7 @@ import {
   FACE_YAW,
   LOSER_KNOCK,
   LOSER_REST,
+  PEDESTAL,
   PLAYER_COLORS,
   SLAB,
   WINNER_REST,
@@ -22,6 +23,10 @@ import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } 
 
 const WARM = '#FFE9CF';
 const GOLD = '#E6B84C';
+/** Radius of the duel floor ring under each contender (clear of the VERSUS plaque in front of the pedestal). */
+const DUEL_RING_R = 0.7;
+/** Clear of the pedestal foundation (its basalt step reaches baseR + 0.16) with a little margin. */
+const PEDESTAL_FOOT = PEDESTAL.baseR + 0.2;
 
 /** How hard a clash lands: an ordinary category, the one that decides the match, the sudden death. */
 type ClashLevel = 0 | 1 | 2;
@@ -38,6 +43,8 @@ export class Showdown {
   private readonly synergy: SynergyEngine;
   private readonly slabs: [(Slab | null)[], (Slab | null)[]];
   private victoryFx: FxScope | null = null;
+  /** Round effects still in flight (rise, clash, standoff, sudden death): a quit mid-showdown drops them (`reset`). */
+  private readonly scopes = new Set<FxScope>();
   private readonly aim = new THREE.Vector3();
   /**
    * Session guard set by the director for the running match: throws `Cancelled`
@@ -66,15 +73,29 @@ export class Showdown {
     }
   }
 
-  /** Drop whatever the victory scene left running (table cleared, new match, back to the title). */
+  /** Drop whatever the showdown left running (table cleared, new match, back to the title). */
   reset(): void {
+    for (const fx of [...this.scopes]) fx.dispose();
+    this.dropVictory();
+  }
+
+  /** Drop whatever the victory scene left running. */
+  private dropVictory(): void {
     this.victoryFx?.dispose();
     this.victoryFx = null;
     this.sm.panelSweep.park();
   }
 
-  async intro(): Promise<void> {
+  /** A round effect scope, tracked until it is disposed (on its own timer, or by `reset`). */
+  private scope(): FxScope {
     const fx = this.vfx.scope();
+    this.scopes.add(fx);
+    fx.onDispose(() => this.scopes.delete(fx));
+    return fx;
+  }
+
+  async intro(): Promise<void> {
+    const fx = this.scope();
     fx.sfx('rarity_epic', { volume: 0.6 });
     this.synergy.setLevel(0.3, 0.8);
     this.sm.setTurn(null);
@@ -102,7 +123,7 @@ export class Showdown {
     const b = this.slabs[1][index];
     if (!a || !b) throw new Error(`showdown: empty slot ${index}`);
     const pair: [Slab, Slab] = [a, b];
-    const fx = this.vfx.scope();
+    const fx = this.scope();
     fx.sfx('card_whoosh', { volume: 0.55 });
     await Promise.all(
       pair.map((slab, i) => {
@@ -134,10 +155,26 @@ export class Showdown {
               g.rotation.set(FLAT * (1 - t), yaw * t, 0);
             },
             onComplete: () => {
+              // quit mid-rise: the scope (trail, rings) is gone with the table, only release the round
+              if (fx.isDisposed) return resolve();
               stopTrail(0.3);
-              slab.sweep(0.7, 1.2);
-              // each contender arrives in its own colour: a rim flash from its side of the table
+              slab.sweep(0.7, 1.35);
+              slab.pulse(2.0, 0.6);
+              // each contender arrives in its own colour: a rim flash from its side + a duel ring on the basalt
               fx.light([to.x * 2.1, to.y + 0.3, to.z + 0.9], { color: col, intensity: 16, duration: 0.8, attack: 0.08, distance: 7 });
+              // the duel mark sits right at the pedestal's foot: the ring is pushed out along the pedestal radius
+              // so it lies whole on the basalt, in front of and outside its contender (P1 and P2 never overlap)
+              const rx = to.x - PEDESTAL.x;
+              const rz = to.z - PEDESTAL.z;
+              const k = (PEDESTAL_FOOT + DUEL_RING_R) / Math.hypot(rx, rz);
+              fx.shockwave([PEDESTAL.x + rx * k, 0.08, PEDESTAL.z + rz * k], {
+                color: col,
+                radius: DUEL_RING_R,
+                duration: 0.65,
+                facing: 'y',
+                intensity: 1.5,
+                thickness: 0.08,
+              });
               resolve();
             },
           });
@@ -158,6 +195,8 @@ export class Showdown {
         return flyToSlot(slab, p, index, {
           duration: 0.55,
           apex: 2.0,
+          // the beaten slab goes home without the celebratory glint (it is dimmed on arrival)
+          glint: winner === null || winner === p,
           onLand: () => {
             if (this.alive()) landingFx(this.vfx, p, index, PLAYER_COLORS[p], 0.55);
           },
@@ -182,10 +221,11 @@ export class Showdown {
     const wFrom = duelAnchor(winner);
     const lAt = duelAnchor(loser);
     const contact = new THREE.Vector3(lAt.x - sign * 0.52, lAt.y + 0.05, lAt.z + 0.06);
+    const flareAt = new THREE.Vector3();
     const wCol = w.spec.vfx.primaryColor;
     const rig = this.sm.rig;
     const key = this.sm.key;
-    const fx = this.vfx.scope();
+    const fx = this.scope();
     const tl = fx.timeline();
     const unSlow = this.vfx.registerSlowable(tl);
     fx.onDispose(unSlow);
@@ -291,6 +331,12 @@ export class Showdown {
       fx.shockwave(contact, { color: wCol, radius: big ? 2.6 : heavy ? 2.1 : 1.7, duration: 0.42, facing: 'camera', intensity: 2.4 });
       fx.shockwave(contact, { color: '#FFF4E4', radius: big ? 1.3 : 0.9, duration: 0.22, facing: 'camera', intensity: 3, thickness: 0.16 });
       fx.shockwave([contact.x, 0.06, contact.z], { color: wCol, radius: big ? 4.6 : heavy ? 3.8 : 2.9, duration: 0.65, facing: 'y', intensity: 1.3, thickness: 0.05 });
+      // razor X-flare & star on the contact point, drawn just in front of the two slabs: at `contact` itself the
+      // flare would sit behind both slabs' faces and the depth test would cut away all but the gap between them
+      fx.camera.getWorldPosition(flareAt).sub(contact).normalize().multiplyScalar(0.45).add(contact);
+      fx.slash(flareAt, { angle: 0.52 * sign, length: big ? 3.0 : 2.15, width: 0.055, color: '#FFF4E4', duration: 0.22, intensity: 3.8 });
+      fx.slash(flareAt, { angle: -0.68 * sign, length: big ? 2.4 : 1.7, width: 0.04, color: wCol, duration: 0.26, intensity: 3.2 });
+      fx.burst({ count: 1, at: flareAt, life: 0.24, size: big ? 0.72 : 0.52, endScale: 0.15, color: '#FFF4E4', shape: 'star', intensity: 5.5, spin: 3 });
       fx.light(contact, { color: wCol, intensity: big ? 64 : heavy ? 46 : 36, duration: 0.55, distance: 9 });
       fx.flash(wCol, big ? 0.55 : heavy ? 0.42 : 0.32, 0.3);
       fx.shake(big ? 0.62 : heavy ? 0.52 : 0.42);
@@ -354,14 +400,17 @@ export class Showdown {
       }
       key.setAngle(0.3, 0.5);
     }, [], 0.55);
-    await new Promise<void>((r) => tl.eventCallback('onComplete', () => r()));
+    await new Promise<void>((r) => {
+      tl.eventCallback('onComplete', () => r());
+      fx.onDispose(r); // dropped by reset(): the killed timeline never completes
+    });
     unSlow();
     gsap.delayedCall(1.6, () => fx.dispose());
   }
 
   /** Equal totals: both charge, meet in the middle, recoil. */
   private async standoff(pair: [Slab, Slab]): Promise<void> {
-    const fx = this.vfx.scope();
+    const fx = this.scope();
     const tl = fx.timeline();
     const unSlow = this.vfx.registerSlowable(tl);
     fx.onDispose(unSlow);
@@ -397,7 +446,10 @@ export class Showdown {
       fx.shock(mid, { strength: 0.024, duration: 0.5, radius: 0.7 });
       this.sm.rig.kick(0, -0.05, 0);
     }, [], 0.34);
-    await new Promise<void>((r) => tl.eventCallback('onComplete', () => r()));
+    await new Promise<void>((r) => {
+      tl.eventCallback('onComplete', () => r());
+      fx.onDispose(r); // dropped by reset(): the killed timeline never completes
+    });
     unSlow();
     gsap.delayedCall(1.5, () => fx.dispose());
   }
@@ -440,7 +492,7 @@ export class Showdown {
   }
 
   async suddenDeath(r: SuddenDeathResult): Promise<void> {
-    const fx = this.vfx.scope();
+    const fx = this.scope();
     const post = this.vfx.rm.post;
     const rig = this.sm.rig;
     fx.sfx('rarity_mythic_alert', { volume: 0.85 });
@@ -512,7 +564,7 @@ export class Showdown {
   }
 
   async victory(s: MatchSummary): Promise<void> {
-    this.reset();
+    this.dropVictory();
     const fx = (this.victoryFx = this.vfx.scope());
     const w = s.winner;
     const col = PLAYER_COLORS[w];

@@ -295,6 +295,7 @@ const latverianDecree: CinematicDef = {
   id: 'latverian-decree',
   title: 'DECRETO LATVERIANO',
   subtitle: 'Doctor Doom — Destino non chiede: decreta',
+  owner: 'doctor-doom',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character } = ctx;
     const g = slab.group;

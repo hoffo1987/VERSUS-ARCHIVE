@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { uniform } from 'three/tsl';
+import { texture, uniform } from 'three/tsl';
 import type { RendererManager, PostUniforms } from '../engine/RendererManager';
 import type { SceneManager } from '../engine/SceneManager';
 import type { AudioManager, PlayOptions, Voice } from '../engine/AudioManager';
@@ -19,6 +19,7 @@ import {
   glowMaterial,
   Ribbon,
   type FxHandle,
+  type GhostSource,
   type ShockwaveOptions,
   type SlashOptions,
   type BeamOptions,
@@ -31,6 +32,7 @@ import {
   type GlowMaterialHandle,
 } from './meshFx';
 import { CrackDecals } from './crackDecals';
+import { makeCrescentArc, makeSplitHalf, makePedestalBrand } from './archetypes/slash';
 
 /** prefers-reduced-motion: screen-space distortion is toned down. */
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -150,6 +152,7 @@ export class VFXManager {
   density = 1;
   private readonly projected = new THREE.Vector3();
   private warmRibbon: Ribbon | null = null;
+  private warmFx: FxScope | null = null;
   private readonly updatables = new Set<(dt: number, t: number) => void>();
   private hitStopLeft = 0;
   private hitStopScale = 1;
@@ -209,20 +212,59 @@ export class VFXManager {
 
   /**
    * Boot warm-up: effects whose materials are only built on demand, staged once so their programs exist
-   * before a match (three keeps them for the session). Add the group to the scene before the boot precompile,
-   * call `endWarmup()` once the curtain lifts.
+   * before a match (three keeps them for the session, see RendererManager.retainShaders). Add the group to the
+   * scene before the boot precompile, call `endWarmup()` once the curtain lifts.
    */
   warmup(): THREE.Group {
     const g = new THREE.Group();
     g.name = 'vfx-warmup';
     if (!this.warmRibbon) this.warmRibbon = new Ribbon(g, {});
     g.add(this.warmRibbon.mesh);
+    this.warmFx?.dispose();
+    this.warmFx = this.stageWarmEffects(g);
     return g;
   }
 
   endWarmup(): void {
     this.warmRibbon?.dispose();
     this.warmRibbon = null;
+    this.warmFx?.dispose();
+    this.warmFx = null;
+  }
+
+  /**
+   * One instance of each program that used to compile on its first use mid-match: the slash entrance's
+   * crescent arc, split half and pedestal brand (uniform-driven, shared by every palette) and the meshFx
+   * slash / ghost / shockwave of clashes and rerolls. Parked under the floor, every intensity / opacity at 0,
+   * the meshFx tweens delayed past the boot: the scope removes and disposes all of it in `endWarmup()`.
+   */
+  private stageWarmEffects(g: THREE.Group): FxScope {
+    const fx = this.scope();
+    const park = fx.add(new THREE.Group(), g);
+    park.name = 'vfx-warmup-park';
+    park.position.y = -50;
+    park.add(
+      makeCrescentArc(fx, uniform(0), 1, 1.5, Math.PI, '#FFFFFF', '#808080').mesh,
+      makeSplitHalf(fx, 1, '#FFFFFF').mesh,
+      makePedestalBrand(fx, '#FFFFFF', '#808080').mesh,
+    );
+    const parked = { delay: 3600, intensity: 0 };
+    fx.track(slash(park, this.camera, [0, 0, 0], parked));
+    fx.track(shockwave(park, this.camera, [0, 0, 0], parked));
+    // a ghost only reads its slab's transform and portrait sampler: a blank stand-in compiles the same program
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 2;
+    const blank = fx.track(new THREE.CanvasTexture(canvas));
+    blank.colorSpace = THREE.SRGBColorSpace;
+    const stand: GhostSource = {
+      group: new THREE.Group(),
+      spec: { vfx: { primaryColor: '#808080' } },
+      portraitNode: texture(blank),
+      portraitRepeat: uniform(new THREE.Vector2(1, 1)),
+      portraitOffset: uniform(new THREE.Vector2(0, 0)),
+    };
+    fx.track(ghost(park, stand, { opacity: 0 }));
+    return fx;
   }
 
   /** Register a per-frame callback; returns an unsubscribe function. */

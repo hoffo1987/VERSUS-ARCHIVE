@@ -1,4 +1,5 @@
 import type { CinematicDef } from './types';
+import type { CharacterData } from '../data/roster';
 import domainVoid from './cinematics/domain-void';
 import judgmentCut from './cinematics/judgment-cut';
 import onePunch from './cinematics/one-punch';
@@ -53,3 +54,18 @@ const LIST: CinematicDef[] = [
 
 export const MYTHIC_CINEMATICS: Record<string, CinematicDef> = Object.fromEntries(LIST.map((c) => [c.id, c]));
 export const CINEMATIC_IDS: readonly string[] = LIST.map((c) => c.id);
+
+/**
+ * Title card of `def` played by `character`. The subtitle is written for the cinematic's owner and names them;
+ * a character that borrows the sequence gets its own name, followed by the authored line where `lineFits` lists
+ * it and by its own tagline otherwise.
+ */
+export function cinematicCard(
+  def: CinematicDef,
+  character: Pick<CharacterData, 'id' | 'name' | 'tagline'>,
+): { title: string; subtitle: string } {
+  if (def.owner === null || def.owner === character.id) return { title: def.title, subtitle: def.subtitle };
+  const cut = def.subtitle.indexOf(' — ');
+  const line = cut >= 0 && def.lineFits?.includes(character.id) ? def.subtitle.slice(cut + 3) : character.tagline;
+  return { title: def.title, subtitle: `${character.name} — ${line}` };
+}

@@ -183,6 +183,7 @@ const gasterFlash: CinematicDef = {
   id: 'gaster-flash',
   title: 'FLASH GASTER',
   subtitle: 'Sans — heh. ti stai divertendo?',
+  owner: 'sans',
   fn: (ctx, tl) => {
     const { fx, slab, character, rest, pedestalTop, tableSlabs } = ctx;
     const rig = ctx.sm.rig;

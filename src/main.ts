@@ -13,6 +13,7 @@ import { SceneManager } from './engine/SceneManager';
 import { SlabFactory } from './engine/SlabFactory';
 import { AudioManager } from './engine/AudioManager';
 import { ensureFonts } from './engine/textures';
+import { setSurfaceDetail } from './engine/materials';
 import { SFX_MANIFEST } from './config/sfxManifest';
 import { VFXManager } from './vfx/VFXManager';
 import { EntranceDirector } from './vfx/EntranceDirector';
@@ -103,6 +104,9 @@ async function boot(): Promise<void> {
     onLost(info);
     fatal('GPU persa', `Il contesto grafico ${info.api} si è interrotto (driver, sospensione o memoria esaurita). Ricarica per riaprire il caveau.`);
   };
+
+  // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high
+  setSurfaceDetail((rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);

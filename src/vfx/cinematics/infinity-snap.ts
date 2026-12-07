@@ -309,6 +309,7 @@ const infinitySnap: CinematicDef = {
   id: 'infinity-snap',
   title: "SCHIOCCO DELL'INFINITO",
   subtitle: 'Thanos — perfettamente bilanciato, come ogni cosa dovrebbe essere',
+  owner: 'thanos',
   fn: (ctx, tl) => {
     const { fx, rest, character, pedestalTop } = ctx;
 

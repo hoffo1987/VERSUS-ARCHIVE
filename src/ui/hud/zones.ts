@@ -23,6 +23,7 @@ import {
   slotCenter,
   type PlayerId,
 } from '../../engine/layout';
+import { RAIL_ASPECT } from '../../engine/textures';
 import { setVar } from './dom';
 import { AUDIT, auditRegistry } from './motion';
 import type { HudPhase } from './types';
@@ -196,22 +197,35 @@ function aabb(out: THREE.Vector3[], x0: number, x1: number, y0: number, y1: numb
 
 /*
  * Scene geometry that layout.ts does not export (SceneManager): keep in step with it.
- * - Slot well: brass lip SLOT_WELL + 0.07 (rim 0.035 around the well); engraved caption 0.96 × 0.18 centred at
- *   z + H/2 + 0.14, so the slot reaches z + 1.10 towards the camera; y 0 … 0.2 covers the lip spring, the lying
- *   slab and its hover.
- * - Score LED bezel 0.52 × 0.04 × 0.2 and turn bar bezel (4.2 + 0.16) × 0.04 × 0.17, rotated onto the chamfer.
- * - Side decal 2.6 × 0.65 at (panel centre x, 0.002, panel z1 + 0.34).
+ * - Slot well: brass lip SLOT_WELL + 0.076 plus its 0.003 bevel (rim 0.041 around the well); engraved caption
+ *   0.96 × 0.18 centred at z + H/2 + 0.14, so the slot reaches z + 1.10 towards the camera; y 0 … 0.2 covers the lip
+ *   spring, the lying slab and its hover.
+ * - Front console (buildFrontChamfer), rotated onto the chamfer, local y from the chamfer face with its 0.031 bevel
+ *   lift included: per side a brass backing plate (LED span + 0.76 + 0.06) × 0.26 under the score lunettes, LED lenses
+ *   on top at 0.063; the turn bar lunette (4.2 + 0.22) × 0.19, its centre clasp 0.21 deep reaching 0.067.
+ * - Side decal 2.6 × (2.6 / RAIL_ASPECT) at (panel centre x, 0.0325, panel z1 + 0.27).
  * - Showdown wind-up (Showdown.ts): the winner backs off 0.34 outwards and 0.12 forwards, yaw +0.18, roll 0.16.
  */
-const LIP_RIM = 0.035;
+const LIP_RIM = 0.041;
 const CAPTION_REACH = SLOT_WELL.H / 2 + 0.14 + 0.09;
 const SLOT_TOP_Y = 0.2;
-const LED_BEZEL = { w: 0.52, h: 0.04, d: 0.2 } as const;
-const TURN_BAR_BEZEL = { w: 4.2 + 0.16, h: 0.04, d: 0.17 } as const;
-const DECAL = { w: 2.6, d: 0.65, dz: 0.34 } as const;
+const CONSOLE = { plateMargin: (0.76 + 0.06) / 2, plateD: 0.26, top: 0.067, barW: 4.2 + 0.22, barD: 0.21 } as const;
+const DECAL = { w: 2.6, d: 2.6 / RAIL_ASPECT, y: 0.03, dz: 0.27 } as const;
 const WIND_UP = { x: 0.34, z: 0.12, yaw: 0.18, roll: 0.16 } as const;
-/** Pedestal: base ring radius + 0.06 at y 0 and 0.14, drum r 0.92 at the disc top. */
-const PEDESTAL_RING = { r: PEDESTAL.baseR + 0.06, y: [0, 0.14], drumR: 0.92, n: 24 } as const;
+/**
+ * Pedestal outline as rings [radius, y]: the basalt step (r baseR + 0.16, BASALT_TOP 0.03 … 0.072), the brass anchor
+ * lugs and their bolts (r ≤ 1.44, y ≤ 0.135), the collar on the base (r baseR + 0.03, y 0.166), the caliper arms over
+ * the gear (r 1.27, y 0.255) and the drum's brass bezel at the disc top.
+ */
+const PEDESTAL_RINGS: readonly (readonly [number, number])[] = [
+  [PEDESTAL.baseR + 0.16, 0.03],
+  [PEDESTAL.baseR + 0.16, 0.072],
+  [1.44, 0.135],
+  [PEDESTAL.baseR + 0.03, 0.166],
+  [1.27, 0.255],
+  [0.935, PEDESTAL.discTopY + 0.015],
+];
+const PEDESTAL_SAMPLES = 48;
 /** Mythic cinema: the rest slab scaled by 25%. Title: the rest slab inflated by 0.2 u. */
 const MYTHIC_SCALE = 1.25;
 const TITLE_INFLATE = 0.2;
@@ -242,16 +256,15 @@ function geometry(): Map<string, Geometry> {
       map.set(slotId(p, i), { points: pts });
     }
 
-  // pedestal: base ring + drum
+  // pedestal: foundation step, lugs, collar, calipers, drum (polygons circumscribing each ring)
   {
     const pts: THREE.Vector3[] = [];
-    const R = PEDESTAL_RING;
-    for (let k = 0; k < R.n; k++) {
-      const a = (k / R.n) * Math.PI * 2;
-      const cx = Math.cos(a);
-      const sz = Math.sin(a);
-      for (const y of R.y) pts.push(new THREE.Vector3(PEDESTAL.x + cx * R.r, y, PEDESTAL.z + sz * R.r));
-      pts.push(new THREE.Vector3(PEDESTAL.x + cx * R.drumR, PEDESTAL.discTopY, PEDESTAL.z + sz * R.drumR));
+    const out = 1 / Math.cos(Math.PI / PEDESTAL_SAMPLES);
+    for (let k = 0; k < PEDESTAL_SAMPLES; k++) {
+      const a = (k / PEDESTAL_SAMPLES) * Math.PI * 2;
+      const cx = Math.cos(a) * out;
+      const sz = Math.sin(a) * out;
+      for (const [r, y] of PEDESTAL_RINGS) pts.push(new THREE.Vector3(PEDESTAL.x + cx * r, y, PEDESTAL.z + sz * r));
     }
     map.set('pedestal', { points: pts });
   }
@@ -331,21 +344,20 @@ function geometry(): Map<string, Geometry> {
     map.set(`duel.${PLAYER_NAMES[p]}`, { points: pts, top });
   }
 
-  // front chamfer: score LED bezels + turn bar bezel
+  // front chamfer console: the two score plates + the turn bar lunette and clasp
   {
     const slope = Math.atan2(TABLE.chamferDrop, TABLE.maxZ - TABLE.chamferZ);
     const rot = new THREE.Euler(slope, 0, 0);
-    const led: LocalBox = { x0: -LED_BEZEL.w / 2, x1: LED_BEZEL.w / 2, y0: -LED_BEZEL.h / 2, y1: 0.04, z0: -LED_BEZEL.d / 2, z1: LED_BEZEL.d / 2 };
+    const C = CONSOLE;
     const pts: THREE.Vector3[] = [];
-    for (const p of SEATS) for (let i = 0; i < 7; i++) corners(pts, scoreLedPosition(p, i), rot, led);
-    const bar: LocalBox = {
-      x0: -TURN_BAR_BEZEL.w / 2,
-      x1: TURN_BAR_BEZEL.w / 2,
-      y0: -TURN_BAR_BEZEL.h / 2,
-      y1: 0.04,
-      z0: -TURN_BAR_BEZEL.d / 2,
-      z1: TURN_BAR_BEZEL.d / 2,
-    };
+    for (const p of SEATS) {
+      const first = scoreLedPosition(p, 0);
+      const last = scoreLedPosition(p, 6);
+      const hw = Math.abs(first.x - last.x) / 2 + C.plateMargin;
+      const plate: LocalBox = { x0: -hw, x1: hw, y0: 0, y1: C.top, z0: -C.plateD / 2, z1: C.plateD / 2 };
+      corners(pts, first.clone().add(last).multiplyScalar(0.5), rot, plate);
+    }
+    const bar: LocalBox = { x0: -C.barW / 2, x1: C.barW / 2, y0: 0, y1: C.top, z0: -C.barD / 2, z1: C.barD / 2 };
     corners(pts, scoreLedPosition(0, 0).setX(0), rot, bar);
     map.set('rail', { points: pts });
   }
@@ -356,7 +368,7 @@ function geometry(): Map<string, Geometry> {
     const cx = (b.x0 + b.x1) / 2;
     const cz = b.z1 + DECAL.dz;
     const pts: THREE.Vector3[] = [];
-    aabb(pts, cx - DECAL.w / 2, cx + DECAL.w / 2, 0, 0.004, cz - DECAL.d / 2, cz + DECAL.d / 2);
+    aabb(pts, cx - DECAL.w / 2, cx + DECAL.w / 2, DECAL.y, DECAL.y + 0.004, cz - DECAL.d / 2, cz + DECAL.d / 2);
     map.set(`decal.${PLAYER_NAMES[p]}`, { points: pts });
   }
 

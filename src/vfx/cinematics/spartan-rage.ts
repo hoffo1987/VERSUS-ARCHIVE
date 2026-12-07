@@ -463,6 +463,7 @@ const spartanRage: CinematicDef = {
   id: 'spartan-rage',
   title: 'IRA SPARTANA',
   subtitle: 'Kratos — catene, cenere, vendetta',
+  owner: 'kratos',
   fn: (ctx: EntranceContext, tl) => {
     const { fx, rest, character, slab } = ctx;
     const core = rest.position.clone();

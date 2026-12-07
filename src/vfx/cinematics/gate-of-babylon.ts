@@ -532,6 +532,7 @@ const gateOfBabylon: CinematicDef = {
   id: 'gate-of-babylon',
   title: 'PORTA DEL TESORO',
   subtitle: 'Gilgamesh — mille armi, un solo re',
+  owner: 'gilgamesh',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, colors } = ctx;
     const GOLD = colors.primaryHex;

@@ -485,6 +485,7 @@ const ultraSurge: CinematicDef = {
   id: 'ultra-surge',
   title: 'SOGLIA ULTRA',
   subtitle: 'Goku — il pilastro che buca il soffitto',
+  owner: 'goku',
   fn: (ctx, tl) => {
     const { fx, slab, character, colors, pedestalTop, tableSlabs } = ctx;
     const rig = ctx.sm.rig;

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   abs,
+  atan,
   dot,
   float,
   length,
@@ -8,6 +9,7 @@ import {
   normalView,
   positionViewDirection,
   positionWorld,
+  sin,
   smoothstep,
   time,
   uniform,
@@ -17,10 +19,12 @@ import {
 } from 'three/tsl';
 
 /**
- * Vault atmosphere, all in-engine and all cheap (a handful of additive quads, one noise tap each):
- *  - raking light shafts falling through the fissures of the back wall, with the pools they leave on the floor;
- *  - a slow floor mist around the plinth;
- *  - a travelling light bar that sweeps a player's inlay panel (victory).
+ * Vault atmosphere, all in-engine and cheap (a handful of additive quads, one or two noise taps each):
+ *  - raking light shafts falling through the fissures of the back wall, streaked with crepuscular rays (analytic
+ *    sines bent by the shaft's own noise, no extra noise tap), and the luminous pools they leave on the floor;
+ *  - a two-layer floor mist rolling around the plinth;
+ *  - a travelling light bar that sweeps a player's inlay panel (victory);
+ *  - the pedestal channel's spill on the basalt, leaking through the vernier ring's teeth.
  * Every layer follows the room ambience (`level`) and flares with the haze pulses of the OP flashes (`pulse`).
  */
 
@@ -53,14 +57,14 @@ export class Atmosphere {
   /** Haze flash 0..1.5, decays on its own tween. */
   readonly pulse = uniform(0);
   readonly pulseColor = uniform(new THREE.Color('#FFFFFF'));
-  /** Second sheet of every shaft + the mist: dropped on the low quality tier. */
+  /** Second sheet of every shaft + upper mist: dropped on the low quality tier. */
   private readonly extras: THREE.Object3D[] = [];
 
   constructor(o: AtmosphereOptions) {
     this.group.name = 'atmosphere';
-    const lit = this.tint.mul(this.level).add(this.pulseColor.mul(this.pulse).mul(0.7));
+    const lit = this.tint.mul(this.level).add(this.pulseColor.mul(this.pulse).mul(0.75));
 
-    // ── light shafts: vertical sheets leaving each fissure, sinking as they cross the room
+    // ── light shafts: vertical sheets leaving each fissure, with fine internal crepuscular ray striations
     const shaftMat = (gain: number, phase: number): THREE.MeshBasicNodeMaterial => {
       const m = additive();
       const along = uv().x; // 0 at the fissure, 1 at the far end
@@ -68,32 +72,40 @@ export class Atmosphere {
       const facing = abs(dot(normalView, positionViewDirection));
       const top = float(1).sub(along.mul(0.5));
       const body = smoothstep(top, top.sub(0.22), v).mul(smoothstep(0.0, 0.2, v));
-      const reach = float(1).sub(along).pow(1.6).mul(smoothstep(0.0, 0.03, along));
+      const coreBeam = smoothstep(top.sub(0.05), top.sub(0.18), v).mul(smoothstep(0.04, 0.26, v));
+      const reach = float(1).sub(along).pow(1.55).mul(smoothstep(0.0, 0.025, along));
       const n = mx_noise_float(
         vec3(positionWorld.x.mul(0.22).add(phase), positionWorld.y.mul(0.09).sub(time.mul(0.018)), positionWorld.z.mul(0.22).add(time.mul(0.03))),
       );
-      const drift = n.mul(0.4).add(0.6);
-      m.colorNode = lit;
+      // Fine crepuscular ray streaks along the raking slope (0.48, the beam's top edge falls by 0.5): two sines at an
+      // irrational ratio whose phase is bent by the shaft noise `n`, so they waver and drift without a second noise tap
+      const rayCoord = v.add(along.mul(0.48)).mul(16.0).add(phase);
+      const streakA = sin(rayCoord.add(n.mul(2.6)));
+      const streakB = sin(rayCoord.mul(2.31).sub(n.mul(3.4)).add(time.mul(0.05)));
+      const striations = streakA.mul(0.6).add(streakB.mul(0.4)).mul(0.2).add(0.72);
+      const drift = n.mul(0.38).add(0.65).mul(striations);
+      m.colorNode = lit.mul(float(1.0).add(coreBeam.mul(0.28)));
       // sheets seen edge-on fade out instead of drawing a hard line
       m.opacityNode = body.mul(reach).mul(drift).mul(smoothstep(0.04, 0.5, facing)).mul(gain);
       return m;
     };
     const shaftGeo = new THREE.PlaneGeometry(SHAFT_LEN, SHAFT_H);
     shaftGeo.translate(SHAFT_LEN / 2, 0, 0);
-    const matA = shaftMat(0.085, 0);
-    const matB = shaftMat(0.055, 7.3);
+    const matA = shaftMat(0.092, 0);
+    const matB = shaftMat(0.058, 7.3);
 
     // ── light pools on the floor, one per fissure
     const poolMat = additive();
     {
       const along = uv().x;
       const across = abs(uv().y.sub(0.5)).mul(2.0);
-      const widen = along.mul(0.75).add(0.25);
-      const band = smoothstep(widen, widen.mul(0.25), across);
-      poolMat.colorNode = lit;
-      poolMat.opacityNode = band.mul(float(1).sub(along).pow(1.3)).mul(smoothstep(0.0, 0.02, along)).mul(0.16);
+      const widen = along.mul(0.75).add(0.24);
+      const band = smoothstep(widen, widen.mul(0.22), across);
+      const hotSlit = smoothstep(0.22, 0.0, along).mul(smoothstep(0.35, 0.0, across)).mul(0.65);
+      poolMat.colorNode = lit.mul(float(1.0).add(hotSlit));
+      poolMat.opacityNode = band.mul(float(1).sub(along).pow(1.3)).mul(smoothstep(0.0, 0.02, along)).mul(0.175);
     }
-    const poolGeo = new THREE.PlaneGeometry(SHAFT_LEN * 0.9, 2.6);
+    const poolGeo = new THREE.PlaneGeometry(SHAFT_LEN * 0.9, 2.8);
     poolGeo.translate(SHAFT_LEN * 0.45, 0, 0);
     poolGeo.rotateX(-Math.PI / 2);
 
@@ -123,10 +135,10 @@ export class Atmosphere {
       const a = mx_noise_float(vec3(p.x.mul(0.16).add(time.mul(0.022)), p.z.mul(0.16), time.mul(0.03)));
       const b = mx_noise_float(vec3(p.x.mul(0.47).sub(time.mul(0.03)), p.z.mul(0.47).add(time.mul(0.012)), 3.7));
       const cloud = smoothstep(-0.25, 0.85, a.add(b.mul(0.45)));
-      const rim = smoothstep(1.0, 0.35, length(uv().sub(0.5).mul(2.0)));
+      const rim = smoothstep(1.0, 0.32, length(uv().sub(0.5).mul(2.0)));
       const facing = abs(dot(normalView, positionViewDirection));
-      mistMat.colorNode = this.tint.mul(this.level.mul(0.55).add(0.1)).add(this.pulseColor.mul(this.pulse));
-      mistMat.opacityNode = cloud.mul(rim).mul(smoothstep(0.02, 0.35, facing)).mul(0.07);
+      mistMat.colorNode = this.tint.mul(this.level.mul(0.58).add(0.1)).add(this.pulseColor.mul(this.pulse));
+      mistMat.opacityNode = cloud.mul(rim).mul(smoothstep(0.02, 0.35, facing)).mul(0.075);
     }
     for (const [i, h] of [0.45, 1.05].entries()) {
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(64, 46), mistMat);
@@ -161,7 +173,7 @@ export class PanelSweep {
     const band = smoothstep(0.2, 0.0, abs(d)).mul(0.5).add(smoothstep(0.018, 0.0, abs(d)));
     const wake = smoothstep(-0.55, 0.0, d).mul(smoothstep(0.02, 0.0, d)).mul(0.16);
     const edge = smoothstep(0.0, 0.08, u.y).mul(smoothstep(1.0, 0.92, u.y)).mul(smoothstep(0.0, 0.04, u.x)).mul(smoothstep(1.0, 0.96, u.x));
-    m.colorNode = this.color.mul(1.5);
+    m.colorNode = this.color.mul(1.5).add(vec3(1.0, 0.97, 0.9).mul(smoothstep(0.01, 0.0, abs(d)).mul(0.7)));
     m.opacityNode = band.add(wake).mul(edge).mul(this.opacity).min(1.0);
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
     this.mesh.rotation.x = -Math.PI / 2;
@@ -183,16 +195,28 @@ export class PanelSweep {
   }
 }
 
-/** Soft spill of the pedestal channel light on the basalt around the base. */
+/**
+ * Soft caustic spill of the pedestal channel light on the basalt around the base (6.6 × 6.6 plane: uv radius 1 =
+ * 3.3 units). `vernierPhase` is the inner vernier ring's angle (rotation.y, any multiple of a tooth pitch away) and
+ * `teeth` its tooth count: the light leaking between the teeth turns with the ring, kicks included.
+ */
 export function pedestalSpillMaterial(
   color: THREE.UniformNode<'color', THREE.Color>,
   intensity: THREE.UniformNode<'float', number>,
+  vernierPhase: THREE.UniformNode<'float', number>,
+  teeth: number,
 ): THREE.MeshBasicNodeMaterial {
   const m = additive();
-  const r = length(uv().sub(0.5)).mul(2.0);
-  const halo = smoothstep(1.0, 0.42, r).mul(smoothstep(0.36, 0.5, r));
-  const breathe = mx_noise_float(vec3(uv().mul(vec2(5.0, 5.0)), time.mul(0.25))).mul(0.2).add(0.8);
-  m.colorNode = color;
-  m.opacityNode = halo.pow(1.6).mul(breathe).mul(intensity.mul(0.085).min(0.6));
+  const q = uv().sub(0.5).mul(2.0);
+  const r = length(q);
+  // the plane lies with its +v axis on world −z, so atan(v, u) grows with the ring's rotation.y
+  const ang = atan(q.y, q.x);
+  const halo = smoothstep(1.0, 0.4, r).mul(smoothstep(0.35, 0.49, r));
+  // bright contact line just outside the foot of the stepped foundation (r 1.45 units ≈ 0.44 uv)
+  const rimRing = smoothstep(0.028, 0.0, abs(r.sub(0.462))).mul(0.55);
+  const spokes = sin(ang.sub(vernierPhase).mul(teeth)).mul(0.08).add(0.92);
+  const breathe = mx_noise_float(vec3(uv().mul(vec2(5.0, 5.0)), time.mul(0.25))).mul(0.18).add(0.84);
+  m.colorNode = color.mul(float(1.0).add(rimRing));
+  m.opacityNode = halo.pow(1.55).mul(spokes).add(rimRing.mul(0.35)).mul(breathe).mul(intensity.mul(0.09).min(0.65));
   return m;
 }

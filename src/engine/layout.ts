@@ -76,8 +76,9 @@ export const REST_TILT = -0.12;
 
 /**
  * Pitch of the slab presented on the pedestal while a player decides (tilted towards the overhead camera).
- * -0.8 ≈ square to the idle camera. Keep clear of ~-0.55…-0.72: there the glass mirrors the room's
- * front softbox (env) and the front fill light straight into the lens (white veil + glare spot).
+ * -0.8 ≈ square to the idle camera. Keep clear of ~-0.55…-0.72: there the glass mirrors the front fill light
+ * straight into the lens (white veil + glare spot). The environment map (buildVaultEnvironment, materials.ts)
+ * keeps that overhead-front mirror angle dark; its dim front fill panel is mirrored at a shallower ~-0.45…-0.52.
  */
 export const PRESENT_TILT = -0.8;
 /** The presented slab floats this far above `pedestalAnchor()`. */

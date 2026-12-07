@@ -494,6 +494,7 @@ const gigaDrill: CinematicDef = {
   id: 'giga-drill',
   title: 'GIGA TRIVELLA',
   subtitle: 'Simon — buca il cielo, poi il soffitto',
+  owner: 'simon-the-digger',
   fn: (ctx, tl) => {
     const { fx, rest, character, slab } = ctx;
     const ped = ctx.pedestalTop.clone();

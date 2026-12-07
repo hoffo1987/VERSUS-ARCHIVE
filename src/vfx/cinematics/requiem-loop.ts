@@ -425,6 +425,7 @@ const requiemLoop: CinematicDef = {
   id: 'requiem-loop',
   title: 'ECO DEL REQUIEM',
   subtitle: 'Giorno Giovanna — non arriverai mai alla verità',
+  owner: 'giorno-giovanna',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character } = ctx;
     const R = rest.position;

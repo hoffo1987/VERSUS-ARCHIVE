@@ -315,6 +315,8 @@ const solarFlare: CinematicDef = {
   id: 'solar-flare',
   title: 'BRILLAMENTO SOLARE',
   subtitle: "Superman — l'alba arriva dall'alto",
+  owner: 'superman',
+  lineFits: ['escanor'],
   fn: (ctx, tl) => {
     const { fx, slab, rest, colors, character } = ctx;
     // cobalt and crimson, lifted towards a neutral cool white / warm red (never periwinkle)

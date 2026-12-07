@@ -378,6 +378,7 @@ const shrineSlash: CinematicDef = {
   id: 'shrine-slash',
   title: 'TEMPIO DEI TAGLI',
   subtitle: 'Sukuna — tagli che non vedi arrivare',
+  owner: 'sukuna',
   fn: (ctx, tl) => {
     const { fx, vfx, slab, rest, colors, character } = ctx;
     const blood = mixHex(BLOOD_REF, colors.primary, 0.3);

@@ -11,6 +11,7 @@ import {
   texture,
   time,
   sin,
+  cos,
   abs,
   dot,
   mix,
@@ -20,23 +21,28 @@ import {
   hash,
   length,
   smoothstep,
+  step,
+  select,
   instanceIndex,
+  normalLocal,
   normalView,
+  fwidth,
   positionLocal,
   positionViewDirection,
   mx_noise_float,
   mx_hsvtorgb,
-  cos,
   exp,
   output,
   cameraPosition,
   modelWorldMatrixInverse,
 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { SLAB } from './layout';
-import { plaqueTexture, footerTexture, monogramPortrait } from './textures';
+import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } from './materials';
+import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait } from './textures';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
 export interface SlabSpec {
@@ -60,12 +66,23 @@ const WINDOW = { w: 0.88, h: 1.03, y: -0.085 };
 const PLAQUE = { w: 0.88, h: 0.258, y: 0.592 };
 const FOOTER = { w: 0.88, h: 0.104, y: -0.672 };
 
-/* ── shared geometry (built once) ───────────────────────────────────────── */
+/** Strip a geometry down to non-indexed { position, normal, uv } so mergeGeometries always succeeds. */
+function toStandardNonIndexed(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  const nonIdx = geo.index ? geo.toNonIndexed() : geo.clone();
+  for (const name of Object.keys(nonIdx.attributes)) {
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') nonIdx.deleteAttribute(name);
+  }
+  return nonIdx;
+}
+
+/* ── shared geometry (built once for the whole session) ─────────────────── */
 let GEO: {
   frame: THREE.BufferGeometry;
-  rim: THREE.BufferGeometry;
+  casing: THREE.BufferGeometry;
+  fasteners: THREE.BufferGeometry;
   rimLine: THREE.BufferGeometry;
   backing: THREE.BufferGeometry;
+  backplate: THREE.BufferGeometry;
   window: THREE.BufferGeometry;
   plaque: THREE.BufferGeometry;
   footer: THREE.BufferGeometry;
@@ -74,36 +91,180 @@ let GEO: {
 
 function geometries() {
   if (GEO) return GEO;
+
+  const casingParts: THREE.BufferGeometry[] = [];
+
+  // 1. Front beveled outer rim
   const rimShape = rrShape(W - 0.012, H - 0.012, 0.045);
-  rimShape.holes.push(rrPath(W - 0.1, H - 0.1, 0.02));
-  const rim = new THREE.ExtrudeGeometry(rimShape, {
+  rimShape.holes.push(rrPath(W - 0.098, H - 0.098, 0.022));
+  const frontRim = new THREE.ExtrudeGeometry(rimShape, {
     depth: 0.014,
     bevelEnabled: true,
     bevelThickness: 0.004,
     bevelSize: 0.004,
     bevelSegments: 2,
-    curveSegments: 6,
+    curveSegments: 8,
   });
+  frontRim.translate(0, 0, FACE_Z - 0.003);
+  casingParts.push(toStandardNonIndexed(frontRim));
+  frontRim.dispose();
+
+  // 2. Rear beveled vault rim framing the engraved backplate
+  const backRimShape = rrShape(W - 0.016, H - 0.016, 0.044);
+  backRimShape.holes.push(rrPath(W - 0.11, H - 0.11, 0.024));
+  const backRim = new THREE.ExtrudeGeometry(backRimShape, {
+    depth: 0.01,
+    bevelEnabled: true,
+    bevelThickness: 0.003,
+    bevelSize: 0.003,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  backRim.translate(0, 0, -FACE_Z - 0.007);
+  casingParts.push(toStandardNonIndexed(backRim));
+  backRim.dispose();
+
+  // 3. 3D Inner Divider Bezel: symmetrical beveled cross-bars & side stiles separating Plaque, Portrait Vault and Footer
+  const bezelZ = FACE_Z + 0.0046;
+  const bezelD = 0.0068;
+  const innerSpanW = W - 0.096; // 0.904
+  const plaqueTop = PLAQUE.y + PLAQUE.h / 2; // 0.721
+  const plaqueBot = PLAQUE.y - PLAQUE.h / 2; // 0.463
+  const winTop = WINDOW.y + WINDOW.h / 2; // 0.430
+  const winBot = WINDOW.y - WINDOW.h / 2; // -0.600
+  const footTop = FOOTER.y + FOOTER.h / 2; // -0.620
+  const footBot = FOOTER.y - FOOTER.h / 2; // -0.724
+  const hBars: [number, number][] = [
+    [(0.752 + plaqueTop) / 2, 0.752 - plaqueTop],
+    [(plaqueBot + winTop) / 2, plaqueBot - winTop + 0.004],
+    [(winBot + footTop) / 2, winBot - footTop + 0.004],
+    [(footBot - 0.752) / 2, footBot + 0.752],
+  ];
+  for (const [cy, bh] of hBars) {
+    const bar = new RoundedBoxGeometry(innerSpanW, Math.max(0.014, bh), bezelD, 2, 0.0022);
+    bar.translate(0, cy, bezelZ);
+    casingParts.push(toStandardNonIndexed(bar));
+    bar.dispose();
+  }
+  const stileW = (innerSpanW - (WINDOW.w - 0.004)) / 2;
+  const stileX = (WINDOW.w - 0.004 + stileW) / 2;
+  for (const sx of [-1, 1]) {
+    const stile = new RoundedBoxGeometry(Math.max(0.012, stileW), H - 0.096, bezelD, 2, 0.002);
+    stile.translate(sx * stileX, 0, bezelZ);
+    casingParts.push(toStandardNonIndexed(stile));
+    stile.dispose();
+  }
+
+  // 4. Machined flank rails & precision grip flutes on left/right sides + top serial crown bar.
+  // They sit on the frame's rounded shoulders (the RoundedBox sides are flat only for |z| < D/2 - 0.045),
+  // so each piece reaches down to x/y = ±(edge - 0.006): seated in the curve, no floating gap at grazing angles.
+  const seat = (outer: number): [number, number] => [outer - (W / 2 - 0.006), (outer + (W / 2 - 0.006)) / 2];
+  const [railW, railX] = seat(W / 2 + 0.0042);
+  const [notchW, notchX] = seat(W / 2 + 0.0049);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const rail = new THREE.BoxGeometry(railW, H * 0.72, 0.012);
+      rail.translate(sx * railX, 0, sz * 0.024);
+      casingParts.push(toStandardNonIndexed(rail));
+      rail.dispose();
+    }
+    // 5 tactile grip notches near the middle of each flank
+    for (let k = -2; k <= 2; k++) {
+      const notch = new THREE.BoxGeometry(notchW, 0.014, D * 0.56);
+      notch.translate(sx * notchX, k * 0.045 - 0.08, 0);
+      casingParts.push(toStandardNonIndexed(notch));
+      notch.dispose();
+    }
+  }
+  const crownTop = H / 2 + 0.0045;
+  const crownBot = H / 2 - 0.006;
+  const crown = new THREE.BoxGeometry(0.36, crownTop - crownBot, D * 0.54);
+  crown.translate(0, (crownTop + crownBot) / 2, 0);
+  casingParts.push(toStandardNonIndexed(crown));
+  crown.dispose();
+
+  // Re-index the merged casing: the parts were flattened only so mergeGeometries accepts them all,
+  // shared vertices cut its vertex work (colour + shadow passes) by roughly 3x
+  const merged = mergeGeometries(casingParts, false)!;
+  for (const p of casingParts) p.dispose();
+  const casing = mergeVertices(merged, 1e-5);
+  merged.dispose();
+
+  // 5. 8 machined fastener pins (4 front + 4 back), a separate mesh in contrasting brass: chamfered
+  // heads ~1.5 mm proud of the rim caps, inside the corner curve of the rare+ rim light line.
+  // uv carries the pin-local cap coordinates (-1..1) for the hex socket.
+  const pinParts: THREE.BufferGeometry[] = [];
+  const pinR = 0.009;
+  const pinProfile = [
+    new THREE.Vector2(pinR, -0.003),
+    new THREE.Vector2(pinR, 0.0004),
+    new THREE.Vector2(pinR - 0.0016, 0.0015),
+    new THREE.Vector2(0, 0.0015),
+  ];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const [face, capZ] of [
+        [1, FACE_Z + 0.015],
+        [-1, -FACE_Z - 0.01],
+      ] as const) {
+        const pin = new THREE.LatheGeometry(pinProfile, 16);
+        const pos = pin.getAttribute('position');
+        const uvs = pin.getAttribute('uv');
+        for (let k = 0; k < pos.count; k++) uvs.setXY(k, pos.getX(k) / pinR, pos.getZ(k) / pinR);
+        pin.rotateX((face * Math.PI) / 2);
+        pin.translate(sx * (W / 2 - 0.042), sy * (H / 2 - 0.042), capZ);
+        pinParts.push(pin);
+      }
+    }
+  }
+  const fasteners = mergeGeometries(pinParts, false)!;
+  for (const p of pinParts) p.dispose();
+
   const lineShape = rrShape(W - 0.034, H - 0.034, 0.036);
   lineShape.holes.push(rrPath(W - 0.05, H - 0.05, 0.03));
+
+  // 3D beveled crystal cover pane (extruded acrylic crystal with 45° chamfered optical edges)
+  const glassShape = rrShape(W - 0.1, H - 0.1, 0.02);
+  const glass = new THREE.ExtrudeGeometry(glassShape, {
+    depth: 0.004,
+    bevelEnabled: true,
+    bevelThickness: 0.0024,
+    bevelSize: 0.0024,
+    bevelSegments: 2,
+    curveSegments: 6,
+  });
+
+  const backplate = new THREE.PlaneGeometry(W - 0.11, H - 0.11);
+  backplate.rotateY(Math.PI);
+
   GEO = {
-    frame: new RoundedBoxGeometry(W, H, D, 4, 0.045),
-    rim,
-    rimLine: new THREE.ShapeGeometry(lineShape, 6),
+    frame: new RoundedBoxGeometry(W, H, D, 5, 0.045),
+    casing,
+    fasteners,
+    rimLine: new THREE.ShapeGeometry(lineShape, 8),
     backing: new THREE.PlaneGeometry(W - 0.1, H - 0.1),
+    backplate,
     window: new THREE.PlaneGeometry(WINDOW.w, WINDOW.h),
     plaque: new THREE.PlaneGeometry(PLAQUE.w, PLAQUE.h),
     footer: new THREE.PlaneGeometry(FOOTER.w, FOOTER.h),
-    glass: new THREE.PlaneGeometry(W - 0.1, H - 0.1),
+    glass,
   };
   return GEO;
 }
 
-/* ── rarity frame materials ─────────────────────────────────────────────── */
+/* ── rarity frame materials (with 3D Mikkelsen bump relief) ─────────────── */
 type BoostU = THREE.UniformNode<'float', number>;
 
-function fresnelNode() {
-  return float(1).sub(abs(dot(normalView, positionViewDirection))).pow(3.0);
+function fresnelNode(power = 3.0) {
+  return float(1).sub(abs(dot(normalView, positionViewDirection))).pow(power);
+}
+
+/**
+ * 1 on smooth surfaces, fading to 0 where the normal swings within a pixel. Applied to fresnel edge light:
+ * the 2 mm bezel / rim bevels would otherwise flash as broken dashes of rim colour instead of reading as edges.
+ */
+function edgeFade() {
+  return float(1).sub(smoothstep(0.35, 1.0, length(fwidth(normalView))));
 }
 
 /**
@@ -111,87 +272,162 @@ function fresnelNode() {
  * `knee`, asymptotic to `ceil`. A print can never out-shine its paper white, so the face stays under
  * the bloom threshold (0.92) even under the pedestal key spot and never blooms into a white veil.
  */
-function printShoulder(knee = 0.6, ceil = 0.8) {
+function printShoulder(knee = 0.6, ceil = 0.82) {
   const head = ceil - knee;
   const c = output.rgb;
   const over = max(c.sub(knee), 0.0).div(head);
   return vec4(min(c, knee).add(float(1).sub(exp(over.negate())).mul(head)), output.a);
 }
 
+/**
+ * Rarity frame (monolith block + casing). Every relief / grain term is band-limited by the pixel footprint
+ * (object space, so it follows the slab's scale-pops): millimetre brushing reads as relief in close-ups and
+ * settles into a slightly broader highlight at table distance instead of sparkling. (three's lighting already
+ * widens roughness by the geometry-normal derivative, which covers the casing's millimetre bevels.)
+ */
 function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMaterial {
   const p = positionLocal;
+  const fp = pixelFootprint(p);
   switch (rarity) {
     case 'common': {
-      // anodized satin aluminium, clean engravings
-      const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.85, roughness: 0.42 });
-      const n = mx_noise_float(p.mul(vec3(5.0, 140.0, 5.0)));
-      m.colorNode = color('#A3A7AD').mul(n.mul(0.035).add(1.0));
-      m.roughnessNode = float(0.4).add(n.mul(0.05));
-      m.emissiveNode = color('#C9CCD1').mul(fresnelNode()).mul(0.04).mul(boost);
+      // Anodized satin brushed aluminium with fine CNC hairline relief. Satin, not mirror: the vault
+      // environment is kept dark along the slab's mirror angle, so a glossier, fully metallic finish
+      // reads as gunmetal; the wider lobe gathers the overhead louvers and the oxide layer keeps a diffuse share.
+      const m = new THREE.MeshPhysicalNodeMaterial({
+        metalness: 0.74,
+        roughness: 0.44,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.32,
+      });
+      const nFade = detailFade(fp, 175.0);
+      const n = mx_noise_float(p.mul(vec3(6.0, 175.0, 6.0))).mul(nFade);
+      const fine = mx_noise_float(p.mul(vec3(14.0, 340.0, 14.0))).mul(detailFade(fp, 340.0));
+      m.colorNode = color('#BEC1C7').mul(n.mul(0.026).add(fine.mul(0.014)).add(1.0));
+      m.roughnessNode = float(0.44).add(n.mul(0.04)).add(float(1).sub(nFade).mul(0.04)).clamp(0.3, 0.58);
+      m.normalNode = proceduralBump(n.mul(0.7).add(fine.mul(0.3)), 0.00032);
+      m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade())).mul(0.055).mul(boost);
       return m;
     }
     case 'rare': {
-      // dark brushed bronze
-      const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.25 });
-      const streak = mx_noise_float(vec3(p.x.mul(2.0), p.y.mul(220.0), p.z.mul(220.0)));
-      const patina = smoothstep(0.4, 0.9, mx_noise_float(p.mul(6.0))).mul(0.15);
-      m.colorNode = color('#6F4E2B').mul(float(1.0).add(streak.mul(0.08)).sub(patina));
-      m.roughnessNode = float(0.28).add(streak.mul(0.08)).add(patina);
-      m.emissiveNode = color('#E8A15A').mul(fresnelNode()).mul(0.12).mul(boost);
+      // Dark brushed architectural bronze with directional grain relief & warm amber rim
+      const m = new THREE.MeshPhysicalNodeMaterial({
+        metalness: 1,
+        roughness: 0.27,
+        clearcoat: 0.42,
+        clearcoatRoughness: 0.2,
+      });
+      const streakFade = detailFade(fp, 230.0);
+      const streak = mx_noise_float(vec3(p.x.mul(2.2), p.y.mul(230.0), p.z.mul(230.0))).mul(streakFade);
+      const fine = mx_noise_float(vec3(p.x.mul(5.0), p.y.mul(440.0), p.z.mul(440.0))).mul(detailFade(fp, 440.0));
+      const patina = smoothstep(0.42, 0.9, mx_noise_float(p.mul(6.0))).mul(0.14);
+      m.colorNode = color('#78542E').mul(float(1.04).add(streak.mul(0.065)).add(fine.mul(0.025)).sub(patina));
+      m.roughnessNode = float(0.25).add(streak.mul(0.065)).add(patina).add(float(1).sub(streakFade).mul(0.05)).clamp(0.14, 0.5);
+      m.normalNode = proceduralBump(streak.mul(0.75).add(fine.mul(0.25)).sub(patina.mul(1.2)), 0.00048);
+      m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade())).mul(0.15).mul(boost);
       return m;
     }
     case 'epic': {
-      // burnished steel with animated dichroic iridescence
+      // Burnished titanium-steel with 3D machined grain & animated dichroic thin-film iridescence
       const m = new THREE.MeshPhysicalNodeMaterial({
         metalness: 1,
-        roughness: 0.2,
+        roughness: 0.18,
         iridescence: 1,
-        iridescenceIOR: 1.8,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.1,
+        iridescenceIOR: 1.78,
+        clearcoat: 0.68,
+        clearcoatRoughness: 0.08,
       });
-      const n = mx_noise_float(p.mul(vec3(3.0, 90.0, 3.0)));
-      m.colorNode = color('#5A5F69').mul(n.mul(0.05).add(1.0));
-      m.roughnessNode = float(0.18).add(n.mul(0.05));
+      const nFade = detailFade(fp, 110.0);
+      const n = mx_noise_float(p.mul(vec3(3.5, 110.0, 3.5))).mul(nFade);
+      m.colorNode = color('#5E6470').mul(n.mul(0.055).add(1.0));
+      m.roughnessNode = float(0.16).add(n.mul(0.05)).add(float(1).sub(nFade).mul(0.04)).clamp(0.09, 0.32);
+      m.normalNode = proceduralBump(n, 0.0007);
       m.iridescenceThicknessNode = mix(
-        float(180),
+        float(190),
         float(860),
         sin(time.mul(0.9).add(p.y.mul(5.0)).add(p.x.mul(3.0))).mul(0.5).add(0.5),
       );
-      const fres = fresnelNode();
+      const fres = fresnelNode(2.6);
       const hue = fract(time.mul(0.06).add(p.y.mul(0.45)).add(fres.mul(0.5)));
-      // a band of dichroic colour drifts slowly across the steel, like light walking over a coated lens
+      // Dichroic band drifting over the coated titanium like light walking across an optical prism
       const drift = smoothstep(0.16, 0.0, abs(fract(p.y.mul(0.32).add(p.x.mul(0.21)).sub(time.mul(0.09))).sub(0.5)));
-      const sheen = mx_hsvtorgb(vec3(fract(hue.add(0.33)), 0.6, 1.0)).mul(drift).mul(0.16);
-      m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0)).mul(fres.mul(0.55).add(0.03)).add(sheen).mul(boost);
+      const sheen = mx_hsvtorgb(vec3(fract(hue.add(0.33)), 0.58, 1.0)).mul(drift).mul(0.18);
+      m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0))
+        .mul(fres.mul(edgeFade()).mul(0.58).add(0.035))
+        .add(sheen)
+        .mul(boost);
       return m;
     }
     case 'mythic':
     default: {
-      // glossy obsidian with emissive kintsugi gold veins
+      // Mirror-polished volcanic obsidian with 3D relief Kintsugi gold seams & fine capillary fractures
       const m = new THREE.MeshPhysicalNodeMaterial({
-        metalness: 0.25,
-        roughness: 0.07,
+        metalness: 0.22,
+        roughness: 0.055,
         clearcoat: 1,
-        clearcoatRoughness: 0.02,
+        clearcoatRoughness: 0.018,
       });
       const q = p.mul(4.2);
       const v1 = abs(mx_noise_float(q));
       const v2 = abs(mx_noise_float(q.mul(2.4).add(11.7)));
-      const vein = max(smoothstep(0.05, 0.0, v1), smoothstep(0.028, 0.0, v2).mul(0.75));
-      m.colorNode = mix(color('#060608'), color('#E6B84C'), vein);
-      m.metalnessNode = mix(float(0.25), float(1.0), vein);
-      m.roughnessNode = mix(float(0.07), float(0.24), vein);
+      const v3 = abs(mx_noise_float(q.mul(5.2).sub(4.3)));
+      // Seams are pre-filtered lines: crisp up close, and once thinner than a pixel they widen and dim
+      // together, so the capillary web fades into a faint continuous crackle instead of dotted glitter.
+      const mainVein = aaLine(v1, 0.052);
+      const subVein = aaLine(v2, 0.03).mul(0.78);
+      const hairVein = aaLine(v3, 0.018).mul(0.42);
+      const vein = max(mainVein, max(subVein, hairVein));
+      // Obsidian fissure groove around each raised hammered-gold Kintsugi repair seam
+      const v1Step = length(vec2(v1.dFdx(), v1.dFdy()));
+      const fissure = smoothstep(0.09, 0.048, v1)
+        .mul(float(1.0).sub(mainVein))
+        .mul(float(0.042).div(v1Step.add(0.042)));
+      const stoneGrain = mx_noise_float(p.mul(65.0)).mul(detailFade(fp, 65.0).mul(0.12));
+      const bumpH = mainVein.mul(0.0022).add(subVein.mul(0.0012)).sub(fissure.mul(0.0016)).add(stoneGrain.mul(0.0005));
+
+      m.colorNode = mix(color('#050508'), color('#E8BC52'), vein);
+      m.metalnessNode = mix(float(0.22), float(1.0), vein);
+      m.roughnessNode = mix(float(0.055), float(0.2), vein);
+      m.normalNode = proceduralBump(bumpH, 1.0);
+
       const pulse = sin(time.mul(2.0).sub(p.y.mul(3.2))).mul(0.5).add(0.5);
-      // molten gold creeping through the seams: slow hot fronts on top of the pulse
-      const flow = smoothstep(0.5, 0.95, mx_noise_float(q.mul(0.55).add(vec3(0, time.mul(0.3).negate(), 0))).mul(0.5).add(0.5));
-      m.emissiveNode = mix(color('#E6B84C'), color('#FFE9B0'), flow)
+      // Molten gold creeping through the seams: slow hot fronts on top of the pulse
+      const flow = smoothstep(0.48, 0.95, mx_noise_float(q.mul(0.55).add(vec3(0, time.mul(0.3).negate(), 0))).mul(0.5).add(0.5));
+      const rimGold = color('#E6B84C').mul(fresnelNode(3.5).mul(edgeFade())).mul(0.08);
+      m.emissiveNode = mix(color('#E6B84C'), color('#FFEFBE'), flow)
         .mul(vein)
-        .mul(pulse.mul(1.8).add(0.7).add(flow.mul(1.7)))
+        .mul(pulse.mul(1.85).add(0.72).add(flow.mul(1.75)))
+        .add(rimGold)
         .mul(boost);
       return m;
     }
   }
+}
+
+/* ── shared fastener material (one program for every slab) ───────────────── */
+let FASTENER_MAT: THREE.MeshPhysicalNodeMaterial | null = null;
+
+/**
+ * Polished brass fastener heads: a warm contrasting metal on aluminium, bronze, titanium and obsidian alike.
+ * Shared by every slab and never disposed, like the shared slab geometry. uv = pin-local cap coordinates.
+ */
+function fastenerMaterial(): THREE.MeshPhysicalNodeMaterial {
+  if (FASTENER_MAT) return FASTENER_MAT;
+  const m = new THREE.MeshPhysicalNodeMaterial({
+    metalness: 1,
+    roughness: 0.28,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.2,
+  });
+  const q = uv();
+  // hex socket: edge pre-filtered, and gone once the head is only a few pixels wide
+  const hex = max(abs(q.x).mul(0.866).add(abs(q.y).mul(0.5)), abs(q.y));
+  const hw = length(vec2(hex.dFdx(), hex.dFdy())).mul(0.75);
+  const socket = smoothstep(hw.add(0.42), float(0.42).sub(hw), hex).mul(detailFade(pixelFootprint(positionLocal), 140.0));
+  m.colorNode = mix(color('#B89A62'), color('#2A2216'), socket.mul(0.85));
+  m.roughnessNode = mix(float(0.28), float(0.6), socket);
+  m.name = 'slab-fastener';
+  FASTENER_MAT = m;
+  return m;
 }
 
 /* ── slab ───────────────────────────────────────────────────────────────── */
@@ -225,80 +461,129 @@ export class Slab {
     const rarity = spec.rarity;
     const dimFactor = float(1).sub(this.dim.mul(0.75));
 
-    // frame
+    // 1. Main monolith block + merged 3D casing details (front/back bevel rims, 3-bay inner divider bezel, flank flutes, crown)
     const frameMat = frameMaterial(rarity, this.boost);
     this.frame = new THREE.Mesh(g.frame, frameMat);
     this.frame.castShadow = true;
     this.frame.receiveShadow = true;
     this.body.add(this.frame);
 
-    const rim = new THREE.Mesh(g.rim, frameMat);
-    rim.position.z = FACE_Z - 0.003;
-    rim.castShadow = true;
-    this.body.add(rim);
+    const casing = new THREE.Mesh(g.casing, frameMat);
+    casing.castShadow = true;
+    casing.receiveShadow = true;
+    this.body.add(casing);
 
-    // rim light line (rare+)
+    // 8 brass corner fasteners (shared material; 1.5 mm proud, too small to matter in the shadow pass)
+    const fasteners = new THREE.Mesh(g.fasteners, fastenerMaterial());
+    fasteners.receiveShadow = true;
+    this.body.add(fasteners);
+
+    // 2. Rim light line (rare+)
     if (rarity !== 'common') {
       const lineMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       const lp = positionLocal;
       let lineCol;
-      if (rarity === 'rare') lineCol = color('#E8A15A').mul(1.6);
+      if (rarity === 'rare') lineCol = color('#EEA65B').mul(1.65);
       else if (rarity === 'epic') {
         const hue = fract(time.mul(0.12).add(lp.y.mul(0.35)).add(lp.x.mul(0.2)));
-        lineCol = mx_hsvtorgb(vec3(hue, 0.6, 1.0)).mul(1.8);
+        lineCol = mx_hsvtorgb(vec3(hue, 0.6, 1.0)).mul(1.85);
       } else {
         const run = sin(time.mul(3.0).sub(lp.y.mul(6.0)).add(lp.x.mul(4.0))).mul(0.5).add(0.5);
-        lineCol = color('#FFD27A').mul(run.mul(2.2).add(1.2));
+        lineCol = color('#FFD580').mul(run.mul(2.3).add(1.25));
       }
       lineMat.colorNode = lineCol.mul(this.boost).mul(dimFactor);
       const line = new THREE.Mesh(g.rimLine, lineMat);
-      line.position.z = FACE_Z + 0.0155;
+      line.position.z = FACE_Z + 0.0162;
       this.body.add(line);
       this.disposables.push(lineMat);
     }
 
-    // dark backing
-    const backingMat = new THREE.MeshStandardNodeMaterial({ color: '#0E0F12', roughness: 0.9, metalness: 0 });
+    // 3. Dark inner chamber backing + Engraved 3D Archive Backplate on the reverse side (-FACE_Z)
+    const backingMat = new THREE.MeshStandardNodeMaterial({ color: '#0C0D10', roughness: 0.9, metalness: 0 });
     const backing = new THREE.Mesh(g.backing, backingMat);
     backing.position.z = FACE_Z + 0.0008;
     this.body.add(backing);
 
-    // portrait (cover-fit UV, inset vignette, mild self-illumination so it reads in the vault)
-    // Subtle parallax: the print sits behind the glass, so it slides against the frame as the view angle
-    // changes (camera position in the slab's own space → tangent-plane offset, clamped inside a 6% over-scan).
+    const bpTex = backplateTexture();
+    const bpAccent = uniform(new THREE.Color(RARITY[rarity].accent));
+    const bpGlow = uniform(rarity === 'mythic' ? 0.42 : rarity === 'epic' ? 0.24 : 0.14);
+    const backMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.48, metalness: 0.55 });
+    const bpt = texture(bpTex);
+    backMat.colorNode = bpt.rgb.mul(dimFactor);
+    // pulse peaks (boost 3+) stay off the reverse: a slab spun in a cinematic must not bloom from its back
+    backMat.emissiveNode = bpt.rgb.mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).mul(dimFactor);
+    const backMesh = new THREE.Mesh(g.backplate, backMat);
+    backMesh.position.z = -FACE_Z - 0.0012;
+    this.body.add(backMesh);
+
+    // 4. Portrait Vault Window: 3-plane depth parallax + view-reactive collector foil (1 shared program for all 146 characters!)
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
     const eyeDir = eye.div(length(eye));
     const lean = eyeDir.xy.div(max(eyeDir.z, float(0.35)));
-    const parallax = lean.mul(-0.016).clamp(-0.027, 0.027);
+    const parallax = lean.mul(-0.017).clamp(-0.029, 0.029);
     const pUv = uv().sub(0.5).div(1.06).add(0.5).add(parallax).mul(this.portraitRepeat).add(this.portraitOffset);
     const portraitTex = texture(portrait, pUv);
     this.portraitNode = portraitTex;
+
     const u = uv();
+    const deepU = u.add(parallax.mul(1.85));
+    const midU = u.add(parallax.mul(1.35));
     const edge = min(min(u.x, float(1).sub(u.x)), min(u.y, float(1).sub(u.y)));
-    const inset = smoothstep(0.0, 0.07, edge).mul(0.4).add(0.6);
-    // Transparent wiki cut-outs are composited on a typographic backdrop in the character's colours.
-    // uniforms, not constants: one compiled portrait shader for the whole roster (constant colours made every
-    // character's portrait a brand-new program, compiled on the frame its slab first appeared)
-    const top = uniform(new THREE.Color(spec.vfx.primaryColor)).mul(0.5);
-    const bottom = uniform(new THREE.Color(spec.vfx.secondaryColor)).mul(0.18);
-    const grad = mix(bottom, top, u.y.pow(1.4));
-    const glow = smoothstep(0.75, 0.0, length(u.sub(vec2(0.5, 0.7)).mul(vec2(1.0, 1.35)))).mul(0.55);
-    const cell = fract(u.mul(vec2(34.0, 40.0))).sub(0.5);
-    const dotR = mix(float(0.06), float(0.36), float(1).sub(u.y));
-    const dots = smoothstep(dotR, dotR.sub(0.06), length(cell)).mul(0.07);
-    const backdrop = grad.add(top.mul(glow)).add(vec3(dots, dots, dots));
-    const pic = mix(backdrop, portraitTex.rgb, portraitTex.a);
-    const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0 });
-    // Back-lit transparency with a lit share: the pedestal key spot puts ~2.2x the table's light on the
-    // face, so a lit-dominant print blew out there while table slots stayed fine.
+    const inset = smoothstep(0.0, 0.075, edge).mul(0.42).add(0.58);
+
+    // Uniforms (never per-character constants) so all characters share one compiled portrait shader
+    const top = uniform(new THREE.Color(spec.vfx.primaryColor)).mul(0.52);
+    const bottom = uniform(new THREE.Color(spec.vfx.secondaryColor)).mul(0.2);
+    const foilTint = uniform(new THREE.Color(RARITY[rarity].accent));
+    const foilStrength = uniform(rarity === 'mythic' ? 0.95 : rarity === 'epic' ? 0.78 : rarity === 'rare' ? 0.4 : 0.07);
+    const isEpic = uniform(rarity === 'epic' ? 1 : 0);
+
+    // Deep layer: gradient + subtle concentric archive target rings + halftone weave
+    const grad = mix(bottom, top, deepU.y.clamp(0, 1).pow(1.35));
+    const ringDist = length(deepU.sub(vec2(0.5, 0.56)).mul(vec2(1.0, 1.18)));
+    const targetRings = aaLine(abs(fract(ringDist.mul(4.5)).sub(0.5)), 0.012).mul(0.045);
+    const cell = fract(deepU.mul(vec2(34.0, 40.0))).sub(0.5);
+    const dotR = mix(float(0.06), float(0.36), float(1).sub(deepU.y));
+    const dots = smoothstep(dotR, dotR.sub(0.06), length(cell)).mul(0.065);
+
+    // Mid layer: character aura halo + rising energy wisps behind the cutout
+    const aura = smoothstep(0.74, 0.0, length(midU.sub(vec2(0.5, 0.64)).mul(vec2(1.0, 1.28)))).mul(0.62);
+    // animated wisps: one more noise per portrait pixel on every slab, left out on the 'lite' surface tier
+    const wisps =
+      getSurfaceDetail() === 'full'
+        ? smoothstep(0.35, 0.85, mx_noise_float(vec3(midU.x.mul(7.0), midU.y.mul(4.5).sub(time.mul(0.18)), float(1.7)))).mul(0.14)
+        : float(0);
+    const backdrop = grad.add(top.mul(aura.add(wisps))).add(vec3(dots.add(targetRings)));
+
+    // View-reactive Collector Foil / Holographic Sheen (vivid on backdrop matting, subtle 16% whisper over portrait)
+    const tiltPhase = lean.x.mul(2.4).add(lean.y.mul(1.5)).add(time.mul(0.07));
+    const foilBandA = smoothstep(0.24, 0.0, abs(fract(u.x.mul(1.15).add(u.y.mul(0.72)).sub(tiltPhase)).sub(0.5)));
+    const foilBandB = smoothstep(0.12, 0.0, abs(fract(u.x.mul(-0.85).add(u.y.mul(1.1)).add(tiltPhase.mul(0.7))).sub(0.5))).mul(0.6);
+    const grating = sin(u.x.mul(96.0).add(u.y.mul(64.0)).add(lean.x.mul(22.0))).mul(0.5).add(0.5);
+    // Epic dichroic foil walks the rarity's own triad (teal → lilac → warm gold), not a full-spectrum rainbow
+    const foilT = fract(u.x.mul(0.55).add(u.y.mul(0.38)).add(lean.x.mul(0.85)).add(time.mul(0.04)));
+    const triA = color(RARITY.epic.accent);
+    const triad = mix(
+      mix(mix(triA, color(RARITY.epic.accent2), smoothstep(0.0, 0.333, foilT)), color('#E8C87A'), smoothstep(0.333, 0.667, foilT)),
+      triA,
+      smoothstep(0.667, 1.0, foilT),
+    );
+    const epicFoil = triad.mul(1.25).mul(grating.mul(0.45).add(0.55));
+    const metalFoil = mix(foilTint, vec3(1.0, 0.95, 0.84), foilBandA.mul(0.55)).mul(grating.mul(0.25).add(0.75));
+    const foilCol = select(isEpic.greaterThan(0.5), epicFoil, metalFoil);
+    const foilMask = mix(float(1.0), float(0.16), portraitTex.a);
+    const foilAdd = foilCol.mul(foilBandA.add(foilBandB)).mul(foilStrength).mul(foilMask).mul(0.26);
+
+    const pic = mix(backdrop, portraitTex.rgb, portraitTex.a).add(foilAdd);
+    const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.52, metalness: 0 });
     portraitMat.colorNode = pic.mul(inset).mul(0.3).mul(dimFactor);
     portraitMat.emissiveNode = pic.mul(0.6).mul(inset).mul(this.portraitGlow).mul(dimFactor);
     portraitMat.outputNode = printShoulder();
     const win = new THREE.Mesh(g.window, portraitMat);
-    win.position.set(0, WINDOW.y, FACE_Z + 0.0016);
+    win.position.set(0, WINDOW.y, FACE_Z + 0.0018);
     this.body.add(win);
 
-    // plaque
+    // 5. Header Plaque
     const pTex = plaqueTexture({
       id: spec.id,
       name: spec.name,
@@ -307,65 +592,75 @@ export class Slab {
       serial: spec.serial ?? serialFromId(spec.id),
       medium: spec.medium,
     });
-    const plaqueMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.7, metalness: 0 });
+    const plaqueMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.68, metalness: 0 });
     const pt = texture(pTex);
     plaqueMat.colorNode = pt.rgb.mul(dimFactor);
     plaqueMat.emissiveNode = pt.rgb.mul(rarity === 'mythic' ? 0.5 : 0.16).mul(dimFactor);
     plaqueMat.outputNode = printShoulder();
     const plaque = new THREE.Mesh(g.plaque, plaqueMat);
-    plaque.position.set(0, PLAQUE.y, FACE_Z + 0.0016);
+    plaque.position.set(0, PLAQUE.y, FACE_Z + 0.0018);
     this.body.add(plaque);
 
-    // footer stats
+    // 6. Footer Stat Strip
     const fTex = footerTexture({ stats: spec.stats, keys: STAT_KEYS, accent: RARITY[rarity].accent });
-    const footerMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
+    const footerMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.58, metalness: 0 });
     const ft = texture(fTex);
     footerMat.colorNode = ft.rgb.mul(dimFactor);
     footerMat.emissiveNode = ft.rgb.mul(0.3).mul(dimFactor);
     footerMat.outputNode = printShoulder();
     const footer = new THREE.Mesh(g.footer, footerMat);
-    footer.position.set(0, FOOTER.y, FACE_Z + 0.0016);
+    footer.position.set(0, FOOTER.y, FACE_Z + 0.0018);
     this.body.add(footer);
 
-    // physical glass (additive: only reflections + sheen add light)
+    // 7. 3D Beveled Crystal Pane (additive: physical clearcoat reflections + chamfered bevel edge glints + sweep)
     const glassMat = new THREE.MeshPhysicalNodeMaterial({
       color: 0x000000,
       metalness: 0,
-      roughness: 0.04,
+      roughness: 0.035,
       clearcoat: 1,
-      clearcoatRoughness: 0.02,
+      clearcoatRoughness: 0.018,
       ior: 1.52,
       specularIntensity: 1,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const gu = uv();
-    const band = smoothstep(0.085, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(this.sweepPos)));
-    const scratches = smoothstep(0.82, 1.0, mx_noise_float(vec3(gu.x.mul(3.0), gu.y.mul(260.0), 0.0))).mul(0.015);
-    // a soft window reflection that walks across the pane with the view angle (the room in the glass)
+    // Normalized 0..1 crystal face coordinates from positionLocal (independent of ExtrudeGeometry UVs)
+    const gu = positionLocal.xy.div(vec2(W - 0.1, H - 0.1)).add(0.5);
+    const diag = gu.x.add(gu.y.mul(0.55)).sub(this.sweepPos);
+    const band = smoothstep(0.09, 0.0, abs(diag)).mul(0.75).add(smoothstep(0.018, 0.0, abs(diag)).mul(0.65));
+    const band2 = smoothstep(0.025, 0.0, abs(diag.add(0.11))).mul(0.38);
+    const scratches = smoothstep(0.83, 1.0, mx_noise_float(vec3(gu.x.mul(3.0), gu.y.mul(260.0), 0.0)))
+      .mul(detailFade(pixelFootprint(positionLocal), 175.0))
+      .mul(0.014);
+    // Soft window reflection walking across the pane with the view angle
     const gEye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
     const gDir = gEye.div(length(gEye));
     const walk = gDir.x.mul(0.9).add(gDir.y.mul(0.5));
     const reflA = smoothstep(0.2, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(walk.add(0.95))));
     const reflB = smoothstep(0.05, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(walk.add(0.62))));
     const refl = reflA.mul(0.028).add(reflB.mul(0.02));
+    // 45° beveled crystal edge rim refraction: zero on the flat face, bright on the chamfered acrylic edges
+    const bevelMask = smoothstep(0.96, 0.35, abs(normalLocal.z));
+    const bevelGlint = vec3(1.0, 0.97, 0.92).mul(bevelMask).mul(fresnelNode(1.8).mul(0.22).add(0.055)).mul(edgeFade());
+
     glassMat.emissiveNode = vec3(1.0, 0.96, 0.88)
-      .mul(band.mul(this.sweepIntensity))
+      .mul(band.add(band2).mul(this.sweepIntensity))
       .add(vec3(scratches, scratches, scratches))
       .add(vec3(0.92, 0.95, 1.0).mul(refl))
-      .add(color('#FFF4E0').mul(fresnelNode()).mul(0.05));
+      .add(bevelGlint)
+      .add(color('#FFF4E0').mul(fresnelNode(3.0)).mul(0.048));
     const glass = new THREE.Mesh(g.glass, glassMat);
-    glass.position.z = FACE_Z + 0.0125;
+    glass.position.z = FACE_Z + 0.0095;
     glass.renderOrder = 5;
     this.body.add(glass);
 
-    this.disposables.push(frameMat, backingMat, portraitMat, plaqueMat, footerMat, glassMat, pTex, fTex);
+    this.disposables.push(frameMat, backingMat, backMat, portraitMat, plaqueMat, footerMat, glassMat, pTex, fTex);
 
     if (rarity === 'mythic') this.addMotes();
   }
 
-  /** Light gold motes drifting around mythic slabs. */
+  /** Golden Kintsugi leaf shards & rising embers drifting around mythic slabs. */
   private addMotes(): void {
     const mat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const id = instanceIndex.toFloat().mul(4.0);
@@ -373,19 +668,29 @@ export class Slab {
     const r2 = hash(id.add(2));
     const r3 = hash(id.add(3));
     const life = fract(r2.add(time.mul(0.12).mul(r3.add(0.5))));
-    const ang = r1.mul(6.283).add(time.mul(r3.sub(0.5).mul(0.9)));
-    const radius = float(0.62).add(r3.mul(0.25));
-    const x = cos(ang).mul(radius).mul(0.95);
-    const y = life.mul(2.0).sub(1.0).mul(0.95);
-    const z = sin(ang).mul(0.22).add(0.05);
+    const ang = r1.mul(6.283).add(time.mul(r3.sub(0.5).mul(0.95)));
+    const radius = float(0.6).add(r3.mul(0.28));
+    const x = cos(ang).mul(radius).mul(0.96);
+    const y = life.mul(2.0).sub(1.0).mul(0.96);
+    const z = sin(ang).mul(0.24).add(0.05);
     mat.positionNode = vec3(x, y, z);
+    mat.rotationNode = time.mul(r3.sub(0.5).mul(3.2)).add(r1.mul(6.28));
+
     const fade = smoothstep(0.0, 0.2, life).mul(smoothstep(1.0, 0.7, life));
-    const d = length(uv().sub(vec2(0.5, 0.5)));
-    mat.colorNode = color('#FFD27A').mul(2.2).mul(this.boost);
-    mat.opacityNode = smoothstep(0.5, 0.0, d).mul(fade).mul(float(1).sub(this.dim));
-    mat.scaleNode = r1.mul(0.022).add(0.014);
+    const q = uv().sub(vec2(0.5, 0.5));
+    const d = length(q);
+    // Alternate between faceted gold-leaf diamonds and soft glowing kintsugi embers
+    const isLeaf = step(0.55, r3);
+    const diamond = smoothstep(0.46, 0.12, abs(q.x).mul(1.5).add(abs(q.y)));
+    const softOrb = smoothstep(0.5, 0.0, d);
+    const shapeMask = mix(softOrb, diamond, isLeaf);
+    const twinkle = sin(time.mul(5.0).add(r1.mul(25.0))).mul(0.25).add(0.85);
+
+    mat.colorNode = mix(color('#FFD27A'), color('#FFF1C2'), isLeaf).mul(2.3).mul(twinkle).mul(this.boost);
+    mat.opacityNode = shapeMask.mul(fade).mul(float(1).sub(this.dim));
+    mat.scaleNode = r1.mul(0.024).add(0.014);
     const motes = new THREE.Sprite(mat);
-    motes.count = 30;
+    motes.count = 40;
     motes.frustumCulled = false;
     motes.renderOrder = 6;
     this.body.add(motes);
@@ -608,13 +913,19 @@ export class SlabFactory {
   }
 
   /**
-   * Boot warm-up: compile one slab per rarity (frame, rim line, backing, portrait, plaque, footer, glass,
-   * mythic motes) so no rarity compiles shaders on its first reveal. These slabs are never disposed: their
-   * live materials keep the shared programs referenced for the whole session. Returns the staging group so
-   * the caller can also draw it once behind the boot curtain (shadow-pass variants), or null if already done.
+   * Boot warm-up: compile one slab per rarity (frame, casing, fasteners, rim line, backing, backplate, portrait,
+   * plaque, footer, beveled crystal, mythic motes) so no rarity compiles shaders on its first reveal. These slabs
+   * are never disposed: their live materials keep the shared programs referenced for the whole session. Returns
+   * the staging group so the caller can also draw it once behind the boot curtain (shadow-pass variants), or
+   * null if already done.
    */
   async warmup(): Promise<THREE.Group | null> {
     if (!this.warm || this.anchors.length) return null;
+    try {
+      this.warm.upload(backplateTexture());
+    } catch {
+      /* optional early upload */
+    }
     const stage = new THREE.Group();
     stage.name = 'slab-warmup';
     const stats = Object.fromEntries(STAT_KEYS.map((k) => [k, 50])) as Record<StatKey, number>;

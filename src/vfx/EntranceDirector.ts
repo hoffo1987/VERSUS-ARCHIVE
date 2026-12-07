@@ -8,7 +8,7 @@ import type { CharacterData } from '../data/roster';
 import type { VFXManager } from './VFXManager';
 import type { EntranceContext, EntranceFn, CinematicDef } from './types';
 import { ARCHETYPE_ENTRANCES } from './archetypes';
-import { MYTHIC_CINEMATICS } from './mythicCinematics';
+import { MYTHIC_CINEMATICS, cinematicCard } from './mythicCinematics';
 
 export interface EntranceRequest {
   character: CharacterData;
@@ -146,7 +146,7 @@ class InternalHandle implements EntranceHandle {
           .to(vfx.rm.post.edgeGlow, { value: 0.42, duration: 0.14, ease: 'power2.out' }, 0.36)
           .to(vfx.rm.post.edgeGlow, { value: 0.16, duration: 0.5, ease: 'power1.out' }, 0.5);
         void fx.cameraTo('mythic', { duration: 1.1, ease: 'power3.inOut' });
-        req.onTitle?.({ title: cinematic!.title, subtitle: cinematic!.subtitle });
+        req.onTitle?.(cinematicCard(cinematic!, character));
       } else {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
       }

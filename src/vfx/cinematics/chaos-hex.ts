@@ -281,6 +281,8 @@ const chaosHex: CinematicDef = {
   id: 'chaos-hex',
   title: 'ESAGONO DEL CAOS',
   subtitle: 'Scarlet Witch — la realtà cambia idea',
+  owner: 'scarlet-witch',
+  lineFits: ['kefka-palazzo', 'bill-cipher'],
   fn: (ctx, tl) => {
     const { fx, rest, slab, character } = ctx;
     const C = rest.position.clone();

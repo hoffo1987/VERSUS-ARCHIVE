@@ -300,6 +300,8 @@ const zaWarudo: CinematicDef = {
   id: 'za-warudo',
   title: 'IL MONDO SI FERMA',
   subtitle: 'Dio Brando — nel suo mondo il tempo tace',
+  owner: 'dio-brando',
+  lineFits: ['ainz-ooal-gown', 'neo'],
   fn: (ctx, tl) => {
     const { fx, vfx, slab, rest, colors, character, pedestalTop } = ctx;
     const rig = vfx.sm.rig;

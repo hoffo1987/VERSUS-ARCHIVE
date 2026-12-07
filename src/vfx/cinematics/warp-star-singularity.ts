@@ -250,6 +250,7 @@ const warpStarSingularity: CinematicDef = {
   id: 'warp-star-singularity',
   title: 'SINGOLARITÀ STELLARE',
   subtitle: 'Kirby — rosa, rotondo, inarrestabile',
+  owner: 'kirby',
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, colors } = ctx;
     const g = slab.group;
