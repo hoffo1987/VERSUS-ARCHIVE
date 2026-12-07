@@ -2,6 +2,7 @@ import { STAT_KEYS } from '../../config/categories';
 import { RARITY_ORDER, type Rarity } from '../../config/rarity';
 import { ROSTER, bestStat, searchRoster, type CharacterEntry, type Medium } from '../../data/roster';
 import { formFactor } from '../../engine/formFactor';
+import { isUnsealed } from '../../game/archiveRecord';
 import { flag, h, setText, setVar } from './dom';
 import { catIcon, icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
@@ -46,6 +47,7 @@ export class Gallery {
   private readonly detSeries: HTMLDivElement;
   private readonly detOvr: HTMLSpanElement;
   private readonly detBars: StatBarRefs[] = [];
+  private readonly sealNote: HTMLParagraphElement;
   private readonly replayBtn: HTMLButtonElement;
   private readonly inspectBtn: HTMLButtonElement;
 
@@ -170,6 +172,9 @@ export class Gallery {
       this.detBars.push({ row, bar: fill, val });
       bars.appendChild(row);
     }
+    this.sealNote = h('p', 'va-gallery__sealed va-hidden', {
+      text: 'Fascicolo sigillato: le statistiche si aprono dopo che il personaggio ha combattuto in uno scontro.',
+    });
     this.replayBtn = h(
       'button',
       'va-key va-key--brass va-gallery__play',
@@ -209,6 +214,7 @@ export class Gallery {
         this.detOvr,
       ),
       bars,
+      this.sealNote,
       h('div', 'va-gallery__det-act', null, this.replayBtn, this.inspectBtn),
     );
     this.detail = h('div', 'va-gallery__detail', { 'data-detail': '' }, this.hintEl, this.detBody);
@@ -244,7 +250,9 @@ export class Gallery {
     this.playingEntry = c;
     this.selectCard(c.id);
     const look = RARITY_LOOK[c.rarity];
-    const best = bestStat(c);
+    // the file opens only once the character has fought in a showdown on this device
+    const sealed = !isUnsealed(c.id);
+    const best = sealed ? null : bestStat(c);
 
     setVar(this.detail, '--rc', look.color);
     this.detFace.src = c.imagePath;
@@ -252,15 +260,18 @@ export class Gallery {
     this.detPill.dataset.rarity = c.rarity;
     setText(this.detName, c.name);
     this.detSeries.replaceChildren(h('span', 'va-code', { text: `Nº ${catalogNo(c.id)}` }), ` · ${c.series}`);
-    setText(this.detOvr, String(c.overall));
-    this.detOvr.title = `Valore complessivo ${c.overall}`;
+    setText(this.detOvr, sealed ? '?' : String(c.overall));
+    flag(this.detOvr, 'is-sealed', sealed);
+    this.detOvr.title = sealed ? 'Valori sigillati' : `Valore complessivo ${c.overall}`;
+    flag(this.sealNote, 'va-hidden', !sealed);
 
     STAT_KEYS.forEach((k, i) => {
       const ref = this.detBars[i]!;
-      const v = c.stats[k];
-      const frac = Math.max(0.04, v / 100);
+      const v = sealed ? 0 : c.stats[k];
+      const frac = sealed ? 0 : Math.max(0.04, v / 100);
+      flag(ref.row, 'is-sealed', sealed);
       ref.bar.style.transform = `scaleX(${frac.toFixed(3)})`;
-      if (!isCalm()) {
+      if (!isCalm() && !sealed) {
         ref.bar.animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${frac.toFixed(3)})` }], {
           duration: 360,
           delay: i * 30,
@@ -268,7 +279,7 @@ export class Gallery {
           fill: 'backwards',
         });
       }
-      setText(ref.val, String(v));
+      setText(ref.val, sealed ? '?' : String(v));
       flag(ref.row, 'is-best', k === best);
     });
 

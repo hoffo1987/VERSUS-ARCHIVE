@@ -21,14 +21,39 @@ const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));
  * Reroll: only for a clearly weak draw early enough. Final swap: exhaustive search
  * (21 pairs + pass) against the opponent's visible team.
  * `skill` (0..1) controls how much noise is mixed into the evaluation.
+ * Stats are sealed until the showdown for the humans, so the CPU plays on its own *impression* of each character
+ * (the true stats plus a fixed per-character error, smaller with more skill), never on the exact numbers.
  */
 export class CpuOpponent {
   private readonly rng: Rng;
   skill: number;
 
+  /** Per-character impression, kept for the CPU's lifetime, like a player's memory of a fiction. */
+  private readonly felt = new Map<string, CharacterEntry>();
+
   constructor(rng: Rng, skill = 0.82) {
     this.rng = rng;
     this.skill = skill;
+  }
+
+  /** How the CPU "remembers" `c` from its fiction: every stat off by a roughly gaussian error. */
+  private perceive(c: CharacterEntry): CharacterEntry {
+    let f = this.felt.get(c.id);
+    if (!f) {
+      const sigma = 4 + (1 - this.skill) * 20;
+      const stats = { ...c.stats };
+      for (const k of STAT_KEYS) {
+        const g = (this.rng() + this.rng() + this.rng() - 1.5) * 2;
+        stats[k] = Math.max(1, Math.min(100, Math.round(c.stats[k] + g * sigma)));
+      }
+      f = { ...c, stats, overall: Math.round(STAT_KEYS.reduce((s, k) => s + stats[k], 0) / STAT_KEYS.length) };
+      this.felt.set(c.id, f);
+    }
+    return f;
+  }
+
+  private perceiveTeam(team: Team): Team {
+    return team.map((c) => (c ? this.perceive(c) : c)) as Team;
   }
 
   /** Average of each stat over the characters not yet seen in this match. */
@@ -44,9 +69,9 @@ export class CpuOpponent {
 
   planPlacement(gs: GameState): PlacementPlan {
     const me = gs.turn;
-    const c = gs.current!;
-    const mine = gs.player(me);
-    const opp = gs.opponent(me);
+    const c = this.perceive(gs.current!);
+    const mine = { team: this.perceiveTeam(gs.player(me).team) };
+    const opp = { team: this.perceiveTeam(gs.opponent(me).team) };
     const free = gs.freeSlots(me);
     if (free.length === 1) return { decision: { kind: 'place', slot: free[0]! }, ranking: free };
 
@@ -93,7 +118,8 @@ export class CpuOpponent {
 
   /** Exhaustive final-swap search from `me`'s point of view. */
   planSwap(gs: GameState, me: PlayerId): SwapDecision {
-    const teams = gs.teams();
+    const real = gs.teams();
+    const teams: [Team, Team] = [this.perceiveTeam(real[0]), this.perceiveTeam(real[1])];
     const evalTeams = (t: [Team, Team]) => {
       const r = simulateShowdown(t, gs.modifier);
       const diff = me === 0 ? r.points[0] - r.points[1] : r.points[1] - r.points[0];

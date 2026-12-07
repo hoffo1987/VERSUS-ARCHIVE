@@ -1,13 +1,13 @@
-import { CAPTAIN_SLOT, CATEGORIES, TAG_SYNERGIES, captainAura } from '../../config/categories';
+import { CATEGORIES, TAG_SYNERGIES } from '../../config/categories';
 import type { CharacterEntry } from '../../data/roster';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { SlotPreview } from '../../game/MatchDirector';
-import { statLine, teamSynergy } from '../../game/rules';
+import { teamSynergy } from '../../game/rules';
 import { isSynergyTag } from '../../game/synergy';
 import type { Team } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
-import { catIcon, deltaTri, icon } from './glyphs';
+import { catIcon, icon } from './glyphs';
 import { dismiss, flip, isCalm, present, staggerIn } from './motion';
 import { CAT_SHORT, CAT_WORDS, RARITY_LOOK, catalogNo, sentence } from './vocab';
 
@@ -103,7 +103,7 @@ export class Scheda {
     this.thumbImg = h('img', 'va-dock__thumb-img', { alt: '', decoding: 'async' });
     this.idName = h('div', 'va-dock__name');
     this.idPill = h('span', 'va-rpill');
-    this.idSeal = h('span', 'va-seal va-num', { title: 'Valore complessivo (OVR)' });
+    this.idSeal = h('span', 'va-seal va-num is-sealed', { text: '?', title: 'Valori sigillati: si scoprono solo allo scontro' });
     this.idTags = h('div', 'va-dock__tags');
     this.idWrap = h(
       'div',
@@ -344,7 +344,6 @@ export class Scheda {
     const look = RARITY_LOOK[c.rarity];
     const pl = gs.player(p);
     const opp = gs.opponent(p);
-    const oppSyn = gs.synergy(opp.id);
     const interactive = mode === 'place';
 
     setVar(this.el, '--rc', look.color);
@@ -360,8 +359,7 @@ export class Scheda {
     setText(this.idName, c.name);
     flag(this.idName, 'is-long', c.name.length > 16);
     setText(this.idPill, look.label);
-    setText(this.idSeal, String(c.overall));
-    this.idSeal.setAttribute('aria-label', `Valore complessivo ${c.overall}`);
+    this.idSeal.setAttribute('aria-label', 'Valori sigillati fino allo scontro');
 
     const teamCards = pl.team.filter((x): x is CharacterEntry => !!x);
     const pills: HTMLElement[] = [];
@@ -390,32 +388,7 @@ export class Scheda {
     flag(this.swapPassBtn, 'va-hidden', true);
     flag(this.keysWrap, 'va-hidden', !interactive);
 
-    /* values */
-    const proj: (number | null)[] = [];
-    const oppVals: (number | null)[] = [];
-    for (let i = 0; i < 7; i++) {
-      const cat = CATEGORIES[i]!;
-      const oppCard = opp.team[i];
-      oppVals.push(oppCard ? statLine(oppCard, i, oppSyn, gs.modifier).total : null);
-      proj.push(pl.team[i] ? null : (previews[i]?.line.total ?? c.stats[cat.key]));
-    }
-    const free = proj.flatMap((v, i) => (v === null ? [] : [i]));
-    let best = -1;
-    if (free.length >= 2) {
-      let bestScore = -Infinity;
-      for (const i of free) {
-        const v = proj[i]!;
-        const o = oppVals[i];
-        let s = v;
-        if (o !== null && o !== undefined) s += Math.max(-25, Math.min(25, v - o)) * 0.8;
-        if (i === CAPTAIN_SLOT) s += captainAura(c.stats.cap) * 2;
-        if (s > bestScore) {
-          bestScore = s;
-          best = i;
-        }
-      }
-    }
-
+    /* values: sealed until the showdown; a free key shows only who the opponent fields there and the synergy */
     let firstFree = -1;
     for (let i = 0; i < 7; i++) {
       const t = this.tiles[i]!;
@@ -429,13 +402,13 @@ export class Scheda {
       flag(t.btn, 'is-taken', !isFree);
       flag(t.btn, 'is-hover', false);
       flag(t.btn, 'is-picked', false);
-      flag(t.btn, 'is-best', i === best);
-      flag(t.flagEl, 'va-hidden', i !== best);
+      flag(t.btn, 'is-best', false);
+      flag(t.flagEl, 'va-hidden', true);
       flag(t.pick, 'va-hidden', true);
 
       if (isFree) {
-        const v = proj[i]!;
-        setText(t.val, String(v));
+        setText(t.val, '?');
+        flag(t.val, 'is-sealed', true);
         flag(t.val, 'va-hidden', false);
         flag(t.occ, 'va-hidden', true);
         const line = previews[i]?.line;
@@ -443,14 +416,10 @@ export class Scheda {
         setText(t.chip, `+${syn}`);
         t.chip.title = `Sinergia +${syn}`;
         flag(t.chip, 'va-hidden', syn <= 0);
-        if (i === CAPTAIN_SLOT) {
-          const a = captainAura(c.stats.cap);
-          setText(t.aura, `Aura +${a}`);
-          t.aura.title = `Il Capitano dà +${a} alle altre categorie`;
-          flag(t.aura, 'va-hidden', a <= 0);
-        } else flag(t.aura, 'va-hidden', true);
-        this.renderVs(t.vs, v, oppVals[i] ?? null, p);
-        t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: ${v}${oppVals[i] != null ? `, avversario ${oppVals[i]}` : ''}${i === best ? ', consigliato' : ''}`);
+        flag(t.aura, 'va-hidden', true);
+        const rival = opp.team[i] ?? null;
+        this.renderVs(t.vs, rival);
+        t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}${rival ? `, contro ${rival.name}` : ''}${syn > 0 ? `, sinergia più ${syn}` : ''}`);
       } else {
         flag(t.val, 'va-hidden', true);
         flag(t.chip, 'va-hidden', true);
@@ -562,8 +531,6 @@ export class Scheda {
       const t = this.tiles[i]!;
       const now = team[i]!;
       const next = preview[i]!;
-      const nowTotal = statLine(now, i, synNow, gs.modifier).total;
-      const nextTotal = synNext ? statLine(next, i, synNext, gs.modifier).total : nowTotal;
       const order = picks.indexOf(i);
       const picked = order >= 0;
       const shown = pair ? next : now;
@@ -581,30 +548,33 @@ export class Scheda {
       flag(t.occ, 'va-hidden', false);
       if (t.face.getAttribute('src') !== shown.imagePath) t.face.setAttribute('src', shown.imagePath);
       setText(t.who, shown.short ?? shown.name);
-      setText(t.val, String(pair ? nextTotal : nowTotal));
+      setText(t.val, '?');
+      flag(t.val, 'is-sealed', true);
       flag(t.val, 'va-hidden', false);
       flag(t.aura, 'va-hidden', true);
-      t.vs.replaceChildren();
-      flag(t.vs, 'va-hidden', true);
-      const diff = nextTotal - nowTotal;
+      const rival = gs.opponent(p).team[i] ?? null;
+      this.renderVs(t.vs, rival);
+      // only the synergy is public: what the swap would do to this key's bonus
+      const diff = synNext ? (synNext.perSlot[i] ?? 0) - (synNow.perSlot[i] ?? 0) : 0;
       flag(t.chip, 'va-hidden', !pair || diff === 0);
       flag(t.chip, 'is-neg', diff < 0);
       setText(t.chip, `${diff > 0 ? '+' : ''}${diff}`);
-      t.chip.title = 'Differenza dopo lo scambio';
-      t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: ${shown.name}, ${pair ? nextTotal : nowTotal}${picked ? ', scelto' : ''}`);
+      t.chip.title = 'Sinergia dopo lo scambio';
+      t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: ${shown.name}${rival ? `, contro ${rival.name}` : ''}${picked ? ', scelto' : ''}`);
     }
   }
 
-  private renderVs(el: HTMLElement, mine: number, opp: number | null, p: PlayerId): void {
-    if (opp === null) {
+  /** «vs <name>»: who the opponent already fields in this category (names only: the values are sealed). */
+  private renderVs(el: HTMLElement, rival: CharacterEntry | null): void {
+    if (!rival) {
       el.replaceChildren();
       flag(el, 'va-hidden', true);
       return;
     }
-    const d = mine - opp;
-    el.className = `va-tile__vs va-num ${d > 0 ? 'is-win' : d < 0 ? 'is-lose' : 'is-tie'}`;
-    setVar(el, '--pc', PLAYER_COLORS[p]);
-    el.replaceChildren(document.createTextNode(`vs ${opp}`), deltaTri(d > 0 ? 'up' : d < 0 ? 'down' : 'eq'));
-    el.title = d > 0 ? 'Vinceresti questa categoria' : d < 0 ? 'Perderesti questa categoria' : 'Pareggio';
+    el.className = 'va-tile__vs is-rival';
+    el.replaceChildren(document.createTextNode(`vs ${rival.short ?? rival.name}`));
+    el.title = `L’avversario qui schiera ${rival.name}`;
+    flag(el, 'va-hidden', false);
   }
+
 }

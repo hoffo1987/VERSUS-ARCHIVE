@@ -30,8 +30,8 @@ export interface MatchOptions {
   seed?: number;
   modifier?: ModifierId;
   /**
-   * Who draws first (rematch: the winner draws first). In FINAL_SWAP the player with the weaker team
-   * (lower total OVERALL) has the last word; on equal totals it is the player who drew second.
+   * Who draws first (rematch: the winner draws first). The other player has the last pick of the draft,
+   * so in FINAL_SWAP the first drafter has the last word.
    */
   first?: PlayerId;
 }
@@ -278,17 +278,11 @@ export class GameState {
   }
 
   /**
-   * Who swaps LAST in FINAL_SWAP (the "last word"): the weaker team, by total OVERALL after the draft.
-   * Catch-up rule: the information advantage of the last swap goes to whoever drew worse, instead of
-   * always to the second drafter (which skewed matches ~45/55 in favour of the second player).
-   * Equal totals → the player who drew second.
+   * Who swaps LAST in FINAL_SWAP (the "last word"): the player who drew FIRST, since the other one had the last
+   * pick of the draft. Stats are sealed until the showdown, so the order must not hint at whose team is stronger.
    */
   get lastSwapper(): PlayerId {
-    const total = (p: PlayerId) => this.players[p].team.reduce((s, c) => s + (c ? c.overall : 0), 0);
-    const a = total(0);
-    const b = total(1);
-    if (a === b) return (this.first === 0 ? 1 : 0) as PlayerId;
-    return a < b ? 0 : 1;
+    return this.first;
   }
 
   private advanceSwap(): void {

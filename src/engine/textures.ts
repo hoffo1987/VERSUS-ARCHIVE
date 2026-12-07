@@ -427,7 +427,8 @@ export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture 
 }
 
 export interface FooterSpec {
-  stats: Record<string, number>;
+  /** `null`: the values are sealed (draft): redacted cells, a «?» in every rank box, dark gauges. */
+  stats: Record<string, number> | null;
   keys: readonly string[];
   accent: string;
 }
@@ -441,7 +442,82 @@ function rankOf(v: number): string {
  * Dark precision stat strip printed under the portrait: 7 calibrated cells with a rank letter and a 20-segment
  * gauge. Designed on 1024×120, drawn at `scale` device pixels per unit.
  */
+/** One sealed stat cell: the key, a «?» rank box, a redaction band with a brass «?», unlit gauge. */
+function drawSealedCell(
+  ctx: CanvasRenderingContext2D,
+  spec: FooterSpec,
+  i: number,
+  x: number,
+  cellW: number,
+  H: number,
+  segs: number,
+): void {
+  const key = spec.keys[i]!;
+  const pad = 13;
+  if (i > 0) {
+    ctx.fillStyle = 'rgba(242,237,228,0.16)';
+    ctx.fillRect(x - 0.5, 12, 1.2, H - 24);
+  }
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(242,237,228,0.64)';
+  ctx.font = `700 18px ${FONT_MONO}`;
+  ctx.fillText(key.toUpperCase(), x + pad, 28);
+  const bw = 17;
+  const rx = x + cellW - pad - bw;
+  ctx.strokeStyle = 'rgba(242,237,228,0.3)';
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(rx, 13, bw, 18);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(242,237,228,0.55)';
+  ctx.font = `700 14px ${FONT_MONO}`;
+  ctx.fillText('?', rx + bw / 2, 27);
+  // redaction band: archival black tape with a fine hatch in the rarity accent
+  const bx = x + pad;
+  const bwid = cellW - pad * 2;
+  const by = 41;
+  const bh = 44;
+  ctx.fillStyle = '#060709';
+  ctx.fillRect(bx, by, bwid, bh);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bx, by, bwid, bh);
+  ctx.clip();
+  ctx.strokeStyle = spec.accent;
+  ctx.globalAlpha = 0.16;
+  ctx.lineWidth = 1.1;
+  for (let d = -bh; d < bwid + bh; d += 7) {
+    ctx.beginPath();
+    ctx.moveTo(bx + d, by + bh);
+    ctx.lineTo(bx + d + bh, by);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(166,139,91,0.55)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(bx + 0.5, by + 0.5, bwid - 1, bh - 1);
+  ctx.fillStyle = '#C9A869';
+  ctx.font = `600 38px ${FONT_COND}`;
+  ctx.fillText('?', bx + bwid / 2, by + bh - 9);
+  ctx.textAlign = 'left';
+  // gauge, all segments dark
+  const gy = H - 24;
+  const sw = bwid / segs;
+  ctx.fillStyle = 'rgba(242,237,228,0.08)';
+  for (let k = 0; k < segs; k++) ctx.fillRect(bx + k * sw, gy, sw - 1.3, 7);
+  ctx.fillStyle = 'rgba(242,237,228,0.2)';
+  for (const q of [0, 0.25, 0.5, 0.75, 1]) ctx.fillRect(bx + bwid * q - 0.6, gy + 9, 1.2, q === 0.5 ? 4 : 2.5);
+}
+
+const sealedFooters = new Map<string, THREE.CanvasTexture>();
+
 export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture {
+  const sealed = spec.stats === null;
+  const cacheKey = `${spec.accent}|${spec.keys.join(',')}`;
+  if (sealed && scale === 1) {
+    const hit = sealedFooters.get(cacheKey);
+    if (hit) return hit;
+  }
   const W = 1024;
   const H = 120;
   const [c, ctx] = makeScaled(W, H, scale, true);
@@ -463,9 +539,17 @@ export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture 
   const n = spec.keys.length;
   const cellW = W / n;
   const segs = 20;
+  if (sealed) {
+    for (let i = 0; i < n; i++) drawSealedCell(ctx, spec, i, i * cellW, cellW, H, segs);
+    paperNoise(ctx, 5);
+    const tex = toTexture(c);
+    if (scale === 1) sealedFooters.set(cacheKey, tex);
+    return tex;
+  }
+  const stats = spec.stats!;
   for (let i = 0; i < n; i++) {
     const key = spec.keys[i]!;
-    const v = Math.max(0, Math.min(100, Math.round(spec.stats[key] ?? 0)));
+    const v = Math.max(0, Math.min(100, Math.round(stats[key] ?? 0)));
     const x = i * cellW;
     const peak = v >= 90;
     if (peak) {
@@ -532,7 +616,8 @@ export interface BackplateCert {
   rarity: Rarity;
   serial: number;
   medium?: string;
-  overall: number;
+  /** `null` while the stats are still sealed. */
+  overall: number | null;
 }
 
 /**
@@ -744,7 +829,7 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
       ['CLASSE', meta.label],
       ['GRADO', meta.grade],
       ['MEDIUM', (cert.medium ?? '—').toUpperCase()],
-      ['OVERALL', cert.overall.toFixed(1)],
+      ['OVERALL', cert.overall === null ? 'SIGILLATO' : cert.overall.toFixed(1)],
     ];
     ctx.font = `700 13px ${FONT_MONO}`;
     rows.forEach(([k, v], i) => {

@@ -17,6 +17,7 @@ import {
 import type { Slab } from '../engine/SlabFactory';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
 import type { HUDController } from '../ui/HUDController';
+import { markUnsealed } from './archiveRecord';
 import type { SynergyEngine } from './SynergyEngine';
 import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
 import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
@@ -462,6 +463,12 @@ export class Showdown {
     this.sm.key.setColor(WARM, 0.4);
     const platePromise = this.hud.roundPlate(r.index, cat.code, cat.label);
     const pair = await this.rise(r.index);
+    // the seal breaks under the spotlight: the stat strips print their real values only now
+    pair.forEach((slab) => {
+      slab.setSealed(false);
+      slab.pulse(1.6, 0.35);
+    });
+    markUnsealed(pair.map((slab) => slab.spec.id));
     await platePromise;
     this.live();
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
@@ -571,6 +578,7 @@ export class Showdown {
     const fx = (this.victoryFx = this.vfx.scope());
     const w = s.winner;
     const col = PLAYER_COLORS[w];
+    for (const side of this.slabs) for (const slab of side) slab?.setSealed(false);
     const rig = this.sm.rig;
     this.vfx.restoreEnv(0.6);
     this.synergy.setLevel(1, 0.8);

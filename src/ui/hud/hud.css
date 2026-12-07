@@ -3029,3 +3029,39 @@
   .va-inspect__legend { display: none; }
   .va-inspect__bar { justify-content: center; }
 }
+
+/* ── sealed stats (draft, final swap, unopened gallery files): values appear only in the showdown ── */
+.va-tile__val.is-sealed {
+  color: var(--ink-3);
+  opacity: 0.55;
+  font-stretch: 100%;
+}
+.va-tile__vs.is-rival {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+.va-seal.is-sealed {
+  background: radial-gradient(circle at 50% 35%, #3A3128 0%, #221D17 72%, #15120E 100%);
+  color: #C9A869;
+  box-shadow:
+    inset 0 0 0 2px rgb(201 168 105 / 0.35),
+    inset 0 0 0 4px rgb(0 0 0 / 0.35),
+    0 2px 5px rgb(0 0 0 / 0.35);
+}
+.va-gbar.is-sealed .va-gbar__track {
+  background-image: repeating-linear-gradient(-45deg, rgb(32 24 10 / 0.16) 0 2px, transparent 2px 6px);
+}
+.va-gbar.is-sealed .va-gbar__val,
+.va-team .is-sealed {
+  color: var(--ink-3);
+}
+.va-gallery__sealed {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}

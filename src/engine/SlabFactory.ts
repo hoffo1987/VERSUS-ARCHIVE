@@ -369,6 +369,10 @@ export class Slab {
   /** Close-up textures while the slab is held up to the camera (see `setDetail`). */
   private detailTex: THREE.Texture[] | null = null;
   private detailJob = 0;
+  /** Stats are sealed until the showdown: the strip shows redacted cells (shared print) until `setSealed(false)`. */
+  private sealedFlag = true;
+  private readonly sealedFooter: THREE.Texture;
+  private openFooter: THREE.Texture | null = null;
   private disposables: { dispose(): void }[] = [];
   private hovered = false;
   private hoverTween: gsap.core.Tween | null = null;
@@ -556,7 +560,8 @@ export class Slab {
     this.body.add(plaque);
 
     // 6. Footer Stat Strip
-    const fTex = footerTexture({ stats: spec.stats, keys: STAT_KEYS, accent: RARITY[rarity].accent });
+    const fTex = footerTexture({ stats: null, keys: STAT_KEYS, accent: RARITY[rarity].accent });
+    this.sealedFooter = fTex;
     const footerMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.58, metalness: 0 });
     const ft = texture(fTex);
     this.footerNode = ft;
@@ -638,7 +643,7 @@ export class Slab {
     glass.renderOrder = 5;
     this.body.add(glass);
 
-    this.disposables.push(frameMat, backingMat, backMat, portraitMat, plaqueMat, footerMat, glassMat, pTex, fTex);
+    this.disposables.push(frameMat, backingMat, backMat, portraitMat, plaqueMat, footerMat, glassMat, pTex);
 
     if (rarity === 'mythic') this.addMotes();
   }
@@ -692,6 +697,24 @@ export class Slab {
     };
   }
 
+  get sealed(): boolean {
+    return this.sealedFlag;
+  }
+
+  /** `false` breaks the seal: the stat strip (and the certificate's OVERALL) print the real values. */
+  setSealed(on: boolean): void {
+    if (on === this.sealedFlag) return;
+    this.sealedFlag = on;
+    if (!on && !this.openFooter) {
+      this.openFooter = footerTexture({ stats: this.spec.stats, keys: STAT_KEYS, accent: RARITY[this.spec.rarity].accent });
+    }
+    this.baseTex.footer = on ? this.sealedFooter : this.openFooter!;
+    if (this.detailTex) {
+      this.setDetail(false);
+      this.setDetail(true);
+    } else this.footerNode.value = this.baseTex.footer;
+  }
+
   /**
    * Close-up detail: `true` reprints the plaque (3×), the stat strip (3×) and a personal certificate on the back (2×)
    * for a slab held up to the camera, one texture per frame so the pick-up never hitches; `false` puts the shared
@@ -711,7 +734,8 @@ export class Slab {
     const list: THREE.Texture[] = [];
     this.detailTex = list;
     const spec = this.spec;
-    const overall = STAT_KEYS.reduce((sum, k) => sum + spec.stats[k], 0) / STAT_KEYS.length;
+    const sealed = this.sealedFlag;
+    const overall = sealed ? null : STAT_KEYS.reduce((sum, k) => sum + spec.stats[k], 0) / STAT_KEYS.length;
     const steps: (() => void)[] = [
       () => {
         const t = plaqueTexture(this.plaqueSpec(), 3);
@@ -719,7 +743,7 @@ export class Slab {
         this.plaqueNode.value = t;
       },
       () => {
-        const t = footerTexture({ stats: spec.stats, keys: STAT_KEYS, accent: RARITY[spec.rarity].accent }, 3);
+        const t = footerTexture({ stats: sealed ? null : spec.stats, keys: STAT_KEYS, accent: RARITY[spec.rarity].accent }, 3);
         list.push(t);
         this.footerNode.value = t;
       },
@@ -796,6 +820,8 @@ export class Slab {
   dispose(): void {
     this.group.removeFromParent();
     this.setDetail(false);
+    this.openFooter?.dispose();
+    this.openFooter = null;
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
   }

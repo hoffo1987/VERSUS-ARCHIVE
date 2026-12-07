@@ -19,6 +19,7 @@ import { ROSTER, getCharacter, type CharacterEntry } from '../data/roster';
 import type { VFXManager } from '../vfx/VFXManager';
 import type { EntranceDirector } from '../vfx/EntranceDirector';
 import type { HUDController } from '../ui/HUDController';
+import { isUnsealed } from './archiveRecord';
 import { GameState } from './GameState';
 import { CpuOpponent, previewLine } from './CpuOpponent';
 import { SynergyEngine } from './SynergyEngine';
@@ -700,6 +701,8 @@ export class MatchDirector {
     // the dossier answers the click at once; the slab follows as soon as its portrait + shaders are ready
     this.d.hud.galleryPlaying(c);
     const slab = await this.d.factory.createReady(c);
+    // the archive shows a file in full only once that character has fought in a showdown on this device
+    slab.setSealed(!isUnsealed(c.id));
     if (token !== this.session || !this.inGallery) {
       slab.dispose();
       return;
@@ -810,6 +813,8 @@ export class MatchDirector {
       this.gs.player(p).team.forEach((c, i) => {
         if (!c) return;
         const s = this.d.factory.create(c);
+        // categories already fought before the reload keep their seal broken
+        if (this.gs.phase === 'VICTORY' || this.gs.phase === 'SUDDEN_DEATH' || i < this.gs.rounds.length) s.setSealed(false);
         snapToSlot(s, p, i);
         this.sm.slabRoot.add(s.group);
         this.slabs[p][i] = s;

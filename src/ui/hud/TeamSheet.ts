@@ -114,12 +114,15 @@ export class TeamSheet {
 
   render(gs: GameState): void {
     const syn = [gs.synergy(0), gs.synergy(1)] as const;
+    // values stay sealed until their category has been fought in the showdown
+    const done = gs.phase === 'VICTORY' || gs.phase === 'SUDDEN_DEATH';
+    const unsealed = (i: number) => done || i < gs.rounds.length;
     ([0, 1] as PlayerId[]).forEach((p) => {
       setText(this.names[p], gs.player(p).name);
       const chips: HTMLElement[] = syn[p].links.slice(0, 3).map((l) =>
         h('span', 'va-tag is-on', { style: `--sc:${l.color}` }, icon('link'), h('span', '', { text: `${sentence(l.label)} +${l.bonus}` })),
       );
-      if (syn[p].aura > 0) chips.push(h('span', 'va-tag is-on', null, icon('crown'), h('span', '', { text: `Aura +${syn[p].aura}` })));
+      if (syn[p].aura > 0 && (done || gs.rounds.length > 0)) chips.push(h('span', 'va-tag is-on', null, icon('crown'), h('span', '', { text: `Aura +${syn[p].aura}` })));
       this.syns[p].replaceChildren(...chips);
       flag(this.syns[p], 'va-hidden', chips.length === 0);
     });
@@ -128,7 +131,7 @@ export class TeamSheet {
       const r = this.rows[i]!;
       const vals = ([0, 1] as PlayerId[]).map((p) => {
         const c = gs.player(p).team[i];
-        return c ? statLine(c, i, syn[p], gs.modifier).total : null;
+        return c && unsealed(i) ? statLine(c, i, syn[p], gs.modifier).total : null;
       });
       ([0, 1] as PlayerId[]).forEach((p) => {
         const c = gs.player(p).team[i];
@@ -140,11 +143,13 @@ export class TeamSheet {
         if (c) {
           if (cell.face.getAttribute('src') !== c.imagePath) cell.face.setAttribute('src', c.imagePath);
           setText(cell.name, c.short ?? c.name);
-          setText(cell.val, String(v));
+          setText(cell.val, v === null ? '?' : String(v));
+          flag(cell.val, 'is-sealed', v === null);
         } else {
           cell.face.removeAttribute('src');
           setText(cell.name, 'Libero');
           setText(cell.val, '—');
+          flag(cell.val, 'is-sealed', false);
         }
       });
     }

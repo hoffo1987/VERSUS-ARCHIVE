@@ -7,8 +7,8 @@ import { icon, type IconName } from './glyphs';
  */
 const STEPS: [IconName, string, string][] = [
   ['cards', 'Pesca', 'A turno pescate un personaggio dall’archivio.'],
-  ['place', 'Piazza', 'Scegli in quale delle 7 categorie schierarlo.'],
-  ['trophy', 'Sfida', 'Le squadre si scontrano categoria per categoria: vince chi ne prende di più.'],
+  ['place', 'Piazza', 'Scegli in quale delle 7 categorie schierarlo: le statistiche sono sigillate, conta quello che sai di lui.'],
+  ['trophy', 'Sfida', 'Solo ora si aprono i valori: categoria per categoria, vince chi ne prende di più.'],
 ];
 
 export function buildHowTo(onClose: () => void, closeLabel = 'Ho capito'): HTMLDivElement {
