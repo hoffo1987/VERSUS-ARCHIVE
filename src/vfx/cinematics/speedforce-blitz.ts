@@ -4,12 +4,14 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { BurstOptions } from '../particles';
 import { reveal, settle, rattle, squash, slabPoint, mixHex } from '../choreo';
+import { SLAB } from '../../engine/layout';
 
 /**
- * BLITZ DELLA FORZA VELOCE — Sonic / The Flash (shared, tinted by ctx.colors). ~2.5 s (+0.45 s prelude).
+ * BLITZ DELLA FORZA VELOCE — The Flash (Barry Allen, DC). Speed Force red & gold. ~2.5 s (+0.45 s prelude).
  *
- * 0.00  The slab crackles into existence on the pedestal, vibrating at frequency (Flash-style
- *       molecular vibration) while yellow static arcs off its edges. The camera yanks back and
+ * 0.00  The slab crackles into existence on the pedestal, vibrating at frequency (molecular
+ *       vibration): a red and a gold double of it buzz out of phase on either side — the classic
+ *       Flash blur — while yellow Speed Force static arcs off its edges. The camera yanks back and
  *       up into a wide shot that frames the whole Monolith Table.
  * 0.30  ZIP. Thunder. The slab is simply gone — it leaves a glowing afterimage on the pedestal —
  *       and peels out towards the camera, joining an elliptical "track" around the table.
@@ -20,17 +22,22 @@ import { reveal, settle, rattle, squash, slabPoint, mixHex } from '../choreo';
  *       basalt, a following light painting the table, and a motorised key spotlight that
  *       hopelessly tries to keep up. Slabs already on the table hop as it blows past. Doppler
  *       whooshes on the front passes of laps 2 and 3.
- *       (Sonic only: five gold rings float in the right hairpin and get collected on lap 1.)
  * ~1.31 AUTOVELOX: exactly as it crosses front-centre on the fastest lap, a speed camera
  *       "photographs" it — flash bulb in its face, shutter click, 0.12 s freeze-frame hit-stop
- *       with the slab caught mid-lean (every later beat shifts by that freeze in real time).
+ *       with the slab caught mid-lean (Barry is a CSI: he'd file that photo himself).
  * 1.40  The camera dives back to the mythic close-up and the spotlight swings home, arriving
  *       first; the slab hooks out of the left hairpin and screeches into frame.
+ * 1.72  TIME REMNANTS: as it brakes it strobes — four frozen afterimages (red, gold, red, gold)
+ *       stamped along the braking line, each caught at the exact lean it had in that instant.
  * 1.73  HARD BRAKE: the slab pitches forward, sparks spray ahead of it, arcs earth into the
- *       table. At 1.83 the trail physically catches up and slams into it: shockwave, earth
- *       bolts, forward gust of dust and grit, hit-stop, every slab on the table jumps. It snaps
- *       into its own lingering afterimage, overshoots a hair, rocks back and settles at rest.
- * 2.10  Residual static crackles along the frame; a cocky glint on the corner. Settle.
+ *       table. At 1.81 Speed Force lightning snaps from every remnant to the all-but-stopped slab
+ *       and drags them in; at 1.88 they all land at once — the trail catching up: the Flash
+ *       emblem (gold ring + zigzag bolt) stamps over it as an impact frame through the hit-stop,
+ *       then is sucked into the glass; shockwave, earth bolts, forward gust of dust and grit,
+ *       every slab on the table jumps. It snaps into its own lingering pedestal afterimage,
+ *       overshoots a hair, rocks back and settles at rest.
+ * 2.08  Residual static crackles along the frame edge; a cocky glint on the corner. From 2.15 the
+ *       slab is clean (emblem, remnants and speed band gone). Settle.
  */
 
 const ELEC = '#FFE14A';
@@ -55,7 +62,7 @@ const T_BRAKE = 0.26; // hard brake into the overshoot point
 const T_PATH = T_LAPS + T_HOOK + T_BRAKE;
 const T_HOOK_AT = T_LAUNCH + T_LAPS;
 const T_BRAKE_AT = T_HOOK_AT + T_HOOK;
-const T_SLAM = T_BRAKE_AT + 0.1; // the trail catches up
+const T_SLAM = T_BRAKE_AT + 0.15; // the trail (its time remnants) catches up with the all-but-stopped slab
 const T_STOP = T_LAUNCH + T_PATH;
 const T_SETTLE = 2.3;
 const T_END = 2.5;
@@ -66,6 +73,20 @@ const WIN_GROUND = 0.3; // seconds of path scorched on the table
 const N_BAND = 64;
 const N_GROUND = 72;
 const FD = 1 / 240; // finite-difference step for velocity / acceleration
+
+/* ── time remnants & emblem ── */
+const ECHO_X = [-3.2, -2.5, -1.85, -1.3] as const; // x (from rest) where the braking strobe stamps its afterimages
+const RUSH = 0.07; // the remnants converge into the slab, landing exactly on the slam
+const FACE = SLAB.D / 2 + 0.01; // a ghost sits just above the glass
+/** Flash emblem bolt, ring radius 1: a bold Z-shaped zigzag whose tips poke just past the ring. */
+const BOLT = [
+  [0.62, 1.02],
+  [-0.56, -0.1],
+  [0.04, -0.1],
+  [-0.62, -1.02],
+  [0.56, 0.1],
+  [-0.04, 0.1],
+] as const;
 
 const WIDE: CameraPose = { position: [0, 8.3, 10.5], target: [0, 0.45, -0.5], fov: 47 };
 /** Slow lateral drift during the laps (parallax, keeps both hairpins in frame). */
@@ -209,15 +230,14 @@ const _s = new THREE.Vector3();
 const speedforceBlitz: CinematicDef = {
   id: 'speedforce-blitz',
   title: 'BLITZ DELLA FORZA VELOCE',
-  subtitle: 'Tre giri di tavolo prima che tu batta ciglio',
-  owner: null,
+  subtitle: 'The Flash — Tre giri del tavolo, e arrivo comunque in ritardo.',
+  owner: 'the-flash',
   fn: (ctx, tl) => {
     const { fx, slab, rest, colors, character } = ctx;
     const R = rest.position;
     const primary = colors.primaryHex;
     const primLite = mixHex(colors.primary, '#FFFFFF', 0.22);
     const primHot = mixHex(colors.primary, '#FFFFFF', 0.5);
-    const isSonic = character.id === 'sonic';
 
     /* ── the path: launch blend → 3 laps → bezier hook → expo brake ── */
     const P0 = new THREE.Vector3(-RX, TRACK_Y, CZ);
@@ -348,25 +368,80 @@ const speedforceBlitz: CinematicDef = {
     }
     let ribbonsLive = true;
 
-    /* ── Sonic easter egg: five gold rings in the right hairpin ── */
-    const rings: THREE.Mesh[] = [];
-    const ringAlive: boolean[] = [];
-    if (isSonic) {
-      const ringMat = fx.track(
-        new THREE.MeshStandardNodeMaterial({ color: '#FFC21A', metalness: 1, roughness: 0.24, emissive: new THREE.Color('#FFA800'), emissiveIntensity: 0.85 }),
-      );
-      for (let i = 0; i < 5; i++) {
-        const th = 0.56 - i * 0.28;
-        const m = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.055, 10, 32), ringMat);
-        m.position.set(RX * Math.cos(th), TRACK_Y, CZ + RZ * Math.sin(th));
-        m.rotation.y = i * 0.5;
-        m.scale.setScalar(0.001);
-        m.visible = false;
-        fx.add(m);
-        rings.push(m);
-        ringAlive.push(true);
+    /*
+     * ── time remnants: four slab ghosts (red, gold, red, gold), built once and drawn at opacity 0
+     * from the first frame (no shader build mid-sequence). Ghosts 0/1 double as the vibration blur
+     * on the pedestal; then all four become the braking strobe that catches up on the slam. ──
+     */
+    const echoes = [primLite, ELEC, primLite, ELEC].map((c) => fx.ghost(slab, { color: c, opacity: 0, intensity: 1.75, portrait: 0.5 }));
+    const ECHO_N = echoes.length;
+    const echoFrom = echoes.map(() => new THREE.Vector3());
+    const echoLive = echoes.map(() => false);
+    const echoPT: number[] = [];
+    {
+      const tmp = new THREE.Vector3();
+      for (const dx of ECHO_X) {
+        // late hook + brake: x grows monotonically, so bisect the path time that reaches R.x + dx
+        let lo = T_LAPS + T_HOOK * 0.55;
+        let hi = T_PATH;
+        for (let i = 0; i < 28; i++) {
+          const mid = (lo + hi) / 2;
+          if (pathAt(mid, tmp).x < R.x + dx) lo = mid;
+          else hi = mid;
+        }
+        echoPT.push(hi);
       }
     }
+    const RUSH_T1 = T_SLAM - T_LAUNCH; // path time of the slam
+    const RUSH_T0 = RUSH_T1 - RUSH;
+    const rushTo = pathAt(RUSH_T1, new THREE.Vector3());
+    rushTo.z += FACE;
+    let echoNext = 0;
+    let vib = false;
+    let vibAge = 0;
+    const _ax = new THREE.Vector3();
+    const _eul = new THREE.Euler(0, 0, 0, 'YXZ');
+    /** Ghost on the slab's live pose, shifted (dx, dy) in the slab plane. */
+    const placeOnSlab = (e: (typeof echoes)[number], dx: number, dy: number): void => {
+      const o = e.object;
+      slab.group.matrixWorld.decompose(o.position, o.quaternion, o.scale);
+      o.position.add(_ax.set(dx, dy, FACE).applyQuaternion(o.quaternion));
+    };
+    /** Ghost frozen at the exact path pose of path time T (frame-rate independent strobe). */
+    const placeOnPath = (e: (typeof echoes)[number], T: number): void => {
+      const o = e.object;
+      pathAt(T, o.position);
+      _eul.set(rest.rotation.x * tiltShare(T) + bank, yawAt(T), lean, 'YXZ');
+      o.quaternion.setFromEuler(_eul);
+      o.scale.set(1, 1, 1);
+      o.position.add(_ax.set(0, 0, FACE).applyQuaternion(o.quaternion));
+    };
+
+    /* ── the Flash emblem: gold ring + zigzag bolt, camera-facing impact frame on the slam ── */
+    const emCol = uniform(new THREE.Color(HOT));
+    const emInt = uniform(0);
+    const emOp = uniform(0);
+    const emMat = fx.track(
+      new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    emMat.colorNode = emCol.mul(emInt);
+    emMat.opacityNode = emOp;
+    const boltShape = new THREE.Shape();
+    boltShape.moveTo(BOLT[0][0], BOLT[0][1]);
+    for (let i = 1; i < BOLT.length; i++) boltShape.lineTo(BOLT[i]![0], BOLT[i]![1]);
+    boltShape.closePath();
+    const emblem = new THREE.Group();
+    for (const geo of [new THREE.RingGeometry(0.86, 1.0, 72), new THREE.ShapeGeometry(boltShape)]) {
+      const m = new THREE.Mesh(geo, emMat);
+      m.renderOrder = 24;
+      m.frustumCulled = false;
+      emblem.add(m);
+    }
+    emblem.position.copy(R);
+    fx.add(emblem);
+    const emAt = new THREE.Vector3();
+    const hotC = new THREE.Color(HOT);
+    const elecC = new THREE.Color(ELEC);
 
     /* ── per-frame emission (pre-allocated burst descriptors) ── */
     const sparkAt = new THREE.Vector3();
@@ -452,7 +527,6 @@ const speedforceBlitz: CinematicDef = {
     const JOLT_R = 2.3;
     const JOLT_DUR = 0.32;
     let followLight: THREE.PointLight | null = null;
-    let dinged = false;
     let lastT = 0;
 
     fx.onUpdate((dt, now) => {
@@ -462,7 +536,47 @@ const speedforceBlitz: CinematicDef = {
         core.update(T, WIN_BAND * 0.8, 0.1, pathAt, camPos, false, 0);
         ground.update(T, WIN_GROUND, 0.13, pathAt, camPos, true, 0.075);
       }
-      for (let i = 0; i < rings.length; i++) rings[i]!.rotation.y += dt * 5;
+
+      // molecular vibration: a red and a gold double buzz out of phase, swelling towards the launch
+      if (vib) {
+        vibAge += dt;
+        const amp = 0.035 + 0.075 * clamp01(vibAge / T_LAUNCH);
+        const j = amp * (0.45 + 0.55 * Math.random());
+        slab.group.updateWorldMatrix(true, false);
+        placeOnSlab(echoes[0]!, j, amp * 0.25 * (Math.random() * 2 - 1));
+        placeOnSlab(echoes[1]!, -j * (0.7 + 0.6 * Math.random()), amp * 0.25 * (Math.random() * 2 - 1));
+        echoes[0]!.opacity.value = 0.2 + 0.18 * Math.random();
+        echoes[1]!.opacity.value = 0.18 + 0.16 * Math.random();
+      }
+
+      // time remnants: stamped at exact path poses, linger, then get dragged into the slab on the slam
+      while (echoNext < ECHO_N && T >= echoPT[echoNext]!) {
+        const i = echoNext++;
+        const e = echoes[i]!;
+        placeOnPath(e, echoPT[i]!);
+        echoFrom[i]!.copy(e.object.position);
+        e.opacity.value = 0.95;
+        echoLive[i] = true;
+      }
+      for (let i = 0; i < ECHO_N; i++) {
+        if (!echoLive[i]) continue;
+        const e = echoes[i]!;
+        if (T < RUSH_T0) {
+          e.opacity.value += (0.5 - e.opacity.value) * (1 - Math.exp(-dt * 16));
+        } else if (T < RUSH_T1) {
+          const u = (T - RUSH_T0) / RUSH;
+          e.object.position.lerpVectors(echoFrom[i]!, rushTo, u * u * u);
+          e.opacity.value = 0.5 + 0.45 * u;
+        } else {
+          e.opacity.value = 0;
+          echoLive[i] = false;
+        }
+      }
+
+      // the emblem rides just in front of the glass, always square to the lens
+      slabPoint(ctx, 0, 0.04, 0.3, emAt);
+      emblem.position.copy(emAt);
+      emblem.quaternion.copy(fx.camera.quaternion);
 
       if (T > lastT + 1e-6 && lastT < T_PATH) {
         pathAt(lastT, segA);
@@ -497,32 +611,6 @@ const speedforceBlitz: CinematicDef = {
             const f = 1 - Math.sqrt(d2) / JOLT_R;
             fx.jolt(tableSlabs[i]!.group, { height: 0.04 + 0.12 * f, tilt: 0.05 + 0.08 * f, duration: JOLT_DUR });
             joltBusy[i] = now + JOLT_DUR * 0.72 + 0.06;
-          }
-        }
-        // Sonic: ring collection
-        for (let i = 0; i < rings.length; i++) {
-          const r = rings[i]!;
-          if (!ringAlive[i] || !r.visible) continue;
-          if (segDist2(r.position.x, r.position.z) < 0.7 * 0.7) {
-            ringAlive[i] = false;
-            r.visible = false;
-            fx.burst({
-              count: 12,
-              at: r.position,
-              spread: 0.18,
-              velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.6, 2.2] },
-              life: [0.25, 0.5],
-              size: [0.05, 0.11],
-              color: ['#FFD23F', HOT],
-              shape: 'star',
-              drag: 3,
-              spin: [-4, 4],
-              intensity: 4,
-            });
-            if (!dinged) {
-              dinged = true;
-              fx.sfx('mythic_star', { volume: 0.5, rate: 1.4 });
-            }
           }
         }
         if (followLight && T < T_LAPS + T_HOOK) followLight.position.set(segB.x, 0.75, segB.z);
@@ -578,6 +666,7 @@ const speedforceBlitz: CinematicDef = {
         fx.ambience(0.5, 0.45);
         fx.post('vignette', 0.55, 0.4);
         fx.key({ intensity: 0.85, angle: 0.4, duration: 0.3 });
+        vib = true;
       },
       [],
       0,
@@ -602,22 +691,16 @@ const speedforceBlitz: CinematicDef = {
         t,
       );
     }
-    if (isSonic)
-      tl.call(
-        () =>
-          rings.forEach((r, i) => {
-            r.visible = true;
-            fx.fromTo(r.scale, { x: 0.001, y: 0.001, z: 0.001 }, { x: 1, y: 1, z: 1, duration: 0.22, delay: i * 0.035, ease: 'back.out(2.2)' });
-          }),
-        [],
-        0.18,
-      );
 
     /* ═════════ BEAT 2 — ZIP: three accelerating laps ═════════ */
     let ghost: ReturnType<typeof fx.ghost> | null = null;
     let stopTrail: ((fade?: number) => void) | null = null;
     tl.call(
       () => {
+        // the vibration doubles collapse into the launch
+        vib = false;
+        echoes[0]!.opacity.value = 0;
+        echoes[1]!.opacity.value = 0;
         fx.sfx(character.vfx.sfxKey || 'mythic_thunder', { volume: 1 });
         ghost = fx.ghost(slab, { color: primLite, opacity: 0.6, intensity: 1.8, portrait: 0.55 });
         fx.tween(ghost.opacity, { value: 0.14, duration: 1.0, ease: 'power2.out' });
@@ -761,9 +844,35 @@ const speedforceBlitz: CinematicDef = {
       T_BRAKE_AT,
     );
 
-    // 1.83 — the trail catches up and slams into the slab
+    // 1.81 — Speed Force lightning snaps from every remnant to the slab and drags them in
     tl.call(
       () => {
+        fx.sfx('vfx_lightning', { volume: 0.32, rate: 1.35 });
+        for (let i = 0; i < ECHO_N; i++) {
+          if (!echoLive[i]) continue;
+          fx.bolt(echoFrom[i]!, rushTo, {
+            color: i % 2 ? ELEC : HOT,
+            width: 0.016,
+            jitter: 0.12,
+            segments: 12,
+            branches: 1,
+            duration: 0.11,
+            intensity: 3.8,
+            delay: (ECHO_N - 1 - i) * 0.008,
+          });
+        }
+      },
+      [],
+      T_SLAM - RUSH,
+    );
+
+    // 1.88 — the trail catches up and slams into the slab
+    tl.call(
+      () => {
+        for (let i = 0; i < ECHO_N; i++) {
+          echoLive[i] = false;
+          echoes[i]!.opacity.value = 0;
+        }
         const at = slab.group.position.clone();
         fx.sfx('vfx_impact', { volume: 0.75 });
         fx.sfx('vfx_lightning', { volume: 0.4, rate: 1.2 });
@@ -871,6 +980,14 @@ const speedforceBlitz: CinematicDef = {
       [],
       T_SLAM + 0.06,
     );
+    // the emblem: white-hot impact frame held by the hit-stop, cools to gold, then is sucked into the glass
+    tl.set(emOp, { value: 1 }, T_SLAM);
+    tl.fromTo(emInt, { value: 6.5 }, { value: 3, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_SLAM);
+    tl.fromTo(emCol.value, { r: hotC.r, g: hotC.g, b: hotC.b }, { r: elecC.r, g: elecC.g, b: elecC.b, duration: 0.1, immediateRender: false }, T_SLAM);
+    tl.fromTo(emblem.scale, { x: 1.55, y: 1.55, z: 1.55 }, { x: 1.3, y: 1.3, z: 1.3, duration: 0.07, ease: 'power2.out', immediateRender: false }, T_SLAM);
+    tl.to(emblem.scale, { x: 0.3, y: 0.3, z: 0.3, duration: 0.19, ease: 'power3.in' }, T_SLAM + 0.07);
+    tl.to(emOp, { value: 0, duration: 0.19, ease: 'power2.in' }, T_SLAM + 0.07);
+
     squash(ctx, tl, T_SLAM, 0.06, 0.3);
     tl.to(slab.body.rotation, { z: 0.11, duration: 0.09, ease: 'power2.out' }, T_SLAM + 0.03);
     tl.to(slab.body.rotation, { z: 0, duration: 0.42, ease: 'elastic.out(1, 0.45)' }, '>');
@@ -887,13 +1004,19 @@ const speedforceBlitz: CinematicDef = {
         fx.bolt(a, b, { color: ELEC, width: 0.01, jitter: 0.2, branches: 1, duration: 0.12, intensity: 2.6 });
       },
       [],
-      2.1,
+      2.08,
     );
     tl.call(
       () => {
         const a = slabPoint(ctx, 0.52, -0.2, 0.07, new THREE.Vector3());
         const b = slabPoint(ctx, 0.52, -0.62, 0.07, new THREE.Vector3());
-        fx.bolt(a, b, { color: ELEC, width: 0.01, jitter: 0.2, branches: 1, duration: 0.1, intensity: 2.4 });
+        fx.bolt(a, b, { color: ELEC, width: 0.01, jitter: 0.2, branches: 1, duration: 0.08, intensity: 2.4 });
+      },
+      [],
+      2.13,
+    );
+    tl.call(
+      () => {
         const glint = slabPoint(ctx, 0.38, 0.66, 0.1, new THREE.Vector3());
         fx.burst({ count: 1, at: glint, life: 0.42, size: 0.42, endScale: 0.2, color: HOT, shape: 'star', intensity: 4.5, spin: 2 });
       },
@@ -906,7 +1029,8 @@ const speedforceBlitz: CinematicDef = {
       () => {
         ribbonsLive = false;
         for (const r of [ground, band, core]) fx.remove(r.mesh);
-        for (const r of rings) fx.remove(r);
+        fx.remove(emblem);
+        for (const e of echoes) e.dispose();
         slab.group.rotation.order = 'XYZ';
       },
       [],

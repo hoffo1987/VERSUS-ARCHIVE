@@ -17,8 +17,12 @@ import {
   sin,
   atan,
   mix,
+  max,
+  dot,
   instancedBufferAttribute,
   modelViewMatrix,
+  positionLocal,
+  normalLocal,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
@@ -44,14 +48,21 @@ import { reveal, settle, squash, rattle } from '../choreo';
  *       ladybug-pink afterimage. The camera drifts to give them depth.
  * 1.00  The loop: each echo re-lives the failed arrival — a real drop, a squashed tilted stop, a
  *       rewind — one after another (temporal echo, 0.1 s apart). Every stop is a clock tick (panned
- *       to its echo): a ring snaps shut on it, a pink glint, the dust holds its breath and the dial
- *       rings jump counter-clockwise; Gold Experience's charge-up builds.
+ *       to its echo): a ring snaps shut on it, the dust holds its breath, the dial rings jump
+ *       counter-clockwise and a GOLDEN LADYBUG hatches from the pink glint — Gold Experience's
+ *       emblem, given life. Time still runs backwards, so it flies TAIL-FIRST, wings buzzing, to
+ *       circle the spot where the slab will land. Gold Experience's charge-up builds.
  * 1.42  The rings contract and spin ever faster while the echoes converge into the rest pose one
- *       by one (1.62, 1.80): each merge a LOCAL golden bloom (no full-frame flash) and a bell, the
- *       golden silhouette at the centre growing brighter (bells climb a major triad).
- * 1.98  Final merge — "TAK". The clock collapses into the slab exactly as its hands hit zero, the
- *       charge-up cuts, the REAL slab is finally allowed to arrive: golden flash, rings, petals of
- *       Gold Experience's life and ladybug-pink glints; the table slabs feel the time wave.
+ *       by one (1.62, 1.80): each merge a LOCAL golden bloom (no full-frame flash), a bell and two
+ *       more ladybugs; the swarm's orbit tightens and whirls with the dial (bells climb a triad).
+ * 1.68  THE ARROW. The Stand Arrow (gilded spade head, beetle ornament) streaks in from the upper
+ *       left, decelerates as if time thickened and hangs trembling a hand from the core — one last
+ *       tick.
+ * 1.98  Final merge — "TAK". The Arrow pierces the golden silhouette as the last echo merges and the
+ *       clock collapses with its hands at zero: REQUIEM. The arrow sinks into the slab, the
+ *       ladybugs turn round (time flows forward again) and scatter, the REAL slab is finally allowed
+ *       to arrive: golden flash, rings, petals of Gold Experience's life; the table feels the wave.
+ * 2.12  One ladybug lands on the slab's top-right corner and becomes Giorno's brooch: a pink glint.
  * 2.32  Settle, the slab clean and readable under a warm gold key light.
  */
 
@@ -84,6 +95,34 @@ const T_FINAL = 1.98;
 const T_SETTLE = 2.32;
 const FLY = 0.16;
 const ANTICIPATE = 0.08;
+/* the Requiem Arrow: launch, hang (time thickens), pierce at T_FINAL */
+const T_ARROW = 1.68;
+const T_HANG = 1.86;
+const T_PIERCE = 1.95;
+const T_BROOCH = 2.12;
+/** Flight direction of the Arrow: from the upper left, slightly towards the lens, into the slab. */
+const ARROW_IN = new THREE.Vector3(0.82, -0.36, -0.44).normalize();
+
+/* golden ladybugs: shell units → world (the shell is 2 long), orbit half-axes around the core */
+const BUG = 0.072;
+const ORB_X = 0.95;
+const ORB_Y = 1.15;
+/** Hatch angles of the merge-born bugs, relative to the first bug (fills the gaps of the swarm). */
+const MERGE_BUGS = [
+  [1.45, 5.2],
+  [3.55, 0.7],
+] as const;
+/** Seven-spot elytra: x, y, radius (shell-local, head towards +y). */
+const SPOTS = [
+  [0, 0.43, 0.11],
+  [-0.4, 0.16, 0.15],
+  [0.4, 0.16, 0.15],
+  [-0.34, -0.38, 0.14],
+  [0.34, -0.38, 0.14],
+  [-0.15, -0.78, 0.1],
+  [0.15, -0.78, 0.1],
+] as const;
+const SHELL_KEY = new THREE.Vector3(-0.35, 0.42, 0.84).normalize();
 
 /* camera: the final framings look down on the slab by ~15°, so its tilted glass mirrors the dark
    table instead of the bright room and the portrait stays readable. */
@@ -405,6 +444,101 @@ function makeTempus(fx: FxScope, centre: THREE.Vector3): Tempus {
   return { sprite, time, amount };
 }
 
+/* ── golden ladybugs (Gold Experience's emblem) and the Stand Arrow ── */
+type CU = THREE.UniformNode<'color', THREE.Color>;
+
+/** Unit ladybug shell: a dome 1.6 wide, 2 long (head towards +y), 0.66 high (towards +z). */
+function shellGeometry(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, 20, 10, 0, TAU, 0, Math.PI / 2);
+  g.rotateX(Math.PI / 2);
+  g.scale(0.8, 1, 0.66);
+  return g;
+}
+
+/** Unlit golden elytra with seven dark spots and the seam, a black pronotum with cream patches, a lacquer glint. */
+function shellMaterial(fx: FxScope, gold: CU, dark: CU, cream: CU, inten: FU): THREE.MeshBasicNodeMaterial {
+  const m = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
+  const p = positionLocal;
+  const n = normalLocal;
+  const pron = smoothstep(0.5, 0.54, p.y.add(p.x.mul(p.x).mul(0.4)));
+  let ink: THREE.Node<'float'> = smoothstep(0.045, 0.022, abs(p.x)).mul(float(1).sub(pron));
+  for (const [sx, sy, sr] of SPOTS) ink = max(ink, smoothstep(sr, sr - 0.035, length(p.xy.sub(vec2(sx, sy)))));
+  const patch = smoothstep(0.15, 0.11, length(vec2(abs(p.x).sub(0.38), p.y.sub(0.72)))).mul(pron);
+  const shade = n.z.max(0).mul(0.62).add(0.38);
+  const spec = smoothstep(0.88, 0.98, dot(n, vec3(SHELL_KEY.x, SHELL_KEY.y, SHELL_KEY.z)));
+  const base = mix(gold.mul(inten), dark, max(ink, pron));
+  m.colorNode = mix(base, cream, patch).mul(shade).add(cream.mul(spec.mul(0.9)));
+  return m;
+}
+
+/** Membranous hind wing, pivot at the origin, swept back towards −y. */
+function wingGeometry(): THREE.ShapeGeometry {
+  const s = new THREE.Shape();
+  s.absellipse(0.64, 0, 0.64, 0.22, 0, TAU, false, 0);
+  const g = new THREE.ShapeGeometry(s, 10);
+  g.rotateZ(-0.6);
+  return g;
+}
+
+/** The Stand Arrow, tip at the origin pointing +y: gilded spade head with barbs, collar, shaft, fletching. */
+function arrowGeometries(): THREE.BufferGeometry[] {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.quadraticCurveTo(0.075, -0.07, 0.088, -0.165);
+  s.lineTo(0.135, -0.275);
+  s.lineTo(0.055, -0.225);
+  s.lineTo(0.024, -0.3);
+  s.lineTo(-0.024, -0.3);
+  s.lineTo(-0.055, -0.225);
+  s.lineTo(-0.135, -0.275);
+  s.lineTo(-0.088, -0.165);
+  s.quadraticCurveTo(-0.075, -0.07, 0, 0);
+  const head = new THREE.ExtrudeGeometry(s, {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.007,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  head.translate(0, 0, -0.012);
+  const shaft = new THREE.CylinderGeometry(0.012, 0.014, 1.0, 8);
+  shaft.translate(0, -0.8, 0);
+  const collar = new THREE.TorusGeometry(0.028, 0.009, 6, 16);
+  collar.rotateX(Math.PI / 2);
+  collar.translate(0, -0.305, 0);
+  const v = new THREE.Shape();
+  v.moveTo(0, -1.08);
+  v.lineTo(0.075, -1.2);
+  v.lineTo(0.075, -1.32);
+  v.lineTo(0, -1.24);
+  v.lineTo(-0.075, -1.32);
+  v.lineTo(-0.075, -1.2);
+  v.closePath();
+  const vaneA = new THREE.ShapeGeometry(v);
+  const vaneB = vaneA.clone().rotateY(Math.PI / 2);
+  return [head, shaft, collar, vaneA, vaneB];
+}
+
+interface Bug {
+  root: THREE.Group;
+  wingR: THREE.Mesh;
+  wingL: THREE.Mesh;
+  born: boolean;
+  age: number;
+  /** Orbit angle (counter-clockwise, like the dial) and normalised radius, easing to `radT`. */
+  theta: number;
+  rad: number;
+  radT: number;
+  z: number;
+  heading: number;
+  px: number;
+  py: number;
+  ph: number;
+  /** The one that lands on the frame and becomes the brooch glint. */
+  lander: boolean;
+}
+
 interface Echo {
   gold: Ghost;
   pink: Ghost;
@@ -495,6 +629,156 @@ const requiemLoop: CinematicDef = {
     });
     fx.onDispose(() => {
       slab.dim.value = 0;
+    });
+
+    // golden ladybugs: a camera-facing swarm frame centred on the core; unborn bugs sit at scale ~0
+    // (still drawn, so their pipelines compile in the prelude)
+    const shellGeo = fx.track(shellGeometry());
+    const shellMat = shellMaterial(
+      fx,
+      uniform(new THREE.Color(GOLD)) as CU,
+      uniform(new THREE.Color('#23130A')) as CU,
+      uniform(new THREE.Color(CREAM)) as CU,
+      uniform(1.15) as FU,
+    );
+    const wingGeo = fx.track(wingGeometry());
+    const wingMat = fx.glowMaterial({ color: CREAM, intensity: 1.15, opacity: 0.42 });
+    const swarm = new THREE.Group();
+    swarm.position.copy(corePos);
+    fx.add(swarm);
+    const bugs: Bug[] = [];
+    for (let i = 0; i < 7; i++) {
+      const root = new THREE.Group();
+      root.rotation.order = 'ZXY'; // bank/pitch in the bug's own frame, then its heading
+      const shell = new THREE.Mesh(shellGeo, shellMat);
+      const wingR = new THREE.Mesh(wingGeo, wingMat.material);
+      const wingL = new THREE.Mesh(wingGeo, wingMat.material);
+      wingR.position.set(0.14, 0.28, 0.34);
+      wingL.position.set(-0.14, 0.28, 0.34);
+      wingL.scale.x = -1;
+      wingR.renderOrder = wingL.renderOrder = 25;
+      root.add(wingR, wingL, shell);
+      root.traverse((o) => void (o.frustumCulled = false));
+      root.scale.setScalar(1e-4);
+      swarm.add(root);
+      bugs.push({
+        root,
+        wingR,
+        wingL,
+        born: false,
+        age: 0,
+        theta: 0,
+        rad: 1,
+        radT: 0.92 + Math.random() * 0.16,
+        z: 0.06 + Math.random() * 0.24,
+        heading: 0,
+        px: 0,
+        py: 0,
+        ph: Math.random() * TAU,
+        lander: i === 0,
+      });
+    }
+    /** `rev`: time runs backwards (they fly tail-first); `land`/`landScale` drive the brooch bug. */
+    const sw = { on: false, rev: true, t: 0, shrink: 1, scatter: 0, land: 0, landScale: 1 };
+    const brooch = R.clone().add(new THREE.Vector3(0.42, 0.7, SLAB.D / 2 + 0.035).applyQuaternion(restQ));
+    const broochL = new THREE.Vector3();
+    const hatchV = new THREE.Vector3();
+    const hatch = (b: Bug, from: THREE.Vector3 | null, theta: number): void => {
+      sw.on = true;
+      b.born = true;
+      b.age = 0;
+      if (from) {
+        swarm.quaternion.copy(fx.camera.quaternion);
+        swarm.updateMatrixWorld();
+        swarm.worldToLocal(hatchV.copy(from));
+        b.theta = Math.atan2(hatchV.y / ORB_Y, hatchV.x / ORB_X);
+        b.rad = Math.hypot(hatchV.x / ORB_X, hatchV.y / ORB_Y) / sw.shrink;
+      } else {
+        b.theta = theta;
+        b.rad = 0.12;
+      }
+      b.px = Math.cos(b.theta) * ORB_X * b.rad * sw.shrink;
+      b.py = Math.sin(b.theta) * ORB_Y * b.rad * sw.shrink;
+      b.heading = b.theta + Math.PI / 2 + (sw.rev ? Math.PI : 0);
+    };
+
+    // the Stand Arrow: real gilded metal (lit, env reflections), a beetle ornament on its head
+    const arrowGlow = uniform(0.25) as FU;
+    const arrowMat = fx.track(new THREE.MeshStandardNodeMaterial({ color: GOLD_DEEP, metalness: 1, roughness: 0.26, side: THREE.DoubleSide }));
+    arrowMat.emissiveNode = (uniform(new THREE.Color(GOLD)) as CU).mul(arrowGlow);
+    const arrow = new THREE.Group();
+    const jig = new THREE.Group();
+    arrow.add(jig);
+    for (const g of arrowGeometries()) jig.add(new THREE.Mesh(g, arrowMat));
+    const beetle = new THREE.Mesh(shellGeo, shellMat);
+    beetle.position.set(0, -0.15, 0.02);
+    beetle.scale.setScalar(0.042);
+    jig.add(beetle);
+    jig.traverse((o) => void (o.frustumCulled = false));
+    {
+      // flat face towards the push-in camera, tip along the flight direction
+      const toCam = new THREE.Vector3(...PUSH.position).sub(corePos);
+      toCam.addScaledVector(ARROW_IN, -toCam.dot(ARROW_IN)).normalize();
+      const side = new THREE.Vector3().crossVectors(ARROW_IN, toCam);
+      arrow.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, ARROW_IN, toCam));
+    }
+    arrow.scale.setScalar(1.25);
+    arrow.position.set(0, -20, 0);
+    fx.add(arrow);
+    const aStart = corePos.clone().addScaledVector(ARROW_IN, -3.0);
+    const aHang = corePos.clone().addScaledVector(ARROW_IN, -0.5);
+    const aPierce = corePos.clone().addScaledVector(ARROW_IN, 0.03);
+    const aSink = corePos.clone().addScaledVector(ARROW_IN, 0.3);
+
+    /* per-frame: the swarm circles the core counter-clockwise, whirling faster with the dial */
+    fx.onUpdate((dt) => {
+      swarm.quaternion.copy(fx.camera.quaternion);
+      if (!sw.on) return;
+      sw.t += dt;
+      swarm.updateMatrixWorld();
+      swarm.worldToLocal(broochL.copy(brooch));
+      const om = dt * (1.7 + clk.speed * 0.8);
+      const kR = 1 - Math.exp(-dt * 6.5);
+      const kH = 1 - Math.exp(-dt * 16);
+      const fling = 1 + sw.scatter * 2.4;
+      const vt = Math.min(1, Math.max(0, (sw.scatter - 0.6) / 0.4));
+      const vanish = 1 - vt * vt * (3 - 2 * vt);
+      for (let i = 0; i < bugs.length; i++) {
+        const b = bugs[i]!;
+        if (!b.born) continue;
+        b.age += dt;
+        b.theta += om;
+        b.rad += (b.radT - b.rad) * kR;
+        const r = b.rad * sw.shrink * (b.lander ? 1 : fling);
+        let x = Math.cos(b.theta) * ORB_X * r;
+        let y = Math.sin(b.theta) * ORB_Y * r + Math.sin(sw.t * 6.5 + b.ph) * 0.045 + (b.lander ? 0 : sw.scatter * 0.45);
+        let z = b.z + Math.sin(sw.t * 4.3 + b.ph) * 0.05;
+        const a = Math.min(1, b.age / 0.16) - 1; // back-out pop as it hatches
+        let size = BUG * (1 + 2.70158 * a * a * a + 1.70158 * a * a);
+        if (b.lander) {
+          x += (broochL.x - x) * sw.land;
+          y += (broochL.y - y) * sw.land;
+          z += (broochL.z - z) * sw.land;
+          size *= sw.landScale;
+        } else size *= vanish;
+        const dx = x - b.px;
+        const dy = y - b.py;
+        if (dx * dx + dy * dy > 1e-8) {
+          const d = Math.atan2(dy, dx) + (sw.rev ? Math.PI : 0) - b.heading;
+          b.heading += (d - TAU * Math.round(d / TAU)) * kH;
+        }
+        b.px = x;
+        b.py = y;
+        b.root.position.set(x, y, z);
+        b.root.scale.setScalar(Math.max(size, 1e-4));
+        const air = Math.max(1 - (b.lander ? sw.land : 0), 1e-4);
+        b.root.rotation.set(0.3 * Math.sin(sw.t * 8.5 + b.ph) * air, 0.4 * Math.sin(sw.t * 5.5 + b.ph * 1.7) * air, b.heading - Math.PI / 2);
+        const flap = 0.3 + 0.75 * Math.abs(Math.sin(sw.t * 46 + b.ph));
+        b.wingR.rotation.y = -flap;
+        b.wingL.rotation.y = flap;
+        b.wingR.scale.set(air, air, air); // wings fold away once it has landed
+        b.wingL.scale.set(-air, air, air);
+      }
     });
 
     /* per-frame: dust clock; the clock faces the lens and turns counter-clockwise; pink afterimages lag */
@@ -713,7 +997,9 @@ const requiemLoop: CinematicDef = {
       }, [], tTick - 0.13);
       tl.call(() => {
         fx.sfx('stat_tick', { volume: 0.9, rate: 0.92 + i * 0.08, pan: e.pan, pitchJitter: 0 });
-        fx.burst({ count: 1, at: e.low, life: 0.26, size: 0.52 * s, endScale: 0.2, color: PINK_SOFT, shape: 'star', intensity: 2.6, spin: -3 });
+        fx.burst({ count: 1, at: e.low, life: 0.24, size: 0.46 * s, endScale: 0.2, color: PINK_SOFT, shape: 'star', intensity: 2.6, spin: -3 });
+        // …and a golden ladybug hatches from the glint, flying off tail-first (time still runs backwards)
+        hatch(bugs[i]!, e.low, 0);
       }, [], tTick);
       // the dial jumps one notch counter-clockwise with every frozen echo
       tl.to(clk, { tickB: ((i + 1) * TAU) / 12, tickA: ((i + 1) * TAU) / 30, duration: 0.14, ease: 'back.out(3)' }, tTick);
@@ -760,6 +1046,12 @@ const requiemLoop: CinematicDef = {
       if (i < 2) {
         tl.fromTo(core.opacity, { value: 1 }, { value: 0.36 + i * 0.28, duration: 0.15, ease: 'power2.out', immediateRender: false }, tm);
         tl.call(() => void fx.post('saturation', 0.76, 0.22), [], tm + 0.1);
+        // every merge gives life: two more ladybugs pop out of the bloom and join the swarm
+        tl.call(() => {
+          const base = bugs[0]!.theta;
+          hatch(bugs[3 + i * 2]!, null, base + MERGE_BUGS[i]![0]);
+          hatch(bugs[4 + i * 2]!, null, base + MERGE_BUGS[i]![1]);
+        }, [], tm + 0.01);
       }
     });
 
@@ -773,12 +1065,66 @@ const requiemLoop: CinematicDef = {
     tl.to(ringC.scale, { x: 0.62, y: 0.62, duration: contract, ease: 'power2.in' }, T_CONTRACT);
     tl.to(hands.scale, { x: 0.6, y: 0.6, duration: contract, ease: 'power2.in' }, T_CONTRACT);
     tl.to(clk, { speed: 7, duration: contract, ease: 'power2.in' }, T_CONTRACT);
+    tl.to(sw, { shrink: 0.84, duration: contract, ease: 'power2.in' }, T_CONTRACT);
     tl.to(dialInt, { value: 1.45, duration: contract, ease: 'power1.in' }, T_CONTRACT + 0.25);
     tl.call(() => void fx.cameraTo(PUSH, { duration: 0.5, ease: 'power2.inOut' }), [], T_FINAL - 0.5);
     // collapse into the slab at the final merge
     tl.to(clock.scale, { x: 0.04, y: 0.04, duration: 0.14, ease: 'power3.in' }, T_FINAL - 0.12);
     tl.to(dialOp, { value: 0, duration: 0.08 }, T_FINAL - 0.05);
     tl.to(handMat.opacity, { value: 0, duration: 0.08 }, T_FINAL - 0.05);
+
+    /* ─────────────── 1.68 — the Requiem Arrow: it streaks in, time thickens, it hangs ─────────────── */
+    let stopArrowTrail: ((fade?: number) => void) | null = null;
+    tl.call(() => {
+      arrow.position.copy(aStart); // before the ribbon primes, so it does not streak up from below the table
+      stopArrowTrail = fx.trail(arrow, { color: GOLD_HOT, width: 0.07, length: 14, intensity: 1.3, offset: [0, -0.12, 0] });
+      fx.sfx('card_whoosh', { volume: 0.5, rate: 1.7 });
+    }, [], T_ARROW);
+    tl.fromTo(
+      arrow.position,
+      { x: aStart.x, y: aStart.y, z: aStart.z },
+      { x: aHang.x, y: aHang.y, z: aHang.z, duration: T_HANG - T_ARROW, ease: 'power4.out', immediateRender: false },
+      T_ARROW,
+    );
+    // a hand from the core it stalls, trembling against the returning-to-zero — the last tick
+    tl.call(() => {
+      fx.sfx('stat_tick', { volume: 0.85, rate: 0.72, pitchJitter: 0 });
+      fx.light(aHang.clone().add(new THREE.Vector3(-0.3, 0.45, 0.7)), { color: GOLD_HOT, intensity: 6, duration: 0.3 });
+    }, [], T_HANG);
+    tl.to(jig.rotation, { z: 0.035, duration: 0.014, ease: 'none', yoyo: true, repeat: 5 }, T_HANG);
+    tl.to(jig.position, { x: 0.01, duration: 0.011, ease: 'none', yoyo: true, repeat: 7 }, T_HANG);
+    tl.to(arrow.position, { x: aPierce.x, y: aPierce.y, z: aPierce.z, duration: T_FINAL - T_PIERCE, ease: 'power3.in' }, T_PIERCE);
+    // TAK: it pierces the golden silhouette and sinks into the slab
+    tl.call(() => stopArrowTrail?.(0.12), [], T_FINAL);
+    tl.fromTo(arrowGlow, { value: 1.6 }, { value: 0.25, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_FINAL);
+    tl.to(arrow.position, { x: aSink.x, y: aSink.y, z: aSink.z, duration: 0.11, ease: 'power1.out' }, T_FINAL);
+    tl.to(arrow.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.11, ease: 'power2.in' }, T_FINAL);
+    tl.set(arrow, { visible: false }, T_FINAL + 0.12);
+
+    /* the swarm: time flows forward again — they turn round and scatter; one flies to the brooch spot */
+    tl.call(() => void (sw.rev = false), [], T_FINAL);
+    tl.to(sw, { scatter: 1, duration: 0.24, ease: 'power1.out' }, T_FINAL);
+    tl.to(sw, { land: 1, duration: 0.11, ease: 'power2.inOut' }, T_FINAL + 0.01);
+    tl.call(() => {
+      fx.burst({ count: 1, at: brooch, life: 0.16, size: 0.34, endScale: 0, color: PINK_SOFT, shape: 'star', intensity: 3, spin: 2.5 });
+      fx.burst({ count: 1, at: brooch, life: 0.12, size: 0.16, endScale: 0, color: GOLD_HOT, shape: 'star', intensity: 3.4, spin: -4 });
+      fx.burst({
+        count: 8,
+        at: brooch,
+        spread: 0.02,
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.6, 1.4] },
+        life: [0.1, 0.17],
+        size: [0.012, 0.022],
+        color: [GOLD_HOT, PINK_SOFT],
+        drag: 4,
+        shape: 'spark',
+        stretch: 0.03,
+        intensity: 2.4,
+      });
+      fx.sfx('rarity_rare', { volume: 0.22, rate: 2, pitchJitter: 0 });
+    }, [], T_BROOCH);
+    tl.to(sw, { landScale: 0, duration: 0.07, ease: 'power2.in' }, T_BROOCH);
+    tl.set(swarm, { visible: false }, T_BROOCH + 0.1);
 
     /* ─────────────── 1.98 — TAK. The real slab is finally allowed to arrive ─────────────── */
     reveal(ctx, tl, T_FINAL);
@@ -826,28 +1172,15 @@ const requiemLoop: CinematicDef = {
         ring: { radius: [0.75, 1.0], axis: 'z' },
         spread: [0.05, 0.25, 0.2],
         velocity: { radial: [0.8, 2.2], dir: [0, 1, 0], cone: 0.8, speed: [0.3, 0.9] },
-        life: [1.0, 1.4],
+        life: [0.85, 1.15],
         size: [0.05, 0.1],
-        endScale: 0.6,
+        endScale: 0.5,
         color: [GOLD, PINK, PINK_SOFT, GOLD_HOT],
         gravity: 0.9,
         drag: 1.4,
         shape: 'feather',
         spin: [-6, 6],
         intensity: [1.4, 2.1],
-      });
-      fx.burst({
-        count: 7,
-        at: R,
-        spread: [0.75, 1.0, 0.1],
-        life: [0.35, 0.6],
-        size: [0.14, 0.26],
-        endScale: 0.15,
-        color: [PINK_SOFT, GOLD_HOT],
-        shape: 'star',
-        spin: [-2, 2],
-        intensity: 2.6,
-        delay: [0.05, 0.25],
       });
       // time resumes: the slabs already on the table feel the wave
       for (const s of ctx.tableSlabs) {
@@ -859,7 +1192,8 @@ const requiemLoop: CinematicDef = {
     tl.fromTo(slab.body.position, { y: 0.08 }, { y: 0, duration: 0.1, ease: 'power2.in', immediateRender: false }, T_FINAL);
     squash(ctx, tl, T_FINAL + 0.1, 0.06, 0.3);
     tl.call(() => void fx.cameraTo(FINAL, { duration: 0.55, ease: 'power2.out' }), [], T_FINAL + 0.06);
-    tl.call(() => slab.sweep(0.6, 1.5), [], T_FINAL + 0.2);
+    // the glass sheen passes early, so the last beats leave the portrait clean
+    tl.call(() => slab.sweep(0.42, 1.4), [], T_FINAL + 0.08);
 
     settle(ctx, tl, T_SETTLE, 0.2);
     tl.to({}, { duration: 0.04 }, '>');

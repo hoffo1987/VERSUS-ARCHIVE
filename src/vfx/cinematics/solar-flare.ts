@@ -19,7 +19,8 @@ import {
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
-import { TABLE } from '../../engine/layout';
+import { SLAB, TABLE } from '../../engine/layout';
+import type { Slab } from '../../engine/SlabFactory';
 import type { FxScope } from '../VFXManager';
 import { reveal, settle, squash, slabPoint, mixHex } from '../choreo';
 
@@ -35,17 +36,23 @@ import { reveal, settle, squash, slabPoint, mixHex } from '../choreo';
  *       so the light frames the hero instead of washing him out): calm, heroic, a long ease-out,
  *       slowly turning to face us with the glass tipped down towards the low camera (it mirrors the
  *       dark table, so the portrait reads all the way down); small sun-flares glint off the frame.
- *       The camera tilts back down with it, like a crew filming the arrival.
- * 1.38  A breath: he hangs just above his rest point…
+ *       THE CAPE: a real red cloth (lit, double-sided, simulated per frame) hangs from the back of
+ *       the slab and streams straight up while he falls fast, rippling, rimmed by the sunlight; as
+ *       he slows it sinks back into a slow heroic billow. The camera tilts back down with it.
+ * 1.38  A breath: he hangs just above his rest point, cape floating behind him…
  * 1.58  …and plants it. TOUCH-DOWN (hit-stop, shake, short warm flash): a blue ring, then a red
  *       ring sweep the table top (masked to the table: the wave breaks on its back edge in a run of
  *       brass sparks) — every slab on it hops as the blue wave reaches it, dust and warm grit roll
  *       behind the front, an anamorphic gold flare streaks across the contact point, and the
- *       S-shield is branded in light on the disc: white-hot gold that cools to red.
- * 1.74  The sunbeam lingers, narrows and fades; embers rise through it. Gentle push-in to the hero
- *       framing (looking down on the glass, so the portrait stays crisp).
- * 2.03  Heat-vision wink: his eyes flare red, then two hairline beams fan out of the card and nick
- *       the front of the disc (tiny scorch, sizzle). Settle by 2.58.
+ *       S-shield is branded in light on the disc: white-hot gold that cools to red. The blast
+ *       blows the cape straight back, flapping hard.
+ * 1.74  The sunbeam lingers, narrows and fades; embers rise around the card (behind it, never
+ *       across the portrait). Gentle push-in to the hero framing (looking down on the glass).
+ * 1.78  CAPE SNAP: a whip-crack travels from the shoulders to the hem (cloth crack, a flick of
+ *       sun-dust off the tip), then the cape drops and furls out of sight behind the slab.
+ * 1.96  Heat-vision wink: his eyes flare red, then two hairline beams fan out of the card and nick
+ *       the front of the disc (tiny scorch, red glint, sizzle). Portrait clean from ~2.25; settle
+ *       by 2.58.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -76,8 +83,20 @@ const T_LAND = 1.58;
 const T_RED = 1.7;
 const T_FADE = 1.74;
 const T_PUSH = 1.78;
-const T_EYES = 2.1;
+const T_SNAP = 1.78;
+const T_EYES = 2.04;
 const T_SETTLE = 2.38;
+
+/* the cape (slab-local): anchored across the back, below the top edge so the seam never peeks
+   over it; ~ as long as the slab is tall, flaring wider than the slab at the hem */
+const CAPE_ROWS = 26;
+const CAPE_COLS = 12;
+const CAPE_LEN = 1.7;
+const CAPE_W0 = 0.56;
+const CAPE_W1 = 1.24;
+const CAPE_Y = 0.6;
+const CAPE_Z = -(SLAB.D / 2 + 0.014);
+const TAU = Math.PI * 2;
 
 /* the double shockwave: expansion law shared by the rings, the dust and the table-slab jolts */
 const BLUE_R = 9;
@@ -311,12 +330,153 @@ function makeShield(fx: FxScope, at: THREE.Vector3): ReturnType<FxScope['glowMat
   return { ...glow, mesh };
 }
 
+/* ── the cape: a lit, double-sided cloth strip rebuilt on the CPU every frame (377 verts, no
+   allocations). Its spine is integrated row by row from a heading (0 = hanging down, π/2 =
+   streaming straight back, π = straight up; world-relative, so it streams up even while the slab
+   is tipped), plus a travelling flutter wave, cross ripples, edge curl and a whip pulse (`whip`
+   at `whipPos` along the length) for the crack. Headings are clamped in slab space so the cloth
+   never folds through the slab. ──────────────────────────────────────────────────────────── */
+interface CapeState {
+  heading: number;
+  bend: number;
+  flutter: number;
+  waves: number;
+  freq: number;
+  ripple: number;
+  whip: number;
+  whipPos: number;
+  len: number;
+  flare: number;
+  curl: number;
+}
+
+interface Cape {
+  mesh: THREE.Mesh;
+  s: CapeState;
+  em: FU;
+  rim: FU;
+  update: (dt: number) => void;
+  /** World position of the centre of the hem. */
+  hem: (out: THREE.Vector3) => THREE.Vector3;
+}
+
+function makeCape(fx: FxScope, slab: Slab, color: string): Cape {
+  const C = CAPE_COLS + 1;
+  const geo = new THREE.PlaneGeometry(1, 1, CAPE_COLS, CAPE_ROWS); // row 0 = shoulders (uv.y 1)
+  const posAttr = geo.getAttribute('position') as THREE.BufferAttribute;
+  const nrmAttr = geo.getAttribute('normal') as THREE.BufferAttribute;
+  posAttr.setUsage(THREE.DynamicDrawUsage);
+  nrmAttr.setUsage(THREE.DynamicDrawUsage);
+  const P = posAttr.array as Float32Array;
+  const N = nrmAttr.array as Float32Array;
+
+  const col: CU = uniform(new THREE.Color(color));
+  const sun: CU = uniform(new THREE.Color(SUN_PALE));
+  const em = uniform(0.3);
+  const rim = uniform(0);
+  const mat = fx.track(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.7, metalness: 0 }));
+  // a faint weave, and the shoulders sitting in the slab's shadow
+  const weave = mx_noise_float(vec3(uv().x.mul(9.0), uv().y.mul(3.0), 0.0)).mul(0.08).add(0.92);
+  const shoulder = smoothstep(1.0, 0.86, uv().y).mul(0.35).add(0.65);
+  mat.colorNode = col.mul(weave).mul(shoulder);
+  // sunlight catching the folds edge-on
+  const fres = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(3.0);
+  mat.emissiveNode = col.mul(em).add(sun.mul(fres).mul(rim));
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+
+  const s: CapeState = {
+    heading: 2.85,
+    bend: -0.4,
+    flutter: 0.2,
+    waves: 1.7,
+    freq: 17,
+    ripple: 0.05,
+    whip: 0,
+    whipPos: -0.3,
+    len: 1,
+    flare: 1,
+    curl: 0.1,
+  };
+  let phase = 0;
+
+  const update = (dt: number): void => {
+    phase += dt * s.freq;
+    const tilt = slab.group.rotation.x;
+    const step = (CAPE_LEN * s.len) / CAPE_ROWS;
+    let y = CAPE_Y;
+    let z = CAPE_Z;
+    for (let i = 0; i <= CAPE_ROWS; i++) {
+      const t = i / CAPE_ROWS;
+      const sp = (t - s.whipPos) * 5.5;
+      const ph = Math.min(
+        2.95,
+        Math.max(0.05, s.heading - tilt + s.bend * t + s.flutter * t * Math.sin(t * s.waves * TAU - phase) + s.whip * Math.exp(-sp * sp)),
+      );
+      const dy = -Math.cos(ph);
+      const dz = -Math.sin(ph);
+      // normal of the outer face, rotating with the cloth: (sin φ, −cos φ)
+      const ny = -dz;
+      const nz = dy;
+      const half = 0.5 * (CAPE_W0 + (CAPE_W1 - CAPE_W0) * t * s.flare);
+      const tw = Math.pow(t, 1.25);
+      for (let j = 0; j <= CAPE_COLS; j++) {
+        const u = (j / CAPE_COLS) * 2 - 1;
+        // cross ripples, and the edges curling inwards (it wraps the shoulders, gains volume)
+        const off = s.ripple * tw * Math.sin(u * 2.7 + t * 6.0 - phase * 1.3) - s.curl * u * u * t;
+        const k = (i * C + j) * 3;
+        P[k] = u * half;
+        P[k + 1] = y + ny * off;
+        P[k + 2] = z + nz * off;
+      }
+      y += dy * step;
+      z += dz * step;
+    }
+    // grid normals (central differences; T × U matches the plane's front winding)
+    for (let i = 0; i <= CAPE_ROWS; i++) {
+      const i0 = (i > 0 ? i - 1 : i) * C;
+      const i1 = (i < CAPE_ROWS ? i + 1 : i) * C;
+      const r = i * C;
+      for (let j = 0; j <= CAPE_COLS; j++) {
+        const a0 = (i0 + j) * 3;
+        const a1 = (i1 + j) * 3;
+        const b0 = (r + (j > 0 ? j - 1 : j)) * 3;
+        const b1 = (r + (j < CAPE_COLS ? j + 1 : j)) * 3;
+        const tx = P[a1]! - P[a0]!;
+        const ty = P[a1 + 1]! - P[a0 + 1]!;
+        const tz = P[a1 + 2]! - P[a0 + 2]!;
+        const ux = P[b1]! - P[b0]!;
+        const uy = P[b1 + 1]! - P[b0 + 1]!;
+        const uz = P[b1 + 2]! - P[b0 + 2]!;
+        const nx = ty * uz - tz * uy;
+        const nyy = tz * ux - tx * uz;
+        const nzz = tx * uy - ty * ux;
+        const l = Math.sqrt(nx * nx + nyy * nyy + nzz * nzz) || 1;
+        const k = (r + j) * 3;
+        N[k] = nx / l;
+        N[k + 1] = nyy / l;
+        N[k + 2] = nzz / l;
+      }
+    }
+    posAttr.needsUpdate = true;
+    nrmAttr.needsUpdate = true;
+  };
+  update(0);
+
+  const hem = (out: THREE.Vector3): THREE.Vector3 => {
+    const k = (CAPE_ROWS * C + CAPE_COLS / 2) * 3;
+    mesh.updateWorldMatrix(true, false);
+    return mesh.localToWorld(out.set(P[k]!, P[k + 1]!, P[k + 2]!));
+  };
+
+  return { mesh, s, em, rim, update, hem };
+}
+
 const solarFlare: CinematicDef = {
   id: 'solar-flare',
   title: 'BRILLAMENTO SOLARE',
   subtitle: "Superman — l'alba arriva dall'alto",
   owner: 'superman',
-  lineFits: ['escanor'],
   fn: (ctx, tl) => {
     const { fx, slab, rest, colors, character } = ctx;
     // cobalt and crimson, lifted towards a neutral cool white / warm red (never periwinkle)
@@ -339,6 +499,13 @@ const solarFlare: CinematicDef = {
     const blueRing = makeRing(fx, new THREE.Vector3(ground.x, 0.07, ground.z), BLUE_R, BLUE);
     const redRing = makeRing(fx, new THREE.Vector3(ground.x, 0.075, ground.z), RED_R, RED);
     const flareStop = fx.onUpdate(() => flare.mesh.quaternion.copy(fx.camera.quaternion));
+    // the cape is parked far below the vault during the prelude (drawn, so its pipeline compiles,
+    // but never seen), then pinned to the slab body as he enters
+    const CAPE = mixHex(colors.secondary, '#A30D1C', 0.3);
+    const cape = makeCape(fx, slab, CAPE);
+    const cs = cape.s;
+    fx.add(cape.mesh).position.set(0, -40, 0);
+    const capeStop = fx.onUpdate((dt) => cape.update(dt));
     tl.call(
       () => {
         blueRing.mesh.visible = false;
@@ -464,7 +631,7 @@ const solarFlare: CinematicDef = {
         at: [ground.x, 2.6, ground.z],
         spread: [0.85, 2.2, 0.85],
         velocity: { dir: [0, -1, 0], cone: 0.9, speed: [0.04, 0.18] },
-        life: [0.9, 1.6],
+        life: [0.7, 1.2],
         size: [0.015, 0.035],
         color: [SUN_PALE, SUN_HOT, SUN],
         drag: 0.4,
@@ -533,7 +700,18 @@ const solarFlare: CinematicDef = {
       }, [], t);
     }
 
+    /* the cape streams straight up while he falls fast, sun on its folds, then sinks back into a
+       slow billow as he decelerates (sine.inOut: it stays up through the fast part of the fall) */
+    tl.call(() => {
+      fx.add(cape.mesh, slab.body);
+      cape.mesh.position.set(0, 0, 0);
+    }, [], T_ENTER);
+    tl.to(cape.rim, { value: 0.9, duration: 0.3, ease: 'power2.out' }, T_ENTER);
+    tl.to(cs, { heading: 1.95, bend: -0.55, flutter: 0.3, waves: 1.15, freq: 7, ripple: 0.065, duration: T_DROP - T_ENTER, ease: 'sine.inOut' }, T_ENTER);
+    tl.call(() => fx.sfx('mythic_wings', { volume: 0.22, rate: 0.8 }), [], T_HOVER - 0.1);
+
     /* ── 1.38 · a breath — then he plants it ──────────────────────────────── */
+    tl.to(cs, { heading: 2.3, bend: -0.3, freq: 12, duration: T_LAND - T_DROP, ease: 'power2.in' }, T_DROP);
     tl.to(slab.group.position, { y: hoverY + 0.03, duration: T_DROP - T_HOVER, ease: 'sine.inOut' }, T_HOVER);
     tl.call(() => followStop?.(), [], T_DROP);
     tl.to(slab.group.position, { y: rest.position.y, duration: T_LAND - T_DROP, ease: 'power2.in' }, T_DROP);
@@ -613,6 +791,10 @@ const solarFlare: CinematicDef = {
     squash(ctx, tl, T_LAND, 0.07, 0.36);
     tl.to(slab.body.position, { y: -0.06, duration: 0.06, ease: 'power2.out' }, T_LAND);
     tl.to(slab.body.position, { y: 0, duration: 0.42, ease: 'elastic.out(1, 0.5)' }, T_LAND + 0.06);
+    // the blast blows the cape straight back, flapping hard
+    tl.to(cs, { heading: 1.62, bend: -0.12, flutter: 0.26, waves: 1.9, freq: 26, ripple: 0.09, duration: 0.12, ease: 'power3.out' }, T_LAND);
+    tl.to(cape.rim, { value: 1.3, duration: 0.05 }, T_LAND);
+    tl.to(cape.rim, { value: 0.55, duration: 0.3, ease: 'power2.out' }, T_LAND + 0.05);
     // anamorphic sun-flare
     tl.fromTo(flare.mesh.scale, { x: 0.25 }, { x: 1, duration: 0.18, ease: 'expo.out', immediateRender: false }, T_LAND);
     tl.fromTo(flare.inten, { value: 3 }, { value: 0, duration: 0.42, ease: 'power2.in', immediateRender: false }, T_LAND);
@@ -658,14 +840,16 @@ const solarFlare: CinematicDef = {
     }, [], T_FADE + 0.62);
     tl.call(() => {
       fx.key({ color: mixHex(SUN, '#FFE9CF', 0.5), intensity: 0.95, angle: 0.24, duration: 0.6 });
+      // embers rise around the card — from behind it, so they frame the slab instead of drifting
+      // across the portrait in the closing frames
       fx.stream({
         rate: 40,
-        duration: 0.5,
+        duration: 0.4,
         count: 0,
-        at: [ground.x, 0.5, ground.z],
-        spread: [0.7, 0.2, 0.5],
+        at: [ground.x, 0.5, ground.z - 0.28],
+        spread: [0.85, 0.2, 0.2],
         velocity: { dir: [0, 1, 0], cone: 0.35, speed: [0.4, 1.0] },
-        life: [0.7, 1.1],
+        life: [0.6, 0.95],
         size: [0.02, 0.04],
         color: [EMBER, SUN, SUN_PALE],
         gravity: -0.5,
@@ -675,25 +859,67 @@ const solarFlare: CinematicDef = {
       });
     }, [], T_FADE);
     tl.call(() => void fx.cameraTo(HERO, { duration: 0.8, ease: 'power2.out' }), [], T_PUSH);
-    tl.call(() => motesStop?.(), [], T_EYES + 0.08);
+    // the blast clears the dust out of the air (the motes already afloat drift out of their life)
+    tl.call(() => motesStop?.(), [], T_LAND + 0.1);
 
-    /* ── 2.03 · heat-vision wink: his eyes flare red first… ───────────────── */
+    /* ── 1.78 · CAPE SNAP: a whip-crack runs shoulders → hem, then it drops and furls away ── */
+    tl.set(cs, { whipPos: -0.2, whip: 0.95 }, T_SNAP);
+    tl.to(cs, { whipPos: 1.25, duration: 0.2, ease: 'power1.in' }, T_SNAP);
+    tl.to(cs, { whip: 0, duration: 0.1, ease: 'power1.in' }, T_SNAP + 0.14);
+    tl.call(() => fx.sfx('mythic_wings', { volume: 0.55, rate: 1.3 }), [], T_SNAP + 0.08);
+    tl.call(() => {
+      // the crack at the tip flicks a puff of sun-dust off the hem
+      const at = cape.hem(tmp);
+      fx.burst({ count: 1, at, life: 0.12, size: 0.24, endScale: 1.8, color: SUN_PALE, shape: 'dot', intensity: 2 });
+      fx.burst({
+        count: 9,
+        at,
+        spread: 0.06,
+        velocity: { dir: [0, 0.5, -1], cone: 0.8, speed: [0.8, 2.0] },
+        life: [0.25, 0.45],
+        size: [0.012, 0.024],
+        color: [SUN_PALE, SUN, CAPE],
+        drag: 2,
+        gravity: 2,
+        shape: 'spark',
+        stretch: 0.04,
+        hot: 0.5,
+        intensity: 2.4,
+      });
+    }, [], T_SNAP + 0.17);
+    // it drops and furls behind the slab (narrower than the slab once furled: fully hidden)
+    tl.to(
+      cs,
+      { heading: 0.3, bend: 0, len: 0.3, flare: 0.08, curl: 0.02, flutter: 0.05, ripple: 0.012, freq: 4, duration: 0.3, ease: 'power2.inOut' },
+      T_SNAP + 0.1,
+    );
+    tl.to(cape.rim, { value: 0, duration: 0.25, ease: 'power2.in' }, T_SNAP + 0.1);
+    tl.to(cape.em, { value: 0.1, duration: 0.25, ease: 'power2.in' }, T_SNAP + 0.1);
+    tl.call(() => {
+      capeStop();
+      fx.remove(cape.mesh);
+    }, [], T_SNAP + 0.42);
+
+    /* ── 1.96 · heat-vision wink: his eyes flare red first… (short-lived: the face is clean by
+       ~2.25, inside the final readable window) ─────────────────────────────── */
     tl.call(() => {
       // additive red barely shows on a bright portrait: the glint has to bloom to read
       const mid = slabPoint(ctx, 0, EYES[0][1], 0.11, tmp);
-      fx.burst({ count: 1, at: mid, life: 0.5, size: 0.22, endScale: 0.3, color: HEAT, shape: 'star', spin: 1.2, intensity: 4 });
-      fx.burst({ count: 1, at: mid, life: 0.5, size: 0.16, endScale: 0.7, color: HEAT, shape: 'dot', intensity: 1.8 });
+      fx.burst({ count: 1, at: mid, life: 0.3, size: 0.22, endScale: 0.3, color: HEAT, shape: 'star', spin: 1.2, intensity: 4 });
+      fx.burst({ count: 1, at: mid, life: 0.3, size: 0.16, endScale: 0.7, color: HEAT, shape: 'dot', intensity: 1.8 });
       for (const [x, y] of EYES) {
         const eye = slabPoint(ctx, x, y, 0.1, tmp);
         // the eyes themselves turn solid red (alpha), the additive flare blooms around them
-        fx.burst({ count: 1, at: eye, life: 0.5, size: 0.036, endScale: 0.8, color: '#E4140A', shape: 'dot', blend: 'alpha', intensity: 1 });
-        fx.burst({ count: 1, at: eye, life: 0.42, size: 0.03, endScale: 0.6, color: '#FF9A80', shape: 'dot', intensity: 4 });
+        fx.burst({ count: 1, at: eye, life: 0.3, size: 0.036, endScale: 0.8, color: '#E4140A', shape: 'dot', blend: 'alpha', intensity: 1 });
+        fx.burst({ count: 1, at: eye, life: 0.27, size: 0.03, endScale: 0.6, color: '#FF9A80', shape: 'dot', intensity: 4 });
       }
     }, [], T_EYES - 0.08);
 
-    /* ── 2.10 · …then two hairline beams fan out of the card and nick the front of the disc ── */
+    /* ── 2.04 · …then two hairline beams fan out of the card and nick the front of the disc ── */
     tl.call(() => {
       fx.sfx('mythic_laser', { volume: 0.22, rate: 1.5 });
+      // the scorch throws a brief red glint across the disc
+      fx.light([ground.x, ground.y + 0.25, ground.z + 0.85], { color: HEAT, intensity: 1.6, duration: 0.3, distance: 1.6, delay: 0.03 });
       for (const [x, y] of EYES) {
         const eye = slabPoint(ctx, x, y, 0.09, tmp).clone();
         const hit = new THREE.Vector3(ground.x + Math.sign(x) * 0.3, ground.y + 0.012, ground.z + 0.74);

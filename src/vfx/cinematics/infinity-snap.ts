@@ -13,11 +13,14 @@ import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo'
  *       the empty pedestal (soul, space, reality, time, mind, power — a clock of pops), each a
  *       faceted glowing gem with a coloured light-trail; gauntlet-gold motes spiral upwards.
  * 0.10  The orbit tightens and accelerates into a whirl of six coloured rings.
- * 0.56  One by one, left to right, the stones break orbit and *click* into gold sockets along a
- *       shallow horizontal arc in front of the slab, a gold rail drawing itself through them
- *       (soul, reality, space, mind — bigger —, power, time).
+ * 0.56  The Gauntlet assembles in mid-air: a gold plate outline draws itself (wrist → thumb → the
+ *       four knuckles → outer edge) while the stones break orbit and *click* into its sockets in the
+ *       order Thanos took them — Power, Space, Reality, Soul, Time…
+ * 0.80  …and, after a beat, the Mind Stone, last and biggest, into the back of the hand: a heavy
+ *       mechanical lock, and the completed Gauntlet surges — five crackling arcs jump from the Mind
+ *       socket to the other five stones, each in its colour.
  * 0.93  The pause before the snap: room lights die, the stones quiver and burn brighter, gold
- *       sparks are sucked into the rail, the camera keeps creeping in.
+ *       sparks are sucked into the gauntlet, the camera keeps creeping in.
  * 1.08  The stones streak into the fist of the (still hidden) portrait…
  * 1.12  SNAP. A short white-gold flash and a hit-stop that freezes the six-coloured star of sparks
  *       around the stones on the fist; the slab materialises in gold light with a gold afterimage.
@@ -30,8 +33,8 @@ import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo'
  * 1.80  …and back: a second gold ring contracts into the pedestal; every husk it crosses is swept
  *       clean by a gold front while its dust streams home (dim restored, outside-in) — balanced,
  *       as all things should be.
- * 2.10  Push back in on the hero slab; from 2.34 the six stone colours glint on Thanos's raised
- *       fist in the portrait. Settle by 2.66.
+ * 2.10  Push back in on the hero slab; from 2.10 the six stone colours glint on Thanos's raised
+ *       fist in the portrait (short-lived, gone by ~2.6). Settle by 2.66 on a clean, readable slab.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -51,29 +54,48 @@ const SMOKE = ['#8A7D70', '#6A5F55', '#A39686'] as const;
 /** the hero's ash is seen against the dark vault: lighter flakes */
 const HERO_DUST = ['#6B5E52', '#8A7D70', '#A8977F', '#C2B39D', '#4E433A'] as const;
 
-/* the six stones, in line-up order (left → right): orbit slot (around the ring), size and the
-   knuckle they end up glinting on (slab-local coords of Thanos's raised fist). */
+/* the six stones, thumb → pinky (left → right, like the portrait's fist): orbit slot (around the
+   ring), size, the order Thanos took them in, their socket on the mid-air Gauntlet and the knuckle
+   they end up glinting on (slab-local coords of Thanos's raised fist). */
 interface StoneDef {
   color: string;
   slot: number;
   size: number;
+  /** Infinity War order: Power (Xandar), Space, Reality, Soul, Time — the Mind Stone last. */
+  take: number;
+  /** Gauntlet socket (x right, y up, before HAND scaling) around the centre of the formation. */
+  hand: readonly [number, number];
   knuckle: readonly [number, number];
 }
 const STONES: readonly StoneDef[] = [
-  { color: '#FF8A1F', slot: 0, size: 1, knuckle: [0.13, 0.275] }, // soul
-  { color: '#FF2E2E', slot: 2, size: 1, knuckle: [0.175, 0.342] }, // reality
-  { color: '#2F7BFF', slot: 1, size: 1, knuckle: [0.215, 0.352] }, // space
-  { color: '#FFD21F', slot: 4, size: 1.3, knuckle: [0.205, 0.27] }, // mind
-  { color: '#A346FF', slot: 5, size: 1, knuckle: [0.255, 0.34] }, // power
-  { color: '#2BE06C', slot: 3, size: 1, knuckle: [0.29, 0.318] }, // time
+  { color: '#FF8A1F', slot: 0, size: 1, take: 3, hand: [-0.48, -0.15], knuckle: [0.13, 0.275] }, // soul — thumb
+  { color: '#FF2E2E', slot: 2, size: 1, take: 2, hand: [-0.22, 0.16], knuckle: [0.175, 0.342] }, // reality — index
+  { color: '#2F7BFF', slot: 1, size: 1, take: 1, hand: [0.02, 0.23], knuckle: [0.215, 0.352] }, // space — middle
+  { color: '#FFD21F', slot: 4, size: 1.3, take: 5, hand: [0.13, -0.1], knuckle: [0.205, 0.27] }, // mind — back of the hand
+  { color: '#A346FF', slot: 5, size: 1, take: 0, hand: [0.26, 0.21], knuckle: [0.255, 0.34] }, // power — ring
+  { color: '#2BE06C', slot: 3, size: 1, take: 4, hand: [0.48, 0.12], knuckle: [0.29, 0.318] }, // time — pinky
 ];
+const MIND_TAKE = 5;
 /** Thanos's raised fist on the portrait (slab-local). */
 const FIST = [0.21, 0.3] as const;
 
-/* the line-up arc: half width, how much the ends drop and wrap back around the slab */
-const ARC_HALF = 0.78;
-const ARC_DROP = 0.26;
-const ARC_WRAP = 0.3;
+/* the mid-air Gauntlet: scale of the formation, how much its sides curve back around the slab, and
+   the plate outline the gold rail draws (wrist → thumb → the four knuckles → outer edge → open cuff) */
+const HAND = 1.18;
+const HAND_WRAP = 0.14;
+const RAIL_OUTLINE: readonly (readonly [number, number])[] = [
+  [-0.12, -0.44],
+  [-0.38, -0.32],
+  [-0.48, -0.15],
+  [-0.38, 0.04],
+  [-0.22, 0.16],
+  [0.02, 0.23],
+  [0.26, 0.21],
+  [0.48, 0.12],
+  [0.55, -0.1],
+  [0.46, -0.34],
+  [0.22, -0.46],
+];
 
 /* camera — the closing pose looks down on the slab by ~16° so the glass mirrors the dark table */
 const ORBIT: CameraPose = { position: [0, 2.4, 4.95], target: [0, 1.08, -0.55], fov: 40 };
@@ -87,8 +109,12 @@ const T_IGNITE = 0.02;
 const IGNITE_STEP = 0.055;
 const T_ORBIT_END = 0.95;
 const T_LINE = 0.56;
-const LINE_STEP = 0.042;
+const LINE_STEP = 0.04;
 const LINE_DUR = 0.17;
+/** the beat of held breath before the Mind Stone, the last one, goes in */
+const MIND_GAP = 0.035;
+/** Start of a stone's flight into its socket. */
+const lineT = (take: number): number => T_LINE + take * LINE_STEP + (take === MIND_TAKE ? MIND_GAP : 0);
 const T_PAUSE = 0.93;
 const T_CONVERGE = 1.075;
 const T_SNAP = 1.12;
@@ -108,8 +134,9 @@ const DUST_STEPS = 6;
 const T_RESTORE = 1.8;
 const RESTORE = 0.24;
 const T_END_CAM = 2.1;
-const T_GLINT = 2.34;
-const GLINT_STEP = 0.042;
+/* the glints finish early enough that the last ~0.35 s show a clean slab */
+const T_GLINT = 2.1;
+const GLINT_STEP = 0.028;
 const T_SETTLE = 2.46;
 
 /* the table-wide ring: expansion law shared by the ring mesh, the jolts and the crumbles */
@@ -325,10 +352,10 @@ const infinitySnap: CinematicDef = {
     const ringAt = [pedestalTop.x, 0.135, pedestalTop.z] as const;
     const camQ = fx.camera.quaternion;
     const tmp = new THREE.Vector3();
-    const arcPoint = (u: number, out: THREE.Vector3): THREE.Vector3 =>
-      out.set(A.x + u * ARC_HALF, A.y - ARC_DROP * u * u, A.z - ARC_WRAP * u * u);
+    const handPoint = (hx: number, hy: number, out: THREE.Vector3): THREE.Vector3 =>
+      out.set(A.x + hx * HAND, A.y + hy * HAND, A.z - HAND_WRAP * hx * hx * 4);
 
-    /* ── the six stones, their gold sockets and the rail ───────────── */
+    /* ── the six stones, their gold sockets and the gauntlet rail ───── */
     const socketGlow = fx.glowMaterial({ color: GOLD, intensity: 2.2, opacity: 0 });
     const socketGeo = new THREE.TorusGeometry(0.088, 0.0075, 6, 40);
     const stones: Stone[] = [];
@@ -338,7 +365,7 @@ const infinitySnap: CinematicDef = {
       socket.frustumCulled = false;
       const { stone, mats } = makeStone(def, i, socket);
       for (const m of mats) fx.track(m);
-      arcPoint((i / (STONES.length - 1)) * 2 - 1, stone.arcPos);
+      handPoint(def.hand[0], def.hand[1], stone.arcPos);
       socket.position.copy(stone.arcPos);
       socket.lookAt(PUSH.position[0], PUSH.position[1], PUSH.position[2]);
       socket.scale.setScalar(1e-3);
@@ -350,7 +377,8 @@ const infinitySnap: CinematicDef = {
     const railOpacity = uniform(1) as FU;
     const railInten = uniform(2.2) as FU;
     const railPts: THREE.Vector3[] = [];
-    for (let j = 0; j <= 10; j++) railPts.push(arcPoint(-1.16 + (j / 10) * 2.32, new THREE.Vector3()));
+    for (const [hx, hy] of RAIL_OUTLINE) railPts.push(handPoint(hx, hy, new THREE.Vector3()));
+    const mind = stones.find((st) => st.def.take === MIND_TAKE)!;
     const orb = { angle: 0, radius: 1.55, quiver: 0, converge: 0, glow: 1 };
     const stoneUpdate = (dt: number, t: number): void => {
       for (let i = 0; i < stones.length; i++) {
@@ -491,6 +519,8 @@ const infinitySnap: CinematicDef = {
 
       // the snap's star rays are blade meshes: compile their program now, invisibly
       fx.slash(C, { length: 0.001, width: 0.001, duration: 0.1, intensity: 0 });
+      // …and so are the Gauntlet's surge arcs (additive at intensity 0: nothing on screen)
+      fx.bolt(C, tmp.set(C.x, C.y + 0.01, C.z), { segments: 4, branches: 1, width: 0.001, duration: 0.1, intensity: 0 });
 
       fx.sfx('vfx_cosmic', { volume: 0.5 });
       fx.key({ color: PURPLE, intensity: 0.5, angle: 0.26, duration: 0.35 });
@@ -579,28 +609,30 @@ const infinitySnap: CinematicDef = {
           });
       }, [], t);
 
-    /* ═════ 0.56 — left to right, the stones click into the gold sockets ═════ */
+    /* ═════ 0.56 — the Gauntlet assembles: the stones click in, in the order Thanos took them ═════ */
     tl.call(() => void fx.cameraTo(PUSH, { duration: T_SNAP - T_LINE, ease: 'power1.inOut' }), [], T_LINE);
-    const lastClick = T_LINE + (stones.length - 1) * LINE_STEP + LINE_DUR * 0.55;
+    const mindClick = lineT(MIND_TAKE) + LINE_DUR * 0.55;
     tl.to(socketGlow.opacity, { value: 1, duration: 0.12 }, T_LINE);
-    tl.fromTo(railDraw, { value: 0 }, { value: 1.06, duration: lastClick - T_LINE + 0.06, ease: 'none', immediateRender: false }, T_LINE);
-    stones.forEach((st, i) => {
-      const t0 = T_LINE + i * LINE_STEP;
+    tl.fromTo(railDraw, { value: 0 }, { value: 1.06, duration: mindClick - T_LINE + 0.06, ease: 'none', immediateRender: false }, T_LINE);
+    for (const st of stones) {
+      const take = st.def.take;
+      const isMind = take === MIND_TAKE;
+      const t0 = lineT(take);
       const sz = st.def.size;
-      tl.to(st, { k: 1, duration: LINE_DUR, ease: 'back.out(1.6)' }, t0);
+      tl.to(st, { k: 1, duration: LINE_DUR, ease: isMind ? 'back.out(2.2)' : 'back.out(1.6)' }, t0);
       tl.fromTo(
         st.socket.scale,
         { x: 1e-3, y: 1e-3, z: 1e-3 },
-        { x: sz, y: sz, z: sz, duration: 0.2, ease: 'back.out(3)', immediateRender: false },
+        { x: sz, y: sz, z: sz, duration: 0.2, ease: isMind ? 'back.out(4)' : 'back.out(3)', immediateRender: false },
         t0 + LINE_DUR * 0.45,
       );
       tl.call(() => {
-        fx.sfx('stat_tick', { volume: 0.55, rate: 1 + i * 0.09 });
+        fx.sfx('stat_tick', { volume: isMind ? 0.7 : 0.55, rate: isMind ? 0.8 : 1 + take * 0.08 });
         fx.burst({
-          count: 10,
+          count: isMind ? 18 : 10,
           at: st.arcPos,
           spread: 0.02,
-          velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.6, 1.6] },
+          velocity: { dir: [0, 1, 0], cone: Math.PI, speed: isMind ? [0.9, 2.2] : [0.6, 1.6] },
           life: [0.15, 0.32],
           size: [0.014, 0.026],
           color: [GOLD_HOT, st.def.color],
@@ -610,7 +642,30 @@ const infinitySnap: CinematicDef = {
           intensity: 3,
         });
       }, [], t0 + LINE_DUR * 0.55);
-    });
+    }
+
+    /* ═════ 0.89 — the Mind Stone locks in: the completed Gauntlet surges ═════ */
+    tl.call(() => {
+      fx.sfx('vfx_mech', { volume: 0.55, rate: 0.9 });
+      fx.sfx('vfx_lightning', { volume: 0.3, rate: 1.25, delay: 0.02 });
+      fx.light(mind.arcPos, { color: mind.def.color, intensity: 9, duration: 0.22, distance: 4 });
+      fx.shockwave(mind.arcPos, { color: GOLD_HOT, radius: 0.55, duration: 0.22, facing: 'camera', thickness: 0.1, intensity: 2.6 });
+      // five arcs jump from the back of the hand to the other stones, each in the stone's colour
+      for (const st of stones) {
+        if (st === mind) continue;
+        fx.bolt(mind.arcPos, st.arcPos, {
+          color: st.def.color,
+          width: 0.01,
+          segments: 8,
+          jitter: 0.2,
+          branches: 1,
+          duration: 0.17,
+          intensity: 4.5,
+          delay: Math.random() * 0.03,
+        });
+      }
+    }, [], mindClick);
+    tl.fromTo(railInten, { value: 7 }, { value: 2.6, duration: T_PAUSE - mindClick, ease: 'power2.out', immediateRender: false }, mindClick);
 
     /* ═════ 0.93 — the pause before the snap ═════ */
     tl.call(() => {
@@ -969,7 +1024,7 @@ const infinitySnap: CinematicDef = {
       tl.call(() => {
         body.updateWorldMatrix(true, false);
         tmp.set(-0.25, 0.05, SLAB.D / 2 + 0.1).applyMatrix4(body.matrixWorld);
-        fx.burst({ count: 1, at: tmp, life: 0.35, size: 0.4, endScale: 0.1, color: GOLD_HOT, shape: 'star', intensity: 3, spin: 2 });
+        fx.burst({ count: 1, at: tmp, life: 0.28, size: 0.4, endScale: 0.1, color: GOLD_HOT, shape: 'star', intensity: 3, spin: 2 });
       }, [], T_HERO_RESTORE + RESTORE * 0.8);
       tl.call(() => {
         if (heroMesh) fx.remove(heroMesh);
@@ -998,7 +1053,7 @@ const infinitySnap: CinematicDef = {
         at: [ringAt[0], 0.32, ringAt[2]],
         ring: { radius: [0.7, 0.9], axis: 'y' },
         velocity: { dir: [0, 1, 0], cone: 0.25, speed: [0.8, 2.2] },
-        life: [0.35, 0.6],
+        life: [0.3, 0.45],
         size: [0.015, 0.03],
         color: [GOLD, GOLD_HOT],
         shape: 'spark',
@@ -1019,15 +1074,16 @@ const infinitySnap: CinematicDef = {
       tl.call(() => {
         const p = slabPoint(ctx, def.knuckle[0], def.knuckle[1], 0.09, tmp);
         // an opaque gem keeps the hue readable on the gold gauntlet, an additive star makes it glint
-        fx.burst({ count: 1, at: p, life: 0.9, size: 0.1 * def.size, endScale: 0.85, color: def.color, shape: 'dot', blend: 'alpha', intensity: 1 });
-        fx.burst({ count: 1, at: p, life: 0.55, size: 0.34 * def.size, endScale: 0.15, color: def.color, shape: 'star', intensity: 6, hot: 0.2, spin: 2.4 });
-        fx.burst({ count: 1, at: p, life: 0.3, size: 0.12, endScale: 2.2, color: def.color, shape: 'ring', intensity: 4 });
+        // short-lived on purpose: by the last ~0.35 s the portrait is clean again
+        fx.burst({ count: 1, at: p, life: 0.42, size: 0.1 * def.size, endScale: 0.6, color: def.color, shape: 'dot', blend: 'alpha', intensity: 1 });
+        fx.burst({ count: 1, at: p, life: 0.34, size: 0.3 * def.size, endScale: 0.1, color: def.color, shape: 'star', intensity: 5, hot: 0.2, spin: 2.4 });
+        fx.burst({ count: 1, at: p, life: 0.26, size: 0.12, endScale: 2.2, color: def.color, shape: 'ring', intensity: 4 });
         fx.burst({
           count: 3,
           at: p,
           spread: 0.01,
           velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.3, 0.7] },
-          life: [0.25, 0.4],
+          life: [0.2, 0.32],
           size: [0.018, 0.03],
           color: [def.color, '#FFFFFF'],
           drag: 3,
@@ -1036,7 +1092,7 @@ const infinitySnap: CinematicDef = {
         });
       }, [], T_GLINT + i * GLINT_STEP),
     );
-    tl.call(() => ctx.slab.pulse(2.6, 0.7), [], T_GLINT + STONES.length * GLINT_STEP);
+    tl.call(() => ctx.slab.pulse(2.4, 0.5), [], T_GLINT + STONES.length * GLINT_STEP);
 
     settle(ctx, tl, T_SETTLE, 0.2);
   },

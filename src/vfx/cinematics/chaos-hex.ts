@@ -6,13 +6,16 @@ import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle } from '../choreo';
 
 /**
- * ESAGONO DEL CAOS — Scarlet Witch (Marvel). ~2.5 s (+0.45 s director prelude).
+ * ESAGONO DEL CAOS — Scarlet Witch (Marvel). 2.5 s (+0.45 s director prelude).
  *
  * 0.00  Chaos stirs. Seven crimson wisps (soft glowing filaments with ember heads) coil up
  *       around the pedestal in rising helices while crimson motes swirl at its foot.
  *       The vault's lights stutter like a failing bulb and tint crimson, the image wobbles
  *       (live chromatic aberration), and a double hex sigil traces itself on the pedestal disc.
  *       The camera starts a slow lateral arc so the coming lattice reads in depth.
+ * 0.10  A Darkhold circle burns itself in round the sigil: a white-hot pen traces two rims and
+ *       brands 26 angular runes one by one as it passes. The runes flare whenever the failing
+ *       lights die (the Darkhold drinks the dark) and counter-rotate under the lattice.
  * 0.40  The weave (signature SFX). Each wisp whips outwards and BECOMES a hexagon: it strikes
  *       the hexagon's first vertex and rides its pen tip round the perimeter while the trail
  *       drains into the line. Twenty hexagon outlines ignite around the pedestal, each
@@ -24,15 +27,21 @@ import { reveal, enterFrom, settle } from '../choreo';
  * 1.34  Sealed: a harmonic latch, a ripple of heat climbs the shell, sparks race the edges.
  * 1.42  The shell inhales (anticipation) while the camera slams in…
  * 1.52  …and the lattice CLAMPS onto the slab: every hexagon flattens into a 4×5 honeycomb
- *       seal pressed over the card's glass, the giant sigils shrink into a spinning frame.
- * 1.64  "No more." The room goes black for a breath: only the glowing honeycomb seal and
- *       its leaking sparks remain.
- * 1.74  Reality snaps back: the seal bursts into hexagon shrapnel, hex-shaped shockwaves
- *       and a cloud of red motes; chroma spike then clean, lights back, the slab pops into
+ *       seal pressed over the card's glass, the giant sigils shrink into a spinning frame,
+ *       the rune circle contracts with them, and reality leans (a 4° dutch roll creeps in).
+ * 1.64  "No more." The room goes black for a breath: only the glowing honeycomb seal, its
+ *       leaking sparks and the dying embers of the runes remain, the frame still askew.
+ * 1.74  Reality snaps back: the frame snaps level and a refraction ripple tears across the
+ *       screen; the seal bursts into hexagon shrapnel, hex-shaped shockwaves, the runes blow
+ *       out and a cloud of red motes; chroma spike then clean, lights back, the slab pops into
  *       full colour and the table cards jump.
- * 1.96  One hexagon changes its mind: parked beside the card it blinks, creeps back towards
- *       the glass, hesitates, blinks again… recoils and pops.
- * 2.30  Settle at rest.
+ * 1.80  The crown. Two pen tips rise from the burst and trace Wanda's tiara above the card
+ *       (band, swept horns, central spire) while a faint crimson veil fills it bottom-up;
+ *       they meet at the apex, which ignites with a chime (1.93). It hangs for a breath, then
+ *       dissolves upwards into embers (gone by 2.16, before the camera eases home).
+ * 1.98  One hexagon changes its mind: parked beside the card it blinks, creeps back to the
+ *       frame's edge, hesitates, blinks again… recoils and pops, well clear of the portrait.
+ * 2.30  Settle at rest. From ~2.16 the card face is clean and reads in full.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -78,6 +87,15 @@ const T_RECOIL = 2.18;
 const T_POP = 2.24;
 const POP_DUR = 0.1;
 const END = 2.5;
+/** Darkhold circle: etched from T_RUNE over RUNE_DRAW, blown out over RUNE_OUT after the burst. */
+const T_RUNE = 0.1;
+const RUNE_DRAW = 0.5;
+const RUNE_OUT = 0.42;
+/** The crown: traced from T_CROWN, apex ignites at T_CROWN_LIT, dissolves T_CROWN_FADE → T_CROWN_END. */
+const T_CROWN = 1.8;
+const T_CROWN_LIT = 1.93;
+const T_CROWN_FADE = 2.04;
+const T_CROWN_END = 2.16;
 
 /* ── lattice layout ──────────────────────────────────────────────────────── */
 const N_SHELL = 20;
@@ -104,6 +122,60 @@ const BIG_W = [0.55, -0.8, 0.35] as const;
 const BIG_OUT = [1.35, 1.55, 1.75] as const;
 const BIG_LIFE = 0.38;
 
+/* ── Darkhold rune circle (flat, round the floor sigil; world units at scale 1) ── */
+const N_RUNE = 26;
+/** Centre radius of the glyph band (just outside the outer sigil's vertices at 1.5). */
+const RUNE_R = 1.74;
+/** Radial height / tangential width of one glyph. */
+const RUNE_H = 0.22;
+const RUNE_W = 0.16;
+/** Stroke quad half-widths (core ≈ 0.35 of it, the rest is halo): glyph strokes, bounding rims. */
+const RUNE_HW = 0.045;
+const RIM_HW = 0.03;
+const RUNE_RIMS = [1.58, 1.9] as const;
+/** Glyph vocabulary in cell space (x across the band, y outwards, both −0.5..0.5): angular, futhark-like. */
+const RUNE_STROKES: readonly (readonly [number, number, number, number])[] = [
+  [0, -0.5, 0, 0.5],
+  [-0.4, -0.5, 0.4, 0.5],
+  [0.4, -0.5, -0.4, 0.5],
+  [0, 0.15, 0.42, 0.5],
+  [0, 0.15, -0.42, 0.5],
+  [0, -0.15, 0.42, -0.5],
+  [0, -0.15, -0.42, -0.5],
+  [-0.4, 0.5, 0.4, 0.5],
+  [-0.4, -0.5, 0.4, -0.5],
+  [0, 0.5, 0.42, 0.2],
+  [0.42, 0.2, 0, -0.1],
+  [-0.35, 0, 0.35, 0],
+];
+
+/* ── the crown (Wanda's tiara), in crown units: base centre at the origin, apex at y 0.74 ── */
+/** Right half of the outline, base centre → band → swept horn (tip at index 6) → valley → central spire → apex. */
+const CROWN_HALF: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.22, 0.015],
+  [0.4, 0.05],
+  [0.51, 0.11],
+  [0.61, 0.21],
+  [0.67, 0.35],
+  [0.655, 0.52],
+  [0.575, 0.38],
+  [0.47, 0.29],
+  [0.33, 0.245],
+  [0.2, 0.3],
+  [0.11, 0.42],
+  [0.05, 0.57],
+  [0, 0.74],
+];
+const CROWN_HORN = 6;
+/** World units per crown unit (horn tips ≈ the card's width), outline quad half-width, veil depth across the line profile. */
+const CROWN_S = 0.7;
+const CROWN_HW = 0.065;
+const CROWN_FILL_D = 0.42;
+/** Base centre of the crown in the slab's frame (the card's top edge is at y 0.8). */
+const CROWN_Y = 0.86;
+const CROWN_Z = 0.07;
+
 /** Stuttering vault lights: [time, ambience, key intensity]. */
 const FLICKER: readonly (readonly [number, number, number])[] = [
   [0.0, 0.3, 0.95],
@@ -128,6 +200,8 @@ const AX_Y = new THREE.Vector3(0, 1, 0);
 const AX_Z = new THREE.Vector3(0, 0, 1);
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
 const FLOOR_Q = new THREE.Quaternion().setFromAxisAngle(AX_X, -Math.PI / 2);
+/** The crown leans a touch towards the (lower) camera. */
+const CROWN_TILT = new THREE.Quaternion().setFromAxisAngle(AX_X, 0.1);
 
 /* ── tiny maths (allocation-free) ────────────────────────────────────────── */
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -140,6 +214,17 @@ const rand = (a: number, b: number): number => a + Math.random() * (b - a);
 
 /** Shell "inhale" before the clamp. */
 const breath = (T: number): number => (T <= T_BREATH ? 1 : 1 + 0.07 * easeOutCubic(clamp01((T - T_BREATH) / (T_IMPLODE - T_BREATH))));
+
+/** Key-light level of the stuttering vault at time T (step lookup in FLICKER). */
+const flickerKey = (T: number): number => {
+  let k = FLICKER[0]![2];
+  for (let i = 1; i < FLICKER.length; i++) {
+    const f = FLICKER[i]!;
+    if (f[0] > T) break;
+    k = f[2];
+  }
+  return k;
+};
 
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
@@ -277,12 +362,166 @@ function wispGeometry(n: number, pts: number, cols: readonly string[]): THREE.Bu
   return geo;
 }
 
+/** Straight stroke quad (ends extended by half its half-width so strokes join), uv = (u0..u1, across). */
+function pushStroke(pos: number[], uvs: number[], idx: number[], x0: number, y0: number, x1: number, y1: number, hw: number, u0: number, u1: number): void {
+  const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const dx = (x1 - x0) / l;
+  const dy = (y1 - y0) / l;
+  const ax = x0 - dx * hw * 0.5;
+  const ay = y0 - dy * hw * 0.5;
+  const bx = x1 + dx * hw * 0.5;
+  const by = y1 + dy * hw * 0.5;
+  const nx = -dy * hw;
+  const ny = dx * hw;
+  const b = pos.length / 3;
+  pos.push(ax - nx, ay - ny, 0, ax + nx, ay + ny, 0, bx - nx, by - ny, 0, bx + nx, by + ny, 0);
+  uvs.push(u0, 0, u0, 1, u1, 0, u1, 1);
+  idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+}
+
+/**
+ * Darkhold rune circle, flat in XY: two bounding rims (uv.x = angle, so the pen traces them) and N_RUNE random
+ * angular glyphs whose strokes all carry their glyph's angle as uv.x (each rune is branded whole as the pen passes).
+ */
+function runeCircleGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uvs: number[] = [];
+  const idx: number[] = [];
+  const SEG = 72;
+  for (const r of RUNE_RIMS) {
+    const b = pos.length / 3;
+    for (let s = 0; s <= SEG; s++) {
+      const th = (s / SEG) * Math.PI * 2;
+      const c = Math.cos(th);
+      const sn = Math.sin(th);
+      pos.push(c * (r - RIM_HW), sn * (r - RIM_HW), 0, c * (r + RIM_HW), sn * (r + RIM_HW), 0);
+      const u = (s / SEG) * 0.998;
+      uvs.push(u, 0, u, 1);
+      if (s < SEG) idx.push(b + s * 2, b + s * 2 + 1, b + s * 2 + 2, b + s * 2 + 1, b + s * 2 + 3, b + s * 2 + 2);
+    }
+  }
+  const px = (x: number, y: number, thc: number): number => (RUNE_R + y * RUNE_H) * Math.cos(thc + (x * RUNE_W) / RUNE_R);
+  const py = (x: number, y: number, thc: number): number => (RUNE_R + y * RUNE_H) * Math.sin(thc + (x * RUNE_W) / RUNE_R);
+  for (let g = 0; g < N_RUNE; g++) {
+    const f = (g + 0.5) / N_RUNE;
+    const thc = f * Math.PI * 2;
+    // a stem (or a crossed pair) plus two or three random strokes: a new alphabet every time chaos is cast
+    const picks = Math.random() < 0.7 ? [0] : [1, 2];
+    const want = picks.length + 2 + (Math.random() < 0.35 ? 1 : 0);
+    while (picks.length < want) {
+      const s = 3 + Math.floor(Math.random() * (RUNE_STROKES.length - 3));
+      if (!picks.includes(s)) picks.push(s);
+    }
+    for (const s of picks) {
+      const st = RUNE_STROKES[s]!;
+      pushStroke(pos, uvs, idx, px(st[0], st[1], thc), py(st[0], st[1], thc), px(st[2], st[3], thc), py(st[2], st[3], thc), RUNE_HW, f * 0.998, f * 0.998);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  return geo;
+}
+
+/**
+ * Wanda's crown, flat in XY (crown units): two mitred outline strips mirrored about x = 0, uv.x running from the
+ * base centre (0) to the apex (~1) on both, so two pen tips trace it and meet at the top; plus a veil fill whose
+ * uv.y sits in the line's halo (dim, no core) and whose uv.x is its height (it fills bottom-up as it draws).
+ */
+function crownGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uvs: number[] = [];
+  const idx: number[] = [];
+  const n = CROWN_HALF.length;
+  const len = [0];
+  for (let i = 1; i < n; i++) {
+    const p = CROWN_HALF[i]!;
+    const q = CROWN_HALF[i - 1]!;
+    len.push(len[i - 1]! + Math.hypot(p[0] - q[0], p[1] - q[1]));
+  }
+  const total = len[n - 1]!;
+  for (const side of [1, -1]) {
+    const b = pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const p = CROWN_HALF[i]!;
+      const pp = CROWN_HALF[Math.max(0, i - 1)]!;
+      const pn = CROWN_HALF[Math.min(n - 1, i + 1)]!;
+      // incoming / outgoing segment normals, mitre along their bisector (clamped at the sharp horn tip)
+      let ix = (p[0] - pp[0]) * side;
+      let iy = p[1] - pp[1];
+      let ox = (pn[0] - p[0]) * side;
+      let oy = pn[1] - p[1];
+      if (i === 0) {
+        ix = ox;
+        iy = oy;
+      }
+      if (i === n - 1) {
+        ox = ix;
+        oy = iy;
+      }
+      const il = Math.hypot(ix, iy) || 1;
+      const ol = Math.hypot(ox, oy) || 1;
+      const n0x = -iy / il;
+      const n0y = ix / il;
+      const n1x = -oy / ol;
+      const n1y = ox / ol;
+      const ml = Math.hypot(n0x + n1x, n0y + n1y) || 1;
+      const mx = (n0x + n1x) / ml;
+      const my = (n0y + n1y) / ml;
+      const k = CROWN_HW / Math.max(0.35, mx * n1x + my * n1y);
+      const x = p[0] * side;
+      pos.push(x - mx * k, p[1] - my * k, 0, x + mx * k, p[1] + my * k, 0);
+      const u = (len[i]! / total) * 0.998;
+      uvs.push(u, 0, u, 1);
+      if (i < n - 1) idx.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3, b + i * 2 + 2);
+    }
+  }
+  const contour: THREE.Vector2[] = [];
+  for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(CROWN_HALF[i]![0], CROWN_HALF[i]![1]));
+  for (let i = n - 2; i > 0; i--) contour.push(new THREE.Vector2(-CROWN_HALF[i]![0], CROWN_HALF[i]![1]));
+  const fb = pos.length / 3;
+  const top = CROWN_HALF[n - 1]![1];
+  for (const c of contour) {
+    pos.push(c.x, c.y, -0.004);
+    uvs.push((c.y / top) * 0.998, 0.5 - 0.5 * CROWN_FILL_D);
+  }
+  for (const t of THREE.ShapeUtils.triangulateShape(contour, [])) idx.push(fb + t[0]!, fb + t[1]!, fb + t[2]!);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  return geo;
+}
+
+/** A one-instance mesh drawn with the shared chaos-hex material; its hexA / hexB live on its own geometry. */
+function soloHex(
+  fx: FxScope,
+  geo: THREE.BufferGeometry,
+  mat: THREE.MeshBasicNodeMaterial,
+  b: readonly [number, number, number],
+  seedV: number,
+  order: number,
+): { mesh: THREE.InstancedMesh; a: Float32Array; aAttr: THREE.InstancedBufferAttribute } {
+  const a = new Float32Array([0, 0, seedV, 0]);
+  const aAttr = new THREE.InstancedBufferAttribute(a, 4);
+  aAttr.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('hexA', aAttr);
+  geo.setAttribute('hexB', new THREE.InstancedBufferAttribute(new Float32Array([b[0], b[1], b[2], 0]), 4));
+  const mesh = new THREE.InstancedMesh(geo, mat, 1);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.renderOrder = order;
+  fx.add(mesh);
+  fx.track(mesh);
+  return { mesh, a, aAttr };
+}
+
 const chaosHex: CinematicDef = {
   id: 'chaos-hex',
   title: 'ESAGONO DEL CAOS',
   subtitle: 'Scarlet Witch — la realtà cambia idea',
   owner: 'scarlet-witch',
-  lineFits: ['kefka-palazzo', 'bill-cipher'],
   fn: (ctx, tl) => {
     const { fx, rest, slab, character } = ctx;
     const C = rest.position.clone();
@@ -361,9 +600,9 @@ const chaosHex: CinematicDef = {
     const burstDist = slotDir.map(() => rand(2.6, 4.0));
     const burstAxis = slotDir.map(() => new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize());
     const burstSpin = slotDir.map(() => rand(5, 10) * (Math.random() < 0.5 ? -1 : 1));
-    // the stray: parks beside the card's top-right corner, creeps back to the glass, recoils
+    // the stray: parks beside the card's top-right corner, creeps back to the frame's edge (never over the portrait), recoils
     const strayHome = new THREE.Vector3(0.9, 0.5, 0.3).applyQuaternion(restQ).add(C);
-    const strayNear = new THREE.Vector3(0.6, 0.4, 0.17).applyQuaternion(restQ).add(C);
+    const strayNear = new THREE.Vector3(0.66, 0.42, 0.17).applyQuaternion(restQ).add(C);
     const strayFar = new THREE.Vector3(1.05, 0.6, 0.36).applyQuaternion(restQ).add(C);
 
     /* ── the instanced hexagons ──────────────────────────────────────────── */
@@ -385,13 +624,18 @@ const chaosHex: CinematicDef = {
     hexGeo.setAttribute('hexB', bAttr);
     const clock = uniform(0);
     const runAmt = uniform(0.3);
-    const mesh = new THREE.InstancedMesh(hexGeo, hexMaterial(fx, clock, runAmt), N_HEX);
+    // one material graph for everything drawn in chaos magic: lattice, rune circle and crown
+    const hexMat = hexMaterial(fx, clock, runAmt);
+    const mesh = new THREE.InstancedMesh(hexGeo, hexMat, N_HEX);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < N_HEX; i++) mesh.setMatrixAt(i, ZERO_M);
     mesh.frustumCulled = false;
     mesh.renderOrder = 24;
     fx.add(mesh);
     fx.track(mesh);
+    // Darkhold circle (pen starts at the back of the ring) and the crown (pens start at its base centre)
+    const runes = soloHex(fx, runeCircleGeometry(), hexMat, [0.35, 3, 0.45], 0.25, 22);
+    const crown = soloHex(fx, crownGeometry(), hexMat, [0.3, 2, 0.35], 0, 25);
 
     /* ── evaluation (pure function of timeline time, allocation-free) ────── */
     const out = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), size: 0, draw: 0, inten: 0, heat: 0, width: 0.016 };
@@ -580,6 +824,64 @@ const chaosHex: CinematicDef = {
       else evalBig(i - I_BIG, T);
     };
 
+    /* ── Darkhold circle + crown (pure functions of timeline time, allocation-free) ── */
+    const _qr = new THREE.Quaternion();
+    const runeY = ctx.pedestalTop.y + 0.03;
+    const updateRunes = (T: number): void => {
+      const q = (T - T_BURST) / RUNE_OUT;
+      if (T < T_RUNE || q >= 1) {
+        runes.mesh.visible = false;
+        return;
+      }
+      const spin = -(0.22 * T + (T > T_BREATH ? 2.2 * (T - T_BREATH) ** 2 : 0));
+      runes.mesh.quaternion.copy(FLOOR_Q).multiply(_qr.setFromAxisAngle(AX_Z, spin));
+      runes.mesh.position.set(C.x, runeY, C.z);
+      const a = runes.a;
+      if (T < T_BURST) {
+        const p = clamp01((T - T_IMPLODE) / (T_CLAMP - T_IMPLODE));
+        runes.mesh.scale.setScalar(breath(T) * lerp(1, 0.76, p * p * p));
+        // the Darkhold drinks the dark: the runes flare whenever the failing lights die, smoulder in the hush
+        a[1] = (0.5 + 0.75 * (1 - flickerKey(T))) * (1 + 0.9 * p) * (T >= T_CLAMP ? 0.3 : 1);
+        a[3] = 0.1 * p;
+      } else {
+        runes.mesh.scale.setScalar(0.76 * (1 + 0.55 * easeOutExpo(q)));
+        a[1] = 2.4 * (1 - q) ** 2;
+        a[3] = (1 - q) ** 3;
+      }
+      a[0] = easeInOutSine(clamp01((T - T_RUNE) / RUNE_DRAW));
+      runes.aAttr.needsUpdate = true;
+      runes.mesh.visible = true;
+    };
+
+    /** Places the crown mesh for time T (it rises a little as it forms and as it dissolves). */
+    const crownXform = (T: number): void => {
+      const f = clamp01((T - T_CROWN_FADE) / (T_CROWN_END - T_CROWN_FADE));
+      const rise = 0.035 * clamp01((T - T_CROWN) / 0.25) + 0.08 * f * f;
+      crown.mesh.position.set(0, CROWN_Y + rise, CROWN_Z).applyQuaternion(restQ).add(C);
+      crown.mesh.quaternion.copy(restQ).multiply(CROWN_TILT);
+      crown.mesh.scale.setScalar(CROWN_S * (0.92 + 0.08 * easeOutBack(clamp01((T - T_CROWN) / 0.2), 2)) * (1 + 0.07 * f));
+    };
+    /** World position of outline point i (side ±1) under the crown's current transform. */
+    const crownWorld = (i: number, side: number): THREE.Vector3 => {
+      const p = CROWN_HALF[i]!;
+      return new THREE.Vector3(p[0] * side, p[1], 0).multiply(crown.mesh.scale).applyQuaternion(crown.mesh.quaternion).add(crown.mesh.position);
+    };
+    const updateCrown = (T: number): void => {
+      if (T < T_CROWN || T >= T_CROWN_END) {
+        crown.mesh.visible = false;
+        return;
+      }
+      crownXform(T);
+      const f = clamp01((T - T_CROWN_FADE) / (T_CROWN_END - T_CROWN_FADE));
+      const lit = T >= T_CROWN_LIT ? Math.max(0, 1 - (T - T_CROWN_LIT) / 0.1) : 0;
+      const a = crown.a;
+      a[0] = easeInOutSine(clamp01((T - T_CROWN) / (T_CROWN_LIT - T_CROWN)));
+      a[1] = (2.4 + 1.6 * lit + 0.25 * Math.sin(T * 61)) * (1 - f) ** 2;
+      a[3] = Math.max(lit, 0.15);
+      crown.aAttr.needsUpdate = true;
+      crown.mesh.visible = true;
+    };
+
     /* ── wisps: each one coils up the pedestal, then whips out and becomes a hexagon ── */
     /** Point on hexagon i's perimeter under its pen tip at time s (the first vertex at s = tA). */
     const penPoint = (i: number, s: number, o: THREE.Vector3): THREE.Vector3 => {
@@ -732,6 +1034,8 @@ const chaosHex: CinematicDef = {
       mesh.instanceMatrix.needsUpdate = true;
       aAttr.needsUpdate = true;
       bAttr.needsUpdate = true;
+      updateRunes(T);
+      updateCrown(T);
       // reality wobbles (live, subtle chromatic aberration) until the burst snaps it straight;
       // nothing is written during the director's prelude (T = 0)
       if (T > 0 && T < T_BURST) {
@@ -902,6 +1206,8 @@ const chaosHex: CinematicDef = {
     }, [], T_BREATH);
 
     /* ═════════ BEAT 3 — clamp, hush, burst (1.52 – 2.50) ═════════ */
+    // "No more.": reality leans under the clamp and stays askew through the hush (the director levels it on skip)
+    tl.call(() => ctx.sm.rig.dutch(0.07, 0.14, 'power2.in'), [], T_IMPLODE);
     tl.call(() => {
       fx.shake(0.22);
       fx.ambience(0, 0.06);
@@ -952,6 +1258,9 @@ const chaosHex: CinematicDef = {
       fx.sfx('mythic_glass', { volume: 0.85 });
       fx.sfx('vfx_impact', { volume: 0.6, rate: 0.92 });
       void fx.cameraTo(BLOWN, { duration: 0.5, ease: 'expo.out' });
+      // the frame snaps level (in real time, during the freeze-frame) and a refraction ripple tears across reality
+      ctx.sm.rig.dutch(0, 0.09, 'expo.out');
+      fx.shock(C, { strength: 0.045, radius: 1.05, duration: 0.5 });
       fx.tween(slab.dim, { value: 0, duration: 0.06 });
       fx.tween(slab.portraitGlow, { value: 1, duration: 0.06 });
       slab.pulse(4.5, 1.0);
@@ -977,14 +1286,15 @@ const chaosHex: CinematicDef = {
         fx.jolt(s.group, { height: 0.16 + Math.random() * 0.06, tilt: 0.12, duration: 0.55, delay: dist * 0.02 });
       }
     }, [], T_BURST);
-    // red motes: a card-shaped cloud that blows out and hangs in the air (spawned as the freeze-frame releases)
+    // red motes: a card-shaped cloud that blows out and hangs in the air (spawned as the freeze-frame releases),
+    // short-lived enough to have cleared the card face by the last ~0.35 s
     tl.call(() => {
       fx.burst({
         count: 190,
         at: C,
         spread: [0.5, 0.8, 0.08],
-        velocity: { radial: [1.5, 6], dir: [0, 0, 1], cone: Math.PI, speed: [0.2, 1.2] },
-        life: [0.6, 1.2],
+        velocity: { radial: [2, 6.5], dir: [0, 0, 1], cone: Math.PI, speed: [0.2, 1.2] },
+        life: [0.45, 0.85],
         size: [0.025, 0.06],
         endScale: 0.3,
         color: [CRIMSON, ROSE, PINK],
@@ -1016,6 +1326,64 @@ const chaosHex: CinematicDef = {
       fx.post('exposure', 1, 0.35);
     }, [], 1.82);
     tl.call(() => slab.sweep(0.5, 1.8), [], 1.86);
+
+    // the crown: two pens trace the tiara from the burst; the apex ignites with a clean chime, the horn tips flare
+    tl.call(() => {
+      crownXform(T_CROWN_LIT);
+      const apex = crownWorld(CROWN_HALF.length - 1, 1);
+      fx.sfx('rarity_rare', { volume: 0.5, rate: 0.82 });
+      fx.light(apex, { color: ROSE, intensity: 7, duration: 0.25 });
+      fx.burst({
+        count: 16,
+        at: apex,
+        spread: 0.02,
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.6, 1.8] },
+        life: [0.15, 0.32],
+        size: [0.02, 0.04],
+        color: [HOT, PINK, ROSE],
+        shape: 'star',
+        drag: 2.5,
+        intensity: 3.2,
+      });
+      for (const side of [1, -1]) {
+        fx.burst({
+          count: 6,
+          at: crownWorld(CROWN_HORN, side),
+          spread: 0.015,
+          velocity: { dir: [0.4 * side, 1, 0], cone: 0.6, speed: [0.5, 1.4] },
+          life: [0.12, 0.26],
+          size: [0.016, 0.03],
+          color: [HOT, PINK],
+          shape: 'spark',
+          stretch: 0.04,
+          hot: 1,
+          drag: 2.5,
+          intensity: 3,
+        });
+      }
+    }, [], T_CROWN_LIT);
+    // …it hangs for a breath, then dissolves upwards into embers, well above the card face
+    tl.call(() => {
+      crownXform(T_CROWN_FADE);
+      for (let i = 1; i < CROWN_HALF.length; i += 2) {
+        for (const side of [1, -1]) {
+          fx.burst({
+            count: 3,
+            at: crownWorld(i, side),
+            spread: 0.02,
+            velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.3, 0.8] },
+            life: [0.2, 0.38],
+            size: [0.02, 0.04],
+            endScale: 0.2,
+            color: [CRIMSON, ROSE, PINK],
+            shape: 'ember',
+            gravity: -0.5,
+            drag: 1.2,
+            intensity: [2, 3],
+          });
+        }
+      }
+    }, [], T_CROWN_FADE);
     tl.call(() => {
       void fx.cameraTo('mythic', { duration: 0.5, ease: 'power2.inOut' });
     }, [], 2.02);
@@ -1030,8 +1398,8 @@ const chaosHex: CinematicDef = {
         count: 18,
         at: strayFar,
         spread: 0.05,
-        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.6, 1.8] },
-        life: [0.25, 0.45],
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.5, 1.3] },
+        life: [0.2, 0.38],
         size: [0.02, 0.04],
         color: [PINK, HOT, CRIMSON],
         drag: 2.5,
@@ -1045,6 +1413,8 @@ const chaosHex: CinematicDef = {
     tl.call(() => {
       unHook();
       fx.remove(mesh);
+      fx.remove(runes.mesh);
+      fx.remove(crown.mesh);
       slab.dim.value = 0;
       slab.portraitGlow.value = 1;
     }, [], END - 0.01);

@@ -31,7 +31,7 @@ import type { CinematicDef } from '../types';
 import { reveal, enterFrom, settle, mixHex } from '../choreo';
 
 /**
- * RICOMPOSIZIONE ATOMICA — Dr. Manhattan. 2.62 s timeline (+0.45 s director prelude, +~0.1 s hit-stop).
+ * RICOMPOSIZIONE ATOMICA — Dr. Manhattan. 2.70 s timeline (+0.45 s director prelude, +~0.1 s hit-stop).
  * Cold, serene, mathematical: nothing is hit, everything is *placed*.
  *
  *  0.00  BEAT 1 — the vault goes almost black. One blue-white point of light (the nucleus) breathes at
@@ -40,20 +40,26 @@ import { reveal, enterFrom, settle, mixHex } from '../choreo';
  *        pens: three ellipses inclined at 60° to each other (the atom symbol, in real 3D), with ribbon
  *        trails and a sparkle wake. The camera arcs slowly around the atom to reveal its depth.
  *  0.55  Five brushed-brass watch wheels (Jon Osterman was a watchmaker) float in the dark around the
- *        atom, ticking in discrete escapement steps — time made visible.
+ *        atom. They are ONE movement: every wheel snaps forward on the same escapement beat, 6 beats/s
+ *        (21 600 A/h, a real watch cadence), and each beat is a soft audible tick… tock — time made
+ *        visible and audible under the hum.
  *  0.70  A swarm of ~780 GPU motes fills the orbits; the orbits accelerate, tighten and precess, the
  *        three companion electrons join, the gears are pulled toward the nucleus.
- *  1.54  A held breath: hit-stop — the implosion sparks hang in the air.
+ *  1.50  Slivers of Mars glass (his crystal palace: clear, ice-blue, a ruddy Martian glint here and
+ *        there) converge from the dark with the spark ring — the material he will build with.
+ *  1.54  A held breath: hit-stop — the implosion sparks and glass hang in the air.
  *  1.56  BEAT 3 — collapse. Orbits shrink to zero, electrons spiral in with their trails, the motes and
  *        the gears converge; meanwhile a blueprint of the slab is traced in light, edge by edge.
  *  1.80  The slab materialises inside its blueprint (scale-up from 0.2 behind a glowing ghost), with a
  *        calm cold flash, a thin camera-facing ring, a ground ring on the pedestal and a slow exhale of
  *        motes. The camera eases back to a symmetric, frontal frame.
- *  1.92  The hydrogen symbol is drawn by compass around the slab: centre dot, then two concentric rings…
- *        but its electron is missing.
- *  1.86  …a lone straggler atom has been drifting lazily at the lower right. It notices, hesitates,
- *        then ZIPS into the empty slot on the outer ring — click. Ogni atomo al suo posto.
- *  2.36  The symbol fades; the slab settles at rest, crisp and readable.
+ *  1.84  A lone straggler atom drifts lazily at the lower right…
+ *  1.90  …while the hydrogen symbol is drawn by compass around the slab: centre dot, then two concentric
+ *        rings — but its electron is missing. The straggler notices, hesitates, then ZIPS into the empty
+ *        slot on the outer ring (2.24) — click. Ogni atomo al suo posto.
+ *  2.28  He chose that symbol himself and etched it on his own forehead: the glyph contracts onto the
+ *        slab's brow (the name plaque), lands with the watch's last tick and sinks in with one glint.
+ *  2.38  The slab settles at rest; the final 0.3 s hold it crisp, clean and readable.
  */
 
 const BLUE_FALLBACK = '#3FA9F5';
@@ -61,6 +67,8 @@ const ICE_FALLBACK = '#E6F6FF';
 const DEEP = '#1E63C8';
 const WHITE_HOT = '#F6FBFF';
 const BRASS = '#A68B5B';
+/** Ruddy glint of Martian light caught in the glass of the palace — a rare fleck, never a theme. */
+const MARS = '#E89A7C';
 
 const TAU = Math.PI * 2;
 /** Orbit plane tilt out of the view plane (≈ 68°) → projected ellipse ratio ≈ 0.38. */
@@ -68,7 +76,14 @@ const TILT = 1.18;
 const MOTES_PER_ORBIT = 260;
 const R_START = 1.62;
 const R_MID = 1.16;
+/** Escapement beats per second: 6 = 21 600 alternations/h, the cadence of a classic mechanical watch. */
 const TICK_RATE = 6;
+/** Timeline time of beat 0 (the wheels tick in unison on every integer beat after it). */
+const BEAT_T0 = 0.45;
+const BEATS = 8;
+/** Brow of the slab (the name plaque, slab-local y), where the glyph is etched at the end. */
+const BROW_Y = 0.6;
+const BROW_SCALE = 0.12;
 
 /** Hydrogen symbol (camera-facing plane, world units). */
 const SYM_SIZE = 3.2;
@@ -266,7 +281,7 @@ function makeSymbol(fx: FxScope, blue: string, ice: string) {
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SYM_SIZE, SYM_SIZE), mat);
   mesh.renderOrder = 25;
   mesh.frustumCulled = false;
-  return { mesh, uP1, uP2, uDot, uDotA, uE, uA };
+  return { mesh, uP1, uP2, uDot, uDotA, uE, uA, uInt };
 }
 
 const atomicReassemble: CinematicDef = {
@@ -280,6 +295,8 @@ const atomicReassemble: CinematicDef = {
     const ICE = colors.secondaryHex || ICE_FALLBACK;
     const C = rest.position.clone();
     const lightHi = C.clone().add(new THREE.Vector3(0, 0.45, 0.7));
+    /** The slab's brow (name plaque) at rest, just proud of the glass: where the glyph is etched. */
+    const BROW = new THREE.Vector3(0, BROW_Y, SLAB.D / 2 + 0.07).applyEuler(rest.rotation).add(C);
 
     /* ── orbit frames: major axes at 0° / 60° / 120°, planes tilted out of view ─────────── */
     const axes: OrbitAxes[] = [0, 1, 2].map((k) => {
@@ -388,7 +405,7 @@ const atomicReassemble: CinematicDef = {
       gearRoot.add(pivot);
       return { pivot, mesh, teeth: g.teeth, dir: g.dir, phase: i * 0.37, angle: 0, home: new THREE.Vector3(g.p[0], g.p[1], g.p[2]) };
     });
-    const gst = { spin: 0 };
+    const gst = { spin: 0, beat: 0 };
 
     /* ── slab blueprint: front + back outline traced in light, edge by edge ─────────── */
     const bp = new THREE.Group();
@@ -485,13 +502,12 @@ const atomicReassemble: CinematicDef = {
       nCore.scale.setScalar(nuc.core * (1 + breath));
       halo.scale.setScalar(nuc.halo * (1 - breath * 0.6));
       halo.quaternion.copy(camQ);
-      // watch wheels tick in escapement steps
+      // watch wheels: one movement — every wheel snaps on the same timeline-driven escapement beat
+      const kk = Math.floor(gst.beat);
+      const f = gst.beat - kk;
+      const e = f < 0.3 ? 1 - Math.pow(1 - f / 0.3, 3) : 1;
       for (let i = 0; i < gears.length; i++) {
         const g = gears[i]!;
-        const tick = clock * TICK_RATE + g.phase;
-        const kk = Math.floor(tick);
-        const f = tick - kk;
-        const e = f < 0.3 ? 1 - Math.pow(1 - f / 0.3, 3) : 1;
         g.angle += g.dir * gst.spin * dt;
         g.mesh.rotation.z = g.dir * (TAU / g.teeth) * (kk + e) + g.angle;
         g.mesh.position.y = Math.sin(clock * 1.4 + g.phase * 3) * 0.03;
@@ -617,12 +633,18 @@ const atomicReassemble: CinematicDef = {
         t0,
       );
     });
+    // the escapement: a linear beat clock shared by the wheels and the ear (tick… tock, never a jitter)
+    tl.fromTo(gst, { beat: 0 }, { beat: BEATS, duration: BEATS / TICK_RATE, ease: 'none', immediateRender: false }, BEAT_T0);
+    for (let k = 1; k <= 6; k++) {
+      const tock = k % 2 === 0;
+      tl.call(() => fx.sfx('stat_tick', { volume: tock ? 0.26 : 0.32, rate: tock ? 1.18 : 1.48, pitchJitter: 0 }), [], BEAT_T0 + k / TICK_RATE);
+    }
 
     /* ═════ BEAT 3 — the collapse ════════════════════════════════════════════════════ */
     tl.call(() => {
       fx.light(lightHi, { color: ICE, intensity: 7, attack: 0.3, duration: 0.8, distance: 6 });
       fx.burst({
-        count: 80,
+        count: 60,
         at: C,
         ring: { radius: [1.5, 2.1], axis: 'z' },
         velocity: { radial: [-6, -5] },
@@ -632,6 +654,21 @@ const atomicReassemble: CinematicDef = {
         shape: 'spark',
         stretch: 0.05,
         intensity: 3,
+      });
+      // Mars glass: tumbling crystal slivers drawn in from farther out, a beat behind the sparks
+      fx.burst({
+        count: 34,
+        at: C,
+        ring: { radius: [1.9, 2.5], axis: 'z' },
+        spread: [0, 0, 0.35],
+        velocity: { radial: [-6.8, -5.6], swirl: [0.6, 1.2] },
+        life: [0.33, 0.4],
+        size: [0.035, 0.07],
+        endScale: 0.35,
+        color: [ICE, ICE, WHITE_HOT, BLUE, MARS],
+        shape: 'shard',
+        spin: [-7, 7],
+        intensity: [1.8, 2.8],
       });
     }, [], 1.5);
     gears.forEach((g, i) => {
@@ -715,36 +752,38 @@ const atomicReassemble: CinematicDef = {
     tl.call(() => slab.sweep(0.5, 1.5), [], 1.98);
 
     /* ═════ the hydrogen symbol … and the straggler ══════════════════════════════════ */
-    tl.to(sym.uA, { value: 1, duration: 0.08 }, 1.92);
-    tl.to(sym.uDot, { value: 0.075, duration: 0.18, ease: 'back.out(3)' }, 1.92);
-    tl.to(sym.uP1, { value: 1, duration: 0.26, ease: 'power2.inOut' }, 1.96);
-    tl.to(sym.uP2, { value: 1, duration: 0.3, ease: 'power2.inOut' }, 2.0);
-    tl.call(() => fx.sfx('synergy_link', { volume: 0.5, rate: 0.9 }), [], 1.96);
-    tl.to(sym.uDotA, { value: 0, duration: 0.14 }, 2.12);
+    tl.to(sym.uA, { value: 1, duration: 0.08 }, 1.9);
+    tl.to(sym.uDot, { value: 0.075, duration: 0.18, ease: 'back.out(3)' }, 1.9);
+    tl.to(sym.uP1, { value: 1, duration: 0.22, ease: 'power2.inOut' }, 1.93);
+    tl.to(sym.uP2, { value: 1, duration: 0.24, ease: 'power2.inOut' }, 1.96);
+    tl.call(() => fx.sfx('synergy_link', { volume: 0.5, rate: 0.9 }), [], 1.94);
+    tl.to(sym.uDotA, { value: 0, duration: 0.14 }, 2.08);
 
     tl.call(() => {
       sg.on = true;
       stopStrag = fx.trail(strag, { color: BLUE, width: 0.03, length: 14, intensity: 2.8 });
-    }, [], 1.86);
-    tl.fromTo(strag.scale, { x: 0.0001, y: 0.0001, z: 0.0001 }, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, 1.86);
-    tl.to(sg, { u: 1, duration: 0.32, ease: 'sine.inOut' }, 1.86);
-    tl.to(strag.scale, { x: 1.6, y: 1.6, z: 1.6, duration: 0.05, ease: 'power2.out', yoyo: true, repeat: 1 }, 2.12);
-    tl.to(sg, { z: 1, duration: 0.13, ease: 'power2.in' }, 2.19);
+    }, [], 1.84);
+    tl.fromTo(strag.scale, { x: 0.0001, y: 0.0001, z: 0.0001 }, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, 1.84);
+    tl.to(sg, { u: 1, duration: 0.28, ease: 'sine.inOut' }, 1.84);
+    // it notices the empty slot: a tiny double-take…
+    tl.to(strag.scale, { x: 1.6, y: 1.6, z: 1.6, duration: 0.045, ease: 'power2.out', yoyo: true, repeat: 1 }, 2.03);
+    // …and zips home
+    tl.to(sg, { z: 1, duration: 0.12, ease: 'power2.in' }, 2.12);
     tl.call(() => {
       sg.on = false;
       strag.visible = false;
-      stopStrag?.(0.12);
+      stopStrag?.(0.1);
       sym.mesh.updateWorldMatrix(true, false);
       const at = SLOT_LOCAL.clone().applyMatrix4(sym.mesh.matrixWorld);
       fx.sfx('ui_click', { volume: 0.75 });
-      fx.light(at, { color: ICE, intensity: 5, duration: 0.3, distance: 4 });
-      fx.shockwave(at, { color: ICE, radius: 0.32, duration: 0.3, facing: 'camera', intensity: 3, thickness: 0.12 });
+      fx.light(at, { color: ICE, intensity: 4.5, duration: 0.22, distance: 4 });
+      fx.shockwave(at, { color: ICE, radius: 0.3, duration: 0.24, facing: 'camera', intensity: 3, thickness: 0.12 });
       fx.burst({
         count: 14,
         at,
         spread: 0.02,
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.5, 1.6] },
-        life: [0.18, 0.32],
+        life: [0.16, 0.28],
         size: [0.01, 0.022],
         color: [ICE, WHITE_HOT],
         drag: 3,
@@ -752,14 +791,37 @@ const atomicReassemble: CinematicDef = {
         stretch: 0.04,
         intensity: 3,
       });
-      slab.pulse(1.8, 0.4);
-    }, [], 2.32);
-    tl.fromTo(sym.uE, { value: 2.2 }, { value: 1, duration: 0.25, ease: 'power2.out', immediateRender: false }, 2.32);
-    tl.to(sym.uA, { value: 0, duration: 0.28, ease: 'power2.in' }, 2.36);
-    tl.to(sym.mesh.scale, { x: 1.04, y: 1.04, z: 1.04, duration: 0.3, ease: 'sine.out' }, 2.34);
+    }, [], 2.24);
+    tl.fromTo(sym.uE, { value: 2.2 }, { value: 1, duration: 0.14, ease: 'power2.out', immediateRender: false }, 2.24);
 
-    settle(ctx, tl, 2.36, 0.2);
-    tl.to({}, { duration: 0.06 }, '>');
+    /* ═════ the self-chosen mark: the glyph is etched onto the slab's brow ═════════════ */
+    // Shrinking the glyph thins its lines below a pixel: the intensity climbs to keep it a crisp spark.
+    tl.to(sym.mesh.position, { x: BROW.x, y: BROW.y, z: BROW.z, duration: 0.12, ease: 'power3.in' }, 2.28);
+    tl.to(sym.mesh.scale, { x: BROW_SCALE, y: BROW_SCALE, z: BROW_SCALE, duration: 0.12, ease: 'power3.in' }, 2.28);
+    tl.to(sym.uInt, { value: 4.4, duration: 0.12, ease: 'power2.in' }, 2.28);
+    tl.to(sym.uA, { value: 0, duration: 0.06, ease: 'power1.in' }, 2.38);
+    tl.call(() => {
+      // the watch's last beat: one low tock as the mark lands
+      fx.sfx('stat_tick', { volume: 0.5, rate: 0.82, pitchJitter: 0 });
+      fx.burst({ count: 1, at: BROW, life: 0.18, size: 0.2, endScale: 0.1, color: WHITE_HOT, shape: 'star', spin: 2.4, intensity: 3 });
+      fx.burst({
+        count: 8,
+        at: BROW,
+        ring: { radius: 0.05, axis: 'z' },
+        velocity: { radial: [0.5, 1.1] },
+        life: [0.12, 0.2],
+        size: [0.008, 0.016],
+        color: [ICE, BLUE],
+        drag: 4,
+        shape: 'spark',
+        stretch: 0.03,
+        intensity: 2.6,
+      });
+      slab.pulse(2.1, 0.3);
+    }, [], 2.39);
+
+    settle(ctx, tl, 2.38, 0.2);
+    tl.to({}, { duration: 0.12 }, '>');
   },
 };
 

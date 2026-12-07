@@ -39,7 +39,8 @@ import { reveal, settle, rattle, mixHex } from '../choreo';
  *       the quake rumble starts. Hell's heartbeat (lub · dub · DUB) throbs through the room: red
  *       haze, a red under-glow washing over the travertine, dust sifting down from the ceiling,
  *       embers floating up off the basalt. A pentagram sigil burns itself into the pedestal, ring
- *       by ring, and spins up: a target designator. Something is coming HERE.
+ *       by ring, its band filling with demonic runes, and spins up: a target designator.
+ *       Something is coming HERE.
  * 0.28  "What's that?" — the camera tilts up towards the haze. On the big DUB (0.50) a glint
  *       blooms high on the right of the frame…
  * 0.58  …and ignites: the slab falls out of the dark like a meteor (power3.in), wrapped in a
@@ -56,8 +57,14 @@ import { reveal, settle, rattle, mixHex } from '../choreo';
  *       it jumps and coughs dust as the wave reaches it.
  * 1.46  The slab rises from the crouch (it stands up) while the camera cranes up. The crack
  *       pulses three times like a heartbeat, under-lighting it; heat embers and smoke rise.
+ * 1.52  THE CRUCIBLE. Standing up, the Slayer draws it: a crimson energy blade ignites out of its
+ *       hilt at the slab's right flank (sword-draw shing, red rim light on the case), hums, winds
+ *       back, and on the second lava heartbeat (1.76) whips over the top of the slab in one
+ *       155° cut — a crimson crescent smear behind the case, the point striking sparks off the
+ *       pedestal on the far side — then the blade snaps back into the hilt (1.96).
  * 2.04  It locks at rest: an armour-green aura echo peels off the case (the only green note).
- * 2.34  Settle. The key light stays red; the crack cools after the end.
+ * 2.34  Settle on a clean slab: the late embers rise behind the case, never across the portrait.
+ *       The key light stays red; the crack cools after the end.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -73,6 +80,8 @@ const GOLD_FIRE = '#FFB43C';
 const WHITE_HOT = '#FFD9A0';
 const BLOOD = '#C0140A';
 const KEY_RED = '#FF3A1A';
+/** The Crucible's blade: deep crimson energy (blue at zero, so it stays red under bloom). */
+const CRUCIBLE = '#FF1C06';
 const ARMOUR = '#4E6B2F';
 const ARMOUR_GLOW = mixHex(ARMOUR, '#E4FFB0', 0.42);
 /**
@@ -119,6 +128,11 @@ const T_FADE = 2.34;
 const T_SETTLE = 2.34;
 const T_END = T_SETTLE + 0.25;
 const LAVA_BEATS = [1.34, 1.74, 2.14];
+/** The Crucible: ignite, the cut (on the second lava heartbeat), the blade snapping back into the hilt. */
+const T_CRUCIBLE = 1.52;
+const T_SWING = 1.76;
+const SWING_DUR = 0.15;
+const T_RETRACT = 1.96;
 
 const FALL = T_IMPACT - T_DROP;
 /** Where the meteor starts, relative to the rest pose: high on the right, deep behind the table (in the LOOK_UP frame). */
@@ -144,6 +158,23 @@ const RING_R = 8.5;
 const RING_DUR = 0.85;
 /** Seconds for a power2.out ring of radius RING_R to reach distance d. */
 const ringArrival = (d: number): number => RING_DUR * (1 - Math.sqrt(Math.max(0, 1 - Math.min(d, RING_R) / RING_R)));
+
+/* the Crucible rig: camera-facing, pivoting on the hilt (behind the case's right flank, so the slab occludes the blade) */
+/** Hilt, relative to the slab centre (world axes): low on the right, behind the case. */
+const HILT_OFF = new THREE.Vector3(0.66, -0.5, -0.3);
+const BLADE_LEN = 1.95;
+const BLADE_W = 0.36;
+/** Blade angles around the hilt (0 = straight up, + = counter-clockwise on screen). */
+const A_DRAW = -0.3;
+const A_WIND = -0.5;
+/** End of the cut: pointing down-left, the point just above the pedestal disc on the far side. */
+const A_CUT = 1.85;
+const A_MID = (A_WIND + A_CUT) / 2;
+/** Inner radius of the swing smear and how far (radians) it trails the blade. */
+const SMEAR_IN = 0.75;
+const SMEAR_WAKE = 1.5;
+/** Sigil rune band: glyph cells around the circle. */
+const RUNES = 28;
 
 function additiveMat(fx: FxScope): THREE.MeshBasicNodeMaterial {
   return fx.track(
@@ -194,9 +225,23 @@ function makeSigil(fx: FxScope, at: THREE.Vector3, radius: number): Sigil {
   const a01 = atan(p.y, p.x).div(Math.PI * 2).add(0.5);
   const ringO = smoothstep(0.032, 0.0, abs(r.sub(0.94)));
   const ringI = smoothstep(0.02, 0.0, abs(r.sub(0.79)));
-  const ticks = smoothstep(0.16, 0.05, abs(fract(a01.mul(45.0)).sub(0.5)))
-    .mul(step(0.825, r))
-    .mul(step(r, 0.905));
+  // demonic runes in the band between the rings: one procedural glyph per cell (a stem + hashed bars,
+  // diagonals and hooks), so the circle reads as a hell sigil, not a dial
+  const ru = a01.mul(RUNES);
+  const cell = floor(ru);
+  const gu = fract(ru).sub(0.5).mul(2.0);
+  const gw = r.sub(0.822).div(0.078);
+  const hA = hash(cell.add(11.3));
+  const hB = hash(cell.add(23.9));
+  const hC = hash(cell.add(37.1));
+  const hD = hash(cell.add(51.7));
+  const stroke = (dist: FN, w: number): FN => smoothstep(w, w * 0.35, dist);
+  const slope = step(0.5, hB).mul(2.0).sub(1.0);
+  const stem = stroke(abs(gu.sub(hA.sub(0.5).mul(0.5))), 0.14);
+  const bar = stroke(abs(gw.sub(hB.mul(0.5).add(0.25))), 0.13).mul(step(abs(gu), 0.5)).mul(step(0.35, hC));
+  const diag = stroke(abs(gu.sub(gw.sub(0.5).mul(slope).mul(0.9))), 0.14).mul(step(0.4, hD));
+  const hook = stroke(abs(gu.add(slope.mul(0.42))), 0.12).mul(step(0.5, gw)).mul(step(hD, 0.4));
+  const runes = max(max(stem, bar), max(diag, hook)).mul(step(abs(gu), 0.62)).mul(step(0.0, gw)).mul(step(gw, 1.0));
   const R = 0.79;
   const V = [0, 1, 2, 3, 4].map((k) => {
     const t = Math.PI / 2 + (k * Math.PI * 2) / 5;
@@ -216,7 +261,7 @@ function makeSigil(fx: FxScope, at: THREE.Vector3, radius: number): Sigil {
   const swept = step(a01, draw);
   const starOn = smoothstep(0.45, 1.0, draw);
   const flick = mx_noise_float(vec3(r.mul(5.0), time.mul(11.0), 0.0)).mul(0.22).add(0.88);
-  const lines = max(max(ringO, ringI).mul(swept), max(ticks.mul(swept).mul(0.65), star.mul(starOn)));
+  const lines = max(max(ringO, ringI).mul(swept), max(runes.mul(swept).mul(0.8), star.mul(starOn)));
   const col = mix(vec3(0.55, 0.035, 0.01), vec3(1.0, 0.3, 0.07), clamp(heat, 0.0, 1.0)).add(
     vec3(1.0, 0.82, 0.55).mul(clamp(heat.sub(1.0), 0.0, 2.0)),
   );
@@ -417,12 +462,86 @@ function makeScorch(fx: FxScope, at: THREE.Vector3, radius: number, amount: FU, 
   return groundPlane(fx, mat, at, radius, 15);
 }
 
+/* ── the Crucible: crimson energy blade on a hilt pivot + the crescent smear of its swing ───── */
+interface Crucible {
+  /** Camera-facing frame at the hilt. */
+  rig: THREE.Group;
+  /** Rotates the blade around the hilt (rotation.z = blade angle). */
+  arm: THREE.Group;
+  /** Blade extension, 0 (inside the hilt) → 1 (full blade). */
+  ext: FU;
+  on: FU;
+  /** Brightness boost (ignition, the cut). */
+  flare: FU;
+  /** Current blade angle minus A_MID: the smear's leading edge. */
+  head: FU;
+  smear: FU;
+}
+
+function makeCrucible(fx: FxScope): Crucible {
+  const ext = uniform(0);
+  const on = uniform(0);
+  const flare = uniform(1);
+  const head = uniform(A_WIND - A_MID);
+  const smear = uniform(0);
+  const crimson = uniform(new THREE.Color(CRUCIBLE));
+  const deep = uniform(new THREE.Color(BLOOD));
+  const core = uniform(new THREE.Color(WHITE_HOT));
+
+  // blade: uv.x across, uv.y from the hilt (0) to the point (1); full width, then a sharp point
+  const bMat = additiveMat(fx);
+  const x = abs(uv().x.sub(0.5).mul(2.0));
+  const v = uv().y;
+  const w = min(float(0.3), float(1).sub(v).mul(1.7)).add(0.012);
+  const crawl = mx_noise_float(vec3(x.mul(3.0), v.mul(16.0).sub(time.mul(20.0)), 0.4)).mul(0.5).add(0.5);
+  const spine = smoothstep(w.mul(0.42), 0.0, x);
+  const body = smoothstep(w, w.mul(0.55), x);
+  const halo = smoothstep(w.mul(2.9).add(0.12), w, x).mul(crawl.mul(0.5).add(0.25));
+  // a short glowing crossguard at the hilt, and a white-hot front racing up the blade as it ignites
+  const guard = smoothstep(0.022, 0.0, abs(v.sub(0.035))).mul(step(x, 0.95)).mul(0.9);
+  const front = smoothstep(0.06, 0.0, abs(v.sub(ext))).mul(step(ext, 0.985)).mul(smoothstep(0.6, 0.0, x));
+  bMat.colorNode = mix(deep, crimson, max(body, guard))
+    .mul(flare.mul(2.2))
+    .add(core.mul(spine.add(front)).mul(flare.mul(1.8)));
+  bMat.opacityNode = max(max(body, halo), max(spine, guard)).add(front).mul(step(v, ext)).mul(on).min(1.0);
+  const blade = new THREE.Mesh(new THREE.PlaneGeometry(BLADE_W, BLADE_LEN).translate(0, BLADE_LEN / 2, 0), bMat);
+  blade.renderOrder = 24;
+  blade.frustumCulled = false;
+
+  // smear: the crescent the blade sweeps (rig space), hot right behind the blade, fading back along the arc
+  const sMat = additiveMat(fx);
+  const p = positionLocal;
+  const c = Math.cos(-(A_MID + Math.PI / 2));
+  const s = Math.sin(-(A_MID + Math.PI / 2));
+  // polar angle relative to the swing's mid angle: the whole swing stays inside (-π, π]
+  const rel = atan(p.x.mul(s).add(p.y.mul(c)), p.x.mul(c).sub(p.y.mul(s)));
+  const rr = length(vec2(p.x, p.y));
+  const behind = head.sub(rel);
+  const inArc = step(A_WIND - A_MID, rel).mul(step(0.0, behind));
+  const wake = clamp(float(1).sub(behind.div(SMEAR_WAKE)), 0.0, 1.0);
+  const band = smoothstep(SMEAR_IN, SMEAR_IN + 0.55, rr).mul(smoothstep(BLADE_LEN * 1.03, BLADE_LEN * 0.93, rr));
+  const edge = smoothstep(0.07, 0.0, abs(rr.sub(BLADE_LEN * 0.9)));
+  const sn = mx_noise_float(vec3(rr.mul(6.0), rel.mul(4.0), time.mul(3.0))).mul(0.3).add(0.85);
+  sMat.colorNode = mix(deep, crimson, wake).mul(2.4).add(core.mul(edge.mul(wake.pow(3.0))).mul(1.6));
+  sMat.opacityNode = band.mul(0.62).add(edge.mul(0.8)).mul(wake.pow(1.7)).mul(sn).mul(inArc).mul(smear).min(1.0);
+  const sweep = new THREE.Mesh(new THREE.RingGeometry(SMEAR_IN * 0.9, BLADE_LEN * 1.06, 96, 2), sMat);
+  sweep.position.z = -0.01;
+  sweep.renderOrder = 23;
+  sweep.frustumCulled = false;
+
+  const rig = new THREE.Group();
+  const arm = new THREE.Group();
+  arm.add(blade);
+  rig.add(sweep, arm);
+  fx.add(rig);
+  return { rig, arm, ext, on, flare, head, smear };
+}
+
 const ripAndTear: CinematicDef = {
   id: 'rip-and-tear',
   title: 'STRAPPA E LACERA',
   subtitle: "Doom Slayer — l'inferno ha bussato",
   owner: 'doom-slayer',
-  lineFits: ['darkseid'],
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, pedestalTop, tableSlabs } = ctx;
     const sfxKey = character.vfx.sfxKey || 'mythic_rumble';
@@ -440,6 +559,8 @@ const ripAndTear: CinematicDef = {
     const hellLight = new THREE.Vector3(pedestalTop.x, 0.5, pedestalTop.z + 1.1);
     // behind the slab: a hot backlight that carves its silhouette and floods the table, without burning the portrait
     const blastLight = new THREE.Vector3(pedestalTop.x, 0.8, pedestalTop.z - 1.2);
+    /** Late embers spawn here: on the disc, behind the slab's plane. */
+    const emberBack = new THREE.Vector3(pedestalTop.x, disc.y + 0.04, pedestalTop.z - 0.36);
 
     /* ── pool lights: a skip must never leave one of ours ramping (the pool runs on the global clock) ── */
     const borrowed = new Set<THREE.PointLight>();
@@ -503,6 +624,23 @@ const ripAndTear: CinematicDef = {
       m.renderOrder = 22;
       m.frustumCulled = false;
     }
+    // the Crucible, parked at its hilt (invisible until drawn, but rendered so its pipelines compile now)
+    const crucible = makeCrucible(fx);
+    crucible.rig.position.copy(rest.position).add(HILT_OFF);
+    crucible.rig.quaternion.copy(fx.camera.quaternion);
+    const swing = { a: A_DRAW };
+    let crucibleLight: THREE.PointLight | null = null;
+    const _hilt = new THREE.Vector3();
+    /** The hilt follows the rising slab; the rig faces the camera; the blade turns to `swing.a`. */
+    const placeCrucible = (): void => {
+      slab.group.updateWorldMatrix(true, false);
+      _hilt.setFromMatrixPosition(slab.group.matrixWorld).add(HILT_OFF);
+      crucible.rig.position.copy(_hilt);
+      crucible.rig.quaternion.copy(fx.camera.quaternion);
+      crucible.arm.rotation.z = swing.a;
+      crucible.head.value = swing.a - A_MID;
+      if (crucibleLight) crucibleLight.position.copy(_hilt);
+    };
 
     /* ── per-frame: the fire envelope, the plume, the burning wake and the light follow the slab ── */
     const meteorPos = start.clone();
@@ -607,6 +745,7 @@ const ripAndTear: CinematicDef = {
         glint.mesh.quaternion.copy(fx.camera.quaternion);
         glint.mesh.rotateZ(glintSpin.a);
       }
+      if (crucible.on.value > 0 || crucible.smear.value > 0) placeCrucible();
     });
     let stopTrailA: ((fade?: number) => void) | null = null;
     let stopTrailB: ((fade?: number) => void) | null = null;
@@ -967,14 +1106,15 @@ const ripAndTear: CinematicDef = {
           delay,
         });
       }
-      // heat embers + slow smoke for the aftermath
+      // heat embers + slow smoke for the aftermath: the embers well up from the crack BEHIND the case (the
+      // slab occludes them), so they rise past its edges and over its top but never drift across the portrait
       fx.stream({
         rate: 80,
         duration: 1.25,
         count: 0,
-        at: disc,
-        ring: { radius: [0.1, 1.0] },
-        velocity: { dir: [0, 1, 0], cone: 0.4, speed: [0.4, 1.2] },
+        at: emberBack,
+        spread: [0.95, 0.03, 0.24],
+        velocity: { dir: [0, 1, 0], cone: 0.26, speed: [0.4, 1.2] },
         life: [0.8, 1.5],
         size: [0.02, 0.045],
         color: [HELL, MOLTEN, '#FFB347'],
@@ -1040,12 +1180,13 @@ const ripAndTear: CinematicDef = {
         light(lavaLight, { color: HELL, intensity: 14 * k, attack: 0.12, duration: 0.3, distance: 5 });
         fx.haze(HELL, 0.9 * k, 0.5);
         fx.pedestalGlow(HELL, 3.4 * k, 0.12);
-        fx.burst({
+        const lavaEmbers: BurstOptions = {
           count: 18,
           at: disc,
           ring: { radius: [0.1, 0.8] },
           velocity: { dir: [0, 1, 0], cone: 0.3, speed: [1.2, 2.6] },
-          life: [0.4, 0.8],
+          // the second beat's embers burn out before the final read of the portrait
+          life: i === 1 ? [0.3, 0.5] : [0.4, 0.8],
           size: [0.025, 0.05],
           color: [MOLTEN, WHITE_HOT],
           gravity: -0.6,
@@ -1053,17 +1194,99 @@ const ripAndTear: CinematicDef = {
           shape: 'ember',
           hot: 0.8,
           intensity: 3,
-        });
+        };
+        // the last heartbeat lands in the final read: its embers well up behind the case, along its flanks
+        if (i === 2)
+          fx.burst({ ...lavaEmbers, at: emberBack, ring: undefined, spread: [0.9, 0.03, 0.2], velocity: { dir: [0, 1, 0], cone: 0.2, speed: [1.2, 2.6] } });
+        else fx.burst(lavaEmbers);
       }, [], t);
       tl.call(() => fx.pedestalGlow('#B3200C', 2, 0.28), [], t + 0.12);
     });
 
-    // locked at rest: the armour-green aura peels off the case
+    /* ═════ BEAT 4b — the Crucible: drawn while standing, one cut over the top, snapped back ═════ */
+    tl.call(() => {
+      placeCrucible();
+      fx.sfx('mythic_sword_draw', { volume: 0.8, rate: 0.72 });
+      crucibleLight = light(_hilt, { color: CRUCIBLE, intensity: 16, attack: 0.08, duration: 0.5, distance: 5 });
+      fx.burst({
+        count: 22,
+        at: _hilt,
+        spread: 0.05,
+        velocity: { dir: [0, 1, 0], cone: 0.5, speed: [1.5, 3.5] },
+        life: [0.2, 0.4],
+        size: [0.02, 0.04],
+        color: [CRUCIBLE, WHITE_HOT],
+        drag: 2.5,
+        shape: 'spark',
+        stretch: 0.05,
+        hot: 1,
+        intensity: 3,
+      });
+    }, [], T_CRUCIBLE);
+    tl.set(crucible.on, { value: 1 }, T_CRUCIBLE);
+    tl.fromTo(crucible.ext, { value: 0 }, { value: 1, duration: 0.12, ease: 'power3.out', immediateRender: false }, T_CRUCIBLE);
+    tl.fromTo(crucible.flare, { value: 2.2 }, { value: 1, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_CRUCIBLE);
+    // wind back, then the cut: a whip over the top of the case (it passes behind it), right to left
+    tl.to(swing, { a: A_WIND, duration: 0.12, ease: 'power2.inOut' }, T_SWING - 0.12);
+    tl.set(crucible.smear, { value: 1 }, T_SWING);
+    tl.to(swing, { a: A_CUT, duration: SWING_DUR, ease: 'power3.out' }, T_SWING);
+    tl.to(crucible.flare, { value: 1.7, duration: 0.05, ease: 'power2.out' }, T_SWING);
+    tl.to(crucible.flare, { value: 1, duration: 0.2, ease: 'power2.in' }, T_SWING + 0.06);
+    tl.to(crucible.smear, { value: 0, duration: 0.22, ease: 'power2.in' }, T_SWING + SWING_DUR * 0.6);
+    tl.call(() => {
+      fx.sfx('vfx_slash', { volume: 0.85, rate: 0.78 });
+      fx.shake(0.1);
+    }, [], T_SWING);
+    // the point bites the pedestal on the far side: a spray of crimson and molten sparks
+    tl.call(() => {
+      placeCrucible();
+      crucible.arm.updateWorldMatrix(true, false);
+      const tip = new THREE.Vector3(0, BLADE_LEN * 0.94, 0).applyMatrix4(crucible.arm.matrixWorld);
+      light(tip, { color: CRUCIBLE, intensity: 14, duration: 0.3, distance: 4 });
+      fx.shake(0.14);
+      fx.burst({
+        count: 40,
+        at: tip,
+        spread: 0.06,
+        velocity: { dir: [-0.6, 1, 0.2], cone: 0.9, speed: [2, 5] },
+        life: [0.25, 0.5],
+        size: [0.02, 0.045],
+        color: [CRUCIBLE, MOLTEN, WHITE_HOT],
+        gravity: 8,
+        drag: 1.8,
+        shape: 'spark',
+        stretch: 0.06,
+        hot: 1,
+        intensity: 3.2,
+      });
+    }, [], T_SWING + SWING_DUR * 0.7);
+    // the blade snaps back into the hilt
+    tl.to(crucible.ext, { value: 0, duration: 0.1, ease: 'power2.in' }, T_RETRACT);
+    tl.set(crucible.on, { value: 0 }, T_RETRACT + 0.1);
+    tl.call(() => {
+      crucibleLight = null;
+      fx.burst({
+        count: 10,
+        at: _hilt,
+        spread: 0.04,
+        velocity: { dir: [0, 1, 0], cone: 0.8, speed: [0.6, 1.6] },
+        life: [0.15, 0.3],
+        size: [0.02, 0.035],
+        color: [CRUCIBLE, WHITE_HOT],
+        drag: 3,
+        shape: 'spark',
+        stretch: 0.04,
+        hot: 1,
+        intensity: 2.6,
+      });
+    }, [], T_RETRACT + 0.1);
+
+    // locked at rest: the armour-green aura peels off the case (gone before the final read)
     tl.call(() => {
       ctx.slab.pulse(3.6, 0.8);
-      const g = fx.ghost(slab, { color: ARMOUR_GLOW, opacity: 0.85, intensity: 2.2, portrait: 0, duration: 0.5 });
-      fx.tween(g.object.scale, { x: 1.2, y: 1.13, z: 1, duration: 0.45, ease: 'power2.out' });
-      fx.tween(g.opacity, { value: 0, duration: 0.45, ease: 'power2.in' });
+      const g = fx.ghost(slab, { color: ARMOUR_GLOW, opacity: 0.85, intensity: 2.2, portrait: 0, duration: 0.4 });
+      fx.tween(g.object.scale, { x: 1.2, y: 1.13, z: 1, duration: 0.34, ease: 'power2.out' });
+      fx.tween(g.opacity, { value: 0, duration: 0.3, ease: 'power2.in' });
       fx.shockwave(disc.clone().setY(disc.y + 0.01), { color: ARMOUR_GLOW, radius: 1.5, duration: 0.4, facing: 'y', intensity: 1.6, thickness: 0.06 });
     }, [], T_STAND);
 
