@@ -36,10 +36,15 @@ import { reveal, enterFrom, settle, rattle, mixHex } from '../choreo';
  *       the camera's breathing dies. Only Dio moves: the lens drifts around the frozen scene while
  *       twelve throwing knives appear clockwise, one per hour mark of a hairline watch dial, all
  *       pointing at the core. A second hand ticks 12 · 1 · 2 in the silence.
- * 1.90  Click — time resumes: the bubble collapses back into the centre, colour floods in and every
- *       knife flies at once…
- * 2.02  THUNK. Gold flash, hit-stop, shockwaves: the knives ricochet away spinning and the slab bursts
- *       out of the impact, rattles from twelve hits and settles under a gold sweep.
+ * 1.46  A shadow spreads over the pedestal: Dio's real move. A yellow ROAD ROLLER plummets in from
+ *       above and stops dead in mid-air the instant it leaves his hands, hanging over the knife ring
+ *       under a "ROAD ROLLER DA!" shout (the only untinted, still-rumbling thing in the frozen world).
+ * 1.90  Click — time resumes: the bubble collapses back into the centre, colour floods in, every
+ *       knife flies at once and the roller drops like an anvil…
+ * 2.02  THUNK. Gold flash, hit-stop, shockwaves: the roller crumples on the core and is flung away
+ *       tumbling, the knives ricochet off spinning and the slab bursts out of the impact under a
+ *       manga "WRYYYY!", rattles from twelve hits and settles under a gold sweep. Everything that
+ *       could cover the portrait is gone by ~2.26 s; the last tick clicks the slab into place.
  * ~2.56 s (+0.45 s director prelude).
  */
 
@@ -54,8 +59,18 @@ const T_BUBBLE = 0.5;
 const T_STOP = 0.9;
 const T_KNIVES = 0.98;
 const TICKS = [1.15, 1.4, 1.65] as const;
+const T_ROLLER = 1.46;
+const T_ROLLER_STOP = 1.56;
 const T_RESUME = 1.9;
 const T_HIT = 2.02;
+
+/* road roller (world offsets from the core; model scale) */
+const ROLLER_S = 0.95;
+const PAINT = '#E3A51B';
+/** Hangs over the ring's upper-left, low enough to read under the HUD title band. */
+const HANG = { x: -0.7, y: 0.85, z: 0.35, rx: 0.12, ry: -0.3, rz: -0.55 };
+/** The drum comes down squarely on the core (the slab then bursts out through it). */
+const SLAM = { x: -0.2, y: 0.58, z: 0.3, rz: -0.7 };
 
 /* knife ring (slab-plane local units) */
 const N_KNIVES = 12;
@@ -294,6 +309,97 @@ function makeDialTexture(fx: FxScope): THREE.CanvasTexture {
   return tex;
 }
 
+/** Manga shout lettering: gold cel gradient, ink outline, green offset-print shadow (same press as ゴ). */
+function makeLetteringTexture(fx: FxScope, str: string, gold: string, goldHot: string, offsetInk: string, w: number, h: number, size: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  g.font = `600 ${size}px Oswald, "Arial Black", Impact, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'miter';
+  g.miterLimit = 3;
+  const maxW = w * 0.88;
+  g.translate(w / 2, h / 2 + size * 0.04);
+  g.transform(1, 0, -0.22, 1, 0, 0); // manga italic
+  g.save();
+  g.translate(size * 0.07, size * 0.06);
+  g.strokeStyle = g.fillStyle = offsetInk;
+  g.lineWidth = size * 0.15;
+  g.strokeText(str, 0, 0, maxW);
+  g.fillText(str, 0, 0, maxW);
+  g.restore();
+  g.strokeStyle = INK;
+  g.lineWidth = size * 0.17;
+  g.strokeText(str, 0, 0, maxW);
+  const grad = g.createLinearGradient(0, -size * 0.45, 0, size * 0.45);
+  grad.addColorStop(0, goldHot);
+  grad.addColorStop(0.55, gold);
+  grad.addColorStop(1, '#8A6410');
+  g.fillStyle = grad;
+  g.fillText(str, 0, 0, maxW);
+  const tex = fx.track(new THREE.CanvasTexture(c));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * ロードローラー: a chunky yellow road roller (steel drum in a yoke, engine hood, rear tyres, open cab).
+ * Long axis +X (drum end), the side faces ±Z. Returns the outer group, origin at the model's centre.
+ */
+function makeRoadRoller(fx: FxScope): THREE.Group {
+  const fres = fresnelNode(2.0);
+  const paintMat = fx.track(new THREE.MeshStandardNodeMaterial({ metalness: 0.35, roughness: 0.42 }));
+  const paint = uniform(new THREE.Color(PAINT));
+  paintMat.colorNode = paint;
+  paintMat.emissiveNode = paint.mul(fres.mul(0.55).add(0.06));
+  const steelMat = fx.track(new THREE.MeshStandardNodeMaterial({ metalness: 0.95, roughness: 0.3 }));
+  const steel = uniform(new THREE.Color('#8C939B'));
+  const steelRim = uniform(new THREE.Color('#DDE3EA'));
+  steelMat.colorNode = steel;
+  steelMat.emissiveNode = steelRim.mul(fres.mul(0.5).add(0.04));
+  const darkMat = fx.track(new THREE.MeshStandardNodeMaterial({ metalness: 0.1, roughness: 0.72 }));
+  const dark = uniform(new THREE.Color('#25201B'));
+  darkMat.colorNode = dark;
+  darkMat.emissiveNode = uniform(new THREE.Color('#6B5530')).mul(fres.mul(0.45));
+
+  const outer = new THREE.Group();
+  const model = new THREE.Group();
+  model.position.set(-0.12, -0.18, 0);
+  outer.add(model);
+  const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    m.frustumCulled = false;
+    model.add(m);
+    return m;
+  };
+  const alongZ = (g: THREE.BufferGeometry) => g.rotateX(Math.PI / 2);
+  // the drum, its hub caps and the yoke that holds it
+  part(alongZ(new THREE.CylinderGeometry(0.27, 0.27, 0.8, 28)), steelMat, 0.5, 0, 0);
+  part(alongZ(new THREE.CylinderGeometry(0.1, 0.1, 0.86, 16)), paintMat, 0.5, 0, 0);
+  part(new THREE.BoxGeometry(0.64, 0.07, 0.92), paintMat, 0.5, 0.31, 0);
+  const yokeSide = new THREE.BoxGeometry(0.5, 0.34, 0.04);
+  part(yokeSide, paintMat, 0.5, 0.14, 0.45);
+  part(yokeSide, paintMat, 0.5, 0.14, -0.45);
+  // engine hood + rear grille
+  part(new THREE.BoxGeometry(0.72, 0.4, 0.64), paintMat, -0.2, 0.06, 0);
+  part(new THREE.BoxGeometry(0.02, 0.26, 0.5), darkMat, -0.565, 0.06, 0);
+  // rear tyres
+  const tyre = alongZ(new THREE.CylinderGeometry(0.21, 0.21, 0.13, 20));
+  part(tyre, darkMat, -0.36, -0.13, 0.34);
+  part(tyre, darkMat, -0.36, -0.13, -0.34);
+  // open cab: four posts, roof, seat, steering wheel, exhaust stack
+  const post = new THREE.BoxGeometry(0.03, 0.42, 0.03);
+  for (const px of [-0.44, -0.04]) for (const pz of [0.27, -0.27]) part(post, darkMat, px, 0.47, pz);
+  part(new THREE.BoxGeometry(0.56, 0.04, 0.66), paintMat, -0.24, 0.69, 0);
+  part(new THREE.BoxGeometry(0.16, 0.12, 0.3), darkMat, -0.3, 0.32, 0);
+  part(new THREE.TorusGeometry(0.07, 0.012, 6, 18), darkMat, -0.1, 0.44, 0).rotation.set(0, Math.PI / 2, 0.6, 'ZYX');
+  part(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 8), darkMat, 0.02, 0.38, 0.22);
+  return outer;
+}
+
 /* ── the cinematic ──────────────────────────────────────────────────────────────────────── */
 
 const zaWarudo: CinematicDef = {
@@ -301,7 +407,6 @@ const zaWarudo: CinematicDef = {
   title: 'IL MONDO SI FERMA',
   subtitle: 'Dio Brando — nel suo mondo il tempo tace',
   owner: 'dio-brando',
-  lineFits: ['ainz-ooal-gown', 'neo'],
   fn: (ctx, tl) => {
     const { fx, vfx, slab, rest, colors, character, pedestalTop } = ctx;
     const rig = vfx.sm.rig;
@@ -451,7 +556,7 @@ const zaWarudo: CinematicDef = {
       [-1.72, 1.02, 0.58],
       [-1.95, 1.72, 0.5],
       [1.78, 1.28, 0.6],
-      [2.02, 2.02, 0.46],
+      [2.25, 2.12, 0.46],
     ];
     for (const [gx, gy, size] of glyphSpots) {
       const op = uniform(0);
@@ -470,9 +575,59 @@ const zaWarudo: CinematicDef = {
       glyphs.push({ mesh, op, x: core.x + gx, y: gy, size, phase: Math.random() * 10, pop: { v: 0 } });
     }
 
-    // per-frame: core throb + glyph rumble, both driven by the (scaled) particle clock → they freeze too
+    // ROAD ROLLER — parked tiny until its beat (built now so its programs compile during the prelude)
+    const roller = fx.add(makeRoadRoller(fx));
+    roller.position.set(core.x + HANG.x, core.y + HANG.y + 2.2, core.z + HANG.z);
+    roller.scale.setScalar(0.0001);
+    // its shadow spreading over the pedestal disc
+    const shadowOp = uniform(0);
+    const shadowMat = fx.track(
+      new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }),
+    );
+    shadowMat.colorNode = uniform(new THREE.Color(INK));
+    shadowMat.opacityNode = smoothstep(0.5, 0.12, length(uv().sub(0.5))).mul(shadowOp);
+    const shadow = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), shadowMat));
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(core.x + HANG.x * 0.5, pedestalTop.y + 0.008, core.z + HANG.z);
+    shadow.scale.set(0.5, 0.3, 1);
+    shadow.renderOrder = 27;
+    shadow.frustumCulled = false;
+
+    // shout lettering: "ROAD ROLLER DA!" (freeze, untinted, rumbles on real time) and "WRYYYY!" (burst)
+    interface Shout {
+      mesh: THREE.Mesh;
+      op: FU;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      pop: { v: number };
+    }
+    const makeShout = (str: string, w: number, h: number, size: number, x: number, y: number, z: number, rz: number): Shout => {
+      const tex = makeLetteringTexture(fx, str, gold, goldHot, green, 1024, Math.round((1024 * h) / w), size);
+      const op = uniform(0);
+      const mat = fx.track(
+        new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false }),
+      );
+      const px = texture(tex);
+      mat.colorNode = px.rgb.mul(1.5);
+      mat.opacityNode = px.a.mul(op);
+      const mesh = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat));
+      mesh.renderOrder = 35;
+      mesh.frustumCulled = false;
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(-0.04, 0.1, rz);
+      mesh.scale.setScalar(0.0001);
+      return { mesh, op, x, y, w, h, pop: { v: 0 } };
+    };
+    const rollerShout = makeShout('ROAD ROLLER DA!', 1.8, 0.35, 140, core.x + 1.08, core.y + 0.76, core.z + 0.55, 0.07);
+    const wry = makeShout('WRYYYY!', 2.35, 0.55, 200, core.x + 0.05, core.y + 0.76, core.z + 0.2, 0.06);
+    wry.mesh.rotation.y = 0;
+
+    // per-frame: core throb + glyph rumble, both driven by the (scaled) particle clock → they freeze too;
+    // Dio's own shout keeps shaking on real time, even in his stopped world
     let acc = 0;
-    fx.onUpdate((dt) => {
+    fx.onUpdate((dt, t) => {
       acc += dt;
       const throb = 1 + Math.sin(acc * 21) * 0.07 + Math.sin(acc * 47) * 0.035;
       coreGroup.scale.setScalar(Math.max(0.0001, coreState.s * coreState.flare * throb));
@@ -488,6 +643,13 @@ const zaWarudo: CinematicDef = {
         g.mesh.position.y = g.y + Math.sin(acc * 53 + g.phase * 1.7) * j;
         g.mesh.scale.setScalar(Math.max(0.0001, g.size * g.pop.v * (1 + Math.sin(acc * 9 + g.phase) * 0.05)));
       }
+      const r = rollerShout;
+      r.mesh.position.x = r.x + Math.sin(t * 71) * 0.009;
+      r.mesh.position.y = r.y + Math.sin(t * 59 + 1.3) * 0.009;
+      r.mesh.scale.set(Math.max(0.0001, r.w * r.pop.v), Math.max(0.0001, r.h * r.pop.v), 1);
+      wry.mesh.position.x = wry.x + Math.sin(acc * 83) * 0.014;
+      wry.mesh.position.y = wry.y + Math.sin(acc * 67 + 0.7) * 0.014;
+      wry.mesh.scale.set(Math.max(0.0001, wry.w * wry.pop.v), Math.max(0.0001, wry.h * wry.pop.v * (1 + wry.pop.v * 0.04)), 1);
     });
 
     /* ── 0.00 — menace gathers ── */
@@ -641,8 +803,9 @@ const zaWarudo: CinematicDef = {
       fx.key({ color: '#A9B860', intensity: 0.55, angle: 0.26, duration: 0.2 });
       // the frozen core keeps its warm light on the knives, fading only at the very end
       fx.light(core, { color: goldHot, intensity: 7, duration: 1.0, ease: 'expo.in', distance: 5 });
-      // only Dio moves: the lens drifts around the stopped scene
-      const arc: CameraPose = { position: [core.x + 1.65, 1.86, core.z + 4.62], target: [core.x, 1.47, core.z], fov: 40 };
+      // only Dio moves: the lens drifts around the stopped scene (tilted up and wide, so the hanging
+      // road roller and its shout read under the HUD title band)
+      const arc: CameraPose = { position: [core.x + 1.65, 1.86, core.z + 4.62], target: [core.x, 1.82, core.z], fov: 45 };
       void fx.cameraTo(arc, { duration: 1.0, ease: 'sine.inOut' });
     }, [], T_STOP);
 
@@ -667,6 +830,30 @@ const zaWarudo: CinematicDef = {
       tl.fromTo(k.star.scale, { x: 0.0001, y: 0.0001, z: 0.0001 }, { x: 1.15, y: 1.15, z: 1.15, duration: 0.04, ease: 'power2.out', immediateRender: false }, t);
       tl.to(k.star.scale, { x: 0.0001, y: 0.0001, z: 0.0001, duration: 0.18, ease: 'power2.in' }, t + 0.05);
     });
+
+    /* ── 1.46 — ROAD ROLLER DA!: thrown in, it stops dead the instant it leaves Dio's hands ── */
+    const fallS = T_ROLLER_STOP - T_ROLLER;
+    tl.set(roller.scale, { x: ROLLER_S, y: ROLLER_S, z: ROLLER_S }, T_ROLLER);
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.7, rate: 0.62, pitchJitter: 0 }), [], T_ROLLER);
+    tl.fromTo(
+      roller.position,
+      { x: core.x + HANG.x - 0.55, y: core.y + HANG.y + 2.2, z: core.z + HANG.z },
+      { x: core.x + HANG.x, y: core.y + HANG.y, z: core.z + HANG.z, duration: fallS, ease: 'power2.in', immediateRender: false },
+      T_ROLLER,
+    );
+    tl.fromTo(
+      roller.rotation,
+      { x: HANG.rx - 0.3, y: HANG.ry + 0.2, z: HANG.rz + 0.7 },
+      { x: HANG.rx, y: HANG.ry, z: HANG.rz, duration: fallS, ease: 'power1.out', immediateRender: false },
+      T_ROLLER,
+    );
+    tl.fromTo(shadowOp, { value: 0 }, { value: 0.5, duration: fallS, ease: 'power1.in', immediateRender: false }, T_ROLLER - 0.04);
+    tl.fromTo(shadow.scale, { x: 0.5, y: 0.3 }, { x: 1.7, y: 1.0, duration: fallS + 0.04, ease: 'power2.out', immediateRender: false }, T_ROLLER - 0.04);
+    tl.call(() => {
+      fx.sfx('vfx_mech', { volume: 0.75, rate: 0.6, pitchJitter: 0 }); // the dead-stop clunk
+    }, [], T_ROLLER_STOP);
+    tl.fromTo(rollerShout.pop, { v: 1.4 }, { v: 1, duration: 0.14, ease: 'back.out(2.6)', immediateRender: false }, T_ROLLER_STOP + 0.01);
+    tl.to(rollerShout.op, { value: 1, duration: 0.05 }, T_ROLLER_STOP + 0.01);
 
     /* ── 1.90 — click: time resumes ── */
     tl.call(() => {
@@ -702,17 +889,26 @@ const zaWarudo: CinematicDef = {
       tl.to(g.op, { value: 0, duration: 0.1, ease: 'power2.out' }, T_RESUME);
     });
     tl.to(coreState, { flare: 1.6, duration: T_HIT - T_RESUME, ease: 'power2.in' }, T_RESUME);
+    // …and the roller drops like an anvil, its shadow tightening under it
+    tl.to(rollerShout.pop, { v: 1.3, duration: 0.1, ease: 'power2.out' }, T_RESUME);
+    tl.to(rollerShout.op, { value: 0, duration: 0.07, ease: 'power2.out' }, T_RESUME);
+    tl.to(roller.position, { x: core.x + SLAM.x, y: core.y + SLAM.y, z: core.z + SLAM.z, duration: T_HIT - T_RESUME, ease: 'power2.in' }, T_RESUME);
+    tl.to(roller.rotation, { z: SLAM.rz, duration: T_HIT - T_RESUME, ease: 'power2.in' }, T_RESUME);
+    tl.to(shadow.scale, { x: 1.1, y: 0.7, duration: T_HIT - T_RESUME, ease: 'power2.in' }, T_RESUME);
+    tl.to(shadowOp, { value: 0.78, duration: T_HIT - T_RESUME, ease: 'power2.in' }, T_RESUME);
+    tl.to(shadow.position, { x: core.x, duration: T_HIT - T_RESUME, ease: 'power2.in' }, T_RESUME);
 
     /* ── 2.02 — THUNK ── */
     tl.call(() => {
       fx.sfx('clash_hit', { volume: 1 });
+      fx.sfx('vfx_impact', { volume: 0.8, rate: 0.78, pitchJitter: 0 }); // tons of road roller
       fx.sfx('mythic_glass', { volume: 0.4, rate: 1.3 });
       coreState.s = 0;
       fx.flash(goldHot, 0.16, 0.12);
       fx.hitStop(0.07, 0.05);
       fx.shake(0.5);
       fx.fov(7);
-      fx.light(core, { color: gold, intensity: 30, duration: 0.55, distance: 8 });
+      fx.light(core, { color: gold, intensity: 30, duration: 0.45, distance: 8 });
       fx.light(discTop, { color: green, intensity: 14, duration: 0.5 });
       fx.shockwave(core, { color: goldHot, radius: 3.4, duration: 0.5, facing: 'camera', intensity: 3.4, thickness: 0.06 });
       fx.shockwave(discTop, { color: green, radius: 3, duration: 0.6, facing: 'y', intensity: 3 });
@@ -725,7 +921,7 @@ const zaWarudo: CinematicDef = {
         at: core,
         spread: 0.1,
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [3, 7.5] },
-        life: [0.25, 0.55],
+        life: [0.22, 0.45],
         size: [0.03, 0.065],
         color: [gold, goldHot, '#FFF4E0'],
         gravity: 5,
@@ -740,7 +936,7 @@ const zaWarudo: CinematicDef = {
         at: core,
         spread: 0.15,
         velocity: { dir: [0, 0.4, 1], cone: 1.4, speed: [1.5, 4] },
-        life: [0.45, 0.75],
+        life: [0.35, 0.55],
         size: [0.03, 0.06],
         color: ['#E4EBF2', '#9AA3AE', '#C99E33'],
         gravity: 8,
@@ -755,19 +951,48 @@ const zaWarudo: CinematicDef = {
         at: discTop,
         ring: { radius: [0.5, 1.0] },
         velocity: { dir: [0, 1, 0], cone: 0.4, speed: [1.2, 2.6] },
-        life: [0.4, 0.7],
+        life: [0.3, 0.5],
         size: [0.02, 0.045],
         color: [green, greenHot],
         gravity: -0.6,
         shape: 'ember',
         intensity: 2.6,
       });
-      ctx.tableSlabs.forEach((s, i) => fx.jolt(s.group, { height: 0.07, tilt: 0.05, duration: 0.45, delay: 0.03 + (i % 4) * 0.02 }));
+      // the roller's paint chips and steel splinters
+      fx.burst({
+        count: 30,
+        at: [core.x - 0.03, core.y + 0.35, core.z + SLAM.z],
+        spread: [0.35, 0.08, 0.3],
+        velocity: { dir: [-0.3, 1, 0.4], cone: 1.2, speed: [2, 4.6] },
+        life: [0.3, 0.5],
+        size: [0.035, 0.075],
+        color: [PAINT, '#F2C53D', '#8C939B', '#25201B'],
+        gravity: 9,
+        drag: 0.8,
+        shape: 'shard',
+        spin: [-16, 16],
+        blend: 'alpha',
+        intensity: 1,
+      });
+      ctx.tableSlabs.forEach((s, i) => fx.jolt(s.group, { height: 0.09, tilt: 0.06, duration: 0.45, delay: 0.03 + (i % 4) * 0.02 }));
     }, [], T_HIT);
+
+    // the roller crumples on the core, then the slab's burst flings it away tumbling (gone by ~2.26)
+    tl.to(roller.scale, { x: ROLLER_S * 1.14, y: ROLLER_S * 0.72, z: ROLLER_S * 1.06, duration: 0.035, ease: 'power2.out' }, T_HIT);
+    tl.to(roller.position, { x: core.x - 2.1, y: core.y + 3.0, z: core.z - 2.4, duration: 0.2, ease: 'power2.out' }, T_HIT + 0.035);
+    tl.to(roller.rotation, { x: HANG.rx + 1.9, z: SLAM.rz + 4.4, duration: 0.2, ease: 'power1.out' }, T_HIT + 0.035);
+    tl.to(roller.scale, { x: 0.0001, y: 0.0001, z: 0.0001, duration: 0.2, ease: 'power3.in' }, T_HIT + 0.035);
+    tl.to(shadowOp, { value: 0, duration: 0.1, ease: 'power2.out' }, T_HIT);
+
+    // WRYYYY! — the shout erupts over the slab's crown (under the HUD title band) and is gone before the portrait needs the stage
+    tl.fromTo(wry.pop, { v: 0.5 }, { v: 1.06, duration: 0.09, ease: 'back.out(3)', immediateRender: false }, T_HIT + 0.02);
+    tl.to(wry.op, { value: 1, duration: 0.03 }, T_HIT + 0.02);
+    tl.to(wry.pop, { v: 1.28, duration: 0.13, ease: 'power1.in' }, 2.12);
+    tl.to(wry.op, { value: 0, duration: 0.1, ease: 'power2.in' }, 2.13);
 
     // the knives ricochet off each other and tumble away
     knives.forEach((k) => {
-      const dur = 0.42 + Math.random() * 0.1;
+      const dur = 0.34 + Math.random() * 0.08;
       tl.to(k.body.position, { x: 2.5 + Math.random() * 0.9, z: 0.25 + Math.random() * 0.45, duration: dur, ease: 'power2.out' }, T_HIT);
       tl.to(
         k.spin.rotation,

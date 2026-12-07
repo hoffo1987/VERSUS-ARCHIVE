@@ -165,6 +165,7 @@ export async function runLab(): Promise<void> {
       character: c,
       slab,
       tableSlabs,
+      signature: !params.has('nosig'),
       cameraAfter: 'reveal',
       onTitle: (card) => {
         titleEl.innerHTML = card

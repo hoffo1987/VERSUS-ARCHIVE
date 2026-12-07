@@ -975,6 +975,8 @@ const frost: EntranceFn = (ctx, tl) => {
     });
   }, [], T_DROP);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.63);
   settle(ctx, tl, T_SETTLE, 0.14);
   // short tail so the icicle lands while the slab is settled
   tl.to({}, { duration: 0.04 }, '>');

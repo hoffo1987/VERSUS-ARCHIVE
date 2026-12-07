@@ -8,7 +8,7 @@ import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, squash, rattle } from '../choreo';
 
 /**
- * IRA SPARTANA — Kratos (God of War). ~2.57 s (+0.45 s director prelude).
+ * IRA SPARTANA — Kratos (God of War). ~2.68 s (+0.45 s director prelude).
  *
  * 0.00  Ghost of Sparta: the vault sinks into deep ember red, Kratos' own white ash drifts down,
  *       embers breathe up around the pedestal; the camera crouches low, looking up.
@@ -21,7 +21,12 @@ import { reveal, enterFrom, settle, squash, rattle } from '../choreo';
  * 1.60  RAGE: the room floods red, the camera is blown back and the slab hammers down trailing fire —
  *       fiery ground ring, lava cracks on the pedestal, ash + embers blast outward, the table
  *       flinches in a ripple, flames flare up on both sides of the slab.
- * 1.92  Aftermath: the room comes back, embers rise, ash keeps falling, a glint over the glass.
+ * 1.92  Aftermath: the room comes back and the fire dies down.
+ * 1.95  Norse coda (Greek fire → Norse frost: "ora fa il papà"): the Leviathan Axe whirls in from
+ *       off-screen right on a frost trail and THUNKS into the pedestal rim — travertine chips, ice
+ *       shards, frost crack, a cold breath through the red room; the slab flinches, the axe quivers.
+ * 2.17  Recall: the axe tugs, rips free and spins back to the unseen hand — off-screen catch THUD.
+ *       Nothing is left over the slab for the last ~0.3 s; a glint leads the eye back to the glass.
  */
 
 type FUniform = THREE.UniformNode<'float', number>;
@@ -38,6 +43,11 @@ const HOT = '#FFE0B0';
 const CHAIN = '#C02A12';
 const ASH_TONES = ['#9A938A', '#C9C2B6', ASH, '#6E6862'] as const;
 const FLAME_TONES = [GLOW_RED, FIRE, ORANGE] as const;
+/** Leviathan frost. */
+const ICE = '#9FD8FF';
+const FROST = '#E2F5FF';
+const ICE_TONES = [FROST, ICE, '#6FB2EE'] as const;
+const TAU = Math.PI * 2;
 
 const BLADE_SCALE = 1.3;
 const LINK_PITCH = 0.1;
@@ -69,6 +79,30 @@ const TH_CLASH = 0.05;
 /** Extent of the burning X along each arc. */
 const BURN_TH0 = -0.5;
 const BURN_TH1 = 0.42;
+
+/*
+ * Leviathan Axe. The axe tumbles in its own plane (local XY, yawed a little towards the camera so the
+ * silhouette reads); it spins around a pivot near the head (≈ its centre of mass). The landing spin puts
+ * the handle 32° up and to the right (away from the slab) with the toe of the blade buried in the
+ * pedestal's travertine rim, front-right of the slab and below its bottom edge.
+ */
+const AXE_YAW = -0.35;
+/** Spin pivot in model space (the model is offset by -pivot). */
+const AXE_PIVOT = new THREE.Vector3(-0.1, 0.2, 0);
+const AXE_SPIN_END = 2.13;
+const AXE_SPIN_IN = AXE_SPIN_END - 2.25 * TAU;
+/** Under the floor until thrown (drawn there from the start, so its pipelines are warm when it flies). */
+const AXE_PARK = new THREE.Vector3(0, -30, 0);
+/** Throw: off-screen right → slight arc → embedded pose. */
+const AXE_P0 = new THREE.Vector3(4.3, 2.5, 1.4);
+const AXE_C1 = new THREE.Vector3(2.5, 1.9, 0.75);
+const AXE_LAND = new THREE.Vector3(0.7, 0.51, -0.18);
+/** Recall: rips up out of the stone and curves back past the camera's right to the unseen hand. */
+const AXE_C2 = new THREE.Vector3(1.9, 1.45, 1.5);
+const AXE_P2 = new THREE.Vector3(4.6, 1.75, 3.4);
+/** Where the blade enters the pedestal top. */
+const AXE_BITE = new THREE.Vector3(0.65, 0.31, -0.2);
+const AXE_BITE_FLAT = new THREE.Vector3(0.65, 0.302, -0.2);
 
 /** Height of the table surface (travertine inlays are raised) at x, z. */
 function surfaceY(x: number, z: number): number {
@@ -459,6 +493,95 @@ function makeBlade(fx: FxScope, side: -1 | 1, hand: THREE.Vector3, travel: THREE
   return blade;
 }
 
+/* ── Leviathan Axe ───────────────────────────────────────────────────────────────────── */
+
+/** Quadratic Bézier point (zero allocation). */
+function bezier(a: THREE.Vector3, c: THREE.Vector3, b: THREE.Vector3, t: number, out: THREE.Vector3): THREE.Vector3 {
+  const it = 1 - t;
+  const w0 = it * it;
+  const w1 = 2 * it * t;
+  const w2 = t * t;
+  return out.set(a.x * w0 + c.x * w1 + b.x * w2, a.y * w0 + c.y * w1 + b.y * w2, a.z * w0 + c.z * w1 + b.z * w2);
+}
+
+/** Bearded axe-head silhouette: blade towards -X, socket on the handle axis (x = 0), hammer poll at +X. */
+function axeHeadShape(): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0.045, 0.4);
+  s.lineTo(-0.06, 0.4);
+  s.quadraticCurveTo(-0.16, 0.42, -0.26, 0.48); // toe
+  s.quadraticCurveTo(-0.37, 0.28, -0.31, 0.05); // long curved cutting edge
+  s.quadraticCurveTo(-0.27, -0.07, -0.19, -0.13); // heel of the beard
+  s.quadraticCurveTo(-0.15, 0.04, -0.05, 0.17); // the beard's hooked inner curve, back to the neck
+  s.lineTo(-0.045, 0.24);
+  s.lineTo(0.045, 0.24);
+  s.lineTo(0.08, 0.265);
+  s.lineTo(0.08, 0.375);
+  s.lineTo(0.045, 0.4);
+  return s;
+}
+
+interface Leviathan {
+  group: THREE.Group;
+  /** Frost aura around the head. */
+  halo: GlowMaterialHandle;
+}
+
+/** Solid steel head, leather-wrapped haft with brass bands (the vault's own brass), a cold rim of frost. */
+function makeLeviathan(fx: FxScope): Leviathan {
+  const group = new THREE.Group();
+  group.rotation.order = 'YXZ';
+  group.rotation.set(0, AXE_YAW, AXE_SPIN_IN);
+  group.position.copy(AXE_PARK);
+  const model = new THREE.Group();
+  model.position.set(-AXE_PIVOT.x, -AXE_PIVOT.y, 0);
+  group.add(model);
+
+  const steel = fx.track(new THREE.MeshStandardNodeMaterial({ color: '#C3CDD4', metalness: 0.9, roughness: 0.26, emissive: '#0C1822' }));
+  const leather = fx.track(new THREE.MeshStandardNodeMaterial({ color: '#3B2617', metalness: 0, roughness: 0.82 }));
+  const brass = fx.track(new THREE.MeshStandardNodeMaterial({ color: '#A68B5B', metalness: 0.9, roughness: 0.34 }));
+
+  const headGeo = new THREE.ExtrudeGeometry(axeHeadShape(), {
+    depth: 0.024,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.007,
+    bevelSegments: 1,
+    curveSegments: 10,
+  });
+  headGeo.translate(0, 0, -0.012);
+  const parts: THREE.Mesh[] = [new THREE.Mesh(headGeo, steel)];
+  // haft: pommel end at y = -0.57, top inside the socket
+  const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.023, 0.94, 10), leather);
+  haft.position.y = -0.1;
+  parts.push(haft);
+  const bandGeo = new THREE.CylinderGeometry(0.027, 0.027, 0.03, 12);
+  for (const y of [0.215, -0.08, -0.5]) {
+    const band = new THREE.Mesh(bandGeo, brass);
+    band.position.y = y;
+    parts.push(band);
+  }
+  const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, 0.05, 10), brass);
+  pommel.position.y = -0.585;
+  parts.push(pommel);
+  // frost aura: a slightly larger head silhouette just behind the steel, so only a cold rim shows
+  const halo = fx.glowMaterial({ color: ICE, intensity: 1.7, opacity: 0 });
+  const haloGeo = new THREE.ShapeGeometry(axeHeadShape(), 10);
+  haloGeo.translate(0.13, -0.2, 0);
+  haloGeo.scale(1.16, 1.16, 1);
+  haloGeo.translate(-0.13, 0.2, 0);
+  const haloMesh = new THREE.Mesh(haloGeo, halo.material);
+  haloMesh.position.z = -0.03;
+  haloMesh.renderOrder = 23;
+  parts.push(haloMesh);
+  for (const p of parts) {
+    p.frustumCulled = false;
+    model.add(p);
+  }
+  fx.add(group);
+  return { group, halo };
+}
+
 const spartanRage: CinematicDef = {
   id: 'spartan-rage',
   title: 'IRA SPARTANA',
@@ -475,6 +598,14 @@ const spartanRage: CinematicDef = {
     const bladeA = makeBlade(fx, -1, new THREE.Vector3(4.3, 5.7, 0.9), new THREE.Vector3(0.7, -0.7, 0), fireClock);
     const bladeB = makeBlade(fx, 1, new THREE.Vector3(-4.3, 5.7, 0.9), new THREE.Vector3(-0.7, -0.7, 0), fireClock);
     const blades = [bladeA, bladeB];
+
+    // ── Leviathan Axe (parked under the floor until the Norse coda) ──
+    const leviathan = makeLeviathan(fx);
+    const axe = leviathan.group;
+    /** phase 0 = parked, 1 = in play, 2 = caught (gone); u = throw path, r = recall path. */
+    const axeSt = { phase: 0, u: 0, r: 0, spin: AXE_SPIN_IN, quiver: 0 };
+    let axeLight: THREE.PointLight | null = null;
+    let stopAxeTrail: ((fade?: number) => void) | null = null;
 
     const UP = new THREE.Vector3(0, 1, 0);
     const ONE = new THREE.Vector3(1, 1, 1);
@@ -555,11 +686,24 @@ const spartanRage: CinematicDef = {
       b.chainMat.opacity.value = 0.95 * st.vis;
     };
 
+    const updateAxe = (): void => {
+      if (axeSt.phase < 0.5) return;
+      if (axeSt.phase > 1.5) {
+        axe.visible = false;
+        return;
+      }
+      if (axeSt.r > 0) bezier(AXE_LAND, AXE_C2, AXE_P2, axeSt.r, axe.position);
+      else bezier(AXE_P0, AXE_C1, AXE_LAND, axeSt.u, axe.position);
+      axe.rotation.z = axeSt.spin + axeSt.quiver * Math.sin(clock * 85);
+      if (axeLight) axeLight.position.copy(axe.position);
+    };
+
     fx.onUpdate((dt) => {
       clock += dt;
       fireClock.value = clock;
       updateBlade(bladeA, dt);
       updateBlade(bladeB, dt);
+      updateAxe();
       const sp = slab.group.position;
       _wakeAt.set(sp.x, sp.y + 0.2, sp.z - 0.2);
     });
@@ -631,7 +775,7 @@ const spartanRage: CinematicDef = {
         at: [0, 1.9, 0.6],
         spread: [3.9, 2.0, 1.9],
         velocity: { dir: [0.15, -1, 0], cone: 0.5, speed: [0.12, 0.4] },
-        life: [2.2, 3.0],
+        life: [1.9, 2.6],
         size: [0.035, 0.08],
         endScale: 0.8,
         color: ASH_TONES,
@@ -645,7 +789,7 @@ const spartanRage: CinematicDef = {
       // …and still falling
       fx.stream({
         rate: 115,
-        duration: 2.2,
+        duration: 1.7,
         count: 0,
         at: [0, 3.8, 0.6],
         spread: [3.9, 0.25, 1.9],
@@ -952,7 +1096,7 @@ const spartanRage: CinematicDef = {
         at: core,
         spread: 0.5,
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [2, 7] },
-        life: [0.8, 1.4],
+        life: [0.6, 1.1],
         size: [0.02, 0.045],
         color: [EMBER, FIRE, HOT],
         gravity: -0.8,
@@ -966,7 +1110,7 @@ const spartanRage: CinematicDef = {
         at: core,
         spread: 0.6,
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [2, 6] },
-        life: [1.0, 1.6],
+        life: [0.7, 1.15],
         size: [0.035, 0.075],
         color: ASH_TONES,
         gravity: 0.6,
@@ -1037,12 +1181,12 @@ const spartanRage: CinematicDef = {
       }
       fx.stream({
         rate: 50,
-        duration: 0.7,
+        duration: 0.4,
         count: 0,
         at: ground,
         spread: [1.8, 0.2, 0.8],
         velocity: { dir: [0, 1, 0], cone: 0.4, speed: [0.5, 1.4] },
-        life: [0.7, 1.2],
+        life: [0.6, 0.95],
         size: [0.02, 0.035],
         color: [EMBER, FIRE],
         gravity: -0.6,
@@ -1061,12 +1205,183 @@ const spartanRage: CinematicDef = {
       fx.ambience(0.22, 0.5);
       fx.post('saturation', 1.0, 0.4);
       void fx.cameraTo('mythic', { duration: 0.55, ease: 'power2.inOut' });
-      slab.sweep(0.42, 1.5);
     }, [], 1.92);
 
-    settle(ctx, tl, 2.32, 0.2);
-    // short tail so embers finish while the slab is settled
-    tl.to({}, { duration: 0.05 }, '>');
+    // frost shed off the axe in flight
+    const frostWake = (duration: number): void => {
+      fx.stream({
+        rate: 150,
+        duration,
+        count: 0,
+        at: axe.position,
+        spread: 0.12,
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.1, 0.6] },
+        life: [0.2, 0.4],
+        size: [0.015, 0.035],
+        color: ICE_TONES,
+        gravity: 1.5,
+        drag: 2,
+        shape: 'shard',
+        spin: [-8, 8],
+        intensity: 2.2,
+      });
+    };
+
+    // ── 1.95  NORSE CODA: the Leviathan Axe whirls in from off-screen right ──
+    tl.call(() => {
+      axeSt.phase = 1;
+      // placed before the trail exists, so the ribbon never streaks up from the parking spot
+      axe.position.copy(AXE_P0);
+      axe.rotation.z = AXE_SPIN_IN;
+      axe.visible = true;
+      stopAxeTrail = fx.trail(axe, { color: ICE, width: 0.12, length: 14, intensity: 1.6 });
+      axeLight = fx.light(AXE_P0, { color: ICE, intensity: 6, attack: 0.04, duration: 0.3, distance: 4 });
+      frostWake(0.15);
+      fx.sfx('card_whoosh', { volume: 0.8, pan: 0.6, rate: 0.9 });
+    }, [], 1.95);
+    tl.fromTo(
+      axeSt,
+      { u: 0, spin: AXE_SPIN_IN },
+      { u: 1, spin: AXE_SPIN_END, duration: 0.15, ease: 'none', immediateRender: false },
+      1.95,
+    );
+    tl.to(leviathan.halo.opacity, { value: 0.55, duration: 0.06 }, 1.95);
+
+    // ── 2.10  THUNK: the blade bites the pedestal rim; frost blooms through the red room ──
+    tl.call(() => {
+      stopAxeTrail?.(0.12);
+      stopAxeTrail = null;
+      axeLight = null;
+      fx.sfx('clash_crack', { volume: 0.55, pan: 0.3, rate: 0.7 });
+      fx.sfx('vfx_frost', { volume: 0.9, pan: 0.3 });
+      fx.shake(0.16);
+      fx.light(AXE_BITE, { color: ICE, intensity: 9, duration: 0.45, distance: 4 });
+      fx.crack(AXE_BITE_FLAT, { color: '#7CC4FF', radius: 0.42, duration: 0.55, intensity: 2.4, scale: 2.2 });
+      fx.shockwave(AXE_BITE_FLAT, { color: ICE, radius: 0.85, duration: 0.3, facing: 'y', intensity: 1.5 });
+      fx.key({ color: '#CFE4FF', intensity: 0.85, duration: 0.06 });
+      fx.pedestalGlow(ICE, 1.6, 0.06);
+      fx.haze('#7DB4E0', 0.4, 0.55);
+      // travertine chips
+      fx.burst({
+        count: 12,
+        at: AXE_BITE,
+        spread: 0.04,
+        velocity: { dir: [0.5, 1, 0.3], cone: 0.6, speed: [1.2, 2.8] },
+        life: [0.3, 0.5],
+        size: [0.02, 0.04],
+        color: ['#CFC7B8', '#9C9488'],
+        gravity: 9,
+        drag: 1,
+        shape: 'shard',
+        spin: [-12, 12],
+        blend: 'alpha',
+        intensity: 0.9,
+      });
+      // ice shards
+      fx.burst({
+        count: 30,
+        at: AXE_BITE,
+        spread: 0.06,
+        velocity: { dir: [0.35, 1, 0.25], cone: 0.75, speed: [1.4, 3.6] },
+        life: [0.3, 0.6],
+        size: [0.03, 0.07],
+        color: ICE_TONES,
+        gravity: 6.5,
+        drag: 1.8,
+        shape: 'shard',
+        spin: [-10, 10],
+        intensity: 2.2,
+      });
+      // frost glints
+      fx.burst({
+        count: 7,
+        at: AXE_BITE,
+        spread: 0.22,
+        velocity: { dir: [0, 1, 0], cone: 1.2, speed: [0.2, 0.7] },
+        life: [0.25, 0.45],
+        size: [0.06, 0.12],
+        endScale: 0.2,
+        color: [FROST, '#FFFFFF'],
+        shape: 'star',
+        spin: [-3, 3],
+        intensity: 3,
+      });
+      // cold breath, low and to the side (never over the glass)
+      fx.burst({
+        count: 10,
+        at: AXE_BITE,
+        spread: 0.1,
+        velocity: { dir: [0.3, 1, 0.2], cone: 0.9, speed: [0.15, 0.5] },
+        life: [0.55, 0.9],
+        size: [0.18, 0.32],
+        endScale: 2.2,
+        color: ['#CFE6F2', '#A9CCE0'],
+        drag: 1.5,
+        gravity: -0.2,
+        shape: 'smoke',
+        blend: 'alpha',
+        intensity: 0.42,
+      });
+    }, [], 2.1);
+    // the axe quivers in the stone; the hovering slab flinches
+    tl.fromTo(axeSt, { quiver: 0.07 }, { quiver: 0, duration: 0.14, ease: 'power2.out', immediateRender: false }, 2.1);
+    tl.fromTo(leviathan.halo.opacity, { value: 1 }, { value: 0.2, duration: 0.25, ease: 'power2.out', immediateRender: false }, 2.1);
+    tl.to(slab.body.rotation, { z: -0.016, duration: 0.035, ease: 'power2.out' }, 2.1);
+    tl.to(slab.body.rotation, { z: 0, duration: 0.26, ease: 'elastic.out(1, 0.35)' }, 2.135);
+
+    // ── 2.17  the call: the axe tugs in the stone, frost flaring… ──
+    tl.to(axeSt, { quiver: 0.1, duration: 0.04, ease: 'power2.out' }, 2.17);
+    tl.to(leviathan.halo.opacity, { value: 0.75, duration: 0.05 }, 2.17);
+
+    // ── 2.22  …RECALL: it rips free and spins back to the unseen hand ──
+    tl.call(() => {
+      stopAxeTrail = fx.trail(axe, { color: ICE, width: 0.13, length: 12, intensity: 1.7 });
+      axeLight = fx.light(AXE_LAND, { color: ICE, intensity: 5, attack: 0.03, duration: 0.25, distance: 4 });
+      frostWake(0.18);
+      fx.sfx('card_whoosh', { volume: 0.7, pan: 0.55, rate: 1.12 });
+      fx.burst({
+        count: 8,
+        at: AXE_BITE,
+        spread: 0.05,
+        velocity: { dir: [0.4, 1, 0.4], cone: 0.5, speed: [0.8, 2] },
+        life: [0.25, 0.45],
+        size: [0.018, 0.035],
+        color: ['#CFC7B8', FROST],
+        gravity: 8,
+        drag: 1,
+        shape: 'shard',
+        spin: [-12, 12],
+        blend: 'alpha',
+        intensity: 0.9,
+      });
+      fx.pedestalGlow(RED, 1.0, 0.35);
+      fx.key({ color: '#FFD8B8', intensity: 0.7, duration: 0.3 });
+    }, [], 2.22);
+    tl.to(axeSt, { quiver: 0, duration: 0.05 }, 2.22);
+    tl.fromTo(
+      axeSt,
+      { r: 0, spin: AXE_SPIN_END },
+      { r: 1, spin: AXE_SPIN_END - 2 * TAU, duration: 0.18, ease: 'power2.in', immediateRender: false },
+      2.22,
+    );
+    // the eye comes back to the glass while the axe leaves the frame
+    tl.call(() => slab.sweep(0.42, 1.5), [], 2.26);
+
+    // ── 2.40  off-screen catch: THUD ──
+    tl.call(() => {
+      axeSt.phase = 2;
+      axe.visible = false;
+      stopAxeTrail?.(0.1);
+      stopAxeTrail = null;
+      axeLight = null;
+      fx.sfx('card_place', { volume: 0.75, pan: 0.85, rate: 0.82 });
+      fx.shake(0.1);
+      fx.fov(-1.2);
+    }, [], 2.4);
+
+    settle(ctx, tl, 2.4, 0.2);
+    // short tail so the last frost settles while the slab is at rest
+    tl.to({}, { duration: 0.08 }, '>');
   },
 };
 

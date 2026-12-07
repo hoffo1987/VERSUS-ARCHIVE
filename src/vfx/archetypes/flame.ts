@@ -683,6 +683,8 @@ const flame: EntranceFn = (ctx, tl) => {
     fx.sfx('vfx_flame', { offset: 0.02, duration: 0.1, volume: 0.3, rate: 1.25, pitchJitter: 0.08 });
   }, [], T_POP);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.62);
   settle(ctx, tl, T_SETTLE, 0.14);
   // the coal bed is gone at the very end (this call also marks the timeline's end)
   tl.call(() => fx.remove(bed.mesh), [], T_END);

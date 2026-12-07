@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
   float,
+  vec2,
   vec3,
   uv,
   uniform,
@@ -8,6 +9,8 @@ import {
   abs,
   sin,
   exp,
+  atan,
+  fract,
   smoothstep,
   time,
   hash,
@@ -16,6 +19,7 @@ import {
   step,
   length,
   mx_noise_float,
+  mx_worley_noise_vec2,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
@@ -28,7 +32,11 @@ import { reveal, enterFrom, settle, rattle, mixHex } from '../choreo';
  * 0.00  Iai stance. The vault drains to near-monochrome and sinks behind a shadow veil, a
  *       faint blue mist pools around the pedestal and the camera creeps in. A single thin
  *       horizontal glint flickers at slab height — light running along an undrawn blade.
- * 0.42  The draw: the sword-draw SFX swells, the glint flares and stretches, then vanishes.
+ *       Around it, one by one, EIGHT Summoned Swords tick into being on a tilted ring and
+ *       chase each other tip-to-hilt (Spiral Swords), slowing to a halt as the draw nears.
+ * 0.42  The draw: the sword-draw SFX swells, the swords snap round and lock onto eight points
+ *       in space (Blistering formation), the glint flares and stretches, then vanishes.
+ * 0.53  Each sword darts into its point and is gone the instant that point is cut.
  * 0.60  EIGHT cuts in two volleys (4 + 4, 50 ms apart, a micro hit-stop between them): hair-thin
  *       strokes rip a sphere of space around the pedestal at eight angles and depths (some in
  *       front of the slab position, some behind). Each leaves a persistent rift — two ice edges
@@ -39,11 +47,14 @@ import { reveal, enterFrom, settle, rattle, mixHex } from '../choreo';
  *       rifts really live at different depths. Time slows to a crawl.
  * 1.14  The sheathe: Vergil's silhouette (ghost) surfaces in the fractures while a blade-glint
  *       slides slowly shut… click (tsuba). 0.12 s of near-black silence: everything dims, only
- *       the rift edges keep burning as hairlines.
- * 1.56  Everything shatters at once: rifts spike and blow open, every sliver bursts outward and
- *       falls, flash, shake, blow-back; one last long horizontal cut crosses the whole frame as
- *       the real slab snaps into place in the centre. The room's colour floods back.
- * 1.85  Aftermath: ice dust, a cold glint over the glass, settle at rest.
+ *       the rift edges keep burning as hairlines — and from the click, space itself crazes
+ *       like struck glass (Judgment Cut End): a web of hairline fractures races out from the
+ *       centre across the whole frame with a faint crackle.
+ * 1.56  Everything shatters at once: the crazed pane and the rifts blow open, every sliver bursts
+ *       outward and falls, flash, shake, blow-back; one last long horizontal cut crosses the
+ *       whole frame as the real slab snaps into place in the centre. The room's colour floods back.
+ * 1.85  Aftermath: a brief fall of ice dust, a cold glint over the glass; from ~2.2 s nothing
+ *       but the slab, settling at rest.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -79,6 +90,18 @@ const SHATTER = 1.56;
 const FRAGS_PER_CUT = 7;
 const FRAGS_AT_SHATTER = 6;
 const SHELL_R = 1.62;
+
+/** Summoned Swords: one per cut. Ring slot of the sword that heralds cut i (consecutive cuts come from opposite sides). */
+const SWORD_SLOT = [0, 4, 2, 6, 1, 5, 3, 7] as const;
+const RING_R = 1.1;
+/** Ring tilt: its "up" axis leans back so the orbit shows depth from the low frontal camera. */
+const RING_TILT = 1.01;
+const SWORD_SCALE = 0.85;
+/** Each sword's dart into its cut point (it lands exactly on the cut). */
+const SWORD_FLIGHT = 0.07;
+/** The crazed pane of space (Judgment Cut End), world units. */
+const CRACK_W = 7.2;
+const CRACK_H = 4.2;
 
 function additiveMat(fx: FxScope, side: THREE.Side = THREE.DoubleSide): THREE.MeshBasicNodeMaterial {
   return fx.track(
@@ -147,6 +170,177 @@ function makeVeil(fx: FxScope): { mesh: THREE.Mesh; opacity: FU } {
   mesh.renderOrder = 1;
   mesh.frustumCulled = false;
   return { mesh, opacity };
+}
+
+/*
+ * ── Judgment Cut End: space crazes like struck glass ──
+ * A camera-facing pane: a shard network (worley cell edges, densest at the impact point) plus radial
+ * fault lines, revealed by a front racing outwards from the centre (`grow` 0..1), its leading edge hotter.
+ */
+function makeSpaceCracks(fx: FxScope, tint: string): { mesh: THREE.Mesh; grow: FU; inten: FU } {
+  const grow = uniform(0);
+  const inten = uniform(0);
+  const tintU = uniform(new THREE.Color(tint));
+  const mat = additiveMat(fx);
+  const p = uv().sub(0.5).mul(vec2(CRACK_W, CRACK_H));
+  const r = length(p);
+  const w = mx_worley_noise_vec2(p.mul(1.7));
+  const cells = smoothstep(0.035, 0.0, w.y.sub(w.x)).mul(smoothstep(3.4, 0.25, r));
+  // exactly 11 fault lines per turn (θ·11/2π), so the fract() pattern closes at θ = ±π without a seam
+  const wob = mx_noise_float(p.mul(1.3)).mul(0.22);
+  const rays = smoothstep(0.018, 0.0, abs(fract(atan(p.y, p.x).mul(11 / (Math.PI * 2)).add(wob)).sub(0.5)).mul(r.max(0.2)));
+  const lines = cells.max(rays.mul(0.9));
+  const reach = grow.mul(3.8);
+  const front = smoothstep(reach, reach.sub(0.4), r);
+  const lead = smoothstep(0.32, 0.0, abs(r.sub(reach))).mul(0.9);
+  // the pane's own edges never show
+  const fade = smoothstep(CRACK_W / 2, CRACK_W / 2 - 0.9, abs(p.x)).mul(smoothstep(CRACK_H / 2, CRACK_H / 2 - 0.6, abs(p.y)));
+  mat.colorNode = tintU.mul(lines.mul(front.add(lead)).mul(fade)).mul(inten);
+  mat.opacityNode = float(1);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(CRACK_W, CRACK_H), mat);
+  mesh.renderOrder = 27;
+  mesh.frustumCulled = false;
+  return { mesh, grow, inten };
+}
+
+/*
+ * ── a Summoned Sword: broad spectral blade, crossguard, grip, pommel (flat, +x = tip) ──
+ * uv.x runs hilt → tip; uv.y is 1 on the sword's axis/ridge and 0 on its outline, so the
+ * shader draws a bright edge and fuller on a translucent blue body.
+ */
+function swordGeometry(): THREE.BufferGeometry {
+  const X0 = -0.32;
+  const X1 = 0.5;
+  const pos: number[] = [];
+  const uvs: number[] = [];
+  const tri = (...v: number[]): void => {
+    for (let k = 0; k < 9; k += 3) {
+      pos.push(v[k]!, v[k + 1]!, 0);
+      uvs.push((v[k]! - X0) / (X1 - X0), v[k + 2]!);
+    }
+  };
+  for (const s of [1, -1]) {
+    // blade (ridge → edge), tapering to the tip at (0.5, 0)
+    tri(-0.1, 0, 1, -0.1, 0.034 * s, 0, 0.34, 0.027 * s, 0);
+    tri(-0.1, 0, 1, 0.34, 0.027 * s, 0, 0.34, 0, 1);
+    tri(0.34, 0, 1, 0.34, 0.027 * s, 0, X1, 0, 0);
+    // crossguard
+    tri(-0.135, 0, 1, -0.135, 0.095 * s, 0, -0.1, 0.095 * s, 0);
+    tri(-0.135, 0, 1, -0.1, 0.095 * s, 0, -0.1, 0, 1);
+    // grip
+    tri(-0.29, 0, 0.6, -0.29, 0.016 * s, 0.3, -0.135, 0.016 * s, 0.3);
+    tri(-0.29, 0, 0.6, -0.135, 0.016 * s, 0.3, -0.135, 0, 0.6);
+    // pommel
+    tri(-0.3, 0, 1, X0, 0, 0, -0.3, 0.024 * s, 0);
+    tri(-0.3, 0, 1, -0.3, 0.024 * s, 0, -0.28, 0, 0);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return geo;
+}
+
+/**
+ * Vergil's Summoned Swords, instanced. They orbit a tilted ring tip-to-hilt (`orbit`), turn to lock
+ * onto their cut points (`aim` 0..1) and dart in (`sw[i].f` 0..1). Each blade is axially billboarded
+ * (spins about its own length to show its flat to the lens) and stretches with speed mid-flight.
+ */
+class SummonedSwords {
+  readonly mesh: THREE.InstancedMesh;
+  readonly inten = uniform(1.3);
+  orbit = 0.9;
+  aim = 0;
+  /** Per sword: s = scale (0 hidden), f = flight progress to its target. */
+  readonly sw = Array.from({ length: SWORD_SLOT.length }, () => ({ s: 0, f: 0 }));
+  private clock = 0;
+  private readonly camera: THREE.Camera;
+  private readonly c: THREE.Vector3;
+  private readonly targets: readonly THREE.Vector3[];
+  private readonly e1 = new THREE.Vector3(1, 0, 0);
+  private readonly e2 = new THREE.Vector3(0, Math.sin(RING_TILT), -Math.cos(RING_TILT));
+  private readonly ring = new THREE.Vector3();
+  private readonly tan = new THREE.Vector3();
+  private readonly p = new THREE.Vector3();
+  private readonly x = new THREE.Vector3();
+  private readonly y = new THREE.Vector3();
+  private readonly z = new THREE.Vector3();
+  private readonly cam = new THREE.Vector3();
+  private readonly sc = new THREE.Vector3();
+  private readonly q = new THREE.Quaternion();
+  private readonly m = new THREE.Matrix4();
+  private readonly zero = new THREE.Matrix4().makeScale(0, 0, 0);
+
+  constructor(fx: FxScope, centre: THREE.Vector3, targets: readonly THREE.Vector3[], blue: string, ice: string) {
+    this.camera = fx.camera;
+    this.c = centre;
+    this.targets = targets;
+    const blueU = uniform(new THREE.Color(blue));
+    const iceU = uniform(new THREE.Color(ice));
+    const mat = additiveMat(fx);
+    const u = uv().x;
+    const v = uv().y;
+    const seed = vertexStage(hash(float(instanceIndex).mul(4.3).add(2.0)));
+    const rim = smoothstep(0.22, 0.0, v);
+    const ridge = smoothstep(0.72, 1.0, v);
+    const tip = smoothstep(0.8, 1.0, u);
+    const buzz = mx_noise_float(vec3(u.mul(5.0), time.mul(9.0), seed.mul(10.0))).mul(0.25).add(0.9);
+    mat.colorNode = blueU
+      .mul(rim.mul(0.5).add(0.3))
+      .add(iceU.mul(ridge.mul(1.3).add(rim.mul(0.9)).add(tip.mul(0.8))))
+      .mul(this.inten)
+      .mul(buzz);
+    mat.opacityNode = float(1);
+    this.mesh = new THREE.InstancedMesh(swordGeometry(), mat, SWORD_SLOT.length);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < SWORD_SLOT.length; i++) this.mesh.setMatrixAt(i, this.zero);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 26;
+  }
+
+  /** Current ring position of sword i (allocation-free). */
+  ringPoint(i: number, out: THREE.Vector3): THREE.Vector3 {
+    const th = this.orbit + SWORD_SLOT[i]! * ((Math.PI * 2) / SWORD_SLOT.length);
+    return out
+      .copy(this.c)
+      .addScaledVector(this.e1, Math.cos(th) * RING_R)
+      .addScaledVector(this.e2, Math.sin(th) * RING_R);
+  }
+
+  update(dt: number): void {
+    this.clock += dt;
+    this.cam.setFromMatrixPosition(this.camera.matrixWorld);
+    for (let i = 0; i < SWORD_SLOT.length; i++) {
+      const st = this.sw[i]!;
+      if (st.s <= 0.001) {
+        this.mesh.setMatrixAt(i, this.zero);
+        continue;
+      }
+      const th = this.orbit + SWORD_SLOT[i]! * ((Math.PI * 2) / SWORD_SLOT.length);
+      this.ringPoint(i, this.ring);
+      this.ring.y += Math.sin(this.clock * 3.2 + i * 1.7) * 0.02;
+      const tg = this.targets[i]!;
+      // tangential (chasing round the ring) → locked onto its cut point
+      this.tan.copy(this.e1).multiplyScalar(Math.sin(th)).addScaledVector(this.e2, -Math.cos(th));
+      this.x.subVectors(tg, this.ring).normalize().multiplyScalar(this.aim).addScaledVector(this.tan, 1 - this.aim);
+      if (this.x.lengthSq() < 1e-4) this.x.subVectors(tg, this.ring);
+      this.x.normalize();
+      this.p.copy(this.ring).lerp(tg, st.f);
+      // axial billboard: spin about the blade so its flat faces the camera
+      this.z.subVectors(this.cam, this.p).normalize();
+      this.y.crossVectors(this.z, this.x);
+      if (this.y.lengthSq() < 1e-6) this.y.set(0, 1, 0);
+      this.y.normalize();
+      this.z.crossVectors(this.x, this.y);
+      this.m.makeBasis(this.x, this.y, this.z);
+      this.q.setFromRotationMatrix(this.m);
+      const k = Math.sin(Math.PI * st.f);
+      const s = st.s * SWORD_SCALE;
+      this.sc.set(s * (1 + k * 1.4), s * (1 - k * 0.3), s);
+      this.m.compose(this.p, this.q, this.sc);
+      this.mesh.setMatrixAt(i, this.m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 /* ── a persistent rift in space: two ice edges around a deep-blue core ───── */
@@ -391,9 +585,22 @@ const judgmentCut: CinematicDef = {
 
     const slivers = new Slivers(fx, CUTS.length * (FRAGS_PER_CUT + FRAGS_AT_SHATTER) + 8, BLUE, ICE);
     fx.add(slivers.mesh);
-    const unSlivers = fx.onUpdate((dt) => {
+
+    // sword i heralds cut i: it darts to that rift's centre
+    const swordC = C.clone();
+    swordC.y += 0.08;
+    const swords = new SummonedSwords(fx, swordC, rifts.map((r) => r.mesh.position), BLUE, ICE);
+    fx.add(swords.mesh);
+
+    const cracks = makeSpaceCracks(fx, WHITE_ICE);
+    cracks.mesh.position.set(C.x, C.y + 0.04, C.z + 0.55);
+    fx.add(cracks.mesh);
+
+    const unHooks = fx.onUpdate((dt) => {
       slivers.update(dt);
+      swords.update(dt);
       shell.mesh.quaternion.copy(fx.camera.quaternion);
+      cracks.mesh.quaternion.copy(fx.camera.quaternion);
     });
 
     // scratch vectors (only used inside tl.call spawns)
@@ -447,8 +654,29 @@ const judgmentCut: CinematicDef = {
       fx.burst({ count: 1, at: [0.52, C.y - 0.06, C.z + 0.33], life: 0.3, size: 0.32, endScale: 0.3, color: WHITE_ICE, shape: 'star', intensity: 3.5, spin: 2 });
     }, [], 0.24);
 
+    /* ── Summoned Swords: tick into being round the ring, chase each other, slow to a halt ── */
+    tl.call(() => fx.sfx('vfx_frost', { volume: 0.75, rate: 1.22 }), [], 0.04);
+    tl.to(swords, { orbit: -0.3, duration: 0.54, ease: 'power2.out' }, 0);
+    SWORD_SLOT.forEach((slot, i) => {
+      const t = 0.04 + slot * 0.03;
+      tl.to(swords.sw[i]!, { s: 1, duration: 0.16, ease: 'back.out(2.4)' }, t);
+      tl.call(() => {
+        swords.ringPoint(i, pt);
+        fx.burst({ count: 1, at: pt, life: 0.2, size: 0.2, endScale: 0.3, color: WHITE_ICE, shape: 'star', intensity: 2.4, spin: 3 });
+      }, [], t + 0.02);
+    });
+
     /* ── 0.42 the draw ─────────────────────────────────────────────────── */
     tl.call(() => fx.sfx(character.vfx.sfxKey || 'mythic_sword_draw', { volume: 1 }), [], 0.42);
+    // the swords swing round and lock onto their eight points in space (a cold pulse runs through them)
+    tl.to(swords, { aim: 1, duration: 0.1, ease: 'power3.out' }, 0.44);
+    tl.to(swords.inten, { value: 2.6, duration: 0.04, ease: 'power2.in' }, 0.47);
+    tl.to(swords.inten, { value: 1.5, duration: 0.12, ease: 'power2.out' }, 0.51);
+    // …and each darts in, gone the instant its point is cut
+    CUTS.forEach((c, i) => {
+      tl.to(swords.sw[i]!, { f: 1, duration: SWORD_FLIGHT, ease: 'power2.in' }, c.t - SWORD_FLIGHT);
+      tl.set(swords.sw[i]!, { s: 0 }, c.t);
+    });
     tl.to(glint.inten, { value: 5, duration: 0.08, ease: 'power2.in' }, 0.48);
     tl.to(glint.mesh.scale, { x: 4.2, y: 0.07, duration: 0.1, ease: 'expo.out' }, 0.54);
     tl.call(() => {
@@ -601,6 +829,11 @@ const judgmentCut: CinematicDef = {
         fx.tween(r.gap, { value: 0.11, duration: SHATTER - CLICK, ease: 'power2.in', overwrite: true });
       }
     }, [], CLICK);
+    // Judgment Cut End: from the click, space crazes outward like struck glass — a crackle in the silence
+    tl.set(cracks.inten, { value: 1.5 }, CLICK + 0.015);
+    tl.to(cracks.grow, { value: 0.5, duration: 0.05, ease: 'expo.out' }, CLICK + 0.015);
+    tl.to(cracks.grow, { value: 0.82, duration: SHATTER - CLICK - 0.065, ease: 'sine.in' }, CLICK + 0.065);
+    tl.call(() => fx.sfx('clash_crack', { volume: 0.5, rate: 1.15 }), [], CLICK + 0.02);
 
     /* ── 1.56 SHATTER ──────────────────────────────────────────────────── */
     tl.call(() => {
@@ -661,6 +894,11 @@ const judgmentCut: CinematicDef = {
       fx.tween(shell.mesh.scale, { x: 3.2, y: 3.2, z: 3.2, duration: 0.22, ease: 'expo.out', overwrite: true });
       shell.inten.value = 1.4;
       fx.tween(shell.inten, { value: 0, duration: 0.16, ease: 'power2.out', overwrite: true });
+      // the crazed pane flares, bursts towards the lens and falls away with the slivers
+      cracks.inten.value = 3.2;
+      fx.tween(cracks.grow, { value: 1.25, duration: 0.08, ease: 'expo.out', overwrite: true });
+      fx.tween(cracks.mesh.scale, { x: 1.3, y: 1.3, duration: 0.2, ease: 'expo.out' });
+      fx.tween(cracks.inten, { value: 0, duration: 0.16, ease: 'power2.out', overwrite: true });
       ghost?.dispose();
       ghost = null;
 
@@ -697,7 +935,8 @@ const judgmentCut: CinematicDef = {
         at: C,
         spread: [1.6, 0.9, 0.6],
         velocity: { radial: [1.5, 4] },
-        life: [0.6, 0.95],
+        // gone by ~2.35 s: the closing frames belong to the slab
+        life: [0.5, 0.78],
         size: [0.05, 0.11],
         color: ['#AFC4E6', '#6C7FA8', '#DCE8F7'],
         gravity: 7,
@@ -716,6 +955,8 @@ const judgmentCut: CinematicDef = {
     tl.call(() => {
       fx.remove(shell.mesh);
       fx.remove(veil.mesh);
+      fx.remove(cracks.mesh);
+      fx.remove(swords.mesh);
     }, [], SHATTER + 0.3);
 
     // the real slab snaps into the centre as the cuts collapse
@@ -732,7 +973,8 @@ const judgmentCut: CinematicDef = {
         at: [C.x, C.y + 1.1, C.z + 0.3],
         spread: [2.2, 0.5, 1],
         velocity: { dir: [0, -1, 0], cone: 0.4, speed: [0.15, 0.45] },
-        life: [0.8, 1.2],
+        // a brief fall that has melted away before the final frames (≤ ~2.42 s)
+        life: [0.45, 0.68],
         size: [0.012, 0.026],
         color: [ICE, WHITE_ICE],
         gravity: 0.3,
@@ -745,7 +987,7 @@ const judgmentCut: CinematicDef = {
       slab.sweep(0.5, 1.6);
     }, [], 1.84);
     tl.call(() => {
-      unSlivers();
+      unHooks();
       fx.remove(slivers.mesh);
       fx.remove(glint.mesh);
     }, [], 2.3);

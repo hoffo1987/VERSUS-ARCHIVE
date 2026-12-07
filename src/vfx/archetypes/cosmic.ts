@@ -614,6 +614,8 @@ const cosmic: EntranceFn = (ctx, tl) => {
   tl.to(C.env, { value: 0, duration: 0.12, ease: 'power2.in' }, T_CONST + 0.14);
   tl.call(() => fx.remove(C.mesh), [], T_CONST + 0.27);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.76);
   settle(ctx, tl, T_SETTLE, 0.15);
   tl.to({}, { duration: 0.01 }, T_END - 0.01);
 };

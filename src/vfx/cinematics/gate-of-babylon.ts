@@ -49,12 +49,18 @@ import { reveal, enterFrom, settle, mixHex } from '../choreo';
  * 1.50  …and is dropped beside the throne: hit-stop, crimson-gold fissures, the whole wall of
  *       gates shivers, every slab on the table jumps. The giant blade stands leaning at the King's
  *       right hand, the others in a crown around the pedestal.
- * 1.68  The central gate swells into a halo; the key light turns to gold; the camera drops to a
- *       low worshipping angle. The slab descends from the gate in a following gold ghost.
- * 1.90  The crown of blades BOWS to its king, then the treasury takes them back: each blade sinks
- *       into the table through a gold ripple, the giant one last. The gates fold shut, outermost
- *       first; the camera rises to present the King.
- * 2.30  The slab touches its rest: gold ring on the pedestal, crimson embers drifting up. Settle.
+ * 1.56  ENKIDU: four Chains of Heaven lance out of the King's gate, spearheads first, and bite into
+ *       the stone around the pedestal (gold ripples, chips, a taut twang): a dais of chains.
+ * 1.68  EA: the King's gate swells and winds into the crimson spiral of Enuma Elish — three
+ *       counter-rotating drums of red glyph-lines, spiral arms and a crimson wind sucked into a dark
+ *       eye; the key light turns to gold; the camera drops to a low worshipping angle. The slab
+ *       descends out of the eye, between the chains, in a following gold ghost.
+ * 1.90  The crown of blades BOWS to its king; the chains tear out of the stone and reel back into the
+ *       spiral; the treasury takes the blades back: each sinks into the table through a gold ripple,
+ *       the giant one last. The gates fold shut, outermost first; the King's gate snaps shut last
+ *       (a finger snap); the camera rises to present the King.
+ * 2.30  The slab touches its rest: gold ring on the pedestal, crimson embers drifting up at its
+ *       flanks only (nothing crosses the portrait in the last beat). Settle.
  */
 
 type V3 = readonly [number, number, number];
@@ -110,6 +116,25 @@ const VOLLEY: readonly { gate: number; kind: Kind; hit: readonly [number, number
 ];
 const BIG = VOLLEY.length - 1;
 
+/**
+ * Enkidu, the Chains of Heaven: anchor on the King's gate (world x/y offset from its centre, inside
+ * its rim) → stake in the stone (x/z offset from the pedestal centre). The two front chains frame the
+ * descending slab without ever crossing it; the back ones run down behind it.
+ */
+const CHAINS: readonly { a: readonly [number, number]; stake: readonly [number, number] }[] = [
+  { a: [-0.4, -0.26], stake: [-1.38, 0.7] },
+  { a: [0.4, -0.26], stake: [1.4, 0.66] },
+  { a: [-0.38, 0.28], stake: [-1.22, -0.95] },
+  { a: [0.38, 0.28], stake: [1.45, -0.85] },
+];
+const T_CHAIN = 1.56;
+const CHAIN_FLIGHT = 0.09;
+const T_UNCHAIN = 1.94;
+/** Link pitch, links per chain, spearhead length. */
+const LINK = 0.082;
+const MAXL = 36;
+const HEAD_LEN = 0.24;
+
 const T_UNLOCK = 0.3;
 const T_SWELL = 1.68;
 const T_DESCEND = 1.74;
@@ -138,6 +163,15 @@ const _m = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const _cd = new THREE.Vector3();
+const _ct = new THREE.Vector3();
+const _cs = new THREE.Vector3();
+const _cf = new THREE.Vector3();
+const _cp = new THREE.Vector3();
+const _qc = new THREE.Quaternion();
+const Q_QUARTER = new THREE.Quaternion().setFromAxisAngle(Y_AXIS, Math.PI / 2);
+const ONE = new THREE.Vector3(1, 1, 1);
+const TINY = new THREE.Vector3(1e-5, 1e-5, 1e-5);
 
 /* ── geometry helpers (tip at the origin, weapon along +Y) ──────────────── */
 function facet(g: THREE.BufferGeometry, partId: number): THREE.BufferGeometry {
@@ -338,6 +372,8 @@ interface GateState {
   rip: number;
   /** liquid warp of the surface and rim (0 = calm) */
   warp: number;
+  /** Ea: the crimson spiral of Enuma Elish winding inside the gate (0 = plain gold) */
+  ea: number;
 }
 
 class GateField {
@@ -352,7 +388,7 @@ class GateField {
   constructor(fx: FxScope, centres: THREE.Vector3[], gold: string, crimson: string, hot: string) {
     const n = centres.length;
     this.pos = centres;
-    this.st = centres.map(() => ({ s: 0, i: 1.3, f: 0, rip: 0, warp: 0 }));
+    this.st = centres.map(() => ({ s: 0, i: 1.3, f: 0, rip: 0, warp: 0, ea: 0 }));
     this.arr = new Float32Array(n * 4);
     this.arr2 = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
@@ -402,10 +438,36 @@ class GateField {
       .mul(step(0.001, B.x));
     const G = color(gold);
     const H = color(hot);
-    const emission = G.mul(ripple.mul(0.9).add(ring2).add(rimHalo).add(fill))
-      .add(color(crimson).mul(trough.mul(0.8).add(dial.mul(1.2))))
-      .add(H.mul(rim.mul(1.3).add(core.pow(2.0).mul(0.35)).add(ripple.mul(core).mul(0.35)).add(openRing.mul(2.6))))
-      .add(H.mul(rim.add(rimHalo).mul(A.z)));
+    const CR = color(crimson);
+    // Ea: the King's own gate winds into the crimson spiral of Enuma Elish — three counter-rotating
+    // drums of red glyph-lines, spiral arms flowing inwards and a dark eye that swallows the gold (B.z)
+    const ea = B.z;
+    const TAU = Math.PI * 2;
+    const eaArms = sin(ang.mul(3.0).sub(r.mul(13.0)).sub(time.mul(15.0)))
+      .mul(0.5)
+      .add(0.5)
+      .pow(3.0)
+      .mul(smoothstep(0.84, 0.32, r))
+      .mul(smoothstep(0.03, 0.16, r));
+    const drum = (r0d: number, r1d: number, n: number, speed: number) =>
+      smoothstep(r0d, r0d + 0.02, r)
+        .mul(smoothstep(r1d, r1d - 0.02, r))
+        .mul(step(0.64, fract(ang.mul(n / TAU).add(time.mul(speed)))));
+    const eaDrums = drum(0.16, 0.33, 7, 1.3).add(drum(0.39, 0.55, 11, -1.7)).add(drum(0.6, 0.72, 15, 2.1));
+    const eaSeams = smoothstep(0.012, 0.0, abs(r.sub(0.36))).add(smoothstep(0.012, 0.0, abs(r.sub(0.575))));
+    const eaDim = float(1).sub(ea.mul(smoothstep(0.84, 0.3, r)).mul(0.78));
+    const liquid = G.mul(ripple.mul(0.9).add(ring2).add(fill))
+      .add(CR.mul(trough.mul(0.8).add(dial.mul(1.2))))
+      .add(H.mul(core.pow(2.0).mul(0.35).add(ripple.mul(core).mul(0.35))));
+    const eaGlow = CR.mul(eaArms.mul(2.4).add(eaDrums.mul(1.9)).add(eaSeams.mul(1.5)))
+      .add(H.mul(eaArms.mul(smoothstep(0.5, 0.12, r)).mul(0.35)))
+      .mul(ea);
+    const emission = liquid
+      .mul(eaDim)
+      .add(G.mul(rimHalo))
+      .add(H.mul(rim.mul(1.3).add(openRing.mul(2.6))))
+      .add(H.mul(rim.add(rimHalo).mul(A.z)))
+      .add(eaGlow);
     mat.colorNode = emission.mul(A.x);
     mat.opacityNode = smoothstep(1.0, 0.93, r0);
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), mat, n);
@@ -425,6 +487,7 @@ class GateField {
       this.arr[i * 4 + 2] = st.f;
       this.arr2[i * 4] = st.rip;
       this.arr2[i * 4 + 1] = st.warp;
+      this.arr2[i * 4 + 2] = st.ea;
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.attr.needsUpdate = true;
@@ -527,6 +590,80 @@ class Weapon {
   }
 }
 
+/* ── Enkidu: the Chains of Heaven ───────────────────────────────────────── */
+class Chains {
+  readonly links: THREE.InstancedMesh;
+  readonly heads: THREE.InstancedMesh;
+  /** heat, emerge, glow, — (weapon material) */
+  readonly fxv = new THREE.Vector4(1, 0, 1.1, 0);
+  /** ext: 0 → 1 the spearheads fly from the gate to the stakes (and back); amp: taut twang; whip: lash on release. */
+  readonly st = { ext: 0, amp: 0, whip: 0 };
+  private readonly A: readonly THREE.Vector3[];
+  private readonly B: readonly THREE.Vector3[];
+  private phase = 0;
+
+  constructor(mat: THREE.Material, anchors: readonly THREE.Vector3[], stakes: readonly THREE.Vector3[]) {
+    this.A = anchors;
+    this.B = stakes;
+    const link = new THREE.TorusGeometry(0.03, 0.0095, 5, 12);
+    link.scale(1, 1.55, 1);
+    this.links = new THREE.InstancedMesh(facet(link, 1), mat, anchors.length * MAXL);
+    // spearhead: tip at the origin, body along +Y (back up the chain)
+    this.heads = new THREE.InstancedMesh(oct(0.052, 0, HEAD_LEN / 2, 1, HEAD_LEN / 2 / 0.052), mat, anchors.length);
+    const clip = new THREE.Vector4(0, 1, 0, -100);
+    for (const m of [this.links, this.heads]) {
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      m.visible = false;
+      m.userData.clip = clip;
+      m.userData.fx = this.fxv;
+    }
+  }
+
+  /** Per-frame (allocation-free): links hang back from the flying head, so the chain pours out of the gate. */
+  update(dt: number, cam: THREE.Camera): void {
+    const st = this.st;
+    const on = st.ext > 0.002;
+    this.links.visible = on;
+    this.heads.visible = on;
+    if (!on) return;
+    this.phase += dt * 44;
+    _cf.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    for (let c = 0; c < this.A.length; c++) {
+      const A = this.A[c]!;
+      _cd.subVectors(this.B[c]!, A);
+      const full = _cd.length();
+      _cd.divideScalar(full);
+      const len = full * st.ext;
+      const ph = this.phase + c * 1.9;
+      _cs.crossVectors(_cd, _cf).normalize();
+      _ct.copy(A).addScaledVector(_cd, len);
+      _cp.copy(_ct).addScaledVector(_cs, st.whip * Math.sin(6 - ph * 0.5));
+      _qc.setFromUnitVectors(Y_AXIS, _v.copy(_cd).negate());
+      _m.compose(_cp, _qc, ONE);
+      this.heads.setMatrixAt(c, _m);
+      _qa.setFromUnitVectors(Y_AXIS, _cd);
+      _qb.copy(_qa).multiply(Q_QUARTER);
+      for (let k = 0; k < MAXL; k++) {
+        const d = HEAD_LEN + 0.03 + k * LINK;
+        const idx = c * MAXL + k;
+        if (d > len) {
+          _m.compose(A, _qa, TINY);
+          this.links.setMatrixAt(idx, _m);
+          continue;
+        }
+        const f = (len - d) / len; // 0 at the gate, 1 at the head
+        const off = st.amp * Math.sin(Math.PI * f) * Math.sin(ph) + st.whip * f * Math.sin(f * 6 - ph * 0.5);
+        _cp.copy(_ct).addScaledVector(_cd, -d).addScaledVector(_cs, off);
+        _m.compose(_cp, k % 2 === 0 ? _qa : _qb, ONE);
+        this.links.setMatrixAt(idx, _m);
+      }
+    }
+    this.links.instanceMatrix.needsUpdate = true;
+    this.heads.instanceMatrix.needsUpdate = true;
+  }
+}
+
 /* ── the cinematic ──────────────────────────────────────────────────────── */
 const gateOfBabylon: CinematicDef = {
   id: 'gate-of-babylon',
@@ -595,12 +732,24 @@ const gateOfBabylon: CinematicDef = {
     key.position.set(ped.x, ped.y + 0.68, ped.z);
     fx.add(key);
 
+    /* ── build: Enkidu, the Chains of Heaven ────────────────────────── */
+    const gC = gatePos[C]!;
+    const chainA = CHAINS.map((c) => new THREE.Vector3(gC.x + c.a[0], gC.y + c.a[1], gC.z + 0.03));
+    const chainB = CHAINS.map((c) => {
+      const x = ped.x + c.stake[0];
+      const z = ped.z + c.stake[1];
+      return new THREE.Vector3(x, surfaceY(x, z) - 0.05, z);
+    });
+    const chains = new Chains(wMat, chainA, chainB);
+    armoury.add(chains.links, chains.heads);
+
     /* ── per-frame: gates face the camera, weapons fly, the gold ghost follows the slab ── */
     let ghost: ReturnType<FxScope['ghost']> | null = null;
     const gN = new THREE.Vector3();
     const unUpdate = fx.onUpdate((dt) => {
       gates.update(fx.camera);
       for (const w of weapons) w.update(dt);
+      chains.update(dt, fx.camera);
       if (ghost) {
         const m = ghost.object;
         slab.group.updateWorldMatrix(true, false);
@@ -951,23 +1100,133 @@ const gateOfBabylon: CinematicDef = {
       void fx.cameraTo(PUSH, { duration: 0.5, ease: 'sine.inOut' });
     }, [], 1.05);
 
-    /* ═════ 1.68 — the King descends ═══════════════════════════════════ */
     const cst = gates.st[C]!;
+
+    /* ═════ 1.56 — Enkidu: the Chains of Heaven stake out the King's dais ═ */
+    const tBite = T_CHAIN + CHAIN_FLIGHT;
+    tl.set(chains.fxv, { x: 1, z: 1.1 }, T_CHAIN);
+    tl.fromTo(chains.st, { ext: 0 }, { ext: 1, duration: CHAIN_FLIGHT, ease: 'power1.in', immediateRender: false }, T_CHAIN);
+    tl.fromTo(cst, { rip: 0.1, warp: 0.7 }, { rip: 1, warp: 0, duration: 0.11, ease: 'power2.out', immediateRender: false }, T_CHAIN);
+    tl.call(() => {
+      fx.sfx('vfx_mech', { volume: 0.5, rate: 1.35 });
+      for (const a of chainA) fx.burst({ count: 1, at: a, life: 0.16, size: 0.3, endScale: 0.1, color: HOT, shape: 'star', intensity: 3.6, spin: 4 });
+    }, [], T_CHAIN);
+    tl.call(() => {
+      fx.sfx('clash_hit', { volume: 0.42, rate: 1.3 });
+      fx.shake(0.1);
+      fx.light([ped.x, 0.5, ped.z + 0.4], { color: GOLD, intensity: 9, duration: 0.25 });
+      for (const b of chainB) {
+        const sy = surfaceY(b.x, b.z);
+        fx.shockwave([b.x, sy + 0.006, b.z], { color: GOLD, radius: 0.6, duration: 0.32, facing: 'y', intensity: 2.8, thickness: 0.14 });
+        fx.burst({
+          count: 16,
+          at: [b.x, sy + 0.03, b.z],
+          spread: 0.04,
+          velocity: { dir: [0, 1, 0], cone: 0.9, speed: [1.6, 4] },
+          life: [0.2, 0.4],
+          size: [0.02, 0.04],
+          color: [HOT, GOLD],
+          gravity: 6,
+          drag: 1.8,
+          shape: 'spark',
+          stretch: 0.05,
+          hot: 1,
+          intensity: 3,
+        });
+        fx.burst({
+          count: 5,
+          at: [b.x, sy + 0.03, b.z],
+          spread: 0.05,
+          velocity: { dir: [0, 1, 0], cone: 0.8, speed: [1, 2.6] },
+          life: [0.35, 0.6],
+          size: [0.025, 0.05],
+          color: CHIPS,
+          gravity: 9,
+          drag: 1,
+          shape: 'shard',
+          spin: [-14, 14],
+          blend: 'alpha',
+          intensity: 1,
+        });
+      }
+    }, [], tBite);
+    // pulled taut: a twang down the links, and the white heat of the shot cools to gold
+    tl.set(chains.st, { amp: 0.07 }, tBite);
+    tl.to(chains.st, { amp: 0, duration: 0.4, ease: 'power2.out' }, tBite + 0.01);
+    tl.to(chains.fxv, { x: 0.12, duration: 0.3, ease: 'power2.out' }, tBite);
+    // released: the chains tear out of the stone and reel back into the King's gate before it shuts
+    tl.call(() => {
+      fx.sfx('ui_swap', { volume: 0.4, rate: 0.82 });
+      for (const b of chainB) {
+        const sy = surfaceY(b.x, b.z);
+        fx.burst({
+          count: 8,
+          at: [b.x, sy + 0.03, b.z],
+          spread: 0.04,
+          velocity: { dir: [0, 1, 0], cone: 0.7, speed: [1, 2.4] },
+          life: [0.18, 0.32],
+          size: [0.016, 0.03],
+          color: [HOT, GOLD],
+          drag: 2,
+          shape: 'spark',
+          stretch: 0.04,
+          intensity: 3,
+        });
+        fx.burst({
+          count: 2,
+          at: [b.x, sy + 0.05, b.z],
+          spread: 0.06,
+          velocity: { dir: [0, 1, 0], cone: 1, speed: [0.2, 0.6] },
+          life: [0.45, 0.7],
+          size: [0.18, 0.3],
+          endScale: 2,
+          color: DUST,
+          gravity: -0.4,
+          drag: 2.5,
+          shape: 'smoke',
+          blend: 'alpha',
+          intensity: 0.45,
+        });
+      }
+    }, [], T_UNCHAIN);
+    tl.set(chains.fxv, { x: 0.7 }, T_UNCHAIN);
+    tl.fromTo(chains.st, { whip: 0.16 }, { whip: 0, duration: 0.12, ease: 'power1.out', immediateRender: false }, T_UNCHAIN);
+    tl.to(chains.st, { ext: 0, duration: 0.11, ease: 'power2.in' }, T_UNCHAIN + 0.01);
+
+    /* ═════ 1.68 — Ea: the King descends out of the spiral ══════════════ */
     tl.call(() => {
       void fx.cameraTo(REGAL, { duration: 0.4, ease: 'power2.inOut' });
-      fx.sfx('rarity_epic', { volume: 0.75 });
+      fx.sfx('rarity_epic', { volume: 0.7 });
+      // Ea's three drums spin up
+      fx.sfx('mythic_drill', { volume: 0.42, rate: 0.72 });
+      // the crimson wind of Enuma Elish is drawn into the eye
+      fx.stream({
+        rate: 150,
+        duration: 0.32,
+        count: 0,
+        at: gC,
+        ring: { radius: [0.85, 1.25], axis: 'z' },
+        velocity: { radial: [-2.4, -1.5], swirl: [2.6, 4] },
+        life: [0.26, 0.4],
+        size: [0.014, 0.03],
+        color: [CRIMSON, mixHex(CRIMSON, '#FF3A2A', 0.4), GOLD],
+        drag: 1.4,
+        shape: 'spark',
+        stretch: 0.05,
+        intensity: 3,
+      });
       fx.key({ color: PALE, intensity: 0.95, angle: 0.28, duration: 0.3 });
       fx.post('exposure', 0.76, 0.5);
       fx.shockwave(gatePos[C]!, { color: GOLD, radius: 2.8, duration: 0.5, facing: 'camera', intensity: 2.4, thickness: 0.05 });
       fx.light(gatePos[C]!, { color: GOLD, intensity: 14, attack: 0.2, duration: 0.45, distance: 9 });
       fx.stream({
         rate: 130,
-        duration: 0.5,
+        duration: 0.4,
         count: 0,
         at: gatePos[C]!,
         spread: [0.9, 0.25, 0.4],
         velocity: { dir: [0, -1, 0], cone: 0.35, speed: [0.4, 1.1] },
-        life: [0.5, 0.85],
+        life: [0.45, 0.68],
         size: [0.012, 0.028],
         color: [HOT, GOLD, PALE],
         gravity: 1.2,
@@ -978,6 +1237,7 @@ const gateOfBabylon: CinematicDef = {
       });
     }, [], T_SWELL);
     tl.to(cst, { s: 1.05, i: 1.6, f: 1, duration: 0.3, ease: 'back.out(1.4)' }, T_SWELL);
+    tl.fromTo(cst, { ea: 0 }, { ea: 1, duration: 0.22, ease: 'power2.out', immediateRender: false }, T_SWELL);
     tl.fromTo(cst, { rip: 0.02, warp: 0.8 }, { rip: 1, warp: 0, duration: 0.5, ease: 'power2.out', immediateRender: false }, T_SWELL);
     tl.to(cst, { f: 0.2, duration: 0.4, ease: 'power2.out' }, T_SWELL + 0.3);
 
@@ -1088,8 +1348,9 @@ const gateOfBabylon: CinematicDef = {
     });
     // the camera rises to present the King (and to keep the glass from mirroring the bright ceiling)
     tl.call(() => void fx.cameraTo(PRESENT, { duration: 0.5, ease: 'power2.out' }), [], 2.0);
-    // the King's gate closes behind him
+    // the King's gate closes behind him — dismissed with a snap of the fingers as it shuts
     tl.to(cst, { s: 0, i: 2.2, warp: 0.5, duration: 0.17, ease: 'power3.in' }, 2.05);
+    tl.call(() => fx.sfx('mythic_snap', { volume: 0.5, rate: 0.95 }), [], 2.2);
     tl.call(() => {
       fx.burst({
         count: 26,
@@ -1126,21 +1387,23 @@ const gateOfBabylon: CinematicDef = {
       slab.pulse(1.6, 0.3);
       ghost?.dispose();
       ghost = null;
-      fx.stream({
-        rate: 130,
-        duration: 0.3,
-        count: 0,
-        at: [ped.x, ped.y + 0.05, ped.z],
-        ring: { radius: [0.75, 1.25], axis: 'y' },
-        velocity: { dir: [0, 1, 0], cone: 0.35, speed: [0.5, 1.3] },
-        life: [0.55, 0.95],
-        size: [0.03, 0.055],
-        color: BLOOD,
-        gravity: -1.1,
-        drag: 1.1,
-        shape: 'ember',
-        intensity: 3,
-      });
+      // crimson embers rise at the King's flanks only, drifting outwards: the portrait stays clear
+      for (const sx of [-1, 1] as const)
+        fx.stream({
+          rate: 62,
+          duration: 0.3,
+          count: 0,
+          at: [ped.x + sx * 0.98, ped.y + 0.05, ped.z - 0.12],
+          spread: [0.24, 0.02, 0.36],
+          velocity: { dir: [sx * 0.3, 1, 0], cone: 0.3, speed: [0.5, 1.3] },
+          life: [0.55, 0.95],
+          size: [0.03, 0.055],
+          color: BLOOD,
+          gravity: -1.1,
+          drag: 1.1,
+          shape: 'ember',
+          intensity: 3,
+        });
     }, [], T_LAND);
     tl.call(() => {
       unUpdate();

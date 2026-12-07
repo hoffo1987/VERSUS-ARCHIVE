@@ -1,27 +1,33 @@
 import * as THREE from 'three/webgpu';
-import { float, vec3, uv, uniform, color, abs, floor, fract, hash, length, smoothstep, step, mix } from 'three/tsl';
+import { float, vec3, uv, uniform, color, abs, floor, fract, hash, length, smoothstep, step, mix, sin, positionLocal } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, squash, slabPoint, mixHex } from '../choreo';
 
 /**
- * UN PUGNO. BASTA. — Saitama (One-Punch Man). ~2.6 s (+0.45 s director prelude).
+ * UN PUGNO. BASTA. — Saitama (One-Punch Man). ~2.66 s (+0.45 s director prelude).
  *
  * The director's prelude promises an apocalypse (mythic alarm, the vault goes dark)… and then:
  * 0.00  *click*. Somebody just switches the lights on — a fluorescent stutter, plain white light,
- *       a locked-off static camera. The slab drops 3 cm onto the pedestal like a parcel:
- *       one tiny dust puff, a polite card_place. Nothing else. Silence. Hold. (Awkward.)
- * 1.06  Serious mode: the room snaps dark, a crash zoom onto the portrait, faint manga focus
- *       lines converge on the red glove, the slab leans back a hair, a red-gold knuckle glint.
- * 1.30  ONE PUNCH. Manga impact frame (a few frames of B&W negative ripped by speed lines, then a
- *       gold-white flash) inside a 0.13 s hit-stop under a violent shake; speed lines and stretched
- *       sparks blast straight at the lens. Then the camera is blown back to a wide shot as a single
- *       gigantic red-gold ring sweeps the whole table: every slab on it bounces in the order the
- *       wave reaches it (clatter), dust and grit are blown off the travertine, embers rain down.
- * 1.52  The room quietly returns to plain office lighting.
- * 2.00  Hard cut back to the slab, which has barely moved. Deadpan.
- * 2.20  *ting* — the bald-head shine (a crisp four-point sparkle). Settle by 2.56.
+ *       a locked-off static camera. The slab drops 3 cm onto the pedestal like a parcel, its white
+ *       hero cape unfurling behind it and flopping down on landing: one tiny dust puff, a polite
+ *       card_place. Nothing else.
+ * 0.60  A lone breeze stirs the cape in the silence (the faintest whoosh). Hold. (Awkward.)
+ * 1.06  Serious mode: the air goes dead still, the room snaps dark, a crash zoom onto the portrait,
+ *       faint manga focus lines converge on the red glove, the slab leans back a hair, a red-gold
+ *       knuckle glint.
+ * 1.30  ONE PUNCH. The cape whips back taut (frozen mid-snap in the impact frame: a few frames of B&W
+ *       negative ripped by speed lines, then a gold-white flash) inside a 0.13 s hit-stop under a
+ *       violent shake; speed lines and stretched sparks blast straight at the lens. Then the camera is
+ *       blown back to a wide shot as a single gigantic red-gold ring sweeps the whole table: every slab
+ *       on it bounces in the order the wave reaches it (clatter), dust and grit are blown off the
+ *       travertine, embers rain down, the cape flaps in the gale.
+ * 1.52  The room quietly returns to plain office lighting; the gale dies, the cape sinks back.
+ * 1.94  Hard cut back to the slab, which has barely moved, cape hanging limp. Deadpan.
+ * 2.03  A manga balloon pops out of it: «OK.» (meanwhile the cape rolls away behind the slab).
+ * 2.28  *ting* — the bald-head shine (a crisp four-point sparkle) as the balloon vanishes.
+ *       Settle by 2.62: from 2.31 on, nothing but the slab (and that sparkle on the head).
  * (Real time runs ~0.13 s longer than the timeline because of the hit-stop.)
  */
 
@@ -36,6 +42,9 @@ const DUST = '#B9B09F';
 const DUST_DARK = '#7B7468';
 const GRIT = '#E4DCCB';
 const GLINT = mixHex(RED, GOLD, 0.55);
+const CAPE = '#F3EFE6';
+const PAPER = '#F7F3EA';
+const INK = '#16171A';
 
 /* camera — every pose that frames the slab looks down on it by >= 15°: the tilted-back glass
    then mirrors the dark table instead of the bright room, so the white portrait stays readable. */
@@ -48,15 +57,20 @@ const CRASH_POS = new THREE.Vector3(...CRASH.position);
 /* beats (timeline seconds; the director adds its prelude before 0) */
 const T_DROP = 0.22;
 const T_LAND = 0.42;
+/** The lone breeze of the awkward silence. */
+const T_BREEZE = 0.6;
 const T_WIND = 1.06;
 const T_GLINT = 1.16;
 const T_PUNCH = 1.3;
 /** First instant after the hit-stop (the master timeline crawls at 3 % during the freeze). */
 const T_AFTER = 1.302;
 const T_PLAIN = 1.52;
-const T_CUT = 2.0;
-const T_TING = 2.2;
-const T_SETTLE = 2.4;
+const T_CUT = 1.94;
+const T_OK = 2.03;
+const T_CAPE_OFF = 2.1;
+const T_OK_OUT = 2.25;
+const T_TING = 2.28;
+const T_SETTLE = 2.46;
 
 /* Saitama's portrait, slab-local coordinates (x, y on the face) */
 const FIST = [-0.2, -0.2] as const;
@@ -74,6 +88,10 @@ const KEY_PLAIN = 0.5;
 const AMB_PLAIN = 0.5;
 
 const UP = new THREE.Vector3(0, 1, 0);
+/** Orientation of the DEADPAN camera: the «OK.» balloon faces it exactly, whatever shake is left. */
+const DEADPAN_Q = new THREE.Quaternion().setFromRotationMatrix(
+  new THREE.Matrix4().lookAt(new THREE.Vector3(...DEADPAN.position), new THREE.Vector3(...DEADPAN.target), UP),
+);
 
 /* ── manga speed lines: an open cone of streaks, apex on the fist, mouth at the lens ─────────
    Each angular cell may hold one line spanning v ∈ [tail, head] (v = 0 apex, 1 mouth), jittered
@@ -263,6 +281,189 @@ function makeGlint(fx: FxScope): Glint {
   return { group, mesh, inten };
 }
 
+/* ── Saitama's white hero cape, hung behind the slab ───────────────────────────────────────
+   A plane displaced in TSL, laid out in slab-BODY space (the mesh copies slab.body's world matrix
+   every frame, so it follows drop, squash, wind-up and jab). Its top edge is narrower than the
+   slab and sits 0.2 below its top, so the "shoulders" stay hidden and the cloth only shows where
+   it flares out at the sides and below. `len` 0 rolls it up to a zero-area line behind the slab:
+   that is how it waits (invisible, but drawn, so its lit pipeline compiles during the director's
+   prelude instead of hitching at the reveal) and how it leaves before the final beat.          */
+interface Cape {
+  mesh: THREE.Mesh;
+  /** Cloth clock (advanced by scaled dt: it freezes with the hit-stop). */
+  time: FU;
+  /** Idle flutter 0..1. */
+  wind: FU;
+  /** Gale streaming it back (and flapping) 0..1. */
+  blow: FU;
+  /** 0 rolled up behind the slab … 1 hanging full length. */
+  len: FU;
+}
+
+const CAPE_TOP = 0.6;
+const CAPE_Z = -0.085;
+/* hem ~ at the slab's bottom edge: the cloth shows as flared, fluttering wings, never as a stand on the pedestal */
+const CAPE_LEN = 1.4;
+const CAPE_TOP_W = 0.84;
+const CAPE_HEM_W = 1.32;
+
+function makeCape(fx: FxScope): Cape {
+  const time = uniform(0);
+  const wind = uniform(0);
+  const blow = uniform(0);
+  const len = uniform(0);
+  const tint = uniform(new THREE.Color(CAPE));
+  const mat = fx.track(new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.92, metalness: 0 }));
+  const s = float(0.5).sub(positionLocal.y); // 0 shoulders … 1 hem
+  const xr = positionLocal.x; // -0.5 … 0.5
+  const amp = s.pow(1.4);
+  const ph = s.mul(6.2).sub(time.mul(5.4)).add(xr.mul(2.6));
+  const ripple = sin(ph).mul(0.16).add(sin(s.mul(11.0).sub(time.mul(8.7)).add(xr.mul(5.1))).mul(0.06));
+  const flap = sin(s.mul(19.0).sub(time.mul(31.0)).add(xr.mul(3.3)));
+  const flutter = wind.add(blow).min(1.0);
+  // vertical drape folds fanning out from the shoulders (always there; the breeze slides them sideways)
+  const fold = sin(
+    xr
+      .mul(Math.PI * 11)
+      .add(0.7)
+      .add(sin(s.mul(4.0).sub(time.mul(3.1))).mul(wind).mul(0.9))
+      .add(flap.mul(blow).mul(0.5)),
+  );
+  const width = mix(float(CAPE_TOP_W), mix(float(CAPE_TOP_W), float(CAPE_HEM_W), s.pow(0.75)), len);
+  const sway = sin(s.mul(3.1).sub(time.mul(3.3))).mul(wind).mul(amp).mul(0.18);
+  // wavy side edges (the front camera only sees x/y): they breathe in and out, gently even in still air
+  const edge = xr
+    .mul(2.0)
+    .mul(s)
+    .mul(sin(s.mul(7.5).add(0.6)).mul(0.025).add(sin(s.mul(8.0).sub(time.mul(4.2)).add(xr.mul(3.0))).mul(flutter).mul(0.05)));
+  // scalloped hem: the drape folds plus a wave running along it in the wind
+  const hem = s.mul(s).mul(fold.mul(0.035).add(sin(xr.mul(10.0).sub(time.mul(4.0))).mul(flutter.mul(0.05).add(0.012))));
+  // every offset from the shoulder line scales with `len`, so len 0 collapses to a line (zero area)
+  const dy = s.mul(-CAPE_LEN).add(blow.mul(s.pow(1.2)).mul(CAPE_LEN * 0.85)).add(hem);
+  const dz = s
+    .mul(-0.05)
+    .sub(s.mul(s).mul(0.25)) // bowed backwards, away from the slab
+    .add(fold.mul(s).mul(0.012))
+    .add(ripple.mul(wind).mul(amp))
+    .sub(blow.mul(s).mul(CAPE_LEN * 0.8))
+    .add(flap.mul(blow).mul(amp).mul(0.1));
+  mat.positionNode = vec3(xr.mul(width).add(sway.add(edge).mul(len)), dy.mul(len).add(CAPE_TOP), dz.mul(len).add(CAPE_Z));
+  // fake fold shading riding the same waves (the plane keeps its flat normal)
+  const shade = float(0.86)
+    .add(fold.mul(s.mul(0.65).add(0.35)).mul(0.13))
+    .add(sin(ph.add(1.3)).mul(flutter).mul(0.1))
+    .add(flap.mul(blow).mul(amp).mul(0.06))
+    .sub(s.mul(0.06));
+  mat.colorNode = tint.mul(shade);
+  // emissive lift: white cloth, not grey, under the grazing key light of the dim vault
+  mat.emissiveNode = tint.mul(shade).mul(0.28);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 12, 24), mat);
+  mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  return { mesh, time, wind, blow, len };
+}
+
+/* ── the deadpan «OK.» manga balloon: canvas lettering drawn once, popped from its tail tip ── */
+const OK_FONT = (px: number): string => `700 ${px}px Oswald, "Arial Black", Impact, sans-serif`;
+if (typeof document !== 'undefined' && document.fonts) void document.fonts.load(OK_FONT(160), 'OK.').catch(() => undefined);
+const OK_CW = 512;
+const OK_CH = 320;
+/** World size of the balloon plane. */
+const OK_W = 0.8;
+const OK_H = (OK_W * OK_CH) / OK_CW;
+/** Tail tip on the canvas (px) and on the plane (world, from its centre). */
+const OK_TIP_PX = [30, 300] as const;
+const OK_TIP = [(OK_TIP_PX[0] / OK_CW - 0.5) * OK_W, (0.5 - OK_TIP_PX[1] / OK_CH) * OK_H] as const;
+/** Where the tail tip lands, camera-right of the bald head: right on the slab's edge. */
+const OK_TIP_RIGHT = 0.47;
+
+function drawBalloon(canvas: HTMLCanvasElement): void {
+  const c = canvas.getContext('2d');
+  if (!c) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, OK_CW, OK_CH);
+  c.lineJoin = 'round';
+  c.lineWidth = 14;
+  c.strokeStyle = INK;
+  c.fillStyle = PAPER;
+  const tail = (): void => {
+    c.beginPath();
+    c.moveTo(180, 194);
+    c.quadraticCurveTo(112, 262, OK_TIP_PX[0], OK_TIP_PX[1]);
+    c.quadraticCurveTo(140, 272, 238, 222);
+    c.closePath();
+  };
+  const body = (): void => {
+    c.beginPath();
+    c.ellipse(306, 142, 184, 112, -0.05, 0, Math.PI * 2);
+  };
+  // ink both outlines, then paper both fills: one balloon with a single outer keyline
+  tail();
+  c.stroke();
+  body();
+  c.stroke();
+  tail();
+  c.fill();
+  body();
+  c.fill();
+  let size = 170;
+  c.font = OK_FONT(size);
+  const w = c.measureText('OK.').width;
+  if (w > 250) size = Math.floor((size * 250) / w);
+  c.font = OK_FONT(size);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = INK;
+  c.fillText('OK.', 304, 150);
+}
+
+interface Balloon {
+  /** Placed + oriented at its line. */
+  anchor: THREE.Group;
+  /** Scale / wobble around the tail tip. */
+  pop: THREE.Group;
+}
+
+function makeBalloon(fx: FxScope): Balloon {
+  const canvas = document.createElement('canvas');
+  canvas.width = OK_CW;
+  canvas.height = OK_CH;
+  drawBalloon(canvas);
+  const tex = fx.track(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  if (document.fonts && !document.fonts.check(OK_FONT(160), 'OK.')) {
+    void document.fonts
+      .load(OK_FONT(160), 'OK.')
+      .then(() => {
+        if (fx.isDisposed) return;
+        drawBalloon(canvas);
+        tex.needsUpdate = true;
+      })
+      .catch(() => undefined);
+  }
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+  );
+  mat.map = tex;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(OK_W, OK_H), mat);
+  mesh.position.set(-OK_TIP[0], -OK_TIP[1], 0);
+  mesh.renderOrder = 38;
+  mesh.frustumCulled = false;
+  // sub-pixel but drawn from the first frame: the pipeline compiles during the prelude
+  const pop = new THREE.Group();
+  pop.scale.set(0.001, 0.001, 1);
+  pop.add(mesh);
+  const anchor = new THREE.Group();
+  anchor.add(pop);
+  fx.add(anchor);
+  return { anchor, pop };
+}
+
+const _right = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+
 const onePunch: CinematicDef = {
   id: 'one-punch',
   title: 'UN PUGNO. BASTA.',
@@ -281,7 +482,25 @@ const onePunch: CinematicDef = {
     const blast = makeSpeedCone(fx, { length: 3.1, radius: 2.7, lines: 120, seed: 31, density: 0.72 });
     const ring = makeTableRing(fx, RING_R);
     const glint = makeGlint(fx);
+    const cape = makeCape(fx);
+    const ok = makeBalloon(fx);
     ring.mesh.position.copy(tableC);
+    ok.anchor.position.copy(pedestalTop);
+
+    // the cape rides slab.body (zero allocations: one scratch matrix)
+    const capeInv = new THREE.Matrix4();
+    const followCape = (): void => {
+      fx.root.updateWorldMatrix(true, false);
+      slab.body.updateWorldMatrix(true, false);
+      capeInv.copy(fx.root.matrixWorld).invert();
+      cape.mesh.matrix.multiplyMatrices(capeInv, slab.body.matrixWorld);
+      cape.mesh.matrixWorldNeedsUpdate = true;
+    };
+    followCape();
+    fx.onUpdate((dt) => {
+      cape.time.value += dt;
+      followCape();
+    });
 
     /* ── BEAT 1 · anticlimax ─────────────────────────────────────────────── */
 
@@ -323,6 +542,18 @@ const onePunch: CinematicDef = {
       });
     }, [], T_LAND);
 
+    // the cape unfurls as the parcel drops, trailing up a touch, then flops down on landing
+    tl.set(cape.blow, { value: 0.32 }, T_DROP);
+    tl.set(cape.wind, { value: 0.45 }, T_DROP);
+    tl.fromTo(cape.len, { value: 0 }, { value: 1, duration: 0.14, ease: 'power2.out', immediateRender: false }, T_DROP);
+    tl.to(cape.blow, { value: 0, duration: 0.34, ease: 'back.out(2.2)' }, T_LAND);
+    tl.to(cape.wind, { value: 0.12, duration: 0.3, ease: 'power2.out' }, T_LAND);
+
+    // …and in the awkward silence, a lone breeze stirs it (classic hero-in-the-wind shot, minus the hero part)
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.16, rate: 0.5 }), [], T_BREEZE);
+    tl.to(cape.wind, { value: 0.85, duration: 0.24, ease: 'sine.inOut' }, T_BREEZE);
+    tl.to(cape.wind, { value: 0.25, duration: 0.22, ease: 'sine.inOut' }, T_BREEZE + 0.24);
+
     /* ── BEAT 2 · serious mode ───────────────────────────────────────────── */
 
     tl.call(() => {
@@ -337,6 +568,8 @@ const onePunch: CinematicDef = {
     tl.fromTo(focus.tail, { value: 1.2 }, { value: 0.36, duration: 0.2, ease: 'power3.out', immediateRender: false }, T_WIND);
     tl.fromTo(focus.inten, { value: 0 }, { value: 1.7, duration: 0.08, ease: 'none', immediateRender: false }, T_WIND);
     tl.to(focus.inten, { value: 0, duration: 0.05, ease: 'none' }, T_PUNCH - 0.05);
+    // serious mode: the air goes dead still
+    tl.to(cape.wind, { value: 0.03, duration: 0.12, ease: 'power2.out' }, T_WIND);
     // wind-up: the slab leans back a hair, the glove side twisting away
     tl.to(slab.body.rotation, { x: -0.03, y: -0.07, duration: 0.2, ease: 'power2.out' }, T_WIND);
     tl.to(slab.body.position, { z: -0.08, duration: 0.2, ease: 'power2.out' }, T_WIND);
@@ -349,7 +582,9 @@ const onePunch: CinematicDef = {
 
     /* ── BEAT 3 · ONE PUNCH ──────────────────────────────────────────────── */
 
-    // the jab — the slab itself barely moves
+    // the jab — the slab itself barely moves; its own wind whips the cape back (frozen by the hit-stop at ~98 %)
+    tl.to(cape.blow, { value: 1, duration: 0.05, ease: 'expo.out' }, T_PUNCH - 0.03);
+    tl.set(cape.wind, { value: 0.6 }, T_PUNCH - 0.03);
     tl.to(slab.body.rotation, { x: 0.05, y: 0.04, duration: 0.035, ease: 'power4.out' }, T_PUNCH - 0.035);
     tl.to(slab.body.position, { z: 0.14, duration: 0.035, ease: 'power4.out' }, T_PUNCH - 0.035);
 
@@ -484,10 +719,28 @@ const onePunch: CinematicDef = {
       fx.post('saturation', 1.0, 0.8);
       fx.post('vignette', 0.75, 0.8);
     }, [], T_PLAIN);
+    // the gale dies, the cape sinks back and hangs limp by the cut
+    tl.to(cape.blow, { value: 0, duration: 0.42, ease: 'power2.inOut' }, T_PLAIN);
+    tl.to(cape.wind, { value: 0.05, duration: 0.42, ease: 'power1.out' }, T_PLAIN);
 
     /* ── BEAT 4 · deadpan ────────────────────────────────────────────────── */
 
     tl.call(() => void fx.cameraTo(DEADPAN, { duration: 0.01, ease: 'none' }), [], T_CUT);
+
+    // «OK.» — the balloon pops out of the slab's edge, tail first, with the same click that lit the room
+    tl.call(() => {
+      slabPoint(ctx, HEAD[0], HEAD[1], 0.1, tmp);
+      _right.set(1, 0, 0).applyQuaternion(DEADPAN_Q);
+      _fwd.set(0, 0, -1).applyQuaternion(DEADPAN_Q);
+      ok.anchor.position.copy(tmp).addScaledVector(_right, OK_TIP_RIGHT).addScaledVector(_fwd, -0.12);
+      ok.anchor.quaternion.copy(DEADPAN_Q);
+      fx.sfx('ui_click', { volume: 0.5, rate: 1.2 });
+    }, [], T_OK);
+    tl.fromTo(ok.pop.scale, { x: 0.001, y: 0.001 }, { x: 1, y: 1, duration: 0.12, ease: 'back.out(2.6)', immediateRender: false }, T_OK);
+    tl.fromTo(ok.pop.rotation, { z: 0.16 }, { z: 0, duration: 0.18, ease: 'back.out(3)', immediateRender: false }, T_OK);
+    tl.to(ok.pop.scale, { x: 0.001, y: 0.001, duration: 0.06, ease: 'power2.in' }, T_OK_OUT);
+    // the cape rolls away behind the slab while everyone reads the balloon
+    tl.to(cape.len, { value: 0, duration: 0.16, ease: 'power2.in' }, T_CAPE_OFF);
     tl.call(() => {
       slabPoint(ctx, HEAD[0], HEAD[1], 0.12, tmp);
       glint.group.position.copy(tmp);

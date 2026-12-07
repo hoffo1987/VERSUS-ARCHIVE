@@ -13,6 +13,7 @@ import {
   clamp,
   floor,
   fract,
+  length,
   mod,
   hash,
   mix,
@@ -44,17 +45,23 @@ import { reveal, enterFrom, settle, mixHex } from '../choreo';
  *       heroic low angle. Chunky rocks tear out of the table around the pedestal (dust, pebbles, faint gold
  *       fissures) and float up on slow negative gravity, tumbling. Silver-white sparks crawl upward, the
  *       table slabs chatter, and a diegetic archive plate ("LIVELLO DI POTENZA") starts counting.
- * 0.56  INHALE. The key light dies, sparks are sucked into the axis, the frame dims a hair.
- * 0.70  ERUPTION. A silver-white plasma column with gold edges blasts out of the pedestal straight into the
- *       key light (white-out < 0.12 s, hit-stop, the table slabs jump, a debris ring and dust are blown
- *       off the table); ascending flashes race up the column and the camera tilts up to follow it.
+ * 0.22  KA-ME-HA-ME. A cyan ki orb is cupped at Goku's hip (left of the axis) and swells in four beats,
+ *       electric veins crawling over it, sparks sucked into it; it is drawn back towards the hip.
+ * 0.56  INHALE. The key light dies and the orb compresses to a white-hot pearl: the only light in the vault.
+ * 0.64  The hands thrust: the orb snaps into the axis. 0.70 "HA!": it is fired straight up as a cyan beam.
+ * 0.70  ERUPTION. The beam is swallowed by a silver-white plasma column with gold edges that blasts out of
+ *       the pedestal into the key light (white-out < 0.12 s, hit-stop, the table slabs jump, a debris ring and
+ *       dust are blown off the table); ascending flashes race up the column and the camera tilts up with it.
  * 0.95 / 1.17 / 1.37  The aura BREATHES three times: the column swells, ground shockwaves roll out, the
  *       rocks bob higher, blue crackles lick the column. Right before pulse 1 the plate hits 08001, turns
  *       orange and reads "PIÙ DI 8000!" (the Italian dub's line); it glitches, cracks and pulse 2 SHATTERS it.
- * 1.45  A held breath, then CALM CONTROL (1.55): the slab rises out of the pedestal inside the quieted,
- *       translucent column, a thin gold aura outline hugging it, while the camera cranes up to look down on it.
+ * 1.45  A held breath, then ULTRA INSTINCT (1.55): the slab rises out of the pedestal inside the quieted,
+ *       translucent column under a cool silver key, wrapped in a calm silver flame aura (tongues licking up
+ *       over the top edge, the outline wavering like heat haze, silver motes drifting up), while the camera
+ *       cranes up to look down on it.
  * 1.92  The column collapses to a hairline and releases a vertical silver flash (beams + a hairline cut
- *       through the axis); the levitating rocks drop and crumble on the table, embers drift down. Settled by 2.50.
+ *       through the axis, the aura flares once and is gone by 2.30); the levitating rocks drop and crumble on
+ *       the table, embers drift down behind the slab. Settled by 2.50.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -73,6 +80,11 @@ const ROCK_C = '#7E7366';
 const ROCK_DARK = '#3F3A35';
 const DUST = '#9A9083';
 const DUST_DARK = '#6B645B';
+/* Kamehameha cyan + Ultra Instinct silver */
+const KAME = '#6FC8FF';
+const KAME_CORE = '#E8F8FF';
+const UI_SILVER = '#E2E9FF';
+const UI_TIP = '#AFC4FF';
 
 /* beats (timeline seconds; the director adds a 0.45 s prelude before 0) */
 const T_PLATE = 0.1;
@@ -80,6 +92,9 @@ const T_CHARGE = 0.1;
 const T_CONVERGE = 0.4;
 const T_INHALE = 0.56;
 const T_ERUPT = 0.7;
+/** Ka-me-ha-me: four swells of the orb cupped at the hip; the hands thrust it into the axis right before "HA!". */
+const T_KA = [0.22, 0.32, 0.42, 0.52] as const;
+const T_THRUST = T_ERUPT - 0.06;
 const PULSES = [0.95, 1.17, 1.37] as const;
 /** 08001: "è più di ottomila!" lands just before pulse 1, the readout breaks on pulse 2. */
 const T_OVER = 0.9;
@@ -101,6 +116,10 @@ const PED_Z = PEDESTAL.z;
 const COL_H = 9.2;
 /** Stylised gravity for the falling rocks (units/s²). */
 const G = 26;
+/* the ki orb: cupped at the hip (camera-left of the axis), drawn back, then thrust into the axis */
+const ORB_HIP = new THREE.Vector3(PED_X - 0.42, 0.95, PED_Z + 0.2);
+const ORB_BACK = new THREE.Vector3(PED_X - 0.56, 0.9, PED_Z + 0.06);
+const ORB_FIRE = new THREE.Vector3(PED_X, 0.82, PED_Z);
 
 /* ── plasma column: silver-white core, gold fresnel edges, streaky noise racing upward ───────── */
 interface Column {
@@ -452,31 +471,99 @@ function rockMaterial(fx: FxScope, base: string, glow: FU, glowCol: CU): THREE.M
   return m;
 }
 
-/* ── aura outline: a rim-only glowing slab silhouette (no interior fill, so the portrait stays crisp) ── */
+/* ── Ultra Instinct aura: calm silver flame tongues licking up from the slab outline, the outline itself
+      wavering like heat haze. Rim only (nothing inside the silhouette), so the portrait stays crisp. ── */
 interface Aura {
   mesh: THREE.Mesh;
   opacity: FU;
+  /** Flame reach multiplier (1 = calm; > 1 flares the tongues). */
+  lick: FU;
 }
 
-function makeAura(fx: FxScope, col: string, intensity: number): Aura {
+function makeUltraAura(fx: FxScope, intensity: number): Aura {
   const opacity = uniform(0);
+  const lick = uniform(1);
+  const inten = uniform(intensity);
+  const cCore = uniform(new THREE.Color(UI_SILVER));
+  const cTip = uniform(new THREE.Color(UI_TIP));
   const mat = fx.track(
     new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
   );
-  const PAD = 0.32;
-  const q = uv().sub(0.5).mul(vec2(SLAB.W + PAD, SLAB.H + PAD));
-  const sd = max(abs(q.x).sub(SLAB.W / 2 + 0.01), abs(q.y).sub(SLAB.H / 2 + 0.01));
-  // sharp line just outside the bezel + a soft outward glow, nothing inside the silhouette
-  const line = smoothstep(0.028, 0.0, abs(sd));
-  const halo = smoothstep(0.14, 0.0, sd).mul(step(0.0, sd)).mul(0.3);
-  mat.colorNode = color(col).mul(intensity);
-  mat.opacityNode = line.add(halo).mul(opacity).min(1.0);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.W + PAD, SLAB.H + PAD), mat);
+  const PW = SLAB.W + 0.8;
+  const PH = SLAB.H + 1.0;
+  const p = uv().sub(0.5).mul(vec2(PW, PH));
+  // heat haze: the outline wavers like air above a flame
+  const shimmer = mx_noise_float(vec3(p.y.mul(7.0).sub(time.mul(6.0)), p.x.mul(3.0), 1.7)).mul(0.012);
+  const sd = max(abs(p.x).sub(SLAB.W / 2 + 0.012), abs(p.y).sub(SLAB.H / 2 + 0.012)).add(shimmer);
+  const outside = step(0.0, sd);
+  const line = smoothstep(0.02, 0.0, abs(sd));
+  // flame field scrolling upward; tongues are short at the sides and bottom, tall over the top edge
+  const field = mx_noise_float(vec3(p.x.mul(6.5), p.y.mul(2.4).sub(time.mul(2.8)), 0.0))
+    .mul(0.35)
+    .add(0.5)
+    .add(mx_noise_float(vec3(p.x.mul(14.0), p.y.mul(5.0).sub(time.mul(4.4)), 5.3)).mul(0.15));
+  const reach = mix(float(0.06), float(0.44), smoothstep(-0.2, SLAB.H / 2, p.y)).mul(lick);
+  const k = clamp(sd.div(reach), 0.0, 1.0);
+  const tongue = smoothstep(k.mul(0.8), k.mul(0.8).add(0.18), field).mul(float(1).sub(k)).mul(outside);
+  // silver at the root → cool blue-silver tips; the outline itself runs white
+  mat.colorNode = mix(cCore, cTip, k).mul(inten).add(vec3(1, 1, 1).mul(line.mul(0.8)));
+  mat.opacityNode = line.add(tongue.mul(0.7)).mul(opacity).min(1.0);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), mat);
   mesh.renderOrder = 26;
   mesh.frustumCulled = false;
   mesh.visible = false;
   fx.add(mesh);
-  return { mesh, opacity };
+  return { mesh, opacity, lick };
+}
+
+/* ── the Kamehameha orb: white core, cyan fresnel shell, electric veins + a camera-facing glow card ── */
+interface KiOrb {
+  group: THREE.Group;
+  halo: THREE.Mesh;
+  env: FU;
+  /** 0 = cyan ball → 1 = compressed white-hot pearl. */
+  heat: FU;
+}
+
+function makeKiOrb(fx: FxScope): KiOrb {
+  const env = uniform(0);
+  const heat = uniform(0);
+  const cBlue = uniform(new THREE.Color(KAME));
+  const cCore = uniform(new THREE.Color(KAME_CORE));
+  const additive = (side: THREE.Side): THREE.MeshBasicNodeMaterial =>
+    fx.track(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side, blending: THREE.AdditiveBlending }));
+
+  const ballMat = additive(THREE.FrontSide);
+  const f = abs(dot(normalView, positionViewDirection));
+  const rim = float(1).sub(f);
+  const n = mx_noise_float(positionLocal.mul(3.2).add(vec3(time.mul(2.1), time.mul(-3.4), time.mul(1.3))));
+  const veins = smoothstep(0.09, 0.0, abs(n));
+  const coreAmt = f.pow(mix(float(3.0), float(1.1), heat));
+  ballMat.colorNode = mix(cBlue.mul(2.2), cCore.mul(3.2), coreAmt).add(cCore.mul(veins.mul(2.5)));
+  ballMat.opacityNode = rim.pow(1.4).mul(0.85).add(coreAmt.mul(0.9)).add(veins.mul(0.5)).mul(env).min(1.0);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), ballMat);
+  ball.renderOrder = 28;
+  ball.frustumCulled = false;
+
+  const haloMat = additive(THREE.DoubleSide);
+  const q = uv().sub(0.5).mul(2.0);
+  const r = length(q);
+  const dir = q.div(max(r, 0.001));
+  const glowR = smoothstep(1.0, 0.0, r).pow(3.0);
+  const rays = smoothstep(0.62, 1.0, mx_noise_float(vec3(dir.mul(2.6), time.mul(5.0))).mul(0.5).add(0.5)).mul(smoothstep(1.0, 0.15, r));
+  haloMat.colorNode = mix(cBlue, cCore, glowR.mul(heat.mul(0.6).add(0.3))).mul(2.0);
+  haloMat.opacityNode = glowR.mul(0.75).add(rays.mul(0.5)).mul(env).min(1.0);
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), haloMat);
+  halo.scale.setScalar(5.2);
+  halo.renderOrder = 27;
+  halo.frustumCulled = false;
+
+  const group = new THREE.Group();
+  group.add(halo, ball);
+  group.position.copy(ORB_HIP);
+  group.scale.setScalar(0.0001);
+  fx.add(group);
+  return { group, halo, env, heat };
 }
 
 const _fwd = new THREE.Vector3();
@@ -527,6 +614,7 @@ const ultraSurge: CinematicDef = {
     });
     const streaks = makeStreaks(fx, 1.05, ORANGE);
     const plate = makePlate(fx, ORANGE);
+    const orb = makeKiOrb(fx);
 
     // rocks start brown-grey with a faint warm rim; they only catch real gold light at the eruption
     const glow = uniform(0.25);
@@ -572,7 +660,7 @@ const ultraSurge: CinematicDef = {
     const bob = { v: 1 };
     const spinBoost = { v: 0 };
     const aura = { s: 1.02 };
-    const auraFx = makeAura(fx, GOLD, 2.4);
+    const auraFx = makeUltraAura(fx, 2.4);
     let auraMesh: THREE.Object3D | null = null;
     let clock = 0;
     fx.onUpdate((dt) => {
@@ -583,6 +671,7 @@ const ultraSurge: CinematicDef = {
         rk.inner.rotateOnAxis(rk.axis, rk.spin * dt * (1 + spinBoost.v * 2.5));
       }
       plate.group.quaternion.copy(fx.camera.quaternion);
+      orb.halo.quaternion.copy(fx.camera.quaternion);
       if (auraMesh) {
         slab.group.updateWorldMatrix(true, false);
         slab.group.matrixWorld.decompose(auraMesh.position, auraMesh.quaternion, auraMesh.scale);
@@ -756,17 +845,43 @@ const ultraSurge: CinematicDef = {
     tl.to(plate.wipe, { value: 1, duration: 0.24, ease: 'power2.out' }, T_PLATE + 0.04);
     tl.to(plate.value, { value: 2480, duration: 0.5, ease: 'power2.in' }, T_PLATE + 0.12);
 
+    /* ── ka-me-ha-me: the ki orb cupped at the hip swells in four beats and is drawn back ─────── */
+    tl.to(orb.env, { value: 1, duration: 0.06 }, T_KA[0]);
+    tl.to(orb.group.position, { x: ORB_BACK.x, y: ORB_BACK.y, z: ORB_BACK.z, duration: T_THRUST - T_KA[0], ease: 'sine.inOut' }, T_KA[0]);
+    T_KA.forEach((t, i) => {
+      const s = 0.07 + i * 0.045;
+      tl.to(orb.group.scale, { x: s, y: s, z: s, duration: 0.09, ease: 'back.out(3)' }, t);
+      tl.call(() => {
+        const at = orb.group.position.clone();
+        // a ring of cyan sparks sucked into the cupped hands
+        fx.burst({
+          count: 12 + i * 3,
+          at,
+          ring: { radius: [0.3, 0.5], axis: 'z' },
+          velocity: { radial: [-2.6, -1.8] },
+          life: [0.13, 0.18],
+          size: [0.014, 0.026],
+          color: [KAME, KAME_CORE, WHITE],
+          shape: 'spark',
+          stretch: 0.04,
+          intensity: 3.2,
+        });
+        fx.light(at, { color: KAME, intensity: 3 + i * 2.2, duration: 0.16, distance: 4 });
+      }, [], t);
+    });
+
     /* ── inhale ──────────────────────────────────────────────────────── */
     tl.call(() => {
+      // the vault's energy is sucked into the orb (a camera-facing ring converging on the hands)
       fx.burst({
-        count: 110,
-        at: [PED_X, 1.0, PED_Z],
-        ring: { radius: [2.3, 3.0] },
-        spread: [0.05, 0.75, 0.05],
-        velocity: { radial: [-5.6, -4.2] },
-        life: [0.38, 0.48],
+        count: 90,
+        at: orb.group.position.clone(),
+        ring: { radius: [1.3, 1.9], axis: 'z' },
+        spread: [0.05, 0.05, 0.25],
+        velocity: { radial: [-5.6, -4.4] },
+        life: [0.26, 0.32],
         size: [0.018, 0.036],
-        color: [SILVER, WHITE, GOLD_PALE],
+        color: [SILVER, WHITE, KAME, GOLD_PALE],
         shape: 'spark',
         stretch: 0.05,
         intensity: 3,
@@ -778,13 +893,40 @@ const ultraSurge: CinematicDef = {
       fx.fov(-3);
       fx.pedestalGlow(WHITE, 3.5, 0.12);
       fx.crack(top, { radius: 0.9, color: SILVER, intensity: 1.8, duration: 0.5, scale: 4.2 });
+      // the compressed orb is the only light left in the vault
+      fx.light(ORB_BACK, { color: KAME, intensity: 9, attack: 0.1, duration: 0.08, distance: 5 });
     }, [], T_INHALE);
+    // the orb compresses to a white-hot pearl…
+    tl.to(orb.group.scale, { x: 0.12, y: 0.12, z: 0.12, duration: 0.08, ease: 'power3.in' }, T_INHALE);
+    tl.to(orb.heat, { value: 1, duration: 0.08 }, T_INHALE);
+    // …the hands thrust it into the axis (a cyan smear behind it)…
+    tl.to(orb.group.position, { x: ORB_FIRE.x, y: ORB_FIRE.y, z: ORB_FIRE.z, duration: 0.05, ease: 'power3.in' }, T_THRUST);
+    tl.call(() => {
+      fx.slash([(ORB_BACK.x + ORB_FIRE.x) / 2, (ORB_BACK.y + ORB_FIRE.y) / 2, (ORB_BACK.z + ORB_FIRE.z) / 2], {
+        angle: Math.atan2(ORB_FIRE.y - ORB_BACK.y, ORB_FIRE.x - ORB_BACK.x),
+        length: 0.75,
+        width: 0.1,
+        color: KAME,
+        duration: 0.14,
+        intensity: 3,
+        facing: 'camera',
+      });
+    }, [], T_THRUST);
+    // …and "HA!": the orb bursts and fires straight up (the column swallows the beam a beat later)
+    tl.to(orb.group.scale, { x: 0.42, y: 0.42, z: 0.42, duration: 0.06, ease: 'power2.out' }, T_ERUPT);
+    tl.to(orb.env, { value: 0, duration: 0.09 }, T_ERUPT + 0.02);
+    tl.call(() => {
+      fx.sfx('mythic_laser', { volume: 0.45, rate: 0.8 });
+      fx.beam(ORB_FIRE, [PED_X, COL_H, PED_Z], { color: KAME, width: 0.55, duration: 0.26, attack: 0.03, intensity: 6 });
+      fx.sphere(ORB_FIRE, { mode: 'shell', radius: 1.3, duration: 0.28, color: KAME, intensity: 1.2 });
+    }, [], T_ERUPT);
+    tl.call(() => fx.remove(orb.group), [], T_ERUPT + 0.12);
 
     /* ── BEAT 2 · eruption ───────────────────────────────────────────── */
     let sheath: ReturnType<typeof fx.pillar> | null = null;
     tl.call(() => {
       fx.sfx('vfx_impact', { volume: 0.9, rate: 0.85 });
-      fx.flash('#F4F6FF', 0.34, 0.12);
+      fx.flash('#EAF6FF', 0.34, 0.12);
       fx.hitStop(0.06, 0.05);
       fx.shake(0.55);
       fx.fov(8);
@@ -1069,19 +1211,44 @@ const ultraSurge: CinematicDef = {
       auraFx.mesh.visible = true;
       auraMesh = auraFx.mesh;
     }, [], T_REVEAL);
-    // a thin gold aura outline hugging the slab (rim only), flaring and expanding with the silver flash
-    tl.to(auraFx.opacity, { value: 0.55, duration: 0.25, ease: 'power2.out' }, T_REVEAL);
-    tl.to(auraFx.opacity, { value: 0.9, duration: 0.06 }, T_FLASH);
-    tl.to(aura, { s: 1.12, duration: 0.5, ease: 'power2.out' }, T_FLASH);
-    tl.to(auraFx.opacity, { value: 0, duration: 0.36, ease: 'power2.in' }, T_FLASH + 0.06);
+    // Ultra Instinct: a calm silver flame aura hugging the slab (rim only); it flares once with the silver flash
+    // and is gone by 2.30, so the last beat leaves the portrait clean
+    tl.to(auraFx.opacity, { value: 0.6, duration: 0.25, ease: 'power2.out' }, T_REVEAL);
+    tl.fromTo(auraFx.lick, { value: 0.4 }, { value: 1, duration: 0.35, ease: 'sine.out', immediateRender: false }, T_REVEAL);
+    tl.to(auraFx.opacity, { value: 1, duration: 0.05 }, T_FLASH);
+    tl.to(auraFx.lick, { value: 1.6, duration: 0.08, ease: 'power2.out' }, T_FLASH);
+    tl.to(aura, { s: 1.1, duration: 0.4, ease: 'power2.out' }, T_FLASH);
+    tl.to(auraFx.opacity, { value: 0, duration: 0.24, ease: 'power2.out' }, T_FLASH + 0.05);
     tl.call(() => {
       auraMesh = null;
       fx.remove(auraFx.mesh);
-    }, [], T_FLASH + 0.44);
-    // the column quiets to a translucent veil so Goku reads crisply inside it
+    }, [], T_FLASH + 0.32);
+    // the column quiets to a translucent veil so Goku reads crisply inside it; the key turns a cool, calm silver
     tl.to(column.env, { value: 0.22, duration: 0.2, ease: 'sine.inOut' }, T_CALM);
     tl.to(inner.env, { value: 0.1, duration: 0.2, ease: 'sine.inOut' }, T_CALM);
-    tl.call(() => fx.key({ intensity: 1.0, duration: 0.3 }), [], T_CALM);
+    tl.call(() => {
+      fx.key({ color: '#E6ECFF', intensity: 1.0, duration: 0.3 });
+      fx.haze(SILVER, 0.08, 0.5);
+      // heat-haze motes drifting up round the silhouette (spawned just behind the slab plane: only the ones
+      // outside the silhouette show)
+      fx.stream({
+        rate: 46,
+        duration: T_COLLAPSE - T_CALM,
+        count: 0,
+        at: [core.x, core.y, core.z - 0.12],
+        ring: { radius: [0.62, 0.98], axis: 'z' },
+        velocity: { dir: [0, 1, 0], cone: 0.15, speed: [0.25, 0.6] },
+        life: [0.4, 0.7],
+        size: [0.012, 0.022],
+        endScale: 0.4,
+        color: [UI_SILVER, WHITE, UI_TIP],
+        drag: 0.5,
+        gravity: -0.4,
+        shape: 'spark',
+        stretch: 0.12,
+        intensity: 2.2,
+      });
+    }, [], T_CALM);
     tl.to(spinBoost, { v: 0, duration: 0.3 }, T_CALM);
 
     // collapse: a short brighten, pinch to a hairline…
@@ -1129,11 +1296,11 @@ const ultraSurge: CinematicDef = {
       fx.key({ color: '#FFF1DC', intensity: 0.95, angle: 0.25, duration: 0.35 });
       fx.pedestalGlow(GOLD, 2.6, 0.4);
       slab.pulse(2.6, 1.0);
-      // embers drifting down through the dissolving light
+      // embers drifting down through the dissolving light (behind the slab, never across the portrait)
       fx.burst({
-        count: 44,
-        at: [PED_X, 2.7, PED_Z],
-        spread: [1.6, 0.6, 0.8],
+        count: 32,
+        at: [PED_X, 2.7, PED_Z - 0.45],
+        spread: [1.6, 0.6, 0.25],
         velocity: { dir: [0, -1, 0], cone: 0.6, speed: [0.1, 0.4] },
         life: [0.8, 1.3],
         size: [0.015, 0.03],

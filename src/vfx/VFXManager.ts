@@ -33,6 +33,7 @@ import {
 } from './meshFx';
 import { CrackDecals } from './crackDecals';
 import { makeCrescentArc, makeSplitHalf, makePedestalBrand } from './archetypes/slash';
+import { warmSignatureKit } from './signatures/kit';
 
 /** prefers-reduced-motion: screen-space distortion is toned down. */
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -264,6 +265,8 @@ export class VFXManager {
       portraitOffset: uniform(new THREE.Vector2(0, 0)),
     };
     fx.track(ghost(park, stand, { opacity: 0 }));
+    // the signature kit's few shared programs (sprites, glows, lit props)
+    warmSignatureKit(fx, park);
     return fx;
   }
 

@@ -20,6 +20,7 @@ import type { HUDController } from '../ui/HUDController';
 import type { SynergyEngine } from './SynergyEngine';
 import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
 import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
+import { strikeAccent } from './strikeStyles';
 
 const WARM = '#FFE9CF';
 const GOLD = '#E6B84C';
@@ -358,6 +359,8 @@ export class Showdown {
           hopSlab(s, (heavy ? 0.05 : 0.028) * Math.max(0.35, 1 - d / 9), 0.02 + d * 0.022);
         });
       }
+      // the winner's own signature on the blow (archetype accent, kintsugi layer for a mythic): effects only
+      strikeAccent(fx, w, l, contact, sign, level);
     }, [], 0.37);
     tl.call(() => {
       fx.post('chroma', 0, 0.45);

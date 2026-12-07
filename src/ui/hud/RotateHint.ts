@@ -69,22 +69,23 @@ export class RotateHint {
     this.hud = hud;
     this.el = h(
       'button',
+      'va-rotate va-panel va-plate-bg va-fade va-hidden',
       {
         type: 'button',
-        class: 'va-rotate va-panel va-plate-bg va-fade va-hidden',
         'aria-label': 'Ruota il telefono per giocare in orizzontale. Tocca per chiudere.',
       },
       icon(),
       h(
         'span',
-        { class: 'va-rotate__text', 'aria-hidden': 'true' },
-        h('span', { class: 'va-rotate__main' }, 'Ruota il telefono'),
+        'va-rotate__text',
+        { 'aria-hidden': 'true' },
+        h('span', 'va-rotate__main', null, 'Ruota il telefono'),
         ' ',
-        h('span', { class: 'va-rotate__sub' }, 'per giocare in orizzontale'),
+        h('span', 'va-rotate__sub', null, 'per giocare in orizzontale'),
       ),
-      h('span', { class: 'va-rotate__ok', 'aria-hidden': 'true' }, 'OK'),
+      h('span', 'va-rotate__ok', { 'aria-hidden': 'true' }, 'OK'),
     );
-    show(this.el, false, true);
+    show(this.el, false);
     this.el.addEventListener('click', () => {
       opts.click?.();
       this.dismiss();

@@ -603,6 +603,8 @@ const glitch: EntranceFn = (ctx, tl) => {
     T_CLEAN,
   );
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.66);
   settle(ctx, tl, T_SETTLE, 0.08);
   tl.to({}, { duration: 0.02 }, '>');
 };

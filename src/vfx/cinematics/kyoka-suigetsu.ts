@@ -21,6 +21,12 @@ import {
   positionViewDirection,
   normalize,
   mx_noise_float,
+  uv,
+  sin,
+  atan,
+  clamp,
+  time,
+  positionLocal,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
@@ -38,7 +44,8 @@ import { reveal, settle } from '../choreo';
  *       motorised key light swings over to it, the camera drifts to frame it — even the
  *       spotlight and the camera are hypnotised. It lands with an ordinary "thunk"; a slow
  *       lavender ripple (the moon in the water) spreads beneath it. Calm.
- * 0.62  Rewatch detail: for a heartbeat an ivory outline glints in the EMPTY centre.
+ * 0.62  Rewatch detail: for a heartbeat an ivory outline glints in the EMPTY centre — and a faint
+ *       violet bead throbs once where a chest would be: the Hōgyoku, already there.
  * 0.80  "Tink." A hairline star crack blooms on the decoy's glass.
  * 0.92  The scene itself cracks like glass: a spider-web of fractures races across a pane
  *       that stands between us and the vault, centred on the decoy. Colour drains, the image
@@ -48,8 +55,13 @@ import { reveal, settle } from '../choreo';
  *       front, silvered backs, ivory edges) that fall and spin in slow motion, while the pane
  *       drops away in big glittering pieces. The camera whips to the centre and the light
  *       follows — the REAL slab has been hovering on the pedestal all along, perfectly still.
- * 1.30  Truth, calmly: ivory key light, a violet rim halo, an ivory ripple on the disc, glass
- *       motes drifting down, a cold glint over the glass, a slow push-in. Settle at rest.
+ * 1.17  Truth, calmly: ivory key light, a violet rim halo, an ivory ripple on the disc, glass
+ *       motes drifting down. Behind the slab, ghostly butterfly wings unfurl (his last evolution,
+ *       mythic_wings) — only their margins peek out past the frame, so the portrait stays clear.
+ * 1.20  The Hōgyoku materialises in front of the glass at chest height and beats twice
+ *       (lub 1.34 · dub 1.48: deep thumps, violet rings, a gem glint), a cold glint crosses the glass.
+ * 1.70  It sinks into the slab (the kintsugi answers with a pulse); the wings beat once and
+ *       crumble into lavender dust. Slow push-in; from ~2.08 only the slab itself. Settle at rest.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -67,6 +79,20 @@ const TRUTH_WHITE = '#ECE6F4';
 const T_HAIRLINE = 0.8;
 const T_CRACK = 0.92;
 const T_SHATTER = 1.05;
+/** Hōgyoku heartbeat (lub · dub) and the moment it sinks into the glass. */
+const T_LUB = 1.34;
+const T_DUB = 1.48;
+const T_ABSORB = 1.7;
+
+/** Hōgyoku: slab-local chest point in front of the glass, and its radius. */
+const HOG_Y = -0.2;
+const HOG_Z = SLAB.D / 2 + 0.07;
+const HOG_R = 0.058;
+
+/** Butterfly wings (slab-local, behind the slab): tip direction in the unit quadrant, fold/open angles. */
+const WING_A = 0.7;
+const WING_FOLD = 1.5;
+const WING_OPEN = 0.32;
 
 /** Decoy pose relative to the rest pose (left of the pedestal, turned slightly to the camera). */
 const DECOY_DX = -1.36;
@@ -392,6 +418,70 @@ function paneMaterial(fx: FxScope, L: Layout, u: ShardUniforms & { fill: FU; she
   return mat;
 }
 
+/** The Hōgyoku: a near-black violet orb with a slow swirl inside, a hot violet rim and a lavender heart. */
+function hogyokuMaterial(fx: FxScope) {
+  const u = {
+    op: uniform(0) as FU,
+    heart: uniform(0.4) as FU,
+    deep: uniform(new THREE.Color('#12081F')),
+    rim: uniform(new THREE.Color(VIOLET_HOT)),
+    core: uniform(new THREE.Color(LAVENDER)),
+  };
+  const mat = fx.track(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }));
+  const face = abs(dot(normalView, positionViewDirection));
+  const swirl = mx_noise_float(positionLocal.mul(30.0).add(vec3(0.0, time.mul(1.4), time.mul(0.6)))).mul(0.5).add(0.5);
+  const glow = u.rim.mul(swirl.mul(0.35).add(float(1).sub(face).pow(2.0).mul(1.8)));
+  mat.colorNode = glow.add(u.core.mul(face.pow(8.0).mul(u.heart).mul(2.6))).add(u.deep.mul(1.0));
+  mat.opacityNode = u.op;
+  return { mat, u };
+}
+
+/**
+ * One butterfly wing, drawn in the unit quadrant with the hinge at the origin (uv == local xy): an egg-shaped
+ * lobe pointing up-out, ivory veins radiating from the hinge, a glowing margin with eye spots between the
+ * veins. `grow` unfurls it from the hinge, `dis` crumbles it into noise. One graph shared by all four wings.
+ */
+function wingMaterial(fx: FxScope) {
+  const u = {
+    op: uniform(0) as FU,
+    grow: uniform(0) as FU,
+    dis: uniform(0) as FU,
+    fill: uniform(new THREE.Color(VIOLET)),
+    edge: uniform(new THREE.Color(LAVENDER)),
+    vein: uniform(new THREE.Color(IVORY)),
+  };
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  const p = uv();
+  const ca = Math.cos(WING_A);
+  const sa = Math.sin(WING_A);
+  const qx = p.x.mul(ca).add(p.y.mul(sa));
+  const qy = p.y.mul(ca).sub(p.x.mul(sa));
+  const ry = clamp(qx, 0.0, 1.0).mul(0.17).add(0.13);
+  const d = length(vec2(qx.sub(0.5).div(0.5), qy.div(ry)));
+  const r = length(p);
+  const ang = atan(p.y, p.x);
+  const sv = abs(sin(ang.mul(13.0)));
+  const inside = smoothstep(1.0, 0.96, d);
+  const margin = smoothstep(0.8, 0.97, d);
+  const veins = smoothstep(0.2, 0.0, sv).mul(smoothstep(0.08, 0.3, r)).mul(float(1).sub(margin));
+  const band = smoothstep(0.035, 0.0, abs(d.sub(0.64)));
+  const eyes = smoothstep(0.6, 1.0, sv).mul(smoothstep(0.06, 0.0, abs(d.sub(0.86))));
+  const front = smoothstep(u.grow, u.grow.sub(0.18), r);
+  const crumble = smoothstep(u.dis.sub(0.12), u.dis, mx_noise_float(vec3(p.x.mul(7.0), p.y.mul(7.0), 3.1)).mul(0.5).add(0.5));
+  const lines = veins.mul(0.55).add(margin.mul(0.9)).add(band.mul(0.4)).add(eyes.mul(0.9));
+  mat.colorNode = mix(u.fill, u.edge, clamp(d, 0.0, 1.0)).mul(0.9).add(u.vein.mul(lines));
+  mat.opacityNode = inside.mul(front).mul(crumble).mul(lines.add(0.15)).mul(u.op).min(1.0);
+  return { mat, u };
+}
+
 /* ── tiny helpers ───────────────────────────────────────────────────────── */
 
 /** Instant post-uniform pop that releases on the global clock (unaffected by hit-stop). */
@@ -461,11 +551,69 @@ const kyokaSuigetsu: CinematicDef = {
     const restAim = ctx.pedestalTop.clone();
     fx.onDispose(() => ctx.sm.key.aimAt(restAim));
 
+    /** Slab-local point (rest pose) → world. */
+    const local = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyEuler(rest.rotation).add(rest.position);
+
+    /* ── the Hōgyoku: core orb + fresnel halo, parked at the (still empty) chest point ── */
+    const hog = hogyokuMaterial(fx);
+    const hogHalo = fx.glowMaterial({ color: VIOLET_HOT, intensity: 2.2, opacity: 0, fresnelPower: 2.2 });
+    const slabFrame = new THREE.Group();
+    slabFrame.position.copy(rest.position);
+    slabFrame.rotation.copy(rest.rotation);
+    const orb = new THREE.Group();
+    orb.position.set(0, HOG_Y, HOG_Z);
+    const orbCore = new THREE.Mesh(new THREE.SphereGeometry(HOG_R, 28, 20), hog.mat);
+    const orbHalo = new THREE.Mesh(new THREE.SphereGeometry(HOG_R * 1.8, 24, 16), hogHalo.material);
+    orbCore.renderOrder = 25;
+    orbHalo.renderOrder = 26;
+    orb.add(orbCore, orbHalo);
+    orb.visible = false;
+    slabFrame.add(orb);
+    const orbWorld = local(0, HOG_Y, HOG_Z);
+    const glassWorld = local(0, HOG_Y, SLAB.D / 2 + 0.01);
+
+    /* ── butterfly wings behind the slab (4 meshes, one material), folded edge-on at first ── */
+    const wing = wingMaterial(fx);
+    const wingGeo = new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
+    const wings: { m: THREE.Mesh; side: number }[] = [];
+    for (const side of [1, -1]) {
+      for (const lower of [false, true]) {
+        const m = new THREE.Mesh(wingGeo, wing.mat);
+        const s = lower ? 1.12 : 1.36;
+        m.position.set(0, lower ? 0.04 : 0.12, -(SLAB.D / 2 + 0.05));
+        m.scale.set(side * s, lower ? -s * 0.9 : s, 1);
+        m.rotation.y = side * WING_FOLD;
+        m.renderOrder = 18;
+        m.frustumCulled = false;
+        slabFrame.add(m);
+        wings.push({ m, side });
+      }
+    }
+    /** Tween all four wings to `angle` (mirrored per side; lower wings trail by `lag`). */
+    const wingsTo = (angle: number, t: number, duration: number, ease: string, lag = 0.04): void => {
+      wings.forEach(({ m, side }, i) => tl.to(m.rotation, { y: side * angle, duration, ease }, t + (i % 2) * lag));
+    };
+
+    /** One heartbeat of the Hōgyoku: scale throb, halo spike, ring, gem glint, deep thump. */
+    const beat = (t: number, k: number): void => {
+      tl.to(orb.scale, { x: 1 + 0.32 * k, y: 1 + 0.32 * k, z: 1 + 0.32 * k, duration: 0.05, ease: 'power2.out' }, t);
+      tl.to(orb.scale, { x: 1, y: 1, z: 1, duration: 0.16, ease: 'sine.out' }, t + 0.05);
+      tl.call(() => {
+        fx.sfx('card_place', { volume: 0.34 * k, rate: 0.5 + (1 - k) * 0.12 });
+        fx.fromTo(hogHalo.intensity, { value: 2.2 + 3.4 * k }, { value: 2.2, duration: 0.24, ease: 'power2.out' });
+        fx.fromTo(hog.u.heart, { value: 0.4 + 0.9 * k }, { value: 0.55, duration: 0.24, ease: 'power2.out' });
+        fx.shockwave(orbWorld, { color: VIOLET_HOT, radius: 0.42 * k + 0.12, duration: 0.32, thickness: 0.06, intensity: 1.6 * k, facing: 'camera' });
+        fx.light(orbWorld, { color: VIOLET_HOT, intensity: 5 * k, duration: 0.28 });
+        fx.burst({ count: 1, at: orbWorld, life: 0.22, size: 0.16 * k + 0.06, endScale: 0.2, color: LAVENDER, shape: 'star', spin: 1.5, intensity: 2.6 });
+      }, [], t);
+    };
+
     /* ─────────────── 0.00 — the lie arrives, off-centre ─────────────── */
     tl.call(() => {
       fx.root.add(decoy);
       fx.add(dShards.group, decoy);
       fx.add(pShards.group);
+      fx.add(slabFrame);
       stopShards = fx.onUpdate((dt) => {
         dShards.update(dt);
         pShards.update(dt / paneTimeScale());
@@ -521,6 +669,11 @@ const kyokaSuigetsu: CinematicDef = {
     tl.call(() => {
       const hint = fx.ghost(slab, { color: IVORY, opacity: 0, intensity: 1.1, portrait: 0, duration: 0.42 });
       fx.tween(hint.opacity, { value: 0.1, duration: 0.09, ease: 'power2.out', yoyo: true, repeat: 1, repeatDelay: 0.05 });
+      // ...and the Hōgyoku throbs once, faintly, in the empty chest
+      orb.visible = true;
+      orb.scale.setScalar(0.8);
+      fx.tween(hog.u.op, { value: 0.32, duration: 0.09, ease: 'power2.out', yoyo: true, repeat: 1, repeatDelay: 0.05 });
+      fx.tween(hogHalo.opacity, { value: 0.3, duration: 0.09, ease: 'power2.out', yoyo: true, repeat: 1, repeatDelay: 0.05 });
     }, [], 0.62);
 
     /* ─────────────── 0.80 — tink ─────────────── */
@@ -663,9 +816,9 @@ const kyokaSuigetsu: CinematicDef = {
       rim.object.position.addScaledVector(n, -(SLAB.D + 0.1));
       rim.object.scale.set(1.13, 1.085, 1);
       const r = fx.timeline();
-      r.to(rim.opacity, { value: 0.95, duration: 0.4, ease: 'power2.out' });
-      r.to(rim.opacity, { value: 0.55, duration: 0.6, ease: 'sine.inOut' });
-      r.to(rim.opacity, { value: 0, duration: 0.3, ease: 'power2.in' }, 1.0);
+      r.to(rim.opacity, { value: 0.9, duration: 0.4, ease: 'power2.out' });
+      r.to(rim.opacity, { value: 0.55, duration: 0.32, ease: 'sine.inOut' });
+      r.to(rim.opacity, { value: 0, duration: 0.3, ease: 'power2.in' });
       fx.light([rest.position.x - 0.5, rest.position.y + 0.55, rest.position.z - 1.3], { color: VIOLET, intensity: 16, duration: 1.2, attack: 0.3 });
     }, [], T_SHATTER + 0.04);
 
@@ -673,17 +826,17 @@ const kyokaSuigetsu: CinematicDef = {
 
     /* ─────────────── 1.15 → truth, calmly ─────────────── */
     tl.call(() => {
-      fx.shockwave([rest.position.x, ctx.pedestalTop.y + 0.012, rest.position.z], { color: IVORY, radius: 1.5, duration: 1.1, thickness: 0.045, intensity: 1.8, facing: 'y', ease: 'sine.out' });
-      fx.shockwave([rest.position.x, ctx.pedestalTop.y + 0.012, rest.position.z], { color: VIOLET_HOT, radius: 1.15, duration: 1.0, thickness: 0.05, intensity: 1.6, facing: 'y', delay: 0.18, ease: 'sine.out' });
-      // glass motes drifting through the light
+      fx.shockwave([rest.position.x, ctx.pedestalTop.y + 0.012, rest.position.z], { color: IVORY, radius: 1.5, duration: 0.95, thickness: 0.045, intensity: 1.8, facing: 'y', ease: 'sine.out' });
+      fx.shockwave([rest.position.x, ctx.pedestalTop.y + 0.012, rest.position.z], { color: VIOLET_HOT, radius: 1.15, duration: 0.85, thickness: 0.05, intensity: 1.6, facing: 'y', delay: 0.18, ease: 'sine.out' });
+      // glass motes drifting through the light, above the portrait window (gone before the final beat)
       fx.stream({
         rate: 34,
-        duration: 0.85,
+        duration: 0.6,
         count: 0,
-        at: [rest.position.x - 0.3, rest.position.y + 0.9, rest.position.z + 0.2],
+        at: [rest.position.x - 0.3, rest.position.y + 1.0, rest.position.z + 0.2],
         spread: [1.6, 0.25, 0.7],
-        velocity: { dir: [0.15, -1, 0], cone: 0.4, speed: [0.25, 0.55] },
-        life: [0.9, 1.3],
+        velocity: { dir: [0.15, -1, 0], cone: 0.4, speed: [0.2, 0.45] },
+        life: [0.55, 0.8],
         size: [0.012, 0.03],
         endScale: 0.6,
         color: ['#F2F0F6', '#CFCADB', '#A8A2BA'],
@@ -693,33 +846,70 @@ const kyokaSuigetsu: CinematicDef = {
         blend: 'alpha',
         intensity: 0.9,
       });
-      fx.stream({
-        rate: 16,
-        duration: 0.8,
-        count: 0,
-        at: rest.position,
-        spread: [0.9, 1.0, 0.4],
-        velocity: { dir: [0, -1, 0], cone: 0.5, speed: [0.05, 0.2] },
-        life: [0.35, 0.6],
-        size: [0.04, 0.08],
-        endScale: 0.1,
-        color: [IVORY, LAVENDER],
-        shape: 'star',
-        spin: [-1.5, 1.5],
-        intensity: 2.6,
-      });
     }, [], T_SHATTER + 0.1);
+
+    /* ─────────────── 1.17 — the butterfly: his last evolution unfurls behind the truth ─────────────── */
+    tl.call(() => {
+      fx.sfx('mythic_wings', { volume: 0.42, rate: 1.06 });
+      fx.tween(wing.u.op, { value: 0.95, duration: 0.25, ease: 'power2.out' });
+      fx.tween(wing.u.grow, { value: 1.25, duration: 0.55, ease: 'power2.out' });
+    }, [], T_SHATTER + 0.12);
+    wingsTo(WING_OPEN, T_SHATTER + 0.12, 0.5, 'power3.out', 0.06);
+    // one slow beat that sheds them: the wings crumble into lavender dust mid-stroke
+    wingsTo(0.95, 1.74, 0.16, 'sine.in');
+    wingsTo(WING_OPEN + 0.08, 1.9, 0.22, 'sine.out');
+    tl.call(() => {
+      fx.tween(wing.u.dis, { value: 1.15, duration: 0.28, ease: 'power1.in' });
+      fx.tween(wing.u.op, { value: 0, duration: 0.24, delay: 0.06, ease: 'power2.in' });
+      for (const side of [1, -1]) {
+        fx.burst({
+          count: 16,
+          at: local(side * 0.82, 0.62, -0.25),
+          spread: [0.32, 0.36, 0.12],
+          velocity: { dir: [side * 0.4, 1, -0.3], cone: 0.7, speed: [0.15, 0.5] },
+          life: [0.3, 0.5],
+          size: [0.012, 0.028],
+          endScale: 0.3,
+          color: [LAVENDER, IVORY, VIOLET_HOT],
+          drag: 1.2,
+          shape: 'dot',
+          intensity: 1.8,
+        });
+      }
+    }, [], 1.8);
+
+    /* ─────────────── 1.20 — the Hōgyoku beats in his chest, then sinks into the glass ─────────────── */
+    tl.call(() => {
+      orb.visible = true;
+      fx.tween(hog.u.op, { value: 1, duration: 0.12, ease: 'power2.out' });
+      fx.tween(hogHalo.opacity, { value: 0.85, duration: 0.14, ease: 'power2.out' });
+      fx.light(orbWorld, { color: VIOLET, intensity: 3, duration: 0.5, attack: 0.1 });
+    }, [], T_SHATTER + 0.15);
+    tl.fromTo(orb.scale, { x: 0.55, y: 0.55, z: 0.55 }, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'back.out(2)', immediateRender: false }, T_SHATTER + 0.15);
+    beat(T_LUB, 1);
+    beat(T_DUB, 0.65);
+    tl.to(orb.position, { z: SLAB.D / 2 - 0.02, duration: 0.18, ease: 'power3.in' }, T_ABSORB);
+    tl.to(orb.scale, { x: 0.08, y: 0.08, z: 0.08, duration: 0.18, ease: 'power3.in' }, T_ABSORB);
+    tl.call(() => {
+      orb.visible = false;
+      hog.u.op.value = 0;
+      hogHalo.opacity.value = 0;
+      slab.pulse(2.6, 0.6);
+      fx.sfx('synergy_link', { volume: 0.4, rate: 0.78 });
+      fx.light(glassWorld, { color: VIOLET_HOT, intensity: 6, duration: 0.4 });
+      fx.shockwave(glassWorld, { color: LAVENDER, radius: 0.55, duration: 0.3, thickness: 0.04, intensity: 1.4, facing: 'camera' });
+    }, [], T_ABSORB + 0.18);
 
     tl.call(() => slab.sweep(0.75, 1.3), [], 1.42);
     tl.to(pU.fade, { value: 0, duration: 0.25, ease: 'power2.in' }, 1.32);
     tl.call(() => void fx.cameraTo(DRIFT, { duration: 0.9, ease: 'sine.inOut' }), [], 1.6);
     tl.to(dU.fade, { value: 0, duration: 0.35, ease: 'power2.in' }, 1.62);
-    tl.call(() => slab.pulse(2.6, 0.9), [], 1.78);
     tl.call(() => {
       stopShards?.();
       fx.remove(pShards.group);
       fx.remove(dShards.group);
     }, [], 2.0);
+    tl.call(() => fx.remove(slabFrame), [], 2.14);
 
     settle(ctx, tl, 2.22, 0.2);
     tl.to({}, { duration: 0.03 }, '>');

@@ -26,6 +26,7 @@ import { Showdown } from './Showdown';
 import { MODIFIERS } from './rules';
 import { mulberry32, randomSeed } from './pool';
 import { ejectSlab, flyToSlot, hopSlab, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
+import { landingAccent } from './strikeStyles';
 import { TitleAttract } from './attract';
 import { Lockstep, contentHash, stateHash } from './lockstep';
 import { OnlineSession, type ActEntry } from '../net/OnlineSession';
@@ -905,6 +906,8 @@ export class MatchDirector {
         // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
         anchor.setState('filled');
         landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], heavy);
+        // the character's own flourish on the landing (archetype accent): visual only, own scope
+        landingAccent(this.d.vfx, slab, player, slot);
         // the neighbours feel the weight
         this.slabs[player].forEach((s, i) => {
           if (!s || i === slot) return;

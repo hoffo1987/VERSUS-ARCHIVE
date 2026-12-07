@@ -16,6 +16,7 @@
     "audit": "node scripts/audit-assets.mjs",
     "fx:snap": "node scripts/fx-snap.cjs",
     "fx:audit": "node scripts/fx-audit-all.cjs",
+    "fx:audit:roster": "node scripts/fx-audit-roster.cjs",
     "test:flow": "node scripts/flow-test.cjs",
     "test:quit": "node scripts/quit-test.cjs",
     "test:relay": "node scripts/relay-test.mjs",

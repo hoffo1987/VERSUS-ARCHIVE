@@ -16,6 +16,7 @@ import {
   min,
   mix,
   length,
+  clamp,
   smoothstep,
   instancedBufferAttribute,
   modelViewMatrix,
@@ -34,18 +35,23 @@ import { reveal, settle, squash, rattle, slabPoint } from '../choreo';
  *  0.00  A twinkle pings in the upper-left "sky" of the vault; the room warms to a soft pink.
  *  0.05  BEAT 1 — the slab arrives riding a chubby Warp Star (custom extruded star with rounded tips:
  *        butter-yellow candy body, pure-fresnel pink rim, a candy glint) on a big arc from the upper
- *        left, trailing a pastel rainbow ribbon (pink / butter / baby-blue) and a sprinkle of star
- *        sparkles, while the camera eases in to follow.
+ *        left, trailing a pastel rainbow ribbon (pink / butter / baby-blue) and a WAKE of tumbling pastel
+ *        stars shed from the star's tail (with a bigger milk twinkle every few frames), while the camera
+ *        eases in to follow.
  *  0.55  BOING ×3 — star + slab bounce on the pedestal with squash & stretch (the contact point stays
  *        pinned to the travertine), the rainbow streak lands into the contact point, hit-stop + a happy
  *        360° twirl on the first hop, star sparkles and pink ground rings at every contact, the whole
  *        table hops on the first hit, jelly wobble on the third.
+ *  1.11  "POYO!" — on the third boop the slab tilts its head like Kirby, three little pastel stars pop
+ *        out of its top corner in a comic fan, and the pop chirps a fourth higher than the two boings.
  *  1.21  BEAT 2 — the star slips out from under the slab and swells behind it (past the drum's back
  *        edge) as a spinning halo, turning the same way as the gravitational vortex it opens: a custom
  *        GPU spiral (1100 motes riding three arms + a matching pastel "galaxy" disc) is INHALED toward
  *        the slab, with inhale speed-lines, travertine dust and pastel streaks dragged across the table,
  *        the placed slabs creeping toward the pedestal and the room light itself being swallowed, while
- *        the star puffs up in three gulps (puffed cheeks!) and the camera creeps in.
+ *        the star puffs up its cheeks in three gulps and the camera creeps in. A MAXIM TOMATO (glossy red,
+ *        white "M", green calyx) pops up at the vortex rim with a pickup bling, wiggles as it resists,
+ *        then gets hoovered down the spiral and vanishes behind the slab — straight into the last gulp.
  *  1.78  Final gulp: the whole disc collapses into the star, which snaps to a stop point-up... a beat of
  *        trembling stillness, frozen on the swollen star...
  *  2.02  BEAT 3 — POP! The star bursts outward as a glowing silhouette and a shower of star particles plus
@@ -246,6 +252,77 @@ function makeVortex(fx: FxScope, palette: readonly string[], disc: { outer: stri
   return { root, vt, amount, rScale, turns, inten, discInten };
 }
 
+/**
+ * Maxim Tomato: a glossy toy tomato (slightly squat sphere) with the white "M" drawn analytically on its
+ * front (+z) as four stroke segments, a cartoon glint, a pink fresnel rim and a cupped green star calyx.
+ * Self-lit enough to read in the darkened vault. `root` handles position / roll / scale.
+ */
+const TOM_R = 0.17;
+function makeTomato(fx: FxScope, rimHex: string) {
+  const red = uniform(new THREE.Color('#E8232E'));
+  const milk = uniform(new THREE.Color(MILK));
+  const rim = uniform(new THREE.Color(rimHex));
+  const green = uniform(new THREE.Color('#46C24F'));
+
+  const geo = new THREE.SphereGeometry(TOM_R, 32, 22);
+  geo.scale(1, 0.86, 1);
+  const tp = positionLocal.xy.div(TOM_R);
+  const seg = (ax: number, ay: number, bx: number, by: number) => {
+    const bax = bx - ax;
+    const bay = by - ay;
+    const pa = tp.sub(vec2(ax, ay));
+    const h = clamp(dot(pa, vec2(bax, bay)).div(bax * bax + bay * bay), 0, 1);
+    return length(pa.sub(vec2(bax, bay).mul(h)));
+  };
+  const mDist = min(min(seg(-0.42, -0.3, -0.42, 0.34), seg(-0.42, 0.34, 0, -0.04)), min(seg(0, -0.04, 0.42, 0.34), seg(0.42, 0.34, 0.42, -0.3)));
+  const front = smoothstep(0.05, 0.4, positionLocal.z.div(TOM_R));
+  const mMask = smoothstep(0.1, 0.065, mDist).mul(front);
+  const glint = smoothstep(0.26, 0.0, length(tp.sub(vec2(-0.4, 0.46)))).mul(front);
+  const nv = abs(dot(normalView, positionViewDirection));
+  const mat = fx.track(new THREE.MeshPhysicalNodeMaterial({ roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }));
+  mat.colorNode = mix(red, milk, mMask);
+  mat.emissiveNode = red
+    .mul(nv.mul(0.42).add(0.2))
+    .add(milk.mul(mMask.mul(1.05).add(glint.mul(0.9))))
+    .add(rim.mul(float(1).sub(nv).pow(2.5).mul(0.55)));
+  const ball = new THREE.Mesh(geo, mat);
+
+  // cupped five-point calyx + stem (unlit cartoon green)
+  const leafMat = fx.track(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }));
+  leafMat.colorNode = green;
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 === 0 ? 0.1 : 0.036;
+    if (i === 0) shape.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    else shape.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const leafGeo = new THREE.ShapeGeometry(shape);
+  leafGeo.rotateX(-Math.PI / 2);
+  const lp = leafGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < lp.count; i++) {
+    const d2 = lp.getX(i) ** 2 + lp.getZ(i) ** 2;
+    lp.setY(i, TOM_R * 0.86 - 0.004 - d2 * 2.6); // tips droop over the shoulders
+  }
+  const leaf = new THREE.Mesh(leafGeo, leafMat);
+  const stemGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.06, 6);
+  stemGeo.translate(0, TOM_R * 0.86 + 0.022, 0);
+  const stem = new THREE.Mesh(stemGeo, leafMat);
+
+  const body = new THREE.Group();
+  body.rotation.x = 0.32; // show the calyx to the camera, the "M" still faces it
+  body.add(ball, leaf, stem);
+  for (const m of [ball, leaf, stem]) {
+    m.frustumCulled = false;
+    m.renderOrder = 6;
+  }
+  const root = new THREE.Group();
+  root.name = 'maxim-tomato';
+  root.add(body);
+  root.scale.setScalar(0.001);
+  return root;
+}
+
 const warpStarSingularity: CinematicDef = {
   id: 'warp-star-singularity',
   title: 'SINGOLARITÀ STELLARE',
@@ -336,6 +413,23 @@ const warpStarSingularity: CinematicDef = {
     let unVortex: (() => void) | null = null;
     vortex.root.position.set(0, -20, 0);
     fx.add(vortex.root); // added now (invisible, amount 0) so its pipelines compile during the prelude
+
+    /* ── the snack: a Maxim Tomato riding the vortex plane (child of the vortex, pre-warmed with it) ── */
+    const tomato = fx.add(makeTomato(fx, PINK), vortex.root);
+    const tom = { u: 0, pop: 0 };
+    const TOM_A0 = -0.36; // lower right of the vortex rim, over P2's side of the table
+    const TOM_R0 = 2.25;
+    let unTom: (() => void) | null = null;
+    /** Spiral in like the motes (counter-clockwise, tightening), staying between slab and star in depth. */
+    const placeTomato = (t: number) => {
+      const u = tom.u;
+      const r = TOM_R0 * Math.pow(1 - u, 1.25) + 0.05;
+      const th = TOM_A0 + (u + u * u * 1.3) * 0.5 * Math.PI * 2;
+      tomato.position.set(Math.cos(th) * r, Math.sin(th) * r, 0.95 - 0.55 * u);
+      tomato.scale.setScalar(Math.max(0.001, tom.pop * (1 - 0.7 * u * u)));
+      // it wiggles while it resists the inhale, then tumbles in
+      tomato.rotation.z = (th - TOM_A0) * 0.8 + Math.sin(t * 38) * 0.22 * (1 - u) ** 3;
+    };
 
     /* ── the rainbow trails follow an anchor that copies the star's world pose until the first landing,
      *    then freezes there: the streak lands into the contact point instead of orbiting the twirl ── */
@@ -447,7 +541,30 @@ const warpStarSingularity: CinematicDef = {
     tl.to(g.rotation, { z: 0, duration: C1 - T0 - 0.36, ease: 'power2.out' }, T0 + 0.36);
     tl.to(g.scale, { x: 0.93, y: 1.08, z: 0.93, duration: C1 - T0 - 0.23, ease: 'power2.in' }, T0 + 0.23);
     tl.fromTo(sweepU, { value: -1.4 }, { value: 1.4, duration: 0.4, ease: 'power1.inOut', immediateRender: false }, 0.12);
-    for (let t = 0.09; t < C1; t += 0.034) tl.call(sparkle, [3, 0.32], t);
+    // the Warp Star's wake: tumbling pastel stars shed from its tail, a bigger milk twinkle every 4th puff
+    let wakeN = 0;
+    const wake = () => {
+      starRoot.getWorldPosition(wp);
+      wp.x -= 0.42;
+      fx.burst({
+        count: 3,
+        at: wp,
+        spread: 0.2,
+        velocity: { dir: [-1, 0.32, -0.2], cone: 0.6, speed: [0.4, 1.4] },
+        life: [0.45, 0.85],
+        size: [0.07, 0.16],
+        endScale: 0.15,
+        color: PASTEL,
+        gravity: 0.7,
+        drag: 1.5,
+        shape: 'star',
+        spin: [-6, 6],
+        intensity: [2, 3.2],
+      });
+      if (++wakeN % 4 === 0)
+        fx.burst({ count: 1, at: wp, velocity: { dir: [-1, 0.5, 0], cone: 0.3, speed: 0.5 }, life: 0.5, size: 0.3, endScale: 0.1, color: MILK, drag: 1, shape: 'star', spin: 3, intensity: 3.4 });
+    };
+    for (let t = 0.09; t < C1; t += 0.034) tl.call(wake, [], t);
 
     /* squash with the contact point pinned to the pedestal */
     const squashAt = (t: number, sy: number, sx: number, dur: number) => {
@@ -494,6 +611,31 @@ const warpStarSingularity: CinematicDef = {
     tl.call(() => bounceFx(0.25), [], C3);
     tl.to(g.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'elastic.out(1.3, 0.3)' }, C3 + 0.035);
     tl.to(g.position, { y: landY(1), duration: 0.2, ease: 'elastic.out(1.3, 0.3)' }, C3 + 0.035);
+    // "POYO!" — Kirby's head tilt + a comic fan of three pastel stars; the chirp completes the boing-boing triad
+    tl.to(slab.body.rotation, { z: 0.12, duration: 0.09, ease: 'power2.out' }, C3 + 0.03);
+    tl.to(slab.body.rotation, { z: 0, duration: 0.26, ease: 'back.out(2.4)' }, C3 + 0.12);
+    tl.call(() => {
+      fx.sfx('vfx_halftone', { volume: 0.55, rate: 1.55 });
+      const top = slabPoint(ctx, 0.34, 0.96, 0.12, new THREE.Vector3());
+      const fan = [PINK, BUTTER, SKY] as const;
+      for (let i = 0; i < 3; i++) {
+        const a = 0.5 + i * 0.44;
+        fx.burst({
+          count: 1,
+          at: top,
+          velocity: { dir: [Math.cos(a), Math.sin(a), 0.1], cone: 0.05, speed: 1.6 },
+          life: 0.34,
+          size: 0.15,
+          endScale: 0.2,
+          color: fan[i]!,
+          drag: 3.2,
+          shape: 'star',
+          spin: 4,
+          intensity: 3,
+        });
+      }
+      fx.burst({ count: 1, at: top, life: 0.22, size: 0.28, endScale: 1.5, color: MILK, shape: 'ring', intensity: 2.2 });
+    }, [], C3 + 0.02);
 
     /* ── BEAT 2: the star slips out, swells behind the slab and inhales ───── */
     const S0 = C3 + 0.12; // ≈1.24
@@ -527,7 +669,38 @@ const warpStarSingularity: CinematicDef = {
         if (vState.on) vortex.vt.value += dt * vState.speed;
       });
       fx.light([haloW.x, haloW.y + 0.1, haloW.z - 0.45], { color: PINK, intensity: 18, attack: 0.5, duration: 0.6 });
+      placeTomato(0);
+      unTom = fx.onUpdate((_dt, t) => placeTomato(t));
     }, [], V0);
+
+    // the Maxim Tomato pops up at the rim (pickup bling), resists for a beat, then gets hoovered in
+    tl.to(tom, { pop: 1, duration: 0.16, ease: 'back.out(3)' }, V0 + 0.02);
+    tl.call(() => {
+      vortex.root.updateWorldMatrix(true, false);
+      wp.set(Math.cos(TOM_A0) * (TOM_R0 + 0.05), Math.sin(TOM_A0) * (TOM_R0 + 0.05), 0.95).applyMatrix4(vortex.root.matrixWorld);
+      fx.burst({ count: 1, at: wp, life: 0.26, size: 0.42, endScale: 1.6, color: MILK, shape: 'ring', intensity: 2.4 });
+      fx.burst({
+        count: 7,
+        at: wp,
+        spread: 0.08,
+        velocity: { dir: [0, 1, 0], cone: 1.1, speed: [0.6, 1.5] },
+        life: [0.3, 0.5],
+        size: [0.05, 0.1],
+        color: [MILK, BUTTER, PINK],
+        drag: 2.4,
+        shape: 'star',
+        spin: [-5, 5],
+        intensity: [2.4, 3.2],
+      });
+      fx.sfx('mythic_coin', { volume: 0.3, rate: 1.35 });
+    }, [], V0 + 0.03);
+    const GULP = POP - 0.17;
+    tl.to(tom, { u: 1, duration: GULP - (V0 + 0.16), ease: 'power2.in' }, V0 + 0.16);
+    tl.call(() => {
+      unTom?.();
+      unTom = null;
+      fx.remove(tomato);
+    }, [], GULP);
     tl.to(vortex.amount, { value: 1, duration: 0.3, ease: 'power2.out' }, V0);
     tl.to(vortex.rScale, { value: 1, duration: 0.45, ease: 'power2.out' }, V0);
     tl.to(vState, { speed: 1.9, duration: POP - V0 - 0.1, ease: 'power2.in' }, V0);
@@ -613,10 +786,10 @@ const warpStarSingularity: CinematicDef = {
       tl.to(c.s.group.rotation, { z: c.r0.z + sx * 0.06, duration: POP - 0.06 - (V0 + 0.1), ease: 'power2.in' }, V0 + 0.1);
     }
 
-    // three gulps: the star puffs up
-    tl.to(starRoot.scale, { x: 1.64, y: 1.64, z: 1.45, duration: 0.12, ease: 'back.out(3)' }, V0 + 0.23);
-    tl.to(starRoot.scale, { x: 1.72, y: 1.72, z: 1.5, duration: 0.12, ease: 'back.out(3)' }, V0 + 0.39);
-    tl.to(starRoot.scale, { x: 1.88, y: 1.74, z: 1.5, duration: 0.14, ease: 'back.out(2.5)' }, POP - 0.17);
+    // three gulps: the star puffs its cheeks (wider than tall); the last one swallows the tomato
+    tl.to(starRoot.scale, { x: 1.68, y: 1.6, z: 1.45, duration: 0.12, ease: 'back.out(3)' }, V0 + 0.23);
+    tl.to(starRoot.scale, { x: 1.78, y: 1.66, z: 1.5, duration: 0.12, ease: 'back.out(3)' }, V0 + 0.39);
+    tl.to(starRoot.scale, { x: 1.94, y: 1.74, z: 1.52, duration: 0.14, ease: 'back.out(2.5)' }, GULP);
     tl.call(() => {
       fx.tween(sweepU, { value: 1.6, duration: 0.25, ease: 'power1.inOut', startAt: { value: -1.6 } });
       void fx.cameraTo(CAM_PUSH, { duration: 0.5, ease: 'sine.in' });
@@ -723,15 +896,16 @@ const warpStarSingularity: CinematicDef = {
     tl.call(() => slab.sweep(0.42, 1.3), [], POP + 0.06);
     tl.call(() => {
       slab.pulse(1.8, 0.5);
+      // a halo of tiny stars spawned OUTSIDE the slab silhouette and drifting away: the portrait stays clean
       fx.burst({
         count: 26,
         at: [0, RY + 0.1, RZ + 0.1],
-        ring: { radius: [0.85, 1.6], axis: 'z' },
-        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.1, 0.4] },
+        ring: { radius: [1.02, 1.7], axis: 'z' },
+        velocity: { radial: [0.2, 0.55], dir: [0, 1, 0], cone: Math.PI, speed: [0.05, 0.25] },
         life: [0.6, 1.0],
         size: [0.04, 0.09],
         color: PASTEL,
-        gravity: 0.9,
+        gravity: 0.5,
         drag: 1,
         shape: 'star',
         spin: [-3, 3],

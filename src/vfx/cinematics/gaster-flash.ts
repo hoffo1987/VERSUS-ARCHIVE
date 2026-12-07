@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { float, vec2, vec3, uv, uniform, color, abs, length, smoothstep, mix } from 'three/tsl';
+import { float, vec2, vec3, uv, uniform, color, abs, length, smoothstep, mix, sin } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
@@ -13,21 +14,26 @@ import { reveal, settle, slabPoint, mixHex } from '../choreo';
  *       tail of the alarm rings out). Two frames later, unseen, the camera cuts right up to where his
  *       face will be.
  * 0.55  ...ding. One single cyan eye ignites in the void — his LEFT eye (screen right, as canon),
- *       exactly where the portrait's eye socket will be. It breathes and sheds tiny blue wisps while
- *       the camera creeps in and a machine whine starts.
- * 0.69  It darts left (squash)... then right. Nothing there. Or is there?
- * 0.88  The eye flickers blue/YELLOW faster and faster and flares into an anamorphic streak while,
- *       right at both edges of frame, white energy converges into two small hot points — the blaster
- *       mouths he was looking at. Then everything blinks out: ~50 ms of black and silence.
+ *       exactly where the portrait's eye socket will be — and catches FIRE: a blue flame tongue licks
+ *       up out of the socket, wobbling, tip flickering, shedding tiny wisps while the camera creeps in
+ *       and a machine whine starts.
+ * 0.69  It darts left (squash, the flame trailing behind)... then right. Nothing there. Or is there?
+ * 0.88  The eye flickers blue/YELLOW faster and faster, the flame collapses into an anamorphic streak
+ *       while, right at both edges of frame, white energy converges into two small hot points — the
+ *       blaster mouths he was looking at. Then everything blinks out: ~50 ms of black and silence.
  * 1.05  Hard cut to a high wide shot: two huge beams (white core, blue edge) tear across the table
  *       from opposite off-screen sides and cross at the pedestal — stereo laser blast, white-out
  *       flash (< 0.1 s), hit-stop, shake, energy rings throbbing along the beams, a white-hot knot
- *       where they cross, every slab on the table flinching. The dark vault is lit only by the beams.
- * 1.50  The beams collapse: embers and blue-lit smoke where they were... and the room drains to black.
+ *       where they cross, every slab on the table flinching. And the floor attack comes with it: a
+ *       ring of white bones punches up out of the basalt all around the pedestal, a wave sweeping
+ *       from the back round both sides to the front, heights rippling like his bone walls (clack-clack).
+ * 1.45  The bones sink back into the stone; the beams collapse: embers and blue-lit smoke where they
+ *       were... and the room drains to black.
  * 1.74  *click* — the lights snap back on, on a hard cut to a locked-off frontal shot (the cut lands
- *       in the dark, before the click): the slab is just... there. The blue eye cools down in the
+ *       in the dark, before the click): the slab is just... there. The blue flame sputters out in the
  *       portrait's socket (so it WAS him). Beat.
- * 1.96  A casual tiny shrug (up, wiggle, down) — and a single yellow star twinkles in that eye. heh.
+ * 1.92  A casual tiny shrug (up, wiggle, down) — and where the flame died, a single yellow SAVE star
+ *       twinkles. heh. It is gone by 2.28: the last ~0.35 s are the clean, still portrait.
  *
  * Darkness notes: everything during the blackout is pushed through EXPO_DARK, so eye/particle
  * intensities are written as "effective × GAIN" — and every such particle is dead before the
@@ -61,8 +67,8 @@ const T_AFTER = T_FADE - 0.1; // aftermath spawns while the beams fade
 const T_LIGHTS = 1.74;
 const T_DRAIN = T_LIGHTS - 0.12; // aftermath drains to black
 const T_CUT_END = T_LIGHTS - 0.034; // unseen cut to the end shot
-const T_SHRUG = 1.96;
-const T_STAR = 2.24;
+const T_SHRUG = 1.92;
+const T_STAR = 2.08; // the flame is out by then: the star takes its place
 const T_SETTLE = 2.42;
 
 /** Exposure during the blackout: everything (eye included) is pushed through it. */
@@ -94,7 +100,19 @@ const BEAM_LEN = 16;
 const DIR_A = new THREE.Vector3(1, -0.2, 0.7).normalize();
 const DIR_B = new THREE.Vector3(-1, -0.2, 0.7).normalize();
 
-/* ── the eye: hot white pupil, cyan↔yellow iris, soft halo, optional anamorphic streak ────── */
+/* the bone wave: a ring just outside the pedestal's stepped foot (r 1.46), clear of the inlay panels (|x| 1.72) */
+const BONE_N = 26;
+const BONE_R = 1.56;
+/** knob centre to knob centre — the lower end always stays buried in the basalt */
+const BONE_LEN = 0.9;
+/** top-knob height at which a bone is entirely below the table top */
+const BONE_HIDE = -0.14;
+const BONE_RISE = 0.075;
+const BONE_SINK = 0.07;
+/** bone-drive span from T_FIRE: every bone is back under the stone before the room drains */
+const BONE_SPAN = 0.56;
+
+/* ── the eye: hot white pupil, cyan↔yellow iris, soft halo, flame tongue, optional anamorphic streak ── */
 interface Eye {
   mesh: THREE.Mesh;
   inten: FU;
@@ -102,6 +120,12 @@ interface Eye {
   streak: FU;
   /** streak stretch (scale.x / scale.y without the dart squash) — keeps the pupil round in a streak */
   aspect: FU;
+  /** 0..1 the blue flame licking up out of the socket */
+  flame: FU;
+  /** flame flicker phase (advanced per frame) */
+  phase: FU;
+  /** flame lean: the tongue trails the eye's motion */
+  lean: FU;
 }
 
 function makeEye(fx: FxScope): Eye {
@@ -109,6 +133,9 @@ function makeEye(fx: FxScope): Eye {
   const yel = uniform(0);
   const streak = uniform(0);
   const aspect = uniform(1);
+  const flame = uniform(0);
+  const phase = uniform(0);
+  const lean = uniform(0);
   const mat = fx.track(
     new THREE.MeshBasicNodeMaterial({
       transparent: true,
@@ -119,24 +146,83 @@ function makeEye(fx: FxScope): Eye {
     }),
   );
   const q = uv().sub(0.5).mul(2.0);
-  const r = length(vec2(q.x.mul(aspect), q.y));
+  const qx = q.x.mul(aspect);
+  const r = length(vec2(qx, q.y));
   const core = smoothstep(0.1, 0.0, r);
   const iris = smoothstep(0.3, 0.06, r);
   const halo = smoothstep(1.0, 0.0, r).pow(3.0);
   const line = smoothstep(0.022, 0.0, abs(q.y)).mul(float(1).sub(abs(q.x)).max(0.0).pow(1.15)).mul(streak);
   const tint = mix(color(CYAN), color(YELLOW), yel);
+  // the flame: a tongue licking up out of the socket (screen-up: the eye is a billboard), wobbling, its tip
+  // flickering, bending back against the eye's motion; it collapses into the streak when the eye flares
+  const tip = sin(phase.mul(0.83)).mul(0.12).add(0.8);
+  const fh = q.y.max(0.0).div(tip).min(1.0);
+  const wob = sin(q.y.mul(9.0).sub(phase))
+    .mul(0.075)
+    .add(sin(q.y.mul(17.0).sub(phase.mul(1.7))).mul(0.03))
+    .mul(fh)
+    .add(lean.mul(fh.mul(fh)));
+  const halfW = float(1.0001).sub(fh).pow(0.85).mul(0.24).add(0.004);
+  const fd = abs(qx.sub(wob));
+  const tongue = smoothstep(halfW, halfW.mul(0.2), fd)
+    .mul(smoothstep(-0.15, 0.05, q.y))
+    .mul(flame)
+    .mul(float(1).sub(streak).pow(2.0));
+  const tongueHot = smoothstep(halfW.mul(0.55), float(0), fd).mul(float(1).sub(fh));
   mat.colorNode = vec3(1, 1, 1)
     .mul(core)
     .add(tint.mul(iris.mul(0.9).add(halo.mul(0.3))))
     .add(tint.mul(line).mul(0.8))
+    .add(mix(tint, vec3(1, 1, 1), tongueHot.mul(0.6)).mul(tongue).mul(0.75))
     .mul(inten);
-  mat.opacityNode = core.add(iris).add(halo).add(line).min(1.0);
+  mat.opacityNode = core.add(iris).add(halo).add(line).add(tongue).min(1.0);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
   mesh.renderOrder = 28;
   mesh.frustumCulled = false;
   mesh.visible = false;
   fx.add(mesh);
-  return { mesh, inten, yel, streak, aspect };
+  return { mesh, inten, yel, streak, aspect, flame, phase, lean };
+}
+
+/* ── the bones: one instanced draw of classic double-knobbed bones, top knob at local y = 0 ─────── */
+interface Bone {
+  x: number;
+  z: number;
+  q: THREE.Quaternion;
+  /** exposed height of the top knob centre above the table */
+  h: number;
+  s: number;
+  /** rise / sink start, seconds into the bone drive */
+  up: number;
+  down: number;
+}
+
+function makeBones(fx: FxScope): THREE.InstancedMesh {
+  const parts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.038, 0.042, BONE_LEN, 10, 1, true).translate(0, -BONE_LEN / 2, 0)];
+  for (const y of [0, -BONE_LEN])
+    for (const x of [-0.044, 0.044]) parts.push(new THREE.SphereGeometry(0.058, 12, 8).translate(x, y, 0));
+  const geo = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  const tone = uniform(new THREE.Color('#F4F8FF'));
+  const glow = uniform(1.25);
+  // flat, unlit, opaque white: the pixel-art bone read (and the basalt hides whatever is still buried)
+  const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
+  mat.colorNode = tone.mul(glow);
+  const mesh = new THREE.InstancedMesh(geo, mat, BONE_N);
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.visible = false;
+  fx.add(mesh);
+  fx.track(mesh);
+  return mesh;
+}
+
+/** back.out with a punchy overshoot — a bone snapping up out of the floor */
+function boneOut(p: number): number {
+  const c1 = 1.9;
+  const u = p - 1;
+  return 1 + (c1 + 1) * u * u * u + c1 * u * u;
 }
 
 /* ── the mocking twinkle: a crisp four-point star ──────────────────────────────────────── */
@@ -197,16 +283,33 @@ const gasterFlash: CinematicDef = {
     const star = makeStar(fx, slab.body);
     eye.mesh.position.copy(eyePos);
 
-    /* eye driver: choreography tweens these, the per-frame hook adds the life (pulse, flicker) */
-    const drive = { glow: 0, size: 0.3, flick: 0, streak: 0, dx: 0, sq: 1 };
-    fx.onUpdate((_dt, t) => {
+    /* eye driver: choreography tweens these, the per-frame hook adds the life (pulse, flicker, flame).
+       `follow` pins the eye to the socket on slab.body (end shot, so it rides the shrug). */
+    const drive = { glow: 0, size: 0.3, flick: 0, streak: 0, dx: 0, sq: 1, flame: 0, follow: 0 };
+    let prevDx = 0;
+    let lean = 0;
+    fx.onUpdate((dt, t) => {
       if (drive.glow <= 0.0001) {
         eye.mesh.visible = false;
+        prevDx = drive.dx;
+        lean = 0;
         return;
       }
       eye.mesh.visible = true;
       eye.mesh.quaternion.copy(fx.camera.quaternion);
-      eye.mesh.position.set(eyePos.x + drive.dx, eyePos.y, eyePos.z);
+      if (drive.follow > 0.5) {
+        slab.body.updateWorldMatrix(true, false);
+        slab.body.localToWorld(eye.mesh.position.set(EYE_L[0], EYE_L[1], 0.1));
+      } else eye.mesh.position.set(eyePos.x + drive.dx, eyePos.y, eyePos.z);
+      // the flame bends back against the dart (velocity-driven, smoothed) and snaps upright again
+      if (dt > 1e-4) {
+        const target = THREE.MathUtils.clamp((-(drive.dx - prevDx) / dt) * 0.12, -0.45, 0.45);
+        lean += (target - lean) * Math.min(1, dt * 16);
+      }
+      prevDx = drive.dx;
+      eye.lean.value = lean;
+      eye.phase.value = t * 13.0;
+      eye.flame.value = drive.flame;
       const breathe = 1 + 0.18 * Math.sin(t * 9.0) + 0.07 * Math.sin(t * 23.0 + 1.3);
       // flicker: hard blue/yellow toggling, faster as `flick` rises (Sans's eye mid-attack)
       const rate = 10 + drive.flick * 34;
@@ -219,6 +322,59 @@ const gasterFlash: CinematicDef = {
       eye.aspect.value = stretch;
       // the dart squash flattens the whole eye (pupil included): it reads as a quick flick of the gaze
       eye.mesh.scale.set(s * stretch * (1 + (1 - drive.sq) * 0.7), s * drive.sq, 1);
+    });
+
+    /* the bone wave, laid out once: angle 0 faces the camera (+z); the wave starts at the back and runs
+       round both sides to the front; heights ripple like his bone walls; each bone turns its double knobs
+       to the wide shot so they read as BONES, with a little random lean */
+    const bones = makeBones(fx);
+    const boneData: Bone[] = [];
+    const camW = WIDE_BLOWN.position;
+    const lean3 = new THREE.Euler(0, 0, 0, 'YXZ');
+    for (let i = 0; i < BONE_N; i++) {
+      const a = ((i + (Math.random() - 0.5) * 0.4) / BONE_N) * Math.PI * 2;
+      const rr = BONE_R + (Math.random() - 0.5) * 0.06;
+      const x = pedestalTop.x + Math.sin(a) * rr;
+      const z = pedestalTop.z + Math.cos(a) * rr;
+      const fromBack = Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) / Math.PI; // 0 back … 1 front
+      lean3.set((Math.random() - 0.5) * 0.24, Math.atan2(camW[0] - x, camW[2] - z), (Math.random() - 0.5) * 0.24);
+      boneData.push({
+        x,
+        z,
+        q: new THREE.Quaternion().setFromEuler(lean3),
+        h: 0.2 + 0.32 * (0.5 + 0.5 * Math.cos(a * 3 + 0.6)) + Math.random() * 0.05,
+        s: 0.92 + Math.random() * 0.18,
+        up: 0.015 + fromBack * 0.13,
+        down: 0.4 + fromBack * 0.08,
+      });
+    }
+    const boneDrive = { k: 0 };
+    const bMat = new THREE.Matrix4();
+    const bPos = new THREE.Vector3();
+    const bScl = new THREE.Vector3();
+    fx.onUpdate(() => {
+      const k = boneDrive.k;
+      if (k <= 0 || k >= 1) {
+        bones.visible = false;
+        return;
+      }
+      const lt = k * BONE_SPAN;
+      for (let i = 0; i < BONE_N; i++) {
+        const b = boneData[i]!;
+        let y = BONE_HIDE;
+        if (lt > b.up) {
+          y = BONE_HIDE + (b.h - BONE_HIDE) * boneOut(Math.min(1, (lt - b.up) / BONE_RISE));
+          if (lt > b.down) {
+            const d = Math.min(1, (lt - b.down) / BONE_SINK);
+            y += (BONE_HIDE - y) * d * d;
+          }
+        }
+        bPos.set(b.x, y, b.z);
+        bScl.setScalar(b.s);
+        bones.setMatrixAt(i, bMat.compose(bPos, b.q, bScl));
+      }
+      bones.instanceMatrix.needsUpdate = true;
+      bones.visible = true;
     });
 
     /* ── BEAT 1 · blackout ─────────────────────────────────────────────────────── */
@@ -269,6 +425,8 @@ const gasterFlash: CinematicDef = {
     }, [], T_EYE);
     tl.fromTo(drive, { glow: 0, size: 0.08 }, { glow: 2.4 * GAIN, size: 0.3, duration: 0.09, ease: 'power3.out', immediateRender: false }, T_EYE);
     tl.to(drive, { glow: 1.9 * GAIN, duration: 0.2, ease: 'sine.inOut' }, T_EYE + 0.09);
+    // ...and catches fire: the blue flame licks up out of the socket
+    tl.fromTo(drive, { flame: 0 }, { flame: 1, duration: 0.14, ease: 'power2.out', immediateRender: false }, T_EYE + 0.03);
 
     // ...a glance to the left, a glance to the right (quick squashed darts): what is he looking at?
     tl.to(drive, { dx: -0.12, duration: 0.05, ease: 'power3.out' }, T_LOOK_L);
@@ -282,7 +440,7 @@ const gasterFlash: CinematicDef = {
     // charge: faster flicker, brighter, a streak... then blink out
     tl.to(drive, { flick: 1, glow: 3.2 * GAIN, size: 0.36, duration: T_BLINK - T_FLARE, ease: 'power2.in' }, T_FLARE);
     tl.to(drive, { streak: 1, duration: T_BLINK - T_FLARE, ease: 'power2.in' }, T_FLARE);
-    tl.set(drive, { glow: 0, streak: 0, flick: 0, dx: 0, sq: 1 }, T_BLINK);
+    tl.set(drive, { glow: 0, streak: 0, flick: 0, dx: 0, sq: 1, flame: 0 }, T_BLINK);
 
     // ...THAT is what he was looking at: two blaster mouths charging, right at the edges of frame
     // (white, not eye-cyan: there is only ONE eye). Small hot points sold by converging streaks.
@@ -415,6 +573,32 @@ const gasterFlash: CinematicDef = {
       }
     }, [], T_FIRE);
 
+    // ...with his floor attack: the bone wave punches up out of the basalt round the pedestal (chips of
+    // stone and bone dust where they break through, a dry clack-clack-clack), then sinks back under
+    tl.fromTo(boneDrive, { k: 0 }, { k: 1, duration: BONE_SPAN, ease: 'none', immediateRender: false }, T_FIRE);
+    tl.call(() => {
+      tmp.set(pedestalTop.x, 0.05, pedestalTop.z);
+      fx.burst({
+        count: 40,
+        at: tmp,
+        ring: { radius: [BONE_R - 0.05, BONE_R + 0.05], axis: 'y' },
+        delay: [0.015, 0.15],
+        velocity: { dir: [0, 1, 0], cone: 0.7, speed: [1.2, 2.8] },
+        life: [0.18, 0.32],
+        size: [0.016, 0.03],
+        color: [ICE, '#FFFFFF'],
+        gravity: 7,
+        drag: 1.5,
+        shape: 'spark',
+        stretch: 0.05,
+        intensity: 2.2,
+      });
+      for (let i = 0; i < 4; i++) fx.sfx('stat_tick', { volume: 0.5, rate: 0.7 + i * 0.07, pan: i % 2 ? 0.35 : -0.35, delay: 0.02 + i * 0.035 });
+    }, [], T_FIRE);
+    tl.call(() => {
+      for (let i = 0; i < 2; i++) fx.sfx('stat_tick', { volume: 0.32, rate: 0.62 - i * 0.05, delay: i * 0.04 });
+    }, [], T_FIRE + 0.42);
+
     // beams collapse: embers drop and blue-lit smoke lingers where they were (along the beams, so none
     // of it is left hanging where the slab will appear)
     tl.call(() => {
@@ -486,9 +670,11 @@ const gasterFlash: CinematicDef = {
       fx.post('saturation', 1.0, 0, 'none');
       fx.pedestalGlow(BLUE, 1.8, 0);
     }, [], T_LIGHTS);
-    // the eye cools down in the portrait
-    tl.set(drive, { glow: 1.6, size: 0.14, flick: 0, streak: 0, dx: 0, sq: 1 }, T_LIGHTS);
-    tl.to(drive, { glow: 0, duration: 0.22, ease: 'power2.in' }, T_LIGHTS + 0.05);
+    // the blue flame sputters out in the portrait's socket (pinned to the body, so it rides the shrug):
+    // the tongue shrinks first, then the eye itself goes out — just as the star takes its place
+    tl.set(drive, { glow: 1.6, size: 0.16, flick: 0, streak: 0, dx: 0, sq: 1, flame: 1, follow: 1 }, T_LIGHTS);
+    tl.to(drive, { flame: 0, duration: 0.24, ease: 'power1.in' }, T_LIGHTS + 0.04);
+    tl.to(drive, { glow: 0, duration: 0.3, ease: 'power2.in' }, T_STAR - 0.3);
 
     // the shrug
     const b = slab.body;
@@ -498,22 +684,23 @@ const gasterFlash: CinematicDef = {
     tl.to(b.rotation, { z: -0.065, duration: 0.1, ease: 'sine.inOut' }, '>');
     tl.to(b.rotation, { z: 0.035, duration: 0.08, ease: 'sine.inOut' }, '>');
     tl.to(b.rotation, { z: 0, y: 0, duration: 0.09, ease: 'sine.out' }, '>');
-    tl.to(b.position, { y: 0, duration: 0.14, ease: 'power2.in' }, T_SHRUG + 0.24);
+    tl.to(b.position, { y: 0, duration: 0.12, ease: 'power2.in' }, T_SHRUG + 0.24);
 
-    // ...and a single yellow twinkle in that eye (the star rides the body, so it stays in the socket)
+    // ...and where the flame died, a single yellow SAVE star twinkles (it rides the body, so it stays in
+    // the socket) — short and crisp: gone by T_STAR + 0.2 so the last ~0.35 s are the clean portrait
     tl.call(() => {
       star.group.getWorldPosition(tmp);
-      fx.sfx('mythic_star', { volume: 0.55, duration: 0.55 });
-      fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.26, endScale: 0.3, color: YELLOW, shape: 'dot', intensity: 1.8 });
-      fx.burst({ count: 1, at: tmp, life: 0.26, size: 0.12, endScale: 2.4, color: YELLOW, shape: 'ring', intensity: 2.2 });
+      fx.sfx('mythic_star', { volume: 0.55, duration: 0.45 });
+      fx.burst({ count: 1, at: tmp, life: 0.2, size: 0.24, endScale: 0.3, color: YELLOW, shape: 'dot', intensity: 1.8 });
+      fx.burst({ count: 1, at: tmp, life: 0.18, size: 0.12, endScale: 2.4, color: YELLOW, shape: 'ring', intensity: 2.2 });
     }, [], T_STAR);
     tl.set(star.inten, { value: 5 }, T_STAR);
     tl.fromTo(star.mesh.scale, { x: 0.001, y: 0.001 }, { x: 0.62, y: 0.62, duration: 0.07, ease: 'power3.out', immediateRender: false }, T_STAR);
-    tl.fromTo(star.mesh.rotation, { z: 0 }, { z: 0.8, duration: 0.32, ease: 'power1.out', immediateRender: false }, T_STAR);
-    tl.to(star.mesh.scale, { x: 0.001, y: 0.001, duration: 0.22, ease: 'power2.in' }, T_STAR + 0.09);
-    tl.to(star.inten, { value: 0, duration: 0.06, ease: 'none' }, T_STAR + 0.25);
+    tl.fromTo(star.mesh.rotation, { z: 0 }, { z: 0.8, duration: 0.22, ease: 'power1.out', immediateRender: false }, T_STAR);
+    tl.to(star.mesh.scale, { x: 0.001, y: 0.001, duration: 0.13, ease: 'power2.in' }, T_STAR + 0.07);
+    tl.to(star.inten, { value: 0, duration: 0.05, ease: 'none' }, T_STAR + 0.15);
     // done twinkling: take it off the slab right away (it would otherwise ride along until dispose)
-    tl.call(() => fx.remove(star.group), [], T_STAR + 0.34);
+    tl.call(() => fx.remove(star.group), [], T_STAR + 0.22);
 
     settle(ctx, tl, T_SETTLE, 0.16);
     tl.to({}, { duration: 0.04 }, '>');

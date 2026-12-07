@@ -1,0 +1,65 @@
+import type { EntranceContext } from '../types';
+import { makeSig, type SigFn, type SignatureEntry, type SignatureSet } from './kit';
+import halftone from './sets/halftone';
+import halftoneB from './sets/halftone-b';
+import impact from './sets/impact';
+import slash from './sets/slash';
+import stealth from './sets/stealth';
+import mech from './sets/mech';
+import aura from './sets/aura';
+import shadowFrost from './sets/shadow-frost';
+import flame from './sets/flame';
+import lightning from './sets/lightning';
+import glitchCosmic from './sets/glitch-cosmic';
+
+/**
+ * FIRME D'ARCHIVIO — every character's own flourish on top of its archetype entrance
+ * (contract and toolkit in ./kit.ts). Keyed by roster id.
+ */
+export const SIGNATURES: Readonly<SignatureSet> = Object.freeze({
+  ...halftone,
+  ...halftoneB,
+  ...impact,
+  ...slash,
+  ...stealth,
+  ...mech,
+  ...aura,
+  ...shadowFrost,
+  ...flame,
+  ...lightning,
+  ...glitchCosmic,
+});
+
+export function hasSignature(id: string): boolean {
+  return id in SIGNATURES;
+}
+
+/** Fallback climax when an archetype timeline carries no `sig` label (fraction of its duration). */
+const FALLBACK_AT = 0.55;
+
+/**
+ * Layer the character's signature onto an archetype timeline (built, not yet playing).
+ * `main` fires at the archetype's `sig` label (+ offset), `intro` right at the start.
+ * Never extends the timeline: the signature runs on its own scoped timeline.
+ */
+export function applySignature(ctx: EntranceContext, tl: gsap.core.Timeline): boolean {
+  const entry: SignatureEntry | undefined = SIGNATURES[ctx.character.id];
+  if (!entry) return false;
+  const main: SigFn = typeof entry === 'function' ? entry : entry.main;
+  const intro: SigFn | undefined = typeof entry === 'function' ? undefined : entry.intro;
+  const offset = typeof entry === 'function' ? 0 : (entry.offset ?? 0);
+  const dur = tl.duration();
+  const label = tl.labels.sig;
+  const at = Math.min(Math.max(0, (label ?? dur * FALLBACK_AT) + offset), Math.max(0, dur - 0.05));
+  const run = (fn: SigFn) => {
+    if (ctx.fx.isDisposed) return;
+    try {
+      fn(makeSig(ctx));
+    } catch (err) {
+      console.error(`[signature] ${ctx.character.id} failed`, err);
+    }
+  };
+  if (intro) tl.call(() => run(intro), [], 0.01);
+  tl.call(() => run(main), [], at);
+  return true;
+}

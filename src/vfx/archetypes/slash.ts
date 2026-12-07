@@ -431,6 +431,8 @@ const slash: EntranceFn = (ctx, tl) => {
     fx.remove(brand.mesh);
   }, [], 0.98);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.40);
   settle(ctx, tl, 0.84, 0.15);
   tl.to({}, { duration: 0.06 }, '>');
 };

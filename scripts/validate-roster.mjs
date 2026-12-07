@@ -25,6 +25,7 @@ export const CINEMATICS = [
   'warp-star-singularity', 'spartan-rage', 'supernova-wing', 'chaos-hex', 'speedforce-blitz', 'giga-drill',
   'ultrakill-ricochet', 'solar-flare', 'shrine-slash', 'kyoka-suigetsu', 'latverian-decree', 'gaster-flash',
   'za-warudo', 'infinity-snap', 'gate-of-babylon',
+ 'gura-gura-quake', 'atomic-breath', 'omega-sanction', 'raging-demon', 'bullet-time', 'goal-of-all-life', 'hakai', 'cruel-sun', 'world-devourer', 'infinite-tsukuyomi', 'the-almighty', 'determination', 'triforce-of-power', 'ashina-cross', 'light-of-judgment', 'weirdmageddon', 'eye-of-agamotto', 'phoenix-force', 'psystrike', 'venuzdonoa', 'ring-rush',
 ];
 export const SFX_KEYS = [
   ...ARCHETYPES.map((a) => `vfx_${a}`),

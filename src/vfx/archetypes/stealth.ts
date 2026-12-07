@@ -482,6 +482,8 @@ const stealth: EntranceFn = (ctx, tl) => {
     fx.sfx('ui_hover', { volume: 0.32, rate: 1.7 });
   }, [], T_GLINT);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.38);
   settle(ctx, tl, T_SETTLE, SETTLE_D);
   tl.to({}, { duration: 0.04 }, '>');
 };

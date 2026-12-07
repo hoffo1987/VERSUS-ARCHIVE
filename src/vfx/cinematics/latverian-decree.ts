@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { float, vec3, uv, uniform, attribute, abs, clamp, mix, smoothstep, mx_noise_float } from 'three/tsl';
+import { float, vec2, vec3, uv, uniform, attribute, abs, clamp, length, mix, smoothstep, mx_noise_float } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
@@ -21,20 +21,29 @@ import { reveal, settle, squash, rattle } from '../choreo';
  *       to look down on the kneeling viewer (this also keeps the glass from mirroring the bright
  *       ceiling at such a low camera angle).
  * 0.62  Arcane green-white lightning crackles rune→pedestal, rune→rune and rune→slab while
- *       both rings spin up; at ~1.05 the slab slowly turns to face the camera.
+ *       both rings spin up.
+ * 0.69  TECHNOMAGIC: the first rune→slab bolt strikes the slab's back and ignites a rune core
+ *       (sorcery) out of which gunmetal circuit traces (science) run octilinearly to via pads,
+ *       mirrored like armour plating — Doom's armour powering up; the next bolt lands on a pad
+ *       and the whole circuit flares. At ~1.05 the slab slowly turns to face the camera (the circuit fades
+ *       away with its back) and, as it comes round in the dark, two embers smoulder behind the
+ *       iron mask of the portrait.
  * 1.58  Doom commands — silence. The rumble cuts, the rings stop dead (the mask rune lands
- *       front and centre), the room goes black, every rune flares and throws a thin lock-on
- *       thread to a point on the slab's face; the camera crash-zooms a hair.
+ *       front and centre), the room goes black, Doom's eyes IGNITE behind the mask (two crimson
+ *       points with a hard anamorphic streak, tilted with his head) while every rune flares and
+ *       throws a thin lock-on thread to a point on the slab's face; the camera crash-zooms a hair.
  * 1.67  The runes wind back… and SLAM into the slab along their threads, flattening onto the
  *       glass as they land.
  * 1.77  DECREED: hit-stop, short green flash, shockwaves, gunmetal sparks and steel shards,
- *       emerald fissures across the pedestal, the pillar is swallowed — and the runes leave a
- *       royal seal stamped on the glass (double ring + Doom's mask). The stamp knocks the slab
+ *       emerald fissures across the pedestal, the pillar is swallowed — and the runes leave the
+ *       royal seal of Latveria stamped on the glass (double ring, the crown above Doom's mask,
+ *       landing right over his face; his eyes keep burning through it). The stamp knocks the slab
  *       back and down; the camera punches in from above.
  * 1.83  "Inchinati." Every card already on the table pops up and bows towards the throne.
- * 1.95  The seal cools from white-hot to emerald and fades; Doom raises his head (the slab
- *       tilts back to rest) while the camera eases to a high throne frame; embers drift;
- *       settle at 2.30 → 2.50, portrait clean.
+ * 1.93  The seal cools from white-hot to emerald and is gone by 2.13; the eyes go out; Doom
+ *       raises his head (the slab tilts back to rest) and at 2.00 the light catches the iron
+ *       mask: one cold four-point gleam on the brow with a metallic ting. Camera eases to a high
+ *       throne frame; settle at 2.30 → 2.50 with the portrait clean (nothing over it after 2.15).
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -48,6 +57,9 @@ const BOLT_GREEN = '#86F5AA';
 const GUN = '#9AA4AE';
 const STEEL = '#5A626A';
 const STEEL_HI = '#DCE3E8';
+/** Doom's eyes behind the mask: the one warm accent of the sequence (they read red in the portrait too). */
+const EYE = '#FF3B2A';
+const EYE_HOT = '#FFF0E4';
 
 /* ── beats (timeline seconds) ────────────────────────────────────────────── */
 const T_PILLAR = 0.04;
@@ -62,8 +74,11 @@ const T_SLAM = 1.67;
 const T_HIT = 1.77;
 const T_BOW = 1.83;
 const T_CALM = 1.95;
+const T_GLEAM = T_CALM + 0.05;
 const T_SETTLE = 2.3;
 const T_END = 2.5;
+/** The circuit on the slab's back fades out as the slab turns away from it. */
+const T_CIRCUIT_OFF = T_TURN + 0.2;
 /** Forward lean while the slab rises: Doom looks down on the kneeling viewer (and the glass stops mirroring the bright ceiling from this low camera). */
 const LEAN_FWD = 0.3;
 
@@ -84,6 +99,18 @@ const LOCK: CameraPose = { position: [0, 1.2, 3.58], target: [0, 1.74, -0.55], f
 const PUNCH: CameraPose = { position: [0, 2.1, 3.3], target: [0, 1.52, -0.55], fov: 40 };
 const THRONE: CameraPose = { position: [0, 2.25, 4.45], target: [0, 1.5, -0.55], fov: 41 };
 
+/**
+ * Doom's mask in his portrait (doctor-doom.webp, 640×768), mapped through the slab's cover-fit
+ * window into slab-body space: the two eye slits (his head is tilted, hence EYE_TILT) and the
+ * brow of the iron mask where the final gleam lands. Only used when Doom himself plays this.
+ */
+const EYES: readonly (readonly [number, number])[] = [
+  [-0.066, -0.0415],
+  [-0.02, -0.031],
+];
+const EYE_TILT = 0.22;
+const MASK_BROW: readonly [number, number] = [-0.029, -0.005];
+const FACE_FX_Z = 0.083;
 const AX_X = new THREE.Vector3(1, 0, 0);
 const AX_Y = new THREE.Vector3(0, 1, 0);
 const AX_Z = new THREE.Vector3(0, 0, 1);
@@ -116,6 +143,8 @@ type P2 = readonly [number, number];
 interface Stroke {
   pts: readonly P2[];
   closed?: boolean;
+  /** Absolute trace start (timeline s); overrides strokeGeometry's seed/stagger for this stroke. */
+  t?: number;
 }
 const line = (...pts: P2[]): Stroke => ({ pts });
 const loop = (...pts: P2[]): Stroke => ({ pts, closed: true });
@@ -170,8 +199,48 @@ const SIGIL: Stroke[] = [
   circle(0.3, 36),
 ];
 
-/** The royal seal stamped on the glass: double ring, 12 ticks and Doom's mask. */
-const SEAL: Stroke[] = [circle(0.445, 64), circle(0.39, 60), ...ticks(12, 0.398, 0.437, Math.PI / 12), ...scaled(MASK, 0.54, 0, -0.005)];
+/** The royal crown of Latveria (sits above the mask inside the seal's inner ring). */
+const CROWN: Stroke[] = [loop([-0.1, 0.255], [0.1, 0.255], [0.1, 0.325], [0.05, 0.283], [0, 0.345], [-0.05, 0.283], [-0.1, 0.325])];
+
+/** The royal seal stamped on the glass: double ring, 12 ticks, the crown of Latveria over Doom's mask. */
+const SEAL: Stroke[] = [circle(0.445, 64), circle(0.39, 60), ...ticks(12, 0.398, 0.437, Math.PI / 12), ...CROWN, ...scaled(MASK, 0.5, 0, -0.03)];
+
+/**
+ * Technomagic circuit for the slab's back (slab-body units, flat in xy): a rune core (double ring,
+ * inverted triangle, eye) with gunmetal traces running out of it octilinearly to via pads, mirrored
+ * left/right like armour plating. Every stroke carries its own trace start (`t`), so mirrored pairs
+ * draw together and each pad lights as its trace arrives.
+ */
+const CIRCUIT_CY = 0.05;
+const CIRCUIT_RUNS: readonly (readonly [number, readonly P2[], boolean])[] = [
+  [0.74, [[0, CIRCUIT_CY + 0.135], [0, 0.56]], false],
+  [0.74, [[0, CIRCUIT_CY - 0.135], [0, -0.58]], false],
+  [0.77, [[0.135, CIRCUIT_CY], [0.24, CIRCUIT_CY], [0.34, CIRCUIT_CY + 0.1], [0.34, 0.58]], true],
+  [0.8, [[0.095, CIRCUIT_CY + 0.095], [0.17, CIRCUIT_CY + 0.17], [0.17, 0.44], [0.24, 0.51], [0.24, 0.64]], true],
+  [0.83, [[0.12, CIRCUIT_CY - 0.062], [0.24, CIRCUIT_CY - 0.182], [0.24, -0.4], [0.34, -0.5], [0.34, -0.6]], true],
+  [0.86, [[0.07, CIRCUIT_CY - 0.115], [0.12, CIRCUIT_CY - 0.165], [0.12, -0.52]], true],
+];
+const CIRCUIT_PADS: P2[] = [];
+const CIRCUIT: Stroke[] = (() => {
+  const cy = CIRCUIT_CY;
+  const tri = [0, 1, 2].map((k): P2 => [0.085 * Math.sin((k / 3) * TWO_PI + Math.PI), cy + 0.085 * Math.cos((k / 3) * TWO_PI + Math.PI)]);
+  const out: Stroke[] = [
+    { ...circle(0.135, 40, 0, cy), t: 0.69 },
+    { ...circle(0.09, 32, 0, cy), t: 0.7 },
+    { pts: tri, closed: true, t: 0.72 },
+    { ...circle(0.028, 14, 0, cy), t: 0.73 },
+  ];
+  for (const [t, pts, mirrored] of CIRCUIT_RUNS) {
+    const sides = mirrored ? [1, -1] : [1];
+    for (const sx of sides) {
+      const run = pts.map((p): P2 => [p[0] * sx, p[1]]);
+      const end = run[run.length - 1]!;
+      out.push({ pts: run, t }, { ...circle(0.02, 12, end[0], end[1]), t: t + 0.13 });
+      CIRCUIT_PADS.push(end);
+    }
+  }
+  return out;
+})();
 
 /**
  * Mitred line-ribbon geometry for a set of strokes.
@@ -203,7 +272,7 @@ function strokeGeometry(strokes: readonly Stroke[], size: number, halfW: number,
     const { pts, closed } = path;
     const n = pts.length;
     const base = pos.length / 3;
-    const sd = parallel ? seed + si * stagger : seed;
+    const sd = strokes[si]!.t ?? (parallel ? seed + si * stagger : seed);
     let along = 0;
     for (let k = 0; k < n; k++) {
       const p = pts[k]!;
@@ -291,6 +360,38 @@ function runeMaterial(fx: FxScope, clock: FU, o: { color: string; hot: string; i
   return { mat, heat, opacity, intensity };
 }
 
+interface FlareMat {
+  mat: THREE.MeshBasicNodeMaterial;
+  opacity: FU;
+  intensity: FU;
+}
+
+/**
+ * Point flare on a quad of half-size hx × hy (world units): hot core, soft halo, a horizontal
+ * anamorphic streak and (cross > 0) a vertical one too — eye glints and the mask gleam.
+ */
+function flareMaterial(
+  fx: FxScope,
+  o: { color: string; hot: string; intensity: number; hx: number; hy: number; core: number; halo: number; streak: number; cross: number },
+): FlareMat {
+  const col = uniform(new THREE.Color(o.color));
+  const hotCol = uniform(new THREE.Color(o.hot));
+  const intensity = uniform(o.intensity);
+  const opacity = uniform(0);
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+  );
+  const d = uv().sub(0.5).mul(vec2(o.hx * 2, o.hy * 2));
+  const r = length(d);
+  const core = smoothstep(o.core, 0.0, r);
+  const halo = smoothstep(o.halo, 0.0, r).pow(2.0).mul(0.55);
+  const sx = smoothstep(o.hx, 0.0, abs(d.x)).pow(2.0).mul(smoothstep(o.streak, 0.0, abs(d.y)));
+  const sy = smoothstep(o.hy, 0.0, abs(d.y)).pow(2.0).mul(smoothstep(o.streak, 0.0, abs(d.x))).mul(o.cross);
+  mat.colorNode = mix(col, hotCol, clamp(core.add(sx.add(sy).mul(0.45)), 0.0, 1.0)).mul(intensity);
+  mat.opacityNode = core.add(halo).add(sx).add(sy).mul(opacity).min(1.0);
+  return { mat, opacity, intensity };
+}
+
 const latverianDecree: CinematicDef = {
   id: 'latverian-decree',
   title: 'DECRETO LATVERIANO',
@@ -313,6 +414,11 @@ const latverianDecree: CinematicDef = {
     const orbitM = runeMaterial(fx, clock, { color: GUN, hot: '#F1FFF5', intensity: 1.9, trace: 0.28 });
     const sigilM = runeMaterial(fx, clock, { color: JADE, hot: MINT, intensity: 2.1, trace: 0.5 });
     const sealM = runeMaterial(fx, clock, { color: JADE, hot: '#FFFFFF', intensity: 2.2, trace: 0.1, opacity: 0 });
+    // science under the sorcery: gunmetal traces carrying emerald power
+    const circuitM = runeMaterial(fx, clock, { color: GUN, hot: BOLT_GREEN, intensity: 2.1, trace: 0.2 });
+    const isDoom = character.id === 'doctor-doom';
+    const eyeM = flareMaterial(fx, { color: EYE, hot: EYE_HOT, intensity: 1.6, hx: 0.12, hy: 0.03, core: 0.009, halo: 0.032, streak: 0.0045, cross: 0 });
+    const gleamM = flareMaterial(fx, { color: STEEL_HI, hot: '#FFFFFF', intensity: 2.6, hx: 0.21, hy: 0.21, core: 0.012, halo: 0.05, streak: 0.004, cross: 1 });
 
     /* ── runes ───────────────────────────────────────────────────────────── */
     const mkMesh = (geo: THREE.BufferGeometry, mat: THREE.Material, order: number): THREE.Mesh => {
@@ -344,6 +450,35 @@ const latverianDecree: CinematicDef = {
     fx.add(seal, g);
     seal.position.set(0, 0.02, 0.078);
     seal.scale.setScalar(1);
+
+    // technomagic circuit on the slab's back (faces the camera while the slab rises)
+    const circuit = mkMesh(strokeGeometry(CIRCUIT, 1, 0.008, 0, true), circuitM.mat, 18);
+    fx.add(circuit, slab.body);
+    circuit.position.set(0, 0, -0.068);
+    circuit.rotation.y = Math.PI;
+    circuit.scale.setScalar(1);
+
+    // Doom's eyes behind the iron mask + the final gleam on its brow (on the body: they follow squash/rattle)
+    const maskFx: THREE.Mesh[] = [];
+    const eyeGeo = new THREE.PlaneGeometry(0.24, 0.06);
+    const eyes = isDoom
+      ? EYES.map(([x, y]) => {
+          const m = mkMesh(eyeGeo, eyeM.mat, 28);
+          fx.add(m, slab.body);
+          m.position.set(x, y, FACE_FX_Z);
+          m.rotation.z = EYE_TILT;
+          m.scale.setScalar(1);
+          return m;
+        })
+      : [];
+    const gleam = isDoom ? mkMesh(new THREE.PlaneGeometry(0.42, 0.42), gleamM.mat, 28) : null;
+    if (gleam) {
+      fx.add(gleam, slab.body);
+      gleam.position.set(MASK_BROW[0], MASK_BROW[1], FACE_FX_Z + 0.001);
+    }
+    maskFx.push(...eyes);
+    if (gleam) maskFx.push(gleam);
+    if (!isDoom) eyeGeo.dispose();
 
     // lock-on threads (22 camera-facing quads, rebuilt per frame during the freeze)
     const NT = runes.length;
@@ -646,6 +781,29 @@ const latverianDecree: CinematicDef = {
     tl.fromTo(g.scale, { x: 0.8, y: 0.8, z: 0.8 }, { x: 1, y: 1, z: 1, duration: 1.0, ease: 'power2.out', immediateRender: false }, T_REVEAL);
     tl.to(g.rotation, { y: rest.rotation.y, duration: 0.5, ease: 'power3.inOut' }, T_TURN);
     tl.to(slab.dim, { value: 0.72, duration: 0.45, ease: 'power1.inOut' }, T_TURN);
+    // the circuit goes dark as the back turns away
+    tl.to(circuitM.opacity, { value: 0, duration: 0.2, ease: 'power1.in' }, T_CIRCUIT_OFF);
+    tl.set(circuit, { visible: false }, T_CIRCUIT_OFF + 0.21);
+
+    /* ── the iron mask: eyes smoulder as he turns, ignite at the freeze ──── */
+    if (eyes.length > 0) {
+      tl.to(eyeM.opacity, { value: 0.32, duration: 0.18, ease: 'power1.out' }, 1.34);
+      tl.set(eyeM.opacity, { value: 1 }, T_FREEZE + 0.02);
+      tl.fromTo(eyeM.intensity, { value: 7 }, { value: 3, duration: 0.14, ease: 'power2.out', immediateRender: false }, T_FREEZE + 0.02);
+      tl.fromTo(eyes.map((m) => m.scale), { x: 2.4 }, { x: 1, duration: 0.12, ease: 'expo.out', immediateRender: false }, T_FREEZE + 0.02);
+      tl.to(eyeM.intensity, { value: 4.6, duration: 0.1, ease: 'power2.in' }, T_SLAM);
+      // they keep burning through the seal, then go out before Doom raises his head
+      tl.to(eyeM.opacity, { value: 0, duration: 0.16, ease: 'power2.in' }, T_BOW + 0.03);
+    }
+    if (gleam) {
+      // the light catches the iron mask as Doom raises his head
+      tl.set(gleamM.opacity, { value: 1 }, T_GLEAM);
+      tl.fromTo(gleam.scale, { x: 0.05, y: 0.05 }, { x: 1.15, y: 1.15, duration: 0.06, ease: 'power2.out', immediateRender: false }, T_GLEAM);
+      tl.to(gleam.scale, { x: 0.02, y: 0.02, duration: 0.08, ease: 'power2.in' }, T_GLEAM + 0.06);
+      tl.fromTo(gleam.rotation, { z: -0.3 }, { z: 0.5, duration: 0.14, ease: 'none', immediateRender: false }, T_GLEAM);
+      tl.set(gleamM.opacity, { value: 0 }, T_GLEAM + 0.14);
+      tl.call(() => fx.sfx('rarity_rare', { volume: 0.3, rate: 1.25 }), [], T_GLEAM);
+    }
     fx.onDispose(() => {
       slab.dim.value = 0;
     });
@@ -700,8 +858,15 @@ const latverianDecree: CinematicDef = {
         g.updateWorldMatrix(true, false);
         const from = runes[a]!.position.clone();
         const to = new THREE.Vector3();
+        const onBack = kind === 'slab' && t < T_CIRCUIT_OFF;
         if (kind === 'ground') pedRim(from, to);
-        else if (kind === 'slab') to.set(rand(-0.3, 0.3), rand(-0.5, 0.5), 0.07).applyMatrix4(g.matrixWorld);
+        else if (onBack) {
+          // while the back faces us the bolts feed the circuit: first the rune core, then a pad
+          const hit = t < 0.8 ? ([0, CIRCUIT_CY] as const) : CIRCUIT_PADS[4]!;
+          circuit.updateWorldMatrix(true, false);
+          circuit.localToWorld(to.set(hit[0], hit[1], 0));
+          fx.fromTo(circuitM.heat, { value: t < 0.8 ? 1 : 0.85 }, { value: 0, duration: 0.28, ease: 'power2.out' });
+        } else if (kind === 'slab') to.set(rand(-0.3, 0.3), rand(-0.5, 0.5), 0.07).applyMatrix4(g.matrixWorld);
         else to.copy(runes[b]!.position);
         const steel = a >= NA && kind !== 'slab';
         fx.bolt(from, to, {
@@ -784,7 +949,8 @@ const latverianDecree: CinematicDef = {
     tl.fromTo(seal.rotation, { z: 0.35 }, { z: 0, duration: 0.12, ease: 'expo.out', immediateRender: false }, T_HIT);
     tl.to(sealM.heat, { value: 0, duration: 0.22, ease: 'power2.out' }, T_HIT + 0.03);
     tl.to(sealM.intensity, { value: 1.8, duration: 0.3, ease: 'power2.out' }, T_HIT + 0.05);
-    tl.to(sealM.opacity, { value: 0, duration: 0.25, ease: 'power2.in' }, T_CALM + 0.02);
+    // gone by 2.13: nothing left over the portrait for the final ~0.35 s
+    tl.to(sealM.opacity, { value: 0, duration: 0.2, ease: 'power1.in' }, T_CALM - 0.02);
     tl.set(sigilM.heat, { value: 0.6 }, T_HIT);
     tl.to(sigilM.heat, { value: 0, duration: 0.3 }, T_HIT + 0.04);
     tl.to(sigilM.opacity, { value: 0, duration: 0.5, ease: 'power2.in' }, T_HIT + 0.04);
@@ -849,7 +1015,7 @@ const latverianDecree: CinematicDef = {
         at: core,
         spread: [0.8, 0.9, 0.3],
         velocity: { dir: [0, 1, 0], cone: 0.9, speed: [0.3, 1.1] },
-        life: [0.6, 1.0],
+        life: [0.45, 0.72],
         size: [0.02, 0.045],
         endScale: 0.3,
         color: [JADE, MINT, BOLT_GREEN],
@@ -919,7 +1085,7 @@ const latverianDecree: CinematicDef = {
     settle(ctx, tl, T_SETTLE, 0.2);
     tl.call(() => {
       unHook();
-      for (const m of [...runes, bandA, bandB, sigil, seal, threads]) fx.remove(m);
+      for (const m of [...runes, bandA, bandB, sigil, seal, threads, circuit, ...maskFx]) fx.remove(m);
     }, [], T_END - 0.05);
   },
 };

@@ -602,6 +602,8 @@ const halftone: EntranceFn = (ctx, tl) => {
   tl.to(burst.pop.rotation, { z: 0.4, duration: 0.18, ease: 'power2.in' }, T_EXIT + 0.05);
   tl.to(burst.opacity, { value: 0, duration: 0.04 }, T_EXIT + 0.2);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.40);
   settle(ctx, tl, T_SETTLE, 0.14);
   tl.to({}, { duration: 0.04 }, '>');
 };

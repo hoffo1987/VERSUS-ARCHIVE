@@ -249,7 +249,12 @@ export class ParticlePool {
     const from = this.dirtyFrom;
     const count = this.dirtyCount;
     for (const attr of this.attrs) {
-      attr.clearUpdateRanges();
+      // the renderer clears the ranges once it uploads them, so flushes between two renders
+      // (FX Lab step mode) add up instead of dropping the earlier writes; past a few, upload it all
+      if (attr.updateRanges.length > 6) {
+        attr.clearUpdateRanges();
+        attr.addUpdateRange(0, this.capacity * 4);
+      }
       if (from + count <= this.capacity) attr.addUpdateRange(from * 4, count * 4);
       else {
         attr.addUpdateRange(from * 4, (this.capacity - from) * 4);
