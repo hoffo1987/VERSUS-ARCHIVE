@@ -2,8 +2,8 @@ import { CATEGORIES, STAT_KEYS } from '../../config/categories';
 import { RARITY, RARITY_ORDER, type Rarity } from '../../config/rarity';
 import { ROSTER, bestStat, searchRoster, type CharacterEntry, type Medium } from '../../data/roster';
 import { MYTHIC_CINEMATICS } from '../../vfx/mythicCinematics';
-import { flag, h, setText, setVar, show } from './dom';
-import { isCalm } from './motion';
+import { flag, h, setText, setVar } from './dom';
+import { dismiss, isCalm, present } from './motion';
 
 interface StatBarRefs {
   row: HTMLDivElement;
@@ -210,21 +210,12 @@ export class Gallery {
 
   open(): void {
     this.applyFilter();
-    show(this.el, true);
-    if (!isCalm() && this.el.animate) {
-      this.el.animate(
-        [
-          { opacity: 0, transform: 'translateX(-18px)' },
-          { opacity: 1, transform: 'translateX(0)' },
-        ],
-        { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      );
-    }
+    present(this.el, 'slide-left', { duration: 320 });
   }
 
-  close(): void {
+  close(immediate = false): void {
     window.clearTimeout(this.filterTimer);
-    show(this.el, false);
+    void dismiss(this.el, 'slide-left', { immediate, duration: 200 });
   }
 
   showPlaying(c: CharacterEntry): void {
@@ -243,7 +234,16 @@ export class Gallery {
     STAT_KEYS.forEach((k, i) => {
       const ref = this.detBars[i]!;
       const val = c.stats[k];
-      ref.bar.style.transform = `scaleX(${Math.max(0.05, val / 100).toFixed(3)})`;
+      const frac = Math.max(0.05, val / 100);
+      ref.bar.style.transform = `scaleX(${frac.toFixed(3)})`;
+      if (!isCalm() && ref.bar.animate) {
+        ref.bar.animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${frac.toFixed(3)})` }], {
+          duration: 320,
+          delay: i * 24,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          fill: 'backwards',
+        });
+      }
       setText(ref.val, String(val));
       flag(ref.row, 'is-best', k === best);
     });

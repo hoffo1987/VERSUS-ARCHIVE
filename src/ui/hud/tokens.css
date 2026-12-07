@@ -1,5 +1,5 @@
 /* ──────────────────────────────────────────────────────────────────────────
-   VERSUS // ARCHIVE — Design Tokens ("Archivio Cinetico")
+   VERSUS // ARCHIVE — Design Tokens ("Archivio Cinetico · Edizione Scultorea")
    Tadao Ando concrete, Dieter Rams instrument precision, Swiss/Japanese grid.
    Fluid unitless scale anchored to the 16:9 vault frame; zero backdrop-filter.
    ────────────────────────────────────────────────────────────────────────── */
@@ -24,30 +24,46 @@
   --t-num-m: clamp(20px, calc(3.05 * var(--u)), 32px);
   --t-num-xl: clamp(44px, calc(7.4 * var(--u)), 86px);
 
-  /* ── surfaces & solid plates (no blurred transparency) ── */
+  /* ── sculpted architectural surfaces (solid obsidian layers, zero blurred glass) ── */
   --c-void: #0B0C0F;
-  --c-plate: rgb(14 15 18 / 0.93);
-  --c-plate-hi: rgb(22 24 30 / 0.96);
-  --c-plate-well: rgb(9 10 13 / 0.96);
-  --c-scrim: rgb(11 12 15 / 0.38);
+  --c-plate: rgb(14 15 19 / 0.94);
+  --c-plate-hi: rgb(22 24 31 / 0.97);
+  --c-plate-well: rgb(9 10 13 / 0.97);
+  --c-scrim: rgb(10 11 14 / 0.56);
 
-  /* ── inks & borders (minimum ink-3 passes ≥5.6:1 even over white flashes) ── */
+  /* ── tonal plate gradients & subtle architectural drafting micro-grain ── */
+  --surf-plate:
+    repeating-linear-gradient(-45deg, rgb(242 237 228 / 0.018) 0 1px, transparent 1px 8px),
+    linear-gradient(168deg, rgb(24 26 33 / 0.96) 0%, rgb(13 14 18 / 0.96) 100%);
+  --surf-plate-hi:
+    repeating-linear-gradient(-45deg, rgb(242 237 228 / 0.022) 0 1px, transparent 1px 7px),
+    linear-gradient(168deg, rgb(30 33 42 / 0.98) 0%, rgb(15 17 22 / 0.98) 100%);
+  --surf-paper:
+    repeating-linear-gradient(-45deg, rgb(14 15 18 / 0.024) 0 1px, transparent 1px 7px),
+    linear-gradient(170deg, #F6F1E8 0%, #EAE3D5 100%);
+
+  /* ── architectural 45-degree chamfer silhouettes ── */
+  --cut-s: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  --cut-m: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  --cut-tr: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+
+  /* ── inks & borders (minimum ink-3 passes ≥5.6:1) ── */
   --c-paper: #F2EDE4;
   --c-ink: #0E0F12;
-  --c-ink-2: #D4CEC3;
-  --c-ink-3: #9E988E;
+  --c-ink-2: #D6D0C5;
+  --c-ink-3: #A29C91;
   --c-line: rgb(242 237 228 / 0.16);
   --c-line-hi: rgb(242 237 228 / 0.36);
 
   /* ── vault metallics & players ── */
   --c-brass: #A68B5B;
-  --c-brass-hi: #C8AA72;
+  --c-brass-hi: #D4B77C;
   --c-gold: #E6B84C;
   --c-p1: #E83828;
-  --c-p1-soft: rgb(232 56 40 / 0.16);
+  --c-p1-soft: rgb(232 56 40 / 0.18);
   --c-p2: #1D5BFF;
-  --c-p2-hi: #5E8EFF;
-  --c-p2-soft: rgb(29 91 255 / 0.18);
+  --c-p2-hi: #6492FF;
+  --c-p2-soft: rgb(29 91 255 / 0.2);
 
   /* ── rarity seals ── */
   --c-r-common: #B5B0A6;
@@ -60,17 +76,17 @@
   --c-warn: #F0A030;
   --c-bad: #FF8A7A;
 
-  /* ── motion choreography tokens ── */
+  /* ── fluid kinetic choreography tokens ── */
   --dur-tap: 90ms;
-  --dur-state: 160ms;
-  --dur-swap: 240ms;
+  --dur-state: 190ms;
+  --dur-swap: 260ms;
   --dur-panel: 340ms;
   --dur-stage: 540ms;
   --stagger: 28ms;
   --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-exit: cubic-bezier(0.55, 0, 0.85, 0.35);
-  --ease-move: cubic-bezier(0.25, 0.9, 0.3, 1);
-  --ease-snap: cubic-bezier(0.2, 1.35, 0.4, 1);
+  --ease-exit: cubic-bezier(0.5, 0, 0.75, 0.2);
+  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.2, 1.32, 0.4, 1);
 
   /* ── dynamic solver zones ── */
   --va-top-h: 72px;
@@ -119,28 +135,18 @@
   .va-hud *,
   .va-hud *::before,
   .va-hud *::after {
-    animation-duration: 1ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
 @media (prefers-contrast: more) {
   :root {
-    --c-plate: rgb(11 12 15 / 0.98);
-    --c-plate-hi: rgb(14 15 18 / 1);
-    --c-line: rgb(242 237 228 / 0.42);
-    --c-line-hi: rgb(242 237 228 / 0.72);
-    --c-ink-3: #C9C3B8;
-  }
-}
-
-@media (forced-colors: active) {
-  .va-hud button,
-  .va-hud input,
-  .va-hud [data-card] {
-    border: 1px solid CanvasText !important;
-  }
-  .va-hud button:focus-visible {
-    outline: 2px solid Highlight !important;
+    --c-plate: #0B0C0F;
+    --c-plate-hi: #12141A;
+    --c-line: rgb(242 237 228 / 0.45);
+    --c-line-hi: rgb(242 237 228 / 0.78);
+    --c-ink-3: #C2BCB0;
   }
 }

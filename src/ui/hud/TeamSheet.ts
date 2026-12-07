@@ -2,9 +2,9 @@ import { CATEGORIES } from '../../config/categories';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import { statLine } from '../../game/rules';
-import { flag, h, setText, setVar, show } from './dom';
+import { flag, h, setText, setVar } from './dom';
 import { deltaTri, playerGlyph } from './glyphs';
-import { isCalm } from './motion';
+import { dismiss, present, staggerIn } from './motion';
 
 const CAT_WORDS = ['POTENZA', 'VELOCITÀ', 'ABILITÀ', 'RESISTENZA', 'INTELLIGENZA', 'MAESTRIA', 'CAPITANO'] as const;
 
@@ -19,8 +19,7 @@ interface TeamColRefs {
 
 /**
  * On-demand Squadra comparison sheet (toggled via `S` key or Masthead `S · Squadra` button).
- * Uses a compact 7-column horizontal footprint matching the bottom band so the center table stays visible,
- * closes cleanly on Esc / S / outside click, and leaves Scheda unaffected when dismissed.
+ * Uses smooth dock-up presence + staggered 7-column cascade while keeping the center table clear.
  */
 export class TeamSheet {
   readonly el: HTMLDivElement;
@@ -52,7 +51,7 @@ export class TeamSheet {
     );
     this.closeBtn.addEventListener('click', () => {
       this.closeBtn.blur();
-      this.hide();
+      this.hide(true);
       this.onClose();
     });
 
@@ -114,27 +113,22 @@ export class TeamSheet {
 
   toggle(gs: GameState): boolean {
     if (this.open) {
-      this.hide();
+      this.hide(true);
       return false;
     }
     this.render(gs);
     this.open = true;
-    show(this.el, true);
-    if (!isCalm() && this.el.animate) {
-      this.el.animate(
-        [
-          { opacity: 0, transform: 'translate(-50%, 14px)' },
-          { opacity: 1, transform: 'translate(-50%, 0)' },
-        ],
-        { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      );
-    }
+    present(this.el, 'dock-up', { duration: 260 });
+    staggerIn(
+      this.cols.map((c) => c.card),
+      { y: 10, duration: 220, step: 22 },
+    );
     return true;
   }
 
-  hide(): void {
+  hide(animated = false): void {
     this.open = false;
-    show(this.el, false);
+    void dismiss(this.el, 'dock-up', { immediate: !animated, duration: 170 });
   }
 
   render(gs: GameState): void {

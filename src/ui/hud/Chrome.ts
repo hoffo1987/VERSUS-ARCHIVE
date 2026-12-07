@@ -1,7 +1,7 @@
 import type { AudioManager } from '../../engine/AudioManager';
-import { flag, h, renderRichText, setText, setVar, show } from './dom';
+import { flag, h, renderRichText, setText, setVar } from './dom';
 import { menuIcon, soundIcon } from './glyphs';
-import { isCalm } from './motion';
+import { dismiss, isCalm, present } from './motion';
 
 /**
  * Compact Net Status indicator (`.va-net`) for online matches.
@@ -19,17 +19,17 @@ export class NetLine {
     this.el.inert = true;
   }
 
-  hide(): void {
+  hide(immediate = false): void {
     delete this.el.dataset.tone;
     delete this.el.dataset.side;
-    show(this.el, false);
+    void dismiss(this.el, 'fade', { immediate, duration: 150 });
   }
 
   setStatus(text: string, tone: 'ok' | 'warn' | 'bad', side: 'me' | 'opp' = 'me'): void {
     this.el.dataset.tone = tone;
     this.el.dataset.side = side;
     setText(this.label, text);
-    show(this.el, true);
+    present(this.el, 'fade-lift', { duration: 200 });
   }
 }
 
@@ -125,8 +125,9 @@ export class SystemCorner {
     this.btn.disabled = mode === 'skip';
   }
 
-  showVisible(on: boolean): void {
-    show(this.el, on);
+  showVisible(on: boolean, immediate = false): void {
+    if (on) present(this.el, 'fade-lift', { duration: 220 });
+    else void dismiss(this.el, 'fade', { immediate, duration: 150 });
   }
 }
 

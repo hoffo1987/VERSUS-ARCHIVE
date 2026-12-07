@@ -223,16 +223,33 @@ export class OnlineLobby {
   }
 
   private setOpen(on: boolean): void {
+    const wasOpen = !this.el.classList.contains('va-hidden');
     this.title.classList.toggle('va-title--lobby', on);
     this.el.inert = !on;
     this.el.setAttribute('aria-hidden', String(!on));
     flag(this.el, 'va-hidden', !on);
+    if (on && !wasOpen && this.el.animate) {
+      this.el.animate(
+        [
+          { opacity: 0, transform: 'translateX(-14px)', clipPath: 'inset(0 16% 0 0)' },
+          { opacity: 1, transform: 'translateX(0)', clipPath: 'inset(0 0% 0 0)' },
+        ],
+        { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      );
+    }
   }
 
   private switchView(nextView: HTMLElement): void {
     if (this.el.firstElementChild === nextView) return;
     if (this.el.childElementCount > 0) {
-      flip(this.el, () => this.el.replaceChildren(nextView), { duration: 220, scale: true });
+      flip(this.el, () => this.el.replaceChildren(nextView), { duration: 240, scale: true });
+      nextView.animate?.(
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      );
     } else {
       this.el.replaceChildren(nextView);
     }

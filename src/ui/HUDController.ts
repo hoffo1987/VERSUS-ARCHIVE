@@ -318,15 +318,15 @@ export class HUDController {
     delete this.root.dataset.gallery;
     delete this.root.dataset.modal;
     this.table?.highlightCategory(null);
-    this.sheet.closeAll();
+    this.sheet.closeAll(false);
     this.targa.clear();
-    this.scheda.hide();
+    this.scheda.hide(false);
     this.closeTeamSheet();
-    this.masthead.showVisible(false);
-    this.duel.clear();
-    this.victoryBoard.hide();
+    this.masthead.showVisible(false, true);
+    this.duel.clear(false);
+    this.victoryBoard.hide(true);
     this.ticker.clear();
-    this.sysCorner.showVisible(false);
+    this.sysCorner.showVisible(false, true);
   }
 
   matchStart(gs: GameState): void {
@@ -435,13 +435,13 @@ export class HUDController {
   }
 
   rerolled(p: PlayerId, c: CharacterEntry): void {
-    this.scheda.hide();
+    this.scheda.hide(true);
     this.table?.highlightCategory(null);
     this.ticker.push(`CAMBIO · <b>${esc(c.name)}</b> scartato`, PLAYER_COLORS[p]);
   }
 
   placed(_p: PlayerId, _slot: number, _c: CharacterEntry, gs: GameState): void {
-    this.scheda.hide();
+    this.scheda.hide(true);
     this.table?.highlightCategory(null);
     this.update(gs);
   }
@@ -459,7 +459,7 @@ export class HUDController {
      Final Swap
      ────────────────────────────────────────────────────────────── */
   async swapIntro(): Promise<void> {
-    this.scheda.hide();
+    this.scheda.hide(true);
     this.closeTeamSheet();
     await this.targa.showSlate({
       eyebrow: 'DRAFT COMPLETATO · FINESTRA TATTICA',
@@ -487,12 +487,12 @@ export class HUDController {
     this.gs = gs;
     this.ticker.push(`SCAMBIO · <b>${CATEGORIES[a]!.code} ⇄ ${CATEGORIES[b]!.code}</b>`, PLAYER_COLORS[p]);
     void this.scheda.animateSwapCols(p, a, b, gs).then(() => {
-      this.scheda.hide();
+      this.scheda.hide(true);
     });
   }
 
   swapPassed(_p: PlayerId, gs: GameState): void {
-    this.scheda.hide();
+    this.scheda.hide(true);
     this.update(gs);
   }
 
@@ -500,7 +500,7 @@ export class HUDController {
      Showdown & Victory
      ────────────────────────────────────────────────────────────── */
   showdownStart(gs: GameState): void {
-    this.scheda.hide();
+    this.scheda.hide(true);
     this.closeTeamSheet();
     this.roundResults = [];
     this.activeRound = null;
@@ -553,7 +553,7 @@ export class HUDController {
   }
 
   clearDuel(): void {
-    this.duel.clear();
+    this.duel.clear(true);
     this.targa.hideSlate();
     this.table?.highlightCategory(null);
     this.activeRound = null;

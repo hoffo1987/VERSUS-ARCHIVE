@@ -1,7 +1,7 @@
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
-import { flag, h, setText, setVar, show } from './dom';
+import { flag, h, setText, setVar } from './dom';
 import { playerGlyph } from './glyphs';
-import { MotionScope, flipTo, isCalm } from './motion';
+import { MotionScope, dismiss, flipTo, isCalm, present } from './motion';
 
 export interface SlateOptions {
   eyebrow: string;
@@ -14,9 +14,9 @@ export interface SlateOptions {
 
 /**
  * Exclusive top-band editorial Targa coordinator owning three direct siblings of `.va-hud`:
- * 1. `.va-banner` — brief Turn Banner that FLIP-morphs cleanly into the active Masthead seat
- * 2. `.va-plate`  — editorial Slates (Final Swap, Showdown, Round header, Sudden Death)
- * 3. `.va-mythic` — cinema-mode Mythic entrance typography (masks Masthead + Scheda)
+ * 1. `.va-banner` — inverted paper Turn Banner that FLIP-morphs cleanly into the active Masthead seat
+ * 2. `.va-plate`  — center-slit architectural Slates (Final Swap, Showdown, Round header, Sudden Death)
+ * 3. `.va-mythic` — cinema-mode Mythic entrance typography with dual expanding gold rules
  * Only ONE occupant may be visible at any time.
  */
 export class Targa {
@@ -93,14 +93,14 @@ export class Targa {
 
   clear(): void {
     this.scope.clear();
-    show(this.bannerEl, false);
-    show(this.plateEl, false);
-    show(this.mythicEl, false);
+    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    void dismiss(this.plateEl, 'curtain-center', { immediate: true });
+    void dismiss(this.mythicEl, 'fade', { immediate: true });
     delete this.hudRoot.dataset.cinema;
   }
 
-  hideSlate(): void {
-    show(this.plateEl, false);
+  hideSlate(immediate = false): void {
+    void dismiss(this.plateEl, 'curtain-center', { immediate, duration: 180 });
   }
 
   /**
@@ -114,8 +114,8 @@ export class Targa {
     targetSeat: HTMLElement,
   ): Promise<void> {
     this.scope.clear();
-    show(this.plateEl, false);
-    show(this.mythicEl, false);
+    void dismiss(this.plateEl, 'curtain-center', { immediate: true });
+    void dismiss(this.mythicEl, 'fade', { immediate: true });
     delete this.hudRoot.dataset.cinema;
 
     setVar(this.bannerEl, '--pc', PLAYER_COLORS[p]);
@@ -125,32 +125,21 @@ export class Targa {
     setText(this.bannerTitle, isMe ? 'TOCCA A TE' : `TURNO DI ${playerName.toUpperCase()}`);
     setText(this.bannerEyebrow, `${String(drawIndex + 1).padStart(2, '0')} / 14`);
 
-    show(this.bannerEl, true);
-    if (!isCalm() && this.bannerEl.animate) {
-      this.scope.trackAnim(
-        this.bannerEl.animate(
-          [
-            { opacity: 0, transform: 'translate(-50%, -8px) scale(0.96)' },
-            { opacity: 1, transform: 'translate(-50%, 0) scale(1)' },
-          ],
-          { duration: 180, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-        ),
-      );
-    }
+    present(this.bannerEl, 'curtain-center', { duration: 220, force: true, scope: this.scope });
 
-    await this.scope.wait(480);
+    await this.scope.wait(460);
     if (this.bannerEl.classList.contains('va-hidden')) return;
-    await flipTo(this.bannerEl, targetSeat, { duration: 220, scope: this.scope });
-    show(this.bannerEl, false);
+    await flipTo(this.bannerEl, targetSeat, { duration: 230, scope: this.scope });
+    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
   }
 
   /**
-   * Show an architectural Slate in the top band (never obscures pedestal or duel stage).
+   * Show an architectural Slate in the top band with center-outward slit reveal.
    */
   async showSlate(opts: SlateOptions): Promise<void> {
     this.scope.clear();
-    show(this.bannerEl, false);
-    show(this.mythicEl, false);
+    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    void dismiss(this.mythicEl, 'fade', { immediate: true });
     delete this.hudRoot.dataset.cinema;
 
     setText(this.plateEyebrow, opts.eyebrow);
@@ -160,21 +149,21 @@ export class Targa {
     setVar(this.plateEl, '--sc', opts.accent ?? '#A68B5B');
     this.plateEl.dataset.level = opts.level ?? 'l2';
 
-    show(this.plateEl, true);
-    if (!isCalm() && this.plateEl.animate) {
+    present(this.plateEl, 'curtain-center', { duration: 280, force: true, scope: this.scope });
+    if (!isCalm() && this.plateTitle.animate) {
       this.scope.trackAnim(
-        this.plateEl.animate(
+        this.plateTitle.animate(
           [
-            { opacity: 0, transform: 'translate(-50%, -10px)' },
-            { opacity: 1, transform: 'translate(-50%, 0)' },
+            { opacity: 0, letterSpacing: '0.14em', transform: 'translateY(4px)' },
+            { opacity: 1, letterSpacing: '-0.02em', transform: 'translateY(0)' },
           ],
-          { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
         ),
       );
       this.scope.trackAnim(
         this.plateBar.animate(
           [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-          { duration: opts.holdMs ?? 800, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)' },
+          { duration: opts.holdMs ?? 800, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
         ),
       );
     }
@@ -185,43 +174,52 @@ export class Targa {
   }
 
   /**
-   * Mythic entrance Cinema Title: masks surrounding chrome so typography & 3D stage share the entire vault.
+   * Mythic entrance Cinema Title: masks surrounding chrome so typography & 3D stage share the vault.
    */
   showMythic(card: { title: string; subtitle: string } | null): void {
     if (!card) {
-      show(this.mythicEl, false);
       delete this.hudRoot.dataset.cinema;
+      void dismiss(this.mythicEl, 'curtain-center', { duration: 220 });
       return;
     }
     this.scope.clear();
-    show(this.bannerEl, false);
-    show(this.plateEl, false);
+    void dismiss(this.bannerEl, 'dock-down', { immediate: true });
+    void dismiss(this.plateEl, 'curtain-center', { immediate: true });
     this.hudRoot.dataset.cinema = '1';
 
     setText(this.mythicTitle, card.title);
     setText(this.mythicSub, card.subtitle);
-    show(this.mythicEl, true);
+    present(this.mythicEl, 'fade', { duration: 260, force: true, scope: this.scope });
 
     if (!isCalm()) {
       this.scope.trackAnim(
         this.mythicRuleTop.animate(
           [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-          { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          { duration: 440, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
         ),
       );
       this.scope.trackAnim(
         this.mythicRuleBot.animate(
           [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
-          { duration: 420, delay: 80, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+          { duration: 440, delay: 80, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
         ),
       );
       this.scope.trackAnim(
         this.mythicTitle.animate(
           [
-            { opacity: 0, letterSpacing: '0.14em', transform: 'translateY(8px)' },
+            { opacity: 0, letterSpacing: '0.18em', transform: 'translateY(10px)' },
             { opacity: 1, letterSpacing: '-0.02em', transform: 'translateY(0)' },
           ],
-          { duration: 460, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+          { duration: 480, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        ),
+      );
+      this.scope.trackAnim(
+        this.mythicSub.animate(
+          [
+            { opacity: 0, transform: 'translateY(6px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 360, delay: 140, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
         ),
       );
     }

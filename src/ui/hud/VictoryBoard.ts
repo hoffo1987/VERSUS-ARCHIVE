@@ -2,9 +2,9 @@ import { CATEGORIES } from '../../config/categories';
 import { PLAYER_COLORS } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { Accolade, MatchSummary } from '../../game/types';
-import { flag, h, setText, setVar, show } from './dom';
+import { flag, h, setText, setVar } from './dom';
 import { dirArrow, playerGlyph } from './glyphs';
-import { isCalm } from './motion';
+import { dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
 
 const CAT_WORDS = ['POTENZA', 'VELOCITÀ', 'ABILITÀ', 'RESISTENZA', 'INTELLIGENZA', 'MAESTRIA', 'CAPITANO'] as const;
 
@@ -18,9 +18,9 @@ interface RoundStripCell {
 
 /**
  * Split Victory Board (`.va-victory`):
- * - Top header frames the winner glyph, Syne 800 title, and tabular final score.
- * - Center remains open so the 3D levitating winning slabs shine cleanly over the monolith.
- * - Bottom footer presents the 7-round editorial recap, portrait-free accolades, online vote line, and actions.
+ * - Sculptural top verdict plaque enters via center-outward slit wipe + gold shimmer bar + score pop.
+ * - Center remains wide open so the 3D levitating winning slabs shine cleanly over the monolith.
+ * - Bottom exhibition recap glides up with staggered 7-round cell cascade and paper-wipe CTA.
  */
 export class VictoryBoard {
   readonly el: HTMLDivElement;
@@ -98,12 +98,12 @@ export class VictoryBoard {
     this.el.inert = true;
   }
 
-  hide(): void {
+  hide(immediate = true): void {
     this.rematchBtn.disabled = false;
     setText(this.rematchBtn, 'Rivincita');
     setText(this.rematchLine, '');
     flag(this.rematchLine, 'va-hidden', true);
-    show(this.el, false);
+    void dismiss(this.el, 'fade', { immediate, duration: 180 });
   }
 
   present(s: MatchSummary, gs: GameState): void {
@@ -163,8 +163,7 @@ export class VictoryBoard {
     setText(this.rematchLine, '');
     flag(this.rematchLine, 'va-hidden', true);
 
-    show(this.el, true);
-    // Keep [data-rematch] unfocused initially so Tab starts intentionally without triggering accidental clicks
+    present(this.el, 'fade', { duration: 220, force: true });
     if (document.activeElement && this.el.contains(document.activeElement)) {
       (document.activeElement as HTMLElement).blur();
     }
@@ -172,18 +171,24 @@ export class VictoryBoard {
     if (!isCalm()) {
       this.headBox.animate(
         [
-          { opacity: 0, transform: 'translateY(-14px)' },
-          { opacity: 1, transform: 'translateY(0)' },
+          { opacity: 0, transform: 'translateY(-14px) scaleX(0.95)', clipPath: 'inset(0 30% 0 30%)' },
+          { opacity: 1, transform: 'translateY(0) scaleX(1)', clipPath: 'inset(0 0% 0 0%)' },
         ],
-        { duration: 320, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+        { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
       );
+      pulseNum(this.scoreEl, { scale: 1.18, y: -4, duration: 320 });
       this.footBox.animate(
         [
-          { opacity: 0, transform: 'translateY(16px)' },
+          { opacity: 0, transform: 'translateY(22px)' },
           { opacity: 1, transform: 'translateY(0)' },
         ],
-        { duration: 360, delay: 70, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+        { duration: 380, delay: 75, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
       );
+      staggerIn(
+        this.stripCells.map((c) => c.el),
+        { y: 12, duration: 250, step: 30, delay: 140 },
+      );
+      staggerIn(awards, { y: 10, duration: 260, step: 50, delay: 240 });
     }
   }
 

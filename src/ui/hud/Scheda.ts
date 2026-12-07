@@ -7,9 +7,9 @@ import type { SlotPreview } from '../../game/MatchDirector';
 import { statLine, teamSynergy } from '../../game/rules';
 import { isSynergyTag } from '../../game/synergy';
 import type { Team } from '../../game/types';
-import { flag, h, setText, setVar, show } from './dom';
+import { flag, h, setText, setVar } from './dom';
 import { deltaTri, playerGlyph, rerollIcon } from './glyphs';
-import { flip, isCalm } from './motion';
+import { dismiss, flip, isCalm, present, staggerIn } from './motion';
 
 const CAT_WORDS = ['POTENZA', 'VELOCITÀ', 'ABILITÀ', 'RESISTENZA', 'INTELLIGENZA', 'MAESTRIA', 'CAPITANO'] as const;
 
@@ -27,6 +27,7 @@ interface StatColRefs {
   btn: HTMLButtonElement;
   keyEl: HTMLSpanElement;
   codeEl: HTMLSpanElement;
+  bestEl: HTMLSpanElement;
   pickEl: HTMLSpanElement;
   wordEl: HTMLSpanElement;
   numEl: HTMLSpanElement;
@@ -40,9 +41,9 @@ interface StatColRefs {
 
 /**
  * Persistent Decision Scheda (`.va-dossier`):
- * - `reveal` mode: single-line compact footer leaving the 3D entrance & pedestal unobstructed
- * - `place` / `watch` / `sending` mode: 7 interactive Swiss columns with full category words,
- *   split base+bonus meters, projected totals, and live opponent `vs` comparison
+ * - `reveal` mode: single-line sculptural footer leaving the 3D entrance & pedestal unobstructed
+ * - `place` / `watch` / `sending` mode: framed Specimen Portrait + identity header + 7 interactive
+ *   chamfered columns with graduated ruler meters, best-stat Kintsugi crown, and live opponent `vs`
  * - `swap` mode: interactive 2-slot exchange preview (`107 -> 114`) + WAAPI FLIP column swap
  */
 export class Scheda {
@@ -59,6 +60,8 @@ export class Scheda {
 
   /* ── Full decision/swap panel subtree ── */
   private readonly panelWrap: HTMLDivElement;
+  private readonly thumbWrap: HTMLDivElement;
+  private readonly thumbImg: HTMLImageElement;
   private readonly idGrade: HTMLSpanElement;
   private readonly idName: HTMLSpanElement;
   private readonly idSeries: HTMLSpanElement;
@@ -80,6 +83,7 @@ export class Scheda {
   private hoveredCol: number | null = null;
   private armedKeyCol: number | null = null;
   private currentPicks: number[] = [];
+  private lastCharId: string | null = null;
 
   constructor(private readonly cb: SchedaCallbacks) {
     /* Reveal compact bar */
@@ -96,19 +100,23 @@ export class Scheda {
       this.revHint,
     );
 
-    /* Full Decision Header */
+    /* Full Decision Header with framed Specimen Portrait */
+    this.thumbImg = h('img', 'va-dossier__thumb-img', { alt: '', decoding: 'async' });
+    this.thumbWrap = h('div', 'va-dossier__thumb va-hidden', { 'aria-hidden': 'true' }, this.thumbImg);
+
     this.idGrade = h('span', 'va-dossier__badge');
     this.idName = h('div', 'va-dossier__name');
     this.idSeries = h('span', 'va-dossier__series');
     this.idOvr = h('span', 'va-dossier__ovr va-num');
     this.idTags = h('div', 'va-dossier__tags');
-    const idBlock = h(
+    const idMeta = h(
       'div',
-      'va-dossier__id',
+      'va-dossier__id-col',
       null,
       h('div', 'va-dossier__eyebrow', null, this.idGrade, this.idOvr, this.idSeries),
       h('div', 'va-dossier__id-main', null, this.idName, this.idTags),
     );
+    const idBlock = h('div', 'va-dossier__id', null, this.thumbWrap, idMeta);
 
     this.statusGlyph = h('span', 'va-dossier__status-glyph');
     this.statusText = h('span', 'va-dossier__status-text');
@@ -178,8 +186,9 @@ export class Scheda {
       const cat = CATEGORIES[i]!;
       const keyEl = h('span', 'va-stat__key va-num', { text: String(i + 1) });
       const codeEl = h('span', 'va-stat__code', { text: cat.code });
+      const bestEl = h('span', 'va-stat__best va-hidden', { text: 'TOP' });
       const pickEl = h('span', 'va-stat__pick va-num va-hidden');
-      const top = h('span', 'va-stat__top', null, keyEl, codeEl, pickEl);
+      const top = h('span', 'va-stat__top', null, keyEl, bestEl, codeEl, pickEl);
 
       const wordEl = h('span', 'va-stat__word', { text: CAT_WORDS[i]! });
       const numEl = h('span', 'va-stat__val va-num', { text: '0' });
@@ -230,7 +239,6 @@ export class Scheda {
       });
       btn.addEventListener('click', (ev) => {
         if (btn.disabled) return;
-        // Pointer clicks activate immediately and blur so Space remains clean for future skips
         if (ev.detail > 0) btn.blur();
         this.cb.onSlotClick(i);
       });
@@ -256,7 +264,7 @@ export class Scheda {
         }
       });
 
-      this.cols.push({ btn, keyEl, codeEl, pickEl, wordEl, numEl, bonusEl, barWrap, barBase, barBonus, whoEl, vsEl });
+      this.cols.push({ btn, keyEl, codeEl, bestEl, pickEl, wordEl, numEl, bonusEl, barWrap, barBase, barBonus, whoEl, vsEl });
       this.statsGrid.appendChild(btn);
     }
 
@@ -294,21 +302,50 @@ export class Scheda {
     }
   }
 
-  hide(): void {
+  hide(animated = false): void {
     this.mode = 'hidden';
     this.suppressed = false;
     this.hoveredCol = null;
     this.armedKeyCol = null;
+    this.lastCharId = null;
     this.el.dataset.mode = 'hidden';
-    show(this.el, false);
+    void dismiss(this.el, 'dock-up', { immediate: !animated, duration: 180 });
   }
 
-  /** Suppress Scheda visibility while TeamSheet owns the bottom band without discarding active draft/swap state. */
+  /** Suppress Scheda visibility smoothly while TeamSheet owns the bottom band. */
   setSuppressed(on: boolean): void {
     if (this.suppressed === on) return;
     this.suppressed = on;
     if (this.mode === 'hidden') return;
-    show(this.el, !on);
+    if (on) {
+      void dismiss(this.el, 'dock-up', { duration: 160 });
+    } else {
+      present(this.el, 'dock-up', { duration: 240 });
+    }
+  }
+
+  private sweepBars(baseFracs: number[], bonusFracs: number[]): void {
+    if (isCalm()) return;
+    this.cols.forEach((col, i) => {
+      const bf = baseFracs[i] ?? 0.1;
+      const tf = bonusFracs[i] ?? bf;
+      if (col.barBase.animate) {
+        col.barBase.animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${bf.toFixed(3)})` }], {
+          duration: 340,
+          delay: 60 + i * 26,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          fill: 'backwards',
+        });
+      }
+      if (col.barBonus.classList.contains('is-on') && col.barBonus.animate) {
+        col.barBonus.animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${tf.toFixed(3)})` }], {
+          duration: 380,
+          delay: 90 + i * 26,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          fill: 'backwards',
+        });
+      }
+    });
   }
 
   /** Compact single-line reveal bar shown during character entrance. */
@@ -316,10 +353,12 @@ export class Scheda {
     this.mode = 'reveal';
     this.hoveredCol = null;
     this.armedKeyCol = null;
+    this.lastCharId = c.id;
     const meta = RARITY[c.rarity];
     setVar(this.el, '--rc', meta.accent);
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = 'reveal';
+    this.el.dataset.rarity = c.rarity;
 
     setText(this.revGrade, meta.label);
     setVar(this.revGrade, '--rc', meta.accent);
@@ -329,16 +368,8 @@ export class Scheda {
     flag(this.revealWrap, 'va-hidden', false);
     flag(this.panelWrap, 'va-hidden', true);
 
-    const wasHidden = this.el.classList.contains('va-hidden');
-    show(this.el, !this.suppressed);
-    if (!this.suppressed && wasHidden && !isCalm() && this.el.animate) {
-      this.el.animate(
-        [
-          { opacity: 0, transform: 'translate(-50%, 14px)' },
-          { opacity: 1, transform: 'translate(-50%, 0)' },
-        ],
-        { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
-      );
+    if (!this.suppressed) {
+      present(this.el, 'dock-up', { duration: 260 });
     }
   }
 
@@ -352,7 +383,9 @@ export class Scheda {
     showTip: boolean,
   ): void {
     const prevMode = this.mode;
+    const isFreshCard = prevMode === 'hidden' || prevMode === 'reveal' || this.lastCharId !== c.id;
     this.mode = mode;
+    this.lastCharId = c.id;
     this.hoveredCol = null;
     this.armedKeyCol = null;
     const meta = RARITY[c.rarity];
@@ -366,6 +399,12 @@ export class Scheda {
     setVar(this.el, '--rc', meta.accent);
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = mode;
+    this.el.dataset.rarity = c.rarity;
+
+    if (this.thumbImg.getAttribute('src') !== c.imagePath) {
+      this.thumbImg.setAttribute('src', c.imagePath);
+    }
+    flag(this.thumbWrap, 'va-hidden', false);
 
     setText(this.idGrade, `${meta.label} · ${meta.grade}`);
     setText(this.idOvr, `OVR ${c.overall}`);
@@ -373,7 +412,6 @@ export class Scheda {
     setText(this.idName, c.name);
     flag(this.idName, 'is-compact', c.name.length > 18);
 
-    // Build concise synergy pills (prioritize matched team tags / series!)
     const teamCards = pl.team.filter((x): x is CharacterEntry => !!x);
     const seriesMatch = teamCards.some((x) => x.series === c.series);
     const pills: HTMLElement[] = [];
@@ -396,7 +434,6 @@ export class Scheda {
     this.idTags.replaceChildren(...pills);
     flag(this.idTags, 'va-hidden', pills.length === 0);
 
-    // Status & Tips
     this.statusGlyph.replaceChildren(playerGlyph(p));
     setVar(this.statusWrap, '--pc', PLAYER_COLORS[p]);
     const promptMsg =
@@ -416,7 +453,6 @@ export class Scheda {
       flag(this.tipEl, 'va-hidden', true);
     }
 
-    // Actions
     const canReroll = interactive && gs.canReroll(p);
     flag(this.rerollBtn, 'va-hidden', !interactive);
     this.rerollBtn.disabled = !canReroll;
@@ -425,8 +461,10 @@ export class Scheda {
     flag(this.swapPassBtn, 'va-hidden', true);
     flag(this.actionsWrap, 'va-hidden', !interactive);
 
-    // Update 7 columns in-place
     let firstFree = -1;
+    const baseFracs: number[] = [];
+    const bonusFracs: number[] = [];
+
     for (let i = 0; i < 7; i++) {
       const cat = CATEGORIES[i]!;
       const col = this.cols[i]!;
@@ -438,6 +476,7 @@ export class Scheda {
       const takenTotal = taken ? statLine(taken, i, plSyn, gs.modifier).total : 0;
       const projTotal = pv ? pv.line.total : c.stats[cat.key];
       const bonus = pv ? pv.line.total - pv.line.base : 0;
+      const isBest = isFree && cat.key === best;
 
       if (isFree && interactive && firstFree < 0) firstFree = i;
 
@@ -447,10 +486,11 @@ export class Scheda {
       flag(col.btn, 'is-taken', !isFree);
       flag(col.btn, 'is-focus', false);
       flag(col.btn, 'is-hover', false);
-      flag(col.btn, 'is-best', isFree && cat.key === best);
+      flag(col.btn, 'is-best', isBest);
 
       setText(col.keyEl, String(i + 1));
       flag(col.keyEl, 'va-hidden', !(interactive && isFree));
+      flag(col.bestEl, 'va-hidden', !isBest);
       flag(col.pickEl, 'va-hidden', true);
       setText(col.codeEl, cat.code);
       setText(col.wordEl, CAT_WORDS[i]!);
@@ -460,11 +500,14 @@ export class Scheda {
         if (bonus > 0) {
           setText(col.bonusEl, `+${bonus}`);
           flag(col.bonusEl, 'va-hidden', false);
+          flag(col.bonusEl, 'is-neg', false);
         } else {
           flag(col.bonusEl, 'va-hidden', true);
         }
         const baseFrac = Math.max(0.06, Math.min(1, c.stats[cat.key] / 120));
         const totFrac = Math.max(baseFrac, Math.min(1, projTotal / 120));
+        baseFracs.push(baseFrac);
+        bonusFracs.push(totFrac);
         col.barBase.style.transform = `scaleX(${baseFrac.toFixed(3)})`;
         col.barBonus.style.transform = `scaleX(${totFrac.toFixed(3)})`;
         flag(col.barBonus, 'is-on', bonus > 0);
@@ -475,6 +518,8 @@ export class Scheda {
         setText(col.numEl, String(takenTotal));
         flag(col.bonusEl, 'va-hidden', true);
         const totFrac = Math.max(0.06, Math.min(1, takenTotal / 120));
+        baseFracs.push(totFrac);
+        bonusFracs.push(totFrac);
         col.barBase.style.transform = `scaleX(${totFrac.toFixed(3)})`;
         col.barBonus.style.transform = `scaleX(${totFrac.toFixed(3)})`;
         flag(col.barBonus, 'is-on', false);
@@ -484,7 +529,7 @@ export class Scheda {
       }
     }
 
-    const morphFromReveal = prevMode === 'reveal' && !this.el.classList.contains('va-hidden');
+    const morphFromReveal = prevMode === 'reveal' && !this.el.classList.contains('va-hidden') && !this.suppressed;
     if (morphFromReveal) {
       flip(
         this.el,
@@ -492,23 +537,26 @@ export class Scheda {
           flag(this.revealWrap, 'va-hidden', true);
           flag(this.panelWrap, 'va-hidden', false);
         },
-        { duration: 240 },
+        { duration: 280 },
       );
-      if (!isCalm()) {
-        this.cols.forEach((col, i) => {
-          col.btn.animate(
-            [
-              { opacity: 0, transform: 'translateY(8px)' },
-              { opacity: 1, transform: 'translateY(0)' },
-            ],
-            { duration: 200, delay: i * 24, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
-          );
-        });
-      }
+      staggerIn(
+        this.cols.map((col) => col.btn),
+        { y: 12, duration: 240, step: 24, delay: 20 },
+      );
+      this.sweepBars(baseFracs, bonusFracs);
     } else {
       flag(this.revealWrap, 'va-hidden', true);
       flag(this.panelWrap, 'va-hidden', false);
-      show(this.el, !this.suppressed);
+      if (!this.suppressed) {
+        present(this.el, 'dock-up', { duration: 280 });
+        if (isFreshCard) {
+          staggerIn(
+            this.cols.map((col) => col.btn),
+            { y: 10, duration: 220, step: 22 },
+          );
+          this.sweepBars(baseFracs, bonusFracs);
+        }
+      }
     }
   }
 
@@ -519,7 +567,9 @@ export class Scheda {
     gs: GameState,
     who: 'human' | 'cpu' | 'remote',
   ): void {
+    const wasHidden = this.mode === 'hidden' || this.el.classList.contains('va-hidden');
     this.mode = 'swap';
+    this.lastCharId = null;
     this.currentPicks = picks.slice();
     this.hoveredCol = null;
     this.armedKeyCol = null;
@@ -529,6 +579,8 @@ export class Scheda {
     setVar(this.el, '--rc', PLAYER_COLORS[p]);
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = 'swap';
+    delete this.el.dataset.rarity;
+    flag(this.thumbWrap, 'va-hidden', true);
 
     setText(this.idGrade, 'FASE TATTICA · FINAL SWAP');
     setText(this.idOvr, '1 SCAMBIO');
@@ -562,7 +614,15 @@ export class Scheda {
     this.updateSwapColumns(p, picks, gs, interactive);
     flag(this.revealWrap, 'va-hidden', true);
     flag(this.panelWrap, 'va-hidden', false);
-    show(this.el, !this.suppressed);
+    if (!this.suppressed) {
+      present(this.el, 'dock-up', { duration: 280 });
+      if (wasHidden) {
+        staggerIn(
+          this.cols.map((col) => col.btn),
+          { y: 10, duration: 230, step: 22 },
+        );
+      }
+    }
   }
 
   updateSwapPicks(p: PlayerId, picks: number[], gs: GameState): void {
@@ -593,12 +653,12 @@ export class Scheda {
     this.updateSwapColumns(p, [], gs, false);
     await Promise.all([
       colA.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }], {
-        duration: 280,
-        easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
+        duration: 300,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       }).finished,
       colB.animate([{ transform: `translateX(${-dx}px)` }, { transform: 'translateX(0)' }], {
-        duration: 280,
-        easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)',
+        duration: 300,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       }).finished,
     ]).catch(() => {});
   }
@@ -636,6 +696,7 @@ export class Scheda {
 
       setText(col.keyEl, String(i + 1));
       flag(col.keyEl, 'va-hidden', !interactive);
+      flag(col.bestEl, 'va-hidden', true);
       if (picked) {
         setText(col.pickEl, String(pickOrder + 1));
         flag(col.pickEl, 'va-hidden', false);

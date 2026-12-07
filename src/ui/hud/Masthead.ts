@@ -2,9 +2,9 @@ import { CATEGORIES } from '../../config/categories';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { ModifierDef, RoundResult } from '../../game/types';
-import { flag, h, setText, setVar, show } from './dom';
+import { flag, h, setText, setVar } from './dom';
 import { dirArrow, playerGlyph, teamIcon } from './glyphs';
-import { flip } from './motion';
+import { dismiss, flip, isCalm, present, pulseNum } from './motion';
 
 interface SeatRefs {
   box: HTMLDivElement;
@@ -25,9 +25,9 @@ interface RoundChip {
 }
 
 /**
- * Editorial Masthead (`.va-top`): two crisp inverted-paper capable player seats flanking
- * a central phase rail with 14 draft progress ticks (Morphing to a 7-round outcome strip
- * in Showdown), the Modifier chip (FLIP target), and the on-demand Squadra (`S`) toggle.
+ * Editorial Masthead (`.va-top`): chamfered architectural scoreboard rail with
+ * warm-paper active turn inversion + sheen sweep, mechanical score flip-pops,
+ * 14-draw progress ticks morphing into a 7-round outcome ledger, and Squadra (`S`) toggle.
  */
 export class Masthead {
   readonly el: HTMLDivElement;
@@ -41,6 +41,9 @@ export class Masthead {
   private readonly roundStripEl: HTMLDivElement;
   private readonly roundChips: RoundChip[] = [];
   private stripMode: 'draft' | 'showdown' = 'draft';
+  private lastScoreText: [string, string] = ['', ''];
+  private lastActiveSeat: PlayerId | null = null;
+  private lastModShort = '';
   private ro: ResizeObserver | null = null;
 
   constructor(
@@ -128,9 +131,16 @@ export class Masthead {
     this.teamBtn.setAttribute('aria-expanded', String(open));
   }
 
-  showVisible(on: boolean): void {
-    show(this.el, on);
-    if (on) requestAnimationFrame(() => this.syncLayout());
+  showVisible(on: boolean, immediate = false): void {
+    if (on) {
+      present(this.el, 'dock-down', { duration: 280 });
+      requestAnimationFrame(() => this.syncLayout());
+    } else {
+      this.lastScoreText = ['', ''];
+      this.lastActiveSeat = null;
+      this.lastModShort = '';
+      void dismiss(this.el, 'dock-down', { immediate });
+    }
   }
 
   private syncLayout(): void {
@@ -141,18 +151,20 @@ export class Masthead {
 
   update(gs: GameState, localSeat: PlayerId | null, rounds: (RoundResult | null)[], activeRound: number | null = null): void {
     const inShowdown = gs.phase === 'SHOWDOWN' || gs.phase === 'SUDDEN_DEATH' || gs.phase === 'VICTORY';
+    const nextActive: PlayerId | null = gs.phase.startsWith('DRAFT')
+      ? gs.turn
+      : gs.phase === 'FINAL_SWAP'
+        ? gs.swapTurn
+        : null;
 
     ([0, 1] as PlayerId[]).forEach((p) => {
       const s = this.seats[p];
       const pl = gs.player(p);
       const placed = pl.team.filter(Boolean).length;
       const isMe = localSeat === p;
-      const isActive =
-        (gs.phase.startsWith('DRAFT') && gs.turn === p) ||
-        (gs.phase === 'FINAL_SWAP' && gs.swapTurn === p);
+      const isActive = nextActive === p;
 
       setText(s.name, pl.name);
-      // Slight font-size fit for longer player names (>11ch)
       flag(s.name, 'is-compact', pl.name.length > 11);
 
       const roleText = isMe ? 'TU' : pl.isCpu && !pl.name.toUpperCase().includes('CPU') ? 'CPU' : '';
@@ -164,28 +176,49 @@ export class Masthead {
       flag(s.pipSwap, 'is-spent', pl.swapDone);
       setText(s.pipSwap, pl.swapDone ? 'S0' : 'S1');
 
+      const becameActive = isActive && this.lastActiveSeat !== p;
       flag(s.box, 'is-active', isActive);
       flag(s.box, 'is-winner', gs.phase === 'VICTORY' && gs.summary?.winner === p);
+      if (becameActive && !isCalm() && s.box.animate) {
+        s.box.animate(
+          [
+            { transform: 'scale(0.985)' },
+            { transform: 'scale(1.018)', offset: 0.45 },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        );
+      }
+
+      const nextScore = inShowdown ? String(pl.score) : `${placed}/7`;
+      const scoreChanged = this.lastScoreText[p] !== '' && this.lastScoreText[p] !== nextScore;
+      this.lastScoreText[p] = nextScore;
 
       if (inShowdown) {
-        setText(s.score, String(pl.score));
+        setText(s.score, nextScore);
         flag(s.score, 'is-score', true);
         flag(s.pips, 'va-hidden', true);
       } else {
-        setText(s.score, `${placed}/7`);
+        setText(s.score, nextScore);
         flag(s.score, 'is-score', false);
         flag(s.pips, 'va-hidden', false);
       }
+      if (scoreChanged) pulseNum(s.score, { scale: inShowdown ? 1.24 : 1.14, y: -5, duration: 260 });
     });
 
-    // Mode switch between Draft progress ticks and Showdown 7-round outcome strip
+    this.lastActiveSeat = nextActive;
+
     const wantMode: 'draft' | 'showdown' = inShowdown ? 'showdown' : 'draft';
     if (wantMode !== this.stripMode) {
       this.stripMode = wantMode;
-      flip(this.rail, () => {
-        flag(this.progressEl, 'va-hidden', wantMode === 'showdown');
-        flag(this.roundStripEl, 'va-hidden', wantMode === 'draft');
-      }, { duration: 240 });
+      flip(
+        this.rail,
+        () => {
+          flag(this.progressEl, 'va-hidden', wantMode === 'showdown');
+          flag(this.roundStripEl, 'va-hidden', wantMode === 'draft');
+        },
+        { duration: 260 },
+      );
     }
 
     if (wantMode === 'draft') {
@@ -198,6 +231,7 @@ export class Masthead {
     } else {
       this.roundChips.forEach((c, i) => {
         const r = rounds[i];
+        const wasEmpty = !c.box.classList.contains('is-p1') && !c.box.classList.contains('is-p2') && !c.box.classList.contains('is-tie');
         flag(c.box, 'is-now', activeRound === i);
         flag(c.box, 'is-p1', r?.winner === 0);
         flag(c.box, 'is-p2', r?.winner === 1);
@@ -208,6 +242,15 @@ export class Masthead {
           c.mark.replaceChildren(document.createTextNode('='));
         } else {
           c.mark.replaceChildren(dirArrow(r.winner === 0 ? 'left' : 'right', 'va-glyph'));
+        }
+        if (r && wasEmpty && !isCalm() && c.box.animate) {
+          c.box.animate(
+            [
+              { transform: 'scale(1.18)', opacity: 0.7 },
+              { transform: 'scale(1)', opacity: 1 },
+            ],
+            { duration: 260, easing: 'cubic-bezier(0.2, 1.32, 0.4, 1)' },
+          );
         }
       });
     }
@@ -230,6 +273,10 @@ export class Masthead {
     setVar(this.modChip, '--chip', def.color);
     setText(this.modChip, def.short);
     this.modChip.title = `${def.label}: ${def.blurb}`;
+    if (this.lastModShort && this.lastModShort !== def.short) {
+      pulseNum(this.modChip, { scale: 1.15, y: -2, duration: 220 });
+    }
+    this.lastModShort = def.short;
     requestAnimationFrame(() => this.syncLayout());
   }
 
