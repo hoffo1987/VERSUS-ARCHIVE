@@ -65,7 +65,11 @@
 .va-victory__head.is-wrap .va-victory__name {
   white-space: normal;
   text-wrap: balance;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+}
+/* the seal and the first word of the name never part */
+.va-victory__lead {
+  white-space: nowrap;
 }
 .va-victory__head.is-measure .va-victory__name {
   white-space: nowrap;

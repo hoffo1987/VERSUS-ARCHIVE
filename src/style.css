@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+/* utility sources: the app (index.html, src). The measuring scripts and the docs name forbidden properties
+   («backdrop-filter» in ui-gate's G10 check), and automatic detection would ship them as dead utilities. */
+@source not "../scripts";
+@source not "../docs";
 
 /* ───────────────────────────────────────────────────────────────
    VERSUS // ARCHIVE — design tokens ("Archivio Cinetico")
@@ -84,4 +88,10 @@ body {
   background: var(--color-paper);
   transform-origin: left center;
   transition: transform 240ms linear;
+}
+/* §7.4: the progress still shows, without movement */
+@media (prefers-reduced-motion: reduce) {
+  .boot-bar {
+    transition: none;
+  }
 }

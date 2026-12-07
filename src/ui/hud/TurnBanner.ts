@@ -64,6 +64,7 @@ export class TurnBanner {
   private readonly setWho: (v: string) => void;
   private readonly glyphGone: (on: boolean) => void;
   private readonly sideAttr: (v: string | number | null) => void;
+  private readonly measuring: (on: boolean) => void;
   private readonly fits = new Map<string, Fit>();
   private current: Claim | null = null;
 
@@ -80,6 +81,7 @@ export class TurnBanner {
     this.setWho = text(who);
     this.glyphGone = flag(this.glyph, 'va-gone');
     this.sideAttr = attr(this.el, 'data-side');
+    this.measuring = flag(this.view.titleEl, 'is-measure');
     host.appendChild(this.el);
   }
 
@@ -146,8 +148,11 @@ export class TurnBanner {
     if (hit) return hit;
     const title = this.view.titleEl;
     setVar(title, '--fit', null);
+    // the natural width: `max-inline-size: 100%` would cap the read at the room we are testing against
+    this.measuring(true);
     const width = title.offsetWidth;
     const fontPx = Number.parseFloat(getComputedStyle(title).fontSize);
+    this.measuring(false);
     let out: Fit = { size: null, nameInKicker: false };
     if (width > 0 && fontPx > 0) {
       const m = gridMetrics();

@@ -338,8 +338,19 @@
 
 /* §7.4: fades only */
 @media (prefers-reduced-motion: reduce) {
+  /* as specific as the variant rules of the hidden state, so `none` wins in every state (no transform transition) */
   #hud .va-team,
-  #hud .va-team.va-hidden {
+  #hud .va-team[data-variant].va-hidden {
     transform: none;
+  }
+  #hud .va-team {
+    transition:
+      opacity var(--dur-panel) var(--ease-enter),
+      visibility 0s linear 0s;
+  }
+  #hud .va-team[data-variant].va-hidden {
+    transition:
+      opacity var(--dur-state) var(--ease-exit),
+      visibility 0s linear var(--dur-state);
   }
 }

@@ -110,7 +110,12 @@ export class VictoryBoard implements VictoryBoardApi {
   private readonly nameLine: HTMLElement;
   private readonly headSeal: HTMLElement;
   private readonly setHeadSide: AttrSetter;
-  private readonly setName: Setter;
+  private readonly setKicker: Setter;
+  private readonly setFirst: Setter;
+  private readonly setRest: Setter;
+  /** winner's name and seat code of the current board (the fit may move the name to the kicker) */
+  private headName = '';
+  private headSeat = '';
   private readonly setS0: Setter;
   private readonly setS1: Setter;
   private readonly win0: Toggle;
@@ -140,8 +145,15 @@ export class VictoryBoard implements VictoryBoardApi {
     const kicker = h('span', { class: 'va-victory__kicker' }, 'VINCE');
     this.headSeal = g('p1');
     this.headSeal.classList.add('va-victory__seal');
-    const nameText = h('span', { class: 'va-victory__nametext' }, PLAYER_NAMES[0]);
-    this.nameLine = h('span', { class: 'va-victory__name' }, this.headSeal, ' ', nameText);
+    // «■ ALFA» + « BETA»: the seal and the first word never part (nowrap); the name breaks only between words
+    const nameFirst = h('span', null, PLAYER_NAMES[0]);
+    const nameRest = h('span', null, '');
+    this.nameLine = h(
+      'span',
+      { class: 'va-victory__name' },
+      h('span', { class: 'va-victory__lead' }, this.headSeal, ' ', nameFirst),
+      nameRest,
+    );
     this.who = h('div', { class: 'va-victory__who' }, kicker, this.nameLine);
     const s0 = h('span', { class: 'va-victory__digit', dataset: { p: 0 } }, '0');
     const s1 = h('span', { class: 'va-victory__digit', dataset: { p: 1 } }, '0');
@@ -158,7 +170,9 @@ export class VictoryBoard implements VictoryBoardApi {
       score,
     );
     this.setHeadSide = attr(this.head, 'data-side');
-    this.setName = text(nameText);
+    this.setKicker = text(kicker);
+    this.setFirst = text(nameFirst);
+    this.setRest = text(nameRest);
     this.setS0 = text(s0);
     this.setS1 = text(s1);
     this.win0 = flag(s0, 'is-win');
@@ -376,7 +390,8 @@ export class VictoryBoard implements VictoryBoardApi {
     // head
     this.setHeadSide(v.winner);
     setGlyph(this.headSeal, sideGlyph(v.winner));
-    this.setName(v.name);
+    this.headName = v.name;
+    this.headSeat = PLAYER_NAMES[v.winner];
     this.setS0(v.score[0]);
     this.setS1(v.score[1]);
     this.win0(v.winner === 0);
@@ -417,10 +432,31 @@ export class VictoryBoard implements VictoryBoardApi {
   }
 
   /**
-   * The winner's name is never truncated: `--t-title-xl` when it fits, fitted down to the `--t-title-s` floor,
-   * else two balanced lines at the floor. One measurement per show (and per resize).
+   * The winner's name is never truncated nor broken inside a word: `--t-title-xl` when it fits, fitted down to the
+   * `--t-title-s` floor, else at most two balanced lines at the floor, broken between words (the seal stays with the
+   * first word). A name that still does not hold (one 16-«W» word) moves to the kicker («VINCE · WWWW…») and the
+   * seat code takes the title, as on the turn Targa (§11.1.4). One measurement per show (and per resize).
    */
   private fitName(): void {
+    this.writeName(this.headName, 'VINCE');
+    if (this.fitHead()) return;
+    const lh = Number.parseFloat(getComputedStyle(this.nameLine).lineHeight);
+    const lines = lh > 0 ? Math.round(this.nameLine.offsetHeight / lh) : 1;
+    if (lines <= 2 && this.nameLine.scrollWidth <= this.nameLine.clientWidth + 0.5) return;
+    this.writeName(this.headSeat, `VINCE · ${this.headName.toLocaleUpperCase('it-IT')}`);
+    this.fitHead();
+  }
+
+  private writeName(name: string, kicker: string): void {
+    const t = name.trim();
+    const cut = t.search(/\s/);
+    this.setFirst(cut < 0 ? t : t.slice(0, cut));
+    this.setRest(cut < 0 ? '' : t.slice(cut));
+    this.setKicker(kicker);
+  }
+
+  /** One line (token or fitted size): `true`; below the floor the name wraps at the floor: `false`. */
+  private fitHead(): boolean {
     setVar(this.head, '--fit', null);
     this.headWrap(false);
     this.headMeasure(true);
@@ -428,14 +464,16 @@ export class VictoryBoard implements VictoryBoardApi {
     const room = this.who.clientWidth;
     const base = Number.parseFloat(getComputedStyle(this.nameLine).fontSize) || 56;
     this.headMeasure(false);
-    if (room <= 0 || need <= room + 0.5) return;
+    if (room <= 0 || need <= room + 0.5) return true;
     const floor = Math.min(base, titleSFloor());
     const fs = Math.floor(base * (room / need) * 10) / 10;
-    if (fs >= floor) setVar(this.head, '--fit', `${fs}px`);
-    else {
-      setVar(this.head, '--fit', `${floor}px`);
-      this.headWrap(true);
+    if (fs >= floor) {
+      setVar(this.head, '--fit', `${fs}px`);
+      return true;
     }
+    setVar(this.head, '--fit', `${floor}px`);
+    this.headWrap(true);
+    return false;
   }
 
   /* ──────────────────────────────────────────────────────────────

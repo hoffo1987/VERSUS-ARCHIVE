@@ -150,6 +150,18 @@ const COLS = 7;
 const BAR_MAX = 120;
 /** fit floor of the character name in the identity block (§5) */
 const NAME_FLOOR_PX = 18;
+/** the identity name never takes more than 2 lines (§5); past that the roster's short name is shown */
+const NAME_MAX_LINES = 2;
+
+/** Fit of the identity name for one card at one viewport. */
+interface NameFit {
+  /** px font size below the token (`null` = `--t-title-s`) */
+  size: number | null;
+  /** two balanced lines at the floor */
+  wrap: boolean;
+  /** the full name needs more than 2 lines even at the floor: the short name is shown */
+  short: boolean;
+}
 /** chips longer than this (label + « 2→3») are not short labels any more: 12 px, no wide tracking (§5) */
 const LABEL_MAX = 24;
 
@@ -225,6 +237,8 @@ export class Scheda implements SchedaApi {
   private side: PlayerId = 0;
   private cardId: string | null = null;
   private nameStr = '';
+  /** the roster's short name of the card (`null` = none): the identity falls back to it past 2 lines (§5) */
+  private shortStr: string | null = null;
   private placeData: PlaceCol[] | null = null;
   private swapData: SwapCol[] | null = null;
   private readonly colState: ColState[] = Array.from({ length: COLS }, () => 'locked' as ColState);
@@ -249,7 +263,7 @@ export class Scheda implements SchedaApi {
   private tightKey = '';
   private lastZones: Zones | null = null;
   private layoutRaf = 0;
-  private readonly fits = new Map<string, { size: number | null; wrap: boolean }>();
+  private readonly fits = new Map<string, NameFit>();
 
   constructor(host: HTMLElement, opts: SchedaOptions = {}) {
     this.opts = opts;
@@ -444,7 +458,7 @@ export class Scheda implements SchedaApi {
     }
     this.cardId = id.id;
     this.swapData = null;
-    this.writeIdentity(id);
+    this.writeIdentity(id, !entering && this.stage === 'in');
     const mode = modeOfTone(prompt.tone);
     this.setMode(mode);
     this.writePlace(cols);
@@ -792,13 +806,18 @@ export class Scheda implements SchedaApi {
   /* ──────────────────────────────────────────────────────────────
      Writes (setters only: they touch the DOM only on change)
      ────────────────────────────────────────────────────────────── */
-  private writeIdentity(id: Identity): void {
+  /** @param fitted the identity stays in stage `in`: keep the fitted form of the name (it may be the short name) */
+  private writeIdentity(id: Identity, fitted = false): void {
     this.setSide(id.side);
     if (id.name !== this.nameStr) {
       this.nameStr = id.name;
       this.contentRev++;
     }
-    this.setName(id.name);
+    this.shortStr = id.short?.trim() || null;
+    // an update of the same decision keeps the fitted name (no full-name frame before the next layout pass);
+    // the reveal line always shows the full name
+    const known = fitted ? this.fits.get(this.nameKey()) : undefined;
+    this.setName(known?.short && this.shortStr ? this.shortStr : id.name);
     this.rarityAttr(id.rarity);
     this.setRarity(RARITY[id.rarity]?.label ?? id.rarity.toUpperCase());
     this.setOvr(`OVR ${id.overall}`);
@@ -1319,28 +1338,56 @@ export class Scheda implements SchedaApi {
     this.measure(force);
   }
 
-  /** Character name in the identity block: from --t-title-s down to 18 px, then 2 balanced lines (never ellipsis). */
+  private nameKey(): string {
+    return `${this.nameStr}|${innerWidth}x${innerHeight}`;
+  }
+
+  /**
+   * Character name in the identity block (§5): from --t-title-s down to 18 px, then 2 balanced lines broken between
+   * words (never inside one, never an ellipsis). When even 2 lines at 18 px do not hold it («Saber (Artoria
+   * Pendragon)» in the 184 px identity at 720p), the roster's short name takes its place («Saber», as in the swap
+   * columns and the Squadra); the full name was on the reveal line and in the polite announcement.
+   */
   private fitName(): void {
     if (!this.isPlaceFamily()) return;
     const el = this.nameEl;
-    const key = `${this.nameStr}|${innerWidth}x${innerHeight}`;
+    const key = this.nameKey();
     let fit = this.fits.get(key);
     if (!fit) {
-      setVar(el, '--fit', null);
-      this.nameWrap(false);
-      const w = el.scrollWidth;
-      const avail = el.clientWidth;
-      const px = Number.parseFloat(getComputedStyle(el).fontSize);
-      fit = { size: null, wrap: false };
-      if (w > avail + 0.5 && avail > 0 && px > 0) {
-        const size = Math.floor(((px * avail) / w) * 10) / 10;
-        fit = size >= NAME_FLOOR_PX ? { size, wrap: false } : { size: Math.min(px, NAME_FLOOR_PX), wrap: true };
-      }
+      fit = this.measureName(this.nameStr, false);
+      if (fit.wrap && this.shortStr && !this.nameHolds()) fit = this.measureName(this.shortStr, true);
       if (this.fits.size > 32) this.fits.clear();
       this.fits.set(key, fit);
     }
+    this.setName(fit.short && this.shortStr ? this.shortStr : this.nameStr);
     setVar(el, '--fit', fit.size === null ? null : `${fit.size}px`);
     this.nameWrap(fit.wrap);
+  }
+
+  /** One name on one line: the token, a fitted size ≥ 18 px, or (below the floor) 2 lines at 18 px. */
+  private measureName(name: string, short: boolean): NameFit {
+    const el = this.nameEl;
+    this.setName(name);
+    setVar(el, '--fit', null);
+    this.nameWrap(false);
+    const w = el.scrollWidth;
+    const avail = el.clientWidth;
+    const px = Number.parseFloat(getComputedStyle(el).fontSize);
+    if (!(w > avail + 0.5 && avail > 0 && px > 0)) return { size: null, wrap: false, short };
+    const size = Math.floor(((px * avail) / w) * 10) / 10;
+    if (size >= NAME_FLOOR_PX) return { size, wrap: false, short };
+    const floor = Math.min(px, NAME_FLOOR_PX);
+    setVar(el, '--fit', `${floor}px`);
+    this.nameWrap(true);
+    return { size: floor, wrap: true, short };
+  }
+
+  /** The wrapped name (already at the floor) holds in 2 lines, with no word wider than the column. */
+  private nameHolds(): boolean {
+    const el = this.nameEl;
+    const lh = Number.parseFloat(getComputedStyle(el).lineHeight);
+    const lines = lh > 0 ? Math.round(el.offsetHeight / lh) : 1;
+    return lines <= NAME_MAX_LINES && el.scrollWidth <= el.clientWidth + 0.5;
   }
 
   /** «INTELLIGENZA» must fit the column (74 px inside at 720p): otherwise every word drops to 11 px (§5). */

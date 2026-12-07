@@ -286,9 +286,20 @@
 
 /* §7.4: fades only */
 @media (prefers-reduced-motion: reduce) {
+  /* as specific as the kind rules of the hidden state, so `none` wins in every state (no transform transition) */
   #hud .va-modal > .va-card,
-  #hud .va-modal > .va-card.va-hidden {
+  #hud .va-modal > .va-card[data-kind].va-hidden {
     transform: none;
+  }
+  #hud .va-modal > .va-card {
+    transition:
+      opacity var(--dur-panel) var(--ease-enter),
+      visibility 0s linear 0s;
+  }
+  #hud .va-modal > .va-card[data-kind].va-hidden {
+    transition:
+      opacity var(--dur-state) var(--ease-exit),
+      visibility 0s linear var(--dur-state);
   }
 }
 

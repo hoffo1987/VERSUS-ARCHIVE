@@ -93,6 +93,10 @@
   text-transform: uppercase;
   color: var(--c-ink-1);
 }
+/* TurnBanner's single measuring read: the natural width, not the width capped by the plate */
+.va-targa__title.is-measure {
+  max-inline-size: none;
+}
 /* OVERDRIVE on CAPITANO: «· ×2», a bonus (gold on the graphite plate, 9:1) */
 .va-targa__x2 {
   margin-inline-start: var(--gut);

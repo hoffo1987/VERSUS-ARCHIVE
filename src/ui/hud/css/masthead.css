@@ -93,6 +93,8 @@
 /* «TU» / «CPU»: a small framed label after the name (before it on P2, mirrored) */
 .va-top .va-seat__tag {
   grid-area: tag;
+  /* the chips row spans this track: the frame hugs its label instead of stretching with it */
+  justify-self: start;
   margin-inline-start: var(--bl);
   padding-inline: var(--hb);
   border: 1px solid var(--c-rule);
@@ -101,6 +103,7 @@
   white-space: nowrap;
 }
 .va-top .va-seat[data-side='1'] .va-seat__tag {
+  justify-self: end;
   margin-inline: 0 var(--bl);
 }
 
@@ -242,6 +245,10 @@
 .va-top .va-tick[data-t='now']::before {
   opacity: 1;
   animation: va-tick-pulse 1.2s var(--ease-move) infinite alternate;
+}
+/* a hidden Masthead (title, gallery) never keeps the pulse running */
+.va-top.va-hidden .va-tick::before {
+  animation: none;
 }
 @keyframes va-tick-pulse {
   from {
@@ -473,5 +480,20 @@
   }
   .va-top .va-tick {
     box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  /* «Turno attivo → sede invertita» (§2) in system colours: the paper inversion is lost, so the active seat
+     inverts to CanvasText on Canvas (its glyph follows: currentColor) */
+  .va-top .va-seat.is-active {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    color: Canvas;
+    border-color: CanvasText;
+  }
+  .va-top .va-seat.is-active :is(.va-seat__name, .va-seat__tag, .va-seat__chip, .va-seat__chip.is-spent, .va-seat__score) {
+    color: Canvas;
+    border-color: Canvas;
+  }
+  .va-top .va-seat.is-active > .va-g {
+    background-color: Canvas;
   }
 }

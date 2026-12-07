@@ -102,6 +102,27 @@ const STAMP_MAX_U = 32.8;
 
 const upper = (s: string): string => s.toLocaleUpperCase('it-IT');
 
+/** A nowrap segment of the stamp title («PUNTO A», «DECIDE»): the title breaks only between segments. */
+const stampSeg = (s: string): HTMLElement => h('span', { class: 'va-stamp__seg' }, s);
+
+/**
+ * Fit a stamp title (layout reads; `offsetWidth`-family only, the stamp is rotated): one line at the token, a fitted
+ * size ≥ 18 px, else 18 px on two balanced lines (`is-wrap`). Returns which.
+ */
+function fitStamp(el: HTMLElement, titleEl: HTMLElement): 'line' | 'fit' | 'wrap' {
+  setVar(el, '--fit', null);
+  el.classList.remove('is-wrap');
+  const need = titleEl.scrollWidth;
+  const room = titleEl.clientWidth;
+  if (!(room > 0 && need > room + 0.5)) return 'line';
+  const base = Number.parseFloat(getComputedStyle(titleEl).fontSize) || STAMP_FLOOR;
+  const fs = Math.floor(base * (room / need) * 10) / 10;
+  setVar(el, '--fit', `${Math.max(fs, Math.min(base, STAMP_FLOOR))}px`);
+  if (fs >= STAMP_FLOOR) return 'fit';
+  el.classList.add('is-wrap');
+  return 'wrap';
+}
+
 export class Duel {
   /** the two plates, P1 then P2 (measured panels) */
   readonly plates: readonly [HTMLDivElement, HTMLDivElement];
@@ -273,7 +294,7 @@ export class Duel {
       return;
     }
     const lead = r.points > 1 ? `${r.points} PUNTI A` : 'PUNTO A';
-    this.stamp('point', r.winner, [lead, ' ', g(sideGlyph(r.winner)), ' ', upper(this.names[r.winner])], sub);
+    this.stamp('point', r.winner, [stampSeg(lead), ' ', this.stampWho(r.winner)], sub);
   }
 
   /**
@@ -332,7 +353,7 @@ export class Duel {
     this.stamp(
       'decide',
       r.winner,
-      [g(sideGlyph(r.winner)), ' ', upper(this.names[r.winner]), ' DECIDE'],
+      [this.stampWho(r.winner), ' ', stampSeg('DECIDE')],
       `CAPITANI · ${decimal(r.scores[0])}–${decimal(r.scores[1])}`,
     );
   }
@@ -517,14 +538,15 @@ export class Duel {
     this.host.appendChild(el);
     this.stamps.add(el);
 
-    // fit the title once: down to 18 px, then two balanced lines
-    const need = titleEl.scrollWidth;
-    const room = titleEl.clientWidth;
-    if (room > 0 && need > room + 0.5) {
-      const base = Number.parseFloat(getComputedStyle(titleEl).fontSize) || STAMP_FLOOR;
-      const fs = Math.floor(base * (room / need) * 10) / 10;
-      setVar(el, '--fit', `${Math.max(fs, Math.min(base, STAMP_FLOOR))}px`);
-      if (fs < STAMP_FLOOR) el.classList.add('is-wrap');
+    // fit the title once: down to 18 px, then two balanced lines broken only between its segments («PUNTO A» /
+    // «■ NAME»); a name that does not fit a line even alone yields to the seat code (the live text keeps it)
+    if (fitStamp(el, titleEl) === 'wrap') {
+      const who = titleEl.querySelector<HTMLElement>('.va-stamp__who');
+      const name = who?.querySelector<HTMLElement>('.va-stamp__name');
+      if (who && name && who.offsetWidth > titleEl.clientWidth + 0.5) {
+        name.textContent = who.dataset.seat ?? '';
+        fitStamp(el, titleEl);
+      }
     }
 
     // snap in: opacity + scale 1.06 → 1 (--dur-state, --ease-snap); reduced motion: opacity only
@@ -533,6 +555,17 @@ export class Duel {
         CALM ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, scale: '1.06' }, { opacity: 1, scale: '1' }],
         { duration: DUR_MS.state, easing: EASE.snap, fill: 'backwards' },
       ),
+    );
+  }
+
+  /** «■ ALFA»: the seat glyph and the name never part (one nowrap segment of the stamp title). */
+  private stampWho(p: PlayerId): HTMLElement {
+    return h(
+      'span',
+      { class: 'va-stamp__seg va-stamp__who', dataset: { seat: PLAYER_NAMES[p] } },
+      g(sideGlyph(p)),
+      ' ',
+      h('span', { class: 'va-stamp__name' }, upper(this.names[p])),
     );
   }
 

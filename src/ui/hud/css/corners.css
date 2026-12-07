@@ -7,6 +7,12 @@
    Requires tokens.css + base.css. Never: backdrop-filter, glows, text in a player colour.
    ─────────────────────────────────────────────────────────────── */
 
+/* ── both corners above the transparent modifier layer (z 40): during the match modifier a tap on «Esc · menu»
+   opens the pause and the SFX switch mutes, instead of the tap starting the draft (§8.3, G16) ── */
+#hud[data-va-sheet='modifier'] :is(.va-help, .va-audio) {
+  z-index: 41;
+}
+
 /* ── K-L: help / menu ─────────────────────────────────────────── */
 .va-help {
   position: absolute;

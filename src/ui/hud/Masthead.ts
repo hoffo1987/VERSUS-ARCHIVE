@@ -632,6 +632,22 @@ export class Masthead implements MastheadApi {
     return !this.root.classList.contains('va-hidden');
   }
 
+  /**
+   * Area (px²) the Masthead really occupies: the two seats, the rail and the MOD description when it shows. The
+   * root `.va-top` is the 12-column row across the frame, so its box is not what the Scheda's budget subtracts
+   * (§3.6.3 «sui rettangoli reali», §9 «Testata: 2 sedi + binario»). 0 when hidden.
+   */
+  occupiedArea(): number {
+    if (!this.visible) return 0;
+    const area = (el: Element): number => {
+      const r = el.getBoundingClientRect();
+      return r.width * r.height;
+    };
+    let sum = area(this.seats[0].el) + area(this.rail) + area(this.seats[1].el);
+    if (!this.desc.classList.contains('va-gone')) sum += area(this.desc);
+    return sum;
+  }
+
   /** Screen rectangle of a FLIP destination (falls back to the rail when the part is not laid out). */
   rectOf(target: MastTarget): DOMRect {
     const el =

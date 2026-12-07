@@ -398,7 +398,8 @@
 /* ── forced colours (§6.6) ────────────────────────────────────── */
 @media (forced-colors: active) {
   .va-g,
-  .va-g.va-g--ink {
+  .va-g.va-g--ink,
+  .va-g[data-g] {
     forced-color-adjust: none;
     background-color: CanvasText;
   }

@@ -1068,7 +1068,7 @@ export class HUDController {
     if (this.suspendReasons.size > 0) this.scheda.suspend(true);
   }
 
-  /** Real areas (px²) of the Masthead, the low corners and the net line, for the Scheda's density budget. */
+  /** Real areas (px²) of the Masthead (seats + rail), the low corners and the net line, for the Scheda's density budget. */
   private usedAreas(): { mast: number; corners: number; net: number } {
     const area = (el: Element | null | undefined, on: boolean): number => {
       if (!el || !on) return 0;
@@ -1076,7 +1076,7 @@ export class HUDController {
       return r.width * r.height;
     };
     return {
-      mast: area(this.masthead?.root, !!this.masthead?.visible),
+      mast: this.masthead?.occupiedArea() ?? 0,
       corners: area(this.audioCtl?.root, true) + area(this.corner?.root, this.corner?.current != null),
       net: area(this.netLine?.root, !!this.netLine?.visible),
     };

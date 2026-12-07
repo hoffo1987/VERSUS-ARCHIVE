@@ -249,6 +249,9 @@ export class MatchDirector {
       return;
     }
     const k = e.key.toLowerCase();
+    // a key held down acts once: its auto-repeat never reaches the next decision, the next entrance or the other
+    // seat's turn (§8.3 «armatura», §11.12); Esc is safe (the pause opens once and ignores repeats itself)
+    if (e.repeat && k !== 'escape') return;
     if (k === 'm') {
       this.d.audio.toggleMute();
       return;

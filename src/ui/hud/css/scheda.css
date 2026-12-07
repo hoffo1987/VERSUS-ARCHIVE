@@ -145,7 +145,8 @@
   display: none;
 }
 
-/* decision: name on its own line (fit down to 18 px, then 2 balanced lines, never an ellipsis), meta under it */
+/* decision: name on its own line (fit down to 18 px, then 2 balanced lines broken between words, never an ellipsis;
+   past 2 lines Scheda.ts shows the roster's short name), meta under it */
 .va-dossier[data-stage='in'] .va-dossier__head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -161,7 +162,7 @@
 .va-dossier[data-stage='in'] .va-dossier__name.is-wrap {
   white-space: normal;
   text-wrap: balance;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 
 /* synergies the card would light: «SHONEN 2→3» (the arrow is the 'to' mask below) */

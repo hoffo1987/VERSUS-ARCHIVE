@@ -9,8 +9,10 @@ import type { ModifierInfo, NoticeInfo, PauseInfo, SheetApi } from './types';
  * Sheet (docs/UI-DESIGN.md §1 «Modificatore», «Abbandono (Esc)», «Rete · avversario uscito»; §3.5; §7.2 «Pausa»;
  * §8.2; §8.3 «Pausa, avvisi e modificatore»; §8.4): ONE `.va-modal` (full screen, `pointer-events: auto`) holding
  * ONE `.va-card[data-kind]` whose kind switches between `modifier`, `pause` and `notice`. One card, so that every
- * test selector (`.va-modal:not(.va-hidden) .va-card`, `.va-modal [data-yes]`, `[data-ok]`) finds the visible one,
- * and «un solo `.va-modal` visibile alla volta» holds by construction. The three bodies are built once and toggled.
+ * test selector (`.va-modal:not(.va-hidden) .va-card`, `.va-modal [data-yes]`, `[data-ok]`, `.va-modal button`)
+ * finds the visible one, and «un solo `.va-modal` visibile alla volta» holds by construction. The three bodies are
+ * built once; only the body of the current kind is attached to the card (the others wait detached), so a button of
+ * another kind never matches a selector while it is not shown (e.g. `[data-yes]` exists only under the pause).
  *
  * - **modifier**: the card is a Targa occupant of zone G (`claim('modifier')`, priority 3, `data-targa-size=fixed`
  *   → always L1, the description always shown). The modal is transparent and catches the pointer: a click anywhere,
@@ -172,10 +174,8 @@ export class Sheet implements SheetApi {
   private readonly setNoticeTitle: Setter;
   private readonly setNoticeBody: Setter;
   private readonly setOkLabel: Setter;
-  // switches
-  private readonly modGone: (on: boolean) => void;
-  private readonly pauseGone: (on: boolean) => void;
-  private readonly noticeGone: (on: boolean) => void;
+  // switches: the body of each kind (only the current one is attached to the card)
+  private readonly bodies: Readonly<Record<SheetKind, HTMLElement>>;
   private readonly instant: (on: boolean) => void;
   private readonly leavingFlag: (on: boolean) => void;
   private readonly cardKind: AttrSetter;
@@ -255,7 +255,7 @@ export class Sheet implements SheetApi {
     );
     const pauseBody = h(
       'div',
-      { class: 'va-sheet__pause va-gone' },
+      { class: 'va-sheet__pause' },
       pTitle,
       pWarn,
       pInfo,
@@ -276,7 +276,7 @@ export class Sheet implements SheetApi {
     );
     const noticeBody = h(
       'div',
-      { class: 'va-sheet__notice va-gone' },
+      { class: 'va-sheet__notice' },
       nTitle,
       nBody,
       h('div', { class: 'va-sheet__actions' }, this.okBtn),
@@ -291,9 +291,8 @@ export class Sheet implements SheetApi {
         'aria-hidden': 'true',
       },
       modBody,
-      pauseBody,
-      noticeBody,
     );
+    this.bodies = { modifier: modBody, pause: pauseBody, notice: noticeBody };
     this.root = h(
       'div',
       {
@@ -315,9 +314,6 @@ export class Sheet implements SheetApi {
     this.setNoticeTitle = text(nTitle);
     this.setNoticeBody = text(nBody);
     this.setOkLabel = text(okLabel);
-    this.modGone = flag(modBody, 'va-gone');
-    this.pauseGone = flag(pauseBody, 'va-gone');
-    this.noticeGone = flag(noticeBody, 'va-gone');
     this.instant = flag(this.card, 'va-instant');
     this.leavingFlag = flag(this.root, 'is-leaving');
     this.cardKind = attr(this.card, 'data-kind');
@@ -757,9 +753,7 @@ export class Sheet implements SheetApi {
     show(this.card, false);
     this.cardKind(k);
     this.modalKind(k);
-    this.modGone(k !== 'modifier');
-    this.pauseGone(k !== 'pause');
-    this.noticeGone(k !== 'notice');
+    this.card.replaceChildren(this.bodies[k]);
     // style the hidden state of the new kind now, so the entry transition starts from it
     void this.card.offsetWidth;
     this.instant(false);

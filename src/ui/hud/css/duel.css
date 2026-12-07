@@ -163,7 +163,11 @@
 .va-stamp.is-wrap .va-stamp__title {
   white-space: normal;
   text-wrap: balance;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+}
+/* «PUNTO A» · «■ NAME» · «DECIDE»: the title breaks only between these segments (2 lines at most, §5) */
+.va-stamp__seg {
+  white-space: nowrap;
 }
 .va-stamp__title .va-g {
   margin-inline: 0.04em;
