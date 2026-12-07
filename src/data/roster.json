@@ -50,7 +50,7 @@
     ],
     "vfx": {
       "archetype": "shadow",
-      "mythicCinematicId": "za-warudo",
+      "mythicCinematicId": "goal-of-all-life",
       "primaryColor": "#2A1F3D",
       "secondaryColor": "#B58A2E",
       "sfxKey": "mythic_timestop"
@@ -166,7 +166,7 @@
     ],
     "vfx": {
       "archetype": "shadow",
-      "mythicCinematicId": "latverian-decree",
+      "mythicCinematicId": "venuzdonoa",
       "primaryColor": "#0F0F1A",
       "secondaryColor": "#D62C3A",
       "sfxKey": "mythic_portal"
@@ -366,7 +366,7 @@
     ],
     "vfx": {
       "archetype": "impact",
-      "mythicCinematicId": "one-punch",
+      "mythicCinematicId": "gura-gura-quake",
       "primaryColor": "#E8E2D0",
       "secondaryColor": "#C9A33A",
       "sfxKey": "mythic_rumble"
@@ -396,7 +396,7 @@
     ],
     "vfx": {
       "archetype": "cosmic",
-      "mythicCinematicId": "atomic-reassemble",
+      "mythicCinematicId": "hakai",
       "primaryColor": "#7A3FB8",
       "secondaryColor": "#E8C860",
       "sfxKey": "mythic_void"
@@ -654,7 +654,7 @@
     ],
     "vfx": {
       "archetype": "flame",
-      "mythicCinematicId": "solar-flare",
+      "mythicCinematicId": "cruel-sun",
       "primaryColor": "#F2A81D",
       "secondaryColor": "#FFF1C2",
       "sfxKey": "mythic_explosion"
@@ -1267,7 +1267,7 @@
     ],
     "vfx": {
       "archetype": "cosmic",
-      "mythicCinematicId": "kyoka-suigetsu",
+      "mythicCinematicId": "infinite-tsukuyomi",
       "primaryColor": "#E8E6F2",
       "secondaryColor": "#8C5BD6",
       "sfxKey": "mythic_portal"
@@ -3109,7 +3109,7 @@
     ],
     "vfx": {
       "archetype": "shadow",
-      "mythicCinematicId": "requiem-loop",
+      "mythicCinematicId": "the-almighty",
       "primaryColor": "#1A1A1A",
       "secondaryColor": "#E8E4D8",
       "sfxKey": "mythic_glass"
@@ -3342,7 +3342,7 @@
     ],
     "vfx": {
       "archetype": "aura",
-      "mythicCinematicId": "shrine-slash",
+      "mythicCinematicId": "raging-demon",
       "primaryColor": "#6A1B1B",
       "secondaryColor": "#E53935",
       "sfxKey": "mythic_punch"
@@ -3685,7 +3685,7 @@
     ],
     "vfx": {
       "archetype": "glitch",
-      "mythicCinematicId": "gaster-flash",
+      "mythicCinematicId": "determination",
       "primaryColor": "#C62828",
       "secondaryColor": "#2E7D32",
       "sfxKey": "mythic_glass"
@@ -4141,7 +4141,7 @@
     ],
     "vfx": {
       "archetype": "shadow",
-      "mythicCinematicId": "latverian-decree",
+      "mythicCinematicId": "triforce-of-power",
       "primaryColor": "#3E2723",
       "secondaryColor": "#FBC02D",
       "sfxKey": "mythic_thunder"
@@ -4371,7 +4371,7 @@
     ],
     "vfx": {
       "archetype": "slash",
-      "mythicCinematicId": "judgment-cut",
+      "mythicCinematicId": "ashina-cross",
       "primaryColor": "#455A64",
       "secondaryColor": "#E3F2FD",
       "sfxKey": "mythic_sword_draw"
@@ -4599,7 +4599,7 @@
     ],
     "vfx": {
       "archetype": "glitch",
-      "mythicCinematicId": "chaos-hex",
+      "mythicCinematicId": "light-of-judgment",
       "primaryColor": "#E53935",
       "secondaryColor": "#FDD835",
       "sfxKey": "mythic_explosion"
@@ -5053,7 +5053,7 @@
     ],
     "vfx": {
       "archetype": "cosmic",
-      "mythicCinematicId": "domain-void",
+      "mythicCinematicId": "psystrike",
       "primaryColor": "#B39DDB",
       "secondaryColor": "#4A148C",
       "sfxKey": "mythic_void"
@@ -5910,7 +5910,7 @@
     ],
     "vfx": {
       "archetype": "lightning",
-      "mythicCinematicId": "speedforce-blitz",
+      "mythicCinematicId": "ring-rush",
       "primaryColor": "#1D4FD8",
       "secondaryColor": "#FFD23F",
       "sfxKey": "mythic_thunder"
@@ -6651,7 +6651,7 @@
     ],
     "vfx": {
       "archetype": "glitch",
-      "mythicCinematicId": "chaos-hex",
+      "mythicCinematicId": "weirdmageddon",
       "primaryColor": "#FBC02D",
       "secondaryColor": "#212121",
       "sfxKey": "mythic_glass"
@@ -6995,7 +6995,7 @@
     ],
     "vfx": {
       "archetype": "shadow",
-      "mythicCinematicId": "rip-and-tear",
+      "mythicCinematicId": "omega-sanction",
       "primaryColor": "#37474F",
       "secondaryColor": "#D32F2F",
       "sfxKey": "mythic_laser"
@@ -7287,7 +7287,7 @@
     ],
     "vfx": {
       "archetype": "cosmic",
-      "mythicCinematicId": "requiem-loop",
+      "mythicCinematicId": "eye-of-agamotto",
       "primaryColor": "#E65100",
       "secondaryColor": "#1565C0",
       "sfxKey": "mythic_portal"
@@ -7405,7 +7405,7 @@
     ],
     "vfx": {
       "archetype": "cosmic",
-      "mythicCinematicId": "solar-flare",
+      "mythicCinematicId": "world-devourer",
       "primaryColor": "#6A1B9A",
       "secondaryColor": "#1565C0",
       "sfxKey": "mythic_rumble"
@@ -7493,7 +7493,7 @@
     ],
     "vfx": {
       "archetype": "impact",
-      "mythicCinematicId": "rip-and-tear",
+      "mythicCinematicId": "atomic-breath",
       "primaryColor": "#263238",
       "secondaryColor": "#4FC3F7",
       "sfxKey": "mythic_explosion"
@@ -7867,7 +7867,7 @@
     ],
     "vfx": {
       "archetype": "flame",
-      "mythicCinematicId": "supernova-wing",
+      "mythicCinematicId": "phoenix-force",
       "primaryColor": "#FF6F00",
       "secondaryColor": "#FFD54F",
       "sfxKey": "mythic_wings"
@@ -8361,7 +8361,7 @@
     ],
     "vfx": {
       "archetype": "glitch",
-      "mythicCinematicId": "za-warudo",
+      "mythicCinematicId": "bullet-time",
       "primaryColor": "#00C853",
       "secondaryColor": "#0B0F0C",
       "sfxKey": "mythic_timestop"

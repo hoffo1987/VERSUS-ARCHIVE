@@ -5,7 +5,8 @@
  * (+2.4 s) and after a skip at ~45 %.
  *   node scripts/fx-audit-roster.cjs [outDir] [--base http://127.0.0.1:5173] [--only id1,id2] [--workers 3]
  *                                    [--no-skip] [--shots 0.72]
- * --shots f   also saves one frame per entrance at fraction f of its duration (<outDir>/<id>.png).
+ * --shots f   also saves one frame per entrance at fraction f of its duration (<outDir>/<id>.png);
+ *              a comma list (0.45,0.7,0.9,1.15) saves <outDir>/<id>@<f>.png for each fraction.
  * Requires the dev server. Exit 1 if any entrance logs runtime errors or breaks the contract.
  */
 const { chromium } = require('playwright');
@@ -21,7 +22,7 @@ const FLAGS_WITH_VALUE = ['--base', '--only', '--workers', '--shots'];
 const base = flag('--base') ?? 'http://127.0.0.1:5173';
 const only = flag('--only');
 const workers = Math.max(1, Number(flag('--workers') ?? 3));
-const shots = flag('--shots') !== undefined ? Number(flag('--shots')) : null;
+const shots = flag('--shots') !== undefined ? flag('--shots').split(',').map(Number).sort((a, b) => a - b) : null;
 const doSkip = !args.includes('--no-skip');
 const outDir = args.find((a, i) => !a.startsWith('--') && !FLAGS_WITH_VALUE.includes(args[i - 1])) ?? '/tmp/fx-audit-roster';
 fs.mkdirSync(outDir, { recursive: true });
@@ -47,11 +48,13 @@ async function runWorker(browser, slice, rows) {
     try {
       const info = await page.evaluate((k) => window.__LAB.prepare(k), id);
       const total = Math.round(info.duration * 1000);
-      if (shots !== null) {
-        await page.evaluate((m) => window.__LAB.stepTo(m), Math.round(total * shots));
-        await page.screenshot({ path: path.join(outDir, `${id}.png`) });
+      let reached = 0;
+      for (const f of shots ?? []) {
+        reached = Math.max(reached, Math.round(total * f));
+        await page.evaluate((m) => window.__LAB.stepTo(m), reached);
+        await page.screenshot({ path: path.join(outDir, shots.length > 1 ? `${id}@${f}.png` : `${id}.png`) });
       }
-      await page.evaluate((m) => window.__LAB.stepTo(m), total + 2400);
+      await page.evaluate((m) => window.__LAB.stepTo(m), Math.max(reached, total + 2400));
       const audit = await page.evaluate(() => window.__LAB.audit());
       let skipAudit = null;
       if (doSkip) {

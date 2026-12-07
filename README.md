@@ -1,6 +1,6 @@
 # VERSUS // ARCHIVE
 
-Draft comparativo multiversale in 3D. Due giocatori allo stesso schermo (o 1P contro la CPU) pescano a turno 14 personaggi da un archivio di 146 schede tra anime, videogiochi e fumetti, li incastrano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
+Draft comparativo multiversale in 3D. Due giocatori allo stesso schermo (o 1P contro la CPU) pescano a turno 14 personaggi da un archivio di 332 schede tra anime, videogiochi e fumetti, li incastrano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
 
 Stack: Vite, TypeScript strict, three.js r187 (`three/webgpu` + TSL, fallback automatico a WebGL2), gsap e Tailwind CSS 4.
 
@@ -22,7 +22,7 @@ Requisiti:
 ## Come si gioca
 
 1. **Modificatore di match**: all'inizio esce a sorte uno tra Standard, Overdrive Finale, Cult Chaos e Sinergia Doppia.
-2. **Draft (14 estrazioni alternate)**: il piedistallo rivela il personaggio con la sua entrata. Ci sono 12 archetipi; i mythic hanno 22 cinematiche OP, che si saltano con un clic o Spazio. Il giocatore di turno lo mette in uno slot libero. Il dossier in basso mostra quanto varrebbe in ciascuno slot, sinergie e capitano compresi.
+2. **Draft (14 estrazioni alternate)**: il piedistallo rivela il personaggio con la sua entrata. Ci sono 12 archetipi, e ognuno dei 289 personaggi non mythic aggiunge la sua **firma d'archivio**, un dettaglio fatto apposta per lui (il cappello di paglia di Luffy, la scatola di Snake, il bastone di Gandalf...). Ognuno dei 43 mythic ha una cinematica OP esclusiva, che si salta con un clic o Spazio. Il giocatore di turno lo mette in uno slot libero. Il dossier in basso mostra quanto varrebbe in ciascuno slot, sinergie e capitano compresi.
    - **Reroll ×1**: scarta la lastra estratta e ne pesca un'altra.
    - **Sinergie**: due o più personaggi con un tag in comune sono collegati da filamenti luminosi e ricevono un bonus.
 3. **Final Swap ×1**: dopo il draft ciascun giocatore può scambiare due dei suoi slot, oppure passare. Scambia per ultima (e quindi vede la mossa avversaria) la squadra più debole per OVERALL totale; a parità, chi ha pescato per secondo.
@@ -67,6 +67,7 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `audit` | verifica che ritratti e SFX siano locali al 100% e decodificabili. Controlla anche che ogni chiave SFX usata nel codice esista nel manifest, che ogni clip abbia i crediti e che ogni ritratto abbia la sua fonte |
 | `fetch:portraits` / `fetch:sfx` | scaricano e validano gli asset dalle fonti già scoperte con Firecrawl (`scripts/*-sources.json`). Con `FIRECRAWL_API_KEY` impostata, `fetch:portraits` risolve anche le voci che hanno solo la pagina wiki |
 | `fx:snap` / `fx:audit` | cattura headless e audit di contratto delle entrate, dal FX Lab |
+| `fx:audit:roster` | gioca l'entrata di tutti i personaggi (archetipo + firma, o cinematica) e controlla il contratto a fine animazione e dopo uno skip; `--shots 0.7` salva un fotogramma per entrata |
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
 | `test:relay` / `test:relay:redis` | test di protocollo del relay online: store in memoria, oppure `redis-server` locale con due istanze relay |
 | `test:relay:client` | `RelayClient` in Chromium contro il relay del dev server: riconnessione, coda offline, resume |
@@ -80,15 +81,15 @@ Gli script `fx:*` e `test:*` girano sul dev server (`--base http://127.0.0.1:517
 src/
   main.ts            boot, sipario di caricamento, loop di frame
   config/            categorie, sinergie, rarità, manifest SFX
-  data/              roster.json (146 schede) + tipi e helper
+  data/              roster.json (332 schede) + tipi e helper
   engine/            renderer WebGPU/WebGL2 e post, scena e tavolo, rig camera, lastre, audio
-  vfx/               particelle, luci e shake; 12 archetipi; 22 cinematiche mythic
+  vfx/               particelle, luci e shake; 12 archetipi; firme per personaggio (`vfx/signatures`); 43 cinematiche mythic
   game/              state machine, regole, sinergie, CPU, showdown, regia del match, lockstep online
   ui/                HUD editoriale, galleria e lobby online
   net/               protocollo online condiviso, RelayClient (browser), OnlineSession (stanza vista dal gioco)
   dev/fxLab.ts       laboratorio delle coreografie
 public/assets/
-  portraits/         146 ritratti WebP locali + SOURCES.md
+  portraits/         332 ritratti WebP locali + SOURCES.md
   sfx/               45 effetti sonori reali + CREDITS.md
 api/relay.ts         Vercel Function del relay WebSocket (+ tsconfig del lato Node)
 server/relay/        relay: sessioni, validazione, store Redis / memoria, plugin Vite

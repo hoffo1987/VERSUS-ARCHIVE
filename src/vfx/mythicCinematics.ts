@@ -22,6 +22,27 @@ import gasterFlash from './cinematics/gaster-flash';
 import zaWarudo from './cinematics/za-warudo';
 import infinitySnap from './cinematics/infinity-snap';
 import gateOfBabylon from './cinematics/gate-of-babylon';
+import guraGuraQuake from './cinematics/gura-gura-quake';
+import atomicBreath from './cinematics/atomic-breath';
+import omegaSanction from './cinematics/omega-sanction';
+import ragingDemon from './cinematics/raging-demon';
+import bulletTime from './cinematics/bullet-time';
+import goalOfAllLife from './cinematics/goal-of-all-life';
+import hakai from './cinematics/hakai';
+import cruelSun from './cinematics/cruel-sun';
+import worldDevourer from './cinematics/world-devourer';
+import infiniteTsukuyomi from './cinematics/infinite-tsukuyomi';
+import theAlmighty from './cinematics/the-almighty';
+import determination from './cinematics/determination';
+import triforceOfPower from './cinematics/triforce-of-power';
+import ashinaCross from './cinematics/ashina-cross';
+import lightOfJudgment from './cinematics/light-of-judgment';
+import weirdmageddon from './cinematics/weirdmageddon';
+import eyeOfAgamotto from './cinematics/eye-of-agamotto';
+import phoenixForce from './cinematics/phoenix-force';
+import psystrike from './cinematics/psystrike';
+import venuzdonoa from './cinematics/venuzdonoa';
+import ringRush from './cinematics/ring-rush';
 
 /**
  * Level 2 — exclusive MYTHIC / OP cinematics (~2.2–2.8 s, skippable).
@@ -50,6 +71,27 @@ const LIST: CinematicDef[] = [
   zaWarudo,
   infinitySnap,
   gateOfBabylon,
+  guraGuraQuake,
+  atomicBreath,
+  omegaSanction,
+  ragingDemon,
+  bulletTime,
+  goalOfAllLife,
+  hakai,
+  cruelSun,
+  worldDevourer,
+  infiniteTsukuyomi,
+  theAlmighty,
+  determination,
+  triforceOfPower,
+  ashinaCross,
+  lightOfJudgment,
+  weirdmageddon,
+  eyeOfAgamotto,
+  phoenixForce,
+  psystrike,
+  venuzdonoa,
+  ringRush,
 ];
 
 export const MYTHIC_CINEMATICS: Record<string, CinematicDef> = Object.fromEntries(LIST.map((c) => [c.id, c]));
