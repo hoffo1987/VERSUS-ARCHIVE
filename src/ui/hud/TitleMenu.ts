@@ -1,315 +1,180 @@
-import * as THREE from 'three/webgpu';
-import { PARALLAX, poseProjection, type PoseName } from '../../engine/CameraRig';
-import { OnlineLobby } from '../OnlineLobby';
-import { armedPress, h, setVar, show, type ArmedPress } from './dom';
-import type { HudPhase } from './types';
-import { gridMetrics, targetSamples } from './zones';
+import { RARITY, RARITY_ORDER } from '../../config/rarity';
+import { ROSTER } from '../../data/roster';
+import type { MatchMode } from '../../game/types';
+import { h } from './dom';
+import { dirArrow } from './glyphs';
+import { dismiss, isCalm, present, staggerIn } from './motion';
 
-/* ──────────────────────────────────────────────────────────────
-   P0 bounds of a pose (shared with Gallery)
-   ────────────────────────────────────────────────────────────── */
-/** A screen rectangle in CSS px. */
-export interface ScreenBounds {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
+export interface TitleCallbacks {
+  onStart: (mode: MatchMode) => void;
+  onOnline: () => void;
+  onGallery: () => void;
 }
-
-const PARALLAX_OFFSETS: readonly { x: number; y: number }[] = [
-  { x: 0, y: 0 },
-  { x: -PARALLAX.x, y: PARALLAX.y },
-  { x: PARALLAX.x, y: -PARALLAX.y },
-];
-const projCam = new THREE.PerspectiveCamera();
-const tmpV = new THREE.Vector3();
-const boundsCache = new Map<string, ScreenBounds | null>();
 
 /**
- * Screen bounds of the P0 targets of `phase` seen from `pose` at rest (§3.3, §3.4): the same samples and pose
- * projection as the ZoneSolver (`targetSamples` + `poseProjection`), united over the three pointer-parallax
- * extremes, without lens shift, unclipped. Cached per viewport. `null` when nothing projects in front of the camera.
- */
-export function p0Bounds(pose: PoseName, phase: HudPhase, vw = innerWidth, vh = innerHeight): ScreenBounds | null {
-  const key = `${pose}|${phase}|${vw}x${vh}`;
-  const hit = boundsCache.get(key);
-  if (hit !== undefined) return hit;
-  const samples = targetSamples(pose, phase).filter((s) => s.cls === 'p0');
-  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  const grow = (cam: THREE.PerspectiveCamera, pts: readonly THREE.Vector3[], yOnly: boolean): void => {
-    for (const p of pts) {
-      tmpV.copy(p).applyMatrix4(cam.matrixWorldInverse);
-      if (tmpV.z > -cam.near) continue;
-      tmpV.applyMatrix4(cam.projectionMatrix);
-      const y = ((1 - tmpV.y) / 2) * vh;
-      if (y < b.y0) b.y0 = y;
-      if (yOnly) continue;
-      const x = ((tmpV.x + 1) / 2) * vw;
-      if (x < b.x0) b.x0 = x;
-      if (x > b.x1) b.x1 = x;
-      if (y > b.y1) b.y1 = y;
-    }
-  };
-  for (const par of PARALLAX_OFFSETS) {
-    const cam = poseProjection(pose, vw / Math.max(1, vh), projCam, par);
-    for (const s of samples) {
-      grow(cam, s.points, false);
-      if (s.top) grow(cam, s.top, true);
-    }
-  }
-  const out = b.x1 > b.x0 && b.y1 > b.y0 ? b : null;
-  if (boundsCache.size > 32) boundsCache.clear();
-  boundsCache.set(key, out);
-  return out;
-}
-
-/* ──────────────────────────────────────────────────────────────
-   Title menu
-   ────────────────────────────────────────────────────────────── */
-export type TitleMode = 'pvp' | 'cpu';
-
-export interface TitleMenuOptions {
-  /** «Due giocatori» (pvp) / «Contro la CPU» (cpu) */
-  onStart(mode: TitleMode): void;
-  /** «Online con un amico»: the director opens the lobby (`lobby.open()`) */
-  onOnline(): void;
-  /** «Archivio»: the director opens the gallery */
-  onGallery(): void;
-  /** UI click SFX, played before the action */
-  click?: () => void;
-  /** insert the root before this child of the host (Tab order: the title comes before `.va-audio`) */
-  before?: Node | null;
-}
-
-type ItemKey = TitleMode | 'online' | 'gallery';
-
-/** The 4 entries in plain words (§1 «Titolo»): main words + « · » + what it means. */
-const ITEMS: readonly { key: ItemKey; main: string; desc: string }[] = [
-  { key: 'pvp', main: 'Due giocatori', desc: 'stesso schermo' },
-  { key: 'cpu', main: 'Contro la CPU', desc: 'allenamento' },
-  { key: 'online', main: 'Online con un amico', desc: 'codice stanza' },
-  { key: 'gallery', main: 'Archivio', desc: 'tutti i personaggi' },
-];
-
-/** The keys line of the foot (§1 «Tasti»: the complete list lives here and in the pause sheet). */
-const KEYS: readonly (readonly [string, string])[] = [
-  ['1–7', 'slot'],
-  ['R', 'reroll'],
-  ['Invio', 'scambia'],
-  ['P', 'passa'],
-  ['S', 'squadra'],
-  ['Spazio', 'salta'],
-  ['M', 'audio'],
-  ['Esc', 'menu'],
-];
-
-/** One sentence of rules, true with every modifier (§1 «Titolo»). */
-const RULES = 'Pescate a turno 7 personaggi, uno per categoria. Nello scontro si gioca categoria per categoria: vince chi fa più punti.';
-
-/** Floor of the column width (px): narrower, every menu entry would wrap. */
-const COL_MIN = 280;
-/** Composition column: ≤ 44% of the 16:9 frame (§2 zone L, §6 point 3). */
-const COL_FRACTION = 0.44;
-/** Slack on the measured brand ratio (side bearings, sub-pixel rounding). */
-const BRAND_SLACK = 1.02;
-
-const noop = (): void => {};
-
-/**
- * Title (docs/UI-DESIGN.md §1 «Titolo», §2 zone L, §6 point 3, §10): `.va-title`, an unmeasured column on the left
- * of the frame that holds three measured panels, siblings, each on its own graphite plate:
- * - `.va-title__brand`: «VERSUS // ARCHIVE» in Syne 800 at `--t-brand` (fitted to the column with the ratio of the
- *   longest line measured after the fonts load) inside an `<h1>` named «Versus Archive», plus the one-sentence rules;
- * - `.va-title__menu`: the 4 entries (`[data-mode=pvp|cpu]`, `[data-online]`, `[data-gallery]`), armed buttons;
- * - `.va-title__foot`: the keys line.
- * The online lobby (`.va-lobby`) is created here, in the menu's grid area: while it is open the menu hides, the
- * rules hide and the brand drops to 60%.
- * The column is ≤ 44% of the frame AND stops `--guard` short of the projected title slab, so the brand never sits
- * on the lit table (at 1280×720 the slab starts at x 553, before 44% = 563).
+ * Title Screen (`.va-title`): sculptural Swiss/Japanese editorial monograph rail (<= 42% width)
+ * with chamfered plates, proportional rarity spectrum bar, kinetic paper-curtain menu items,
+ * and choreographed curtain-x enter/exit transitions.
  */
 export class TitleMenu {
-  /** `.va-title` (not measured: the plates inside are). */
-  readonly root: HTMLElement;
-  /** The online lobby, hosted in the title (HUDController exposes it as `hud.lobby`). */
-  readonly lobby: OnlineLobby;
-  /** How the last entry was activated: the facade can focus the gallery's search after a keyboard activation. */
-  lastVia: 'pointer' | 'key' | null = null;
+  readonly el: HTMLDivElement;
+  readonly brandEl: HTMLDivElement;
+  readonly menuEl: HTMLElement;
+  readonly footEl: HTMLDivElement;
+  private readonly slashEl: HTMLElement;
+  private readonly ruleEl: HTMLDivElement;
+  private readonly spectrumSegs: HTMLElement[] = [];
+  private readonly menuItems: HTMLButtonElement[] = [];
 
-  private readonly brand: HTMLElement;
-  private readonly menu: HTMLElement;
-  private readonly foot: HTMLElement;
-  private readonly word: HTMLElement;
-  private readonly lines: HTMLElement[];
-  private readonly items: Record<ItemKey, HTMLButtonElement>;
-  private readonly presses: ArmedPress[] = [];
-  private readonly click: () => void;
-  private raf = 0;
-  private colRight = 0;
-  private readonly onResize = (): void => {
-    if (this.raf) return;
-    this.raf = requestAnimationFrame(() => {
-      this.raf = 0;
-      this.layout();
-    });
-  };
+  constructor(private readonly cb: TitleCallbacks, private readonly onClickSfx: () => void) {
+    const total = ROSTER.length;
+    const rarityCounts = RARITY_ORDER.map((r) => ({
+      rarity: r,
+      meta: RARITY[r],
+      count: ROSTER.filter((c) => c.rarity === r).length,
+    }));
+    const countsText = rarityCounts.map((x) => `${x.count} ${x.meta.label}`).join(' · ');
 
-  constructor(host: HTMLElement, opts: TitleMenuOptions) {
-    this.click = opts.click ?? noop;
+    const spectrum = h('div', 'va-title__spectrum', { 'aria-hidden': 'true' });
+    for (const x of rarityCounts) {
+      const seg = h('i', 'va-title__spec-seg', {
+        style: `--sc:${x.meta.accent};flex-grow:${x.count}`,
+        title: `${x.meta.label}: ${x.count}`,
+      });
+      this.spectrumSegs.push(seg);
+      spectrum.appendChild(seg);
+    }
 
-    /* ── brand ── */
-    this.lines = [
-      h('span', { class: 'va-title__line' }, 'VERSUS'),
-      h('span', { class: 'va-title__line' }, h('span', { class: 'va-title__slash' }, '//'), ' ARCHIVE'),
-    ];
-    this.word = h('span', { class: 'va-title__word va-t-brand', 'aria-hidden': 'true' }, this.lines);
-    this.brand = h(
+    this.slashEl = h('i', 'va-title__slash', { text: '//' });
+    this.ruleEl = h('div', 'va-title__rule');
+
+    this.brandEl = h(
       'div',
-      { class: 'va-title__brand va-panel va-plate-bg' },
-      h('h1', { class: 'va-title__h1' }, h('span', { class: 'va-sr' }, 'Versus Archive'), this.word),
-      h('p', { class: 'va-title__rules va-t-body' }, RULES),
-    );
-
-    /* ── menu ── */
-    const actions: Record<ItemKey, () => void> = {
-      pvp: () => opts.onStart('pvp'),
-      cpu: () => opts.onStart('cpu'),
-      online: () => opts.onOnline(),
-      gallery: () => opts.onGallery(),
-    };
-    const items = {} as Record<ItemKey, HTMLButtonElement>;
-    ITEMS.forEach((it, i) => {
-      const data = it.key === 'pvp' || it.key === 'cpu' ? { mode: it.key } : { [it.key]: true };
-      const btn = h(
-        'button',
-        { type: 'button', class: 'va-title__item', dataset: data },
-        h('span', { class: 'va-title__num va-t-label', 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')),
-        h(
-          'span',
-          { class: 'va-title__label' },
-          h('span', { class: 'va-title__main va-t-menu' }, it.main),
-          ' ',
-          h('span', { class: 'va-title__desc va-t-word' }, `· ${it.desc}`),
-        ),
-      );
-      items[it.key] = btn;
-      this.presses.push(
-        armedPress(
-          btn,
-          (_e, via) => {
-            this.lastVia = via;
-            this.lobby.noteVia(via);
-            this.click();
-            actions[it.key]();
-          },
-          { armed: true },
-        ),
-      );
-    });
-    this.items = items;
-    this.menu = h(
-      'nav',
-      { class: 'va-title__menu va-panel va-plate-bg va-fade', dataset: { interactive: true }, 'aria-label': 'Menu principale' },
-      ITEMS.map((it) => items[it.key]),
-    );
-
-    /* ── foot ── */
-    this.foot = h(
-      'div',
-      { class: 'va-title__foot va-panel va-plate-bg' },
+      'va-title__brand',
+      null,
       h(
-        'ul',
-        { class: 'va-title__keys', 'aria-label': 'Tasti' },
-        KEYS.map(([k, w]) => h('li', { class: 'va-title__key' }, h('kbd', null, k), ' ', h('span', { class: 'va-title__keyword va-t-label' }, w))),
+        'div',
+        'va-title__eye-row',
+        null,
+        h('span', 'va-title__eye', null, h('i', 'va-title__seal'), h('span', '', { text: 'CAVEAU 07 · ARCHIVIO COMPARATIVO' })),
+        h('span', 'va-title__serial va-num', { text: `N° ${total}` }),
+      ),
+      h(
+        'h1',
+        'va-title__word',
+        null,
+        h('span', 'va-title__main', { text: 'VERSUS' }),
+        h('span', 'va-title__subword', null, this.slashEl, h('span', '', { text: 'ARCHIVE' })),
+      ),
+      this.ruleEl,
+      h(
+        'div',
+        'va-title__sub',
+        null,
+        h('div', 'va-title__sub-top', null, h('span', 'va-title__total', { text: `${total} schede sigillate` }), h('span', 'va-title__ed', { text: 'ED. KINETIC' })),
+        spectrum,
+        h('span', 'va-title__counts va-num', { text: countsText }),
       ),
     );
 
-    this.root = h('div', { class: 'va-title va-fade' }, this.brand, this.menu, this.foot);
-    const before = opts.before && opts.before.parentNode === host ? opts.before : null;
-    host.insertBefore(this.root, before);
+    const mkItem = (
+      num: string,
+      title: string,
+      desc: string,
+      attrs: Record<string, string | boolean>,
+      onClick: () => void,
+    ): HTMLButtonElement => {
+      const btn = h(
+        'button',
+        'va-title__item',
+        { type: 'button', style: `--i:${this.menuItems.length}`, ...attrs },
+        h('span', 'va-title__idx va-num', { text: num }),
+        h('span', 'va-title__label', { text: title }),
+        h('span', 'va-title__desc', { text: desc }),
+        h('span', 'va-title__chev', null, dirArrow('right')),
+      );
+      btn.addEventListener('click', () => {
+        btn.blur();
+        this.onClickSfx();
+        onClick();
+      });
+      this.menuItems.push(btn);
+      return btn;
+    };
 
-    // the lobby goes right after the menu, in the same grid area
-    this.lobby = new OnlineLobby(this.root, this.click, { onOpenChange: (open, hadFocus) => this.lobbyChanged(open, hadFocus) });
+    this.menuEl = h(
+      'nav',
+      'va-title__menu',
+      { 'aria-label': 'Modalità di gioco' },
+      mkItem('01', '2 Giocatori · Locale', 'Stesso tavolo', { 'data-mode': 'pvp' }, () => this.cb.onStart('pvp')),
+      mkItem('02', '1P vs CPU', 'Allenamento tattico', { 'data-mode': 'cpu' }, () => this.cb.onStart('cpu')),
+      mkItem('03', 'Sfida Online', 'Stanza a distanza', { 'data-online': true }, () => this.cb.onOnline()),
+      mkItem('04', 'Archive Gallery', 'Catalogo ed entrate 3D', { 'data-gallery': true }, () => this.cb.onGallery()),
+    );
 
-    this.layout();
-    addEventListener('resize', this.onResize);
-    void document.fonts?.ready.then(() => this.measureBrand());
+    this.footEl = h(
+      'div',
+      'va-title__foot',
+      null,
+      h('div', 'va-title__rules', { text: '7 categorie · 14 estrazioni · 1 cambio · 1 scambio finale · sinergie di tag e serie' }),
+      h('div', 'va-title__keys', { text: '1–7 slot · R cambio · S squadra · Spazio salta · M · Esc' }),
+    );
+
+    this.el = h(
+      'div',
+      'va-title va-hidden',
+      { 'aria-hidden': 'true' },
+      this.brandEl,
+      this.menuEl,
+      this.footEl,
+    );
+    this.el.inert = true;
   }
 
-  /** Right edge of the title column in px (the ticker sits right of it on the title, §1 «Titolo»). */
-  get columnRight(): number {
-    return this.colRight;
-  }
-
-  /** The title is on screen. */
-  get visible(): boolean {
-    return !this.root.classList.contains('va-hidden');
-  }
-
-  /** Show the title with its menu (closes the lobby). No focus is moved. */
   show(): void {
-    this.lobby.close();
-    show(this.menu, true);
-    this.layout();
-    show(this.root, true);
-    this.arm();
-  }
-
-  /** Hide the title; `instant` skips the fade (the facade's construction: the title waits for `showTitle`). */
-  hide(instant = false): void {
-    show(this.root, false, instant);
-    for (const p of this.presses) p.disarm();
-  }
-
-  /** Recompute the column (viewport change); also runs on window resize. */
-  layout(): void {
-    const vw = innerWidth;
-    const vh = innerHeight;
-    const m = gridMetrics(vw, vh);
-    const left = m.frameX + m.edge;
-    let right = m.frameX + COL_FRACTION * m.frameW;
-    const slab = p0Bounds('title', 'title', vw, vh);
-    if (slab) right = Math.min(right, slab.x0 - m.guard);
-    const w = Math.max(COL_MIN, right - left);
-    this.colRight = left + w;
-    setVar(this.root, '--title-col-w', `${w.toFixed(1)}px`);
-  }
-
-  dispose(): void {
-    removeEventListener('resize', this.onResize);
-    if (this.raf) cancelAnimationFrame(this.raf);
-    for (const p of this.presses) p.dispose();
-    this.root.remove();
-  }
-
-  /* ──────────────────────────────────────────────────────────────
-     Internals
-     ────────────────────────────────────────────────────────────── */
-  /** Menu entries accept Enter / Space only from key presses that start now (§8.3). */
-  private arm(): void {
-    for (const p of this.presses) p.arm();
-  }
-
-  private lobbyChanged(open: boolean, hadFocus: boolean): void {
-    show(this.menu, !open);
-    if (open) {
-      for (const p of this.presses) p.disarm();
-      return;
+    const wasHidden = this.el.classList.contains('va-hidden') || this.el.classList.contains('is-exiting');
+    present(this.el, 'fade', { duration: 220 });
+    if (wasHidden && !isCalm()) {
+      this.brandEl.animate(
+        [
+          { opacity: 0, transform: 'translateX(-22px)', clipPath: 'inset(0 28% 0 0)' },
+          { opacity: 1, transform: 'translateX(0)', clipPath: 'inset(0 0% 0 0)' },
+        ],
+        { duration: 380, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      );
+      this.slashEl.animate(
+        [
+          { opacity: 0, transform: 'translateX(-10px) skewX(-16deg)' },
+          { opacity: 1, transform: 'translateX(0) skewX(0deg)' },
+        ],
+        { duration: 340, delay: 90, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+      );
+      this.ruleEl.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
+        duration: 420,
+        delay: 110,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        fill: 'backwards',
+      });
+      this.spectrumSegs.forEach((seg, i) => {
+        seg.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], {
+          duration: 320,
+          delay: 150 + i * 45,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          fill: 'backwards',
+        });
+      });
+      staggerIn(this.menuItems, { x: -16, y: 0, scale: 1, duration: 300, step: 42, delay: 75 });
+      this.footEl.animate(
+        [
+          { opacity: 0, transform: 'translateY(10px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 300, delay: 190, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' },
+      );
     }
-    if (!this.visible) return;
-    this.arm();
-    // «← menu» by keyboard: the focus goes back to the entry that opened the lobby
-    if (hadFocus) this.items.online.focus({ preventScroll: true });
   }
 
-  /**
-   * `--brand-ratio` = widest brand line ÷ its font size (× slack), measured once the fonts are loaded:
-   * `--t-brand` = min(14.4u, column ÷ ratio) then fits «// ARCHIVE» to the column exactly (§5).
-   */
-  private measureBrand(): void {
-    const fs = Number.parseFloat(getComputedStyle(this.word).fontSize);
-    let wmax = 0;
-    for (const l of this.lines) wmax = Math.max(wmax, l.getBoundingClientRect().width);
-    if (!(fs > 0) || !(wmax > 0)) return;
-    setVar(this.root, '--brand-ratio', ((wmax / fs) * BRAND_SLACK).toFixed(3));
+  hide(immediate = false): void {
+    void dismiss(this.el, 'curtain-x', { immediate, duration: 190 });
   }
 }
