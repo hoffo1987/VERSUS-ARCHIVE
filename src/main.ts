@@ -21,6 +21,7 @@ import { HUDController } from './ui/HUDController';
 import { MatchDirector } from './game/MatchDirector';
 import { OnlineSession } from './net/OnlineSession';
 import { installFormFactor } from './engine/formFactor';
+import { ShaderGate } from './engine/ShaderGate';
 
 /**
  * VERSUS // ARCHIVE — boot.
@@ -122,12 +123,19 @@ async function boot(): Promise<void> {
 
   curtain.set(0.9, 'archivio');
   const factory = new SlabFactory();
+  const vfx = new VFXManager(rm, sm, audio);
+  // effects build their meshes when they play: a shader seen for the first time is compiled off the frame
+  // instead of freezing it (see ShaderGate)
+  const gate = new ShaderGate({
+    roots: [vfx.root, sm.fxRoot, sm.slabRoot],
+    camera: sm.rig.camera,
+    compile: (obj, cam) => rm.precompile(obj, sm.scene, cam),
+  });
   // preloading: portraits decode off-thread + upload when loaded; every slab is precompiled before it is shown
   factory.attachWarmup({
-    compile: (obj) => rm.precompile(obj, sm.scene, sm.rig.camera),
+    compile: (obj) => rm.precompile(obj, sm.scene, sm.rig.camera).then(() => gate.prime(obj)),
     upload: (tex) => rm.renderer.initTexture(tex),
   });
-  const vfx = new VFXManager(rm, sm, audio);
   // quality tier: fewer atmospheric layers and particles when the machine cannot hold the frame rate
   rm.onQuality((q) => {
     sm.setQuality(q === 'low');
@@ -170,6 +178,7 @@ async function boot(): Promise<void> {
     vfx.update(dt, t);
     director.update(dt, t);
     sm.update(dt, t);
+    gate.scan();
     rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;
   });
@@ -182,6 +191,8 @@ async function boot(): Promise<void> {
     };
     check();
   });
+  // everything drawn behind the curtain is compiled: the gate lets those shaders through at once
+  gate.prime(sm.scene);
   warmStage?.removeFromParent();
   fxWarm.removeFromParent();
   vfx.endWarmup();

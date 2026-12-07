@@ -106,7 +106,7 @@ export class LightPool {
    Environment baseline (what restoreEnv() returns to)
    ────────────────────────────────────────────────────────────────────────── */
 type PostKey = keyof PostUniforms;
-type PostScalarKey = Exclude<PostKey, 'flashColor' | 'shockCenter' | 'edgeColor' | 'shockRadius' | 'curtain'>;
+type PostScalarKey = Exclude<PostKey, 'flashColor' | 'shockCenter' | 'edgeColor' | 'shockRadius' | 'curtain' | 'texel' | 'sharpen'>;
 const POST_SCALARS: PostScalarKey[] = [
   'bloomStrength',
   'bloomThreshold',

@@ -25,11 +25,9 @@ import {
   luminance,
   Fn,
   If,
-  mx_noise_float,
-  mx_fractal_noise_float,
-  mx_worley_noise_float,
   time,
 } from 'three/tsl';
+import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 
 /**
  * TSL material library for the "Archivio Cinetico" vault.
@@ -213,30 +211,20 @@ export function basaltMaterial(
   detail: SurfaceDetail = surfaceDetail,
 ): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.82 });
-  const p = positionWorld;
-  const fp = pixelFootprint(p);
-  const grain = mx_fractal_noise_float(p.mul(7.5), 3, 2.0, 0.5, 1.0);
-  const med = mx_noise_float(p.mul(28.0));
-  const micro = mx_noise_float(p.mul(95.0));
-  const fleck = smoothstep(0.6, 0.74, mx_noise_float(p.mul(165.0)));
-  // Worley micro-pits (≈5 mm): only where they span pixels (close-ups), skipped entirely in 'lite'
-  let pit: FloatNode = float(0);
-  if (detail === 'full') {
-    const pitFade = detailFade(fp, 250);
-    pit = whenVisible(pitFade, () => smoothstep(0.09, 0.02, mx_worley_noise_float(p.mul(34.0)))).mul(pitFade);
-  }
+  const q = planarUV();
+  // baked noise (see noise.ts): one fetch per layer, mip-filtered, so distant grain settles instead of sparkling
+  const grain = fbm(q.mul(7.5));
+  const med = n1(shift(q, 0.37, 0.71).mul(28.0));
+  const micro = n2(q.mul(95.0));
+  const fleck = smoothstep(0.55, 0.72, n2(shift(q, 0.13, 0.29).mul(61.0)));
+  const pit: FloatNode = detail === 'full' ? smoothstep(0.1, 0.03, cells(q.mul(34.0))) : float(0);
   const base = color(tint);
   m.colorNode = base
     .mul(float(1.0).add(grain.mul(0.15)).add(med.mul(0.05)).add(micro.mul(0.05)).sub(pit.mul(0.22)))
     .add(vec3(fleck.mul(0.036), fleck.mul(0.032), fleck.mul(0.028)));
   m.roughnessNode = float(0.82).add(micro.mul(0.06)).add(pit.mul(0.12)).sub(fleck.mul(0.44)).clamp(0.18, 0.96);
   m.metalnessNode = fleck.mul(0.42);
-  const height = grain
-    .mul(detailFade(fp, 7.5).mul(0.006))
-    .add(med.mul(detailFade(fp, 28.0).mul(0.0022)))
-    .add(micro.mul(detailFade(fp, 95.0).mul(0.0011)))
-    .sub(pit.mul(0.003))
-    .add(fleck.mul(detailFade(fp, 330.0).mul(0.0007)));
+  const height = grain.mul(0.006).add(med.mul(0.0022)).add(micro.mul(0.0011)).sub(pit.mul(0.003)).add(fleck.mul(0.0007));
   m.normalNode = proceduralBump(height, 1.0);
   m.name = 'basalt';
   return m;
@@ -254,36 +242,31 @@ export function travertineMaterial(detail: SurfaceDetail = surfaceDetail): THREE
       })
     : new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.6 });
   const p = positionWorld;
-  const fp = pixelFootprint(p);
-  const warp = mx_fractal_noise_float(p.mul(0.9), 3, 2.0, 0.5, 1.0);
+  const q = planarUV(p);
+  // two fBm reads at incommensurate scales: the vein warp never visibly repeats across a panel
+  const warp = fbm(q.mul(0.9)).mul(0.75).add(fbm(shift(q, 3.1, 1.7).mul(0.37)).mul(0.5));
   const bands = sin(p.z.mul(5.2).add(p.x.mul(0.55)).add(warp.mul(3.6))).mul(0.5).add(0.5);
   const fineBands = sin(p.z.mul(19.0).add(warp.mul(6.2))).mul(0.5).add(0.5);
   const cA = color('#D2CABB');
   const cB = color('#B1A48C');
   const cC = color('#E2DBD0');
   const c1 = mix(cA, cB, bands.pow(2.6).mul(0.58).add(fineBands.mul(0.1)));
-  const cloud = smoothstep(0.35, 1.0, mx_noise_float(p.mul(2.6)));
+  const cloud = smoothstep(0.35, 1.0, n1(shift(q, 0.5, 0.2).mul(2.6)));
   const c2 = mix(c1, cC, cloud.mul(0.42));
-  const pore = mx_worley_noise_float(p.mul(vec3(16.0, 16.0, 44.0)));
-  const poreMask = smoothstep(0.13, 0.04, pore);
-  // Second worley octave of micro-pores: close-ups only, never in 'lite'
-  let microPore: FloatNode = float(0);
-  if (full) {
-    const microFade = detailFade(fp, 300);
-    microPore = whenVisible(microFade, () =>
-      smoothstep(0.08, 0.02, mx_worley_noise_float(p.mul(vec3(42.0, 42.0, 96.0)))).mul(0.45),
-    ).mul(microFade);
-  }
+  // elongated pores (stretched along z, as the stone was cut along its bedding)
+  const pore = cells(vec2(q.x.mul(16.0), q.y.mul(44.0)));
+  const poreMask = smoothstep(0.17, 0.06, pore);
+  const microPore: FloatNode = full ? smoothstep(0.12, 0.04, cells(shift(q, 0.31, 0.77).mul(vec2(42.0, 96.0)))).mul(0.45) : float(0);
   const allPores = max(poreMask, microPore);
-  const fine = mx_noise_float(p.mul(125.0)).mul(0.028);
-  m.colorNode = c2.mul(float(1.0).sub(allPores.mul(0.52)).add(fine));
+  const fine = n2(q.mul(125.0)).mul(0.028);
+  m.colorNode = c2.mul(float(1.0).sub(allPores.mul(0.5)).add(fine));
   m.roughnessNode = float(0.54).add(allPores.mul(0.36)).add(fine).clamp(0.28, 0.95);
   const height = bands
     .mul(0.0025)
     .add(fineBands.mul(0.0008))
-    .sub(poreMask.mul(detailFade(fp, 120.0).mul(0.011)))
+    .sub(poreMask.mul(0.011))
     .sub(microPore.mul(0.004))
-    .add(fine.mul(detailFade(fp, 125.0).mul(0.02)));
+    .add(fine.mul(0.02));
   m.normalNode = proceduralBump(height, 1.0);
   m.name = 'travertine';
   return m;
@@ -301,31 +284,19 @@ export function brassMaterial(
     clearcoatRoughness: 0.24,
   });
   const p = positionWorld;
-  const fp = pixelFootprint(p);
-  let streakCoord;
-  let streakFreq = 185.0;
-  if (axis === 'x') streakCoord = vec3(p.x.mul(1.4), p.y.mul(185.0), p.z.mul(185.0));
-  else if (axis === 'z') streakCoord = vec3(p.x.mul(185.0), p.y.mul(185.0), p.z.mul(1.4));
-  else {
-    streakCoord = vec3(length(vec2(p.x, p.z)).mul(230.0), p.y.mul(45.0), float(0.0));
-    streakFreq = 230.0;
-  }
-  // Brushing streaks are millimetre-scale: band-limit them (colour, roughness and relief alike) and let
-  // the lost micro-relief widen the highlight instead, the way brushed metal reads from across a room.
-  const streakFade = detailFade(fp, streakFreq);
-  const fineFade = detailFade(fp, streakFreq * 2.3);
-  const streak = mx_noise_float(streakCoord).mul(streakFade);
-  const fineStreak = mx_noise_float(streakCoord.mul(2.3)).mul(fineFade);
-  const patina = smoothstep(0.45, 0.92, mx_noise_float(p.mul(3.2))).mul(0.13);
+  // brushing: slow along the stroke, fast across it (anisotropic filtering keeps the streaks clean at grazing angles)
+  let streakCoord: THREE.Node<'vec2'>;
+  if (axis === 'x') streakCoord = vec2(p.x.mul(1.4), p.y.add(p.z).mul(185.0));
+  else if (axis === 'z') streakCoord = vec2(p.z.mul(1.4), p.y.add(p.x).mul(185.0));
+  else streakCoord = vec2(length(vec2(p.x, p.z)).mul(230.0), p.y.mul(45.0));
+  const streak = n2(streakCoord);
+  const fineStreak = n2(shift(streakCoord, 0.41, 0.17).mul(2.3));
+  const patina = smoothstep(0.45, 0.92, n1(planarUV(p).mul(3.2))).mul(0.13);
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.2);
   const baseCol = color(tint);
   const warmEdge = color('#DEC089').mul(fres.mul(0.16));
   m.colorNode = baseCol.mul(float(1.04).add(streak.mul(0.075)).add(fineStreak.mul(0.03)).sub(patina)).add(warmEdge);
-  m.roughnessNode = float(0.24)
-    .add(streak.mul(0.07))
-    .add(patina)
-    .add(float(1.0).sub(streakFade).mul(0.05))
-    .clamp(0.12, 0.55);
+  m.roughnessNode = float(0.25).add(streak.mul(0.07)).add(patina).clamp(0.12, 0.55);
   m.normalNode = proceduralBump(streak.mul(0.75).add(fineStreak.mul(0.25)), 0.0011);
   m.name = 'brass';
   return m;
@@ -348,7 +319,7 @@ export function milledSteelMaterial(): THREE.MeshPhysicalNodeMaterial {
   const fineFade = detailFade(fp, 175.0);
   const rings = mix(float(0.5), sin(r.mul(420.0)).mul(0.5).add(0.5), ringFade);
   const fineRings = mix(float(0.5), sin(r.mul(1100.0)).mul(0.5).add(0.5), fineFade);
-  const n = mx_noise_float(p.mul(32.0)).mul(detailFade(fp, 32.0));
+  const n = n1(planarUV(p).mul(32.0));
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.0);
   m.colorNode = color('#9498A0')
     .mul(float(0.92).add(rings.mul(0.08)).add(fineRings.mul(0.03)).add(n.mul(0.03)))
@@ -370,7 +341,6 @@ export function milledSteelMaterial(): THREE.MeshPhysicalNodeMaterial {
 export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.88 });
   const p = positionWorld;
-  const fp = pixelFootprint(p);
   const useX = step(0.5, abs(normalWorld.x));
   const useY = step(0.5, abs(normalWorld.y));
   const pu = mix(mix(p.x, p.z, useX), p.x, useY);
@@ -387,9 +357,10 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
   const hd = length(vec2(hu, hv));
   const hole = smoothstep(0.035, 0.02, hd);
   const holeRim = smoothstep(0.052, 0.035, hd).sub(hole).mul(0.55);
-  const blotch = mx_fractal_noise_float(p.mul(0.7), 3, 2.0, 0.5, 1.0);
-  const grain = mx_noise_float(vec3(pu.mul(6.0), pv.mul(38.0), float(0.0))).mul(detailFade(fp, 38.0).mul(0.04));
-  const pores = smoothstep(0.1, 0.03, mx_worley_noise_float(p.mul(22.0)));
+  const q = vec2(pu, pv);
+  const blotch = fbm(q.mul(0.7));
+  const grain = n2(vec2(pu.mul(6.0), pv.mul(38.0))).mul(0.04);
+  const pores = smoothstep(0.13, 0.05, cells(shift(q, 0.21, 0.63).mul(22.0)));
   const base = color(tint);
   const shade = float(1.0)
     .add(blotch.mul(0.13))
@@ -406,7 +377,7 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
     .sub(seam.mul(0.0042))
     .sub(hole.mul(0.006))
     .add(holeRim.mul(0.0018))
-    .sub(pores.mul(detailFade(fp, 160.0).mul(0.005)));
+    .sub(pores.mul(0.005));
   m.normalNode = proceduralBump(height, 1.0);
   m.name = 'ando-concrete';
   return m;
@@ -424,7 +395,6 @@ export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.Mesh
         })
       : new THREE.MeshStandardNodeMaterial({ metalness: 0.08, roughness: 0.33 });
   const p = positionWorld;
-  const fp = pixelFootprint(p);
   const tile = fract(vec2(p.x.div(3.6), p.z.div(3.6)));
   const jx = min(tile.x, float(1.0).sub(tile.x));
   const jz = min(tile.y, float(1.0).sub(tile.y));
@@ -432,9 +402,10 @@ export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.Mesh
   // 1-2 cm joints seen at grazing distance: pre-filtered so they read as steady hairlines, not dashes
   const joint = aaLine(jd, 0.0045);
   const brassInlay = aaLine(jd, 0.0016);
-  const blotch = mx_fractal_noise_float(p.mul(0.35), 3, 2.0, 0.5, 1.0);
-  const fine = mx_noise_float(p.mul(42.0)).mul(detailFade(fp, 42.0));
-  const stoneCol = color('#101114').mul(float(1.0).add(blotch.mul(0.18)).sub(joint.mul(0.35)));
+  const q = vec2(p.x, p.z);
+  const blotch = fbm(q.mul(0.35));
+  const fine = n2(q.mul(42.0));
+  const stoneCol = color('#101114').mul(float(1.0).add(blotch.mul(0.1)).sub(joint.mul(0.35)));
   m.colorNode = mix(stoneCol, color('#6E5B3B'), brassInlay.mul(0.55));
   m.roughnessNode = mix(float(0.31).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.65);
   m.metalnessNode = mix(float(0.08), float(0.85), brassInlay.mul(0.6));

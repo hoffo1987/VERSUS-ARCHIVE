@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import {
   float,
+  vec2,
   vec3,
   uv,
   uniform,
@@ -20,7 +21,7 @@ import {
   positionViewDirection,
   positionWorld,
   positionLocal,
-  mx_noise_float,
+  exp,
   max,
   clamp,
   color,
@@ -69,6 +70,8 @@ import { CATEGORIES } from '../config/categories';
 import { CameraRig } from './CameraRig';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 import { Atmosphere, PanelSweep, pedestalSpillMaterial } from './atmosphere';
+import { n1 } from './noise';
+import { ArchiveWall, applyUplightWash } from './archive';
 
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
 
@@ -858,7 +861,7 @@ export class KeyLight {
     const edge = pow(facing, float(2.15));
     const fallBottom = smoothstep(0.0, 0.3, along);
     const fallTop = smoothstep(1.0, 0.9, along);
-    const drift = mx_noise_float(positionWorld.mul(1.4).add(vec3(0, time.mul(-0.12), time.mul(0.05))))
+    const drift = n1(vec2(positionWorld.x.add(positionWorld.z.mul(0.6)).mul(1.4).add(time.mul(0.05)), positionWorld.y.mul(1.4).sub(time.mul(-0.12).negate())))
       .mul(0.28)
       .add(0.78);
     const lp = positionLocal;
@@ -1054,7 +1057,9 @@ export class SceneManager implements DiegeticTable {
   readonly scoreLeds: [EmissiveHandle[], EmissiveHandle[]] = [[], []];
   readonly turnBar: EmissiveHandle;
   readonly slits: EmissiveHandle[] = [];
-  readonly uplights: THREE.SpotLight[] = [];
+  /** Pillar uplight wash level (follows the room ambience). */
+  private readonly washLevel = uniform(1);
+  private archive!: ArchiveWall;
   /** Group that VFX and slabs can be parented to (world space). */
   readonly fxRoot = new THREE.Group();
   readonly slabRoot = new THREE.Group();
@@ -1081,20 +1086,21 @@ export class SceneManager implements DiegeticTable {
   /** Latest setSideLabels call: a stale async redraw (fonts) never overrides a newer label. */
   private sideLabelToken = 0;
   private litCategory: number | null = null;
+  private shadowTurn = 0;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly hitMeshes: THREE.Mesh[] = [];
   private ambienceLevel = 1;
   private readonly baseSide = 420;
-  private readonly baseHemi = 0.34;
-  private readonly baseFogDensity = 0.025;
-  readonly fogBase = new THREE.Color('#0B0C0F');
+  private readonly baseHemi = 0.27;
+  private readonly baseFogDensity = 0.021;
+  readonly fogBase = new THREE.Color('#090A0C');
   private readonly mats: SceneMaterials;
 
   constructor(renderer: THREE.WebGPURenderer, aspect: number) {
     this.rig = new CameraRig(aspect);
     const scene = this.scene;
-    scene.background = new THREE.Color('#0B0C0F');
+    scene.background = new THREE.Color('#090A0C');
     this.fog = new THREE.FogExp2(this.fogBase.getHex(), this.baseFogDensity);
     scene.fog = this.fog;
 
@@ -1131,7 +1137,7 @@ export class SceneManager implements DiegeticTable {
     scene.add(this.panelSweep.mesh);
 
     // ── lights
-    this.hemi = new THREE.HemisphereLight('#CFC7B8', '#0A0A0C', this.baseHemi);
+    this.hemi = new THREE.HemisphereLight('#C8C5BF', '#0A0A0C', this.baseHemi);
     scene.add(this.hemi);
 
     this.key = new KeyLight(this.mats.brass, this.mats.steel);
@@ -1151,10 +1157,14 @@ export class SceneManager implements DiegeticTable {
       s.position.set(sign * 9.5, 10.5, 6.5);
       s.target.position.set(sign * 4.7, 0, -0.1);
       s.castShadow = true;
-      s.shadow.mapSize.set(2048, 2048);
-      s.shadow.bias = -0.0004;
-      s.shadow.normalBias = 0.025;
-      s.shadow.radius = 6;
+      // soft fill shadows: 1024² with the same world-space softness as the old 2048² / radius 6 (the PCF radius is
+      // in texels), redrawn on alternate frames (see update): half the shadow passes of a frame
+      s.shadow.mapSize.set(1024, 1024);
+      s.shadow.bias = -0.0005;
+      s.shadow.normalBias = 0.03;
+      s.shadow.radius = 3;
+      s.shadow.autoUpdate = false;
+      s.shadow.needsUpdate = true;
       s.shadow.camera.near = 4;
       s.shadow.camera.far = 30;
       scene.add(s, s.target);
@@ -1515,7 +1525,8 @@ export class SceneManager implements DiegeticTable {
       addMesh(parts, sideDadoGeo, m.concreteDark, sign * 25.32, TABLE.floorY + 0.55, 4);
     }
 
-    // Brutalist concrete pillars + brass floor uplight canisters
+    // Brutalist concrete pillars + brass floor uplight canisters. The grazing uplight is painted into the pillars'
+    // own concrete (applyUplightWash): four spot lights less in the per-pixel lighting of every surface.
     const pillarGeo = new THREE.BoxGeometry(1.5, 30, 1.5);
     const pillarBaseGeo = new THREE.BoxGeometry(1.74, 0.45, 1.74);
     const canGeo = new THREE.CylinderGeometry(0.16, 0.18, 0.08, 20);
@@ -1523,21 +1534,20 @@ export class SceneManager implements DiegeticTable {
     lensGeo.rotateX(-Math.PI / 2);
     this.upLens = emissiveMaterial('#FFE4C2', UPLENS_GLOW);
     const pillarX = [-16, -8.5, 8.5, 16];
+    const pillarMat = andoConcreteMaterial();
+    applyUplightWash(pillarMat, pillarX, TABLE.floorY, this.washLevel);
     for (const x of pillarX) {
-      addMesh(parts, pillarGeo, m.concrete, x, TABLE.floorY + 15, -11.5);
+      addMesh(parts, pillarGeo, pillarMat, x, TABLE.floorY + 15, -11.5);
       addMesh(parts, pillarBaseGeo, m.concreteDark, x, TABLE.floorY + 0.225, -11.5);
 
       // Physical recessed floor uplight fixture
       addMesh(parts, canGeo, m.brass, x, TABLE.floorY + 0.04, -10.2);
       addMesh(parts, lensGeo, this.upLens.material, x, TABLE.floorY + 0.082, -10.2);
-
-      // grazing uplight
-      const up = new THREE.SpotLight('#FFE4C2', 95, 18, 0.32, 0.9, 2);
-      up.position.set(x, TABLE.floorY + 0.2, -10.2);
-      up.target.position.set(x, TABLE.floorY + 12, -11.2);
-      this.scene.add(up, up.target);
-      this.uplights.push(up);
     }
+
+    // the archive: two banks of steel drawers either side of the central fissure, washed by a cove light
+    this.archive = new ArchiveWall({ wallZ, floorY: TABLE.floorY, x0: 5.6, x1: 24.9, y0: 1.25, y1: 9.3 });
+    this.scene.add(this.archive.group);
 
     // side pillars closer to camera, deep in shadow
     for (const sign of [-1, 1]) addMesh(parts, pillarGeo, m.concreteDark, sign * 19, TABLE.floorY + 15, 1.5);
@@ -1545,8 +1555,13 @@ export class SceneManager implements DiegeticTable {
     // Light slits in the back wall (raking light fissures) framed by precision brass architectural reveals
     const jambGeo = new THREE.BoxGeometry(0.045, 22.2, 0.28);
     for (const x of SLIT_X) {
-      const wSlit = x === 0 ? 0.13 : 0.085;
-      const h = emissiveMaterial('#FFE7C6', x === 0 ? 3.4 : 2.3);
+      const wSlit = 0.13;
+      const h = emissiveMaterial('#FFE7C6', SLIT_GLOW);
+      // daylight leaking in low and dying upwards: brightest just above the floor, a faint thread under the beams
+      // (a uniform bar read as a neon tube splitting the showdown frame in two)
+      const ly = positionLocal.y.add(11);
+      const leak = smoothstep(0.0, 1.2, ly).mul(exp(ly.div(-4.5)).mul(0.94).add(0.06));
+      h.material.emissiveNode = (h.material.emissiveNode as THREE.Node<'vec3'>).mul(leak);
       const slit = new THREE.Mesh(new THREE.BoxGeometry(wSlit, 22, 0.2), h.material);
       slit.position.set(x, TABLE.floorY + 13, wallZ + 0.02);
       this.scene.add(slit);
@@ -1844,7 +1859,9 @@ export class SceneManager implements DiegeticTable {
     const accent = Math.max(0.2, level);
     gsap.to(this.hemi, { intensity: this.baseHemi * level, duration, overwrite: true });
     for (const s of this.sideLights) gsap.to(s, { intensity: this.baseSide * level, duration, overwrite: true });
-    for (const u of this.uplights) gsap.to(u, { intensity: 95 * level, duration, overwrite: true });
+    gsap.to(this.washLevel, { value: level, duration, overwrite: true });
+    gsap.to(this.archive.level, { value: Math.max(0.12, level), duration, overwrite: true });
+    gsap.to(this.archive.cove.intensity, { value: this.archive.coveIntensity * Math.max(0.15, level), duration, overwrite: true });
     gsap.to(this.upLens.intensity, { value: UPLENS_GLOW * Math.max(0.15, level), duration, overwrite: true });
     gsap.to(this.scene, { environmentIntensity: ENV_INTENSITY * (0.45 + 0.55 * level), duration, overwrite: true });
     gsap.to(this.atmosphere.level, { value: Math.max(0.1, level), duration, overwrite: true });
@@ -1852,9 +1869,7 @@ export class SceneManager implements DiegeticTable {
     for (const e of this.enamels) gsap.to(e.intensity, { value: ENAMEL_GLOW * accent, duration, overwrite: true });
     for (const t of this.tagMats) gsap.to(t, { emissiveIntensity: TAG_GLOW * accent, duration, overwrite: true });
     if (WELL_ECHO) for (const row of this.slots) for (const s of row) s.setEchoLevel(accent, duration);
-    this.slits.forEach((h, i) =>
-      gsap.to(h.intensity, { value: (i === 1 ? 3.4 : 2.3) * Math.max(0.15, level), duration, overwrite: true }),
-    );
+    for (const h of this.slits) gsap.to(h.intensity, { value: SLIT_GLOW * Math.max(0.15, level), duration, overwrite: true });
   }
 
   /** Atmospheric haze reaction (OP flashes): pulse fog colour + density. */
@@ -1878,6 +1893,9 @@ export class SceneManager implements DiegeticTable {
     this.pedestal.update(dt);
     this.key.update(dt);
     this.rig.update(dt, t);
+    // the side lights' soft shadows refresh in turn (30 Hz each at 60 fps): a slab in flight lags one frame
+    this.shadowTurn ^= 1;
+    this.sideLights[this.shadowTurn as PlayerId].shadow.needsUpdate = true;
   }
 }
 
@@ -1886,7 +1904,9 @@ export class SceneManager implements DiegeticTable {
    ────────────────────────────────────────────────────────────────────────── */
 /** Back wall plane and the light fissures cut into it. */
 const WALL_Z = -17;
-const SLIT_X = [-12.25, 0, 12.25] as const;
+/** One fissure, behind the duel: the side bays hold the archive now. */
+const SLIT_X = [0] as const;
+const SLIT_GLOW = 1.7;
 
 function createSceneMaterials() {
   return {

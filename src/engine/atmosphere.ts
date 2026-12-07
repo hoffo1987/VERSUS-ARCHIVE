@@ -5,7 +5,6 @@ import {
   dot,
   float,
   length,
-  mx_noise_float,
   normalView,
   positionViewDirection,
   positionWorld,
@@ -17,6 +16,7 @@ import {
   vec2,
   vec3,
 } from 'three/tsl';
+import { n1 } from './noise';
 
 /**
  * Vault atmosphere, all in-engine and cheap (a handful of additive quads, one or two noise taps each):
@@ -74,8 +74,8 @@ export class Atmosphere {
       const body = smoothstep(top, top.sub(0.22), v).mul(smoothstep(0.0, 0.2, v));
       const coreBeam = smoothstep(top.sub(0.05), top.sub(0.18), v).mul(smoothstep(0.04, 0.26, v));
       const reach = float(1).sub(along).pow(1.55).mul(smoothstep(0.0, 0.025, along));
-      const n = mx_noise_float(
-        vec3(positionWorld.x.mul(0.22).add(phase), positionWorld.y.mul(0.09).sub(time.mul(0.018)), positionWorld.z.mul(0.22).add(time.mul(0.03))),
+      const n = n1(
+        vec2(positionWorld.x.add(positionWorld.z.mul(0.7)).mul(0.22).add(phase).add(time.mul(0.03)), positionWorld.y.mul(0.09).sub(time.mul(0.018))),
       );
       // Fine crepuscular ray streaks along the raking slope (0.48, the beam's top edge falls by 0.5): two sines at an
       // irrational ratio whose phase is bent by the shaft noise `n`, so they waver and drift without a second noise tap
@@ -132,13 +132,13 @@ export class Atmosphere {
     const mistMat = additive();
     {
       const p = positionWorld;
-      const a = mx_noise_float(vec3(p.x.mul(0.16).add(time.mul(0.022)), p.z.mul(0.16), time.mul(0.03)));
-      const b = mx_noise_float(vec3(p.x.mul(0.47).sub(time.mul(0.03)), p.z.mul(0.47).add(time.mul(0.012)), 3.7));
+      const a = n1(vec2(p.x.mul(0.16).add(time.mul(0.022)), p.z.mul(0.16).add(time.mul(0.011))));
+      const b = n1(vec2(p.x.mul(0.47).sub(time.mul(0.03)).add(3.7), p.z.mul(0.47).add(time.mul(0.012)).add(1.3)));
       const cloud = smoothstep(-0.25, 0.85, a.add(b.mul(0.45)));
       const rim = smoothstep(1.0, 0.32, length(uv().sub(0.5).mul(2.0)));
       const facing = abs(dot(normalView, positionViewDirection));
-      mistMat.colorNode = this.tint.mul(this.level.mul(0.58).add(0.1)).add(this.pulseColor.mul(this.pulse));
-      mistMat.opacityNode = cloud.mul(rim).mul(smoothstep(0.02, 0.35, facing)).mul(0.075);
+      mistMat.colorNode = this.tint.mul(this.level.mul(0.5).add(0.08)).mul(vec3(0.92, 0.95, 1.0)).add(this.pulseColor.mul(this.pulse));
+      mistMat.opacityNode = cloud.mul(rim).mul(smoothstep(0.02, 0.35, facing)).mul(0.045);
     }
     for (const [i, h] of [0.45, 1.05].entries()) {
       const mist = new THREE.Mesh(new THREE.PlaneGeometry(64, 46), mistMat);
@@ -215,7 +215,7 @@ export function pedestalSpillMaterial(
   // bright contact line just outside the foot of the stepped foundation (r 1.45 units ≈ 0.44 uv)
   const rimRing = smoothstep(0.028, 0.0, abs(r.sub(0.462))).mul(0.55);
   const spokes = sin(ang.sub(vernierPhase).mul(teeth)).mul(0.08).add(0.92);
-  const breathe = mx_noise_float(vec3(uv().mul(vec2(5.0, 5.0)), time.mul(0.25))).mul(0.18).add(0.84);
+  const breathe = n1(uv().mul(5.0).add(vec2(time.mul(0.075), time.mul(0.031)))).mul(0.18).add(0.84);
   m.colorNode = color.mul(float(1.0).add(rimRing));
   m.opacityNode = halo.pow(1.55).mul(spokes).add(rimRing.mul(0.35)).mul(breathe).mul(intensity.mul(0.09).min(0.65));
   return m;
