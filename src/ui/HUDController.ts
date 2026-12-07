@@ -5,6 +5,7 @@ import './hud/tokens.css';
 import './hud/hud.css';
 import './hud/css/phone.css';
 import './hud/css/rotate.css';
+import './hud/css/archivio.css';
 import type { AudioManager } from '../engine/AudioManager';
 import type { CameraRig } from '../engine/CameraRig';
 import type { SceneManager } from '../engine/SceneManager';
@@ -33,7 +34,8 @@ import { Gallery } from './hud/Gallery';
 import { RotateHint } from './hud/RotateHint';
 import { installInputModality } from './hud/input';
 import { CAT_ICONS } from './hud/glyphs';
-import { CAT_WORDS, sentence } from './hud/vocab';
+import { CAT_WORDS, catalogNo, sentence } from './hud/vocab';
+import { stampOver } from './hud/stamps';
 
 export interface HudHandlers {
   start(mode: MatchMode): void;
@@ -252,6 +254,12 @@ export class HUDController {
     });
   }
 
+  /** A rubber stamp on the acting player's half of the table (rare events only: a discard, a swap). */
+  private stamp(word: string, sub: string, p: PlayerId): void {
+    this.audio.play('card_place', { volume: 0.32, rate: 1.55 });
+    void stampOver(this.root, { text: word.toUpperCase(), sub, color: PLAYER_COLORS[p], at: p === 0 ? 'left' : 'right', tilt: p === 0 ? -7 : 6 });
+  }
+
   private click(): void {
     this.audio.play('ui_click', { volume: 0.75 });
   }
@@ -453,6 +461,7 @@ export class HUDController {
     this.scheda.hide(true);
     this.table?.highlightCategory(null);
     this.ticker.push(`Cambio · <b>${esc(c.name)}</b> scartato`, PLAYER_COLORS[p]);
+    this.stamp('Scartato', `Nº ${catalogNo(c.id)} · ${c.short ?? c.name}`, p);
   }
 
   placed(_p: PlayerId, _slot: number, _c: CharacterEntry, gs: GameState): void {
@@ -501,6 +510,7 @@ export class HUDController {
   swapped(p: PlayerId, a: number, b: number, gs: GameState): void {
     this.gs = gs;
     this.ticker.push(`Scambio · <b>${CAT_WORDS[a]} ⇄ ${CAT_WORDS[b]}</b>`, PLAYER_COLORS[p]);
+    this.stamp('Scambiato', `${CAT_WORDS[a]} ⇄ ${CAT_WORDS[b]}`, p);
     void this.scheda.animateSwapCols(p, a, b, gs).then(() => {
       this.scheda.hide(true);
     });
@@ -546,6 +556,7 @@ export class HUDController {
       accent: '#C9A86A',
       level: 'l2',
       holdMs: 450,
+      num: String(index + 1).padStart(2, '0'),
     });
   }
 

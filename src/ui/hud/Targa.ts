@@ -12,6 +12,8 @@ export interface SlateOptions {
   /** l1 = phase intro (bigger), l2 = round banner */
   level?: 'l1' | 'l2';
   holdMs?: number;
+  /** a catalogue numeral set large and hollow behind the text («01»…«07») */
+  num?: string;
 }
 
 /**
@@ -113,6 +115,8 @@ export class Targa {
     delete this.hudRoot.dataset.cinema;
 
     this.plateEl.dataset.level = opts.level ?? 'l2';
+    if (opts.num) this.plateEl.dataset.num = opts.num;
+    else delete this.plateEl.dataset.num;
     setVar(this.plateEl, '--sc', opts.accent ?? '#A68B5B');
     this.plateSeal.replaceChildren(...(opts.icon ? [icon(opts.icon)] : []));
     flag(this.plateSeal, 'va-hidden', !opts.icon);

@@ -9,7 +9,7 @@ import type { Team } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
 import { catIcon, deltaTri, icon } from './glyphs';
 import { dismiss, flip, isCalm, present, staggerIn } from './motion';
-import { CAT_SHORT, CAT_WORDS, RARITY_LOOK, sentence } from './vocab';
+import { CAT_SHORT, CAT_WORDS, RARITY_LOOK, catalogNo, sentence } from './vocab';
 
 export type SchedaMode = 'hidden' | 'reveal' | 'place' | 'watch' | 'sending' | 'swap';
 
@@ -312,6 +312,7 @@ export class Scheda {
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = 'reveal';
     this.el.dataset.rarity = c.rarity;
+    this.el.dataset.code = catalogNo(c.id);
 
     setText(this.revPill, look.label);
     setText(this.revName, c.name);
@@ -350,6 +351,7 @@ export class Scheda {
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = mode;
     this.el.dataset.rarity = c.rarity;
+    this.el.dataset.code = catalogNo(c.id);
 
     /* identity */
     flag(this.idWrap, 'va-hidden', false);
@@ -495,6 +497,7 @@ export class Scheda {
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = 'swap';
     delete this.el.dataset.rarity;
+    delete this.el.dataset.code;
     flag(this.idWrap, 'va-hidden', true);
     flag(this.introWrap, 'va-hidden', false);
 

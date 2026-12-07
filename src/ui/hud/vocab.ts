@@ -1,5 +1,6 @@
 import type { Rarity } from '../../config/rarity';
 import type { ModifierId } from '../../game/types';
+import { ROSTER } from '../../data/roster';
 
 /**
  * The HUD's words: plain Italian in sentence case, one place to change them.
@@ -38,3 +39,10 @@ export const MOD_WORDS: Record<ModifierId, string> = {
 };
 
 export const P_COLORS = ['#E83828', '#1D5BFF'] as const;
+
+/** Archive catalogue number of a character: its place in the roster, «0412». */
+let catalog: Map<string, string> | null = null;
+export function catalogNo(id: string): string {
+  if (!catalog) catalog = new Map(ROSTER.map((c, i) => [c.id, String(i + 1).padStart(4, '0')]));
+  return catalog.get(id) ?? '0000';
+}

@@ -495,3 +495,30 @@ export function countUp(
   });
   opts.scope?.trackTween(tw);
 }
+
+/**
+ * Split-flap change: the tile folds away on its seam, the new figure is set while it is edge-on, and it folds
+ * back down (a departures board, not a bounce).
+ */
+export function flipDigit(el: HTMLElement, value: string): void {
+  if (isCalm() || !el.animate) {
+    if (el.textContent !== value) el.textContent = value;
+    return;
+  }
+  const a = el.animate(
+    [
+      { transform: 'perspective(240px) rotateX(0deg)' },
+      { transform: 'perspective(240px) rotateX(-88deg)', offset: 0.42 },
+      { transform: 'perspective(240px) rotateX(88deg)', offset: 0.43 },
+      { transform: 'perspective(240px) rotateX(-12deg)', offset: 0.82 },
+      { transform: 'perspective(240px) rotateX(0deg)' },
+    ],
+    { duration: 460, easing: 'cubic-bezier(0.45, 0, 0.55, 1)' },
+  );
+  window.setTimeout(() => {
+    if (el.textContent !== value) el.textContent = value;
+  }, 190);
+  void a.finished.catch(() => {
+    if (el.textContent !== value) el.textContent = value;
+  });
+}

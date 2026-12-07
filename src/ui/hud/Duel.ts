@@ -8,6 +8,7 @@ import { playerGlyph } from './glyphs';
 import { formFactor } from '../../engine/formFactor';
 import { MotionScope, dismiss, isCalm, present, pulseNum } from './motion';
 import type { ZoneSolver } from './zones';
+import { ensureInkDefs, inkBody, slam } from './stamps';
 
 interface DuelCardRefs {
   root: HTMLDivElement;
@@ -117,10 +118,11 @@ export class Duel {
       const el = this.stampEl;
       this.stampEl = null;
       if (animated && !isCalm() && el.animate) {
+        const tilt = el.style.getPropertyValue('--tilt') || '-5deg';
         const anim = el.animate(
           [
-            { opacity: 1, transform: 'rotate(-4deg) scale(1)' },
-            { opacity: 0, transform: 'rotate(-4deg) translateY(8px) scale(0.9)' },
+            { opacity: 1, transform: `rotate(${tilt}) scale(1)` },
+            { opacity: 0, transform: `rotate(${tilt}) translateY(8px) scale(0.9)` },
           ],
           { duration: 150, easing: 'cubic-bezier(0.5, 0, 0.75, 0.2)', fill: 'forwards' },
         );
@@ -134,24 +136,20 @@ export class Duel {
     }
   }
 
+  /**
+   * The round's verdict as a rubber stamp on a paper slip between the two plates: the winner's name inked in
+   * their colour (or PARI in brass), with the points in mono underneath.
+   */
   private showStamp(text: string, accent: string, kind: 'win' | 'tie' | 'sd', big = ''): void {
     this.removeStamp(false);
-    const label = h('span', 'va-stamp__text', { text });
-    const el = h('div', `va-stamp va-stamp--${kind}`, { style: `--sc:${accent}` }, big ? h('span', 'va-stamp__big va-num', { text: big }) : null, label);
+    ensureInkDefs();
+    const sub = kind === 'tie' ? 'nessun punto' : kind === 'sd' ? big || 'spareggio' : big ? `${big} punto` : '';
+    const tilt = kind === 'tie' ? -3 : -5;
+    const el = h('div', `va-stamp va-stamp--${kind}`, { style: `--ink:${accent};--tilt:${tilt}deg` }, inkBody(text, sub));
     this.stampEl = el;
     this.hudRoot.appendChild(el);
-    if (!isCalm() && el.animate) {
-      this.scope.trackAnim(
-        el.animate(
-          [
-            { opacity: 0, transform: 'rotate(-14deg) scale(1.7)' },
-            { opacity: 1, transform: 'rotate(-3deg) scale(0.94)', offset: 0.6 },
-            { opacity: 1, transform: 'rotate(-4deg) scale(1)' },
-          ],
-          { duration: 340, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
-        ),
-      );
-    }
+    const a = slam(el, tilt);
+    if (a) this.scope.trackAnim(a);
   }
 
   async duelCount(
@@ -313,10 +311,6 @@ export class Duel {
     });
     pulseNum(this.cards[r.winner].root, { scale: 1.12, y: -6, duration: 360, scope: this.scope });
     const w = r.characters[r.winner];
-    this.showStamp(
-      r.coin ? `MONETA · ${(w.short ?? w.name).toUpperCase()}` : `DECIDE ${(w.short ?? w.name).toUpperCase()}`,
-      PLAYER_COLORS[r.winner],
-      'sd',
-    );
+    this.showStamp((w.short ?? w.name).toUpperCase(), PLAYER_COLORS[r.winner], 'sd', r.coin ? 'decide la moneta' : 'vince lo spareggio');
   }
 }

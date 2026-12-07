@@ -5,6 +5,19 @@ import { flag, h, setText, setVar } from './dom';
 import { catIcon, icon, playerGlyph } from './glyphs';
 import { countUp, dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
 import { CAT_WORDS } from './vocab';
+import { ensureInkDefs, inkBody, slam } from './stamps';
+
+/** Matches registered on this device (the «verbale» number on the champion stamp). */
+function nextVerbale(): string {
+  let n = 1;
+  try {
+    n = (Number(localStorage.getItem('va-verbale')) || 0) + 1;
+    localStorage.setItem('va-verbale', String(n));
+  } catch {
+    /* private mode: the number just stays 1 */
+  }
+  return String(n).padStart(4, '0');
+}
 
 interface RoundCell {
   el: HTMLDivElement;
@@ -19,6 +32,7 @@ interface RoundCell {
  */
 export class VictoryBoard {
   readonly el: HTMLDivElement;
+  private readonly champ: HTMLDivElement;
   private readonly card: HTMLDivElement;
   private readonly band: HTMLDivElement;
   private readonly bandGlyph: HTMLSpanElement;
@@ -70,6 +84,9 @@ export class VictoryBoard {
       this.onTitle();
     });
 
+    // the champion stamp sits beside the final score, on the card's ivory
+    this.champ = h('div', 'va-victory__champ', { 'aria-hidden': 'true' });
+    score.appendChild(this.champ);
     this.card = h(
       'div',
       'va-victory__card va-plaque va-plaque--rule',
@@ -105,6 +122,12 @@ export class VictoryBoard {
     setText(this.bandNote, note);
     flag(this.bandNote, 'va-hidden', !note);
     this.el.setAttribute('aria-label', `Vince ${w.name}, ${s.scores[0]} a ${s.scores[1]}`);
+
+    // the archive registers the result: CAMPIONE inked in the winner's colour, with this table's match number
+    ensureInkDefs();
+    setVar(this.champ, '--ink', PLAYER_COLORS[s.winner]);
+    this.champ.replaceChildren(inkBody('CAMPIONE', `verbale nº ${nextVerbale()}`));
+    slam(this.champ, 8, 820);
 
     s.rounds.forEach((r, i) => {
       const cell = this.cells[i];

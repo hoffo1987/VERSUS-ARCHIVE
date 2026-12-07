@@ -1,0 +1,527 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — «Ufficio dell'Archivista»: the HUD's character layer, on top of the plaques.
+   A few archive gestures, used where they mean something: ink stamps when the archive registers an event,
+   split-flap figures for the score, embossed label tape for rarities and awards, catalogue numbers in mono,
+   a folder tab on the dock, the round's numeral, one slash per player in the logo.
+   Plus a density pass on desktop: the table stays the protagonist (≥ 80 % of the frame).
+   ────────────────────────────────────────────────────────────────────────── */
+:root {
+  --ff-display: 'Syne', 'Archivo Variable', system-ui, sans-serif;
+  --ff-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+  /* worn ink: mostly solid, a few dry speckles (noise → alpha) */
+  --ink-wear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -3.4 0 0 0 2.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+}
+
+/* ══ display type: Syne for the few big words, Archivo everywhere else ══ */
+.va-title__logo,
+.va-banner__title,
+.va-plate__title,
+.va-victory__name,
+.va-ink__word {
+  font-family: var(--ff-display);
+  font-stretch: normal;
+  font-weight: 800;
+}
+.va-banner__title,
+.va-plate__title,
+.va-victory__name {
+  letter-spacing: -0.01em;
+}
+
+/* ══ ink stamps ═════════════════════════════════════════════════ */
+.va-ink {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: min(360px, 46vw);
+  padding: 7px 16px 8px;
+  border: 3px solid var(--ink);
+  border-radius: 5px;
+  color: var(--ink);
+  -webkit-mask-image: var(--ink-wear);
+  mask-image: var(--ink-wear);
+  -webkit-mask-size: 150px 150px;
+  mask-size: 150px 150px;
+  filter: url(#va-ink-edge);
+  mix-blend-mode: multiply;
+}
+.va-ink::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+}
+.va-ink__word {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(18px, calc(2.5 * var(--u)), 28px);
+  line-height: 1.05;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.va-ink__sub {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ff-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* a paper slip carrying the ink over the table (round verdicts, a discard, a swap) */
+.va-stamp,
+.va-slip {
+  padding: 8px 10px;
+  border-radius: 3px;
+  background: var(--surf-ivory);
+  transform: rotate(var(--tilt, -5deg));
+  pointer-events: none;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.7) inset,
+    0 14px 26px -10px rgb(0 0 0 / 0.7),
+    0 2px 6px rgb(0 0 0 / 0.35);
+}
+.va-stamp {
+  gap: 0;
+  max-width: none;
+}
+.va-stamp--tie {
+  --ink: var(--brass-ink);
+}
+.va-slip {
+  position: absolute;
+  top: 44%;
+  z-index: 7;
+  translate: -50% -50%;
+}
+.va-slip.is-center {
+  left: 50%;
+}
+.va-slip.is-left {
+  left: 24%;
+}
+.va-slip.is-right {
+  left: 76%;
+}
+/* phones: the slip stays whole on screen */
+:root[data-form='phone-portrait'] .va-slip {
+  left: 50%;
+  top: 38%;
+}
+:root[data-form^='phone'] .va-ink {
+  max-width: calc(100vw - 72px);
+}
+:root[data-form^='phone'] .va-slip .va-ink__word {
+  font-size: 21px;
+}
+
+/* the champion, inked beside the final score */
+.va-victory__score {
+  position: relative;
+}
+.va-victory__champ {
+  position: absolute;
+  left: calc(100% + 14px);
+  top: 50%;
+  translate: 0 -64%;
+  transform: rotate(8deg);
+  pointer-events: none;
+  font-size: initial;
+  line-height: normal;
+}
+.va-victory__champ .va-ink {
+  padding: 5px 11px 6px;
+  border-width: 2.5px;
+}
+.va-victory__champ .va-ink__word {
+  /* a condensed rubber-stamp face: the wide display cut would not fit beside the score */
+  font-family: 'Oswald', var(--ff-display);
+  font-size: clamp(16px, calc(2 * var(--u)), 22px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+.va-victory__champ .va-ink__sub {
+  font-size: 9px;
+}
+:root[data-form='phone-landscape'] .va-victory__champ {
+  left: calc(100% + 8px);
+  scale: 0.86;
+  transform-origin: left center;
+}
+/* no room beside the score on a portrait phone */
+:root[data-form='phone-portrait'] .va-victory__champ {
+  display: none;
+}
+
+/* ══ split-flap figures (masthead score, final score) ═════════ */
+.va-seat__score,
+.va-victory__n {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.05em;
+  padding: 0.07em 0.13em 0.03em;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #2B2C32 0%, #1E1F24 49.6%, #111216 50.4%, #1A1B20 100%);
+  color: var(--paper);
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(0 0 0 / 0.5),
+    0 2px 0 rgb(0 0 0 / 0.28);
+  backface-visibility: hidden;
+}
+.va-seat__score::after,
+.va-victory__n::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 0.6);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.07);
+}
+.va-seat__score.va-hidden {
+  display: none;
+}
+.va-victory__n {
+  border-radius: 10px;
+}
+.va-victory__n.is-p1 {
+  color: color-mix(in srgb, var(--p1) 88%, white);
+}
+.va-victory__n.is-p2 {
+  color: color-mix(in srgb, var(--p2) 70%, white);
+}
+
+/* ══ embossed label tape: rarity, awards, «Consigliato» ═══════ */
+.va-rpill,
+.va-award__label,
+.va-tile__flag {
+  border-radius: 3px;
+  font-family: var(--ff-mono);
+  font-stretch: normal;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.18) 0%, rgb(255 255 255 / 0) 45%, rgb(0 0 0 / 0.14) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -1px 0 rgb(0 0 0 / 0.28),
+    0 1px 2px rgb(0 0 0 / 0.3);
+}
+.va-rpill,
+.va-tile__flag {
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.35);
+}
+.va-tile__flag {
+  background-color: var(--brass-hi);
+}
+.va-award__label {
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.12);
+}
+
+/* ══ catalogue numbers, counters ═══════════════════════════════ */
+.va-code {
+  font-family: var(--ff-mono);
+  font-size: 0.86em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.va-top__phase {
+  font-family: var(--ff-mono);
+  font-stretch: normal;
+  font-weight: 700;
+  font-size: var(--t-body);
+  letter-spacing: 0.02em;
+}
+.va-plate__body {
+  font-family: var(--ff-mono);
+  font-size: var(--t-label);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+/* the round's numeral, large and hollow, bleeding off the slate */
+.va-plate[data-num] {
+  --num: clamp(48px, calc(6.4 * var(--u)), 76px);
+  padding-right: calc(var(--num) * 1.9);
+}
+.va-plate[data-num]::after {
+  content: attr(data-num);
+  position: absolute;
+  right: calc(var(--num) * 0.12);
+  top: 50%;
+  translate: 0 -50%;
+  font-family: var(--ff-display);
+  font-size: var(--num);
+  font-weight: 800;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgb(23 24 28 / 0.2);
+  pointer-events: none;
+}
+
+/* the dock's folder tab: what the card is, and the character's catalogue number */
+.va-dossier::after {
+  content: 'Scheda';
+  position: absolute;
+  left: 18px;
+  bottom: calc(100% - 1px);
+  padding: 6px 22px 5px 12px;
+  border-radius: 8px 0 0 0;
+  background: var(--ivory-hi);
+  color: var(--ink-3);
+  font-family: var(--ff-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.va-dossier[data-code]::after {
+  content: 'Scheda · Nº ' attr(data-code);
+}
+.va-dossier[data-mode='reveal'][data-code]::after {
+  content: 'Estrazione · Nº ' attr(data-code);
+}
+.va-dossier[data-mode='swap']::after {
+  content: 'Fascicolo · Scambio finale';
+}
+
+/* ══ title ═════════════════════════════════════════════════════ */
+.va-title__brand {
+  position: relative;
+}
+.va-title__slash {
+  display: inline-flex;
+}
+.va-title__slash i {
+  font-style: normal;
+}
+.va-title__slash .is-p1 {
+  color: var(--p1);
+}
+.va-title__slash .is-p2 {
+  margin-left: -0.1em;
+  color: color-mix(in srgb, var(--p2) 85%, white);
+}
+/* the archive's round seal, beside «VERSUS» */
+.va-title__word.is-first {
+  position: relative;
+  width: fit-content;
+}
+/* sized in em of the logo: it rides just past «VERSUS», above the longer «//ARCHIVE» line */
+.va-title__seal {
+  position: absolute;
+  left: calc(100% + 0.16em);
+  top: 50%;
+  translate: 0 -56%;
+  width: 0.84em;
+  aspect-ratio: 1;
+  color: var(--brass-hi);
+  opacity: 0.72;
+  rotate: 12deg;
+  pointer-events: none;
+}
+.va-title__seal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.va-title__seal-rim {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.va-title__seal-rim.is-inner {
+  stroke-width: 1;
+}
+.va-title__seal text {
+  fill: currentColor;
+  font-family: var(--ff-mono);
+  font-size: 8.4px;
+  font-weight: 700;
+}
+.va-title__seal-turn {
+  transform-origin: 60px 60px;
+  animation: va-seal-turn 72s linear infinite;
+}
+.va-title__seal .va-title__seal-vs {
+  font-family: var(--ff-display);
+  font-size: 25px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+@keyframes va-seal-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va-title__seal-turn {
+    animation: none;
+  }
+}
+/* «Gioca in due»: the seal is split between the two players */
+.va-plaque-btn.is-primary .va-plaque-btn__seal {
+  background: linear-gradient(135deg, var(--p1) 0 50%, var(--p2) 50% 100%);
+  color: var(--paper);
+}
+/* menu cards carry an index number, like file dividers */
+.va-title__menu {
+  counter-reset: va-menu;
+}
+.va-title__menu .va-plaque-btn {
+  position: relative;
+  counter-increment: va-menu;
+}
+.va-title__menu .va-plaque-btn::after {
+  content: 'Nº ' counter(va-menu, decimal-leading-zero);
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  font-family: var(--ff-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+  opacity: 0.8;
+}
+.va-title__menu .va-plaque-btn.is-primary::after {
+  color: var(--brass-ink);
+}
+
+/* ══ density (desktop and laptop; phones keep phone.css) ═══════ */
+:root:not([data-form^='phone']) .va-title__logo {
+  font-size: clamp(40px, calc(6.4 * var(--u)), 80px);
+}
+:root:not([data-form^='phone']) .va-title__menu {
+  max-width: 410px;
+}
+:root:not([data-form^='phone']) .va-plaque-btn {
+  min-height: clamp(50px, calc(6 * var(--u)), 66px);
+  padding: 8px 14px 8px 10px;
+}
+:root:not([data-form^='phone']) .va-plaque-btn__seal {
+  width: clamp(36px, calc(4.4 * var(--u)), 44px);
+  height: clamp(36px, calc(4.4 * var(--u)), 44px);
+}
+
+/* masthead: slimmer seats */
+:root:not([data-form^='phone']) .va-seat {
+  width: min(100%, clamp(210px, calc(28 * var(--u)), 330px));
+  min-height: clamp(44px, calc(5.2 * var(--u)), 60px);
+  padding: 6px 12px;
+}
+:root:not([data-form^='phone']) .va-seat__score {
+  font-size: clamp(24px, calc(3.6 * var(--u)), 40px);
+}
+
+/* slates and the turn banner */
+:root:not([data-form^='phone']) .va-plate {
+  padding: 10px 22px 14px 12px;
+  gap: 12px;
+}
+:root:not([data-form^='phone']) .va-plate[data-num] {
+  padding-right: calc(var(--num) * 1.9);
+}
+:root:not([data-form^='phone']) .va-plate__title {
+  font-size: clamp(22px, calc(3 * var(--u)), 34px);
+}
+:root:not([data-form^='phone']) .va-plate[data-level='l1'] .va-plate__title {
+  font-size: clamp(26px, calc(3.8 * var(--u)), 44px);
+}
+:root:not([data-form^='phone']) .va-plate__seal {
+  width: clamp(38px, calc(4.6 * var(--u)), 50px);
+  height: clamp(38px, calc(4.6 * var(--u)), 50px);
+}
+:root:not([data-form^='phone']) .va-banner {
+  padding: 12px 24px 13px 18px;
+}
+:root:not([data-form^='phone']) .va-banner__title {
+  font-size: clamp(28px, calc(4.2 * var(--u)), 50px);
+}
+
+/* the dock: narrower, shorter, one column when there is no character to show */
+:root:not([data-form^='phone']) .va-dossier:not([data-mode='reveal']) {
+  width: min(1080px, calc(100vw - 2 * var(--edge)));
+  padding: clamp(8px, calc(1.1 * var(--u)), 12px);
+}
+:root:not([data-form^='phone']) .va-dock__panel {
+  grid-template-columns: clamp(206px, calc(24 * var(--u)), 290px) minmax(0, 1fr);
+}
+:root:not([data-form^='phone']) .va-dossier[data-mode='swap'] .va-dock__panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root:not([data-form^='phone']) .va-dossier[data-mode='swap'] .va-dock__intro {
+  display: none;
+}
+:root:not([data-form^='phone']) .va-dock__thumb {
+  width: clamp(50px, calc(6.4 * var(--u)), 72px);
+}
+:root:not([data-form^='phone']) .va-dock__prompt-text {
+  font-size: var(--t-body);
+}
+:root:not([data-form^='phone']) .va-tile {
+  min-height: clamp(76px, calc(9.2 * var(--u)), 104px);
+  padding: 8px 5px 6px;
+}
+:root:not([data-form^='phone']) .va-tile__val {
+  font-size: clamp(20px, calc(2.7 * var(--u)), 30px);
+}
+:root:not([data-form^='phone']) .va-tile__face {
+  width: clamp(26px, calc(3.2 * var(--u)), 34px);
+  height: clamp(26px, calc(3.2 * var(--u)), 34px);
+}
+:root:not([data-form^='phone']) .va-dossier[data-mode='reveal'] {
+  padding: clamp(10px, calc(1.4 * var(--u)), 16px) clamp(16px, calc(2.2 * var(--u)), 26px) clamp(10px, calc(1.2 * var(--u)), 14px);
+}
+:root:not([data-form^='phone']) .va-dock__rev-name {
+  font-size: clamp(28px, calc(4.2 * var(--u)), 50px);
+}
+:root:not([data-form^='phone']) .va-dock__rev-name.is-long {
+  font-size: clamp(22px, calc(3 * var(--u)), 36px);
+}
+
+/* victory: a smaller card, the table visible around it */
+:root:not([data-form^='phone']) .va-victory__card {
+  width: min(560px, 100%);
+  gap: clamp(8px, calc(1.2 * var(--u)), 13px);
+}
+:root:not([data-form^='phone']) .va-victory__score {
+  font-size: clamp(44px, calc(7 * var(--u)), 84px);
+}
+
+/* the archive panel */
+:root:not([data-form^='phone']) .va-gallery {
+  width: clamp(320px, 28vw, 460px);
+}
+
+/* a narrower id column: names break between words, never inside one */
+:root:not([data-form^='phone']) .va-dock__name {
+  font-size: calc(var(--t-h3) * 0.88);
+  font-stretch: 112%;
+  overflow-wrap: break-word;
+}
+:root:not([data-form^='phone']) .va-dock__name.is-long {
+  font-size: calc(var(--t-h3) * 0.74);
+  font-stretch: 100%;
+}

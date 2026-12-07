@@ -3,7 +3,7 @@ import type { GameState } from '../../game/GameState';
 import type { RoundResult } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
 import { icon, modIcon } from './glyphs';
-import { dismiss, isCalm, present, pulseNum } from './motion';
+import { dismiss, flipDigit as flipTo, isCalm, present, pulseNum } from './motion';
 import { MOD_WORDS } from './vocab';
 
 interface SeatRefs {
@@ -181,8 +181,8 @@ export class Masthead {
 
       flag(s.score, 'va-hidden', !inShowdown);
       if (inShowdown) {
-        setText(s.score, String(pl.score));
-        if (this.lastScore[p] >= 0 && this.lastScore[p] !== pl.score) pulseNum(s.score, { scale: 1.3, y: -6, duration: 320 });
+        if (this.lastScore[p] >= 0 && this.lastScore[p] !== pl.score) flipTo(s.score, String(pl.score));
+        else setText(s.score, String(pl.score));
         this.lastScore[p] = pl.score;
       } else {
         this.lastScore[p] = -1;

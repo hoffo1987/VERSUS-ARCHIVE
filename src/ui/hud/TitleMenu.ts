@@ -5,6 +5,24 @@ import { icon, type IconName } from './glyphs';
 import { buildHowTo } from './HowTo';
 import { dismiss, isCalm, present, staggerIn } from './motion';
 
+/**
+ * The archive's seal beside the logo: a small round rubber-stamp impression whose ring of text turns slowly
+ * (still under prefers-reduced-motion). Static markup, built once.
+ */
+function archiveSeal(): HTMLElement {
+  const el = h('div', 'va-title__seal', { 'aria-hidden': 'true' });
+  const ring = `ARCHIVIO MULTIVERSALE · ${ROSTER.length} SCHEDE · VERSUS · `;
+  el.innerHTML =
+    '<svg viewBox="0 0 120 120">' +
+    '<defs><path id="va-seal-ring" d="M60,60 m-45,0 a45,45 0 1,1 90,0 a45,45 0 1,1 -90,0"/></defs>' +
+    '<circle cx="60" cy="60" r="57" class="va-title__seal-rim"/>' +
+    '<circle cx="60" cy="60" r="34" class="va-title__seal-rim is-inner"/>' +
+    `<g class="va-title__seal-turn"><text><textPath href="#va-seal-ring" textLength="282">${ring}</textPath></text></g>` +
+    '<text x="60" y="60" class="va-title__seal-vs">VS</text>' +
+    '</svg>';
+  return el;
+}
+
 export interface TitleCallbacks {
   onStart: (mode: MatchMode) => void;
   onOnline: () => void;
@@ -35,8 +53,15 @@ export class TitleMenu {
         'h1',
         'va-title__logo',
         { 'aria-label': 'Versus Archive' },
-        h('span', 'va-title__word', { text: 'VERSUS' }),
-        h('span', 'va-title__word', null, h('span', 'va-title__slash', { text: '//' }), h('span', '', { text: 'ARCHIVE' })),
+        h('span', 'va-title__word is-first', null, 'VERSUS', archiveSeal()),
+        h(
+          'span',
+          'va-title__word',
+          null,
+          // one slash per player: vermilion, cobalt
+          h('span', 'va-title__slash', null, h('i', 'is-p1', { text: '/' }), h('i', 'is-p2', { text: '/' })),
+          h('span', '', { text: 'ARCHIVE' }),
+        ),
       ),
       h('p', 'va-title__sub', { text: `Draft 1 contro 1 tra ${ROSTER.length} leggende` }),
     );

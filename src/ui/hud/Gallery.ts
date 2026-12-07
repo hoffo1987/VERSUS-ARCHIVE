@@ -5,7 +5,7 @@ import { formFactor } from '../../engine/formFactor';
 import { flag, h, setText, setVar } from './dom';
 import { catIcon, icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
-import { CAT_WORDS, MEDIUM_WORDS, RARITY_LOOK } from './vocab';
+import { CAT_WORDS, MEDIUM_WORDS, RARITY_LOOK, catalogNo } from './vocab';
 
 interface StatBarRefs {
   row: HTMLDivElement;
@@ -19,7 +19,7 @@ function panelFootprint(): number {
   const form = formFactor();
   if (form === 'phone-portrait') return 0;
   if (form === 'phone-landscape') return Math.min(420, vw * 0.5) + 8;
-  return Math.min(560, Math.max(360, vw * 0.34)) + 16;
+  return Math.min(460, Math.max(320, vw * 0.28)) + 16;
 }
 
 /**
@@ -235,7 +235,7 @@ export class Gallery {
     setText(this.detPill, look.label);
     this.detPill.dataset.rarity = c.rarity;
     setText(this.detName, c.name);
-    setText(this.detSeries, c.series);
+    this.detSeries.replaceChildren(h('span', 'va-code', { text: `Nº ${catalogNo(c.id)}` }), ` · ${c.series}`);
     setText(this.detOvr, String(c.overall));
     this.detOvr.title = `Valore complessivo ${c.overall}`;
 
