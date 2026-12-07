@@ -971,6 +971,8 @@ const aura: EntranceFn = (ctx, tl) => {
 
   /* 0.84 — drop to rest with a squash */
   tl.to(slab.group.position, { y: rest.position.y, duration: T_SETTLE - T_DROP, ease: 'power2.inOut' }, T_DROP);
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.81);
   settle(ctx, tl, T_SETTLE, 0.1);
   tl.to({}, { duration: 0.01 }, T_END - 0.01);
 };

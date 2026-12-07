@@ -682,6 +682,8 @@ const mech: EntranceFn = (ctx, tl) => {
   // freed from the clamps, the slab dips a hair before the magnetic hover catches it
   tl.to(body.position, { y: -0.024, duration: 0.07, ease: 'power2.out' }, T_REL + 0.01);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.53);
   settle(ctx, tl, T_SETTLE, 0.14);
 };
 

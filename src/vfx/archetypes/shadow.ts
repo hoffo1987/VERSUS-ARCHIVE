@@ -868,6 +868,8 @@ const shadow: EntranceFn = (ctx, tl) => {
     if (!dimRestored) slab.dim.value = 0;
   });
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.63);
   settle(ctx, tl, T_SETTLE, SETTLE_D);
   tl.to({}, { duration: Math.max(0.01, T_END - T_SETTLE - SETTLE_D) }, '>');
 };

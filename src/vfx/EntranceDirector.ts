@@ -9,6 +9,7 @@ import type { VFXManager } from './VFXManager';
 import type { EntranceContext, EntranceFn, CinematicDef } from './types';
 import { ARCHETYPE_ENTRANCES } from './archetypes';
 import { MYTHIC_CINEMATICS, cinematicCard } from './mythicCinematics';
+import { applySignature } from './signatures';
 
 export interface EntranceRequest {
   character: CharacterData;
@@ -22,6 +23,8 @@ export interface EntranceRequest {
   mode?: 'auto' | 'archetype';
   /** Called when a mythic title card should appear / disappear. */
   onTitle?: (card: { title: string; subtitle: string } | null) => void;
+  /** Layer the character's own signature flourish on its archetype entrance (default true). */
+  signature?: boolean;
 }
 
 export interface EntranceHandle {
@@ -155,6 +158,7 @@ class InternalHandle implements EntranceHandle {
     const tl = gsap.timeline({ paused: true });
     try {
       fn(this.ctx, tl);
+      if (!cinematic && req.signature !== false) applySignature(this.ctx, tl);
     } catch (err) {
       console.error(`[EntranceDirector] choreography failed for ${character.id}`, err);
       tl.clear();

@@ -652,6 +652,8 @@ const impact: EntranceFn = (ctx, tl) => {
   tl.call(() => fx.pedestalGlow(glow, 2.6, 0.35), [], T_LIFT);
   tl.to(slab.group.position, { y: rest.position.y, duration: 0.3, ease: 'power3.out' }, T_LIFT);
   tl.to(slab.group.rotation, { x: rest.rotation.x, y: rest.rotation.y, z: rest.rotation.z, duration: 0.3, ease: 'power2.out' }, T_LIFT);
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.55);
   settle(ctx, tl, T_LIFT + 0.3, 0.06);
 
   /* ── 0.64 one last pebble (timing joke) ── */

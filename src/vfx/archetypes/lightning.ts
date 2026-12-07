@@ -874,6 +874,8 @@ const lightning: EntranceFn = (ctx, tl) => {
     fx.tween(sc.charO, { value: 0, duration: 0.9, delay: 0.25, ease: 'power1.in' });
   }, [], T_RESTORE);
 
+  // signature moment: the character's own flourish (src/vfx/signatures) fires here
+  tl.addLabel('sig', 0.46);
   settle(ctx, tl, T_SETTLE, 0.12);
 
   /* 0.86 — after a beat: one tiny residual tic */
