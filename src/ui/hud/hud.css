@@ -3076,6 +3076,9 @@
 }
 
 .va-gallery__det-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 10px;
 }
 
@@ -3094,4 +3097,147 @@
   .va-title__foot {
     width: min(420px, 46vw);
   }
+}
+
+/* ── Inspect: a slab held up to the lens. Every other panel steps aside; this frame takes over. ── */
+.va-hud[data-inspect='1'] > *:not(.va-inspect) {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-enter), visibility 0s linear 220ms;
+}
+
+.va-inspect {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  animation: va-inspect-in 420ms var(--ease-enter) both;
+}
+
+.va-inspect__head {
+  position: absolute;
+  top: max(14px, calc(var(--edge) * 0.9));
+  left: var(--safe-x);
+  max-width: min(46vw, 560px);
+  display: grid;
+  gap: 4px;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.85), 0 0 2px rgb(0 0 0 / 0.9);
+}
+
+.va-inspect__id {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--t-label);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-ink-3);
+}
+
+.va-inspect__seal {
+  padding: 2px 9px;
+  color: var(--c-ink);
+  background: var(--c-r-common);
+  clip-path: var(--cut-s);
+}
+
+.va-inspect[data-rarity='rare'] .va-inspect__seal { background: var(--c-r-rare); }
+.va-inspect[data-rarity='epic'] .va-inspect__seal { background: var(--c-r-epic); }
+.va-inspect[data-rarity='mythic'] .va-inspect__seal { background: var(--c-r-mythic); }
+
+.va-inspect__name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-title-m);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--c-paper);
+}
+
+.va-inspect__series {
+  font-size: var(--t-meta);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--c-ink-2);
+}
+
+.va-inspect__bar {
+  position: absolute;
+  left: var(--safe-x);
+  right: var(--safe-x);
+  bottom: max(12px, calc(var(--edge) * 0.8));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.va-inspect__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 8px 14px;
+  list-style: none;
+  font-size: var(--t-label);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-ink-2);
+  background: var(--surf-plate);
+  border: 1px solid var(--c-line);
+  clip-path: var(--cut-s);
+}
+
+.va-inspect__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.va-inspect__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.va-inspect__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 6px 13px;
+  font-size: var(--t-label);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-paper);
+  background: var(--surf-plate);
+  border: 1px solid var(--c-line-hi);
+  clip-path: var(--cut-s);
+  transition: color 160ms var(--ease-enter), background-color 160ms var(--ease-enter), transform var(--dur-tap);
+}
+
+.va-inspect__btn:hover {
+  color: var(--c-ink);
+  background: var(--c-paper);
+}
+
+.va-inspect__btn:active { transform: translateY(1px); }
+
+@keyframes va-inspect-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .va-inspect { animation: none; }
+}
+
+@media (max-width: 760px) {
+  .va-inspect__legend { display: none; }
+  .va-inspect__bar { justify-content: center; }
 }

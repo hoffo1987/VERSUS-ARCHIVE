@@ -169,6 +169,8 @@ async function boot(): Promise<void> {
     vfx.update(dt, t);
     director.update(dt, t);
     sm.update(dt, t);
+    // after the camera rig: a held slab is placed relative to the lens of THIS frame
+    director.inspect.update(dt);
     rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;
   });

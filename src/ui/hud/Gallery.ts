@@ -37,6 +37,7 @@ export class Gallery {
   private readonly detTagline: HTMLDivElement;
   private readonly detBars: StatBarRefs[] = [];
   private readonly replayBtn: HTMLButtonElement;
+  private readonly inspectBtn: HTMLButtonElement;
 
   private filter: { medium: Medium | 'all'; rarity: Rarity | 'all'; q: string } = {
     medium: 'all',
@@ -51,6 +52,7 @@ export class Gallery {
     private readonly onClose: () => void,
     private readonly onPlay: (id: string) => void,
     private readonly onClickSfx: () => void,
+    private readonly onInspect: () => void = () => {},
   ) {
     const closeBtn = h('button', 'va-gallery__close', { type: 'button', 'data-close': '' }, h('span', '', { text: '← Titolo' }), h('kbd', '', { text: 'ESC' }));
     closeBtn.addEventListener('click', () => {
@@ -178,6 +180,19 @@ export class Gallery {
       if (this.playingEntry) this.onPlay(this.playingEntry.id);
     });
 
+    this.inspectBtn = h(
+      'button',
+      'va-btn',
+      { type: 'button', 'data-inspect-open': '', title: 'Porta la lastra vicino alla camera e ruotala (I)' },
+      h('span', '', { text: 'Ispeziona' }),
+      h('kbd', '', { text: 'I' }),
+    );
+    this.inspectBtn.addEventListener('click', () => {
+      this.inspectBtn.blur();
+      this.onClickSfx();
+      this.onInspect();
+    });
+
     this.detailBody = h(
       'div',
       'va-gallery__det-body va-hidden',
@@ -187,7 +202,7 @@ export class Gallery {
       this.detSub,
       this.detTagline,
       barsWrap,
-      h('div', 'va-gallery__det-act', null, this.replayBtn),
+      h('div', 'va-gallery__det-act', null, this.replayBtn, this.inspectBtn),
     );
 
     const detail = h('div', 'va-gallery__detail', { 'data-detail': '' }, this.detailPrompt, this.detailBody);

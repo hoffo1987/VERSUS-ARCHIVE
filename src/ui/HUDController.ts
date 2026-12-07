@@ -28,6 +28,7 @@ import { Sheet } from './hud/Sheet';
 import { AudioControl, NetLine, SystemCorner, Ticker } from './hud/Chrome';
 import { TitleMenu } from './hud/TitleMenu';
 import { Gallery } from './hud/Gallery';
+import { InspectOverlay } from './hud/Inspect';
 
 export interface HudHandlers {
   start(mode: MatchMode): void;
@@ -35,6 +36,7 @@ export interface HudHandlers {
   gallery(): void;
   galleryClose(): void;
   galleryPlay(id: string): void;
+  galleryInspect?(): void;
   reroll(): void;
   swapConfirm(): void;
   swapPass(): void;
@@ -98,6 +100,8 @@ export class HUDController {
   private readonly audioControl: AudioControl;
   private readonly titleMenu: TitleMenu;
   private readonly gallery: Gallery;
+  /** frame shown while a slab is held up to the camera (see `MatchDirector.inspect`) */
+  readonly inspectUi: InspectOverlay;
 
   private table: SceneManager | null = null;
   private gs: GameState | null = null;
@@ -107,6 +111,7 @@ export class HUDController {
   private activeRound: number | null = null;
   private onlineRoom: string | null = null;
   private lastHoverBtn: HTMLButtonElement | null = null;
+  private inspectTipShown = false;
 
   constructor(host: HTMLElement, audio: AudioManager) {
     this.audio = audio;
@@ -180,6 +185,7 @@ export class HUDController {
       () => this.handlers.galleryClose(),
       (id) => this.handlers.galleryPlay(id),
       () => this.click(),
+      () => this.handlers.galleryInspect?.(),
     );
 
     // Append all top-level panels as flat siblings directly under `.va-hud`
@@ -202,6 +208,7 @@ export class HUDController {
       this.sheet.el,
       this.live.el,
     );
+    this.inspectUi = new InspectOverlay(this.root);
 
     this.root.addEventListener('mouseover', (e) => {
       const b = (e.target as HTMLElement | null)?.closest('button') as HTMLButtonElement | null;
@@ -214,7 +221,7 @@ export class HUDController {
       'keydown',
       (e) => {
         if (!this.gs || this.gs.phase === 'TITLE') return;
-        if (this.sheet.isBlocking || this.root.dataset.cinema === '1') return;
+        if (this.sheet.isBlocking || this.root.dataset.cinema === '1' || this.root.dataset.inspect === '1') return;
         if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
 
         if (e.key === 'Escape' && this.teamSheet.isOpen) {
@@ -300,6 +307,22 @@ export class HUDController {
 
   galleryPlaying(c: CharacterEntry): void {
     this.gallery.showPlaying(c);
+  }
+
+  /** A slab is held up to the camera: every other panel steps aside. */
+  inspectOpen(c: Pick<CharacterEntry, 'name' | 'series' | 'rarity'> & { serial?: number }): void {
+    this.inspectUi.open(c);
+  }
+
+  /** One-off tip while the HUD still coaches (first two matches): how to pick a slab up to look at it. */
+  inspectTip(): void {
+    if (this.inspectTipShown || !this.hints.showTips) return;
+    this.inspectTipShown = true;
+    this.ticker.push('ISPEZIONE · tasto destro o <b>I</b> su una lastra per guardarla da vicino', '#D4B77C');
+  }
+
+  inspectClose(): void {
+    this.inspectUi.close();
   }
 
   galleryShift(): number {

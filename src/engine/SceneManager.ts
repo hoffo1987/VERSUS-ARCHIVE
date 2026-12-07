@@ -1831,6 +1831,10 @@ export class SceneManager implements DiegeticTable {
    * table's ambient accents (enamel inlays, player tags, plinth cove light, well echoes) for OP drops.
    * The key light is controlled separately via `key`.
    */
+  get ambience(): number {
+    return this.ambienceLevel;
+  }
+
   setAmbience(level: number, duration = 0.6): void {
     this.ambienceLevel = level;
     const accent = Math.max(0.2, level);
