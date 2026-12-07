@@ -145,7 +145,7 @@ export class MatchDirector {
 
   constructor(d: DirectorDeps) {
     this.d = d;
-    this.inspect = new InspectController(d.sm, d.rm.canvas, d.audio);
+    this.inspect = new InspectController(d.sm, d.rm.canvas, d.audio, (on) => d.rm.setFocus(on));
     this.inspect.onChange = (slab) => {
       if (slab) d.hud.inspectOpen({ name: slab.spec.name, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
       else d.hud.inspectClose();

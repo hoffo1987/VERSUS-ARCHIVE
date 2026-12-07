@@ -126,7 +126,7 @@ function layer(shape: THREE.Shape, base: number, top: number, bt: number, bs: nu
     bevelThickness: bt,
     bevelSize: bs,
     bevelSegments: segs,
-    curveSegments: 6,
+    curveSegments: 16,
   });
   g.translate(0, 0, base);
   const creased = toCreasedNormals(g, crease);
@@ -426,13 +426,13 @@ function build(rarity: Rarity): SlabGeometry {
     bevelThickness: 0.0024,
     bevelSize: 0.0024,
     bevelSegments: 2,
-    curveSegments: 6,
+    curveSegments: 16,
   });
 
   // rear vault rim, framing the engraved backplate (same silhouette as the front)
   const backRim = shapeOf(W - 0.016, H - 0.016, inset(k, 0.008));
   backRim.holes.push(holeOfStyle(W - 0.11, H - 0.11, inset(k, 0.055)));
-  const back = new THREE.ExtrudeGeometry(backRim, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 2, curveSegments: 8 });
+  const back = new THREE.ExtrudeGeometry(backRim, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 16 });
   back.translate(0, 0, -FACE_Z - 0.007);
   casing.push(clean(back));
   back.dispose();

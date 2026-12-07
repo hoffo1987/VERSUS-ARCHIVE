@@ -253,18 +253,40 @@ export function travertineMaterial(detail: SurfaceDetail = surfaceDetail): THREE
   const c1 = mix(cA, cB, bands.pow(2.6).mul(0.58).add(fineBands.mul(0.1)));
   const cloud = smoothstep(0.35, 1.0, n1(shift(q, 0.5, 0.2).mul(2.6)));
   const c2 = mix(c1, cC, cloud.mul(0.42));
-  // elongated pores (stretched along z, as the stone was cut along its bedding)
-  const pore = cells(vec2(q.x.mul(16.0), q.y.mul(44.0)));
-  const poreMask = smoothstep(0.17, 0.06, pore);
-  const microPore: FloatNode = full ? smoothstep(0.12, 0.04, cells(shift(q, 0.31, 0.77).mul(vec2(42.0, 96.0)))).mul(0.45) : float(0);
+  // Elongated pores (stretched along the bedding), domain-warped so the baked Worley cells never read as the
+  // square texels they are stored in, and clustered in the sedimentary layers (travertine is holed in bands, not
+  // evenly peppered). Band-limited: where a pore shrinks to a couple of pixels it melts into an average tone
+  // instead of a shimmering dot grid.
+  const fp = pixelFootprint(p);
+  const poreFade = detailFade(fp, 30.0);
+  const warpP = vec2(n2(q.mul(7.0)), n2(shift(q, 4.2, 1.3).mul(7.0))).mul(0.42);
+  const pore = cells(vec2(q.x.mul(14.0), q.y.mul(40.0)).add(warpP));
+  const layer = smoothstep(0.3, 0.78, bands.mul(0.7).add(n1(shift(q, 2.2, 0.4).mul(2.4)).mul(0.3)).add(0.15));
+  // pore size wanders across the slab (dense fields of pinholes, bare stretches, a few large voids): an even
+  // peppering is what made it read as printed speckle instead of stone
+  const sizeVar = n1(shift(q, 7.7, 3.1).mul(1.7)).mul(0.5).add(0.5);
+  const thr = mix(float(0.025), float(0.15), sizeVar.mul(layer));
+  const poreShape = smoothstep(thr, thr.mul(0.35), pore);
+  const big = cells(vec2(q.x.mul(4.2), q.y.mul(12.5)).add(warpP.mul(0.6)).add(vec2(3.3, 1.9)));
+  const bigShape = smoothstep(0.1, 0.03, big).mul(smoothstep(0.55, 0.85, sizeVar)).mul(detailFade(fp, 10.0));
+  const poreMask = max(poreShape.mul(poreFade), bigShape);
+  const microPore: FloatNode = full
+    ? smoothstep(0.12, 0.04, cells(shift(q, 0.31, 0.77).mul(vec2(42.0, 96.0)).add(warpP.mul(1.6))))
+        .mul(0.4)
+        .mul(layer.mul(0.6).add(0.4))
+        .mul(detailFade(fp, 80.0))
+    : float(0);
   const allPores = max(poreMask, microPore);
-  const fine = n2(q.mul(125.0)).mul(0.028);
-  m.colorNode = c2.mul(float(1.0).sub(allPores.mul(0.5)).add(fine));
+  const fine = n2(q.mul(125.0)).mul(0.028).mul(detailFade(fp, 125.0));
+  // pores are shadowed hollows lined with darker calcite, warm rather than black; far away only their average shows
+  const poreTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.62, 0.55, 0.46), allPores);
+  const farTone = float(1).sub(layer.mul(0.05).mul(float(1).sub(poreFade)));
+  m.colorNode = c2.mul(poreTint).mul(farTone).add(fine.mul(c2));
   m.roughnessNode = float(0.54).add(allPores.mul(0.36)).add(fine).clamp(0.28, 0.95);
   const height = bands
     .mul(0.0025)
     .add(fineBands.mul(0.0008))
-    .sub(poreMask.mul(0.011))
+    .sub(poreMask.mul(0.0065))
     .sub(microPore.mul(0.004))
     .add(fine.mul(0.02));
   m.normalNode = proceduralBump(height, 1.0);

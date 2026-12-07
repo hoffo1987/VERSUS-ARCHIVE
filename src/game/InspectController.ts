@@ -93,6 +93,8 @@ export class InspectController {
     private readonly sm: SceneManager,
     private readonly canvas: HTMLCanvasElement,
     private readonly audio?: AudioManager,
+    /** Close-up render quality on / off (RendererManager.setFocus). */
+    private readonly focus?: (on: boolean) => void,
   ) {
     const mk = (hex: string): THREE.PointLight => {
       const l = new THREE.PointLight(hex, 0, 0, 2);
@@ -185,6 +187,9 @@ export class InspectController {
 
     this.sm.setAmbience(HELD_AMBIENCE, 0.5);
     this.sm.rig.lensShift = 0;
+    // maximum quality for the close-up: supersampled frame, reprinted plaque / stats / certificate
+    this.focus?.(true);
+    slab.setDetail(true);
     this.audio?.play('card_whoosh', { volume: 0.7 });
     this.onChange(slab);
     return true;
@@ -241,6 +246,8 @@ export class InspectController {
     slab.body.quaternion.copy(held.bQuat);
     slab.body.scale.copy(held.bScale);
     for (const [o, v] of held.shadows) o.castShadow = v;
+    slab.setDetail(false);
+    this.focus?.(false);
     this.held = null;
     this.closing = false;
     this.prog.v = 0;

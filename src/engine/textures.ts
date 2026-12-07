@@ -72,7 +72,27 @@ export function fitFont(
   return size;
 }
 
-function paperNoise(ctx: CanvasRenderingContext2D, w: number, h: number, amount = 10): void {
+/** Canvas drawn in a fixed design space (`w`×`h` units) at `s` device pixels per unit. */
+function makeScaled(w: number, h: number, s: number, readback = false): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const [c, ctx] = makeCanvas(Math.round(w * s), Math.round(h * s), readback);
+  ctx.scale(s, s);
+  return [c, ctx];
+}
+
+/** Seeded LCG in [0, 1): the same card always prints the same fibres, barcode and data matrix. */
+function rng(seed: string | number): () => number {
+  let s = 2166136261;
+  const str = String(seed);
+  for (let i = 0; i < str.length; i++) s = Math.imul(s ^ str.charCodeAt(i), 16777619) >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** Per-pixel grain over the whole canvas (device pixels, whatever the design scale). */
+function paperNoise(ctx: CanvasRenderingContext2D, amount = 10): void {
+  const { width: w, height: h } = ctx.canvas;
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
@@ -84,38 +104,134 @@ function paperNoise(ctx: CanvasRenderingContext2D, w: number, h: number, amount 
   ctx.putImageData(img, 0, 0);
 }
 
+/** Cotton-rag fibres: short curled strokes at low contrast (they read as paper, not as noise, when zoomed in). */
+function paperFibres(ctx: CanvasRenderingContext2D, w: number, h: number, seed: string, tone: string, count: number): void {
+  const r = rng(`${seed}:fibre`);
+  ctx.save();
+  ctx.strokeStyle = tone;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const x = r() * w;
+    const y = r() * h;
+    const len = 4 + r() * 14;
+    const a = r() * Math.PI * 2;
+    const bend = (r() - 0.5) * 6;
+    ctx.lineWidth = 0.35 + r() * 0.5;
+    ctx.globalAlpha = 0.25 + r() * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(
+      x + Math.cos(a) * len * 0.5 - Math.sin(a) * bend,
+      y + Math.sin(a) * len * 0.5 + Math.cos(a) * bend,
+      x + Math.cos(a) * len,
+      y + Math.sin(a) * len,
+    );
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Code-128-looking bars seeded by the id; bar widths in design units. */
 function barcode(ctx: CanvasRenderingContext2D, seed: string, x: number, y: number, w: number, h: number): void {
-  let s = 0;
-  for (let i = 0; i < seed.length; i++) s = (s * 31 + seed.charCodeAt(i)) >>> 0;
+  const r = rng(`${seed}:bars`);
   let cx = x;
-  while (cx < x + w) {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    const bw = 1 + (s % 4);
-    s = (s * 1664525 + 1013904223) >>> 0;
-    if (s % 3 !== 0) ctx.fillRect(cx, y, Math.min(bw, x + w - cx), h);
-    cx += bw + 1 + (s % 2);
+  // quiet-zone guard bars
+  ctx.fillRect(cx, y, 1.6, h + 6);
+  ctx.fillRect(cx + 3.2, y, 1.6, h + 6);
+  cx += 7;
+  while (cx < x + w - 8) {
+    const bw = 0.9 + Math.floor(r() * 4) * 0.9;
+    if (r() > 0.36) ctx.fillRect(cx, y, Math.min(bw, x + w - 8 - cx), h);
+    cx += bw + 0.9 + Math.floor(r() * 2) * 0.9;
+  }
+  ctx.fillRect(x + w - 4.8, y, 1.6, h + 6);
+  ctx.fillRect(x + w - 1.6, y, 1.6, h + 6);
+}
+
+/** ECC-200 style data matrix (solid L finder, dashed clock edges, seeded payload). */
+function dataMatrix(ctx: CanvasRenderingContext2D, seed: string, x: number, y: number, size: number, n = 14): void {
+  const r = rng(`${seed}:dm`);
+  const c = size / n;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const finder = i === 0 || j === n - 1;
+      const clock = (j === 0 && i % 2 === 0) || (i === n - 1 && j % 2 === 1);
+      if (finder || clock || (i > 0 && j < n - 1 && i < n - 1 && j > 0 && r() > 0.52)) ctx.fillRect(x + i * c, y + j * c, c + 0.05, c + 0.05);
+    }
   }
 }
 
-/** Faint Swiss certificate guilloché waves behind the plaque typography. */
-function drawGuilloche(ctx: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, stroke: string): void {
+/** Microprint run along a straight edge: a hairline from afar, legible text under the loupe. */
+function microLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, len: number, angle: number, size: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.rect(0, -size, len, size * 2);
+  ctx.clip();
+  ctx.font = `700 ${size}px ${FONT_MONO}`;
+  ctx.textBaseline = 'middle';
+  const unit = ctx.measureText(text).width;
+  for (let t = 0; t < len; t += unit) ctx.fillText(text, t, 0);
+  ctx.restore();
+}
+
+/** Microprint around a circle. */
+function microRing(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, radius: number, size: number): void {
+  ctx.save();
+  ctx.font = `700 ${size}px ${FONT_MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const unit = ctx.measureText(text).width;
+  const reps = Math.max(1, Math.round((Math.PI * 2 * radius) / unit));
+  const full = text.repeat(reps);
+  const step = (Math.PI * 2) / full.length;
+  for (let i = 0; i < full.length; i++) {
+    const a = i * step - Math.PI / 2;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+    ctx.rotate(a + Math.PI / 2);
+    ctx.fillText(full[i]!, 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** Swiss certificate guilloché: a hypotrochoid rosette plus phase-shifted wave bands. */
+function drawGuilloche(ctx: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, stroke: string, seed: string): void {
+  const r = rng(`${seed}:guil`);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x0, y0, w, h);
   ctx.clip();
   ctx.strokeStyle = stroke;
-  ctx.lineWidth = 1;
-  for (let k = -4; k <= 8; k++) {
+  ctx.lineWidth = 0.7;
+  // wave bands
+  for (let k = -6; k <= 12; k++) {
     ctx.beginPath();
-    const baseY = y0 + (k / 5) * h;
-    for (let x = x0; x <= x0 + w; x += 8) {
+    const baseY = y0 + (k / 7) * h;
+    for (let x = x0; x <= x0 + w; x += 3) {
       const u = (x - x0) / w;
-      const y = baseY + Math.sin(u * Math.PI * 3.5 + k * 0.65) * 22;
+      const y = baseY + Math.sin(u * Math.PI * 4.5 + k * 0.55) * 16 + Math.sin(u * Math.PI * 11 + k) * 3;
       if (x === x0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
+  // rosette (centre and petal count seeded per card)
+  const cx = x0 + w * (0.62 + r() * 0.2);
+  const cy = y0 + h * 0.52;
+  const R = h * 0.62;
+  const rr = R * (0.2 + r() * 0.12);
+  const d = R * 0.42;
+  ctx.beginPath();
+  for (let t = 0; t <= Math.PI * 2 * 7; t += 0.012) {
+    const x = cx + (R - rr) * Math.cos(t) + d * Math.cos(((R - rr) / rr) * t);
+    const y = cy + (R - rr) * Math.sin(t) - d * Math.sin(((R - rr) / rr) * t);
+    if (t === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -128,121 +244,185 @@ export interface PlaqueSpec {
   medium?: string;
 }
 
-/** PSA-style top plaque printed on archive paper with guilloché security waves. 1024×300 (≈ 0.88 × 0.26 world units). */
-export function plaqueTexture(spec: PlaqueSpec): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 300;
-  const [c, ctx] = makeCanvas(W, H, true);
+const PLAQUE_W = 1024;
+const PLAQUE_H = 300;
+
+/**
+ * PSA-style certificate label printed on cotton archive paper (≈ 0.88 × 0.26 world units). Designed on a 1024×300
+ * grid and drawn at `scale` device pixels per unit: 1 on the table, 3 while the slab is held up to the camera, where
+ * the microprint border, the rosette, the fibres and the data matrix resolve.
+ */
+export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture {
+  const W = PLAQUE_W;
+  const H = PLAQUE_H;
+  const [c, ctx] = makeScaled(W, H, scale, true);
   const meta = RARITY[spec.rarity];
   const mythic = spec.rarity === 'mythic';
+  const serial = String(spec.serial).padStart(4, '0');
 
-  // paper base + subtle warm tonal gradient
+  // paper base + warm tonal falloff toward the edges (the sheet is lit through the crystal)
   const bg = ctx.createLinearGradient(0, 0, W, H);
   if (mythic) {
-    bg.addColorStop(0, '#191611');
-    bg.addColorStop(0.55, '#13110D');
-    bg.addColorStop(1, '#1B1710');
+    bg.addColorStop(0, '#1C1812');
+    bg.addColorStop(0.55, '#14110C');
+    bg.addColorStop(1, '#1D1811');
   } else {
-    bg.addColorStop(0, '#F5F0E7');
-    bg.addColorStop(0.6, '#F1ECE2');
-    bg.addColorStop(1, '#E8E1D4');
+    bg.addColorStop(0, '#F6F1E8');
+    bg.addColorStop(0.6, '#F2EDE3');
+    bg.addColorStop(1, '#E9E2D5');
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-  paperNoise(ctx, W, H, mythic ? 6 : 10);
+  const vig = ctx.createRadialGradient(W * 0.42, H * 0.5, H * 0.3, W * 0.5, H * 0.5, W * 0.62);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, mythic ? 'rgba(0,0,0,0.28)' : 'rgba(90,70,40,0.07)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+  paperFibres(ctx, W, H, spec.id, mythic ? 'rgba(230,184,76,0.10)' : 'rgba(120,100,70,0.16)', 420);
 
   const ink = mythic ? '#E6B84C' : '#121214';
-  const inkDim = mythic ? 'rgba(230,184,76,0.64)' : 'rgba(18,18,20,0.58)';
-  const inkFaint = mythic ? 'rgba(230,184,76,0.08)' : 'rgba(18,18,20,0.055)';
+  const inkDim = mythic ? 'rgba(230,184,76,0.68)' : 'rgba(18,18,20,0.6)';
+  const inkSoft = mythic ? 'rgba(230,184,76,0.34)' : 'rgba(18,18,20,0.3)';
+  const inkFaint = mythic ? 'rgba(230,184,76,0.09)' : 'rgba(18,18,20,0.06)';
 
-  const rightColX = W - 300;
-  drawGuilloche(ctx, 26, 26, rightColX - 28, H - 52, inkFaint);
+  const rightColX = W - 296;
+  drawGuilloche(ctx, 32, 32, rightColX - 34, H - 64, inkFaint, spec.id);
 
-  // frame hairlines + corner crop ticks
+  // border: heavy outer rule, microprint band, fine inner rule
   ctx.strokeStyle = ink;
   ctx.lineWidth = 3;
-  ctx.strokeRect(14, 14, W - 28, H - 28);
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(24, 24, W - 48, H - 48);
-
-  // Grade column subtle tint + divider
-  ctx.fillStyle = mythic ? 'rgba(230,184,76,0.05)' : 'rgba(18,18,20,0.03)';
-  ctx.fillRect(rightColX, 25, W - 25 - rightColX, H - 50);
-  ctx.beginPath();
-  ctx.moveTo(rightColX, 24);
-  ctx.lineTo(rightColX, H - 24);
-  ctx.stroke();
-
-  // header
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(27, 27, W - 54, H - 54);
   ctx.fillStyle = inkDim;
-  ctx.font = `700 21px ${FONT_MONO}`;
-  ctx.textBaseline = 'top';
-  const serial = String(spec.serial).padStart(4, '0');
-  ctx.fillText(`VERSUS // ARCHIVE   №${serial}   ${(spec.medium ?? '').toUpperCase()}`, 46, 40);
+  const micro = `VERSUS ARCHIVE · CAVEAU 07 · CERT ${serial} · ${spec.id.toUpperCase()} · `;
+  microLine(ctx, micro, 20, 19.5, W - 40, 0, 6);
+  microLine(ctx, micro, 20, H - 19.5, W - 40, 0, 6);
+  microLine(ctx, micro, 19.5, 22, H - 44, Math.PI / 2, 6);
+  microLine(ctx, micro, W - 19.5, 22, H - 44, Math.PI / 2, 6);
+  // corner registration marks
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.2;
+  for (const [x, y, sx, sy] of [
+    [27, 27, 1, 1],
+    [W - 27, 27, -1, 1],
+    [27, H - 27, 1, -1],
+    [W - 27, H - 27, -1, -1],
+  ] as const) {
+    ctx.beginPath();
+    ctx.moveTo(x + sx * 16, y);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x, y + sy * 16);
+    ctx.stroke();
+  }
 
-  // subtle horizontal rule below header
-  ctx.strokeStyle = mythic ? 'rgba(230,184,76,0.22)' : 'rgba(18,18,20,0.14)';
-  ctx.lineWidth = 1;
+  // grade column: tinted field + double divider
+  ctx.fillStyle = mythic ? 'rgba(230,184,76,0.06)' : 'rgba(18,18,20,0.035)';
+  ctx.fillRect(rightColX, 28, W - 28 - rightColX, H - 56);
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(46, 72);
-  ctx.lineTo(rightColX - 26, 72);
+  ctx.moveTo(rightColX, 27);
+  ctx.lineTo(rightColX, H - 27);
+  ctx.stroke();
+  ctx.strokeStyle = inkSoft;
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(rightColX + 4, 27);
+  ctx.lineTo(rightColX + 4, H - 27);
   ctx.stroke();
 
-  // name
+  // header: wordmark left, certificate number right (in the left field)
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = meta.accent;
+  ctx.fillRect(46, 46, 9, 9);
+  ctx.fillStyle = inkDim;
+  ctx.font = `700 19px ${FONT_MONO}`;
+  ctx.fillText('VERSUS // ARCHIVE', 64, 56);
+  ctx.textAlign = 'right';
+  const med = (spec.medium ?? '').toUpperCase();
+  ctx.fillText(`CERT № ${serial}${med ? `  ·  ${med}` : ''}`, rightColX - 26, 56);
+  ctx.textAlign = 'left';
+  ctx.strokeStyle = inkSoft;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  ctx.moveTo(46, 70);
+  ctx.lineTo(rightColX - 26, 70);
+  ctx.stroke();
+
+  // name (with a hair of letter-spacing optical correction from the fit)
   ctx.fillStyle = ink;
   const name = spec.name.toUpperCase();
-  const size = fitFont(ctx, name, '800', FONT_DISPLAY, 90, 40, rightColX - 80);
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(name, 44, 96 + size * 0.85);
+  const size = fitFont(ctx, name, '800', FONT_DISPLAY, 88, 38, rightColX - 84);
+  ctx.fillText(name, 44, Math.min(178, 92 + size * 0.86));
 
-  // series
+  // series + data matrix on the bottom line
+  const dm = 50;
+  const dmX = rightColX - 26 - dm;
+  const dmY = H - 46 - dm + 6;
   ctx.fillStyle = inkDim;
-  fitFont(ctx, spec.series.toUpperCase(), '400', FONT_MONO, 25, 16, rightColX - 80);
-  ctx.fillText(spec.series.toUpperCase(), 46, H - 46);
+  fitFont(ctx, spec.series.toUpperCase(), '400', FONT_MONO, 24, 14, dmX - 70);
+  ctx.fillText(spec.series.toUpperCase(), 46, H - 50);
+  ctx.fillStyle = inkSoft;
+  ctx.font = `700 11px ${FONT_MONO}`;
+  ctx.fillText('SERIE / ORIGINE', 46, H - 82);
+  ctx.fillStyle = ink;
+  dataMatrix(ctx, spec.id, dmX, dmY, dm);
 
   // rarity badge
+  const bx = rightColX + 24;
+  const bw = W - 52 - bx;
   ctx.fillStyle = meta.accent;
   if (spec.rarity === 'epic') {
-    const g = ctx.createLinearGradient(rightColX + 24, 0, rightColX + 276, 0);
+    const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
     g.addColorStop(0, '#4FA89A');
     g.addColorStop(0.5, '#C7A6E8');
     g.addColorStop(1, '#E8C87A');
     ctx.fillStyle = g;
-  } else if (spec.rarity === 'mythic') {
-    const g = ctx.createLinearGradient(rightColX + 24, 40, rightColX + 276, 98);
+  } else if (mythic) {
+    const g = ctx.createLinearGradient(bx, 40, bx + bw, 96);
     g.addColorStop(0, '#D4A138');
     g.addColorStop(0.5, '#F5CF70');
     g.addColorStop(1, '#C9952C');
     ctx.fillStyle = g;
   }
-  ctx.fillRect(rightColX + 24, 38, 252, 56);
+  ctx.fillRect(bx, 40, bw, 52);
   ctx.strokeStyle = ink;
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(rightColX + 24, 38, 252, 56);
-
+  ctx.strokeRect(bx, 40, bw, 52);
+  ctx.strokeStyle = mythic ? 'rgba(10,9,7,0.35)' : 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(bx + 4, 44, bw - 8, 44);
   ctx.fillStyle = mythic ? '#0A0907' : '#F7F3EC';
-  ctx.font = `700 29px ${FONT_MONO}`;
+  ctx.font = `700 27px ${FONT_MONO}`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  ctx.fillText(meta.label, rightColX + 150, 67);
+  ctx.fillText(meta.label, bx + bw / 2, 67);
 
-  // grade + flanking rules
+  // grade numeral, with a small caption above
+  ctx.fillStyle = inkSoft;
+  ctx.font = `700 11px ${FONT_MONO}`;
+  ctx.fillText('GRADO ARCHIVIO', bx + bw / 2, 108);
   ctx.fillStyle = ink;
-  ctx.font = `600 62px ${FONT_COND}`;
-  ctx.fillText(meta.grade, rightColX + 150, 148);
-  ctx.strokeStyle = mythic ? 'rgba(230,184,76,0.28)' : 'rgba(18,18,20,0.2)';
-  ctx.lineWidth = 1;
+  fitFont(ctx, meta.grade, '600', FONT_COND, 60, 30, bw - 10);
+  ctx.fillText(meta.grade, bx + bw / 2, 147);
+  ctx.strokeStyle = inkSoft;
+  ctx.lineWidth = 0.8;
   ctx.beginPath();
-  ctx.moveTo(rightColX + 24, 188);
-  ctx.lineTo(rightColX + 276, 188);
+  ctx.moveTo(bx, 182);
+  ctx.lineTo(bx + bw, 182);
   ctx.stroke();
+
+  // barcode + human-readable line
+  ctx.fillStyle = ink;
+  barcode(ctx, spec.id, bx + 6, 192, bw - 12, 40);
+  ctx.fillStyle = inkDim;
+  ctx.font = `400 12px ${FONT_MONO}`;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`VA-${serial}-${spec.id.slice(0, 8).toUpperCase()}`, bx + bw / 2, H - 38);
   ctx.textAlign = 'left';
 
-  // barcode
-  ctx.fillStyle = ink;
-  barcode(ctx, spec.id, rightColX + 34, 200, 232, 44);
-  ctx.textBaseline = 'alphabetic';
-
+  paperNoise(ctx, mythic ? 5 : 8);
   return toTexture(c);
 }
 
@@ -252,102 +432,159 @@ export interface FooterSpec {
   accent: string;
 }
 
-/** Dark precision stat strip printed under the portrait: 7 calibrated cells & micro-bars. 1024×120. */
-export function footerTexture(spec: FooterSpec): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 120;
-  const [c, ctx] = makeCanvas(W, H);
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#14161B');
-  bg.addColorStop(0.5, '#0D0E12');
-  bg.addColorStop(1, '#121318');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // Top & bottom metallic hairline borders
-  ctx.fillStyle = 'rgba(242,237,228,0.22)';
-  ctx.fillRect(0, 0, W, 2);
-  ctx.fillStyle = 'rgba(242,237,228,0.12)';
-  ctx.fillRect(0, H - 2, W, 2);
-
-  const n = spec.keys.length;
-  const cellW = W / n;
-  for (let i = 0; i < n; i++) {
-    const key = spec.keys[i]!;
-    const v = Math.max(0, Math.min(100, spec.stats[key] ?? 0));
-    const x = i * cellW;
-    if (i > 0) {
-      ctx.fillStyle = 'rgba(242,237,228,0.18)';
-      ctx.fillRect(x, 12, 2, H - 24);
-    }
-    const peak = v >= 90;
-    ctx.fillStyle = peak ? 'rgba(230,184,76,0.9)' : 'rgba(242,237,228,0.62)';
-    ctx.font = `700 21px ${FONT_MONO}`;
-    ctx.textBaseline = 'top';
-    ctx.fillText(key.toUpperCase(), x + 14, 12);
-
-    ctx.fillStyle = peak ? '#FFEAB3' : '#F2EDE4';
-    ctx.font = `600 44px ${FONT_COND}`;
-    ctx.fillText(String(v), x + 14, 37);
-
-    // Calibrated gauge bar + quarter ticks
-    const bx = x + 14;
-    const bw = cellW - 28;
-    const by = H - 20;
-    ctx.fillStyle = 'rgba(242,237,228,0.13)';
-    ctx.fillRect(bx, by, bw, 7);
-    for (const q of [0.25, 0.5, 0.75]) {
-      ctx.fillStyle = 'rgba(242,237,228,0.22)';
-      ctx.fillRect(bx + bw * q, by - 3, 1.5, 3);
-    }
-    const fillW = (bw * v) / 100;
-    ctx.fillStyle = peak ? '#E6B84C' : spec.accent;
-    ctx.fillRect(bx, by, fillW, 7);
-    if (fillW > 3) {
-      ctx.fillStyle = peak ? '#FFF6D6' : 'rgba(255,255,255,0.65)';
-      ctx.fillRect(bx + fillW - 2.5, by, 2.5, 7);
-    }
-  }
-  return toTexture(c);
+/** Archive rank letter of a stat. */
+function rankOf(v: number): string {
+  return v >= 90 ? 'S' : v >= 75 ? 'A' : v >= 60 ? 'B' : v >= 40 ? 'C' : 'D';
 }
 
 /**
- * Shared engraved backplate texture for the reverse side of every 3D Monolith Slab (built once, cached).
- * Gives flips, reroll ejections, spins and low-angle shots an authentic museum-vault industrial back!
+ * Dark precision stat strip printed under the portrait: 7 calibrated cells with a rank letter and a 20-segment
+ * gauge. Designed on 1024×120, drawn at `scale` device pixels per unit.
  */
-export function backplateTexture(): THREE.CanvasTexture {
-  if (cachedBackplate) return cachedBackplate;
-  const W = 768;
-  const H = 1280;
-  const [c, ctx] = makeCanvas(W, H);
-
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#16171C');
-  bg.addColorStop(0.5, '#101115');
-  bg.addColorStop(1, '#15161B');
+export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 120;
+  const [c, ctx] = makeScaled(W, H, scale, true);
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#16181D');
+  bg.addColorStop(0.5, '#0D0E12');
+  bg.addColorStop(1, '#131419');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
+  // satin print lines
+  ctx.fillStyle = 'rgba(242,237,228,0.018)';
+  for (let y = 3; y < H; y += 2.2) ctx.fillRect(0, y, W, 0.6);
 
-  const gold = 'rgba(202,171,116,0.72)';
-  const goldDim = 'rgba(202,171,116,0.28)';
-  const goldFaint = 'rgba(202,171,116,0.11)';
+  ctx.fillStyle = 'rgba(242,237,228,0.26)';
+  ctx.fillRect(0, 0, W, 1.6);
+  ctx.fillStyle = 'rgba(242,237,228,0.12)';
+  ctx.fillRect(0, H - 1.6, W, 1.6);
 
-  // Outer stepped architectural border
+  const n = spec.keys.length;
+  const cellW = W / n;
+  const segs = 20;
+  for (let i = 0; i < n; i++) {
+    const key = spec.keys[i]!;
+    const v = Math.max(0, Math.min(100, Math.round(spec.stats[key] ?? 0)));
+    const x = i * cellW;
+    const peak = v >= 90;
+    if (peak) {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, 'rgba(230,184,76,0.16)');
+      g.addColorStop(1, 'rgba(230,184,76,0.02)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x + 1, 1.6, cellW - 2, H - 3.2);
+      ctx.fillStyle = '#E6B84C';
+      ctx.fillRect(x + 1, 0, cellW - 2, 2.4);
+    }
+    if (i > 0) {
+      ctx.fillStyle = 'rgba(242,237,228,0.16)';
+      ctx.fillRect(x - 0.5, 12, 1.2, H - 24);
+    }
+    const pad = 13;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = peak ? 'rgba(230,184,76,0.95)' : 'rgba(242,237,228,0.64)';
+    ctx.font = `700 18px ${FONT_MONO}`;
+    ctx.fillText(key.toUpperCase(), x + pad, 28);
+    // rank letter in a hairline box
+    const rk = rankOf(v);
+    ctx.font = `700 14px ${FONT_MONO}`;
+    const bw = 17;
+    const rx = x + cellW - pad - bw;
+    ctx.strokeStyle = peak ? 'rgba(230,184,76,0.8)' : 'rgba(242,237,228,0.3)';
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(rx, 13, bw, 18);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = peak ? '#F5CF70' : 'rgba(242,237,228,0.72)';
+    ctx.fillText(rk, rx + bw / 2, 27);
+    ctx.textAlign = 'left';
+
+    ctx.fillStyle = peak ? '#FFEAB3' : '#F2EDE4';
+    ctx.font = `600 46px ${FONT_COND}`;
+    ctx.fillText(String(v), x + pad - 1, 80);
+
+    // 20-segment gauge + quarter ticks
+    const gx = x + pad;
+    const gw = cellW - pad * 2;
+    const gy = H - 24;
+    const sw = gw / segs;
+    const lit = Math.round((v / 100) * segs);
+    for (let k = 0; k < segs; k++) {
+      ctx.fillStyle = k < lit ? (peak ? '#E6B84C' : spec.accent) : 'rgba(242,237,228,0.1)';
+      ctx.fillRect(gx + k * sw, gy, sw - 1.3, 7);
+    }
+    if (lit > 0) {
+      ctx.fillStyle = peak ? '#FFF6D6' : 'rgba(255,255,255,0.7)';
+      ctx.fillRect(gx + lit * sw - sw, gy, sw - 1.3, 1.6);
+    }
+    ctx.fillStyle = 'rgba(242,237,228,0.24)';
+    for (const q of [0, 0.25, 0.5, 0.75, 1]) ctx.fillRect(gx + gw * q - 0.6, gy + 9, 1.2, q === 0.5 ? 4 : 2.5);
+  }
+  paperNoise(ctx, 5);
+  return toTexture(c);
+}
+
+/** Optional per-card certificate printed on the back (inspect close-ups only). */
+export interface BackplateCert {
+  id: string;
+  name: string;
+  series: string;
+  rarity: Rarity;
+  serial: number;
+  medium?: string;
+  overall: number;
+}
+
+/**
+ * Engraved backplate of every slab (1 shared texture, cached): a stepped border, a gilt astrolabe seal with
+ * microprint rings, docking pads and inscriptions. With `cert` (inspect only) the lower field also carries the
+ * card's own certificate of authenticity. Designed on 768×1280, drawn at `scale` device pixels per unit.
+ */
+export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasTexture {
+  if (!cert && scale === 1 && cachedBackplate) return cachedBackplate;
+  const W = 768;
+  const H = 1280;
+  const [c, ctx] = makeScaled(W, H, scale);
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#17181D');
+  bg.addColorStop(0.5, '#101115');
+  bg.addColorStop(1, '#16171C');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  // brushed plate
+  const br = rng('backplate:brush');
+  for (let y = 0; y < H; y += 1.6) {
+    ctx.fillStyle = `rgba(242,237,228,${(0.006 + br() * 0.016).toFixed(3)})`;
+    ctx.fillRect(0, y, W, 0.8);
+  }
+
+  const gold = 'rgba(202,171,116,0.74)';
+  const goldDim = 'rgba(202,171,116,0.3)';
+  const goldFaint = 'rgba(202,171,116,0.1)';
+
+  // stepped border + microprint band
   ctx.strokeStyle = gold;
   ctx.lineWidth = 4;
-  ctx.strokeRect(28, 28, W - 56, H - 56);
+  ctx.strokeRect(26, 26, W - 52, H - 52);
   ctx.strokeStyle = goldDim;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(42, 42, W - 84, H - 84);
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(46, 46, W - 92, H - 92);
+  ctx.fillStyle = goldDim;
+  const micro = 'VERSUS // ARCHIVE · TECA MONOLITICA SIGILLATA · CAVEAU 07 · ';
+  microLine(ctx, micro, 40, 36, W - 80, 0, 7);
+  microLine(ctx, micro, 40, H - 36, W - 80, 0, 7);
+  microLine(ctx, micro, 36, 40, H - 80, Math.PI / 2, 7);
+  microLine(ctx, micro, W - 36, 40, H - 80, Math.PI / 2, 7);
 
-  // Diagonal micro-grid lines in recessed field
+  // diagonal knurl in the recessed field
   ctx.save();
   ctx.beginPath();
-  ctx.rect(48, 48, W - 96, H - 96);
+  ctx.rect(50, 50, W - 100, H - 100);
   ctx.clip();
   ctx.strokeStyle = goldFaint;
-  ctx.lineWidth = 1;
-  for (let d = -H; d < W + H; d += 44) {
+  ctx.lineWidth = 0.8;
+  for (let d = -H; d < W + H; d += 22) {
     ctx.beginPath();
     ctx.moveTo(d, 0);
     ctx.lineTo(d - H * 0.5, H);
@@ -355,92 +592,224 @@ export function backplateTexture(): THREE.CanvasTexture {
   }
   ctx.restore();
 
-  // 4 corner magnetic docking contact pads
-  for (const [cx, cy] of [
-    [92, 92],
-    [W - 92, 92],
-    [92, H - 92],
-    [W - 92, H - 92],
+  // corner docking pads (concentric, with a slotted screw)
+  for (const [px, py] of [
+    [96, 96],
+    [W - 96, 96],
+    [96, H - 96],
+    [W - 96, H - 96],
   ] as const) {
+    ctx.fillStyle = '#121317';
+    ctx.beginPath();
+    ctx.arc(px, py, 30, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = gold;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
+    ctx.arc(px, py, 26, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = goldDim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(px, py, 19, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = goldDim;
     ctx.beginPath();
-    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.arc(px, py, 11, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#0B0C0F';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px - 8, py - 3);
+    ctx.lineTo(px + 8, py + 3);
+    ctx.stroke();
   }
 
-  // Central astrolabe seal
+  // central astrolabe seal (raised a little when a certificate shares the plate)
   const cx = W / 2;
-  const cy = H / 2 - 20;
+  const cy = cert ? 430 : H / 2 - 20;
+  ctx.fillStyle = 'rgba(12,13,16,0.85)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 240, 0, Math.PI * 2);
+  ctx.fill();
   ctx.strokeStyle = gold;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(cx, cy, 236, 0, Math.PI * 2);
   ctx.stroke();
   ctx.strokeStyle = goldDim;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 196, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 134, 0, Math.PI * 2);
-  ctx.stroke();
-
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * Math.PI * 2;
-    const major = i % 6 === 0;
-    const r0 = major ? 208 : 220;
+  ctx.lineWidth = 1.2;
+  for (const rad of [196, 168, 134]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = goldDim;
+  microRing(ctx, 'ARCHIVIO COMPARATIVO MULTIVERSALE · STD-PSA/VA · ', cx, cy, 182, 10);
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2;
+    const major = i % 10 === 0;
+    const mid = i % 5 === 0;
+    const r0 = major ? 204 : mid ? 214 : 222;
     ctx.strokeStyle = major ? gold : goldDim;
-    ctx.lineWidth = major ? 2.5 : 1.2;
+    ctx.lineWidth = major ? 2.4 : 1;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
     ctx.lineTo(cx + Math.cos(a) * 232, cy + Math.sin(a) * 232);
     ctx.stroke();
   }
-
-  // Crosshair axes
-  ctx.strokeStyle = goldDim;
-  ctx.lineWidth = 1.5;
+  // inner rosette
+  ctx.save();
   ctx.beginPath();
-  ctx.moveTo(cx - 280, cy);
-  ctx.lineTo(cx - 144, cy);
-  ctx.moveTo(cx + 144, cy);
-  ctx.lineTo(cx + 280, cy);
-  ctx.moveTo(cx, cy - 340);
-  ctx.lineTo(cx, cy - 246);
-  ctx.moveTo(cx, cy + 246);
-  ctx.lineTo(cx, cy + 340);
+  ctx.arc(cx, cy, 132, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = goldFaint;
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  const R = 128;
+  const rr = 34;
+  const d = 58;
+  for (let t = 0; t <= Math.PI * 2 * 17; t += 0.01) {
+    const x = cx + (R - rr) * Math.cos(t) + d * Math.cos(((R - rr) / rr) * t);
+    const y = cy + (R - rr) * Math.sin(t) - d * Math.sin(((R - rr) / rr) * t);
+    if (t === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // crosshair axes
+  ctx.strokeStyle = goldDim;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 292, cy);
+  ctx.lineTo(cx - 244, cy);
+  ctx.moveTo(cx + 244, cy);
+  ctx.lineTo(cx + 292, cy);
+  ctx.moveTo(cx, cy - 300);
+  ctx.lineTo(cx, cy - 244);
+  ctx.moveTo(cx, cy + 244);
+  ctx.lineTo(cx, cy + 300);
   ctx.stroke();
 
-  // Central typography
-  ctx.fillStyle = 'rgba(242,237,228,0.88)';
+  // central typography
+  ctx.fillStyle = 'rgba(242,237,228,0.9)';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `800 72px ${FONT_DISPLAY}`;
-  ctx.fillText('VERSUS', cx, cy - 24);
+  ctx.font = `800 70px ${FONT_DISPLAY}`;
+  ctx.fillText('VERSUS', cx, cy - 22);
   ctx.fillStyle = gold;
-  ctx.font = `700 26px ${FONT_MONO}`;
+  ctx.font = `700 24px ${FONT_MONO}`;
   ctx.fillText('// A R C H I V E', cx, cy + 34);
 
-  // Header & Footer inscriptions
   ctx.fillStyle = goldDim;
-  ctx.font = `700 20px ${FONT_MONO}`;
-  ctx.fillText('CAVEAU 07 · TECA MONOLITICA SIGILLATA', cx, 190);
-  ctx.fillText('ARCHIVIO COMPARATIVO MULTIVERSALE · STD-PSA/VA', cx, H - 180);
+  ctx.font = `700 18px ${FONT_MONO}`;
+  ctx.fillText('CAVEAU 07 · TECA MONOLITICA SIGILLATA', cx, cert ? 150 : 190);
 
-  cachedBackplate = toTexture(c);
-  return cachedBackplate;
+  if (cert) {
+    const meta = RARITY[cert.rarity];
+    const serial = String(cert.serial).padStart(4, '0');
+    const top = 772;
+    const x0 = 104;
+    const x1 = W - 104;
+    // certificate card
+    ctx.fillStyle = 'rgba(242,237,228,0.035)';
+    ctx.fillRect(x0, top, x1 - x0, 376);
+    ctx.strokeStyle = gold;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x0, top, x1 - x0, 376);
+    ctx.strokeStyle = goldFaint;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(x0 + 6, top + 6, x1 - x0 - 12, 364);
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = gold;
+    ctx.font = `700 15px ${FONT_MONO}`;
+    ctx.fillText('CERTIFICATO DI AUTENTICITÀ', x0 + 26, top + 40);
+    ctx.textAlign = 'right';
+    ctx.fillText(`№ ${serial}`, x1 - 26, top + 40);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = goldDim;
+    ctx.fillRect(x0 + 26, top + 54, x1 - x0 - 52, 1);
+
+    ctx.fillStyle = 'rgba(242,237,228,0.92)';
+    fitFont(ctx, cert.name.toUpperCase(), '800', FONT_DISPLAY, 46, 24, x1 - x0 - 52);
+    ctx.fillText(cert.name.toUpperCase(), x0 + 26, top + 112);
+    ctx.fillStyle = 'rgba(242,237,228,0.6)';
+    fitFont(ctx, cert.series.toUpperCase(), '400', FONT_MONO, 18, 12, x1 - x0 - 52);
+    ctx.fillText(cert.series.toUpperCase(), x0 + 26, top + 144);
+
+    const rows: [string, string][] = [
+      ['CLASSE', meta.label],
+      ['GRADO', meta.grade],
+      ['MEDIUM', (cert.medium ?? '—').toUpperCase()],
+      ['OVERALL', cert.overall.toFixed(1)],
+    ];
+    ctx.font = `700 13px ${FONT_MONO}`;
+    rows.forEach(([k, v], i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = x0 + 26 + col * ((x1 - x0 - 52) / 2);
+      const y = top + 196 + row * 52;
+      ctx.fillStyle = goldDim;
+      ctx.font = `700 12px ${FONT_MONO}`;
+      ctx.fillText(k, x, y);
+      ctx.fillStyle = i === 0 ? meta.accent : 'rgba(242,237,228,0.86)';
+      ctx.font = `600 26px ${FONT_COND}`;
+      ctx.fillText(v, x, y + 28);
+    });
+
+    // archivist's signature over a rule, and a seeded data matrix
+    ctx.strokeStyle = goldDim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 26, top + 340);
+    ctx.lineTo(x0 + 290, top + 340);
+    ctx.stroke();
+    // a quick hand: a tall initial, a run of slanted loops of uneven height, a flourish back under the name
+    const sr = rng(`${cert.id}:sig`);
+    ctx.strokeStyle = 'rgba(242,237,228,0.72)';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const base = top + 330;
+    ctx.beginPath();
+    let sx = x0 + 36;
+    ctx.moveTo(sx, base + 4);
+    ctx.bezierCurveTo(sx + 2, base - 30, sx + 22, base - 34, sx + 16, base - 6);
+    ctx.bezierCurveTo(sx + 12, base + 10, sx + 2, base + 2, sx + 18, base - 6);
+    sx += 18;
+    const loops = 7 + Math.floor(sr() * 4);
+    for (let k = 0; k < loops; k++) {
+      const hgt = 6 + sr() * (k % 3 === 0 ? 16 : 9);
+      const wdt = 9 + sr() * 9;
+      ctx.bezierCurveTo(sx + wdt * 0.2, base - hgt, sx + wdt * 0.9, base - hgt * 0.9, sx + wdt * 0.55, base - 2);
+      ctx.bezierCurveTo(sx + wdt * 0.4, base + 4, sx + wdt * 0.8, base + 3, sx + wdt, base - 3);
+      sx += wdt;
+    }
+    ctx.bezierCurveTo(sx + 20, base - 16, sx + 8, base + 14, sx - 60, base + 10);
+    ctx.bezierCurveTo(sx - 130, base + 6, x0 + 60, base + 14, x0 + 44, base + 18);
+    ctx.stroke();
+    ctx.fillStyle = goldDim;
+    ctx.font = `700 11px ${FONT_MONO}`;
+    ctx.fillText("L'ARCHIVISTA", x0 + 26, top + 358);
+    ctx.fillStyle = gold;
+    dataMatrix(ctx, cert.id, x1 - 26 - 84, top + 246, 84, 16);
+  } else {
+    ctx.fillText('ARCHIVIO COMPARATIVO MULTIVERSALE · STD-PSA/VA', cx, H - 180);
+  }
+
+  const tex = toTexture(c);
+  if (!cert && scale === 1) cachedBackplate = tex;
+  return tex;
 }
 
-/** Engraved travertine caption for a slot (dark incision + light lip). Transparent bg. */
+/** Engraved travertine caption for a slot (dark incision + light lip). Transparent bg, 2× the 512×96 design grid. */
 export function engravingTexture(index: string, code: string, label: string): THREE.CanvasTexture {
   const W = 512;
   const H = 96;
-  const [c, ctx] = makeCanvas(W, H);
+  const [c, ctx] = makeScaled(W, H, 2);
   ctx.clearRect(0, 0, W, H);
   const draw = (dx: number, dy: number, col: string) => {
     ctx.fillStyle = col;
@@ -448,12 +817,12 @@ export function engravingTexture(index: string, code: string, label: string): TH
     ctx.font = `600 58px ${FONT_COND}`;
     ctx.fillText(index, 14 + dx, 50 + dy);
     ctx.font = `700 30px ${FONT_MONO}`;
-    ctx.fillText(code, 112 + dx, 36 + dy);
-    ctx.font = `400 20px ${FONT_MONO}`;
+    ctx.fillText(code, 112 + dx, 34 + dy);
+    ctx.font = `700 21px ${FONT_MONO}`;
     ctx.fillText(label, 112 + dx, 70 + dy);
   };
-  draw(0, 2, 'rgba(255,250,240,0.58)');
-  draw(0, 0, 'rgba(44,36,26,0.94)');
+  draw(0, 1.6, 'rgba(255,250,240,0.62)');
+  draw(0, 0, 'rgba(40,32,22,0.95)');
   return toTexture(c);
 }
 

@@ -82,6 +82,11 @@ const SUPERSAMPLE_PIXELS = 2496 * 1404;
  * rung 0 supersamples (probed, only on DPR < 1.5 panels), the last rung also drops to the low tier (atmosphere).
  */
 const SCALE_LADDER = [1.3, 1, 0.86, 0.74] as const;
+/**
+ * Pixel budget of the close-up focus mode (a slab held up to the lens, see `setFocus`): one object fills the frame,
+ * so it is drawn supersampled whatever rung the table runs on (≈ 2880×1620 device pixels at most).
+ */
+const FOCUS_PIXELS = 2880 * 1620;
 const START_RUNG = 1;
 /** Average frame time (ms) above which a sampling window counts as slow (≈ 37 fps). */
 const SLOW_FRAME_MS = 27;
@@ -113,6 +118,8 @@ export class RendererManager {
   private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: false };
   /** Index into SCALE_LADDER. */
   private rung: number = START_RUNG;
+  /** Close-up focus: render scale pinned high, ladder sampling paused (see `setFocus`). */
+  private focus = false;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -381,7 +388,7 @@ export class RendererManager {
    *    on panels where it adds pixels; the first window that misses ~54 fps falls back and ends the probing.
    */
   sample(ms: number): void {
-    if (this.qualityPinned) return;
+    if (this.qualityPinned || this.focus) return;
     const f = this.perf;
     if (ms > 250 || document.hidden) {
       f.acc = 0;
@@ -415,6 +422,27 @@ export class RendererManager {
       if (this.supersampleDpr() > this.baseDpr() * 1.08) this.setRung(0);
       else f.probeLocked = true;
     }
+  }
+
+  /**
+   * Close-up focus (inspect mode): while a single slab fills the screen the frame is supersampled (up to 1.35× the
+   * panel's DPR, never past 2 or `FOCUS_PIXELS`) and gently sharpened, whatever rung the table runs on; the
+   * automatic ladder is paused meanwhile, so a slow close-up never costs the table its resolution afterwards.
+   */
+  setFocus(on: boolean): void {
+    if (on === this.focus) return;
+    this.focus = on;
+    this.perf.acc = 0;
+    this.perf.frames = 0;
+    this.perf.slowWindows = 0;
+    this.perf.fastWindows = 0;
+    this.applySize(true);
+  }
+
+  private focusDpr(): number {
+    const dpr = window.devicePixelRatio || 1;
+    const want = Math.min(2, dpr < 1.5 ? dpr * 1.35 : dpr);
+    return Math.max(this.baseDpr(), Math.min(want, Math.sqrt(FOCUS_PIXELS / (this.width * this.height))));
   }
 
   private setRung(rung: number): void {
@@ -464,7 +492,8 @@ export class RendererManager {
     // A 4K / Retina laptop panel at full DPR is 6–8 MP through MSAA + bloom: cap the device pixels instead, then
     // apply the ladder's rung (supersampled, native, or one of two reduced scales).
     const scale = SCALE_LADDER[this.rung] ?? 1;
-    const dpr = this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
+    let dpr = this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
+    if (this.focus) dpr = Math.max(dpr, this.focusDpr());
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
     const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());

@@ -116,7 +116,7 @@ export async function runLab(): Promise<void> {
   const factory = new SlabFactory();
   const vfx = new VFXManager(rm, sm, audio);
   const director = new EntranceDirector(vfx);
-  const inspect = new InspectController(sm, rm.canvas, audio);
+  const inspect = new InspectController(sm, rm.canvas, audio, (on) => rm.setFocus(on));
 
   // a few slabs already on the table for context (and for "jolt" effects)
   const tableSlabs: Slab[] = [];

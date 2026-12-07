@@ -14,6 +14,8 @@ import {
   min,
   mix,
   modelWorldMatrixInverse,
+  mx_noise_float,
+  mx_worley_noise_vec2,
   normalLocal,
   positionGeometry,
   positionLocal,
@@ -26,6 +28,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type { Slab } from '../engine/SlabFactory';
+import { aaLine } from '../engine/materials';
 import { SLAB } from '../engine/layout';
 
 /**
@@ -105,24 +108,6 @@ export function buildShards(seed: number, at: readonly [number, number], cut: nu
   const rng = mulberry32(seed);
   const [ax, ay] = at;
 
-  /* seeds: a radial web — rings growing geometrically, jittered in angle and radius, plus scatter */
-  const seeds: Pt[] = [[ax, ay]];
-  const rings = 9;
-  for (let k = 0; k < rings; k++) {
-    const r0 = 0.046 * Math.pow(1.56, k);
-    const n = k < 2 ? 6 : k < 4 ? 8 : 10 + (k > 6 ? 1 : 0);
-    const a0 = rng() * Math.PI * 2;
-    for (let i = 0; i < n; i++) {
-      const a = a0 + ((i + (rng() - 0.5) * 0.7) / n) * Math.PI * 2;
-      const r = r0 * (1 + (rng() - 0.5) * 0.34);
-      seeds.push([ax + Math.cos(a) * r, ay + Math.sin(a) * r * 1.02]);
-    }
-  }
-  for (let i = 0; i < 12; i++) {
-    const p: Pt = [(rng() * 2 - 1) * HX, (rng() * 2 - 1) * HY];
-    if (Math.hypot(p[0] - ax, p[1] - ay) > 0.45) seeds.push(p);
-  }
-
   const pane: Pt[] = [
     [-HX + cut, -HY],
     [HX - cut, -HY],
@@ -133,8 +118,93 @@ export function buildShards(seed: number, at: readonly [number, number], cut: nu
     [-HX, HY - cut],
     [-HX, -HY + cut],
   ];
+  // half-planes of the (convex, counter-clockwise) pane: keep n·p ≤ c
+  const planes = pane.map((v, j) => {
+    const w = pane[(j + 1) % pane.length]!;
+    const nx = w[1] - v[1];
+    const ny = -(w[0] - v[0]);
+    const l = Math.hypot(nx, ny);
+    return { nx: nx / l, ny: ny / l, c: (nx * v[0] + ny * v[1]) / l };
+  });
+  const onBorder = (a: Pt, b: Pt): boolean =>
+    planes.some((h) => Math.abs(h.nx * a[0] + h.ny * a[1] - h.c) < 1e-6 && Math.abs(h.nx * b[0] + h.ny * b[1] - h.c) < 1e-6);
+  let reachR = 0;
+  for (const v of pane) reachR = Math.max(reachR, Math.hypot(v[0] - ax, v[1] - ay));
 
-  const holeR = 0.15 + power * 0.1;
+  /*
+   * Spider-web fracture of a point load: continuous radial cracks running out to the frame, bridged by
+   * concentric arcs that get sparser outwards (so the outer shards are long splinters). Every crack is
+   * generated once and shared by the two shards on either side, so neighbouring edges match exactly,
+   * wiggles included.
+   */
+  const nRad = 13 + Math.floor(rng() * 5);
+  const a0 = rng() * Math.PI * 2;
+  const theta: number[] = [];
+  for (let i = 0; i < nRad; i++) theta.push(a0 + ((i + (rng() - 0.5) * 0.62) / nRad) * Math.PI * 2);
+  theta.sort((x, y) => x - y);
+  const radii: number[] = [0];
+  let r = 0.026 + rng() * 0.012;
+  while (radii[radii.length - 1]! < reachR) {
+    radii.push(r);
+    r *= 1.4 + rng() * 0.24;
+  }
+  // the last ring is closed by straight chords: push it far enough out that they never cut into the pane
+  radii[radii.length - 1] = Math.max(radii[radii.length - 1]!, reachR) * 1.15;
+  const nRing = radii.length;
+  const polar = (ang: number, rad: number): Pt => [ax + Math.cos(ang) * rad, ay + Math.sin(ang) * rad];
+
+  // radial crack i: a node on every ring (angular wobble) and a kinked midpoint between rings
+  const node: Pt[][] = [];
+  const mid: Pt[][] = [];
+  for (let i = 0; i < nRad; i++) {
+    const row: Pt[] = [];
+    const mrow: Pt[] = [];
+    for (let k = 0; k < nRing; k++) {
+      const wob = k === 0 ? 0 : (rng() - 0.5) * 0.11;
+      row.push(k === 0 ? [ax, ay] : polar(theta[i]! + wob, radii[k]!));
+    }
+    for (let k = 0; k < nRing - 1; k++) {
+      const p0 = row[k]!;
+      const p1 = row[k + 1]!;
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
+      const kink = (rng() - 0.5) * 0.16;
+      const t = 0.35 + rng() * 0.3;
+      mrow.push([p0[0] + dx * t - dy * kink, p0[1] + dy * t + dx * kink]);
+    }
+    node.push(row);
+    mid.push(mrow);
+  }
+  // concentric crack (i, k) between radials i and i+1 on ring k: sampled arc with radial jitter, or absent
+  const ring: (Pt[] | null)[][] = [];
+  for (let i = 0; i < nRad; i++) {
+    const col: (Pt[] | null)[] = [];
+    const t0 = theta[i]!;
+    const t1 = i + 1 < nRad ? theta[i + 1]! : theta[0]! + Math.PI * 2;
+    for (let k = 0; k < nRing; k++) {
+      const keep = k === 0 || k <= 2 || rng() < Math.max(0.28, 0.82 - k * 0.07);
+      if (!keep || k === nRing - 1) {
+        col.push(k === nRing - 1 ? [] : null);
+        continue;
+      }
+      if (k === 0) {
+        col.push([]);
+        continue;
+      }
+      const arc = radii[k]! * (t1 - t0);
+      const m = Math.max(1, Math.ceil(arc / 0.045));
+      const pts: Pt[] = [];
+      for (let s = 1; s < m; s++) {
+        const u = s / m;
+        const ang = t0 + (t1 - t0) * u;
+        pts.push(polar(ang, radii[k]! * (1 + (rng() - 0.5) * 0.09)));
+      }
+      col.push(pts);
+    }
+    ring.push(col);
+  }
+
+  const holeR = 0.09 + power * 0.07;
   const pos: number[] = [];
   const nor: number[] = [];
   const shard: number[] = [];
@@ -145,41 +215,37 @@ export function buildShards(seed: number, at: readonly [number, number], cut: nu
   let shards = 0;
   let fallenCount = 0;
 
-  const order = seeds.map((_, i) => i);
-  seeds.forEach((s, i) => {
-    let poly = pane;
-    order.sort((a, b) => Math.hypot(seeds[a]![0] - s[0], seeds[a]![1] - s[1]) - Math.hypot(seeds[b]![0] - s[0], seeds[b]![1] - s[1]));
-    const s2 = s[0] * s[0] + s[1] * s[1];
-    for (const j of order) {
-      if (j === i) continue;
-      const o = seeds[j]!;
-      const dij = Math.hypot(o[0] - s[0], o[1] - s[1]);
-      let rmax = 0;
-      for (const v of poly) rmax = Math.max(rmax, Math.hypot(v[0] - s[0], v[1] - s[1]));
-      if (dij / 2 > rmax) break;
-      poly = clip(poly, o[0] - s[0], o[1] - s[1], (o[0] * o[0] + o[1] * o[1] - s2) / 2);
-      if (poly.length < 3) break;
+  const emit = (raw: Pt[]): void => {
+    let poly = raw;
+    for (const h of planes) {
+      poly = clip(poly, h.nx, h.ny, h.c);
+      if (poly.length < 3) return;
     }
-    if (poly.length < 3) return;
-
+    // area centroid (the arcs are densely sampled: a vertex average would lean towards them)
+    let A = 0;
     let cx = 0;
     let cy = 0;
-    for (const v of poly) {
-      cx += v[0];
-      cy += v[1];
+    for (let j = 0; j < poly.length; j++) {
+      const p = poly[j]!;
+      const q = poly[(j + 1) % poly.length]!;
+      const cr = p[0] * q[1] - q[0] * p[1];
+      A += cr;
+      cx += (p[0] + q[0]) * cr;
+      cy += (p[1] + q[1]) * cr;
     }
-    cx /= poly.length;
-    cy /= poly.length;
+    if (Math.abs(A) < 1e-7) return;
+    cx /= 3 * A;
+    cy /= 3 * A;
     const dI = Math.hypot(cx - ax, cy - ay);
     shards++;
 
     // static pose: a few milliradians of tilt (more at the crater), a hair of lift
-    const sig = 0.012 + 0.07 * (1 - smooth(0, 0.95, dI));
+    const sig = 0.01 + 0.06 * (1 - smooth(0, 0.95, dI));
     const tx = (rng() + rng() - 1) * sig * 1.5;
     const ty = (rng() + rng() - 1) * sig * 1.5;
-    const zOff = rng() * 0.0014 * (1 - smooth(0, 0.8, dI));
+    const zOff = rng() * 0.0012 * (1 - smooth(0, 0.8, dI));
     const nl = Math.hypot(tx, ty, 1);
-    const fallen = dI < holeR || (dI < holeR * 1.9 && rng() < 0.2);
+    const fallen = dI < holeR || (dI < holeR * 1.6 && rng() < 0.3);
     if (fallen) fallenCount++;
 
     // per-shard motion: outwards from the impact, towards the viewer, tumbling
@@ -197,7 +263,7 @@ export function buildShards(seed: number, at: readonly [number, number], cut: nu
     kx /= kl;
     ky /= kl;
     kz /= kl;
-    const delay = 0.04 + (dI / holeR) * 0.13 + rng() * 0.07;
+    const delay = 0.04 + (dI / holeR) * 0.11 + rng() * 0.07;
     const seedV = rng();
 
     const push = (x: number, y: number, d: number): void => {
@@ -209,19 +275,51 @@ export function buildShards(seed: number, at: readonly [number, number], cut: nu
       dist.push(d);
       seedA.push(seedV);
     };
-    for (let i2 = 0; i2 < poly.length; i2++) {
-      const a = poly[i2]!;
-      const b = poly[(i2 + 1) % poly.length]!;
+    for (let j = 0; j < poly.length; j++) {
+      const a = poly[j]!;
+      const b = poly[(j + 1) % poly.length]!;
       const ex = b[0] - a[0];
       const ey = b[1] - a[1];
       const el = Math.hypot(ex, ey);
-      if (el < 1e-5) continue;
+      if (el < 1e-6) continue;
       const h = Math.abs(ex * (cy - a[1]) - ey * (cx - a[0])) / el;
+      // the pane's own edge against the frame is not a crack: keep the distance flat there (no line)
+      const e = onBorder(a, b) ? h : 0;
       push(cx, cy, h);
-      push(a[0], a[1], 0);
-      push(b[0], b[1], 0);
+      push(a[0], a[1], e);
+      push(b[0], b[1], e);
     }
-  });
+  };
+
+  for (let i = 0; i < nRad; i++) {
+    const i1 = (i + 1) % nRad;
+    let kS = 0;
+    for (let k = 1; k < nRing; k++) {
+      if (ring[i]![k] === null) continue;
+      const poly: Pt[] = [];
+      // inner boundary: ring kS from radial i to radial i+1 (just the impact point for the first cell)
+      if (kS === 0) poly.push([ax, ay]);
+      else {
+        poly.push(node[i]![kS]!);
+        poly.push(...ring[i]![kS]!);
+      }
+      // out along radial i+1
+      for (let q = kS; q < k; q++) {
+        if (q > kS || kS > 0) poly.push(node[i1]![q]!);
+        poly.push(mid[i1]![q]!);
+      }
+      poly.push(node[i1]![k]!);
+      // back along ring k
+      poly.push(...[...ring[i]![k]!].reverse());
+      // in along radial i
+      for (let q = k; q > kS; q--) {
+        poly.push(node[i]![q]!);
+        poly.push(mid[i]![q - 1]!);
+      }
+      emit(poly);
+      kS = k;
+    }
+  }
 
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -320,12 +418,26 @@ export class CrackDecals {
     const q = p2.sub(center);
     const dC = length(q);
     const d = aDist;
-    const aa = fwidth(d);
+    const aa = fwidth(d).max(1e-6);
 
-    // crack half-width in slab units: wide at the crater, hairline at the rim, never thinner than ~0.7 px
-    const w = max(mix(float(0.0046), float(0.0016), smoothstep(0.0, 0.95, dC)), aa.mul(0.7));
+    // crack half-width in slab units: ~3 mm at the crater, a hairline at the frame, never under ~0.6 px
+    const w = max(mix(float(0.0026), float(0.0008), smoothstep(0.0, 0.9, dC)), aa.mul(0.6));
+    // sub-pixel cracks fade instead of breaking into dots
+    const thin = clamp(w.div(aa.mul(0.6)), 0.0, 1.0);
     const gap = smoothstep(w.add(aa.mul(0.75)), w.sub(aa.mul(0.25)).max(0.0), d);
-    const rim = smoothstep(w.mul(3.6).add(aa), w, d).mul(float(1).sub(gap));
+    // the fracture faces catch the light on both sides of the core; a little dispersion splits the fringe
+    const rimW = w.mul(2.4).add(aa);
+    const rimR = smoothstep(rimW, w, d.sub(w.mul(0.35))).mul(float(1).sub(gap));
+    const rimG = smoothstep(rimW, w, d).mul(float(1).sub(gap));
+    const rimB = smoothstep(rimW, w, d.add(w.mul(0.35))).mul(float(1).sub(gap));
+    // brightness wanders along every crack (the fracture face twists): some runs flash, some stay dark
+    const along = mx_noise_float(vec3(p2.mul(34.0), aSeed.mul(9.0))).mul(0.5).add(0.5);
+    const rimGain = along.mul(along).mul(1.25).add(0.18).mul(thin);
+
+    // crushed zone round the crater: a fine web of micro-fractures (frosted), crisp up close, a haze from afar
+    const crushMask = smoothstep(0.2, 0.06, dC);
+    const wor = mx_worley_noise_vec2(p2.mul(85.0));
+    const crush = aaLine(wor.y.sub(wor.x), 0.05).mul(crushMask);
 
     // facets: each shard's own mirror normal catches two fixed lights; moves with the view
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
@@ -333,11 +445,12 @@ export class CrackDecals {
     const n = normalLocal.normalize();
     const h1 = v.add(vec3(0.06, 0.11, 1.0).normalize()).normalize();
     const h2 = v.add(vec3(-0.09, -0.04, 1.0).normalize()).normalize();
-    // shards are only a few milliradians off the face, so the lobes must be razor thin to flash one at a time
-    const facet = max(n.dot(h1), 0.0)
+    // a broad sheen (neighbouring shards differ in tone) plus a razor flash (one shard at a time)
+    const sheen = max(n.dot(h1), 0.0).pow(520.0).mul(0.5);
+    const flash = max(n.dot(h1), 0.0)
       .pow(2600.0)
-      .add(max(n.dot(h2), 0.0).pow(2100.0).mul(0.7))
-      .mul(aSeed.mul(0.8).add(0.45));
+      .add(max(n.dot(h2), 0.0).pow(2100.0).mul(0.6));
+    const facet = sheen.add(flash.mul(0.8)).mul(aSeed.mul(0.8).add(0.4));
 
     const life = t;
     const fade = float(1).sub(smoothstep(FALL_LIFE * 0.5, FALL_LIFE, life));
@@ -351,22 +464,27 @@ export class CrackDecals {
     const pa = fwidth(sdPane).max(1e-5);
     const borderClip = smoothstep(pa, pa.negate(), sdPane);
 
-    const fillCol = vec3(0.82, 0.9, 1.0).mul(facet.mul(3.0).add(1.0));
-    const fillA = float(0.025).add(facet.mul(0.7)).clamp(0, 0.85);
-    const litCol = vec3(0.9, 0.95, 1.0).mul(facet.mul(2.2).add(0.95));
+    const fillCol = vec3(0.86, 0.9, 0.96).mul(facet.mul(2.2).add(0.7));
+    const fillA = float(0.012).add(aSeed.mul(0.018)).add(facet.mul(0.42)).clamp(0, 0.6);
+    const rimCol = vec3(rimR, rimG, rimB).mul(rimGain).mul(facet.mul(1.5).add(1.0));
+    const rim = rimG.mul(rimGain);
     const dark = vec3(0.012, 0.014, 0.02);
 
     // heat: the cracks run hot in the winner's colour, strongest near the crater
-    const lineMask = max(gap, rim);
+    const lineMask = max(gap.mul(thin), rimG);
     const near = smoothstep(1.1, 0.0, dC).mul(0.75).add(0.25);
     const hotAmt = lineMask.mul(heat).mul(near);
     const hot = color.mul(hotAmt.mul(3.4)).add(vec3(1.0, 0.94, 0.84).mul(hotAmt.mul(hotAmt)).mul(1.8));
-    const star = smoothstep(0.08, 0.0, dC).mul(heat);
+    const star = smoothstep(0.07, 0.0, dC).mul(heat);
 
-    let col = mix(fillCol, litCol, rim);
-    col = mix(col, dark, gap);
+    let col = fillCol.add(rimCol.mul(0.95));
+    col = mix(col, dark, gap.mul(thin).mul(0.85));
+    col = col.add(vec3(0.92, 0.95, 1.0).mul(crush.mul(0.55)));
     col = col.add(hot).add(vec3(1.0, 0.94, 0.84).mul(star.mul(4.0)));
-    const alpha = max(max(fillA, rim.mul(0.72)), max(gap.mul(0.82), max(hotAmt.mul(0.9), star)));
+    const alpha = max(
+      max(fillA.add(crushMask.mul(0.05)), rim.mul(0.62)),
+      max(gap.mul(thin).mul(0.7), max(crush.mul(0.5), max(hotAmt.mul(0.9), star))),
+    );
 
     const level = max(scar, heat);
     mat.colorNode = col;

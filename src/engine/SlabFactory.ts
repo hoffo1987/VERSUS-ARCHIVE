@@ -33,13 +33,16 @@ import {
   mx_hsvtorgb,
   exp,
   output,
+  Fn,
+  If,
+  normalGeometry,
   cameraPosition,
   modelWorldMatrixInverse,
 } from 'three/tsl';
 import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } from './materials';
-import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait } from './textures';
+import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec } from './textures';
 import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, W, WINDOW, Z_F, sharedGeometry, slabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
@@ -83,6 +86,30 @@ function printShoulder(knee = 0.6, ceil = 0.82) {
 }
 
 /**
+ * Highlight shoulder for the additive crystal. A punctual light mirrored by a near-perfect pane is an HDR spike with
+ * a wide GGX skirt that the bloom blows up into a white disc over the portrait: the reflected light (everything but
+ * `emissive`) is compressed to a soft gleam (identity below `knee`, asymptotic to `ceil`), while the pane's own
+ * emissive terms (sweep glint, dust, bevel) pass through untouched and keep their flare.
+ */
+function glassShoulder(emissive: THREE.Node<'vec3'>, knee = 0.1, ceil = 0.26) {
+  const head = ceil - knee;
+  const lit = max(output.rgb.sub(emissive), 0.0);
+  const over = max(lit.sub(knee), 0.0).div(head);
+  return vec4(min(lit, knee).add(float(1).sub(exp(over.negate())).mul(head)).add(emissive), output.a);
+}
+
+/**
+ * Diamond-cut chamfers: 1 on the frame's bevel faces (the geometry normal is neither face-on nor side-on), 0 on
+ * the flats. Jewellers polish exactly these edges, so the frame reads as machined metal with crisp bright arrises.
+ */
+function chamferMask() {
+  const n = normalGeometry;
+  const nz = abs(n.z);
+  const side = max(abs(n.x), abs(n.y));
+  return smoothstep(0.1, 0.32, nz).mul(smoothstep(0.1, 0.32, side));
+}
+
+/**
  * Rarity frame (monolith block + casing). Every relief / grain term is band-limited by the pixel footprint
  * (object space, so it follows the slab's scale-pops): millimetre brushing reads as relief in close-ups and
  * settles into a slightly broader highlight at table distance instead of sparkling. (three's lighting already
@@ -105,8 +132,10 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const nFade = detailFade(fp, 175.0);
       const n = mx_noise_float(p.mul(vec3(6.0, 175.0, 6.0))).mul(nFade);
       const fine = mx_noise_float(p.mul(vec3(14.0, 340.0, 14.0))).mul(detailFade(fp, 340.0));
-      m.colorNode = color('#BEC1C7').mul(n.mul(0.026).add(fine.mul(0.014)).add(1.0));
-      m.roughnessNode = float(0.44).add(n.mul(0.04)).add(float(1).sub(nFade).mul(0.04)).clamp(0.3, 0.58);
+      const ch = chamferMask();
+      m.colorNode = color('#BEC1C7').mul(n.mul(0.026).add(fine.mul(0.014)).add(1.0)).mul(ch.mul(0.12).add(1.0));
+      m.roughnessNode = float(0.44).add(n.mul(0.04)).add(float(1).sub(nFade).mul(0.04)).mul(ch.mul(-0.55).add(1.0)).clamp(0.16, 0.58);
+      m.metalnessNode = mix(float(0.74), float(0.95), ch);
       m.normalNode = proceduralBump(n.mul(0.7).add(fine.mul(0.3)), 0.00032);
       m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade())).mul(0.055).mul(boost);
       return m;
@@ -123,8 +152,10 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const streak = mx_noise_float(vec3(p.x.mul(2.2), p.y.mul(230.0), p.z.mul(230.0))).mul(streakFade);
       const fine = mx_noise_float(vec3(p.x.mul(5.0), p.y.mul(440.0), p.z.mul(440.0))).mul(detailFade(fp, 440.0));
       const patina = smoothstep(0.42, 0.9, mx_noise_float(p.mul(6.0))).mul(0.14);
-      m.colorNode = color('#78542E').mul(float(1.04).add(streak.mul(0.065)).add(fine.mul(0.025)).sub(patina));
-      m.roughnessNode = float(0.25).add(streak.mul(0.065)).add(patina).add(float(1).sub(streakFade).mul(0.05)).clamp(0.14, 0.5);
+      m.colorNode = mix(color('#78542E').mul(float(1.04).add(streak.mul(0.065)).add(fine.mul(0.025)).sub(patina)), color('#A87A48'), chamferMask().mul(0.6));
+      // polished bronze arrises: the patina and the brushing are worn off the chamfers
+      const ch = chamferMask();
+      m.roughnessNode = mix(float(0.25).add(streak.mul(0.065)).add(patina).add(float(1).sub(streakFade).mul(0.05)), float(0.12), ch).clamp(0.1, 0.5);
       m.normalNode = proceduralBump(streak.mul(0.75).add(fine.mul(0.25)).sub(patina.mul(1.2)), 0.00048);
       m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade())).mul(0.15).mul(boost);
       return m;
@@ -142,7 +173,7 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const nFade = detailFade(fp, 110.0);
       const n = mx_noise_float(p.mul(vec3(3.5, 110.0, 3.5))).mul(nFade);
       m.colorNode = color('#5E6470').mul(n.mul(0.055).add(1.0));
-      m.roughnessNode = float(0.16).add(n.mul(0.05)).add(float(1).sub(nFade).mul(0.04)).clamp(0.09, 0.32);
+      m.roughnessNode = float(0.16).add(n.mul(0.05)).add(float(1).sub(nFade).mul(0.04)).mul(chamferMask().mul(-0.5).add(1.0)).clamp(0.06, 0.32);
       m.normalNode = proceduralBump(n, 0.0007);
       m.iridescenceThicknessNode = mix(
         float(190),
@@ -329,6 +360,15 @@ export class Slab {
   readonly portraitNode: THREE.TextureNode;
   readonly portraitRepeat = uniform(new THREE.Vector2(1, 1));
   readonly portraitOffset = uniform(new THREE.Vector2(0, 0));
+  /** Pixel size of the current portrait (drives the magnification sharpener). */
+  private readonly portraitSize = uniform(new THREE.Vector2(640, 800));
+  private readonly plaqueNode: THREE.TextureNode;
+  private readonly footerNode: THREE.TextureNode;
+  private readonly backNode: THREE.TextureNode;
+  private readonly baseTex: { plaque: THREE.Texture; footer: THREE.Texture; back: THREE.Texture };
+  /** Close-up textures while the slab is held up to the camera (see `setDetail`). */
+  private detailTex: THREE.Texture[] | null = null;
+  private detailJob = 0;
   private disposables: { dispose(): void }[] = [];
   private hovered = false;
   private hoverTween: gsap.core.Tween | null = null;
@@ -408,6 +448,7 @@ export class Slab {
     const bpGlow = uniform(rarity === 'mythic' ? 0.42 : rarity === 'epic' ? 0.24 : 0.14);
     const backMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.48, metalness: 0.55 });
     const bpt = texture(bpTex);
+    this.backNode = bpt;
     backMat.colorNode = bpt.rgb.mul(dimFactor);
     // pulse peaks (boost 3+) stay off the reverse: a slab spun in a cinematic must not bloom from its back
     backMat.emissiveNode = bpt.rgb.mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).mul(dimFactor);
@@ -423,6 +464,26 @@ export class Slab {
     const pUv = uv().sub(0.5).div(1.08).add(0.5).add(parallax).mul(this.portraitRepeat).add(this.portraitOffset);
     const portraitTex = texture(portrait, pUv);
     this.portraitNode = portraitTex;
+    // Magnification sharpener: the 640 px portraits are blown up 3-4× when a slab is held close to the lens.
+    // Where one texel spans more than ~2 screen pixels, a clamped 4-tap unsharp mask (in texel space, so the
+    // kernel follows the art, not the screen) restores the line art without halos; minified portraits skip it.
+    const texelPx = max(fwidth(pUv.x).mul(this.portraitSize.x), fwidth(pUv.y).mul(this.portraitSize.y));
+    const magnify = float(1).sub(smoothstep(0.3, 0.6, texelPx));
+    const portraitRgb = Fn(() => {
+      const out = portraitTex.rgb.toVar();
+      If(magnify.greaterThan(0.01), () => {
+        const t = vec2(1).div(this.portraitSize);
+        const a = portraitTex.sample(pUv.add(vec2(t.x, 0))).rgb;
+        const b = portraitTex.sample(pUv.sub(vec2(t.x, 0))).rgb;
+        const c = portraitTex.sample(pUv.add(vec2(0, t.y))).rgb;
+        const d = portraitTex.sample(pUv.sub(vec2(0, t.y))).rgb;
+        const lo = min(min(a, b), min(min(c, d), out));
+        const hi = max(max(a, b), max(max(c, d), out));
+        const blur = a.add(b).add(c).add(d).mul(0.25);
+        out.assign(out.add(out.sub(blur).mul(magnify.mul(0.85))).clamp(lo, hi));
+      });
+      return out;
+    })();
 
     const u = uv();
     const deepU = u.add(parallax.mul(1.85));
@@ -473,7 +534,7 @@ export class Slab {
     const foilMask = mix(float(1.0), float(0.16), portraitTex.a);
     const foilAdd = foilCol.mul(foilBandA.add(foilBandB)).mul(foilStrength).mul(foilMask).mul(0.26);
 
-    const pic = mix(backdrop, portraitTex.rgb, portraitTex.a).add(foilAdd);
+    const pic = mix(backdrop, portraitRgb, portraitTex.a).add(foilAdd);
     const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.52, metalness: 0 });
     portraitMat.colorNode = pic.mul(inset).mul(0.3).mul(dimFactor);
     portraitMat.emissiveNode = pic.mul(0.6).mul(inset).mul(this.portraitGlow).mul(dimFactor);
@@ -483,16 +544,10 @@ export class Slab {
     this.body.add(win);
 
     // 5. Header Plaque
-    const pTex = plaqueTexture({
-      id: spec.id,
-      name: spec.name,
-      series: spec.series,
-      rarity,
-      serial: spec.serial ?? serialFromId(spec.id),
-      medium: spec.medium,
-    });
+    const pTex = plaqueTexture(this.plaqueSpec());
     const plaqueMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.68, metalness: 0 });
     const pt = texture(pTex);
+    this.plaqueNode = pt;
     plaqueMat.colorNode = pt.rgb.mul(dimFactor);
     plaqueMat.emissiveNode = pt.rgb.mul(rarity === 'mythic' ? 0.5 : 0.16).mul(dimFactor);
     plaqueMat.outputNode = printShoulder();
@@ -504,6 +559,8 @@ export class Slab {
     const fTex = footerTexture({ stats: spec.stats, keys: STAT_KEYS, accent: RARITY[rarity].accent });
     const footerMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.58, metalness: 0 });
     const ft = texture(fTex);
+    this.footerNode = ft;
+    this.baseTex = { plaque: pTex, footer: fTex, back: bpTex };
     footerMat.colorNode = ft.rgb.mul(dimFactor);
     footerMat.emissiveNode = ft.rgb.mul(0.3).mul(dimFactor);
     footerMat.outputNode = printShoulder();
@@ -526,32 +583,56 @@ export class Slab {
     });
     // Normalized 0..1 crystal face coordinates from positionLocal (independent of ExtrudeGeometry UVs)
     const gu = positionLocal.xy.div(vec2(W - 0.1, H - 0.1)).add(0.5);
+    const gfp = pixelFootprint(positionLocal);
     const diag = gu.x.add(gu.y.mul(0.55)).sub(this.sweepPos);
     const band = smoothstep(0.09, 0.0, abs(diag)).mul(0.75).add(smoothstep(0.018, 0.0, abs(diag)).mul(0.65));
     const band2 = smoothstep(0.025, 0.0, abs(diag.add(0.11))).mul(0.38);
     const scratches = smoothstep(0.83, 1.0, mx_noise_float(vec3(gu.x.mul(3.0), gu.y.mul(260.0), 0.0)))
-      .mul(detailFade(pixelFootprint(positionLocal), 175.0))
-      .mul(0.014);
-    // Soft window reflection walking across the pane with the view angle
+      .mul(detailFade(gfp, 175.0))
+      .mul(0.012);
+    // Handling marks: soft thumb smudges that only show where the pane catches light (they modulate the
+    // reflection terms instead of fogging the print), plus sparse dust motes that resolve in close-ups only.
+    const smudge = smoothstep(0.5, 0.95, mx_noise_float(vec3(gu.x.mul(4.2), gu.y.mul(2.9), 3.3)).mul(0.5).add(0.5)).mul(
+      smoothstep(0.25, 0.85, mx_noise_float(vec3(gu.x.mul(26.0), gu.y.mul(19.0), 1.1)).mul(0.5).add(0.5)),
+    );
+    const dCell = gu.mul(vec2(150.0, 240.0));
+    const dId = dCell.floor();
+    const dF = fract(dCell).sub(0.5);
+    const dR = hash(dId.x.add(dId.y.mul(157.0)).add(11.0)).mul(0.12).add(0.05);
+    const dust = smoothstep(dR, dR.mul(0.35), length(dF))
+      .mul(step(0.955, hash(dId.x.mul(1.37).add(dId.y.mul(91.0)))))
+      .mul(detailFade(gfp, 900.0))
+      .mul(0.03);
+    // Soft studio reflections walking across the pane with the view angle (two softbox edges)
     const gEye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
     const gDir = gEye.div(length(gEye));
     const walk = gDir.x.mul(0.9).add(gDir.y.mul(0.5));
     const reflA = smoothstep(0.2, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(walk.add(0.95))));
     const reflB = smoothstep(0.05, 0.0, abs(gu.x.add(gu.y.mul(0.55)).sub(walk.add(0.62))));
-    const refl = reflA.mul(0.028).add(reflB.mul(0.02));
-    // 45° beveled crystal edge rim refraction: zero on the flat face, bright on the chamfered acrylic edges
+    const lit = smudge.mul(2.2).add(1.0);
+    const refl = reflA.mul(0.026).add(reflB.mul(0.018)).mul(lit);
+    // Chamfered crystal edge: the thickness of the pane shows as a faint green-white glint (soda-lime edge colour)
     const bevelMask = smoothstep(0.96, 0.35, abs(normalLocal.z));
-    const bevelGlint = vec3(1.0, 0.97, 0.92).mul(bevelMask).mul(fresnelNode(1.8).mul(0.22).add(0.055)).mul(edgeFade());
+    const bevelGlint = mix(vec3(1.0, 0.97, 0.92), vec3(0.82, 0.95, 0.86), bevelMask.mul(0.6))
+      .mul(bevelMask)
+      .mul(fresnelNode(1.8).mul(0.22).add(0.055))
+      .mul(edgeFade());
+    // Museum-glass anti-reflective coating: the residual grazing reflection turns faintly green-amber, never white
+    const fres = fresnelNode(3.0);
+    const arTint = mix(color('#E9F2DA'), color('#F4DEC4'), fres);
 
     const holeR = this.crackHole.z;
     const inHole = smoothstep(holeR.add(0.0001), holeR.mul(0.8), length(positionLocal.xy.sub(this.crackHole.xy))).mul(step(0.002, holeR));
-    glassMat.emissiveNode = vec3(1.0, 0.96, 0.88)
-      .mul(band.add(band2).mul(this.sweepIntensity))
+    const glassGlow = vec3(1.0, 0.96, 0.88)
+      .mul(band.add(band2).mul(this.sweepIntensity).mul(smudge.mul(0.6).add(1.0)))
       .add(vec3(scratches, scratches, scratches))
+      .add(vec3(dust, dust, dust))
       .add(vec3(0.92, 0.95, 1.0).mul(refl))
       .add(bevelGlint)
-      .add(color('#FFF4E0').mul(fresnelNode(3.0)).mul(0.048))
+      .add(arTint.mul(fres).mul(lit).mul(0.042))
       .mul(float(1).sub(inHole));
+    glassMat.emissiveNode = glassGlow;
+    glassMat.outputNode = glassShoulder(glassGlow);
     const glass = new THREE.Mesh(g.glass, glassMat);
     glass.position.z = GLASS_Z;
     glass.renderOrder = 5;
@@ -599,11 +680,71 @@ export class Slab {
     this.disposables.push(mat);
   }
 
+  private plaqueSpec(): PlaqueSpec {
+    const spec = this.spec;
+    return {
+      id: spec.id,
+      name: spec.name,
+      series: spec.series,
+      rarity: spec.rarity,
+      serial: spec.serial ?? serialFromId(spec.id),
+      medium: spec.medium,
+    };
+  }
+
+  /**
+   * Close-up detail: `true` reprints the plaque (3×), the stat strip (3×) and a personal certificate on the back (2×)
+   * for a slab held up to the camera, one texture per frame so the pick-up never hitches; `false` puts the shared
+   * table-resolution prints back and frees the close-up ones.
+   */
+  setDetail(high: boolean): void {
+    if (high === (this.detailTex !== null)) return;
+    const job = ++this.detailJob;
+    if (!high) {
+      this.plaqueNode.value = this.baseTex.plaque;
+      this.footerNode.value = this.baseTex.footer;
+      this.backNode.value = this.baseTex.back;
+      for (const t of this.detailTex ?? []) t.dispose();
+      this.detailTex = null;
+      return;
+    }
+    const list: THREE.Texture[] = [];
+    this.detailTex = list;
+    const spec = this.spec;
+    const overall = STAT_KEYS.reduce((sum, k) => sum + spec.stats[k], 0) / STAT_KEYS.length;
+    const steps: (() => void)[] = [
+      () => {
+        const t = plaqueTexture(this.plaqueSpec(), 3);
+        list.push(t);
+        this.plaqueNode.value = t;
+      },
+      () => {
+        const t = footerTexture({ stats: spec.stats, keys: STAT_KEYS, accent: RARITY[spec.rarity].accent }, 3);
+        list.push(t);
+        this.footerNode.value = t;
+      },
+      () => {
+        const t = backplateTexture(2, { ...this.plaqueSpec(), overall });
+        list.push(t);
+        this.backNode.value = t;
+      },
+    ];
+    const next = (): void => {
+      if (job !== this.detailJob) return;
+      const step = steps.shift();
+      if (!step) return;
+      step();
+      requestAnimationFrame(next);
+    };
+    requestAnimationFrame(next);
+  }
+
   /** Sets the cover-fit window for a portrait of the given aspect (w/h). */
   fitPortrait(tex: THREE.Texture): void {
     const img = tex.image as { width?: number; height?: number } | undefined;
     const iw = img?.width ?? 1;
     const ih = img?.height ?? 1;
+    this.portraitSize.value.set(Math.max(1, iw), Math.max(1, ih));
     const ia = iw / ih;
     const wa = WINDOW.w / WINDOW.h;
     if (ia > wa) {
@@ -654,6 +795,7 @@ export class Slab {
 
   dispose(): void {
     this.group.removeFromParent();
+    this.setDetail(false);
     for (const d of this.disposables) d.dispose();
     this.disposables = [];
   }

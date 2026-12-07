@@ -26,6 +26,7 @@ import {
   clamp,
   color,
   texture,
+  mix,
 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -40,6 +41,8 @@ import {
   slotGlowMaterial,
   buildVaultEnvironment,
   PALETTE,
+  detailFade,
+  pixelFootprint,
   type EmissiveHandle,
   type GlowHandle,
 } from './materials';
@@ -1476,7 +1479,12 @@ export class SceneManager implements DiegeticTable {
     offLens.roughness = 0.6;
     put(new RoundedBoxGeometry(TURN_BAR_W - 0.01, 0.028, 0.084, 3, 0.01), offLens, mid, 0.014);
 
-    const bar = emissiveMaterial('#F2EDE4', 1.2);
+    const bar = emissiveMaterial('#F2EDE4', 0.55);
+    // light-guide louvers fixed in the console (world x): the lit half slides behind them. Resolved only in
+    // close-ups, a plain bar from the playing position.
+    const rib = sin(positionWorld.x.mul((Math.PI * 2) / 0.018)).mul(0.5).add(0.5);
+    const louver = mix(float(1), rib.mul(0.38).add(0.62), detailFade(pixelFootprint(positionWorld), 1 / 0.018));
+    bar.material.emissiveNode = (bar.material.emissiveNode as THREE.Node<'vec3'>).mul(louver);
     const barMesh = new THREE.Mesh(new RoundedBoxGeometry(TURN_BAR_W, 0.032, 0.086, 3, 0.012), bar.material);
     // seated on the chamfer by rotation + lift along its normal only: position.x stays free for setTurn's slide
     placeOnChamfer(barMesh, mid, 0.016);
@@ -1758,7 +1766,8 @@ export class SceneManager implements DiegeticTable {
       gsap.to(col, { r: target.r, g: target.g, b: target.b, duration: 0.6, ease: 'power2.inOut' });
     }
     this.turnSide = player;
-    gsap.to(this.turnBar.intensity, { value: player === null ? 1.0 : 2.4, duration: 0.6 });
+    // neutral (title, between turns) is a warm idle glow under the bloom threshold, not a white strip
+    gsap.to(this.turnBar.intensity, { value: player === null ? 0.55 : 2.4, duration: 0.6 });
     // the lit half covers exactly the active player's half of the chamfer slot (P1 left, P2 right)
     const bar = this.turnBarMesh;
     const scaleX = player === null ? 1 : 0.5;
