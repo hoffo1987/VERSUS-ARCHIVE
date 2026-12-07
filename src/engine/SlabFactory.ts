@@ -22,7 +22,6 @@ import {
   length,
   smoothstep,
   step,
-  select,
   instanceIndex,
   normalLocal,
   normalView,
@@ -38,6 +37,10 @@ import {
   normalGeometry,
   cameraPosition,
   modelWorldMatrixInverse,
+  reflectView,
+  atan,
+  pow,
+  normalize,
 } from 'three/tsl';
 import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
@@ -110,6 +113,22 @@ function chamferMask() {
 }
 
 /**
+ * Product-shot reflections for polished metal and stones, from the view-space reflection vector: a large overhead
+ * softbox, a thin horizon strip light and a side kicker. The vault's own environment is kept dark along a slab's
+ * mirror angle, so without these the jewellery reads as flat colour; with them every bevel and tier edge carries a
+ * crisp highlight that slides as the slab turns. Faded on surfaces that turn within a pixel (no sparkle).
+ */
+function studioSheen(): THREE.Node<'float'> {
+  const r = reflectView;
+  const box = smoothstep(0.42, 0.66, r.y).mul(smoothstep(0.62, 0.3, abs(r.x)));
+  const strip = smoothstep(0.05, 0.0, abs(r.y.sub(0.1))).mul(smoothstep(0.95, 0.5, abs(r.x))).mul(0.55);
+  const kick = smoothstep(0.62, 0.88, r.x).mul(smoothstep(0.45, 0.05, abs(r.y))).mul(0.45);
+  // a soft ring light around the lens: faces turned to the viewer read as the metal they are, not as black mirrors
+  const front = smoothstep(0.78, 0.98, r.z).mul(0.32);
+  return box.add(strip).add(kick).add(front).mul(edgeFade());
+}
+
+/**
  * Rarity frame (monolith block + casing). Every relief / grain term is band-limited by the pixel footprint
  * (object space, so it follows the slab's scale-pops): millimetre brushing reads as relief in close-ups and
  * settles into a slightly broader highlight at table distance instead of sparkling. (three's lighting already
@@ -137,7 +156,7 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       m.roughnessNode = float(0.44).add(n.mul(0.04)).add(float(1).sub(nFade).mul(0.04)).mul(ch.mul(-0.55).add(1.0)).clamp(0.16, 0.58);
       m.metalnessNode = mix(float(0.74), float(0.95), ch);
       m.normalNode = proceduralBump(n.mul(0.7).add(fine.mul(0.3)), 0.00032);
-      m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade())).mul(0.055).mul(boost);
+      m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade()).mul(0.055).add(studioSheen().mul(ch).mul(0.12))).mul(boost);
       return m;
     }
     case 'rare': {
@@ -157,7 +176,7 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const ch = chamferMask();
       m.roughnessNode = mix(float(0.25).add(streak.mul(0.065)).add(patina).add(float(1).sub(streakFade).mul(0.05)), float(0.12), ch).clamp(0.1, 0.5);
       m.normalNode = proceduralBump(streak.mul(0.75).add(fine.mul(0.25)).sub(patina.mul(1.2)), 0.00048);
-      m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade())).mul(0.15).mul(boost);
+      m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade()).mul(0.12).add(studioSheen().mul(ch).mul(0.22))).mul(boost);
       return m;
     }
     case 'epic': {
@@ -186,8 +205,9 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const drift = smoothstep(0.16, 0.0, abs(fract(p.y.mul(0.32).add(p.x.mul(0.21)).sub(time.mul(0.09))).sub(0.5)));
       const sheen = mx_hsvtorgb(vec3(fract(hue.add(0.33)), 0.58, 1.0)).mul(drift).mul(0.18);
       m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0))
-        .mul(fres.mul(edgeFade()).mul(0.58).add(0.035))
+        .mul(fres.mul(edgeFade()).mul(0.42).add(0.03))
         .add(sheen)
+        .add(vec3(0.86, 0.9, 1.0).mul(studioSheen().mul(chamferMask()).mul(0.2)))
         .mul(boost);
       return m;
     }
@@ -228,8 +248,9 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const rimGold = color('#E6B84C').mul(fresnelNode(3.5).mul(edgeFade())).mul(0.08);
       m.emissiveNode = mix(color('#E6B84C'), color('#FFEFBE'), flow)
         .mul(vein)
-        .mul(pulse.mul(1.0).add(0.5).add(flow.mul(1.0)))
+        .mul(pulse.mul(0.6).add(0.35).add(flow.mul(0.7)))
         .add(rimGold)
+        .add(vec3(1.0, 0.92, 0.78).mul(studioSheen().mul(chamferMask()).mul(0.16)))
         .mul(boost);
       return m;
     }
@@ -286,55 +307,78 @@ function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial | null {
   if (hit) return hit;
   const p = positionLocal;
   const fp = pixelFootprint(p);
+  const sheen = studioSheen();
   let m: THREE.MeshPhysicalNodeMaterial;
   if (rarity === 'rare') {
-    m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.12 });
-    const n = mx_noise_float(p.mul(110)).mul(detailFade(fp, 110));
-    m.colorNode = color('#D98F52').mul(n.mul(0.05).add(1.04));
-    m.roughnessNode = float(0.2).add(n.mul(0.05)).clamp(0.1, 0.4);
-    m.normalNode = proceduralBump(n, 0.0005);
-    m.emissiveNode = color('#C9783A').mul(fresnelNode(2.2).mul(0.5).add(0.14));
+    // polished cast copper-bronze: fine directional polish lines, crisp studio highlights on every tier edge
+    m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.1 });
+    const n = mx_noise_float(vec3(p.x.mul(6.0), p.y.mul(260.0), p.z.mul(260.0))).mul(detailFade(fp, 260));
+    m.colorNode = color('#CF8A52').mul(n.mul(0.035).add(1.0));
+    m.roughnessNode = float(0.2).add(n.mul(0.04)).clamp(0.12, 0.32);
+    m.normalNode = proceduralBump(n, 0.00022);
+    m.emissiveNode = color('#F0A868').mul(sheen.mul(0.34).add(0.035).add(fresnelNode(2.4).mul(edgeFade()).mul(0.07)));
   } else if (rarity === 'epic') {
+    // mirror-polished steel with a thin-film bloom: cool studio highlights, a dichroic tint walking on the facets
     m = new THREE.MeshPhysicalNodeMaterial({
       metalness: 1,
-      roughness: 0.085,
-      iridescence: 0.9,
+      roughness: 0.07,
+      iridescence: 0.85,
       iridescenceIOR: 1.7,
       clearcoat: 1,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.03,
     });
-    m.colorNode = color('#D3DCEA');
-    m.emissiveNode = color('#9FB6D4').mul(fresnelNode(2.0).mul(0.45).add(0.1));
-    m.iridescenceThicknessNode = mix(float(240), float(720), sin(p.x.mul(9).add(p.y.mul(6)).add(time.mul(0.6))).mul(0.5).add(0.5));
+    m.colorNode = color('#CDD6E4');
+    m.iridescenceThicknessNode = mix(float(260), float(700), sin(p.x.mul(9).add(p.y.mul(6)).add(time.mul(0.5))).mul(0.5).add(0.5));
+    m.emissiveNode = vec3(0.82, 0.88, 1.0).mul(sheen.mul(0.4).add(0.03).add(fresnelNode(2.2).mul(edgeFade()).mul(0.06)));
   } else {
-    m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.2, clearcoat: 0.35, clearcoatRoughness: 0.15 });
-    // hammered gold: shallow dimples, broken highlights
-    const n = mx_noise_float(p.mul(70)).mul(detailFade(fp, 70));
-    const fine = mx_noise_float(p.mul(190)).mul(detailFade(fp, 190));
-    m.colorNode = color('#EDBF58').mul(n.mul(0.07).add(1.0));
-    m.roughnessNode = float(0.19).add(n.mul(0.07)).add(fine.mul(0.03)).clamp(0.09, 0.42);
-    m.normalNode = proceduralBump(n.mul(0.75).add(fine.mul(0.25)), 0.0007);
-    m.emissiveNode = color('#E6B84C').mul(fresnelNode(2.2).mul(0.35).add(0.17));
+    // polished 22k gold leaf on cast brass: smooth (no hammered dimples that glitter at distance), very fine
+    // burnishing lines, warm studio highlights; the gold is lit, not glowing
+    m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.15, clearcoat: 0.45, clearcoatRoughness: 0.08 });
+    const n = mx_noise_float(vec3(p.x.mul(220.0), p.y.mul(8.0), p.z.mul(220.0))).mul(detailFade(fp, 220));
+    m.colorNode = color('#E8BC5E').mul(n.mul(0.03).add(1.0));
+    m.roughnessNode = float(0.15).add(n.mul(0.035)).clamp(0.08, 0.26);
+    m.normalNode = proceduralBump(n, 0.00018);
+    m.emissiveNode = color('#FFD68A').mul(sheen.mul(0.42).add(0.055).add(fresnelNode(2.4).mul(edgeFade()).mul(0.06)));
   }
   m.name = `slab-trim-${rarity}`;
   TRIM_MATS.set(rarity, m);
   return m;
 }
 
-/** Faceted stones: a drifting prism on the epic slab, a molten amber on the mythic one. */
+/**
+ * Brilliant-cut stones (flat facets): body colour seen through the table, fire (a dispersion hue per facet) and
+ * scintillation (a facet flashes when it mirrors the key light, so stones twinkle as the slab turns, not at random).
+ * Epic: a cool prism sapphire; mythic: a fire topaz with a slow inner pulse.
+ */
 function gemMaterial(rarity: Rarity, boost: BoostU, dimFactor: THREE.Node<'float'>): THREE.MeshStandardNodeMaterial | null {
   if (rarity === 'common' || rarity === 'rare') return null;
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.1, roughness: 0.1 });
-  const p = positionLocal;
-  const fres = fresnelNode(1.5);
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.1, roughness: 0.06 });
+  const fres = fresnelNode(1.6);
+  const n = normalView;
+  const flash = pow(max(dot(reflectView, normalize(vec3(0.35, 0.62, 0.7))), 0.0), 28.0);
+  const flash2 = pow(max(dot(reflectView, normalize(vec3(-0.55, 0.3, 0.78))), 0.0), 40.0);
+  const fireHue = fract(dot(n, vec3(2.3, 3.1, 1.7)).add(time.mul(0.03)));
+  const fire = mx_hsvtorgb(vec3(fireHue, 0.75, 1.0));
+  const spark = flash.add(flash2.mul(0.7));
   if (rarity === 'epic') {
-    const hue = fract(time.mul(0.09).add(p.x.mul(7.0)).add(p.y.mul(5.0)));
-    m.colorNode = mx_hsvtorgb(vec3(hue, 0.45, 0.8));
-    m.emissiveNode = mx_hsvtorgb(vec3(fract(hue.add(0.12)), 0.62, 1.0)).mul(fres.mul(1.7).add(0.7)).mul(boost).mul(dimFactor);
+    m.colorNode = color('#16264A');
+    const body = mix(color('#2C6BD8'), color('#9FD2FF'), fres);
+    m.emissiveNode = body
+      .mul(fres.mul(0.55).add(0.32))
+      .add(fire.mul(spark.mul(0.9).add(fres.mul(0.12))))
+      .add(vec3(1.0, 1.0, 1.0).mul(spark.mul(1.25)))
+      .mul(boost)
+      .mul(dimFactor);
   } else {
-    const pulse = sin(time.mul(1.7).add(p.y.mul(14.0))).mul(0.5).add(0.5);
-    m.colorNode = color('#7A3304');
-    m.emissiveNode = mix(color('#FF9E2E'), color('#FFE8A6'), fres).mul(pulse.mul(0.7).add(1.15)).mul(boost).mul(dimFactor);
+    const pulse = sin(time.mul(1.4)).mul(0.5).add(0.5);
+    m.colorNode = color('#5A2604');
+    const body = mix(color('#E2731C'), color('#FFD27A'), fres);
+    m.emissiveNode = body
+      .mul(fres.mul(0.5).add(0.42).add(pulse.mul(0.16)))
+      .add(fire.mul(spark.mul(0.75)))
+      .add(vec3(1.0, 0.95, 0.82).mul(spark.mul(1.35)))
+      .mul(boost)
+      .mul(dimFactor);
   }
   m.name = `slab-gem-${rarity}`;
   return m;
@@ -411,8 +455,9 @@ export class Slab {
     const trimMat = trimMaterial(rarity);
     if (g.trim && trimMat) {
       const trim = new THREE.Mesh(g.trim, trimMat);
+      // casts onto the frame; does not receive: millimetre tiers under a table-sized shadow map only show acne
       trim.castShadow = true;
-      trim.receiveShadow = true;
+      trim.receiveShadow = false;
       this.body.add(trim);
     }
     const gemMat = gemMaterial(rarity, this.boost, dimFactor);
@@ -421,18 +466,27 @@ export class Slab {
       this.disposables.push(gemMat);
     }
 
-    // 2. Rim light line (rare+)
+    // 2. Rim light line (rare+): a hairline of light on the vault rim. Rare breathes; epic and mythic carry
+    //    "runners", comets of light that travel round the silhouette (a prism comet; two gold comets chasing).
     if (rarity !== 'common') {
       const lineMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       const lp = positionLocal;
+      const perim = atan(lp.y.div(H / 2), lp.x.div(W / 2)).div(Math.PI * 2).add(0.5);
+      const comet = (speed: number, phase: number) => {
+        const dd = fract(perim.sub(time.mul(speed)).add(phase));
+        return exp(dd.mul(-26.0)).add(exp(float(1).sub(dd).mul(-260.0)).mul(0.6));
+      };
       let lineCol;
-      if (rarity === 'rare') lineCol = color('#EEA65B').mul(1.65);
-      else if (rarity === 'epic') {
-        const hue = fract(time.mul(0.12).add(lp.y.mul(0.35)).add(lp.x.mul(0.2)));
-        lineCol = mx_hsvtorgb(vec3(hue, 0.6, 1.0)).mul(1.85);
+      if (rarity === 'rare') {
+        const breathe = sin(time.mul(1.1)).mul(0.5).add(0.5);
+        lineCol = color('#EEA65B').mul(breathe.mul(0.22).add(0.42));
+      } else if (rarity === 'epic') {
+        const hue = fract(time.mul(0.08).add(perim.mul(2.0)));
+        lineCol = mx_hsvtorgb(vec3(hue, 0.55, 1.0)).mul(comet(0.16, 0).mul(1.7).add(0.3));
       } else {
-        const run = sin(time.mul(3.0).sub(lp.y.mul(6.0)).add(lp.x.mul(4.0))).mul(0.5).add(0.5);
-        lineCol = color('#FFD580').mul(run.mul(2.3).add(1.25));
+        lineCol = mix(color('#E6B84C'), color('#FFF0C8'), comet(0.12, 0).add(comet(0.12, 0.5)).clamp(0, 1)).mul(
+          comet(0.12, 0).add(comet(0.12, 0.5)).mul(1.6).add(0.34),
+        );
       }
       lineMat.colorNode = lineCol.mul(this.boost).mul(dimFactor);
       const line = new THREE.Mesh(g.rimLine, lineMat);
@@ -500,7 +554,7 @@ export class Slab {
     const bottom = uniform(new THREE.Color(spec.vfx.secondaryColor)).mul(0.2);
     const foilTint = uniform(new THREE.Color(RARITY[rarity].accent));
     const foilStrength = uniform(rarity === 'mythic' ? 0.95 : rarity === 'epic' ? 0.78 : rarity === 'rare' ? 0.4 : 0.07);
-    const isEpic = uniform(rarity === 'epic' ? 1 : 0);
+    const foilKind = uniform(rarity === 'mythic' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0);
 
     // Deep layer: gradient + subtle concentric archive target rings + halftone weave
     const grad = mix(bottom, top, deepU.y.clamp(0, 1).pow(1.35));
@@ -519,24 +573,61 @@ export class Slab {
         : float(0);
     const backdrop = grad.add(top.mul(aura.add(wisps))).add(vec3(dots.add(targetRings)));
 
-    // View-reactive Collector Foil / Holographic Sheen (vivid on backdrop matting, subtle 16% whisper over portrait)
+    // View-reactive collector foil, one print technique per rarity (vivid on the backdrop matting, a whisper over
+    // the character). Uniform-driven branches: every character of every rarity shares one compiled program.
+    //  · rare   — linear holo: a fine engraved line screen that lights up in a band following the tilt;
+    //  · epic   — shattered-prism foil: crystalline shards (two skewed grids), each with its own facet angle and
+    //             hue, flaring in turn as the slab leans;
+    //  · mythic — gilt sunburst: fine rays from behind the character, a glint running round them with the tilt,
+    //             and sparse gold-leaf glitter that catches the light flake by flake.
     const tiltPhase = lean.x.mul(2.4).add(lean.y.mul(1.5)).add(time.mul(0.07));
     const foilBandA = smoothstep(0.24, 0.0, abs(fract(u.x.mul(1.15).add(u.y.mul(0.72)).sub(tiltPhase)).sub(0.5)));
     const foilBandB = smoothstep(0.12, 0.0, abs(fract(u.x.mul(-0.85).add(u.y.mul(1.1)).add(tiltPhase.mul(0.7))).sub(0.5))).mul(0.6);
-    const grating = sin(u.x.mul(96.0).add(u.y.mul(64.0)).add(lean.x.mul(22.0))).mul(0.5).add(0.5);
-    // Epic dichroic foil walks the rarity's own triad (teal → lilac → warm gold), not a full-spectrum rainbow
-    const foilT = fract(u.x.mul(0.55).add(u.y.mul(0.38)).add(lean.x.mul(0.85)).add(time.mul(0.04)));
-    const triA = color(RARITY.epic.accent);
-    const triad = mix(
-      mix(mix(triA, color(RARITY.epic.accent2), smoothstep(0.0, 0.333, foilT)), color('#E8C87A'), smoothstep(0.333, 0.667, foilT)),
-      triA,
-      smoothstep(0.667, 1.0, foilT),
-    );
-    const epicFoil = triad.mul(1.25).mul(grating.mul(0.45).add(0.55));
-    const metalFoil = mix(foilTint, vec3(1.0, 0.95, 0.84), foilBandA.mul(0.55)).mul(grating.mul(0.25).add(0.75));
-    const foilCol = select(isEpic.greaterThan(0.5), epicFoil, metalFoil);
+    const ffp = pixelFootprint(positionLocal);
+    const foilCol = Fn(() => {
+      const out = vec3(0).toVar();
+      If(foilKind.equal(1), () => {
+        const lines = sin(u.y.mul(420.0)).mul(0.5).add(0.5).mul(detailFade(ffp, 120.0)).mul(0.5).add(0.5);
+        out.assign(mix(foilTint, vec3(1.0, 0.93, 0.8), foilBandA.mul(0.5)).mul(lines).mul(foilBandA.add(foilBandB.mul(0.6))));
+      })
+        .ElseIf(foilKind.equal(2), () => {
+          const ca = u.mul(vec2(15.0, 19.0)).add(vec2(u.y.mul(5.2), 0));
+          const cb = u.mul(vec2(19.0, 13.0)).add(vec2(0, u.x.mul(-6.4)));
+          const idA = ca.floor();
+          const idB = cb.floor();
+          const shard = hash(idA.x.add(idA.y.mul(31.0)).add(idB.x.mul(57.0)).add(idB.y.mul(113.0)));
+          const shard2 = hash(shard.mul(91.7).add(3.3));
+          const edgeA = min(min(fract(ca.x), float(1).sub(fract(ca.x))), min(fract(ca.y), float(1).sub(fract(ca.y))));
+          const edgeB = min(min(fract(cb.x), float(1).sub(fract(cb.x))), min(fract(cb.y), float(1).sub(fract(cb.y))));
+          const web = aaLine(min(edgeA, edgeB), 0.035).mul(detailFade(ffp, 40.0));
+          const facet = smoothstep(0.72, 1.0, sin(shard.mul(6.283).add(lean.x.mul(5.5)).add(lean.y.mul(3.5)).add(time.mul(0.12))).mul(0.5).add(0.5));
+          const hueF = fract(shard2.mul(0.35).add(lean.x.mul(0.6)).add(lean.y.mul(0.3)).add(u.y.mul(0.2)));
+          const prism = mx_hsvtorgb(vec3(hueF, 0.5, 1.0));
+          // the shards themselves stay a faint tint; their fracture lines and the shard catching the light carry it
+          out.assign(prism.mul(facet.mul(0.5).add(web.mul(foilBandA.mul(0.8).add(0.35))).add(foilBandA.mul(0.12))));
+        })
+        .ElseIf(foilKind.equal(3), () => {
+          const c = u.sub(vec2(0.5, 0.64)).mul(vec2(1.0, 1.25));
+          const ang = atan(c.y, c.x);
+          const rays = aaLine(abs(fract(ang.mul(48.0 / (Math.PI * 2))).sub(0.5)), 0.08).mul(detailFade(ffp, 60.0));
+          const sweep = pow(cos(ang.sub(lean.x.mul(3.2)).sub(lean.y.mul(1.6)).sub(time.mul(0.15))).mul(0.5).add(0.5), 6.0);
+          const g = u.mul(vec2(130.0, 165.0));
+          const gid = g.floor();
+          const h1 = hash(gid.x.add(gid.y.mul(173.0)).add(5.0));
+          const h2 = hash(gid.x.mul(1.71).add(gid.y.mul(37.0)).add(19.0));
+          const flake = step(0.94, h1).mul(smoothstep(0.42, 0.1, length(fract(g).sub(0.5))));
+          const glint = pow(max(sin(h2.mul(6.283).add(lean.x.mul(16.0)).add(lean.y.mul(10.0)).add(time.mul(0.4))), 0.0), 10.0);
+          const glitter = flake.mul(glint).mul(detailFade(ffp, 200.0)).mul(2.2);
+          const gold = mix(color('#E6B84C'), color('#FFF1C9'), sweep);
+          out.assign(gold.mul(rays.mul(sweep.mul(0.9).add(0.12)).add(foilBandA.mul(0.3)).add(glitter)));
+        })
+        .Else(() => {
+          out.assign(foilTint.mul(foilBandA));
+        });
+      return out;
+    })();
     const foilMask = mix(float(1.0), float(0.16), portraitTex.a);
-    const foilAdd = foilCol.mul(foilBandA.add(foilBandB)).mul(foilStrength).mul(foilMask).mul(0.26);
+    const foilAdd = foilCol.mul(foilStrength).mul(foilMask).mul(0.26);
 
     const pic = mix(backdrop, portraitRgb, portraitTex.a).add(foilAdd);
     const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.52, metalness: 0 });
@@ -674,11 +765,11 @@ export class Slab {
     const shapeMask = mix(softOrb, diamond, isLeaf);
     const twinkle = sin(time.mul(5.0).add(r1.mul(25.0))).mul(0.25).add(0.85);
 
-    mat.colorNode = mix(color('#FFD27A'), color('#FFF1C2'), isLeaf).mul(2.3).mul(twinkle).mul(this.boost);
+    mat.colorNode = mix(color('#FFD27A'), color('#FFF1C2'), isLeaf).mul(1.5).mul(twinkle).mul(this.boost);
     mat.opacityNode = shapeMask.mul(fade).mul(float(1).sub(this.dim));
-    mat.scaleNode = r1.mul(0.024).add(0.014);
+    mat.scaleNode = r1.mul(0.018).add(0.01);
     const motes = new THREE.Sprite(mat);
-    motes.count = 40;
+    motes.count = 30;
     motes.frustumCulled = false;
     motes.renderOrder = 6;
     this.body.add(motes);

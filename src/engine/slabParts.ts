@@ -17,8 +17,9 @@ import { SLAB } from './layout';
  *   printed field .. Z_F + 0.0018      portrait, plaque, stats strip
  *   block face ..... Z_F               = FACE_Z − FIELD_DEPTH
  *
- * Rarity changes the silhouette (rounded / bladed / art-deco stepped corners), the frame section and the
- * ornaments cast on top of it: bracketed bronze, prismatic blades with a gem crest, a gilded crown with gems.
+ * Rarity changes the silhouette (rounded / bladed / art-deco stepped corners, and a crown rising out of the top
+ * edge), the frame section and the corner ornaments, which grow out of the frame with a metal inlay on top: bronze
+ * brackets, steel blades with set stones, gilt art-deco corners; brilliant-cut stones in (milgrain) bezels.
  */
 
 export const W = SLAB.W;
@@ -46,6 +47,32 @@ const CORNER: Record<Rarity, Corner> = {
   mythic: { kind: 'step', c: 0.075 },
 };
 
+/**
+ * Crown of the silhouette: the top edge of the frame (and of the rim, the rim line and the rear rim that follow it)
+ * rises in an ogee to a low dome. It is the frame itself, same material and same bevel, so nothing is set on it.
+ */
+type Crest = { half: number; flat: number; rise: number; dome: number };
+
+const CREST: Record<Rarity, Crest | null> = {
+  common: null,
+  rare: { half: 0.15, flat: 0.055, rise: 0.012, dome: 0.003 },
+  epic: { half: 0.17, flat: 0.07, rise: 0.016, dome: 0.004 },
+  mythic: { half: 0.2, flat: 0.08, rise: 0.021, dome: 0.004 },
+};
+
+/** Height of the crest above the straight top edge at `x` (0 outside it; tangent to the edge where it starts). */
+function crestRise(c: Crest | null, x: number): number {
+  if (!c) return 0;
+  const ax = Math.abs(x);
+  if (ax >= c.half) return 0;
+  if (ax <= c.flat) {
+    const q = 1 - (ax / c.flat) ** 2;
+    return c.rise + c.dome * q * q;
+  }
+  const t = (c.half - ax) / (c.half - c.flat);
+  return c.rise * t * t * (3 - 2 * t);
+}
+
 /** The same corner for an outline pulled inward by `d` on every side (keeps concentric outlines concentric). */
 function inset(k: Corner, d: number): Corner {
   switch (k.kind) {
@@ -59,7 +86,7 @@ function inset(k: Corner, d: number): Corner {
 }
 
 /** Traces a w × h outline (counter-clockwise) with the given corner style into `p`. */
-function trace(p: THREE.Path, w: number, h: number, k: Corner, cx = 0, cy = 0): void {
+function trace(p: THREE.Path, w: number, h: number, k: Corner, cx = 0, cy = 0, crest: Crest | null = null): void {
   const x0 = cx - w / 2;
   const x1 = cx + w / 2;
   const y0 = cy - h / 2;
@@ -84,15 +111,22 @@ function trace(p: THREE.Path, w: number, h: number, k: Corner, cx = 0, cy = 0): 
   corner(x1, y0, 1, 0, 0, 1);
   p.lineTo(x1, y1 - L);
   corner(x1, y1, 0, 1, -1, 0);
+  if (crest) {
+    const n = 48;
+    for (let i = 0; i <= n; i++) {
+      const x = crest.half - (2 * crest.half * i) / n;
+      p.lineTo(cx + x, y1 + crestRise(crest, x));
+    }
+  }
   p.lineTo(x0 + L, y1);
   corner(x0, y1, -1, 0, 0, -1);
   p.lineTo(x0, y0 + L);
   corner(x0, y0, 0, -1, 1, 0);
 }
 
-function shapeOf(w: number, h: number, k: Corner): THREE.Shape {
+function shapeOf(w: number, h: number, k: Corner, crest: Crest | null = null): THREE.Shape {
   const s = new THREE.Shape();
-  trace(s, w, h, k);
+  trace(s, w, h, k, 0, 0, crest);
   return s;
 }
 
@@ -136,42 +170,6 @@ function layer(shape: THREE.Shape, base: number, top: number, bt: number, bs: nu
   return out;
 }
 
-/** Closed polygon → extruded plate, corner-anchored: points are measured inwards from the corner at (sx·ox, sy·oy). */
-function cornerPlate(
-  pts: [number, number][],
-  sx: number,
-  sy: number,
-  ox: number,
-  oy: number,
-  base: number,
-  height: number,
-  bev = 0.0025,
-): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  pts.forEach(([px, py], i) => {
-    const x = sx * (ox - px);
-    const y = sy * (oy - py);
-    if (i === 0) s.moveTo(x, y);
-    else s.lineTo(x, y);
-  });
-  s.closePath();
-  return layer(s, base, base + height, bev, bev * 0.6, 1, 0.5);
-}
-
-function polyPlate(pts: [number, number][], base: number, height: number, bev = 0.003): THREE.BufferGeometry {
-  const s = new THREE.Shape();
-  pts.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
-  s.closePath();
-  return layer(s, base, base + height, bev, bev * 0.7, 1, 0.5);
-}
-
-function octa(r: number, x: number, y: number, z: number, stretch = 1.5): THREE.BufferGeometry {
-  const g = new THREE.OctahedronGeometry(r, 0);
-  g.scale(1, stretch, 0.8);
-  g.translate(x, y, z);
-  return clean(g);
-}
-
 /** Domed rivet / boss, facing +z (front) or −z. */
 function rivet(x: number, y: number, z: number, r: number, face: 1 | -1 = 1, hMul = 0.55): THREE.BufferGeometry {
   const prof = [
@@ -181,7 +179,7 @@ function rivet(x: number, y: number, z: number, r: number, face: 1 | -1 = 1, hMu
     new THREE.Vector2(r * 0.6, r * hMul * 0.93),
     new THREE.Vector2(0, r * hMul),
   ];
-  const g = new THREE.LatheGeometry(prof, 14);
+  const g = new THREE.LatheGeometry(prof, 20);
   g.rotateX((face * Math.PI) / 2);
   g.translate(x, y, z);
   return clean(g);
@@ -252,6 +250,7 @@ export function slabGeometry(rarity: Rarity): SlabGeometry {
 
 function build(rarity: Rarity): SlabGeometry {
   const k = CORNER[rarity];
+  const crest = CREST[rarity];
   const casing: THREE.BufferGeometry[] = [];
   const trim: THREE.BufferGeometry[] = [];
   const gems: THREE.BufferGeometry[] = [];
@@ -264,7 +263,7 @@ function build(rarity: Rarity): SlabGeometry {
     mythic: { b: 0.03, segs: 3, crease: 0.7 },
   }[rarity];
   const frame = layer(
-    shapeOf(W - 2 * prof.b, H - 2 * prof.b, inset(k, prof.b)),
+    shapeOf(W - 2 * prof.b, H - 2 * prof.b, inset(k, prof.b), crest),
     -FACE_Z + prof.b,
     Z_F,
     prof.b,
@@ -277,7 +276,7 @@ function build(rarity: Rarity): SlabGeometry {
   {
     const outer = W - 0.012;
     const ringTop = rarityRimTop(rarity);
-    const rimShape = shapeOf(outer, H - 0.012, inset(k, 0.006));
+    const rimShape = shapeOf(outer, H - 0.012, inset(k, 0.006), crest);
     rimShape.holes.push(holeOfStyle(W - 0.098, H - 0.098, inset(k, 0.049)));
     casing.push(layer(rimShape, Z_F - prof.b, ringTop, 0.004, 0.004, 2, 0.6));
   }
@@ -317,72 +316,94 @@ function build(rarity: Rarity): SlabGeometry {
     crown.dispose();
   }
 
-  /* 5 · rarity ornaments --------------------------------------------------- */
-  let crestTop = H / 2;
-  const cornerO: [number, number] = [W / 2 - 0.007, H / 2 - 0.007];
+  /* 5 · rarity ornaments ---------------------------------------------------
+   * Corner ornaments are two-tier reliefs: the base tier is cast in the frame's own material, so the ornament grows
+   * out of the slab, and only the inset top tier is metal, an inlay with a chamfered border for the highlight to roll
+   * over. The crown is the silhouette itself (see CREST): its stones sit on the rim where the crest widens it.
+   * Stones are brilliant-cut (flat facets) in lathe-turned bezels.
+   */
+  const crestTop = H / 2 + (crest ? crest.rise + crest.dome : 0);
   const base = RIM_TOP - 0.002;
+  const T1 = 0.0055;
+  const T2 = 0.0024;
+  const top = base + T1 + T2;
+  const ox = W / 2 - 0.007;
+  const oy = H / 2 - 0.007;
+  /** corner-anchored outline → world points for the corner (sx, sy) */
+  const at = (pts: [number, number][], sx: number, sy: number): [number, number][] => pts.map(([px, py]) => [sx * (ox - px), sy * (oy - py)]);
+  /** a corner ornament: base tier in the frame material, metal inlay on top */
+  const cast = (pts: [number, number][], insetBy: number): void => {
+    const [lower, upper] = relief(pts, base, T1, T2, insetBy);
+    casing.push(lower);
+    trim.push(upper);
+  };
+  const RT = rarityRimTop(rarity);
+  /** y midway between the rim's opening and the rim line at x (the crest widens that band upwards) */
+  const rimMid = (x: number): number => H / 2 - 0.037 + crestRise(crest, x) / 2;
+  /** a stone set on the rim, in a bezel sunk into it */
+  const setStone = (r: number, x: number, milgrain = false): void => {
+    const y = rimMid(x);
+    trim.push(bezel(r, x, y, RT - 0.0002, milgrain));
+    gems.push(brilliant(r, x, y, RT + 0.0014 + 0.1 * r));
+  };
 
   if (rarity === 'rare') {
-    // cast bronze corner brackets, a riveted lintel on the crown and a copper inlay line round the field
+    // cast bronze brackets with domed rivets, a domed boss on the crown, copper fillets on the field
     const L: [number, number][] = [
-      [0, 0.032], [0.032, 0], [0.25, 0], [0.25, 0.038], [0.066, 0.038], [0.038, 0.066], [0.038, 0.25], [0, 0.25],
+      [0, 0.03], [0.03, 0], [0.22, 0], [0.22, 0.034], [0.062, 0.034], [0.034, 0.062], [0.034, 0.22], [0, 0.22],
     ];
     for (const sx of [-1, 1]) {
       for (const sy of [-1, 1]) {
-        trim.push(cornerPlate(L, sx, sy, cornerO[0], cornerO[1], base, 0.0105, 0.003));
-        trim.push(rivet(sx * (W / 2 - 0.041), sy * (H / 2 - 0.041), base + 0.0105 + 0.0012, 0.0105));
-        trim.push(rivet(sx * (W / 2 - 0.19), sy * (H / 2 - 0.0225), base + 0.0105 + 0.0012, 0.0062));
-        trim.push(rivet(sx * (W / 2 - 0.0225), sy * (H / 2 - 0.19), base + 0.0105 + 0.0012, 0.0062));
-      }
-    }
-    // lintel: a stepped bronze cap seated on the top flank
-    trim.push(polyPlate([[-0.2, H / 2 - 0.004], [-0.2, H / 2 + 0.02], [-0.15, H / 2 + 0.034], [0.15, H / 2 + 0.034], [0.2, H / 2 + 0.02], [0.2, H / 2 - 0.004]], -0.026, 0.052, 0.004));
-    trim.push(rivet(-0.12, H / 2 + 0.014, 0.026, 0.0075, 1, 0.5), rivet(0.12, H / 2 + 0.014, 0.026, 0.0075, 1, 0.5));
-    trim.push(...inlayLines(0.0035, PLATE_TOP + 0.0006));
-    crestTop = H / 2 + 0.034;
-  } else if (rarity === 'epic') {
-    // prismatic steel blades on the cut corners + a crest holding a faceted stone
-    const B: [number, number][] = [
-      [0, 0.23], [0, 0.09], [0.09, 0], [0.23, 0], [0.23, 0.03], [0.1, 0.03], [0.03, 0.1], [0.03, 0.23],
-    ];
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        trim.push(cornerPlate(B, sx, sy, cornerO[0], cornerO[1], base, 0.0115, 0.0028));
-        gems.push(octa(0.0095, sx * (W / 2 - 0.0445), sy * (H / 2 - 0.0445), base + 0.0115 + 0.006, 1.2));
-      }
-    }
-    trim.push(polyPlate([[-0.17, H / 2 - 0.006], [-0.075, H / 2 + 0.058], [0.075, H / 2 + 0.058], [0.17, H / 2 - 0.006]], -0.02, 0.046, 0.004));
-    gems.push(octa(0.04, 0, H / 2 + 0.074, 0.003, 1.45));
-    gems.push(octa(0.019, -0.13, H / 2 + 0.01, 0.026, 1.4), octa(0.019, 0.13, H / 2 + 0.01, 0.026, 1.4));
-    trim.push(...inlayLines(0.0038, PLATE_TOP + 0.0006));
-    crestTop = H / 2 + 0.114;
-  } else if (rarity === 'mythic') {
-    // gilt stepped corner pieces with stone bosses, a three-peaked crown, a gold fillet round every printed zone
-    const Z: [number, number][] = [
-      [0, 0.07], [0.035, 0.07], [0.035, 0.035], [0.07, 0.035], [0.07, 0], [0.26, 0], [0.26, 0.032],
-      [0.108, 0.032], [0.108, 0.108], [0.032, 0.108], [0.032, 0.26], [0, 0.26],
-    ];
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        trim.push(cornerPlate(Z, sx, sy, cornerO[0], cornerO[1], base, 0.011, 0.003));
-        trim.push(rivet(sx * (W / 2 - 0.077), sy * (H / 2 - 0.077), base + 0.011 + 0.001, 0.0235, 1, 0.5));
-        gems.push(octa(0.0125, sx * (W / 2 - 0.077), sy * (H / 2 - 0.077), base + 0.011 + 0.0105, 1.25));
-        for (const t of [0.15, 0.21]) {
-          trim.push(rivet(sx * (W / 2 - 0.0175), sy * (H / 2 - t), base + 0.011 + 0.0008, 0.0052, 1, 0.6));
-          trim.push(rivet(sx * (W / 2 - t), sy * (H / 2 - 0.0175), base + 0.011 + 0.0008, 0.0052, 1, 0.6));
+        cast(at(L, sx, sy), 0.0075);
+        trim.push(rivet(sx * (W / 2 - 0.038), sy * (H / 2 - 0.038), top - 0.0004, 0.0088, 1, 0.62));
+        for (const t of [0.12, 0.18]) {
+          trim.push(rivet(sx * (W / 2 - t), sy * (H / 2 - 0.024), top - 0.0003, 0.0042, 1, 0.7));
+          trim.push(rivet(sx * (W / 2 - 0.024), sy * (H / 2 - t), top - 0.0003, 0.0042, 1, 0.7));
         }
       }
     }
-    trim.push(polyPlate([
-      [-0.23, H / 2 - 0.006], [-0.23, H / 2 + 0.046], [-0.15, H / 2 + 0.076], [-0.095, H / 2 + 0.036],
-      [0, H / 2 + 0.128], [0.095, H / 2 + 0.036], [0.15, H / 2 + 0.076], [0.23, H / 2 + 0.046], [0.23, H / 2 - 0.006],
-    ], -0.022, 0.048, 0.004));
-    gems.push(octa(0.026, 0, H / 2 + 0.05, 0.014, 1.35));
-    gems.push(octa(0.013, -0.15, H / 2 + 0.042, 0.022, 1.3), octa(0.013, 0.15, H / 2 + 0.042, 0.022, 1.3));
-    trim.push(...inlayLines(0.0045, PLATE_TOP + 0.0006));
-    // gilt strip along the foot
-    trim.push(polyPlate([[-0.22, -H / 2 + 0.006], [-0.22, -H / 2 - 0.012], [-0.17, -H / 2 - 0.02], [0.17, -H / 2 - 0.02], [0.22, -H / 2 - 0.012], [0.22, -H / 2 + 0.006]], -0.026, 0.052, 0.003));
-    crestTop = H / 2 + 0.128;
+    trim.push(rivet(0, rimMid(0), RT - 0.0004, 0.0095, 1, 0.55));
+    for (const sx of [-1, 1]) trim.push(rivet(sx * 0.085, rimMid(sx * 0.085), RT - 0.0003, 0.0042, 1, 0.7));
+    trim.push(...inlayLines(0.0032, PLATE_TOP + 0.0006));
+  } else if (rarity === 'epic') {
+    // prismatic steel blades on the cut corners, each with a set stone; three stones on the crown
+    const B: [number, number][] = [
+      [0, 0.2], [0, 0.088], [0.088, 0], [0.2, 0], [0.2, 0.028], [0.1, 0.028], [0.028, 0.1], [0.028, 0.2],
+    ];
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        cast(at(B, sx, sy), 0.0085);
+        const gx = sx * (W / 2 - 0.061);
+        const gy = sy * (H / 2 - 0.061);
+        trim.push(bezel(0.0085, gx, gy, top - 0.0006));
+        gems.push(brilliant(0.0085, gx, gy, top + 0.0012));
+      }
+    }
+    setStone(0.0135, 0);
+    for (const sx of [-1, 1]) setStone(0.006, sx * 0.1);
+    trim.push(...inlayLines(0.0036, PLATE_TOP + 0.0006));
+  } else if (rarity === 'mythic') {
+    // gilt art-deco stepped corners with a set stone and milgrain, three stones on the crown, gold fillets
+    const Z: [number, number][] = [
+      [0, 0.064], [0.032, 0.064], [0.032, 0.032], [0.064, 0.032], [0.064, 0], [0.22, 0], [0.22, 0.03],
+      [0.1, 0.03], [0.1, 0.1], [0.03, 0.1], [0.03, 0.22], [0, 0.22],
+    ];
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        cast(at(Z, sx, sy), 0.0072);
+        const gx = sx * (W / 2 - 0.074);
+        const gy = sy * (H / 2 - 0.074);
+        trim.push(bezel(0.0115, gx, gy, top - 0.0006, true));
+        gems.push(brilliant(0.0115, gx, gy, top + 0.0016));
+        for (const t of [0.15, 0.195]) {
+          trim.push(rivet(sx * (W / 2 - 0.022), sy * (H / 2 - t), top - 0.0003, 0.0038, 1, 0.75));
+          trim.push(rivet(sx * (W / 2 - t), sy * (H / 2 - 0.022), top - 0.0003, 0.0038, 1, 0.75));
+        }
+      }
+    }
+    setStone(0.013, 0, true);
+    for (const sx of [-1, 1]) setStone(0.0068, sx * 0.115, true);
+    trim.push(...inlayLines(0.0042, PLATE_TOP + 0.0006));
   }
 
   /* 6 · gasket + pins + glass ------------------------------------------------- */
@@ -416,8 +437,8 @@ function build(rarity: Rarity): SlabGeometry {
     }
   }
 
-  const lineShape = shapeOf(W - 0.034, H - 0.034, inset(k, 0.017));
-  lineShape.holes.push(holeOfStyle(W - 0.05, H - 0.05, inset(k, 0.025)));
+  const lineShape = shapeOf(W - 0.034, H - 0.034, inset(k, 0.017), crest);
+  lineShape.holes.push(holeOfStyle(W - 0.05, H - 0.05, inset(k, 0.025), crest));
 
   const glassShape = shapeOf(W - 0.1, H - 0.1, inset(k, 0.05));
   const glass = new THREE.ExtrudeGeometry(glassShape, {
@@ -430,7 +451,7 @@ function build(rarity: Rarity): SlabGeometry {
   });
 
   // rear vault rim, framing the engraved backplate (same silhouette as the front)
-  const backRim = shapeOf(W - 0.016, H - 0.016, inset(k, 0.008));
+  const backRim = shapeOf(W - 0.016, H - 0.016, inset(k, 0.008), crest);
   backRim.holes.push(holeOfStyle(W - 0.11, H - 0.11, inset(k, 0.055)));
   const back = new THREE.ExtrudeGeometry(backRim, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 3, curveSegments: 16 });
   back.translate(0, 0, -FACE_Z - 0.007);
@@ -452,9 +473,9 @@ function build(rarity: Rarity): SlabGeometry {
 }
 
 /** Hole outline with an explicit corner style (the rim / gasket / glass openings follow the silhouette). */
-function holeOfStyle(w: number, h: number, k: Corner): THREE.Path {
+function holeOfStyle(w: number, h: number, k: Corner, crest: Crest | null = null): THREE.Path {
   const p = new THREE.Path();
-  trace(p, w, h, k);
+  trace(p, w, h, k, 0, 0, crest);
   return p;
 }
 
@@ -475,4 +496,98 @@ function inlayLines(width: number, z: number): THREE.BufferGeometry[] {
     out.push(layer(s, z - 0.0008, z + 0.0012, 0.0006, 0.0004, 1, 0.6));
   }
   return out;
+}
+
+/* ── ornament helpers ───────────────────────────────────────────────────── */
+function shapeFrom(pts: [number, number][]): THREE.Shape {
+  const sh = new THREE.Shape();
+  pts.forEach(([x, y], i) => (i === 0 ? sh.moveTo(x, y) : sh.lineTo(x, y)));
+  sh.closePath();
+  return sh;
+}
+
+/** Miter offset of a simple polygon (either winding): `d` > 0 grows it, `d` < 0 shrinks it. */
+function offsetPoly(pts: [number, number][], d: number): [number, number][] {
+  const n = pts.length;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = pts[i]!;
+    const [x1, y1] = pts[(i + 1) % n]!;
+    area += x0 * y1 - x1 * y0;
+  }
+  const sgn = area > 0 ? 1 : -1; // outward normal of edge (dx, dy) is sgn·(dy, −dx)
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + n) % n]!;
+    const b = pts[(i + 1) % n]!;
+    const e0 = [p[0] - a[0], p[1] - a[1]];
+    const e1 = [b[0] - p[0], b[1] - p[1]];
+    const l0 = Math.hypot(e0[0]!, e0[1]!) || 1;
+    const l1 = Math.hypot(e1[0]!, e1[1]!) || 1;
+    const n0 = [(sgn * e0[1]!) / l0, (-sgn * e0[0]!) / l0];
+    const n1 = [(sgn * e1[1]!) / l1, (-sgn * e1[0]!) / l1];
+    let mx = n0[0]! + n1[0]!;
+    let my = n0[1]! + n1[1]!;
+    const ml = Math.hypot(mx, my) || 1;
+    mx /= ml;
+    my /= ml;
+    const k = Math.min(2.6, 1 / Math.max(0.2, mx * n0[0]! + my * n0[1]!));
+    return [p[0] + mx * d * k, p[1] + my * d * k] as [number, number];
+  });
+}
+
+/** Two-tier ornament on the face: a rounded base plate, then an inset chamfered top plate (an engraved border). */
+function relief(pts: [number, number][], base: number, t1: number, t2: number, insetBy: number): THREE.BufferGeometry[] {
+  const lower = layer(shapeFrom(pts), base, base + t1, 0.0019, 0.0011, 3, 0.75);
+  const upper = layer(shapeFrom(offsetPoly(pts, -insetBy)), base + t1 - 0.0008, base + t1 + t2, 0.0011, 0.0006, 2, 0.75);
+  return [lower, upper];
+}
+
+/** Brilliant-cut stone facing +z: octagonal table, crown and pavilion as flat facets. */
+function brilliant(r: number, x: number, y: number, z: number): THREE.BufferGeometry {
+  const prof = [
+    new THREE.Vector2(0.0001, -0.62 * r),
+    new THREE.Vector2(r, 0),
+    new THREE.Vector2(r, 0.06 * r),
+    new THREE.Vector2(0.78 * r, 0.24 * r),
+    new THREE.Vector2(0.54 * r, 0.34 * r),
+    new THREE.Vector2(0.0001, 0.34 * r),
+  ];
+  const lathe = new THREE.LatheGeometry(prof, 8, Math.PI / 8);
+  const flat = lathe.toNonIndexed();
+  lathe.dispose();
+  flat.computeVertexNormals();
+  flat.rotateX(Math.PI / 2);
+  flat.translate(x, y, z);
+  return clean(flat);
+}
+
+/** Lathe-turned bezel cup holding a stone of radius `r` (milgrain beads round its lip on the gilt slab). */
+function bezel(r: number, x: number, y: number, z: number, milgrain = false): THREE.BufferGeometry {
+  const prof = [
+    new THREE.Vector2(0.9 * r, -0.0022),
+    new THREE.Vector2(1.34 * r, -0.0022),
+    new THREE.Vector2(1.38 * r, 0.0004),
+    new THREE.Vector2(1.3 * r, 0.16 * r + 0.0012),
+    new THREE.Vector2(1.06 * r, 0.2 * r + 0.0014),
+    new THREE.Vector2(0.96 * r, 0.12 * r + 0.0008),
+  ];
+  const ring = new THREE.LatheGeometry(prof, 28);
+  ring.rotateX(Math.PI / 2);
+  ring.translate(x, y, z);
+  const parts = [clean(ring)];
+  ring.dispose();
+  if (milgrain) {
+    const beads = 18;
+    const br = Math.max(0.0011, r * 0.11);
+    for (let i = 0; i < beads; i++) {
+      const a = (i / beads) * Math.PI * 2;
+      const b = new THREE.IcosahedronGeometry(br, 1);
+      b.translate(x + Math.cos(a) * 1.52 * r, y + Math.sin(a) * 1.52 * r, z + 0.0002);
+      parts.push(clean(b));
+      b.dispose();
+    }
+  }
+  const m = mergeGeometries(parts, false);
+  for (const g of parts) g.dispose();
+  return m!;
 }
