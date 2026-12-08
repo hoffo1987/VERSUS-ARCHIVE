@@ -6,6 +6,7 @@ import {
   type SignatureSet,
   burst,
   canvasTex,
+  embers,
   emblem,
   flakes,
   fly,
@@ -25,6 +26,7 @@ import {
   sprite,
   spriteMat,
   starPts,
+  streaks,
   text,
   word,
 } from '../kit';
@@ -107,6 +109,19 @@ function heart(c: CanvasRenderingContext2D, cx: number, cy: number, r: number): 
   c.bezierCurveTo(cx - r * 1.3, cy - r * 0.1, cx - r * 0.7, cy - r * 1.1, cx, cy - r * 0.45);
   c.bezierCurveTo(cx + r * 0.7, cy - r * 1.1, cx + r * 1.3, cy - r * 0.1, cx, cy + r * 0.9);
   c.closePath();
+}
+
+/** RPG menu window (FF blue gradient, white rounded border). */
+function rpgWindow(c: CanvasRenderingContext2D, w: number, h: number): void {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, '#3A4FC8');
+  g.addColorStop(1, '#0C1660');
+  c.fillStyle = g;
+  rrect(c, w * 0.02, h * 0.06, w * 0.96, h * 0.88, h * 0.16);
+  c.fill();
+  c.strokeStyle = '#F4F4F4';
+  c.lineWidth = h * 0.07;
+  c.stroke();
 }
 
 /* ── canvas drawings ────────────────────────────────────────────────────── */
@@ -436,6 +451,171 @@ const drawPyramid: Draw = (c, w, h) => {
   }
 };
 
+/** Ode to Joy notes. */
+const drawJoy: Draw = (c, w, h) => {
+  glow(c, '#FFFFFF', w * 0.03, () => {
+    c.fillStyle = '#F4F6FA';
+    c.strokeStyle = '#F4F6FA';
+    c.lineWidth = w * 0.02;
+    const notes: [number, number][] = [[0.15, 0.6], [0.32, 0.5], [0.5, 0.45], [0.68, 0.55], [0.86, 0.4]];
+    for (const [x, y] of notes) {
+      c.beginPath();
+      c.ellipse(w * x, h * y, w * 0.05, h * 0.075, -0.4, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.moveTo(w * (x + 0.045), h * y);
+      c.lineTo(w * (x + 0.045), h * (y - 0.4));
+      c.stroke();
+    }
+    c.beginPath();
+    c.moveTo(w * 0.555, h * 0.05);
+    c.lineTo(w * 0.725, h * 0.15);
+    c.lineWidth = w * 0.035;
+    c.stroke();
+  });
+};
+
+/** An AT Field octagon outline. */
+const drawOctagon: Draw = (c, w, h) => {
+  glow(c, '#FF9A2A', w * 0.05, () => poly(c, ngonPts(w / 2, h / 2, w * 0.44, 8, Math.PI / 8), { stroke: '#FFC070', lineWidth: w * 0.025 }));
+};
+
+/** Milim's honey jar label. */
+const drawHoney: Draw = (c, w, h) => {
+  c.fillStyle = '#FFF3D0';
+  rrect(c, w * 0.05, h * 0.15, w * 0.9, h * 0.7, w * 0.08);
+  c.fill();
+  text(c, 'HONEY', { x: w / 2, y: h * 0.5, size: h * 0.36, fill: '#B06A10', weight: 800 });
+};
+
+/** A tiny falling man in a suit (Geese, off his tower). */
+const drawFaller: Draw = (c, w, h) => {
+  c.fillStyle = '#EDE8DC';
+  c.strokeStyle = '#EDE8DC';
+  c.lineWidth = w * 0.08;
+  c.beginPath();
+  c.arc(w * 0.5, h * 0.78, w * 0.1, 0, TAU);
+  c.fill();
+  c.beginPath();
+  c.moveTo(w * 0.5, h * 0.7);
+  c.lineTo(w * 0.5, h * 0.4);
+  c.moveTo(w * 0.5, h * 0.62);
+  c.lineTo(w * 0.2, h * 0.85);
+  c.moveTo(w * 0.5, h * 0.62);
+  c.lineTo(w * 0.82, h * 0.88);
+  c.moveTo(w * 0.5, h * 0.4);
+  c.lineTo(w * 0.28, h * 0.1);
+  c.moveTo(w * 0.5, h * 0.4);
+  c.lineTo(w * 0.74, h * 0.14);
+  c.stroke();
+};
+
+/** FF window reading "ULTIMA". */
+const drawUltimaBox: Draw = (c, w, h) => {
+  rpgWindow(c, w, h);
+  text(c, 'ULTIMA', { x: w / 2, y: h * 0.52, size: h * 0.46, font: 'serif', fill: '#FFFFFF', weight: 700 });
+};
+
+/** The Radiance's moth wings of light. */
+const drawMoth: Draw = (c, w, h) => {
+  const g = c.createRadialGradient(w / 2, h * 0.55, 0, w / 2, h * 0.55, w * 0.5);
+  g.addColorStop(0, 'rgba(255,250,230,0.95)');
+  g.addColorStop(0.6, 'rgba(255,230,180,0.55)');
+  g.addColorStop(1, 'rgba(242,140,40,0)');
+  c.fillStyle = g;
+  for (const sd of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(w * 0.5, h * 0.5);
+    c.bezierCurveTo(w * (0.5 + sd * 0.15), h * 0.05, w * (0.5 + sd * 0.48), h * 0.02, w * (0.5 + sd * 0.47), h * 0.3);
+    c.bezierCurveTo(w * (0.5 + sd * 0.46), h * 0.5, w * (0.5 + sd * 0.25), h * 0.52, w * 0.5, h * 0.55);
+    c.bezierCurveTo(w * (0.5 + sd * 0.3), h * 0.62, w * (0.5 + sd * 0.38), h * 0.92, w * (0.5 + sd * 0.12), h * 0.92);
+    c.closePath();
+    c.fill();
+  }
+  c.strokeStyle = 'rgba(255,255,255,0.7)';
+  c.lineWidth = w * 0.006;
+  for (const sd of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      c.beginPath();
+      c.moveTo(w * 0.5, h * 0.52);
+      c.quadraticCurveTo(w * (0.5 + sd * (0.15 + i * 0.07)), h * (0.25 + i * 0.03), w * (0.5 + sd * (0.3 + i * 0.04)), h * (0.1 + i * 0.12));
+      c.stroke();
+    }
+  }
+};
+
+/** Shadaloo's winged skull, in psycho purple. */
+const drawShadaloo: Draw = (c, w, h) => {
+  glow(c, '#B040FF', w * 0.05, () => {
+    c.fillStyle = '#E8D8F4';
+    for (const sd of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(w * 0.5, h * 0.4);
+      for (let i = 0; i < 4; i++) {
+        c.lineTo(w * (0.5 + sd * (0.2 + i * 0.08)), h * (0.18 + i * 0.05));
+        c.lineTo(w * (0.5 + sd * (0.17 + i * 0.08)), h * (0.3 + i * 0.05));
+      }
+      c.lineTo(w * (0.5 + sd * 0.2), h * 0.55);
+      c.closePath();
+      c.fill();
+    }
+    c.beginPath();
+    c.ellipse(w * 0.5, h * 0.48, w * 0.15, h * 0.16, 0, 0, TAU);
+    c.fill();
+    rrect(c, w * 0.42, h * 0.58, w * 0.16, h * 0.14, w * 0.02);
+    c.fill();
+  });
+  c.fillStyle = '#2A0A3A';
+  for (const sd of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(w * (0.5 + sd * 0.06), h * 0.47, w * 0.04, h * 0.05, sd * 0.3, 0, TAU);
+    c.fill();
+  }
+  poly(c, [[w * 0.5, h * 0.52], [w * 0.48, h * 0.57], [w * 0.52, h * 0.57]], { fill: '#2A0A3A' });
+};
+
+/** Sinestro Corps emblem: a yellow ring around a sharp, dagger-like crest. */
+const drawSinestro: Draw = (c, w, h) => {
+  glow(c, '#F5C400', w * 0.06, () => {
+    c.strokeStyle = '#FFE14A';
+    c.lineWidth = w * 0.06;
+    c.beginPath();
+    c.arc(w / 2, h / 2, w * 0.36, 0, TAU);
+    c.stroke();
+    poly(c, [[w * 0.5, h * 0.06], [w * 0.6, h * 0.4], [w * 0.92, h * 0.5], [w * 0.6, h * 0.6], [w * 0.5, h * 0.94], [w * 0.4, h * 0.6], [w * 0.08, h * 0.5], [w * 0.4, h * 0.4]], { fill: '#FFE14A' });
+  });
+  c.fillStyle = '#1A0A14';
+  c.beginPath();
+  c.arc(w / 2, h / 2, w * 0.1, 0, TAU);
+  c.fill();
+};
+
+/** House of Zod crest: a Kryptonian glyph in a shield. */
+const drawZod: Draw = (c, w, h) => {
+  glow(c, '#C62828', w * 0.04, () => {
+    c.strokeStyle = '#E8E8EE';
+    c.lineWidth = w * 0.03;
+    c.beginPath();
+    c.moveTo(w * 0.5, h * 0.06);
+    c.lineTo(w * 0.94, h * 0.32);
+    c.lineTo(w * 0.5, h * 0.95);
+    c.lineTo(w * 0.06, h * 0.32);
+    c.closePath();
+    c.stroke();
+  });
+  c.strokeStyle = '#C62828';
+  c.lineWidth = w * 0.045;
+  c.beginPath();
+  c.moveTo(w * 0.3, h * 0.3);
+  c.lineTo(w * 0.7, h * 0.3);
+  c.lineTo(w * 0.36, h * 0.62);
+  c.lineTo(w * 0.64, h * 0.62);
+  c.moveTo(w * 0.5, h * 0.62);
+  c.lineTo(w * 0.5, h * 0.8);
+  c.moveTo(w * 0.36, h * 0.46);
+  c.lineTo(w * 0.64, h * 0.46);
+  c.stroke();
+};
 
 /* ── the set ────────────────────────────────────────────────────────────── */
 
@@ -984,6 +1164,457 @@ const SET: SignatureSet = {
     s.drop(bullet, 0.8, 0.12);
     emblem(s, drawPyramid, { t: 0.2, w: 0.9, at: s.p(0, 1.2, -0.3), blend: 'alpha', pop: 0.2, hold: 0.45, drift: 1.05 });
     word(s, "L'HO FATTO 35 MINUTI FA.", { t: 0.48, w: 1.7, where: 'below', fill: '#F6E6B0', stroke: '#3A2A6A', hold: 0.42 });
+  },
+  /* ── epics: small set pieces ─────────────────────────────────────────── */
+
+  // Cell — the white stone tiles of the Cell Games ring punch up round the pedestal; then a Kamehameha charges in his cupped hands and fires: "PERFETTO!"
+  cell: (s) => {
+    const tileM = solidMat(s, '#E9E3EF', { metal: 0.05, rough: 0.75, emissive: '#2A2830', emissiveIntensity: 0.4 });
+    const tileG = new THREE.BoxGeometry(0.26, 0.06, 0.26);
+    const ring = s.fx.add(new THREE.Group());
+    const spots: [number, number][] = [];
+    for (let i = -3; i <= 3; i++) {
+      spots.push([i * 0.3, -0.5], [i * 0.3, 0.75]);
+    }
+    for (const z of [-0.2, 0.05, 0.3, 0.55]) spots.push([-0.95, z], [0.95, z]);
+    spots.forEach(([x, z], i) => {
+      const at = floorAt(s, x, z, 0.03);
+      const t = (Math.abs(x) + Math.abs(z - 0.1)) * 0.08;
+      const tile = prop(s, tileG, tileM, at.clone().setY(at.y - 0.12), ring);
+      tile.rotation.y = Math.atan2(s.toCam.x, s.toCam.z);
+      tile.visible = false;
+      s.at(t, () => (tile.visible = true));
+      s.tl.to(tile.position, { y: at.y, duration: 0.1, ease: 'back.out(3)' }, t);
+      if (i % 3 === 0) s.at(t + 0.05, () => smoke(s, at, { color: ['#CFC7B8', '#A8A196'], count: 2, spread: 0.08, size: [0.08, 0.14] }));
+    });
+    s.at(0.05, () => s.fx.shake(0.12));
+    sfx(s, 0.02, 'mythic_rumble', 0.3, 1.4);
+    s.drop(ring, 1.0, 0.22);
+    // Kamehameha
+    const hands = s.p(-0.82, -0.2, 0.3);
+    const orb = rig(s, hands);
+    prop(s, new THREE.SphereGeometry(0.06, 16, 12), glowMat(s, '#E6F6FF', { intensity: 3 }).material, undefined, orb);
+    prop(s, new THREE.SphereGeometry(0.13, 18, 14), glowMat(s, '#3FA9F5', { intensity: 2.4, fresnel: true }).material, undefined, orb);
+    popIn(s, orb, 0.18, 0.3, 1.3, 'power2.in');
+    burst(s, { count: 22, at: hands, spread: 0.45, velocity: { radial: [-1.6, -1.0] }, life: [0.22, 0.3], size: [0.01, 0.02], color: ['#7CC8FF', '#FFFFFF'], shape: 'spark', stretch: 0.05, intensity: [1.8, 2.6], delay: [0.18, 0.36] });
+    s.at(0.18, () => s.fx.light(hands, { color: '#3FA9F5', intensity: 18, attack: 0.3, duration: 0.7, distance: 3 }));
+    sfx(s, 0.18, 'mythic_charge', 0.3, 1.2);
+    word(s, 'KA-ME-HA-ME...', { t: 0.18, w: 1.4, fill: '#E6F6FF', stroke: '#1F4A2A', skew: -0.12, hold: 0.24 });
+    s.at(0.5, () => {
+      s.fx.beam(hands, s.p(2.6, 1.6, 0.6), { color: '#5BBEFF', width: 0.2, duration: 0.38, intensity: 3.2, attack: 0.03 });
+      s.fx.flash('#D8F0FF', 0.2, 0.25);
+      s.fx.shake(0.22);
+      s.fx.fov(2.5);
+      sparks(s, hands, { color: ['#FFFFFF', '#5BBEFF'], count: 22, dir: dirOf(s, 1, 0.6), cone: 0.9, speed: [3, 6] });
+    });
+    sfx(s, 0.5, 'mythic_laser', 0.4, 0.95);
+    s.drop(orb, 0.5, 0.05);
+    word(s, 'PERFETTO!', { t: 0.56, w: 1.25, where: 'below', fill: '#C6F07A', stroke: '#2A1A30', skew: -0.15, hold: 0.42 });
+  },
+
+  // Kaworu — he hums the Ode to Joy, its notes drifting past; then orange octagons of his A.T. Field ripple out in front of the slab, absolute.
+  'kaworu-nagisa': (s) => {
+    const notes = emblem(s, drawJoy, { t: 0, w: 1.1, aspect: 0.45, px: 512, at: s.p(-0.4, 0.95, 0.05), blend: 'add', pop: 0.2, ease: 'power2.out', hold: 0.5 });
+    s.tl.to(notes.obj.position, { x: `+=${(s.right.x * 0.5).toFixed(3)}`, z: `+=${(s.right.z * 0.5).toFixed(3)}`, y: '+=0.12', duration: 0.95, ease: 'none' }, 0);
+    motes(s, s.p(-0.2, 0.9, 0), { color: ['#FFFFFF', '#DCE3EA'], count: 14, spread: 0.4, speed: [0.1, 0.3] });
+    sfx(s, 0, 'rarity_epic', 0.25, 1.3);
+    // the A.T. Field: concentric octagons rippling outward, one after another
+    const tex = canvasTex(s, drawOctagon, 256);
+    const center = s.p(0.15, 0.0, 0.45);
+    const field = s.fx.add(new THREE.Group());
+    for (let i = 0; i < 4; i++) {
+      const t = 0.26 + i * 0.08;
+      const m = spriteMat(s, tex, { blend: 'add', opacity: 0 });
+      const oct = prop(s, new THREE.PlaneGeometry(1, 1), m, center, field);
+      oct.quaternion.copy(s.fx.camera.quaternion);
+      oct.renderOrder = 32;
+      oct.scale.setScalar(0.3);
+      s.tl.set(m, { opacity: 0.95 }, t);
+      s.tl.to(oct.scale, { x: 2.2 + i * 0.25, y: 2.2 + i * 0.25, z: 1, duration: 0.45, ease: 'power2.out' }, t);
+      s.tl.to(m, { opacity: 0, duration: 0.3, ease: 'power1.in' }, t + 0.18);
+    }
+    s.at(0.26, () => {
+      s.fx.light(center, { color: '#FF9A2A', intensity: 24, duration: 0.6, distance: 4 });
+      s.fx.shock(center, { strength: 0.03, radius: 0.45, duration: 0.45 });
+      s.fx.shake(0.14);
+      glint(s, center, { color: '#FFE0B0', size: 0.5 });
+    });
+    sfx(s, 0.26, 'mythic_glass', 0.35, 1.3);
+    s.drop(field, 0.9, 0.05);
+    word(s, 'A.T. FIELD', { t: 0.4, w: 1.1, where: 'below', fill: '#FFC070', stroke: '#4A0A12', halo: '#D2122E', hold: 0.42 });
+  },
+
+  // Milim — a jar of honey pops up beside her (that's all it takes to buy her)... then DRAGO NOVA: a pink-and-blue star beam tears into the sky.
+  'milim-nava': (s) => {
+    const jarAt = floorAt(s, -0.78, 0.35, 0.02);
+    const jar = upright(s, jarAt);
+    prop(s, new THREE.CylinderGeometry(0.1, 0.09, 0.2, 20), glowMat(s, '#FFB020', { intensity: 1.5, opacity: 0.9, blend: 'alpha' }).material, [0, 0.1, 0], jar);
+    prop(s, new THREE.CylinderGeometry(0.105, 0.105, 0.04, 20), solidMat(s, '#C8102E', { metal: 0.2, rough: 0.5 }), [0, 0.22, 0], jar);
+    plate(s, jar, drawHoney, 0.17, 0.5, 128).position.set(0, 0.1, 0.1);
+    popIn(s, jar, 0, 0.18, 1.7, 'back.out(2.6)');
+    s.at(0.12, () => {
+      glint(s, jarAt.clone().setY(jarAt.y + 0.38), { color: '#FFF0B0', size: 0.3 });
+      flakes(s, jarAt.clone().setY(jarAt.y + 0.3), { shape: 'star', color: ['#FF4F9A', '#3FA9F5', '#FFE14A'], count: 10, spread: 0.12, blend: 'add', gravity: 0.6 });
+    });
+    sfx(s, 0.1, 'mythic_coin', 0.25, 1.4);
+    s.drop(jar, 1.0, 0.2);
+    // Drago Nova: charge between the fists, then a twin-colour beam skyward
+    const fist = s.p(0.72, 0.1, 0.3);
+    const orb = rig(s, fist);
+    prop(s, new THREE.SphereGeometry(0.09, 16, 12), glowMat(s, '#FF4F9A', { intensity: 2.8, fresnel: true }).material, undefined, orb);
+    prop(s, new THREE.SphereGeometry(0.05, 12, 8), glowMat(s, '#E6F4FF', { intensity: 3 }).material, undefined, orb);
+    popIn(s, orb, 0.22, 0.24, 1.4, 'power2.in');
+    s.tl.to(orb.rotation, { z: 8, duration: 0.3 }, 0.22);
+    s.at(0.22, () => s.fx.light(fist, { color: '#FF4F9A', intensity: 16, attack: 0.24, duration: 0.6, distance: 3 }));
+    sfx(s, 0.22, 'mythic_charge', 0.3, 1.6);
+    s.at(0.48, () => {
+      const sky = s.p(1.3, 3.4, 0.2);
+      s.fx.beam(fist, sky, { color: '#FF4F9A', width: 0.22, duration: 0.42, intensity: 3, attack: 0.03 });
+      s.fx.beam(fist, sky, { color: '#3FA9F5', width: 0.1, duration: 0.42, intensity: 3.4, attack: 0.05 });
+      s.fx.flash('#FFD0E6', 0.22, 0.25);
+      s.fx.shake(0.24);
+      s.fx.fov(2.5);
+      s.fx.shock(fist, { strength: 0.035, radius: 0.4, duration: 0.4 });
+      motes(s, fist, { color: ['#FF4F9A', '#3FA9F5', '#FFFFFF'], count: 30, spread: 0.3, speed: [0.6, 1.6], shape: 'star' });
+    });
+    sfx(s, 0.48, 'mythic_explosion', 0.4, 1.15);
+    s.drop(orb, 0.48, 0.05);
+    word(s, 'DRAGO NOVA!', { t: 0.5, w: 1.35, fill: '#FFFFFF', stroke: '#FF4F9A', halo: '#3FA9F5', skew: -0.15, italic: true, hold: 0.42 });
+  },
+
+  // Geese Howard — Double Reppuken: two blue wind-blades skate across the stone; a "HA!" ... and far off, a tiny Geese drops from his tower. Again.
+  'geese-howard': (s) => {
+    const waveM = (): THREE.Group => {
+      const g = upright(s, floorAt(s, 0.2, 0.35, 0));
+      const tex = canvasTex(s, (c, w, h) => {
+        const gr = c.createLinearGradient(0, h, 0, 0);
+        gr.addColorStop(0, 'rgba(220,235,255,1)');
+        gr.addColorStop(0.5, 'rgba(61,111,224,0.8)');
+        gr.addColorStop(1, 'rgba(61,111,224,0)');
+        c.fillStyle = gr;
+        c.beginPath();
+        c.moveTo(w * 0.1, h);
+        c.quadraticCurveTo(w * 0.1, h * 0.2, w * 0.4, 0);
+        c.quadraticCurveTo(w * 0.5, h * 0.4, w * 0.6, h * 0.15);
+        c.quadraticCurveTo(w * 0.75, h * 0.5, w * 0.95, h);
+        c.closePath();
+        c.fill();
+      }, 128, 1.6);
+      prop(s, new THREE.PlaneGeometry(0.5, 0.8), spriteMat(s, tex, { blend: 'add', color: '#9EC0FF' }), [0, 0.4, 0], g);
+      prop(s, new THREE.PlaneGeometry(0.34, 0.55), spriteMat(s, tex, { blend: 'add' }), [0, 0.28, 0.01], g);
+      return g;
+    };
+    [0, 0.2].forEach((t, i) => {
+      const w = waveM();
+      const a = floorAt(s, 0.35, 0.35, 0);
+      const b = floorAt(s, 2.2, 0.45, 0);
+      w.position.copy(a);
+      w.visible = false;
+      s.at(t, () => {
+        w.visible = true;
+        sparks(s, a, { color: ['#FFFFFF', '#3D6FE0'], count: 8, dir: s.right, cone: 0.8, speed: [1.5, 3] });
+        s.fx.light(a, { color: '#3D6FE0', intensity: 14, duration: 0.4, distance: 3 });
+      });
+      s.tl.to(w.position, { x: b.x, z: b.z, duration: 0.4, ease: 'power1.in' }, t);
+      s.tl.fromTo(w.scale, { y: 0.4 }, { y: 1.15, duration: 0.12, ease: 'power2.out', immediateRender: false }, t);
+      s.at(t + 0.05, () => streaks(s, a.clone().setY(a.y + 0.1), s.right, { count: 6, spread: [0.1, 0.06, 0.05], color: ['#9EC0FF', '#FFFFFF'] }));
+      s.drop(w, t + 0.4, 0.06);
+      sfx(s, t, 'card_whoosh', 0.35, 0.8 + i * 0.15);
+    });
+    word(s, 'REPPUKEN!', { t: 0.02, w: 1.25, fill: '#EDE8DC', stroke: '#1A2A5A', halo: '#3D6FE0', skew: -0.18, italic: true, hold: 0.36 });
+    // ...and somewhere in South Town, the long way down
+    const fall = sprite(s, { w: 0.24, at: s.p(-1.35, 1.5, -0.3), blend: 'alpha', opacity: 0, draw: drawFaller });
+    s.tl.set(fall.mat, { opacity: 0.9 }, 0.5);
+    s.tl.to(fall.obj.position, { y: `-=${0.9}`, duration: 0.45, ease: 'power1.in' }, 0.5);
+    s.tl.to(fall.mesh.rotation, { z: 2.4, duration: 0.45, ease: 'none' }, 0.5);
+    s.drop(fall.obj, 0.95, 0.1);
+    word(s, 'AAAAH...', { t: 0.52, w: 0.7, at: s.p(-1.0, 1.45, -0.25), fill: '#EDE8DC', stroke: '#22232B', hold: 0.35 });
+  },
+
+  // Terra — Trance: green magicite shards orbit her in pink light; then ULTIMA, called from the battle menu, swells into a green-white sphere.
+  'terra-branford': (s) => {
+    const shardsArr: THREE.Mesh[] = [];
+    const magM = glowMat(s, '#7CF0A0', { intensity: 2.4, fresnel: true });
+    for (let i = 0; i < 5; i++) {
+      const m = prop(s, new THREE.OctahedronGeometry(0.06, 0), magM.material, s.center);
+      m.scale.y = 1.7;
+      popIn(s, m, i * 0.03, 0.12);
+      shardsArr.push(m);
+    }
+    orbit(s, shardsArr, { t: 0, dur: 0.45, radius: [1.05, 0.75], speed: 7, axisA: s.right, axisB: s.toCam, squash: 0.6 });
+    s.at(0.02, () => {
+      motes(s, s.center, { color: ['#F27BB5', '#FFD6EA', '#FFFFFF'], count: 26, spread: [0.6, 0.9, 0.2], speed: [0.2, 0.6] });
+      s.fx.light(s.p(0, 0.2, 0.5), { color: '#F27BB5', intensity: 16, attack: 0.1, duration: 0.7, distance: 4 });
+    });
+    sfx(s, 0, 'vfx_aura', 0.25, 1.4);
+    shardsArr.forEach((m) => s.drop(m, 0.45, 0.06));
+    emblem(s, drawUltimaBox, { t: 0.18, w: 0.95, aspect: 0.28, px: 512, at: s.p(0, 1.08, 0.15), blend: 'alpha', pop: 0.1, ease: 'power2.out', hold: 0.6 });
+    sfx(s, 0.18, 'ui_select_pick', 0.4, 1);
+    const at = s.p(0.15, -0.05, 0.55);
+    const ult = rig(s, at);
+    const shell = glowMat(s, '#8CFFC0', { intensity: 2.4, fresnel: true, opacity: 0.9 });
+    const core = glowMat(s, '#F0FFF6', { intensity: 2.6, opacity: 0.8 });
+    prop(s, new THREE.SphereGeometry(0.5, 28, 20), shell.material, undefined, ult);
+    prop(s, new THREE.SphereGeometry(0.25, 20, 14), core.material, undefined, ult);
+    popIn(s, ult, 0.46, 0.3, 1, 'power2.out');
+    s.at(0.46, () => {
+      s.fx.flash('#E8FFF0', 0.22, 0.25);
+      s.fx.shake(0.2);
+      s.fx.light(at, { color: '#5DBB63', intensity: 32, duration: 0.5, distance: 5 });
+      s.fx.shockwave(at, { color: '#8CFFC0', radius: 1.6, duration: 0.45, facing: 'camera', thickness: 0.04, intensity: 2.4 });
+    });
+    sfx(s, 0.46, 'mythic_explosion', 0.4, 1.0);
+    s.drop(ult, 0.8, 0.2);
+  },
+
+  // The Radiance — vast moth wings of light open behind her, orbs of light hang in the air... then her sword rain falls on the stone.
+  'the-radiance': (s) => {
+    emblem(s, drawMoth, { t: 0, w: 2.8, aspect: 0.75, px: 512, at: s.p(0, 0.55, -0.6), blend: 'add', pop: 0.32, ease: 'power2.out', hold: 0.5, drift: 1.08 });
+    s.at(0.02, () => s.fx.light(s.p(0, 0.7, -0.3), { color: '#FFF4D6', intensity: 26, attack: 0.15, duration: 0.8, distance: 5 }));
+    sfx(s, 0, 'mythic_wings', 0.3, 1.2);
+    const orbM = glowMat(s, '#FFE6B0', { intensity: 2.6, fresnel: true });
+    const orbs = s.fx.add(new THREE.Group());
+    for (const [x, y] of [[-1.05, 0.6], [1.1, 0.45], [-0.9, -0.3]] as const) {
+      const o = prop(s, new THREE.SphereGeometry(0.08, 16, 12), orbM.material, s.p(x, y, 0.2), orbs);
+      popIn(s, o, 0.1, 0.2, 1, 'back.out(2)');
+    }
+    s.drop(orbs, 0.75, 0.15);
+    // sword rain
+    const swordG = shapeGeo([[0, 0.3], [0.025, 0.24], [0.022, -0.22], [0.06, -0.24], [0.06, -0.27], [0, -0.27], [-0.06, -0.27], [-0.06, -0.24], [-0.022, -0.22], [-0.025, 0.24]], 0.012);
+    const swordM = glowMat(s, '#FFF4D6', { intensity: 2.8 });
+    const rain = s.fx.add(new THREE.Group());
+    const xs = [-0.95, -0.55, 0.6, 1.0, -0.2, 0.25];
+    xs.forEach((x, i) => {
+      const land = floorAt(s, x, 0.45 + (i % 2) * 0.15, 0.24);
+      const from = land.clone().setY(land.y + 2.2);
+      const sw = upright(s, from, rain);
+      prop(s, swordG, swordM.material, undefined, sw).rotation.z = Math.PI;
+      const t = 0.28 + i * 0.06;
+      sw.visible = false;
+      s.at(t, () => (sw.visible = true));
+      s.tl.to(sw.position, { y: land.y, duration: 0.16, ease: 'power3.in' }, t);
+      s.at(t + 0.16, () => {
+        sparks(s, land.clone().setY(land.y - 0.22), { color: ['#FFFFFF', '#F28C28'], count: 6, speed: [1, 2.6] });
+        if (i % 2 === 0) s.fx.shake(0.08);
+      });
+    });
+    s.at(0.28, () => streaks(s, s.p(0, 1.6, 0.4), [0, -1, 0], { count: 10, spread: [1.2, 0.2, 0.3], color: ['#FFF4D6', '#FFFFFF'] }));
+    sfx(s, 0.44, 'clash_hit', 0.3, 1.7);
+    s.drop(rain, 0.95, 0.2);
+  },
+
+  // Rayquaza — the green sky-serpent coils up round the slab, yellow rings flashing along its body, and roars into the ozone: DELTA STREAM.
+  rayquaza: (s) => {
+    const pts: THREE.Vector3[] = [];
+    const N = 40;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const a = u * TAU * 1.6 - Math.PI / 2;
+      const r = 0.85 - u * 0.2;
+      pts.push(s.p(Math.cos(a) * r, -0.9 + u * 2.6, Math.sin(a) * r * 0.8));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const SEG = 96;
+    const RAD = 8;
+    const geo = new THREE.TubeGeometry(curve, SEG, 0.075, RAD, false);
+    const body = prop(s, geo, solidMat(s, '#1F9A5A', { metal: 0.3, rough: 0.35, emissive: '#0A3A20', emissiveIntensity: 0.6 }));
+    const total = geo.index ? geo.index.count : 0;
+    geo.setDrawRange(0, 0);
+    const head = s.fx.add(new THREE.Group());
+    prop(s, new THREE.ConeGeometry(0.09, 0.24, 8), solidMat(s, '#1F9A5A', { metal: 0.3, rough: 0.35, emissive: '#0A3A20', emissiveIntensity: 0.6 }), undefined, head).rotation.x = Math.PI / 2;
+    for (const sd of [-1, 1]) prop(s, new THREE.SphereGeometry(0.02, 8, 6), glowMat(s, '#F5C518', { intensity: 3 }).material, [sd * 0.05, 0.03, -0.02], head);
+    const ringM = glowMat(s, '#F5C518', { intensity: 2.4 });
+    const rings: THREE.Mesh[] = [];
+    for (let i = 1; i <= 6; i++) {
+      const u = i / 7;
+      const r = prop(s, new THREE.TorusGeometry(0.08, 0.014, 6, 16), ringM.material, curve.getPointAt(u));
+      r.lookAt(curve.getPointAt(Math.min(1, u + 0.01)));
+      r.visible = false;
+      rings.push(r);
+    }
+    const st = { u: 0 };
+    const P = new THREE.Vector3();
+    const T = new THREE.Vector3();
+    s.tl.to(st, {
+      u: 1,
+      duration: 0.5,
+      ease: 'power2.out',
+      onUpdate: () => {
+        const segs = Math.floor(st.u * SEG);
+        geo.setDrawRange(0, Math.min(total, segs * RAD * 6));
+        const u = Math.max(0.001, st.u);
+        curve.getPointAt(u, P);
+        curve.getTangentAt(u, T);
+        head.position.copy(P);
+        head.lookAt(P.clone().add(T));
+        rings.forEach((r, i) => (r.visible = u > (i + 1) / 7));
+      },
+    }, 0);
+    s.at(0, () => streaks(s, s.p(0, 0, 0), [0, 1, 0], { count: 16, spread: [1, 0.8, 0.4], color: ['#BFF5D6', '#FFFFFF'], speed: [4, 8] }));
+    sfx(s, 0, 'card_whoosh', 0.4, 0.6);
+    s.at(0.5, () => {
+      s.fx.shockwave(head.position.clone(), { color: '#BFF5D6', radius: 1.4, duration: 0.45, facing: 'camera', thickness: 0.05, intensity: 2 });
+      s.fx.shake(0.2);
+      s.fx.light(head.position.clone(), { color: '#F5C518', intensity: 20, duration: 0.5, distance: 4 });
+      burst(s, { count: 30, at: s.p(0, 0.2, 0), ring: { radius: [0.9, 1.1], axis: 'y' }, velocity: { dir: [0, 1, 0], cone: 0.2, speed: [1.5, 3], swirl: [2, 3] }, life: [0.4, 0.7], size: [0.015, 0.03], color: ['#BFF5D6', '#FFFFFF'], shape: 'spark', stretch: 0.05, intensity: [1.6, 2.4] });
+    });
+    sfx(s, 0.5, 'mythic_rumble', 0.35, 1.5);
+    s.drop(body, 0.85, 0.2);
+    s.drop(head, 0.85, 0.2);
+    rings.forEach((r) => s.drop(r, 0.85, 0.2));
+    word(s, 'DELTA STREAM', { t: 0.52, w: 1.3, where: 'below', fill: '#F5C518', stroke: '#0A3A20', halo: '#1F9A5A', hold: 0.4 });
+  },
+
+  // M. Bison — the Shadaloo skull flares in Psycho Power; then the Psycho Crusher: a spinning drill of purple fire rips across the frame. "YES! YES!"
+  'm-bison': (s) => {
+    emblem(s, drawShadaloo, { t: 0, w: 1.3, at: s.p(0, 1.2, -0.3), blend: 'add', pop: 0.2, ease: 'back.out(1.8)', hold: 0.5, color: '#E0B0FF' });
+    s.at(0.02, () => s.fx.light(s.p(0, 0.7, -0.2), { color: '#8E24AA', intensity: 22, attack: 0.1, duration: 0.7, distance: 4 }));
+    sfx(s, 0, 'vfx_shadow', 0.3, 1.1);
+    const from = s.p(-2.2, -0.05, 0.45);
+    const to = s.p(2.4, 0.15, 0.45);
+    const drill = rig(s, from);
+    const spin = s.fx.add(new THREE.Group(), drill);
+    const coneG = new THREE.ConeGeometry(0.18, 0.55, 12, 1, true);
+    coneG.rotateZ(-Math.PI / 2);
+    prop(s, coneG, glowMat(s, '#B040FF', { intensity: 2.6, fresnel: true }).material, undefined, spin);
+    const coreG = new THREE.ConeGeometry(0.09, 0.4, 10);
+    coreG.rotateZ(-Math.PI / 2);
+    prop(s, coreG, glowMat(s, '#F2D8FF', { intensity: 3 }).material, [0.04, 0, 0], spin);
+    drill.visible = false;
+    fly(s, drill, { from, to, t: 0.24, dur: 0.36, ease: 'power1.in', trail: { color: '#8E24AA', width: 0.3, length: 16, intensity: 1.8 } });
+    s.tl.to(spin.rotation, { x: 40, duration: 0.36, ease: 'none' }, 0.24);
+    for (let i = 0; i < 5; i++) {
+      const u = (i + 1) / 6;
+      s.at(0.24 + 0.36 * Math.pow(u, 0.6), () => {
+        const p = from.clone().lerp(to, u);
+        embers(s, p, { color: ['#B040FF', '#E0B0FF', '#FFFFFF'], count: 10, spread: 0.15, rise: [0.3, 1.2] });
+      });
+    }
+    s.at(0.36, () => {
+      s.fx.shake(0.18);
+      s.fx.light(s.p(0, 0, 0.5), { color: '#B040FF', intensity: 26, duration: 0.4, distance: 4 });
+    });
+    sfx(s, 0.24, 'vfx_flame', 0.35, 0.8);
+    s.drop(drill, 0.62, 0.04);
+    word(s, 'YES! YES!', { t: 0.5, w: 1.2, where: 'below', fill: '#FFFFFF', stroke: '#C62828', halo: '#8E24AA', skew: -0.15, hold: 0.42 });
+  },
+
+  // Zelda — the three golden triangles fly together into the Triforce, Wisdom blazing brightest; then she looses a Light Arrow.
+  'principessa-zelda': (s) => {
+    const gold = solidMat(s, '#E6C34A', { metal: 0.95, rough: 0.18, emissive: '#7A5A10', emissiveIntensity: 0.9 });
+    const triG = shapeGeo([[0, 0.17], [0.196, -0.17], [-0.196, -0.17]], 0.03, 0.006);
+    const apex = s.p(0, 1.02, 0.1);
+    const tri = rig(s, apex);
+    const homes: [number, number][] = [[0, 0.17], [-0.2, -0.17], [0.2, -0.17]];
+    const starts: [number, number][] = [[0, 1.2], [-1.4, -0.5], [1.4, -0.5]];
+    homes.forEach(([hx, hy], i) => {
+      const m = prop(s, triG, gold, undefined, tri);
+      const [sx, sy] = starts[i]!;
+      s.tl.fromTo(m.position, { x: sx, y: sy, z: 0 }, { x: hx, y: hy, z: 0, duration: 0.3, ease: 'power3.out', immediateRender: true }, 0.02 + i * 0.04);
+      s.tl.fromTo(m.rotation, { y: TAU }, { y: 0, duration: 0.3, ease: 'power3.out', immediateRender: true }, 0.02 + i * 0.04);
+    });
+    tri.scale.setScalar(0.9);
+    s.at(0.38, () => {
+      glint(s, apex, { color: '#FFF4C0', size: 0.6 });
+      s.fx.light(apex, { color: '#E6C34A', intensity: 26, duration: 0.6, distance: 4 });
+      // Wisdom: the lower-right piece
+      s.fx.light(apex.clone().addScaledVector(s.right, 0.18).addScaledVector(s.up, -0.15).addScaledVector(s.toCam, 0.2), { color: '#9EC0FF', intensity: 16, duration: 0.6, distance: 1.5 });
+      motes(s, apex, { color: ['#FFF4C0', '#E6C34A'], count: 18, spread: 0.3, speed: [0.2, 0.6] });
+    });
+    s.tl.to(gold, { emissiveIntensity: 2.4, duration: 0.1, yoyo: true, repeat: 1 }, 0.38);
+    sfx(s, 0.38, 'rarity_epic', 0.3, 1.2);
+    s.drop(tri, 0.95, 0.2);
+    // Light Arrow
+    const bow = s.p(-0.85, -0.25, 0.35);
+    const arrow = rig(s, bow);
+    const shaftG = new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6);
+    shaftG.rotateZ(Math.PI / 2);
+    prop(s, shaftG, glowMat(s, '#FFF4D0', { intensity: 3 }).material, undefined, arrow);
+    const hd = prop(s, new THREE.ConeGeometry(0.035, 0.1, 4), glowMat(s, '#FFFFFF', { intensity: 3.4 }).material, [0.29, 0, 0], arrow);
+    hd.rotation.z = -Math.PI / 2;
+    arrow.visible = false;
+    fly(s, arrow, { from: bow, to: s.p(2.6, 0.2, 0.45), t: 0.5, dur: 0.22, ease: 'power1.in', trail: { color: '#FFE89A', width: 0.08, length: 16, intensity: 2 } });
+    s.at(0.5, () => {
+      s.fx.flash('#FFF4D0', 0.16, 0.2);
+      sparks(s, bow, { color: ['#FFFFFF', '#E6C34A'], count: 14, dir: s.right, cone: 0.8, speed: [2, 4] });
+      s.fx.light(bow, { color: '#FFF4D0', intensity: 22, duration: 0.4, distance: 3 });
+    });
+    sfx(s, 0.5, 'mythic_laser', 0.3, 1.7);
+    s.drop(arrow, 0.74, 0.04);
+  },
+
+  // Sinestro — his yellow ring flares on his fist and fear takes shape: a crown of yellow construct spikes bursts round the slab under the Sinestro Corps sigil.
+  sinestro: (s) => {
+    const fist = s.p(0.8, -0.25, 0.3);
+    const ring = rig(s, fist);
+    prop(s, new THREE.TorusGeometry(0.06, 0.016, 10, 28), solidMat(s, '#F5C400', { metal: 0.8, rough: 0.2, emissive: '#C89A00', emissiveIntensity: 1.3 }), undefined, ring);
+    prop(s, new THREE.BoxGeometry(0.05, 0.045, 0.03), glowMat(s, '#FFF07A', { intensity: 2.8 }).material, [0, 0.075, 0], ring);
+    popIn(s, ring, 0, 0.14, 2, 'back.out(2.4)');
+    s.at(0.1, () => {
+      glint(s, fist, { color: '#FFF07A', size: 0.4 });
+      s.fx.light(fist, { color: '#F5C400', intensity: 22, duration: 0.5, distance: 3 });
+    });
+    sfx(s, 0.08, 'synergy_link', 0.3, 0.8);
+    s.drop(ring, 0.6, 0.15);
+    // the construct: spikes erupt from the stone round the slab
+    const spikeM = glowMat(s, '#F5C400', { intensity: 2.4, fresnel: true });
+    const crown = s.fx.add(new THREE.Group());
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI + (i / (n - 1)) * Math.PI;
+      const base = floorAt(s, Math.cos(a) * 1.0, -Math.sin(a) * 0.55 + 0.1, 0);
+      const h = 0.5 + (i % 2) * 0.35;
+      const sp = prop(s, new THREE.ConeGeometry(0.07, h, 5), spikeM.material, base.clone().setY(base.y + h / 2), crown);
+      sp.rotation.z = Math.cos(a) * -0.25;
+      const t = 0.22 + Math.abs(i - (n - 1) / 2) * 0.025;
+      sp.scale.set(1, 0.001, 1);
+      s.tl.to(sp.scale, { y: 1, duration: 0.1, ease: 'back.out(3)' }, t);
+    }
+    s.at(0.22, () => {
+      s.fx.shake(0.18);
+      s.fx.shock(s.disc, { strength: 0.03, radius: 0.4, duration: 0.4 });
+      s.fx.light(s.p(0, -0.4, 0.4), { color: '#F5C400', intensity: 22, duration: 0.6, distance: 4 });
+    });
+    sfx(s, 0.22, 'clash_crack', 0.35, 0.9);
+    s.drop(crown, 0.82, 0.2);
+    emblem(s, drawSinestro, { t: 0.3, w: 1.15, at: s.p(0, 0.8, -0.5), blend: 'add', pop: 0.16, ease: 'back.out(2)', hold: 0.45, color: '#FFE14A' });
+    word(s, 'PAURA.', { t: 0.36, w: 0.95, where: 'below', fill: '#FFE14A', stroke: '#4A0A2A', halo: '#8E2457', hold: 0.4 });
+  },
+
+  // General Zod — the House of Zod crest burns behind him, his eyes ignite and heat vision scores the stone: "INGINOCCHIATI DAVANTI A ZOD!"
+  'generale-zod': (s) => {
+    emblem(s, drawZod, { t: 0, w: 1.2, at: s.p(0, 0.75, -0.5), blend: 'alpha', pop: 0.22, ease: 'back.out(1.6)', hold: 0.55 });
+    sfx(s, 0, 'vfx_aura', 0.25, 0.8);
+    const eyes = [s.p(-0.07, 0.35, 0.3), s.p(0.07, 0.35, 0.3)];
+    const eyeM = glowMat(s, '#FF3A2A', { intensity: 3.2 });
+    const eg = s.fx.add(new THREE.Group());
+    for (const e of eyes) popIn(s, prop(s, new THREE.SphereGeometry(0.03, 10, 8), eyeM.material, e, eg), 0.16, 0.1, 1.3);
+    s.at(0.16, () => s.fx.light(eyes[0]!, { color: '#FF3A2A', intensity: 14, attack: 0.08, duration: 0.6, distance: 2 }));
+    // heat vision sweeping across the stone
+    const sweep = [floorAt(s, -0.9, 0.7, 0.01), floorAt(s, 0.95, 0.55, 0.01)];
+    const st = { u: 0 };
+    const P = new THREE.Vector3();
+    s.at(0.3, () => {
+      for (const e of eyes) s.fx.beam(e, sweep[0]!, { color: '#FF2A1A', width: 0.035, duration: 0.05, intensity: 3.4 });
+    });
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5;
+      s.at(0.3 + u * 0.3, () => {
+        P.copy(sweep[0]!).lerp(sweep[1]!, u);
+        for (const e of eyes) s.fx.beam(e, P, { color: '#FF2A1A', width: 0.035, duration: 0.09, intensity: 3.4 });
+        s.fx.crack(P.clone(), { color: '#FF5A1F', radius: 0.22, duration: 0.6, intensity: 1.6 });
+        sparks(s, P, { color: ['#FFD08A', '#FF5A1F'], count: 6, speed: [1, 2.5] });
+        smoke(s, P, { color: ['#5A504A', '#3A3430'], count: 2, spread: 0.05, size: [0.08, 0.14] });
+      });
+    }
+    void st;
+    s.at(0.3, () => {
+      s.fx.shake(0.16);
+      s.fx.light(s.p(0, -0.6, 0.5), { color: '#FF3A2A', intensity: 20, duration: 0.6, distance: 3 });
+    });
+    sfx(s, 0.3, 'mythic_laser', 0.35, 0.8);
+    s.drop(eg, 0.7, 0.12);
+    word(s, 'INGINOCCHIATI DAVANTI A ZOD!', { t: 0.52, w: 1.9, where: 'below', fill: '#E8E8EE', stroke: '#1C1F26', halo: '#C62828', hold: 0.45 });
   },
 };
 
