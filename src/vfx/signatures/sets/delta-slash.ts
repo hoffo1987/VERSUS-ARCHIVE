@@ -7,6 +7,7 @@ import {
   burst,
   canvasTex,
   emblem,
+  embers,
   flakes,
   fly,
   glint,
@@ -881,6 +882,453 @@ const SET: SignatureSet = {
     });
     word(s, '凪', { t: 0.56, at: s.p(0.98, 0.95, 0.08), font: 'cjk', weight: 900, fill: '#EAF3FF', stroke: '#1C3E6E', halo: '#2E6DB4', w: 0.5, aspect: 1, hold: 0.38 });
   },
+  // Archer — Kanshō & Bakuya, black and white, are thrown and cross like a pair of returning birds; then swords rain into the pedestal: Unlimited Blade Works.
+  'archer-emiya': (s) => {
+    const pair = [
+      { steel: '#26262B', emissive: '#5A0A0A', from: s.p(-1.6, 0.9, 0.25), to: s.p(1.7, -0.2, 0.3), arc: -0.2, spin: -26 },
+      { steel: '#EDEAE2', emissive: '#C9B98A', from: s.p(1.6, 0.9, 0.25), to: s.p(-1.7, -0.2, 0.3), arc: -0.2, spin: 26 },
+    ];
+    for (const d of pair) {
+      const g = s.fx.add(new THREE.Group());
+      faceCam(s, g);
+      sword(s, g, { len: 0.42, w: 0.12, curve: 0.07, tip: 0.1, taper: 0.1, steel: d.steel, emissive: d.emissive, glowI: 0.4, guardW: 0.16, guardColor: '#3A2A20', grip: '#2B1E16', gripLen: 0.14 });
+      fly(s, g, { from: d.from, to: d.to, t: 0, dur: 0.32, arc: d.arc, ease: 'power1.inOut', spin: [0, 0, d.spin], trail: { color: d.steel === '#26262B' ? '#B5222B' : '#E9E4DA', width: 0.05 } });
+      s.drop(g, 0.34, 0.03);
+    }
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.4, rate: 1.35 }));
+    s.at(0.16, () => sparks(s, s.p(0, 0.62, 0.28), { color: ['#FFFFFF', '#B5222B'], count: 12 }));
+    // the reality marble: blades drop out of the sky and bite into the pedestal at odd angles
+    const N = 7;
+    for (let i = 0; i < N; i++) {
+      const x = -1.05 + (i / (N - 1)) * 2.1;
+      const z = 0.25 + ((i * 37) % 5) * 0.08;
+      const tilt = (s.rng() - 0.5) * 0.6;
+      const len = 0.5 + s.rng() * 0.25;
+      const g = s.fx.add(new THREE.Group());
+      faceCam(s, g, Math.PI + tilt);
+      sword(s, g, { len, w: 0.06 + s.rng() * 0.04, tip: 0.09, steel: '#C9CDD3', emissive: '#B5222B', glowI: 0.15, guardW: 0.14, guardColor: ['#6B5B3E', '#3A332B', '#8A6A2A'][i % 3], grip: '#1E1B19', gripLen: 0.16 });
+      const tip = floorPt(s, x, z);
+      const rest = tip.clone().addScaledVector(dirOf(s, Math.sin(tilt), Math.cos(tilt)), len * 0.72);
+      const t = 0.36 + i * 0.035;
+      fly(s, g, { from: rest.clone().addScaledVector(s.up, 1.6), to: rest, t, dur: 0.1, ease: 'power3.in', onArrive: () => sparks(s, tip, { color: ['#FFE2B0', '#B5222B'], count: 6, speed: [1, 2.5] }) });
+      s.drop(g, 0.96, 0.22);
+    }
+    s.at(0.46, () => {
+      s.fx.sfx('clash_hit', { volume: 0.35, rate: 1.7 });
+      s.fx.shake(0.1);
+      embers(s, floorPt(s, 0, 0.3, 0.1), { color: ['#FFB060', '#B5222B'], count: 18, spread: 0.9 });
+      s.fx.light(floorPt(s, 0, 0.4, 0.4), { color: '#FF8A4A', intensity: 8, duration: 0.5 });
+    });
+    word(s, 'I am the bone of my sword.', { t: 0.5, font: 'serif', italic: true, weight: 700, fill: '#E9E4DA', halo: '#B5222B', w: 1.75, aspect: 0.15, hold: 0.4 });
+  },
+
+  // Lancer — Gae Bolg: the crimson spear bends its own flight to find the heart, every time. Then the meme: "Hanno ucciso Lancer!"
+  'lancer-cu-chulainn': (s) => {
+    const heartAt = s.p(1.0, 0.28, 0.12);
+    const heart = card(
+      s,
+      heartAt,
+      (c, w, h) =>
+        glow(c, '#FF2A2A', 12, () => {
+          c.fillStyle = '#B3121F';
+          c.beginPath();
+          c.moveTo(w / 2, h * 0.88);
+          c.bezierCurveTo(w * 0.05, h * 0.55, w * 0.08, h * 0.12, w * 0.32, h * 0.14);
+          c.bezierCurveTo(w * 0.44, h * 0.15, w / 2, h * 0.26, w / 2, h * 0.3);
+          c.bezierCurveTo(w / 2, h * 0.26, w * 0.56, h * 0.15, w * 0.68, h * 0.14);
+          c.bezierCurveTo(w * 0.92, h * 0.12, w * 0.95, h * 0.55, w / 2, h * 0.88);
+          c.fill();
+          c.strokeStyle = '#5A0610';
+          c.lineWidth = 4;
+          c.stroke();
+          c.strokeStyle = '#FF7A7A';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(w * 0.3, h * 0.3);
+          c.quadraticCurveTo(w * 0.22, h * 0.42, w * 0.3, h * 0.55);
+          c.stroke();
+        }),
+      { w: 0.34, blend: 'alpha' },
+    );
+    popIn(s, heart.g, 0, 0.12);
+    s.tl.to(heart.mesh.scale, { x: 1.12, y: 1.12, duration: 0.08, yoyo: true, repeat: 3, ease: 'power2.out' }, 0.1);
+    // the spear: a red shaft with a barbed head, following a path that hooks back toward the heart
+    const spear = s.fx.add(new THREE.Group());
+    const red = solidMat(s, '#B0141E', { metal: 0.5, rough: 0.35, emissive: '#6A0A0E', emissiveIntensity: 1 });
+    prop(s, new THREE.CylinderGeometry(0.016, 0.016, 0.9, 8), red, [0, -0.45, 0], spear);
+    prop(s, new THREE.ConeGeometry(0.045, 0.2, 4), red, [0, 0.1, 0], spear);
+    prop(s, new THREE.ConeGeometry(0.03, 0.08, 4), red, [0, -0.02, 0], spear).rotation.z = Math.PI;
+    const P: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] = [s.p(-1.7, -0.4, 0.4), s.p(0.4, 1.6, 0.4), s.p(2.3, 0.9, 0.3), heartAt.clone().addScaledVector(s.toCam, 0.05)];
+    const st = { u: 0 };
+    const nxt = new THREE.Vector3();
+    const dir = new THREE.Vector3();
+    const place = () => {
+      bez(P[0], P[1], P[2], P[3], st.u, spear.position);
+      bez(P[0], P[1], P[2], P[3], Math.min(1, st.u + 0.02), nxt);
+      dir.subVectors(nxt, spear.position);
+      if (dir.lengthSq() > 1e-8) spear.quaternion.setFromUnitVectors(Y_AXIS, dir.normalize());
+    };
+    place();
+    s.tl.to(st, { u: 1, duration: 0.34, ease: 'power1.in', onUpdate: place }, 0.04);
+    let stop: ((fade?: number) => void) | null = null;
+    s.at(0.04, () => {
+      stop = s.fx.trail(spear, { color: '#FF3B3B', width: 0.05, length: 16, intensity: 2.2 });
+      s.fx.sfx('card_whoosh', { volume: 0.45, rate: 1.4 });
+    });
+    s.at(0.38, () => {
+      stop?.(0.2);
+      s.fx.sfx('clash_hit', { volume: 0.4, rate: 1.2 });
+      s.fx.hitStop(0.04, 0.06);
+      s.fx.shake(0.12);
+      burst(s, { count: 14, at: heartAt, spread: 0.05, velocity: { dir: s.right, cone: 1.2, speed: [1, 2.6] }, life: [0.4, 0.7], size: [0.03, 0.06], color: ['#B3121F', '#6A0A0E'], gravity: 5, drag: 1, shape: 'dot', blend: 'alpha', intensity: 1 });
+      sparks(s, heartAt, { color: ['#FFFFFF', '#FF3B3B'], count: 14 });
+      s.fx.light(heartAt, { color: '#FF2A2A', intensity: 10, duration: 0.35 });
+    });
+    s.tl.to(heart.mesh.scale, { x: 0.8, y: 0.8, duration: 0.2, ease: 'power2.in' }, 0.4);
+    s.drop(heart.g, 0.72, 0.15);
+    s.drop(spear, 0.72, 0.15);
+    word(s, 'Hanno ucciso Lancer!', { t: 0.56, at: s.p(-0.1, 1.15, 0.06), font: 'display', weight: 800, italic: true, fill: '#F2EDE4', stroke: '#2B4BB8', w: 1.75, aspect: 0.18, hold: 0.4 });
+  },
+
+  // Takasugi — the kiseru breathes a slow violet plume and golden butterflies (his kimono) drift out of it; then one cold cut.
+  'takasugi-shinsuke': (s) => {
+    const K = stage(s, -0.98, 0.62, 0.12);
+    plane(
+      s,
+      K,
+      (c, w, h) => {
+        c.strokeStyle = '#2A1A12';
+        c.lineWidth = h * 0.18;
+        c.beginPath();
+        c.moveTo(w * 0.12, h * 0.5);
+        c.lineTo(w * 0.82, h * 0.5);
+        c.stroke();
+        c.fillStyle = '#E0B44A';
+        c.fillRect(w * 0.02, h * 0.36, w * 0.14, h * 0.28);
+        c.fillRect(w * 0.78, h * 0.32, w * 0.1, h * 0.36);
+        c.beginPath();
+        c.ellipse(w * 0.9, h * 0.38, w * 0.07, h * 0.3, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = '#FF6A2A';
+        c.beginPath();
+        c.ellipse(w * 0.9, h * 0.16, w * 0.04, h * 0.1, 0, 0, TAU);
+        c.fill();
+      },
+      { w: 0.85, aspect: 0.14, px: 256, blend: 'alpha' },
+    );
+    popIn(s, K, 0, 0.12);
+    const bowl = s.p(-0.6, 0.67, 0.14);
+    for (const t of [0.02, 0.2, 0.38]) s.at(t, () => smoke(s, bowl, { count: 4, color: ['#8E7AB8', '#5B2A86'], size: [0.08, 0.16], rise: [0.3, 0.7], opacity: [0.25, 0.4] }));
+    s.at(0, () => s.fx.light(bowl, { color: '#FF8A3A', intensity: 3, duration: 0.6 }));
+    s.drop(K, 0.8, 0.18);
+    // golden butterflies flutter out of the smoke
+    const fly1 = canvasTex(
+      s,
+      (c, w, h) => {
+        glow(c, '#E0B44A', 6, () => {
+          for (const e of [-1, 1]) {
+            c.fillStyle = '#F2C95A';
+            c.beginPath();
+            c.ellipse(w / 2 + e * w * 0.22, h * 0.36, w * 0.22, h * 0.22, e * 0.5, 0, TAU);
+            c.fill();
+            c.fillStyle = '#C98A2A';
+            c.beginPath();
+            c.ellipse(w / 2 + e * w * 0.16, h * 0.68, w * 0.14, h * 0.16, -e * 0.4, 0, TAU);
+            c.fill();
+          }
+        });
+        c.fillStyle = '#2A1A12';
+        c.fillRect(w * 0.47, h * 0.2, w * 0.06, h * 0.62);
+      },
+      64,
+      1,
+    );
+    for (let i = 0; i < 5; i++) {
+      const from = bowl.clone();
+      const to = s.p(-0.6 + i * 0.42, 1.0 + (i % 2) * 0.25, 0.05);
+      const b = card(s, from, fly1, { w: 0.22 });
+      fly(s, b.g, { from, to, t: 0.1 + i * 0.06, dur: 0.6, arc: 0.12, ease: 'sine.out' });
+      s.tl.to(b.mesh.scale, { x: 0.25, duration: 0.06, yoyo: true, repeat: 9, ease: 'sine.inOut' }, 0.1 + i * 0.06);
+      s.drop(b.g, 0.9, 0.2);
+    }
+    s.at(0.1, () => s.fx.sfx('mythic_wings', { volume: 0.25, rate: 1.6 }));
+    // the cut
+    s.at(0.5, () => {
+      const at = s.p(0.7, -0.2, 0.28);
+      s.fx.sfx('mythic_sword_draw', { volume: 0.38, rate: 1.2 });
+      s.fx.slash(at, { angle: 0.75, length: 1.6, width: 0.03, color: '#D9C8FF', duration: 0.3, intensity: 3.4, curve: 0.08 });
+      sparks(s, at, { color: ['#FFFFFF', '#E0B44A'], count: 12 });
+      s.fx.light(at, { color: '#5B2A86', intensity: 8, duration: 0.3 });
+    });
+  },
+
+  // Goemon — three invisible cuts, a click of the scabbard, and a steel plate falls apart; then the konnyaku: the blade bounces off. "?!"
+  goemon: (s) => {
+    const P = stage(s, 1.0, 0.25, 0.18);
+    const steel = solidMat(s, '#8E949C', { metal: 0.95, rough: 0.3 });
+    const parts: THREE.Mesh[] = [];
+    for (const [x, y] of [[-1, 1], [1, 1], [-1, -1], [1, -1]] as const) parts.push(prop(s, new THREE.BoxGeometry(0.17, 0.17, 0.05), steel, [x * 0.0855, y * 0.0855, 0], P));
+    dropIn(s, P, 0, 1.3, 0, 0.14, 'power2.in');
+    const cuts = [
+      { t: 0.14, a: 0 },
+      { t: 0.18, a: Math.PI / 2 },
+      { t: 0.22, a: 0.78 },
+    ];
+    for (const d of cuts) s.at(d.t, () => s.fx.slash(s.p(1.0, 0.25, 0.26), { angle: d.a, length: 0.75, width: 0.014, color: '#FFFFFF', duration: 0.16, intensity: 4.5 }));
+    s.at(0.14, () => s.fx.sfx('mythic_sword_draw', { volume: 0.35, rate: 1.7 }));
+    // ...click. Then it falls apart.
+    s.at(0.36, () => {
+      s.fx.sfx('ui_click', { volume: 0.5, rate: 0.8 });
+      glint(s, s.p(0.62, -0.75, 0.25), { size: 0.24 });
+    });
+    parts.forEach((m, i) => {
+      const sx = i % 2 ? 1 : -1;
+      const sy = i < 2 ? 1 : -1;
+      s.tl.to(m.position, { x: `+=${sx * 0.12}`, y: `+=${sy * 0.06 - 0.9}`, duration: 0.42, ease: 'power2.in' }, 0.38);
+      s.tl.to(m.rotation, { z: sx * 1.4, x: sy * 1.1, duration: 0.42, ease: 'power1.in' }, 0.38);
+    });
+    s.drop(P, 0.8, 0.1);
+    // the konnyaku: the one thing Zantetsuken can't cut
+    const KJ = card(
+      s,
+      s.p(-1.0, 0.25, 0.15),
+      (c, w, h) => {
+        rrect(c, w * 0.08, h * 0.12, w * 0.84, h * 0.76, w * 0.1);
+        c.fillStyle = '#7C7A78';
+        c.fill();
+        c.strokeStyle = '#3E3C3A';
+        c.lineWidth = 5;
+        c.stroke();
+        c.fillStyle = '#4A4846';
+        for (let i = 0; i < 26; i++) {
+          c.beginPath();
+          c.arc(w * (0.15 + s.rng() * 0.7), h * (0.2 + s.rng() * 0.6), w * 0.015, 0, TAU);
+          c.fill();
+        }
+        c.fillStyle = 'rgba(255,255,255,0.35)';
+        c.fillRect(w * 0.16, h * 0.18, w * 0.3, h * 0.06);
+      },
+      { w: 0.38, aspect: 0.8, blend: 'alpha', opacity: 0 },
+    );
+    s.tl.set(KJ.mat, { opacity: 1 }, 0.42);
+    dropIn(s, KJ.g, 0, 1.2, 0.42, 0.12, 'power2.in');
+    s.at(0.6, () => {
+      const at = s.p(-1.0, 0.25, 0.3);
+      s.fx.slash(at, { angle: -0.5, length: 0.5, width: 0.02, color: '#FFFFFF', duration: 0.12, intensity: 4 });
+      sparks(s, at, { color: ['#FFFFFF', '#C9CCD1'], count: 10, dir: dirOf(s, 1, 0.6), cone: 0.6, speed: [2, 4] });
+    });
+    s.tl.to(KJ.mesh.scale, { x: 1.22, y: 0.8, duration: 0.05, yoyo: true, repeat: 5, ease: 'sine.inOut' }, 0.6);
+    word(s, '?!', { t: 0.64, at: s.p(-1.0, 0.72, 0.15), font: 'display', weight: 900, fill: '#F2EEE4', stroke: '#5B4B8A', w: 0.4, aspect: 0.6, hold: 0.3 });
+    s.drop(KJ.g, 1.0, 0.2);
+  },
+
+  // Law — "ROOM": the blue operating sphere swells over the slab, Kikoku carves the space; "SHAMBLES": a heart sits in a glass cube.
+  'trafalgar-law': (s) => {
+    s.at(0, () => {
+      s.fx.sfx('mythic_portal', { volume: 0.35, rate: 1.4 });
+      s.fx.sphere(s.center, { mode: 'shell', color: '#4FA3E0', radius: 1.45, duration: 0.95, grow: 0.22, intensity: 1.4 });
+      s.fx.shockwave(floorPt(s, 0, 0, 0.02), { facing: 'y', color: '#7FC4F0', radius: 1.4, duration: 0.4, thickness: 0.04, intensity: 1.8 });
+    });
+    word(s, 'ROOM', { t: 0.02, at: s.p(0, 1.15, 0.05), font: 'mono', weight: 800, fill: '#DDF0FF', stroke: '#1C3E6E', w: 0.8, hold: 0.3 });
+    // Kikoku: the long nodachi and two cuts across the room
+    const S = stage(s, 0.98, -0.6, 0.12);
+    const pv = pivot(s, S, 0, 0, 0, 0.2);
+    sword(s, pv, { len: 1.3, w: 0.06, curve: 0.04, tip: 0.1, guard: 'disc', guardW: 0.12, guardColor: '#E8E0D0', grip: '#1C1C1F', gripLen: 0.3 });
+    popIn(s, S, 0.08, 0.1);
+    s.tl.to(pv.rotation, { z: 1.2, duration: 0.12, ease: 'power3.in' }, 0.2);
+    for (const [t, a] of [[0.26, -0.15], [0.32, 1.45]] as const) s.at(t, () => s.fx.slash(s.p(0, 0.1, 0.3), { angle: a, length: 2.4, width: 0.02, color: '#BFE6FF', duration: 0.28, intensity: 3.2 }));
+    s.drop(S, 0.6, 0.12);
+    // Shambles: the heart in a cube
+    const C = stage(s, -1.0, 0.55, 0.15);
+    const cube = prop(s, new THREE.BoxGeometry(0.3, 0.3, 0.3), glowMat(s, '#9FD8FF', { intensity: 1.4, opacity: 0.45, fresnel: true }).material, [0, 0, 0], C);
+    const heart = plane(
+      s,
+      C,
+      (c, w, h) => {
+        c.fillStyle = '#C8102E';
+        c.beginPath();
+        c.moveTo(w / 2, h * 0.86);
+        c.bezierCurveTo(w * 0.06, h * 0.52, w * 0.14, h * 0.12, w / 2, h * 0.32);
+        c.bezierCurveTo(w * 0.86, h * 0.12, w * 0.94, h * 0.52, w / 2, h * 0.86);
+        c.fill();
+      },
+      { w: 0.18, blend: 'alpha', at: [0, 0, 0.02] },
+    );
+    popIn(s, C, 0.42, 0.14);
+    s.tl.to(cube.rotation, { y: 1.6, x: 0.5, duration: 0.5, ease: 'power1.out' }, 0.42);
+    s.tl.to(heart.mesh.scale, { x: 1.18, y: 1.18, duration: 0.08, yoyo: true, repeat: 3 }, 0.52);
+    s.at(0.42, () => {
+      s.fx.sfx('ui_swap', { volume: 0.4, rate: 1.2 });
+      s.fx.light(s.p(-1.0, 0.55, 0.3), { color: '#4FA3E0', intensity: 6, duration: 0.4 });
+    });
+    word(s, 'SHAMBLES', { t: 0.44, at: s.p(-1.0, 0.95, 0.12), font: 'mono', weight: 800, fill: '#F2C230', stroke: '#1C2A44', w: 0.75, hold: 0.36 });
+    s.drop(C, 0.96, 0.2);
+  },
+
+  // Cha Hae-In — her sword dance spins golden ribbons around the slab; then the mana-smell gag: a soft scent curl and a blushing heart.
+  'cha-hae-in': (s) => {
+    const paths: [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [
+      [s.p(-1.3, -0.6, 0.2), s.p(-1.4, 1.2, 0.3), s.p(1.4, 1.2, 0.3), s.p(1.2, -0.2, 0.25)],
+      [s.p(1.3, 0.7, 0.2), s.p(1.5, -1.0, 0.3), s.p(-1.5, -1.0, 0.3), s.p(-1.2, 0.3, 0.25)],
+      [s.p(-1.1, 0.2, 0.3), s.p(-0.2, 1.5, 0.35), s.p(0.4, -1.3, 0.35), s.p(1.2, 0.4, 0.3)],
+    ];
+    paths.forEach((p, i) => whip(s, p, { t: i * 0.1, dur: 0.24, ease: 'sine.inOut', color: i % 2 ? '#C9D6EA' : '#F2D27A', width: 0.05, length: 16 }));
+    for (const t of [0.1, 0.32]) s.at(t, () => sparks(s, s.p(0, 0.2, 0.3), { color: ['#FFF6D8', '#F2D27A'], count: 8, speed: [1.5, 3] }));
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.38, rate: 1.3 }));
+    // a scent curl drifts in… and a little heart blushes
+    emblem(
+      s,
+      (c, w, h) => {
+        c.strokeStyle = '#E8DFF5';
+        c.lineWidth = w * 0.04;
+        for (const x of [0.3, 0.5, 0.7]) {
+          c.beginPath();
+          for (let i = 0; i <= 20; i++) {
+            const u = i / 20;
+            const px = w * x + Math.sin(u * 9 + x * 4) * w * 0.05;
+            const py = h * (0.95 - u * 0.85);
+            if (i) c.lineTo(px, py);
+            else c.moveTo(px, py);
+          }
+          c.stroke();
+        }
+      },
+      { t: 0.4, w: 0.42, aspect: 1.1, at: s.p(0.95, 0.55, 0.12), blend: 'alpha', opacity: 0.75, hold: 0.3, drift: 1.1 },
+    );
+    emblem(
+      s,
+      (c, w, h) =>
+        glow(c, '#FF8FB0', 10, () => {
+          c.fillStyle = '#FF7FA6';
+          c.beginPath();
+          c.moveTo(w / 2, h * 0.86);
+          c.bezierCurveTo(w * 0.06, h * 0.52, w * 0.14, h * 0.12, w / 2, h * 0.32);
+          c.bezierCurveTo(w * 0.86, h * 0.12, w * 0.94, h * 0.52, w / 2, h * 0.86);
+          c.fill();
+        }),
+      { t: 0.56, w: 0.34, at: s.p(0.92, 1.02, 0.14), blend: 'alpha', hold: 0.3 },
+    );
+    s.at(0.56, () => s.fx.sfx('rarity_rare', { volume: 0.3, rate: 1.6 }));
+  },
+
+  // Yor — the Thorn Princess's golden stilettos thud into the pedestal amid rose petals; then her cooking: a purple blob that fumes a skull.
+  'yor-forger': (s) => {
+    const goldM = solidMat(s, '#D9B45A', { metal: 0.95, rough: 0.25 });
+    const steelM = solidMat(s, '#E3E7EC', { metal: 0.97, rough: 0.15 });
+    [-1, 1].forEach((e, i) => {
+      const g = s.fx.add(new THREE.Group());
+      const pv = pivot(s, g, 0, 0, 0);
+      extrude(s, pv, bladePts(0.36, 0.035, 0, 0.1, 0.4), steelM, 0.012, 0.002);
+      prop(s, new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8), goldM, [0, -0.07, 0], pv);
+      prop(s, new THREE.TorusGeometry(0.035, 0.012, 6, 12), goldM, [0, -0.16, 0], pv);
+      const tilt = e * 0.25;
+      faceCam(s, g, Math.PI + tilt);
+      const tip = floorPt(s, e * 0.7, 0.45);
+      const rest = tip.clone().addScaledVector(dirOf(s, Math.sin(tilt), Math.cos(tilt)), 0.28);
+      fly(s, g, {
+        from: s.p(-e * 0.4, 1.4, 0.3),
+        to: rest,
+        t: i * 0.06,
+        dur: 0.16,
+        ease: 'power2.in',
+        trail: { color: '#D9B45A', width: 0.03 },
+        onArrive: () => {
+          sparks(s, tip, { color: ['#FFF4E0', '#D9B45A'], count: 8, speed: [1, 2.5] });
+          flakes(s, tip.clone().addScaledVector(s.up, 0.15), { color: ['#B3123A', '#7A0A24', '#E04A6A'], shape: 'feather', count: 10, speed: [0.5, 1.4], gravity: 0.6, size: [0.05, 0.08] });
+        },
+      });
+      s.tl.to(g.rotation, { z: '+=0.08', duration: 0.04, yoyo: true, repeat: 3 }, 0.18 + i * 0.06);
+      s.drop(g, 0.62, 0.15);
+    });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.4, rate: 1.5 }));
+    // dinner is served
+    const D = card(
+      s,
+      s.p(1.0, 0.3, 0.14),
+      (c, w, h) => {
+        c.fillStyle = '#F2EEE6';
+        c.beginPath();
+        c.ellipse(w / 2, h * 0.78, w * 0.46, h * 0.14, 0, 0, TAU);
+        c.fill();
+        c.strokeStyle = '#B3123A';
+        c.lineWidth = 3;
+        c.stroke();
+        c.fillStyle = '#3A1A4A';
+        c.beginPath();
+        c.moveTo(w * 0.2, h * 0.76);
+        c.bezierCurveTo(w * 0.18, h * 0.4, w * 0.4, h * 0.36, w * 0.5, h * 0.48);
+        c.bezierCurveTo(w * 0.62, h * 0.3, w * 0.84, h * 0.44, w * 0.8, h * 0.76);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#7A3AA0';
+        for (const [x, y, r] of [[0.36, 0.56, 0.05], [0.6, 0.5, 0.04], [0.68, 0.64, 0.03]] as const) {
+          c.beginPath();
+          c.arc(w * x, h * y, w * r, 0, TAU);
+          c.fill();
+        }
+      },
+      { w: 0.46, aspect: 0.8, blend: 'alpha', opacity: 0 },
+    );
+    s.tl.set(D.mat, { opacity: 1 }, 0.4);
+    popIn(s, D.g, 0.4, 0.14);
+    s.at(0.44, () => {
+      s.fx.sfx('vfx_shadow', { volume: 0.3, rate: 1.6 });
+      smoke(s, s.p(1.0, 0.42, 0.14), { count: 6, color: ['#6A2A8A', '#3A1A4A'], size: [0.1, 0.18], rise: [0.3, 0.7], opacity: [0.3, 0.45] });
+    });
+    emblem(
+      s,
+      (c, w, h) => {
+        c.fillStyle = '#B98AD6';
+        c.beginPath();
+        c.ellipse(w / 2, h * 0.42, w * 0.36, h * 0.34, 0, 0, TAU);
+        c.fill();
+        c.fillRect(w * 0.3, h * 0.6, w * 0.4, h * 0.25);
+        c.fillStyle = '#2A0E36';
+        for (const e of [-1, 1]) {
+          c.beginPath();
+          c.ellipse(w / 2 + e * w * 0.14, h * 0.42, w * 0.09, h * 0.1, 0, 0, TAU);
+          c.fill();
+        }
+        poly(c, [[w * 0.5, h * 0.55], [w * 0.45, h * 0.64], [w * 0.55, h * 0.64]], { fill: '#2A0E36' });
+        for (let i = 0; i < 4; i++) c.fillRect(w * (0.33 + i * 0.09), h * 0.75, w * 0.04, h * 0.1);
+      },
+      { t: 0.5, w: 0.26, at: s.p(1.02, 0.82, 0.12), blend: 'alpha', opacity: 0.85, hold: 0.3, drift: 1.25 },
+    );
+    s.drop(D.g, 0.98, 0.2);
+  },
+
+  // Kojiro — the Monohoshizao, a blade longer than a man, sweeps one enormous silent arc through falling ginkgo leaves; no sound reaches him: "……"
+  'sasaki-kojiro': (s) => {
+    const G = stage(s, 0.15, -0.75, -0.2);
+    const pv = pivot(s, G, 0, 0, 0, 1.25);
+    sword(s, pv, { len: 1.75, w: 0.06, curve: 0.05, tip: 0.12, steel: '#D8DEE6', guard: 'disc', guardW: 0.12, guardColor: '#3A5F7D', grip: '#E8E2D0', gripLen: 0.3 });
+    popIn(s, G, 0, 0.12);
+    s.at(0, () => flakes(s, s.p(0, 1.4, -0.1), { color: ['#E8C24A', '#F2D27A', '#C99A2A'], shape: 'feather', count: 22, spread: [1.4, 0.2, 0.3], speed: [0.1, 0.4], gravity: 0.9, dir: [0, -1, 0], life: [1, 1.4], size: [0.06, 0.1] }));
+    const swing = glowMat(s, '#E8E2D0', { intensity: 1.4, opacity: 0 });
+    const arcPt = (f: number, out: THREE.Vector3) => {
+      const th = pv.rotation.z + f * Math.min(1.3, Math.max(0, 1.25 - pv.rotation.z));
+      worldOf(G, -Math.sin(th) * 1.7, Math.cos(th) * 1.7, 0.02, out);
+    };
+    const arc = rope(s, { n: 22, width: 0.36, taper: 0.9, mat: swing.material, at: arcPt });
+    s.tl.set(swing.opacity, { value: 0.55 }, 0.16);
+    s.tl.to(pv.rotation, { z: -1.25, duration: 0.3, ease: 'power2.inOut' }, 0.14);
+    s.drop(arc, 0.5, 0.2);
+    s.at(0.16, () => s.fx.sfx('mythic_sword_draw', { volume: 0.28, rate: 0.7 }));
+    s.at(0.32, () => {
+      for (let i = 0; i < 6; i++) {
+        const at = s.p(-1.2 + i * 0.48, 0.7 + Math.sin(i * 2.1) * 0.25, -0.05);
+        s.fx.slash(at, { angle: 0.4 + s.rng() * 0.4, length: 0.22, width: 0.01, color: '#FFFFFF', duration: 0.14, intensity: 3.5, delay: i * 0.015 });
+      }
+      s.fx.light(s.p(0, 0.8, 0.2), { color: '#E8E2D0', intensity: 6, duration: 0.4 });
+    });
+    // silence: soft rings that never become a sound
+    s.at(0.48, () => {
+      for (let i = 0; i < 3; i++) s.fx.shockwave(s.p(0, 0, -0.1), { facing: 'camera', color: '#C9D8E6', radius: 1.2 + i * 0.3, duration: 0.55, thickness: 0.03, intensity: 0.9, delay: i * 0.1, ease: 'power1.out' });
+    });
+    word(s, '……', { t: 0.5, at: s.p(0, 1.12, 0.05), font: 'cjk', weight: 900, fill: '#E8E2D0', stroke: '#3A5F7D', w: 0.6, hold: 0.4 });
+    s.drop(G, 0.62, 0.15);
+  },
+
 };
 
 export default SET;
