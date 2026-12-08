@@ -17,7 +17,6 @@ import {
   mix,
   smoothstep,
   step,
-  time,
   texture,
   positionLocal,
   normalView,
@@ -31,35 +30,57 @@ import type { FxScope } from '../VFXManager';
 import type { BurstOptions } from '../particles';
 import { SLAB, PEDESTAL } from '../../engine/layout';
 import { reveal, settle, slabPoint, mixHex } from '../choreo';
+import { cutscene, SHOT, type Apparition } from '../cutscene';
 
 /**
- * LUCE DEL GIUDIZIO — Kefka Palazzo (Final Fantasy VI). ~2.68 s (+0.45 s director prelude).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  LUCE DEL GIUDIZIO — Kefka Palazzo (Final Fantasy VI)                ~6.05 s
+ *  (+0.45 s director prelude; real time ≈ +0.45 s for the hit-stops and the eruption's slow motion)
+ * ─────────────────────────────────────────────────────────────────────────────
  *
- * 0.00  The abyss behind the table coughs up junk: 120 chunks of debris (rusted blocks, planks,
- *       girders, shards, every seam glowing red / yellow / green / purple) spiral up out of the dark
- *       in a three-strand braid and lock into a crooked, twisting tower — low clanks, sparks off the
- *       seams. The camera cranes down and looks up at it; the room drowns in violet.
- * 0.40  An EYE opens in the sky on top of the tower: a 16-bit glitch stutter, a half-open blink,
- *       then it snaps wide — bloodshot sclera, a swirling yellow-to-red iris, a goat-slit pupil, a
- *       starburst collar of jester spikes. The pupil darts madly around the vault, stares at YOU.
- * 0.54  Crane up to the god's-eye view of the whole table. The eye charges: motes are sucked into it,
- *       the pupil narrows to a needle.
- * 0.72  LIGHT OF JUDGMENT. The eye fires a beam that scorches a burning line straight across the
- *       table (red, left → right); a wall of light erupts behind the beam's head as it runs. Then
- *       faster and faster (yellow, green, purple) three more lines crisscross the table in a skewed
- *       hashtag around the pedestal, each erupting into its own wall. The pupil tracks every beam,
- *       the camera rolls with each blast, cards in their slots hop as the fire runs under them.
- * 1.52  Inhale: the walls sag, the room goes black, the eye bulges and the pupil blows wide open.
- * 1.58  ERUPTION (signature SFX): every wall blasts to full height white-hot and bursts into sparks
- *       and mocking confetti; hit-stop, flash, every card on the table jumps. The eye WINKS and
- *       shudders with laughter (confetti tears), the tower giggles… and rains back into the abyss.
- *       «HEE HEE HEE!» bounces in under the eye, word by word.
- * 1.84  Whip to the pedestal: JACK-IN-THE-BOX. The slab springs out of the pedestal on a striped
- *       jester spring, spinning a full turn, squashing and stretching; confetti cannons fire either
- *       side; the laugh follows it, bouncing around the slab.
- * 2.10  The spring snaps back into the pedestal; the slab takes a jester's bow — ta-da (sparkle).
- * 2.36  Settle. The portrait reads clean from ~2.35 to 2.68.
- * (Real time runs ~0.1 s longer than the timeline because of the hit-stop.)
+ *  Kefka's grammar is the jester's: a sermon on the end of the world told by a clown. Apocalypse beats and gags
+ *  alternate without warning, the framing is never level for long, every big moment is answered by a laugh.
+ *
+ *  I · PRESAGIO
+ *  S1 0.00–1.00  LOW, LOOKING UP (crane up) · KEFKA'S TOWER. The vault goes black and violet. Behind the table the
+ *                abyss coughs up junk: 120 chunks (rusted blocks, planks, girders, every seam glowing red / yellow /
+ *                green / purple) spiral up in a three-strand braid and lock into a crooked, twisting tower — the
+ *                junk-heap tower of the World of Ruin. Low clanks, sparks off the seams.
+ *                Caption (Kefka's nihilist sermon): «Vita… sogni… speranza… Da dove vengono? E dove vanno?»
+ *                SFX: mythic_rumble, vfx_mech, card_place clanks.
+ *  S2 1.00–1.58  CLOSE, slightly below, dutch · THE EYE. On the tower's top an EYE opens: a 16-bit sprite stutter, a
+ *                half-blink, then wide — bloodshot sclera, a swirling yellow→red iris, a goat-slit pupil, a starburst
+ *                collar of jester spikes. The pupil darts madly around the vault, then stares into the lens and
+ *                charges (motes sucked in, the pupil narrows to a needle). SFX: vfx_glitch, mythic_portal, mythic_charge.
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 1.58–2.56  GOD'S-EYE, high and wide, rolling with each blast · LIGHT OF JUDGMENT. The signature spell of the
+ *                god of magic, the one that burns towns off the world map: the eye fires a beam that scorches a
+ *                burning line straight across the table, a wall of light rising behind its head; then faster and
+ *                faster three more lines (yellow, green, purple) crisscross the table in a skewed hashtag around the
+ *                pedestal. Cards in their slots hop as the fire runs under them. SFX: mythic_laser + vfx_flame ×4.
+ *  S4 2.56–3.42  LOW WIDE from P2's corner, the walls of light in the foreground · GOD KEFKA. The eye is gone: in its
+ *                place KEFKA HIMSELF towers over his tower — a spectral NEGATIVE of the portrait (the white page goes
+ *                black, the ink burns as light), and three pairs of feathered wings of light unfurl behind him
+ *                (the six-winged god of the final battle). Fighting-game CUT-IN on the face, the painted grin,
+ *                «裁きの光» (sabaki no hikari). Caption: «Cose senza senso… Le distruggerò tutte!»
+ *                SFX: mythic_wings, rarity_epic, card_whoosh.
+ *  S5 3.42–4.22  LOW FRONTAL, blown back, dutch · THE ERUPTION. Inhale (room black, the walls sag, the god flares) →
+ *                signature SFX: every wall blasts white-hot to full height and bursts into sparks and mocking
+ *                confetti, hit-stop, SPEED RAMP 0.3× while every card on the table is flung into the air; the god
+ *                shudders with laughter and tears apart (glitch), his wings burn to cinders, the tower giggles and
+ *                rains back into the abyss. «HEE HEE HEE!» bounces at the lens, word by word, in wonky clown
+ *                lettering. A jester-red panel wipes the stage.
+ *
+ *  III · HERO FRAME
+ *  S6 4.22–6.05  LOW HERO → mythic pose · JACK-IN-THE-BOX. The punchline: the slab springs out of the pedestal on a
+ *                striped red / yellow jester spring, spinning a full turn, squash & stretch, confetti cannons either
+ *                side, the laugh bouncing around it; the spring snaps back, the slab takes a jester's bow — TA-DA:
+ *                heroFrame + title at 4.80. The camera rises to the mythic pose; settle 5.80 → 6.00.
+ *
+ *  Source nods: Light of Judgment (裁きの光) burning lines across the land · Kefka's junk-heap tower · the laugh ·
+ *  the «life, dreams, hope» sermon and «I'll destroy them all» · the six-winged God Kefka of the final battle ·
+ *  the jester's red / yellow / green / purple motley · the 16-bit sprite stutter.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -80,29 +101,51 @@ const SMOKE2 = '#4B2E40';
 const KEY_VIOLET = '#9A5BFF';
 const WHITE = '#FFFFFF';
 
-/* ── camera ──────────────────────────────────────────────────────────────── */
-/** Low, looking up: the tower rises out of the dark beyond the table edge, the eye on top. */
-const RISE: CameraPose = { position: [0.9, 1.25, 5.4], target: [0.1, 2.3, -4.0], fov: 52 };
-/** God's-eye view of the whole table, the eye high in frame. */
-const JUDGE: CameraPose = { position: [0, 4.4, 7.6], target: [0, 1.2, -1.8], fov: 54 };
-/** Presentation: above the slab, so its glass mirrors the dark floor instead of the bright ceiling. */
-const PRESENT: CameraPose = { position: [0, 2.62, 4.75], target: [0, 1.46, -0.55], fov: 40 };
+/* ── camera (one pair of poses per shot: cut to A, drift to B) ────────────── */
+/** S1 · low, looking up: the tower rises out of the dark beyond the table edge; the camera cranes up with it. */
+const RISE_A: CameraPose = { position: [1.05, 0.8, 2.3], target: [0.1, 1.6, -6.2], fov: 50 };
+const RISE_B: CameraPose = { position: [0.7, 0.62, 1.45], target: [0.15, 2.55, -6.3], fov: 48 };
+/** S2 · close on the eye, a little below it. */
+const EYE_A: CameraPose = { position: [1.25, 3.05, -1.7], target: [0.3, 3.78, -6.3], fov: 42 };
+const EYE_B: CameraPose = { position: [0.95, 3.2, -2.35], target: [0.3, 3.8, -6.3], fov: 40 };
+/** S3 · god's-eye view of the whole table, the eye high in frame. */
+const JUDGE_A: CameraPose = { position: [0, 4.4, 7.6], target: [0, 1.2, -1.8], fov: 54 };
+const JUDGE_B: CameraPose = { position: [0.35, 4.85, 7.05], target: [0, 1.05, -1.7], fov: 52 };
+/** S4 · low and wide from P2's corner: the walls of light in front, the god over his tower behind. */
+const GOD_A: CameraPose = { position: [3.4, 1.1, 4.0], target: [0.3, 4.05, -6.0], fov: 52 };
+const GOD_B: CameraPose = { position: [2.8, 1.0, 3.3], target: [0.3, 4.3, -6.2], fov: 50 };
+/** S5 · low over P1's row, looking across the pedestal at the god: the cards in front get flung up. */
+const ERUPT_A: CameraPose = { position: [-5.3, 1.45, 3.5], target: [0.3, 2.3, -3.4], fov: 52 };
+const ERUPT_B: CameraPose = { position: [-6.1, 1.75, 4.3], target: [0.3, 2.5, -3.4], fov: 56 };
+/** S6 · low hero angle on the pedestal (then a move to the director's mythic pose). */
+const HERO_A: CameraPose = SHOT.hero({ yaw: 9, pitch: -7, dist: 3.95, fov: 46 });
+const HERO_B: CameraPose = SHOT.hero({ yaw: 4, pitch: -9, dist: 3.6, fov: 45 });
 
 /* ── beats (timeline seconds; the director adds its prelude before 0) ──────── */
-const T_EYE = 0.4;
-const T_CAM_JUDGE = 0.54;
-const T_CHARGE = 0.58;
-const T_INHALE = 1.52;
-const T_ERUPT = 1.58;
-const T_EYE_OUT = 1.8;
-const T_CUT = 1.84;
-const T_POP = 1.86;
-const T_DROP = 2.02;
-const T_SPRING = 2.1;
-const T_BOW = 2.13;
-const T_TADA = 2.22;
-const T_SETTLE = 2.36;
-const END = 2.68;
+const T_S2 = 1.0;
+const T_EYE = 1.06;
+const T_CHARGE = 1.42;
+const T_S3 = 1.58;
+const T_S4 = 2.56;
+const T_WINGS = 2.64;
+const T_CAP2 = 2.66;
+const T_CUTIN = 2.74;
+const T_S5 = 3.42;
+const T_ERUPT = 3.5;
+const T_WIPE = 4.06;
+const T_S6 = 4.22;
+const T_POP = 4.3;
+const T_DROP = 4.46;
+const T_SPRING = 4.56;
+const T_BOW = 4.62;
+const T_HERO = 4.8;
+const T_MYTHIC = 4.98;
+const T_SETTLE = 5.8;
+const END = 6.05;
+
+/* ── God Kefka: the spectral negative + six wings of light ─────────────────── */
+const APP_AT: V3 = [0.3, 4.55, -6.9];
+const APP_H = 6.4;
 
 /* ── the junk tower ──────────────────────────────────────────────────────── */
 const TOWER_N = 120;
@@ -146,10 +189,10 @@ interface LineSpec {
 }
 /** A skewed hashtag around the pedestal, drawn faster and faster. */
 const LINE_SPECS: readonly LineSpec[] = [
-  { normalDeg: 82, offset: 2.0, hint: [1, 0], pal: 0, t0: 0.72, dur: 0.28, rate: 0.95, dutch: 0.045 },
-  { normalDeg: 12, offset: 1.75, hint: [0, -1], pal: 1, t0: 1.04, dur: 0.18, rate: 1.08, dutch: -0.05 },
-  { normalDeg: 168, offset: 1.75, hint: [0, 1], pal: 2, t0: 1.26, dur: 0.12, rate: 1.2, dutch: 0.055 },
-  { normalDeg: 265, offset: 1.85, hint: [-1, 0], pal: 3, t0: 1.41, dur: 0.1, rate: 1.32, dutch: -0.04 },
+  { normalDeg: 82, offset: 2.0, hint: [1, 0], pal: 0, t0: 1.66, dur: 0.28, rate: 0.95, dutch: 0.045 },
+  { normalDeg: 12, offset: 1.75, hint: [0, -1], pal: 1, t0: 1.98, dur: 0.18, rate: 1.08, dutch: -0.05 },
+  { normalDeg: 168, offset: 1.75, hint: [0, 1], pal: 2, t0: 2.2, dur: 0.12, rate: 1.2, dutch: 0.055 },
+  { normalDeg: 265, offset: 1.85, hint: [-1, 0], pal: 3, t0: 2.35, dur: 0.1, rate: 1.32, dutch: -0.04 },
 ];
 const LINE_Y = 0.056;
 const SCORCH_W = 0.55;
@@ -174,8 +217,8 @@ const LAUGH: readonly { text: string; fill: number; edge: number }[] = [
 const LETTER_ROT = [-0.17, 0.11, -0.07, 0.15] as const;
 const LETTER_DY = [10, -12, 6, -4] as const;
 const FONT = (px: number): string => `800 ${px}px Syne, Oswald, "Arial Black", Impact, sans-serif`;
-/** Where «HEE HEE HEE!» first bounces in: under the eye, in front of the tower. */
-const LAUGH_WIDE: V3 = [0.3, 2.45, -5.2];
+/** Where «HEE HEE HEE!» first bounces in: between the lens and the eruption (shot 5). */
+const LAUGH_WIDE: V3 = [-2.75, 2.35, 0.35];
 
 /* ── shared temporaries (per-frame hooks never allocate) ─────────────────── */
 const _m = new THREE.Matrix4();
@@ -231,7 +274,7 @@ interface Tower {
   update(dt: number, t: number): void;
 }
 
-function makeTower(fx: FxScope, pal: readonly string[]): Tower {
+function makeTower(fx: FxScope, clock: FU, pal: readonly string[]): Tower {
   const chunks: Chunk[] = [];
   const info = new Float32Array(TOWER_N * 4);
   const c = new THREE.Color();
@@ -261,7 +304,7 @@ function makeTower(fx: FxScope, pal: readonly string[]): Tower {
       fx: sym(7),
       fy: sym(7),
       fz: sym(7),
-      drop: 5 + Math.random() * 3,
+      drop: 3.2 + Math.random() * 1.6,
       swirl: 2.2 + Math.random() * 1.4,
       delay: hgt * 0.56,
       fallK: 0.85 + Math.random() * 0.4,
@@ -284,7 +327,7 @@ function makeTower(fx: FxScope, pal: readonly string[]): Tower {
   const edge = smoothstep(0.8, 0.97, seam);
   const cr = mx_noise_float(positionLocal.mul(7.0).add(C.w.mul(19.0)));
   const crack = smoothstep(0.07, 0.0, abs(cr)).mul(0.7);
-  const flick = sin(time.mul(9.0).add(C.w.mul(40.0))).mul(0.2).add(0.8);
+  const flick = sin(clock.mul(9.0).add(C.w.mul(40.0))).mul(0.2).add(0.8);
   mat.colorNode = cJunk.mul(C.w.mul(0.6).add(0.55));
   mat.emissiveNode = C.xyz.mul(edge.add(crack)).mul(flick).mul(glow);
 
@@ -337,7 +380,7 @@ interface Eye {
   fade: FU;
 }
 
-function makeEye(fx: FxScope, pal: readonly string[]): Eye {
+function makeEye(fx: FxScope, clock: FU, pal: readonly string[]): Eye {
   const open = uniform(0);
   const lookX = uniform(0);
   const lookY = uniform(0);
@@ -387,7 +430,7 @@ function makeEye(fx: FxScope, pal: readonly string[]): Eye {
   const ir = length(d);
   const irisM = smoothstep(EYE_IR, EYE_IR - 0.016, ir);
   const ang = atan(d.y, d.x);
-  const swirl = sin(ang.mul(9.0).add(ir.mul(36.0)).sub(time.mul(7.0))).mul(0.5).add(0.5);
+  const swirl = sin(ang.mul(9.0).add(ir.mul(36.0)).sub(clock.mul(7.0))).mul(0.5).add(0.5);
   const irisBase = mix(cIrisIn, cIrisOut, smoothstep(0.03, EYE_IR, ir));
   const limbus = smoothstep(EYE_IR - 0.07, EYE_IR, ir);
   const irisCol = irisBase.mul(float(1).sub(swirl.mul(0.42))).mul(float(1).sub(limbus.mul(0.6)));
@@ -398,7 +441,7 @@ function makeEye(fx: FxScope, pal: readonly string[]): Eye {
   const scl = mix(cSclera, cVein, vein.mul(0.85));
   const eyeCol = mix(mix(scl, irisCol, irisM), cPupil, pupil.mul(irisM)).add(cHot.mul(glint.mul(irisM).mul(1.4).add(flareM.mul(2.6))));
   // the jester collar: 16 spikes in red / yellow / green / purple, slowly turning
-  const a01 = fract(atan(q.y, q.x).div(Math.PI * 2).add(time.mul(0.06)));
+  const a01 = fract(atan(q.y, q.x).div(Math.PI * 2).add(clock.mul(0.06)));
   const segF = a01.mul(HALO_N);
   const seg = floor(segF);
   const tri = float(1).sub(abs(fract(segF).sub(0.5)).mul(2.0));
@@ -428,7 +471,7 @@ interface Beam {
   len: FU;
 }
 
-function makeBeam(fx: FxScope): Beam {
+function makeBeam(fx: FxScope, clock: FU): Beam {
   const col = uniform(new THREE.Color(HOT));
   const cWhite = uniform(new THREE.Color(WHITE));
   const inten = uniform(3.2);
@@ -443,7 +486,7 @@ function makeBeam(fx: FxScope): Beam {
     }),
   );
   const f = abs(dot(normalView, positionViewDirection));
-  const flick = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(len).sub(time.mul(24.0)), 0.4)).mul(0.3).add(0.85);
+  const flick = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(len).sub(clock.mul(24.0)), 0.4)).mul(0.3).add(0.85);
   const sheath = f.pow(1.3);
   const core = f.pow(6.0);
   mat.colorNode = col.mul(sheath).add(cWhite.mul(core.mul(1.5))).mul(inten);
@@ -532,7 +575,7 @@ function buildLine(spec: LineSpec, color: string): Line {
   };
 }
 
-function makeLines(fx: FxScope, pal: readonly string[]): LineField {
+function makeLines(fx: FxScope, clock: FU, pal: readonly string[]): LineField {
   const lines = LINE_SPECS.map((s) => buildLine(s, pal[s.pal]!));
   const n = lines.length;
   const st: LineState[] = lines.map(() => ({ reveal: 0, heat: 0, rise: 0, wall: 0 }));
@@ -582,10 +625,10 @@ function makeLines(fx: FxScope, pal: readonly string[]): LineField {
     const behind = smoothstep(revealN.add(0.001), revealN.sub(0.004), u);
     const ago = revealN.sub(u).mul(lenN).max(0.0);
     const front = smoothstep(0.9, 0.0, ago).mul(behind);
-    const nz = mx_noise_float(vec3(u.mul(lenN).mul(2.2), v.mul(3.0), time.mul(3.0).add(lenN)));
+    const nz = mx_noise_float(vec3(u.mul(lenN).mul(2.2), v.mul(3.0), clock.mul(3.0).add(lenN)));
     const core = smoothstep(nz.mul(0.07).add(0.2), 0.0, across);
     const glowN = smoothstep(1.0, 0.0, across).pow(2.2).mul(nz.mul(0.35).add(0.65));
-    const emb = smoothstep(0.4, 0.75, mx_noise_float(vec3(u.mul(lenN).mul(7.0), v.mul(5.0), time.mul(5.0)))).mul(smoothstep(0.95, 0.3, across));
+    const emb = smoothstep(0.4, 0.75, mx_noise_float(vec3(u.mul(lenN).mul(7.0), v.mul(5.0), clock.mul(5.0)))).mul(smoothstep(0.95, 0.3, across));
     const ends = smoothstep(0.0, 0.01, u).mul(smoothstep(1.0, 0.99, u));
     scorchMat.colorNode = SB.xyz.mul(glowN.add(emb.mul(0.9))).add(cHotS.mul(core.add(front.mul(0.9)))).mul(heat).mul(sInten);
     scorchMat.opacityNode = core.add(glowN.mul(0.85)).add(emb).add(front.mul(0.6)).mul(behind).mul(ends).mul(heat.min(1.0)).min(1.0);
@@ -607,8 +650,8 @@ function makeLines(fx: FxScope, pal: readonly string[]): LineField {
     const live = step(0.002, top);
     const below = smoothstep(top, top.sub(0.12), hgt);
     const crest = smoothstep(0.035, 0.0, abs(hgt.sub(top)));
-    const n1 = mx_noise_float(vec3(u.mul(lenN).mul(1.6), hgt.mul(3.6).sub(time.mul(5.5)), lenN.mul(0.37)));
-    const n2 = mx_noise_float(vec3(u.mul(lenN).mul(4.8), hgt.mul(8.0).sub(time.mul(9.0)), 4.1));
+    const n1 = mx_noise_float(vec3(u.mul(lenN).mul(1.6), hgt.mul(3.6).sub(clock.mul(5.5)), lenN.mul(0.37)));
+    const n2 = mx_noise_float(vec3(u.mul(lenN).mul(4.8), hgt.mul(8.0).sub(clock.mul(9.0)), 4.1));
     const streak = smoothstep(-0.15, 0.75, n1.mul(0.7).add(n2.mul(0.4)));
     const base = smoothstep(0.22, 0.0, hgt);
     const fadeUp = float(1).sub(hgt.div(top.max(0.001))).max(0.0).pow(0.55);
@@ -804,6 +847,167 @@ function makeSpring(fx: FxScope, red: string, yellow: string): THREE.Mesh {
   return mesh;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   Six wings of light (three pairs of feathered fans) unfurling behind the giant figure.
+   One instanced quad per feather, laid out every frame in the camera plane around the figure's back.
+   ═══════════════════════════════════════════════════════════════════════════ */
+interface WingPair {
+  /** Root, in figure-plane units from the figure's centre (x outwards, y up). */
+  root: readonly [number, number];
+  /** Open fan: angle of the lowest and highest feather (degrees from horizontal-outwards, + up). */
+  a: readonly [number, number];
+  len: readonly [number, number];
+  n: number;
+  delay: number;
+  tip: string;
+}
+const WING_PAIRS: readonly WingPair[] = [
+  { root: [0.85, 1.55], a: [26, 86], len: [2.6, 4.3], n: 9, delay: 0, tip: '#FFE7A6' },
+  { root: [0.95, 1.1], a: [-6, 40], len: [2.0, 3.3], n: 8, delay: 0.08, tip: '#FF5FCF' },
+  { root: [0.9, 0.62], a: [-58, -12], len: [1.4, 2.4], n: 7, delay: 0.16, tip: '#8E3BFF' },
+];
+/** Folded: every feather hangs down along the body. */
+const WING_FOLD = (-100 * Math.PI) / 180;
+/** Horizontal offset of the wing roots from the figure's centre (the painted body sits a little right). */
+const WING_DX = 0.12;
+
+interface Feather {
+  side: number;
+  rx: number;
+  ry: number;
+  angle: number;
+  len: number;
+  w: number;
+  delay: number;
+  phase: number;
+}
+
+interface Wings {
+  mesh: THREE.InstancedMesh;
+  st: { open: number; flap: number };
+  glow: FU;
+  burn: FU;
+  update(t: number, center: THREE.Vector3, scale: number, right: THREE.Vector3, up: THREE.Vector3, fwd: THREE.Vector3, cq: THREE.Quaternion): void;
+}
+
+function makeWings(fx: FxScope, clock: FU): Wings {
+  const feathers: Feather[] = [];
+  for (const [pi, wp] of WING_PAIRS.entries()) {
+    for (const side of [1, -1]) {
+      for (let k = 0; k < wp.n; k++) {
+        const f = k / Math.max(1, wp.n - 1);
+        const len = wp.len[0] + (wp.len[1] - wp.len[0]) * f;
+        feathers.push({
+          side,
+          rx: wp.root[0],
+          ry: wp.root[1],
+          angle: ((wp.a[0] + (wp.a[1] - wp.a[0]) * f) * Math.PI) / 180,
+          len,
+          w: 0.36 * Math.sqrt(len),
+          delay: wp.delay + k * 0.018 + (side < 0 ? 0.01 : 0),
+          phase: pi * 1.3 + k * 0.45,
+        });
+      }
+    }
+  }
+  const N = feathers.length;
+  const info = new Float32Array(N * 4);
+  const col = new THREE.Color();
+  let i0 = 0;
+  for (const wp of WING_PAIRS) {
+    col.set(wp.tip);
+    for (let j = 0; j < wp.n * 2; j++, i0++) {
+      info[i0 * 4] = col.r;
+      info[i0 * 4 + 1] = col.g;
+      info[i0 * 4 + 2] = col.b;
+      info[i0 * 4 + 3] = Math.random();
+    }
+  }
+  const C = instancedBufferAttribute<'vec4'>(new THREE.InstancedBufferAttribute(info, 4), 'vec4');
+  const glow = uniform(0);
+  const burn = uniform(0);
+  const cRoot = uniform(new THREE.Color(HOT));
+  const cEmber = uniform(new THREE.Color('#FFB040'));
+  const cWhite = uniform(new THREE.Color(WHITE));
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  {
+    const u = uv().x;
+    const v = uv().y;
+    const ax = abs(u.sub(0.5)).mul(2.0);
+    // a pointed vane, a little frayed (barb notches), the rachis down the middle
+    const fray = sin(v.mul(57.0).add(C.w.mul(30.0))).mul(0.06).add(0.94);
+    const wv = sin(v.mul(Math.PI)).max(0.0).pow(0.55).mul(float(1).sub(v.mul(0.32))).mul(fray);
+    const vane = smoothstep(wv, wv.sub(0.1), ax);
+    const rachis = smoothstep(0.07, 0.0, ax).mul(smoothstep(1.0, 0.55, v));
+    const barb = sin(v.mul(74.0).sub(ax.mul(26.0)).add(clock.mul(2.0))).mul(0.5).add(0.5);
+    const rim = smoothstep(wv.sub(0.22), wv.sub(0.04), ax).mul(vane);
+    // the feather burns away from a noisy front (per-feather seed staggers it)
+    const n = mx_noise_float(vec3(u.mul(4.0), v.mul(7.0), C.w.mul(13.0))).mul(0.5).add(0.5);
+    const front = burn.mul(1.4).sub(C.w.mul(0.3));
+    const alive = smoothstep(front, front.add(0.05), n);
+    const cinder = smoothstep(0.07, 0.0, abs(n.sub(front))).mul(step(0.001, burn)).mul(vane);
+    const grad = mix(cRoot, C.xyz, smoothstep(0.05, 0.75, v));
+    const body = grad.mul(barb.mul(0.45).add(0.55)).mul(rim.mul(1.3).add(1.0));
+    mat.colorNode = body
+      .mul(alive)
+      .add(cWhite.mul(rachis.mul(alive).mul(0.9)))
+      .add(cEmber.mul(cinder.mul(3.0)))
+      .mul(glow);
+    mat.opacityNode = vane
+      .mul(barb.mul(0.3).add(0.5))
+      .add(rachis.mul(0.5))
+      .mul(alive)
+      .add(cinder)
+      .mul(smoothstep(0.0, 0.06, v))
+      .min(1.0)
+      .mul(glow.min(1.0));
+  }
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.translate(0, 0.5, 0);
+  const mesh = new THREE.InstancedMesh(geo, mat, N);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -3;
+  for (let i = 0; i < N; i++) mesh.setMatrixAt(i, HIDDEN);
+  fx.add(mesh);
+
+  const st = { open: 0, flap: 0 };
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  const qz = new THREE.Quaternion();
+  const update: Wings['update'] = (t, center, scale, right, up, fwd, cq) => {
+    for (let i = 0; i < N; i++) {
+      const f = feathers[i]!;
+      const p = clamp01((st.open - f.delay) / 0.55);
+      if (p <= 0) {
+        mesh.setMatrixAt(i, HIDDEN);
+        continue;
+      }
+      const e = backOut(p);
+      let a = WING_FOLD + (f.angle - WING_FOLD) * e + Math.sin(t * 2.7 + f.phase) * 0.05 * st.flap;
+      if (f.side < 0) a = Math.PI - a;
+      _p.copy(center)
+        .addScaledVector(right, (WING_DX + f.side * f.rx) * scale)
+        .addScaledVector(up, f.ry * scale)
+        .addScaledVector(fwd, 0.35);
+      qz.setFromAxisAngle(zAxis, a - Math.PI / 2);
+      _q.copy(cq).multiply(qz);
+      _s.set(f.w * scale * (0.5 + 0.5 * e), f.len * scale * (0.22 + 0.78 * e), 1);
+      _m.compose(_p, _q, _s);
+      mesh.setMatrixAt(i, _m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  return { mesh, st, glow, burn, update };
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
 const lightOfJudgment: CinematicDef = {
@@ -811,31 +1015,53 @@ const lightOfJudgment: CinematicDef = {
   title: 'LUCE DEL GIUDIZIO',
   subtitle: 'Kefka Palazzo — Vita... Sogni... Speranza... Spazzatura!',
   owner: 'kefka-palazzo',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, slab, character, pedestalTop, tableSlabs, rest } = ctx;
+    const c = cutscene(ctx, tl);
     const rig = ctx.sm.rig;
     const RED = ctx.colors.primaryHex;
     const YEL = ctx.colors.secondaryHex;
     const PAL = [RED, YEL, GREEN, PURPLE] as const;
     const sigKey = character.vfx.sfxKey || 'mythic_explosion';
+    const clock = fx.vfx.simTime;
     const P = rest.position;
     const R = rest.rotation;
     const g = slab.group;
     const b = slab.body;
 
-    const tower = makeTower(fx, PAL);
-    const eye = makeEye(fx, PAL);
-    const beam = makeBeam(fx);
-    const field = makeLines(fx, PAL);
+    /* ── build everything up-front (materials compile during the prelude) ── */
+    const tower = makeTower(fx, clock, PAL);
+    const eye = makeEye(fx, clock, PAL);
+    const beam = makeBeam(fx, clock);
+    const field = makeLines(fx, clock, PAL);
     const laugh = makeLaugh(fx, PAL);
     const spring = makeSpring(fx, RED, YEL);
+    const wings = makeWings(fx, clock);
+    // God Kefka: the portrait as an engraving in violet ink on a rose-white halo (the white page becomes his sun)
+    const god: Apparition = c.apparition(T_S4, {
+      look: 'duotone',
+      at: APP_AT,
+      height: APP_H,
+      colorA: '#3A0A55',
+      colorB: '#FFD3F0',
+      from: 'center',
+      in: 0.42,
+      hold: 0.66,
+      out: 0.36,
+      rise: 0.5,
+      scaleFrom: 0.86,
+      intensity: 1.0,
+      feather: 1,
+    });
     const eyeV = new THREE.Vector3(...EYE);
     const eyeFront = new THREE.Vector3(EYE[0], EYE[1], EYE[2] + 0.35);
     eye.mesh.position.copy(eyeV);
 
     /* ── live state read by the per-frame hook ─────────────────────────── */
     const beamSt = { line: -1, on: 0 };
-    const eyeSt = { shake: 0, glitch: 0 };
+    const eyeSt = { glitch: 0 };
+    const godSt = { laugh: 0 };
     const springSt = { on: 0, retract: 0 };
     const aim = new THREE.Vector3(0, 0, 1.5);
     const impact = new THREE.Vector3();
@@ -890,7 +1116,7 @@ const lightOfJudgment: CinematicDef = {
       intensity: 0.5,
     };
 
-    /* ── per-frame: tower, eye (billboard + gaze), beam, line attributes, laugh rig, spring ── */
+    /* ── per-frame: tower, eye (billboard + gaze), beam, lines, god + wings, laugh rig, spring ── */
     const _right = new THREE.Vector3();
     const _up = new THREE.Vector3();
     const _fwd = new THREE.Vector3();
@@ -914,7 +1140,6 @@ const lightOfJudgment: CinematicDef = {
         aim.copy(impact);
       }
       eye.mesh.quaternion.copy(cq);
-      if (eyeSt.shake > 0.001) eye.mesh.rotateZ(Math.sin(t * 43) * 0.075 * eyeSt.shake);
       eye.mesh.position.copy(eyeV);
       if (eyeSt.glitch > 0.001) {
         // 16-bit sprite flicker: the eye teleports a few pixels at random
@@ -964,8 +1189,12 @@ const lightOfJudgment: CinematicDef = {
       } else {
         beam.mesh.scale.set(1e-4, 1e-4, 1e-4);
       }
-
       field.update();
+
+      // the god giggles (x only: the kit's rise tween owns y) and his wings follow his back
+      god.mesh.position.x = APP_AT[0] + Math.sin(t * 43) * 0.09 * godSt.laugh;
+      if (wings.st.open > 0) wings.update(t, god.mesh.position, god.mesh.scale.x, _right, _up, _fwd, cq);
+
       laugh.rig.position.copy(laughAnchor);
       laugh.rig.quaternion.copy(cq);
 
@@ -993,24 +1222,55 @@ const lightOfJudgment: CinematicDef = {
       const rz = z - l.from.z;
       return { along: (rx * l.ux + rz * l.uz) / l.len, dist: Math.abs(rx * l.uz - rz * l.ux) };
     };
+    const dart = (t: number, x: number, y: number, z: number, d = 0.05): void => {
+      tl.to(aim, { x, y, z, duration: d, ease: 'expo.out' }, t);
+    };
 
-    /* ── BEAT 0 · the abyss coughs up junk ─────────────────────────────── */
+    /* ═════════ I · PRESAGIO ═════════════════════════════════════════════ */
+    c.begin();
+    c.blackout(0, { ambience: 0.07, exposure: 0.8, key: 0.2, duration: 0.35 });
+    c.caption(0.16, {
+      speaker: 'Kefka Palazzo',
+      line: 'Vita… sogni… speranza… Da dove vengono? E dove vanno?',
+      original: 'Life… dreams… hope…',
+      cps: 40,
+      hold: 0.72,
+    });
+
+    // S1 — KEFKA'S TOWER: the abyss coughs up junk; the camera cranes up with it
+    c.shot(0, RISE_A, { to: RISE_B, hold: T_S2 + 0.05, ease: 'sine.inOut', roll: 0.04, rollTo: -0.02 });
     tl.call(() => {
-      void fx.cameraTo(RISE, { duration: 0.62, ease: 'power2.inOut' });
-      fx.ambience(0.09, 0.35);
-      fx.key({ color: KEY_VIOLET, intensity: 0.38, angle: 0.24, duration: 0.35, aim: [0.3, 1.6, -6.0] });
+      fx.key({ color: KEY_VIOLET, intensity: 0.4, angle: 0.24, duration: 0.35, aim: [0.3, 1.6, -6.0] });
       fx.pedestalGlow(PURPLE, 1.1, 0.3);
       fx.edgeGlow(PURPLE, 0.28, 0.4);
-      fx.haze(PURPLE, 0.9, 1.3);
-      fx.light([0.2, -0.4, -5.4], { color: PURPLE, intensity: 34, distance: 11, attack: 0.25, duration: 0.8 });
-      fx.sfx('mythic_rumble', { volume: 0.75, rate: 0.82 });
-      fx.sfx('vfx_mech', { volume: 0.4, rate: 0.72, delay: 0.14 });
-      fx.shake(0.14);
+      fx.haze(PURPLE, 0.9, 1.5);
+      fx.light([0.2, -0.4, -5.4], { color: PURPLE, intensity: 34, distance: 11, attack: 0.3, duration: 1.1 });
+      fx.sfx('mythic_rumble', { volume: 0.75, rate: 0.8 });
+      fx.sfx('vfx_mech', { volume: 0.4, rate: 0.7, delay: 0.16 });
+      fx.shake(0.12);
     }, [], 0);
-    tl.fromTo(tower.st, { build: 0 }, { build: 1, duration: 0.62, ease: 'power1.inOut', immediateRender: false }, 0.02);
-    tl.fromTo(tower.glow, { value: 0 }, { value: 1.2, duration: 0.5, ease: 'power1.out', immediateRender: false }, 0.06);
+    tl.fromTo(tower.st, { build: 0.12 }, { build: 1, duration: 0.82, ease: 'power1.out', immediateRender: false }, 0);
+    tl.fromTo(tower.glow, { value: 0.4 }, { value: 1.2, duration: 0.5, ease: 'power1.out', immediateRender: false }, 0);
+    // embers and grit spat up by the abyss behind the table while the junk climbs
+    tl.call(() => {
+      fx.stream({
+        rate: 70,
+        duration: 0.95,
+        count: 0,
+        at: [TOWER_X, -0.1, TOWER_Z + 0.6],
+        spread: [1.8, 0.2, 0.9],
+        velocity: { dir: [0, 1, 0], cone: 0.35, speed: [1.6, 3.6] },
+        life: [0.6, 1.0],
+        size: [0.025, 0.05],
+        color: [PURPLE, RED, YEL, HOT],
+        gravity: -0.4,
+        drag: 0.6,
+        shape: 'ember',
+        intensity: 2.4,
+      });
+    }, [], 0.02);
     // junk thunks into place: low clanks, sparks off the seams
-    [0.24, 0.36, 0.47].forEach((t, i) =>
+    [0.3, 0.5, 0.68].forEach((t, i) =>
       tl.call(() => {
         fx.sfx('card_place', { volume: 0.32, rate: 0.6 + i * 0.12 });
         fx.burst({
@@ -1032,7 +1292,8 @@ const lightOfJudgment: CinematicDef = {
       }, [], t),
     );
 
-    /* ── BEAT 1 · an eye opens in the sky ──────────────────────────────── */
+    // S2 — THE EYE: a 16-bit stutter, a half-blink, then wide open; it darts about, stares into the lens, charges
+    c.shot(T_S2, EYE_A, { to: EYE_B, hold: T_S3 - T_S2, ease: 'sine.out', roll: -0.07, rollTo: -0.03 });
     tl.set(eye.fade, { value: 1 }, T_EYE - 0.02);
     tl.fromTo(eyeSt, { glitch: 1 }, { glitch: 0, duration: 0.16, ease: 'steps(5)', immediateRender: false }, T_EYE);
     tl.fromTo(eye.open, { value: 0 }, { value: 0.32, duration: 0.05, ease: 'power2.out', immediateRender: false }, T_EYE);
@@ -1049,7 +1310,7 @@ const lightOfJudgment: CinematicDef = {
       fx.post('chroma', 0.0025, 0.3);
       fx.post('saturation', 1.28, 0.4);
       fx.flash(YEL, 0.1, 0.22);
-      fx.light(eyeV, { color: YEL, intensity: 30, distance: 10, duration: 0.6 });
+      fx.light(eyeV, { color: YEL, intensity: 18, distance: 10, duration: 0.6 });
       fx.shockwave(eyeFront, { facing: 'camera', radius: 2.4, color: YEL, duration: 0.45, intensity: 1.5, thickness: 0.05 });
       fx.burst({
         count: 26,
@@ -1066,20 +1327,11 @@ const lightOfJudgment: CinematicDef = {
       });
       fx.edgeGlow(YEL, 0.32, 0.25);
     }, [], T_EYE + 0.12);
-
-    // the pupil darts madly around the vault… then stares straight at the viewer
-    const dart = (t: number, x: number, y: number, z: number, d = 0.05): void => {
-      tl.to(aim, { x, y, z, duration: d, ease: 'expo.out' }, t);
-    };
+    // the pupil darts madly around the vault… then stares straight into the lens
     dart(T_EYE + 0.2, -7, 0, 1.5);
-    dart(T_EYE + 0.27, 6.5, 0.5, -2);
-    dart(T_EYE + 0.33, 0, 1.4, 4);
-
-    tl.call(() => {
-      void fx.cameraTo(JUDGE, { duration: 0.46, ease: 'power2.inOut' });
-      fx.key({ color: mixHex(KEY_VIOLET, HOT, 0.3), intensity: 0.5, angle: 0.4, duration: 0.4, aim: [0, 0, -0.2] });
-    }, [], T_CAM_JUDGE);
-
+    dart(T_EYE + 0.26, 6.5, 0.5, -2);
+    dart(T_EYE + 0.31, -3, 4.5, 2);
+    dart(T_EYE + 0.36, EYE_B.position[0], EYE_B.position[1], EYE_B.position[2], 0.04);
     // charge: motes sucked into the pupil, which narrows to a needle
     tl.call(() => {
       fx.sfx('mythic_charge', { volume: 0.55, rate: 1.28 });
@@ -1098,12 +1350,20 @@ const lightOfJudgment: CinematicDef = {
         intensity: 3,
       });
       fx.haze(YEL, 0.5, 0.6);
+      rig.push(0.05, 0.14, 'power2.in');
     }, [], T_CHARGE);
-    tl.to(eye.flare, { value: 1.1, duration: 0.12, ease: 'power2.in' }, T_CHARGE);
+    tl.to(eye.flare, { value: 0.55, duration: 0.12, ease: 'power2.in' }, T_CHARGE);
     tl.to(eye.pupilW, { value: 0.034, duration: 0.1, ease: 'power3.out' }, T_CHARGE + 0.04);
     tl.to(eye.inten, { value: 2.0, duration: 0.12 }, T_CHARGE);
 
-    /* ── BEAT 2 · LIGHT OF JUDGMENT: four burning lines, four walls of light ── */
+    /* ═════════ II · MANIFESTAZIONE ══════════════════════════════════════ */
+    // S3 — LIGHT OF JUDGMENT: four burning lines, four walls of light, faster and faster
+    c.shot(T_S3, JUDGE_A, { to: JUDGE_B, hold: T_S4 - T_S3, ease: 'sine.inOut' });
+    tl.call(() => {
+      rig.push(0, 0.05);
+      fx.key({ color: mixHex(KEY_VIOLET, HOT, 0.3), intensity: 0.5, angle: 0.4, duration: 0.3, aim: [0, 0, -0.2] });
+      fx.ambience(0.1, 0.3);
+    }, [], T_S3);
     field.lines.forEach((L, i) => {
       const st = field.st[i]!;
       dart(L.t0 - 0.045, L.from.x, L.from.y, L.from.z, 0.04);
@@ -1114,7 +1374,7 @@ const lightOfJudgment: CinematicDef = {
         emberOpts.color = emberCols[i]!;
         impactLight = fx.light(L.from, { color: L.color, intensity: 34, distance: 7.5, duration: L.dur + 0.14, ease: 'power1.in' });
         fx.sfx('mythic_laser', { volume: 0.68, rate: L.rate, pan: clamp(L.from.x / 8, -0.8, 0.8) });
-        fx.sfx('vfx_flame', { volume: 0.42, rate: 1 + i * 0.08, delay: 0.03 });
+        fx.sfx('vfx_flame', { volume: 0.4, rate: 1 + i * 0.08, delay: 0.03 });
         fx.flash(L.color, 0.1, 0.14);
         fx.shake(0.2 + i * 0.03);
         fx.fov(1.4);
@@ -1133,7 +1393,7 @@ const lightOfJudgment: CinematicDef = {
       tl.to(beamSt, { on: 0, duration: 0.03, ease: 'power1.in' }, L.t0 + L.dur - 0.01);
       tl.call(() => {
         impactLight = null;
-        fx.sfx('mythic_thunder', { volume: 0.3, rate: 1.15 + i * 0.1 });
+        if (i === 0 || i === 3) fx.sfx('mythic_thunder', { volume: 0.28, rate: 1.15 + i * 0.1 });
         fx.shockwave([L.to.x, LINE_Y + 0.01, L.to.z], { color: L.color, radius: 1.6, duration: 0.4, facing: 'y', intensity: 2, thickness: 0.06 });
         fx.burst({
           count: 28,
@@ -1177,33 +1437,104 @@ const lightOfJudgment: CinematicDef = {
       });
     });
 
-    /* ── BEAT 3 · inhale ───────────────────────────────────────────────── */
+    // S4 — GOD KEFKA: the eye is gone, Kefka himself towers over his tower, six wings of light unfurl
+    c.shot(T_S4, GOD_A, { to: GOD_B, hold: T_S5 - T_S4, ease: 'sine.inOut', roll: 0.08, rollTo: 0.03 });
+    tl.set(eye.fade, { value: 0 }, T_S4);
+    tl.set(eye.mesh, { visible: false }, T_S4);
+    tl.set(beam.mesh, { visible: false }, T_S4);
+    tl.call(() => {
+      rig.dutch(0.08, 0.001);
+      fx.ambience(0.06, 0.2);
+      fx.key({ color: '#C77DFF', intensity: 0.35, angle: 0.3, duration: 0.2 });
+      fx.haze('#B44BFF', 0.7, 1.2);
+      fx.edgeGlow('#B44BFF', 0.3, 0.3);
+      fx.post('saturation', 1.18, 0.3);
+      fx.light([APP_AT[0], APP_AT[1] - 1.4, APP_AT[2] + 1.6], { color: '#C77DFF', intensity: 30, distance: 12, attack: 0.25, duration: 1.0 });
+      fx.sfx('rarity_epic', { volume: 0.5, rate: 0.82 });
+      fx.burst({
+        count: 60,
+        at: [APP_AT[0], APP_AT[1] - 0.6, APP_AT[2] + 0.4],
+        spread: [2.2, 2.8, 0.4],
+        velocity: { dir: [0, 1, 0], cone: 1.4, speed: [0.3, 1.1] },
+        life: [0.7, 1.1],
+        size: [0.04, 0.08],
+        color: ['#B44BFF', YEL, HOT],
+        shape: 'dot',
+        drag: 0.8,
+        intensity: 2.4,
+      });
+    }, [], T_S4);
+    tl.fromTo(wings.st, { open: 0 }, { open: 1.4, duration: 0.62, ease: 'power2.out', immediateRender: false }, T_WINGS);
+    tl.fromTo(wings.glow, { value: 0 }, { value: 1, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_WINGS);
+    tl.fromTo(wings.st, { flap: 0 }, { flap: 1, duration: 0.4, immediateRender: false }, T_WINGS + 0.3);
+    tl.call(() => {
+      fx.sfx('mythic_wings', { volume: 0.8, rate: 0.92 });
+      fx.flash('#E9C8FF', 0.12, 0.25);
+      fx.shockwave([APP_AT[0], APP_AT[1] + 0.9, APP_AT[2] + 0.6], { facing: 'camera', radius: 5.5, color: '#E9C8FF', duration: 0.6, intensity: 1.3, thickness: 0.03 });
+      fx.shake(0.18);
+    }, [], T_WINGS + 0.04);
+    c.flare(T_WINGS + 0.06, [APP_AT[0] + WING_DX, APP_AT[1] + 1.4, APP_AT[2] + 0.8], { color: '#F2D8FF', width: 12, height: 0.7, in: 0.06, out: 0.7, peak: 0.8 });
+    // the fighting-game cut-in on the painted grin
+    c.cutIn(T_CUTIN, {
+      focus: [0.368, 0.116],
+      zoom: 0.16,
+      from: 'left',
+      y: 0.765,
+      height: 0.24,
+      slant: 8,
+      window: 0.3,
+      windowX: 0.36,
+      label: '裁きの光',
+      labelFont: 'cjk',
+      sublabel: 'sabaki no hikari · luce del giudizio',
+      colorA: '#3A0F4F',
+      colorB: YEL,
+      in: 0.12,
+      hold: 0.44,
+      out: 0.1,
+      seed: 7,
+    });
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.5, rate: 1.15 }), [], T_CUTIN);
+    c.caption(T_CAP2, {
+      speaker: 'Kefka Palazzo',
+      line: 'Cose senza senso… Le distruggerò tutte!',
+      original: 'I’ll destroy them all!',
+      cps: 44,
+      hold: 0.55,
+    });
+    tl.to(god.warp, { value: 0.2, duration: 0.3 }, T_S4);
+    // the walls of light sink into their scorch lines and smoulder while the god appears (they come back at S5)
+    for (const st of field.st) {
+      tl.set(st, { rise: 0.3, wall: 0.7 }, T_S4);
+      tl.to(st, { rise: 0.14, wall: 0.5, duration: 0.14, ease: 'power2.out' }, T_S4);
+    }
+
+    // S5 — THE ERUPTION: inhale…
+    c.shot(T_S5, ERUPT_A, { to: ERUPT_B, hold: T_S6 - T_S5, ease: 'expo.out', roll: -0.07, rollTo: 0.035 });
     tl.call(() => {
       fx.sfx('mythic_charge', { volume: 0.4, rate: 1.65 });
-      fx.ambience(0.05, 0.06);
-      fx.key({ intensity: 0.25, duration: 0.06 });
-      rig.push(0.08, 0.08, 'power2.in');
-      rig.dutch(0, 0.08);
-    }, [], T_INHALE);
-    dart(T_INHALE, 0, 1.4, 4);
-    tl.to(eye.open, { value: 1.18, duration: 0.06, ease: 'power2.out' }, T_INHALE);
-    tl.to(eye.pupilW, { value: 0.15, duration: 0.05, ease: 'power2.out' }, T_INHALE);
-    tl.to(eye.flare, { value: 1.8, duration: 0.06 }, T_INHALE);
-    for (const st of field.st) tl.to(st, { wall: 0.55, rise: WALL_RISE * 0.85, duration: 0.06, ease: 'power2.in' }, T_INHALE);
+      fx.ambience(0.04, 0.06);
+      fx.key({ intensity: 0.2, duration: 0.06 });
+      rig.push(0.1, 0.08, 'power2.in');
+    }, [], T_S5);
+    tl.to(god.intensity, { value: 1.8, duration: 0.08, ease: 'power2.in' }, T_S5);
+    tl.to(wings.glow, { value: 1.6, duration: 0.08, ease: 'power2.in' }, T_S5);
+    for (const st of field.st) tl.to(st, { wall: 0.4, rise: 0.08, duration: 0.07, ease: 'power2.in' }, T_S5);
 
-    /* ── BEAT 4 · ERUPTION (signature) ─────────────────────────────────── */
+    // …ERUPTION (signature)
     tl.call(() => {
       fx.sfx(sigKey, { volume: 1 });
-      fx.sfx('mythic_thunder', { volume: 0.5, rate: 0.85, delay: 0.02 });
+      fx.sfx('mythic_thunder', { volume: 0.45, rate: 0.85, delay: 0.02 });
       fx.hitStop(0.1, 0.05);
-      fx.flash(HOT, 0.85, 0.42);
+      // short and light: the flash tween is frozen by the hit-stop and then slowed by the 0.3× ramp
+      fx.flash(HOT, 0.14, 0.09);
       fx.post('chroma', 0.022, 0.02);
-      fx.shake(0.95);
-      fx.fov(9);
+      fx.shake(0.9);
+      fx.fov(8);
       rig.push(0, 0.25, 'expo.out');
-      fx.ambience(0.85, 0.04);
-      fx.key({ color: HOT, intensity: 2.1, angle: 0.55, duration: 0.04 });
-      fx.haze(YEL, 1.4, 1.0);
+      fx.ambience(0.35, 0.04);
+      fx.key({ color: HOT, intensity: 1.1, angle: 0.55, duration: 0.04 });
+      fx.haze(RED, 0.4, 0.8);
       fx.edgeGlow(GREEN, 0.5, 0.06);
       fx.pedestalGlow(YEL, 5, 0.05);
       fx.pedestalKick(32, 1.6);
@@ -1235,7 +1566,7 @@ const lightOfJudgment: CinematicDef = {
             at: [tmp.x, 1.4 + Math.random() * 0.8, tmp.z],
             spread: [0.6, 0.5, 0.3],
             velocity: { dir: [0, 1, 0], cone: 0.9, speed: [1.5, 3.5] },
-            life: [0.7, 1.1],
+            life: [0.8, 1.2],
             size: [0.05, 0.09],
             color: PAL,
             gravity: 2.6,
@@ -1247,14 +1578,30 @@ const lightOfJudgment: CinematicDef = {
           });
         }
       }
+      // the god's wings burn to cinders that drift up
+      fx.burst({
+        count: 90,
+        at: [APP_AT[0], APP_AT[1] + 1.0, APP_AT[2] + 0.5],
+        spread: [4.0, 2.4, 0.4],
+        velocity: { dir: [0, 1, 0], cone: 1.2, speed: [0.6, 2.2] },
+        life: [0.6, 1.1],
+        size: [0.03, 0.07],
+        color: ['#FFB040', '#FF5FCF', HOT],
+        gravity: -0.8,
+        drag: 1.1,
+        shape: 'ember',
+        intensity: 2.6,
+      });
     }, [], T_ERUPT);
     tl.call(() => fx.post('chroma', 0.003, 0.45), [], T_ERUPT + 0.03);
+    c.ramp(T_ERUPT + 0.03, 0.3, { in: 0.05, hold: 0.28, out: 0.22 });
     for (const st of field.st) {
-      tl.to(st, { rise: 1, wall: 2.8, heat: 2, duration: 0.06, ease: 'power3.out' }, T_ERUPT);
-      tl.to(st, { rise: 0, wall: 0, duration: 0.3, ease: 'power2.in' }, T_ERUPT + 0.1);
-      tl.to(st, { heat: 0, duration: 0.7, ease: 'power1.in' }, T_ERUPT + 0.08);
+      // peak kept below 1: the S5 lens looks through the front wall, a hotter one turns the whole frame cream
+      tl.to(st, { rise: 1, wall: 0.72, heat: 1.3, duration: 0.06, ease: 'power3.out' }, T_ERUPT);
+      tl.to(st, { rise: 0, wall: 0, duration: 0.22, ease: 'power2.in' }, T_ERUPT + 0.08);
+      tl.to(st, { heat: 0, duration: 0.55, ease: 'power1.in' }, T_ERUPT + 0.08);
     }
-    // every card on the table jumps (in the order the blast reaches it)
+    // every card on the table is flung up (in the order the blast reaches it) — in slow motion
     tableSlabs.forEach((s, si) => {
       const p = s.group.position;
       let dmin = Infinity;
@@ -1266,36 +1613,13 @@ const lightOfJudgment: CinematicDef = {
         if (free < T_ERUPT + 0.3) planJolt(si, free, h * 0.8, 0.4, 0.5);
       }
     });
-
-    // the eye WINKS, then shudders with laughter (and cries confetti)
-    tl.to(eye.open, { value: 0, duration: 0.05, ease: 'power2.in' }, T_ERUPT + 0.01);
-    tl.to(eye.open, { value: 0.45, duration: 0.1, ease: 'power2.out' }, T_ERUPT + 0.08);
-    tl.to(eye.flare, { value: 0, duration: 0.1 }, T_ERUPT);
-    tl.to(eye.pupilW, { value: 0.07, duration: 0.1 }, T_ERUPT + 0.06);
-    tl.fromTo(eyeSt, { shake: 0 }, { shake: 1, duration: 0.06, immediateRender: false }, T_ERUPT + 0.08);
-    tl.call(() => {
-      _right.set(1, 0, 0).applyQuaternion(fx.camera.quaternion);
-      for (const sd of [-1, 1]) {
-        tmp.copy(eyeV).addScaledVector(_right, sd * EYE_AW * EYE_HALF * 0.9);
-        fx.burst({
-          count: 22,
-          at: tmp,
-          spread: 0.1,
-          velocity: { dir: [sd * 0.5, -0.3, 0.4], cone: 0.5, speed: [1.2, 2.6] },
-          life: [0.6, 1.0],
-          size: [0.05, 0.08],
-          color: PAL,
-          gravity: 3.2,
-          drag: 1.4,
-          shape: 'square',
-          blend: 'alpha',
-          spin: [-10, 10],
-          intensity: 1.2,
-        });
-      }
-    }, [], T_ERUPT + 0.12);
-    tl.to(eye.fade, { value: 0, duration: 0.16, ease: 'power1.in' }, T_EYE_OUT);
-    tl.to(eye.halo, { value: 0, duration: 0.16, ease: 'power1.in' }, T_EYE_OUT);
+    // the god shudders with laughter, tears apart, his wings burn away
+    tl.fromTo(godSt, { laugh: 0 }, { laugh: 1, duration: 0.05, immediateRender: false }, T_ERUPT + 0.02);
+    tl.to(god.intensity, { value: 1.25, duration: 0.15 }, T_ERUPT + 0.02);
+    tl.to(god.glitch, { value: 0.7, duration: 0.06 }, T_ERUPT + 0.04);
+    tl.to(god.warp, { value: 0.9, duration: 0.1 }, T_ERUPT + 0.02);
+    tl.fromTo(wings.burn, { value: 0 }, { value: 1, duration: 0.45, ease: 'power1.in', immediateRender: false }, T_ERUPT + 0.02);
+    tl.to(wings.st, { flap: 4, duration: 0.1 }, T_ERUPT + 0.02);
     // the tower giggles too… then rains back into the abyss, top first
     tl.fromTo(tower.st, { laugh: 0 }, { laugh: 1, duration: 0.05, immediateRender: false }, T_ERUPT + 0.02);
     tl.fromTo(tower.st, { collapse: 0 }, { collapse: 1, duration: 0.64, ease: 'power2.in', immediateRender: false }, T_ERUPT + 0.06);
@@ -1319,31 +1643,35 @@ const lightOfJudgment: CinematicDef = {
       }
       tl.to(m.scale, { x: 1e-4, y: 1e-4, duration: 0.07, ease: 'back.in(2.5)' }, tOut);
     };
-    // under the eye, in the wide shot
-    laughWord(0, 1.62, -1.8, 0, 1.5, 0.12, 0, 1.8);
-    laughWord(1, 1.67, 0, 0.1, 1.5, -0.1, 0, 1.81);
-    laughWord(2, 1.72, 1.85, -0.03, 1.55, 0.14, 0, 1.82);
-    [1.62, 1.67, 1.72].forEach((t, i) => tl.call(() => fx.sfx('vfx_halftone', { volume: 0.5, rate: 1.3 + i * 0.15 }), [], t));
+    // at the lens, over the eruption
+    laughWord(0, T_ERUPT + 0.08, -1.6, 0.18, 1.3, 0.12, 1, T_WIPE - 0.04);
+    laughWord(1, T_ERUPT + 0.14, 0, 0.32, 1.3, -0.1, 1, T_WIPE - 0.03);
+    laughWord(2, T_ERUPT + 0.2, 1.6, 0.12, 1.35, 0.14, 1, T_WIPE - 0.02);
+    [0.08, 0.14, 0.2].forEach((d, i) => tl.call(() => fx.sfx('vfx_halftone', { volume: 0.5, rate: 1.3 + i * 0.15 }), [], T_ERUPT + d));
 
-    /* ── BEAT 5 · whip to the pedestal: JACK-IN-THE-BOX ────────────────── */
+    // the jester-red curtain wipes the stage (the cut hides under it)
+    c.wipe(T_WIPE, { color: RED, dir: 'right', duration: 0.16, hold: 0.04, slant: 14 });
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.45, rate: 0.9 }), [], T_WIPE);
+
+    /* ═════════ III · HERO FRAME ═════════════════════════════════════════ */
+    // S6 — JACK-IN-THE-BOX
+    c.shot(T_S6, HERO_A, { to: HERO_B, hold: T_MYTHIC - T_S6, ease: 'sine.out', roll: -0.05, rollTo: 0 });
+    c.lightsUp(T_S6, { ambience: 0.4, exposure: 0.95, key: 1.1, duration: 0.2 });
     tl.call(() => {
-      void fx.cameraTo(PRESENT, { duration: 0.3, ease: 'expo.out' });
-      rig.dutch(0, 0.25);
-      rig.push(0, 0.25);
-      fx.ambience(0.4, 0.25);
-      fx.key({ color: mixHex(HOT, YEL, 0.22), intensity: 1.1, angle: 0.3, duration: 0.25, aim: P });
+      rig.push(0, 0.001);
+      fx.key({ color: mixHex(HOT, YEL, 0.22), angle: 0.3, duration: 0.2, aim: P });
       fx.post('saturation', 1.12, 0.3);
       fx.post('vignette', 0.95, 0.3);
+      fx.post('chroma', 0, 0.2);
       fx.edgeGlow(RED, 0.2, 0.3);
       laughAnchor.copy(P);
-    }, [], T_CUT);
-    tl.set(beam.mesh, { visible: false }, T_CUT);
+    }, [], T_S6);
 
     reveal(ctx, tl, T_POP);
     tl.set(springSt, { on: 1, retract: 0 }, T_POP);
     tl.call(() => {
       fx.sfx('ui_reroll', { volume: 0.75, rate: 1.25 });
-      fx.sfx('card_whoosh', { volume: 0.55, rate: 1.3, delay: 0.03 });
+      fx.sfx('card_whoosh', { volume: 0.5, rate: 1.3, delay: 0.03 });
       fx.sfx('mythic_star', { volume: 0.35, rate: 1.2, delay: 0.08 });
       fx.pedestalGlow(RED, 4, 0.04);
       fx.pedestalKick(20, 1.2);
@@ -1399,38 +1727,39 @@ const lightOfJudgment: CinematicDef = {
     tl.to(b.scale, { x: 1, y: 1, z: 1, duration: 0.3, ease: 'elastic.out(1.2, 0.35)' }, T_POP + 0.17);
 
     // the laugh follows Kefka, bouncing around the slab
-    laughWord(0, 1.94, -1.08, 0.5, 0.66, 0.12, 1, 2.22);
-    laughWord(1, 2.0, 1.12, 0.14, 0.66, -0.12, 1, 2.25);
-    laughWord(2, 2.06, -1.0, -0.46, 0.7, 0.1, 1, 2.28);
-    [1.94, 2.0, 2.06].forEach((t, i) => tl.call(() => fx.sfx('vfx_halftone', { volume: 0.42, rate: 1.55 + i * 0.17 }), [], t));
+    laughWord(0, T_POP + 0.08, -1.08, 0.5, 0.66, 0.12, 1, T_HERO - 0.08);
+    laughWord(1, T_POP + 0.14, 1.12, 0.14, 0.66, -0.12, 1, T_HERO - 0.05);
+    laughWord(2, T_POP + 0.2, -1.0, -0.46, 0.7, 0.1, 1, T_HERO - 0.02);
+    [0.08, 0.14, 0.2].forEach((d, i) => tl.call(() => fx.sfx('vfx_halftone', { volume: 0.42, rate: 1.55 + i * 0.17 }), [], T_POP + d));
 
     // the spring snaps back into the pedestal
     tl.to(springSt, { retract: 1, duration: 0.08, ease: 'back.in(2)' }, T_SPRING);
     tl.call(() => fx.sfx('ui_swap', { volume: 0.4, rate: 1.6 }), [], T_SPRING);
     tl.set(springSt, { on: 0 }, T_SPRING + 0.09);
 
-    // a jester's bow… ta-da
+    // a jester's bow… TA-DA: the hero frame
     tl.to(b.rotation, { x: 0.28, z: -0.09, duration: 0.08, ease: 'power2.out' }, T_BOW);
     tl.to(b.position, { y: -0.05, duration: 0.08, ease: 'power2.out' }, T_BOW);
-    tl.to(b.rotation, { x: 0, z: 0, duration: 0.14, ease: 'back.out(2.2)' }, T_BOW + 0.09);
-    tl.to(b.position, { y: 0, duration: 0.14, ease: 'power2.out' }, T_BOW + 0.09);
+    tl.to(b.rotation, { x: 0, z: 0, duration: 0.16, ease: 'back.out(2.2)' }, T_HERO - 0.08);
+    tl.to(b.position, { y: 0, duration: 0.16, ease: 'power2.out' }, T_HERO - 0.08);
+    c.heroFrame(T_HERO, { color: '#E6B84C' });
     tl.call(() => {
       slabPoint(ctx, 0.4, 0.7, 0.1, tmp);
-      fx.burst({ count: 1, at: tmp, life: 0.32, size: 0.24, endScale: 0.3, color: YEL, shape: 'star', intensity: 2.6, spin: 4 });
-      fx.burst({ count: 1, at: tmp, life: 0.26, size: 0.12, endScale: 2.0, color: HOT, shape: 'ring', intensity: 2 });
-      fx.sfx('rarity_rare', { volume: 0.4, rate: 1.3 });
-      fx.post('saturation', 1.04, 0.3);
-    }, [], T_TADA);
+      fx.burst({ count: 1, at: tmp, life: 0.36, size: 0.24, endScale: 0.3, color: YEL, shape: 'star', intensity: 2.6, spin: 4 });
+      fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.12, endScale: 2.0, color: HOT, shape: 'ring', intensity: 2 });
+      fx.sfx('rarity_rare', { volume: 0.45, rate: 1.3 });
+    }, [], T_HERO + 0.02);
+    c.move(T_MYTHIC, SHOT.mythic(), T_SETTLE - T_MYTHIC + 0.1, 'power2.inOut');
 
     /* ── housekeeping: nothing lingers over the final read ─────────────── */
     tl.set(field.walls, { visible: false }, T_ERUPT + 0.45);
-    tl.set(eye.mesh, { visible: false }, T_EYE_OUT + 0.18);
-    tl.set(tower.mesh, { visible: false }, T_ERUPT + 0.72);
+    tl.set(tower.mesh, { visible: false }, T_S6);
+    tl.set(wings.mesh, { visible: false }, T_S6);
+    tl.set(field.scorch, { visible: false }, T_S6);
     tl.set(spring, { visible: false }, T_SPRING + 0.1);
-    tl.set(laugh.rig, { visible: false }, 2.38);
-    tl.set(field.scorch, { visible: false }, 2.42);
+    tl.set(laugh.rig, { visible: false }, T_HERO + 0.05);
 
-    settle(ctx, tl, T_SETTLE, 0.12);
+    settle(ctx, tl, T_SETTLE, 0.2);
     tl.to({}, { duration: 0.01 }, END - 0.01);
   },
 };

@@ -29,37 +29,64 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { Voice } from '../../engine/AudioManager';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, rattle, squash } from '../choreo';
+import { cutscene, orbit } from '../cutscene';
 
 /**
- * GIGA TRIVELLA — Simon the Digger (Tengen Toppa Gurren Lagann). ~2.67 s (+0.45 s prelude).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  GIGA TRIVELLA — Simon the Digger (Tengen Toppa Gurren Lagann)       ~5.5 s
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  (+0.45 s director prelude; real time ≈ +0.8 s for the slow-motion approach and the hit-stops)
  *
- * 0.00  The Core Drill. Simon's bronze necklace-drill (with its little loop, like the bow of a key)
- *       pops into being above the dark pedestal while the camera leans in. Above it, Kamina's pointed
- *       red shades fade in like his spirit watching over the key. Two emerald helix streaks rise from
- *       the pedestal ring and coil tighter and tighter onto the drill: spiral power charging the key.
- * 0.16  Kira: a double white glint sweeps across the shades' lenses (a tiny chime, a star twinkle).
- * 0.32  Kamina's will pours into the key: the shades collapse in a red streak onto the Core Drill's loop…
- * 0.34  …the Core Drill plunges tip-first into the pedestal and TURNS 90° like an ignition key: click,
- *       micro hit-stop, the Core Drill flares emerald, the brass ring kicks, the disc cracks open.
- * 0.52  GIGA DRILL. A heavy fluted steel drill (procedural 3-flute screw geometry, dark gunmetal with
- *       faked key/under light, emerald spiral energy pulsing up its channels, red-hot cutting edges,
- *       a tip that heats from dull red to orange) punches out of the pedestal and grinds upward through
- *       the key-light cone. The camera sinks to a low heroic angle; the stone around the bore glows
- *       red-hot; red-orange sparks spray out of the bore hole and the tip, emerald streaks peel off the
- *       spinning flutes along the spiral; the shake builds and the drill whine climbs in pitch.
- * 1.02  The heavens: as the camera tilts up, a spiral galaxy turns above the apex (placed so that, from
- *       the low camera, the tip climbs straight into its core); it spins faster and its core heats up
- *       as the drill closes in.
- * 1.60  Pierce the heavens: an anamorphic glint stretches across the red-hot tip right on the galaxy's
- *       core, a corona of sparks, the room dims for a breath (the drill keeps screaming through it)…
- * 1.66  …and the drill bursts at the top: green-white flash, a spiral-armed shockwave, steel shards,
- *       the galaxy is punched open from its core and blown apart in a shower of stars, the whole table
- *       jumps. The slab is revealed inside the blast riding the updraft upward, spinning down like a
- *       drill bit, wrapped by a last emerald coil; the camera is blown back, then cranes up so the glass
- *       reflects the dark floor and the portrait reads cleanly.
- * 2.30  "…poi il soffitto": the drill went through the ceiling too. Crumbs rain at the sides and a
- *       chunk of travertine drops dead centre and bonks the top of the slab — tic — then hops off
- *       behind it, out of sight. Settle: the last ~0.35 s belong to the portrait alone.
+ *  Grammar: a digger's film. It starts SMALL — a boy's necklace in the dark — and every shot is bigger, lower
+ *  and louder than the last, until the drill goes through the sky (and, being Simon, through the ceiling too).
+ *  Ignition key → engine → drill → heavens. Hard cuts on action, the camera keeps sinking under the drill.
+ *
+ *  I · PRESAGIO
+ *  S1 0.00–0.98  MACRO, slightly low, dutch drifting level · THE KEY. Pitch dark. The Core Drill — Simon's bronze
+ *                necklace, the tiny drill with its loop like the bow of a key — pops into the key light and turns,
+ *                slowing down, tip-first above the pedestal. Kamina's pointed shades (the Dai-Gurren crest) fade in
+ *                above it like his spirit watching over the boy: KIRA — a double glint across the lenses. Two
+ *                emerald helix streaks (spiral power: a double helix) climb from the pedestal and coil onto the key.
+ *                Caption — Kamina: «Credi in me che credo in te!» (お前を信じる俺を信じろ!). At 0.74 the shades pour
+ *                into the key's loop in a red streak: the key flares emerald, then plunges.
+ *                SFX: low mythic_charge hum · rarity_rare kira.
+ *  S2 0.98–1.62  CLOSE 3/4 on the disc, low · IGNITION. Cut on the plunge: the Core Drill goes tip-first into the
+ *                pedestal and TURNS 90° — exactly like the key in Lagann's cockpit in episode 1. *Clack* (vfx_mech),
+ *                micro hit-stop, emerald cracks race across the disc, the brass ring kicks. The key sinks out of
+ *                sight. Silence… then the disc rumbles: grit hops on the stone, the cracks breathe, a glow builds
+ *                under it (mythic_rumble). A small cut-in slides across the top: the portrait's own hand clutching
+ *                the Core Drill «コアドリル — la chiave di Lagann» — the key is the boy's.
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 1.62–2.48  WIDE, LOW, frontal push-in · GIGA DRILL. The Giga Drill (procedural 3-flute screw, gunmetal with
+ *                faked key/bore light, emerald spiral energy pulsing up its channels, red-hot cutting edges) punches
+ *                out of the pedestal — stone shrapnel, the bore ring glows red-hot, the table shivers — and grinds
+ *                upward through the light, wrapped by a SPIRAL TORNADO (custom TSL lathe: three rising ribbons and a
+ *                counter-helix of filaments). Behind it, in the haze, SIMON towers over the vault (spectral
+ *                apparition, ember red with an emerald burn, head first, off-axis so he looks up at the drill;
+ *                heat shimmer, then he tears away in a glitch on the cut). Caption — Simon: «Ma chi diavolo credi che io
+ *                sia?!» (俺を誰だと思っていやがる!), the Dai-Gurren battle cry. SFX: mythic_drill (signature) + crack.
+ *  S4 2.48–3.36  WORM'S EYE up the drill, dutch rolling over · TENGEN TOPPA. From the foot of the drill looking up
+ *                its spinning flutes: above the apex a SPIRAL GALAXY turns, and the tip climbs straight into its
+ *                core. Fighting-game CUT-IN on Simon's eyes (from the left, slanted the other way) «天元突破 — sfonda
+ *                il cielo». The whine climbs (same drill, higher RPM). SPEED RAMP 0.3× + manga focus lines as the tip
+ *                touches the core; the galaxy winds up and its core heats; an anamorphic glint on the red-hot tip.
+ *  S5 3.36–3.98  WIDE, high, blown back · GIGA DRILL BREAK. Hard cut on the hit: green-white flash, a spiral-armed
+ *                shockwave, the galaxy is punched open from its core and blown into stars, steel shards, the whole
+ *                table jumps, «GIGA DRILL BREAK!!» slammed across the screen (Gurren Lagann shouts every attack).
+ *                The slab rides the updraft out of it, spinning down
+ *                like a drill bit, a last emerald coil around it. Short slow-motion on the debris.
+ *
+ *  III · HERO FRAME
+ *  S6 3.98–5.43  MEDIUM, from the side, swinging round to the front · THE HERO. The slab locks in: heroFrame
+ *                (emerald ring, flare on the plaque) + title card at 4.06. Then the pay-off of the subtitle «buca il
+ *                cielo, poi il soffitto»: the drill went through the ceiling too (in episode 1 the village roof
+ *                caves in) — crumbs rain at the sides, a chunk of travertine drops dead centre and bonks the slab —
+ *                *tic* — and hops off behind it. Settle.
+ *
+ *  Source nods: the Core Drill as an ignition key · Kamina's pointed shades + kira glint · «お前を信じる俺を信じろ» ·
+ *  «俺を誰だと思っていやがる» · spiral power as a double helix · Giga Drill Break, shouted · Tengen Toppa: a drill
+ *  that pierces a galaxy · the ceiling caving in (ep. 1).
  */
 
 /* ── palette (character: #E0301E red / #3DDC84 emerald) ─────────────────── */
@@ -109,45 +136,69 @@ const BORE_INNER = 0.55;
 const SHADES_Y = 1.97;
 const SHADES_Z = AZ - 0.12;
 const SHADES_S = 0.6;
-/**
- * The heavens: a spiral galaxy behind and above the apex. From the LOW camera the ray through the tip
- * at the peak (y ≈ 2.9, z = AZ) meets this point 1.2 units further back: the drill bores into its core.
- */
-const GALAXY_POS: [number, number, number] = [AX, 3.4, AZ - 1.2];
-const GALAXY_R = 1.5;
+/** The heavens: a spiral galaxy on the worm's-eye ray through the apex, this far behind the tip. */
+const GALAXY_BEHIND = 1.35;
+const GALAXY_R = 2.0;
+/** Spiral tornado around the drill. */
+const TORNADO_H = 3.3;
 
-/* ── beats ──────────────────────────────────────────────────────────────── */
-const T_GLINT = 0.16;
-const T_CHARGE = 0.27;
-const T_KEY = 0.34;
+/* ── beats (timeline seconds) ───────────────────────────────────────────── */
+const T_POP = 0.04;
+const T_SHADES = 0.1;
+const T_HELIX = 0.3;
+const HELIX_DUR = 0.52;
+const T_GLINT = 0.5;
+const T_POUR = 0.72;
+const T_CHARGE = 0.84;
+const T_PLUNGE = 0.9;
+/** S2: cut on the plunge. */
+const T_S2 = 0.98;
+const T_KEY = 1.04;
 /** The key turns in the lock: hit-stop, the Core Drill flares with Kamina's will. */
 const T_TURN = T_KEY + 0.1;
-const T_HEAVENS = 1.02;
-const T_ERUPT = 0.52;
+/** S3: the Giga Drill erupts. */
+const T_ERUPT = 1.62;
 const T_ERUPT_END = T_ERUPT + 0.2;
-const T_PEAK = 1.6;
-const T_BURST = 1.66;
-const T_BONK = 2.3;
+const T_APPARITION = 1.66;
+const T_SIMON_LINE = 1.9;
+/** S4: worm's eye up the drill. */
+const T_S4 = 2.48;
+const T_CUTIN = 2.5;
+const T_RAMP = 3.06;
+const T_PEAK = 3.3;
+/** S5: the burst — GIGA DRILL BREAK. */
+const T_BURST = 3.36;
+/** S6: the hero. */
+const T_S6 = 3.98;
+const T_HERO = 4.06;
+const T_CRUMBS = 4.42;
+const T_BONK = 4.98;
+const T_SETTLE = 5.22;
 
 const DRILL_START_Y = PED_Y - DRILL_H - 0.06; // tip hidden just under the disc
 const DRILL_ERUPT_Y = -1.5; // tip at ~1.5 after the eruption
 const DRILL_END_Y = -0.1; // tip at ~2.9 at the peak
 const TIP_END_Y = DRILL_END_Y + DRILL_H;
 
-/** Lean in on the pedestal so the key insertion reads. */
-const KEYCAM: CameraPose = { position: [0, 1.5, 3.35], target: [0, 0.92, AZ], fov: 40 };
-/** Low heroic angle while the drill rises: bore ring and apex both well inside the frame. */
-const LOW: CameraPose = { position: [0, 0.78, 4.55], target: [0, 1.85, AZ], fov: 50 };
-/**
- * Blown back (and up) by the burst. Already pitched down ~0.2 rad: a level camera would see the
- * bright ceiling mirrored in the slab glass while the slab spins in.
- */
-const BLAST: CameraPose = { position: [0, 2.95, 5.3], target: [0, 1.75, AZ], fov: 46 };
-/**
- * Crane up for the landing: looking down on the slab so its glass reflects the dark floor of the
- * environment instead of the bright ceiling (the portrait stays readable in the last beat).
- */
-const CRANE: CameraPose = { position: [0, 3.8, 5.55], target: [0, 1.38, AZ], fov: 37 };
+/* ── camera (every frame tested against the vault: never inside the drill, the pedestal or the table) ── */
+/** S1 macro on the key hovering in the dark, the shades above it. */
+const KEY_A: CameraPose = { position: [0.78, 1.2, AZ + 3.3], target: [0, 1.52, AZ], fov: 36 };
+const KEY_B: CameraPose = { position: [0.42, 1.28, AZ + 2.85], target: [0, 1.48, AZ], fov: 35 };
+/** S2 low 3/4 on the disc: the key goes in and turns. */
+const HOLE_A = orbit({ target: [0, 0.74, AZ], yaw: 34, pitch: 13, dist: 2.1, fov: 40 });
+const HOLE_B = orbit({ target: [0, 0.66, AZ], yaw: 24, pitch: 10, dist: 1.8, fov: 40 });
+/** S3 low heroic wide: bore ring, the drill and the giant all in frame. */
+const LOW_A: CameraPose = { position: [0, 0.6, 4.7], target: [0, 1.95, AZ], fov: 50 };
+const LOW_B: CameraPose = { position: [0, 0.68, 4.05], target: [0, 2.15, AZ], fov: 48 };
+/** S4 worm's eye from the foot of the drill, looking up its flutes into the galaxy. */
+const WORM_A: CameraPose = { position: [1.05, 0.74, 0.65], target: [0, 2.6, -0.62], fov: 62 };
+const WORM_B: CameraPose = { position: [0.95, 0.8, 0.55], target: [0, 3.0, -0.66], fov: 58 };
+/** S5 blown back and up by the burst (pitched down: the glass mirrors the dark floor, not the ceiling). */
+const BLAST_A: CameraPose = { position: [0, 2.5, 6.6], target: [0, 2.1, AZ], fov: 50 };
+const BLAST_B: CameraPose = { position: [0, 2.95, 5.5], target: [0, 1.75, AZ], fov: 46 };
+/** S6 the hero: from the side, swinging round to (just above) the mythic pose. */
+const HERO_A = orbit({ target: [0, 1.5, AZ], yaw: -16, pitch: 6, dist: 3.4, fov: 42 });
+const HERO_END: CameraPose = { position: [0, 2.2, 4.65], target: [0, 1.47, AZ], fov: 41 };
 
 type FU = THREE.UniformNode<'float', number>;
 
@@ -653,6 +704,52 @@ function spiralGalaxy(fx: FxScope, radius: number): Galaxy {
   return { mesh, gain, spin, core, hole };
 }
 
+interface Tornado {
+  mesh: THREE.Mesh;
+  gain: FU;
+  /** Upward flow phase (advanced per frame with the drill's spin). */
+  flow: FU;
+  /** 0 → 1: the tornado climbs from the pedestal to its full height. */
+  grow: FU;
+}
+
+/**
+ * SPIRAL POWER: a tornado of emerald energy wrapping the drill. An open lathe funnel (wide at the bore, narrow
+ * above the apex) carrying three rising helical ribbons — each a hot leading edge with a long fading tail, the
+ * same handedness as the drill's thread — and a faint counter-helix of filaments (the double helix of the series'
+ * spiral). Brighter on the silhouette than face-on, so the drill always reads through it. Additive, gain 0 = hidden.
+ */
+function spiralTornado(fx: FxScope): Tornado {
+  const gain = uniform(0);
+  const flow = uniform(0);
+  const grow = uniform(0);
+  const mat = additiveMat(fx);
+  const u = uv().x;
+  const v = uv().y;
+  const ph = fract(u.mul(3.0).add(v.mul(2.4)).sub(flow));
+  const tail = float(1).sub(ph.div(0.3)).clamp(0.0, 1.0).pow(2.0);
+  const lead = smoothstep(0.0, 0.02, ph);
+  const ribbon = tail.mul(lead);
+  const hot = tail.pow(8.0);
+  const ph2 = fract(u.mul(5.0).sub(v.mul(1.5)).sub(flow.mul(0.55)));
+  const fil = smoothstep(0.018, 0.0, abs(ph2.sub(0.5))).mul(0.3);
+  const vert = smoothstep(0.0, 0.1, v).mul(smoothstep(1.0, 0.5, v));
+  const grown = smoothstep(grow.mul(1.15), grow.mul(1.15).sub(0.18), v);
+  const rim = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(1.6).mul(0.85).add(0.15);
+  mat.colorNode = mix(color(EMERALD), color(GREEN_WHITE), hot).mul(hot.mul(1.6).add(1.4));
+  mat.opacityNode = ribbon.mul(0.85).add(fil).mul(vert).mul(grown).mul(rim).mul(gain).min(1.0);
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const v = i / 40;
+    pts.push(new THREE.Vector2(0.32 + 0.7 * Math.pow(1 - v, 1.2), PED_Y + 0.02 + v * TORNADO_H));
+  }
+  const mesh = fx.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 72), mat));
+  mesh.position.set(AX, 0, AZ);
+  mesh.renderOrder = 22;
+  mesh.frustumCulled = false;
+  return { mesh, gain, flow, grow };
+}
+
 /* ── the cinematic ──────────────────────────────────────────────────────── */
 
 const gigaDrill: CinematicDef = {
@@ -660,8 +757,11 @@ const gigaDrill: CinematicDef = {
   title: 'GIGA TRIVELLA',
   subtitle: 'Simon — buca il cielo, poi il soffitto',
   owner: 'simon-the-digger',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, rest, character, slab } = ctx;
+    const rig = ctx.sm.rig;
+    const c = cutscene(ctx, tl);
     const ped = ctx.pedestalTop.clone();
     const axisBase = new THREE.Vector3(AX, 0, AZ);
     const sigKey = character.vfx.sfxKey || 'mythic_drill';
@@ -705,10 +805,12 @@ const gigaDrill: CinematicDef = {
     const streaks = spinStreaks(fx);
     drillRoot.add(streaks.mesh);
 
-    // helix streaks: beat 1 (rising onto the Core Drill) and the final coil around the slab
+    // spiral power around it
+    const tornado = spiralTornado(fx);
+
+    // helix streaks: S1 (rising onto the Core Drill) and the final coil around the slab
     const helixHead = uniform(-0.05);
     const coilHead = uniform(-0.05);
-    const HELIX_DUR = 0.33;
     const HELIX_TOP = CORE_HOVER_Y - 0.36;
     const helixRad = (t: number) => 1.05 * Math.pow(1 - t, 1.25) + CORE_R * 1.3 * t;
     const helixCurves: Helix[] = [];
@@ -732,9 +834,10 @@ const gigaDrill: CinematicDef = {
     const pebble = fx.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.095, 0), pebbleMat));
     pebble.frustumCulled = false;
     const PEBBLE_X = 0.16;
+    const PEBBLE_Y0 = 4.3;
     const topY = rest.position.y + 0.8 * Math.cos(rest.rotation.x);
     const topZ = rest.position.z + 0.8 * Math.sin(rest.rotation.x);
-    pebble.position.set(PEBBLE_X, 4.3, topZ);
+    pebble.position.set(PEBBLE_X, PEBBLE_Y0, topZ);
     pebble.scale.setScalar(0.001);
 
     // Kamina's shades: his spirit over the key (fades in from slightly above, a touch small)
@@ -743,11 +846,17 @@ const gigaDrill: CinematicDef = {
     shades.root.rotation.x = 0.1; // faces the camera, which looks up at it from below
     shades.root.scale.setScalar(SHADES_S * 0.82);
 
-    // the heavens the drill will pierce: tilted, rolled, parked invisible (gain 0)
+    // the heavens the drill will pierce: on the worm's-eye ray through the apex, facing that camera, a little
+    // tilted so the disc reads as a galaxy seen at an angle; parked invisible (gain 0)
+    const wormCam = new THREE.Vector3(...WORM_B.position);
+    const tipEnd = new THREE.Vector3(AX, TIP_END_Y, AZ);
+    const galaxyPos = tipEnd.clone().addScaledVector(tipEnd.clone().sub(wormCam).normalize(), GALAXY_BEHIND);
     const galaxy = spiralGalaxy(fx, GALAXY_R);
-    galaxy.mesh.position.set(...GALAXY_POS);
-    galaxy.mesh.rotation.set(-0.55, 0, 0.3, 'ZXY'); // tilt the disc, then roll it in screen space
-    galaxy.mesh.scale.setScalar(0.7);
+    galaxy.mesh.position.copy(galaxyPos);
+    galaxy.mesh.lookAt(wormCam);
+    galaxy.mesh.rotateX(-0.45);
+    galaxy.mesh.rotateZ(0.35);
+    galaxy.mesh.scale.setScalar(0.6);
 
     /* ── per-frame: spin + energy flow + bore ring + light tracking (allocation-free) ── */
     const spin = { v: 0 };
@@ -757,14 +866,17 @@ const gigaDrill: CinematicDef = {
     let boreLive = false;
     let lastT = -1;
     fx.onUpdate((dt, t) => {
-      // the drill keeps screaming through hit-stops: spin on real time
+      // dt follows the speed ramp (the drill turns in slow motion with everything else); in a hit-stop it
+      // keeps creeping at a fifth of real time, so a frozen frame still reads as a drill at work
       const real = lastT >= 0 && t > lastT ? Math.min(0.05, t - lastT) : dt;
       lastT = t;
-      spinner.rotation.y += real * spin.v;
-      dm.flow.value += real * flowRate.v;
-      streaks.prog.value += (real * spin.v) / (Math.PI * 2);
+      const d = Math.max(dt, real * 0.2);
+      spinner.rotation.y += d * spin.v;
+      dm.flow.value += d * flowRate.v;
+      tornado.flow.value += d * (0.6 + spin.v * 0.06);
+      streaks.prog.value += (d * spin.v) / (Math.PI * 2);
       coreMat.flow.value += dt * 3;
-      galaxy.spin.value += real * galSpin.v;
+      galaxy.spin.value += d * galSpin.v;
       if (tipLight) tipLight.position.set(AX, drillRoot.position.y + DRILL_H * 0.8, AZ + 0.6);
       if (boreLive) {
         const vHole = (PED_Y - drillRoot.position.y) / DRILL_H;
@@ -773,11 +885,25 @@ const gigaDrill: CinematicDef = {
       }
     });
 
-    /* ═════ BEAT 1 — the Core Drill & the emerald helix ═════ */
-    tl.call(() => void fx.cameraTo(KEYCAM, { duration: 0.5, ease: 'power2.out' }), [], 0);
-    tl.to(coreRoot.scale, { x: 1, y: 1, z: 1, duration: 0.16, ease: 'back.out(2.4)' }, 0);
-    // a few decelerating turns that land with the loop facing the camera
-    tl.fromTo(coreSpinner.rotation, { y: -Math.PI * 5 }, { y: 0, duration: T_KEY, ease: 'power1.out', immediateRender: false }, 0);
+    /* ════ I · PRESAGIO ══════════════════════════════════════════════════════════════════════ */
+
+    c.begin();
+    c.blackout(0, { ambience: 0.03, exposure: 0.62, key: 0.25, duration: 0.35 });
+    tl.call(() => {
+      rig.breathing = 0.25;
+      fx.key({ color: KEY_SPIRAL, intensity: 0.42, angle: 0.15, duration: 0.3 });
+      fx.pedestalGlow(EMERALD, 0.5, 0.3);
+      fx.post('vignette', 1.1, 0.3);
+      fx.sfx('mythic_charge', { volume: 0.26, rate: 0.6 });
+    }, [], 0);
+
+    /* S1 · the key in the dark, Kamina watching over it */
+    c.shot(0, KEY_A, { to: KEY_B, hold: T_S2, ease: 'sine.inOut', roll: 0.05, rollTo: -0.015 });
+    c.caption(0.2, { speaker: 'Kamina', line: 'Credi in me che credo in te!', original: 'お前を信じる俺を信じろ!', hold: 0.62 });
+
+    tl.to(coreRoot.scale, { x: 1, y: 1, z: 1, duration: 0.18, ease: 'back.out(2.4)' }, T_POP);
+    // decelerating turns that land with the loop facing the camera just as it reaches the lock
+    tl.fromTo(coreSpinner.rotation, { y: -Math.PI * 7 }, { y: 0, duration: T_KEY - T_POP, ease: 'power2.out', immediateRender: false }, T_POP);
     tl.call(() => {
       fx.burst({
         count: 18,
@@ -792,8 +918,15 @@ const gigaDrill: CinematicDef = {
         stretch: 0.05,
         intensity: 3,
       });
-      fx.pedestalGlow(EMERALD, 2.2, 0.3);
-      // sparkles shed behind the running heads
+      fx.light([AX + 0.4, CORE_HOVER_Y - 0.3, AZ + 0.9], { color: BRONZE_LIT, intensity: 3, attack: 0.1, duration: 0.8 });
+    }, [], T_POP);
+    // hover, breathing
+    tl.to(coreRoot.position, { y: CORE_HOVER_Y - 0.07, duration: T_PLUNGE, ease: 'sine.inOut' }, 0);
+
+    // the double helix climbs and coils onto the key
+    tl.call(() => {
+      fx.pedestalGlow(EMERALD, 1.8, 0.3);
+      fx.sfx('vfx_aura', { volume: 0.22, rate: 0.8 });
       for (const curve of helixCurves) {
         for (let i = 0; i < 26; i++) {
           const s = i / 25;
@@ -803,7 +936,7 @@ const gigaDrill: CinematicDef = {
             at: p,
             spread: 0.04,
             velocity: { dir: [0, 1, 0], cone: 0.6, speed: [0.05, 0.3] },
-            life: [0.25, 0.45],
+            life: [0.3, 0.5],
             size: [0.025, 0.05],
             endScale: 0.3,
             color: [EMERALD, EMERALD_HOT],
@@ -813,35 +946,36 @@ const gigaDrill: CinematicDef = {
           });
         }
       }
-    }, [], 0);
-    tl.fromTo(helixHead, { value: 0 }, { value: 1.45, duration: HELIX_DUR, ease: 'power2.in', immediateRender: false }, 0);
+    }, [], T_HELIX);
+    tl.fromTo(helixHead, { value: 0 }, { value: 1.45, duration: HELIX_DUR, ease: 'power2.in', immediateRender: false }, T_HELIX);
 
-    /* ═════ Kamina's shades: watch, glint, pour into the key ═════ */
-    tl.to(shades.gain, { value: 1, duration: 0.12, ease: 'power2.out' }, 0.02);
-    tl.to(shades.root.scale, { x: SHADES_S, y: SHADES_S, z: SHADES_S, duration: 0.2, ease: 'back.out(2)' }, 0.02);
-    tl.to(shades.root.position, { y: SHADES_Y, duration: 0.24, ease: 'power2.out' }, 0.02);
+    // Kamina's shades: watch, glint, pour into the key
+    tl.to(shades.gain, { value: 1, duration: 0.2, ease: 'power2.out' }, T_SHADES);
+    tl.to(shades.root.scale, { x: SHADES_S, y: SHADES_S, z: SHADES_S, duration: 0.3, ease: 'back.out(2)' }, T_SHADES);
+    tl.to(shades.root.position, { y: SHADES_Y, duration: 0.36, ease: 'power2.out' }, T_SHADES);
     // kira!
-    tl.fromTo(shades.glint, { value: -0.8 }, { value: 1.0, duration: 0.15, ease: 'power1.inOut', immediateRender: false }, T_GLINT);
+    tl.fromTo(shades.glint, { value: -0.8 }, { value: 1.0, duration: 0.17, ease: 'power1.inOut', immediateRender: false }, T_GLINT);
     tl.call(() => {
-      fx.sfx('rarity_rare', { volume: 0.3, rate: 1.5 });
+      fx.sfx('rarity_rare', { volume: 0.32, rate: 1.5 });
       fx.burst({
         count: 1,
         at: [AX + 0.56 * SHADES_S, SHADES_Y + 0.2 * SHADES_S, SHADES_Z + 0.04],
-        life: 0.24,
+        life: 0.28,
         size: 0.26,
         endScale: 0.3,
         color: FLARE_CORE,
         shape: 'star',
         intensity: 3,
       });
-    }, [], T_GLINT + 0.1);
+    }, [], T_GLINT + 0.11);
     // Kamina's will pours into the Core Drill: the shades collapse in a red streak onto its loop
+    const LOOP_Y = CORE_HOVER_Y - 0.07 + 0.1;
     tl.call(() => {
       fx.burst({
         count: 16,
         at: [AX, SHADES_Y - 0.02, SHADES_Z + 0.04],
         spread: [0.2, 0.04, 0.02],
-        velocity: { dir: [0, -1, 0], cone: 0.22, speed: [2.5, 4] },
+        velocity: { dir: [0, -1, 0], cone: 0.22, speed: [1.5, 2.6] },
         life: [0.12, 0.2],
         size: [0.025, 0.045],
         color: [RED, DEEP_ORANGE, ORANGE],
@@ -850,15 +984,16 @@ const gigaDrill: CinematicDef = {
         stretch: 0.06,
         intensity: 2.6,
       });
-    }, [], 0.33);
-    tl.to(shades.root.position, { y: PED_Y + CORE_H - 0.02, z: AZ + 0.05, duration: T_TURN - 0.32, ease: 'power3.in' }, 0.32);
-    tl.to(shades.root.scale, { x: 0.04, y: 0.04, z: 0.04, duration: T_TURN - 0.32, ease: 'power3.in' }, 0.32);
-    tl.to(shades.gain, { value: 0, duration: 0.05, ease: 'power1.in' }, T_TURN - 0.04);
-    tl.set(shades.root, { visible: false }, T_TURN + 0.02);
+      fx.sfx('card_whoosh', { volume: 0.22, rate: 1.4 });
+    }, [], T_POUR);
+    tl.to(shades.root.position, { y: LOOP_Y, z: AZ + 0.05, duration: T_CHARGE - T_POUR, ease: 'power3.in' }, T_POUR);
+    tl.to(shades.root.scale, { x: 0.04, y: 0.04, z: 0.04, duration: T_CHARGE - T_POUR, ease: 'power3.in' }, T_POUR);
+    tl.to(shades.gain, { value: 0, duration: 0.05, ease: 'power1.in' }, T_CHARGE - 0.04);
+    tl.set(shades.root, { visible: false }, T_CHARGE + 0.02);
     // the coil closes on the key: spiral power charges it
     tl.call(() => {
       fx.burst({
-        count: 26,
+        count: 30,
         at: [AX, HELIX_TOP, AZ + 0.05],
         ring: { radius: CORE_R * 1.3 },
         velocity: { radial: [0.8, 1.8], swirl: [2, 4], dir: [0, 1, 0], speed: [0.2, 0.6] },
@@ -870,19 +1005,21 @@ const gigaDrill: CinematicDef = {
         stretch: 0.05,
         intensity: 3.2,
       });
+      fx.burst({ count: 1, at: [AX, LOOP_Y, AZ + 0.08], life: 0.16, size: 0.4, endScale: 1.6, color: RED, shape: 'dot', intensity: 2.2 });
+      fx.light([AX, CORE_HOVER_Y - 0.4, AZ + 0.7], { color: EMERALD, intensity: 7, duration: 0.3 });
     }, [], T_CHARGE);
-    tl.fromTo(coreMat.charge, { value: 0.8 }, { value: 2.6, duration: 0.05, ease: 'power2.out', immediateRender: false }, T_CHARGE);
-    tl.to(coreMat.charge, { value: 1.2, duration: 0.1, ease: 'power2.out' }, T_CHARGE + 0.05);
-    // hover, then the Core Drill plunges tip first
-    tl.to(coreRoot.position, { y: CORE_HOVER_Y - 0.07, duration: T_CHARGE, ease: 'sine.inOut' }, 0);
-    tl.to(coreRoot.position, { y: PED_Y + CORE_H + 0.002, duration: T_KEY - T_CHARGE, ease: 'power3.in' }, T_CHARGE);
+    tl.fromTo(coreMat.charge, { value: 0.8 }, { value: 2.8, duration: 0.05, ease: 'power2.out', immediateRender: false }, T_CHARGE);
+    tl.to(coreMat.charge, { value: 1.3, duration: 0.1, ease: 'power2.out' }, T_CHARGE + 0.05);
+    // …and the key plunges tip first
+    tl.to(coreRoot.position, { y: PED_Y + CORE_H + 0.002, duration: T_KEY - T_PLUNGE, ease: 'power3.in' }, T_PLUNGE);
 
-    /* ═════ the key: insert + turn ═════ */
+    /* S2 · ignition: the key goes in and turns */
+    c.shot(T_S2, HOLE_A, { to: HOLE_B, hold: T_ERUPT - T_S2, ease: 'power1.out' });
     tl.to(coreRoot.position, { y: PED_Y + CORE_H - 0.12, duration: 0.04, ease: 'power2.out' }, T_KEY);
     tl.call(() => {
       fx.sfx('vfx_mech', { volume: 0.85, rate: 1.1 });
       fx.shockwave(ped.clone().setY(PED_Y + 0.012), { color: EMERALD, radius: 1.5, duration: 0.35, facing: 'y', intensity: 3, thickness: 0.05 });
-      fx.light([AX, 0.6, AZ + 0.5], { color: EMERALD, intensity: 12, duration: 0.32 });
+      fx.light([AX + 0.6, 0.7, AZ + 0.7], { color: EMERALD, intensity: 10, duration: 0.4 });
       fx.burst({
         count: 24,
         at: [AX, PED_Y + 0.02, AZ],
@@ -900,12 +1037,13 @@ const gigaDrill: CinematicDef = {
     }, [], T_KEY);
     tl.to(coreSpinner.rotation, { y: Math.PI / 2, duration: 0.13, ease: 'back.out(2.6)' }, T_KEY + 0.03);
     tl.call(() => {
-      fx.hitStop(0.06, 0.05);
+      fx.hitStop(0.07, 0.05);
+      fx.sfx('ui_click', { volume: 0.55, rate: 0.7 });
       fx.pedestalGlow(EMERALD, 4.5, 0.08);
       fx.pedestalKick(24, 1.1);
-      fx.key({ color: KEY_SPIRAL, intensity: 0.9, angle: 0.24, duration: 0.18 });
-      fx.crack(ped.clone().setY(PED_Y + 0.008), { color: '#4DFF9A', radius: 1.1, duration: 1.3, scale: 3.4, intensity: 3.2 });
-      fx.shake(0.12);
+      fx.key({ color: KEY_SPIRAL, intensity: 0.8, angle: 0.24, duration: 0.18 });
+      fx.crack(ped.clone().setY(PED_Y + 0.008), { color: '#4DFF9A', radius: 1.1, duration: 1.4, scale: 3.4, intensity: 3.2 });
+      fx.shake(0.14);
       fx.burst({
         count: 12,
         at: [AX, PED_Y + CORE_H - 0.05, AZ + 0.06],
@@ -921,19 +1059,83 @@ const gigaDrill: CinematicDef = {
         intensity: 3,
       });
     }, [], T_TURN);
-    // …and the Core Drill flares with it
     tl.to(coreMat.charge, { value: 3.4, duration: 0.03, ease: 'power2.out' }, T_TURN);
     tl.to(coreMat.charge, { value: 1.6, duration: 0.14, ease: 'power2.in' }, T_TURN + 0.03);
     // the key sinks into the lock
-    tl.to(coreRoot.position, { y: PED_Y - 0.08, duration: 0.09, ease: 'power3.in' }, T_KEY + 0.16);
-    tl.set(coreRoot, { visible: false }, T_KEY + 0.25);
+    tl.to(coreRoot.position, { y: PED_Y - 0.08, duration: 0.1, ease: 'power3.in' }, T_KEY + 0.18);
+    tl.set(coreRoot, { visible: false }, T_KEY + 0.28);
+    // the boy's hand around the Core Drill (the portrait's own gesture): the key is his
+    // timed to be fully out by the eruption cut (T_ERUPT): the Giga Drill's first frame must stay clean
+    c.cutIn(T_TURN + 0.1, {
+      focus: [0.535, 0.84],
+      zoom: 0.3,
+      from: 'right',
+      slant: -4,
+      y: 0.3,
+      height: 0.2,
+      window: 0.34,
+      windowX: 0.64,
+      label: 'コアドリル',
+      labelFont: 'cjk',
+      sublabel: 'core drill · la chiave di lagann',
+      colorA: '#140D06',
+      colorB: BRONZE_LIT,
+      in: 0.1,
+      hold: 0.18,
+      out: 0.08,
+      seed: 3,
+    });
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.25, rate: 0.9 }), [], T_TURN + 0.1);
+    // the engine catches: a rumble under the stone, grit hopping on the disc, a glow building in the cracks
+    tl.call(() => {
+      fx.sfx('mythic_rumble', { volume: 0.5, rate: 0.95 });
+      fx.pedestalGlow(EMERALD, 3.2, 0.36);
+    }, [], T_KEY + 0.26);
+    for (const [t, k] of [
+      [T_KEY + 0.3, 0.4],
+      [T_KEY + 0.4, 0.7],
+      [T_KEY + 0.5, 1.0],
+    ] as const) {
+      tl.call(() => {
+        fx.shake(0.05 + k * 0.08);
+        fx.pedestalKick(6 + k * 10, 0.3);
+        fx.burst({
+          count: Math.round(6 + k * 8),
+          at: [AX, PED_Y + 0.03, AZ],
+          ring: { radius: [0.15, 0.9] },
+          velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.5, 1.2 + k] },
+          life: [0.25, 0.4],
+          size: [0.02, 0.045],
+          color: [TRAVERTINE, BASALT, '#8E8576'],
+          gravity: 9,
+          shape: 'shard',
+          spin: [-10, 10],
+          blend: 'alpha',
+          intensity: 1,
+        });
+        fx.burst({
+          count: Math.round(4 + k * 6),
+          at: [AX, PED_Y + 0.02, AZ],
+          ring: { radius: [0.1, 0.8] },
+          velocity: { dir: [0, 1, 0], cone: 0.3, speed: [0.3, 0.9] },
+          life: [0.2, 0.35],
+          size: [0.02, 0.04],
+          color: [EMERALD, EMERALD_HOT],
+          shape: 'dot',
+          intensity: 2.6,
+        });
+      }, [], t);
+    }
 
-    /* ═════ BEAT 2 — GIGA DRILL erupts and grinds upward ═════ */
+    /* ════ II · MANIFESTAZIONE ═══════════════════════════════════════════════════════════════ */
+
+    /* S3 · GIGA DRILL erupts and grinds upward; Simon towers in the haze */
+    c.shot(T_ERUPT, LOW_A, { to: LOW_B, hold: T_S4 - T_ERUPT, ease: 'power2.out', roll: 0.03, rollTo: 0 });
     const RISE = T_PEAK - T_ERUPT;
     tl.fromTo(drillRoot.position, { y: DRILL_START_Y }, { y: DRILL_ERUPT_Y, duration: T_ERUPT_END - T_ERUPT, ease: 'power3.out', immediateRender: false }, T_ERUPT);
     tl.to(drillRoot.position, { y: DRILL_END_Y, duration: T_PEAK - T_ERUPT_END, ease: 'power1.in' }, T_ERUPT_END);
     tl.fromTo(spin, { v: 26 }, { v: 13, duration: T_ERUPT_END - T_ERUPT, ease: 'power2.out', immediateRender: false }, T_ERUPT);
-    tl.to(spin, { v: 27, duration: T_PEAK - T_ERUPT_END, ease: 'power1.in' }, T_ERUPT_END);
+    tl.to(spin, { v: 28, duration: T_PEAK - T_ERUPT_END, ease: 'power1.in' }, T_ERUPT_END);
     tl.fromTo(flowRate, { v: 2.5 }, { v: 7, duration: RISE, ease: 'power1.in', immediateRender: false }, T_ERUPT);
     tl.fromTo(dm.charge, { value: 0.6 }, { value: 1.25, duration: RISE, ease: 'power1.in', immediateRender: false }, T_ERUPT);
     tl.fromTo(dm.heat, { value: 0.1 }, { value: 1.25, duration: RISE, ease: 'power1.in', immediateRender: false }, T_ERUPT);
@@ -942,6 +1144,11 @@ const gigaDrill: CinematicDef = {
     tl.fromTo(bore.gain, { value: 0 }, { value: 1, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_ERUPT);
     tl.to(shell.opacity, { value: 0.14, duration: 0.5, ease: 'power2.out' }, T_ERUPT);
     tl.fromTo(streaks.gain, { value: 0.4 }, { value: 1.1, duration: RISE, ease: 'power1.in', immediateRender: false }, T_ERUPT);
+    // spiral power wraps the drill as it climbs
+    tl.fromTo(tornado.grow, { value: 0 }, { value: 1, duration: 0.7, ease: 'power2.out', immediateRender: false }, T_ERUPT + 0.08);
+    tl.fromTo(tornado.gain, { value: 0 }, { value: 0.5, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_ERUPT + 0.08);
+    tl.to(tornado.gain, { value: 0.75, duration: T_PEAK - T_ERUPT - 0.4, ease: 'power1.in' }, T_ERUPT + 0.4);
+    c.tableQuake(T_ERUPT + 0.02, { height: 0.07, tilt: 0.05, duration: 0.4, stagger: 0.02 });
 
     const drillVoices: Voice[] = [];
     const drillSfx = (o: { volume: number; rate: number; offset?: number }) => {
@@ -952,14 +1159,15 @@ const gigaDrill: CinematicDef = {
     tl.call(() => {
       boreLive = true;
       drillSfx({ volume: 1, rate: 0.92 });
-      void fx.cameraTo(LOW, { duration: 1.15, ease: 'power2.inOut' });
+      fx.sfx('clash_crack', { volume: 0.45, rate: 0.75 });
       fx.key({ color: KEY_SPIRAL, intensity: 1.1, angle: 0.22, duration: 0.25 });
       fx.post('saturation', 1.08, 0.3);
       fx.post('chroma', 0.003, 0.12);
+      fx.haze(EMERALD, 0.35, 0.6);
       fx.shake(0.32);
       fx.fov(5);
       // warm under-light from the red-hot bore: instant, so it owns its pool slot
-      fx.light([AX, 0.9, AZ + 1.25], { color: ORANGE, intensity: 7, duration: 1.12, ease: 'power1.in' });
+      fx.light([AX, 0.9, AZ + 1.25], { color: ORANGE, intensity: 7, duration: RISE, ease: 'power1.in' });
       fx.shockwave(ped.clone().setY(PED_Y + 0.015), { color: ORANGE, radius: 2.2, duration: 0.4, facing: 'y', intensity: 2.4, thickness: 0.06 });
       fx.burst({
         count: 44,
@@ -993,18 +1201,40 @@ const gigaDrill: CinematicDef = {
       });
     }, [], T_ERUPT);
     tl.call(() => fx.pedestalGlow(EMERALD, 1.4, 0.45), [], T_ERUPT + 0.22);
+    c.flare(T_ERUPT, [AX, PED_Y + 0.12, AZ + 0.4], { color: '#FF8A4A', width: 7, height: 0.5, in: 0.03, out: 0.5, peak: 0.9 });
     // the emerald tip light joins a beat later (never competes with the bore light for a slot)
     tl.call(() => {
-      tipLight = fx.light([AX, 1.2, AZ + 0.6], { color: EMERALD, intensity: 8, attack: 0.9, duration: 0.5 });
+      tipLight = fx.light([AX, 1.2, AZ + 0.6], { color: EMERALD, intensity: 8, attack: 0.9, duration: RISE });
     }, [], T_ERUPT + 0.05);
     // the whine climbs: same drill, higher RPM (re-triggers skip the clip's attack)
-    tl.call(() => drillSfx({ volume: 0.7, rate: 1.12, offset: 0.28 }), [], 0.96);
-    tl.call(() => drillSfx({ volume: 0.62, rate: 1.32, offset: 0.3 }), [], 1.3);
+    tl.call(() => drillSfx({ volume: 0.72, rate: 1.1, offset: 0.28 }), [], 2.3);
+    tl.call(() => drillSfx({ volume: 0.62, rate: 1.3, offset: 0.3 }), [], 2.86);
+
+    // Simon, giant in the haze behind the drill: a spectral ember figure with an emerald burn
+    const giant = c.apparition(T_APPARITION, {
+      look: 'spectral',
+      colorA: '#FF5236',
+      colorB: EMERALD,
+      at: [-0.7, 3.4, -3.8],
+      height: 5.7,
+      from: 'down',
+      in: 0.4,
+      hold: T_S4 - T_APPARITION - 0.4,
+      out: 0.22,
+      rise: 0.3,
+      scaleFrom: 0.9,
+      opacity: 0.9,
+      intensity: 0.95,
+    });
+    // the grinding heat shimmers through him
+    tl.fromTo(giant.warp, { value: 0 }, { value: 0.3, duration: T_S4 - T_APPARITION, ease: 'power1.in', immediateRender: false }, T_APPARITION);
+    tl.to(giant.glitch, { value: 0.6, duration: 0.1, ease: 'power2.out' }, T_S4 - 0.06);
+    c.caption(T_SIMON_LINE, { speaker: 'Simon', line: 'Ma chi diavolo credi che io sia?!', original: '俺を誰だと思っていやがる!', hold: 0.75 });
 
     // grinding: bore-hole sparks, flute flings, tip spray, rising shake
     const flingAt = new THREE.Vector3();
     const flingDir = new THREE.Vector3();
-    const GRIND_STEP = 0.05;
+    const GRIND_STEP = 0.06;
     for (let t = T_ERUPT + 0.04; t < T_PEAK; t += GRIND_STEP) {
       const k = (t - T_ERUPT) / RISE;
       tl.call(() => {
@@ -1014,7 +1244,7 @@ const gigaDrill: CinematicDef = {
         if (vHole > 0 && vHole < 1) {
           const rHole = drillRadius(vHole, DRILL_R) * 1.15;
           fx.burst({
-            count: 30 + Math.round(k * 30),
+            count: 26 + Math.round(k * 26),
             at: [AX, PED_Y + 0.03, AZ],
             ring: { radius: rHole },
             velocity: { dir: [0, 1, 0], cone: 0.65, speed: [3.5, 8], radial: [2, 5.5], swirl: [3, 7] },
@@ -1080,7 +1310,7 @@ const gigaDrill: CinematicDef = {
       }, [], t);
     }
     // stone grit from the bore
-    for (let t = T_ERUPT + 0.14; t < T_PEAK - 0.2; t += 0.15) {
+    for (let t = T_ERUPT + 0.14; t < T_PEAK - 0.2; t += 0.16) {
       tl.call(() => {
         fx.burst({
           count: 8,
@@ -1098,19 +1328,54 @@ const gigaDrill: CinematicDef = {
         });
       }, [], t);
     }
-    // the shaft of light tightens around the bore
-    tl.call(() => fx.key({ color: KEY_SPIRAL, intensity: 1.35, angle: 0.19, duration: 0.45 }), [], 1.1);
 
-    /* ═════ the heavens: a spiral galaxy turns above the apex as the camera tilts up ═════ */
-    tl.to(galaxy.gain, { value: 1, duration: 0.42, ease: 'power1.in' }, T_HEAVENS);
-    tl.to(galaxy.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'power2.out' }, T_HEAVENS);
+    /* S4 · TENGEN TOPPA: worm's eye up the drill into the heavens */
+    c.shot(T_S4, WORM_A, { to: WORM_B, hold: T_BURST - T_S4, ease: 'sine.in', roll: -0.1, rollTo: 0.07 });
+    tl.call(() => {
+      fx.key({ color: KEY_SPIRAL, intensity: 1.35, angle: 0.19, duration: 0.4 });
+      fx.sfx('rarity_epic', { volume: 0.3, rate: 0.8 });
+    }, [], T_S4);
+    tl.fromTo(galaxy.gain, { value: 0 }, { value: 1, duration: 0.4, ease: 'power1.in', immediateRender: false }, T_S4 - 0.04);
+    tl.to(galaxy.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.7, ease: 'power2.out' }, T_S4 - 0.04);
     // it winds up and its core heats as the drill closes in
-    tl.fromTo(galSpin, { v: 0.8 }, { v: 5.5, duration: T_PEAK - T_HEAVENS, ease: 'power2.in', immediateRender: false }, T_HEAVENS);
+    tl.fromTo(galSpin, { v: 0.8 }, { v: 5.5, duration: T_PEAK - T_S4, ease: 'power2.in', immediateRender: false }, T_S4);
     tl.to(galaxy.core, { value: 2.2, duration: 0.3, ease: 'power1.in' }, T_PEAK - 0.3);
     tl.to(galaxy.core, { value: 3.4, duration: 0.03, ease: 'power2.out' }, T_PEAK);
 
-    /* ═════ the peak: anamorphic glint, the room inhales, hit-stop ═════ */
-    // the tip breaks through just before the hold, so the frozen frame shows an open umbrella of streaks
+    // the super-art cut-in: Simon's eyes, from the left, slanted against the dutch
+    c.cutIn(T_CUTIN, {
+      focus: [0.4, 0.365],
+      zoom: 0.25,
+      from: 'left',
+      slant: 7,
+      y: 0.35,
+      height: 0.27,
+      window: 0.44,
+      windowX: 0.37,
+      label: '天元突破',
+      labelFont: 'cjk',
+      sublabel: 'tengen toppa · sfonda il cielo',
+      colorA: '#2A0905',
+      colorB: EMERALD,
+      in: 0.12,
+      hold: 0.34,
+      out: 0.12,
+      seed: 6,
+    });
+    tl.call(() => {
+      fx.sfx('vfx_aura', { volume: 0.45, rate: 1.05 });
+      fx.sfx('card_whoosh', { volume: 0.4, rate: 1.25 });
+    }, [], T_CUTIN);
+
+    // slow motion as the tip touches the core of the galaxy; manga focus lines close on it
+    c.ramp(T_RAMP, 0.3, { in: 0.08, hold: 0.5, out: 0.12 });
+    c.focusLines(T_RAMP + 0.02, { color: '#D8FFE6', inner: 0.34, density: 1.1, opacity: 0.42, in: 0.06, hold: 0.2, out: 0.05 });
+    tl.call(() => {
+      fx.post('vignette', 1.2, 0.2);
+      fx.edgeGlow(EMERALD, 0.25, 0.2);
+    }, [], T_RAMP);
+
+    // the tip breaks into the core just before the hold, so the frozen frame shows an open umbrella of streaks
     tl.call(() => {
       fx.burst({
         count: 70,
@@ -1138,11 +1403,13 @@ const gigaDrill: CinematicDef = {
       g.to(flare.gain, { value: 1, duration: 0.04, ease: 'power2.out' }, 0);
       g.to(flare.mesh.scale, { x: 1.15, duration: 0.3, ease: 'power3.out' }, 0);
       g.to(flare.gain, { value: 0, duration: 0.2, ease: 'power2.in' }, 0.12);
-      fx.post('exposure', 0.82, 0.06);
+      fx.post('exposure', 0.8, 0.06);
+      fx.sfx('stat_tick', { volume: 0.6, rate: 0.55 });
     }, [], T_PEAK);
-    tl.call(() => fx.hitStop(0.08, 0.06), [], T_PEAK + 0.03);
+    tl.call(() => fx.hitStop(0.09, 0.06), [], T_PEAK + 0.03);
 
-    /* ═════ BEAT 3 — burst at the top ═════ */
+    /* S5 · GIGA DRILL BREAK: the heavens are pierced */
+    c.shot(T_BURST, BLAST_A, { to: BLAST_B, hold: T_S6 - T_BURST, ease: 'expo.out' });
     tl.call(() => {
       const tip = new THREE.Vector3(AX, TIP_END_Y - 0.15, AZ);
       for (const v of drillVoices) v.stop(0.06);
@@ -1151,17 +1418,20 @@ const gigaDrill: CinematicDef = {
       fx.remove(drillRoot);
       spin.v = 0;
       fx.tween(bore.gain, { value: 0, duration: 0.6, ease: 'power2.out' });
+      fx.tween(tornado.gain, { value: 0, duration: 0.3, ease: 'power2.out', onComplete: () => fx.remove(tornado.mesh) });
       fx.sfx('mythic_explosion', { volume: 0.85 });
+      fx.sfx('mythic_rumble', { volume: 0.4, rate: 1.1 });
       fx.flash(GREEN_WHITE, 0.7, 0.11);
       fx.post('exposure', 1, 0.15);
+      fx.post('vignette', 1.0, 0.3);
       fx.post('chroma', 0.006, 0.05);
       fx.post('saturation', 1.12, 0.2);
+      fx.edgeGlow(EMERALD, 0.1, 0.4);
       fx.ambience(0.3, 0.4);
-      fx.haze(EMERALD, 0.5, 0.8);
+      fx.haze(EMERALD, 0.6, 0.8);
       fx.key({ color: GREEN_WHITE, intensity: 1.3, angle: 0.32, duration: 0.2 });
       fx.shake(0.6);
       fx.fov(9);
-      void fx.cameraTo(BLAST, { duration: 0.3, ease: 'power3.out' });
       // behind/above the slab's arrival point: lights the room, never glares on the glass
       fx.light([AX, 3.1, AZ - 0.6], { color: EMERALD_HOT, intensity: 36, duration: 0.45, distance: 12 });
       // energy core
@@ -1187,11 +1457,11 @@ const gigaDrill: CinematicDef = {
       fx.tween(galaxy.mesh.scale, { x: 1.4, y: 1.4, z: 1.4, duration: 0.45, ease: 'power2.out' });
       fx.tween(galaxy.gain, { value: 0, duration: 0.45, ease: 'power1.in', onComplete: () => fx.remove(galaxy.mesh) });
       fx.burst({
-        count: 26,
-        at: GALAXY_POS,
-        spread: [1.1, 0.45, 0.3],
+        count: 30,
+        at: galaxyPos,
+        spread: [1.1, 0.5, 0.4],
         velocity: { radial: [0.6, 1.8], swirl: [1, 2.5] },
-        life: [0.3, 0.5],
+        life: [0.3, 0.55],
         size: [0.05, 0.1],
         endScale: 0.2,
         color: [GREEN_WHITE, FLARE_CORE, EMERALD_HOT],
@@ -1266,10 +1536,24 @@ const gigaDrill: CinematicDef = {
           intensity: 2.6,
         });
       }
-      // the whole table jumps
-      for (const ts of ctx.tableSlabs)
-        fx.jolt(ts.group, { height: 0.2, tilt: 0.12, duration: 0.6, delay: 0.03 + Math.abs(ts.group.position.x) * 0.012 });
     }, [], T_BURST);
+    // GIGA DRILL BREAK!! — shouted, as every attack in the series
+    c.stamp(T_BURST + 0.02, {
+      text: 'GIGA DRILL BREAK!!',
+      font: 'display',
+      x: 0.5,
+      y: 0.3,
+      size: 0.14,
+      rotate: -6,
+      color: '#F4FFF7',
+      enter: 'slam',
+      // gone by the S6 cut, so it never ghosts over the hero frame / title card
+      hold: 0.32,
+      out: 0.12,
+    });
+    c.tableQuake(T_BURST + 0.03, { height: 0.2, tilt: 0.12, duration: 0.6, stagger: 0.012 });
+    // a breath of slow motion on the debris and the slab riding out of the blast
+    c.ramp(T_BURST + 0.08, 0.45, { in: 0.05, hold: 0.22, out: 0.22 });
 
     // the slab rides the updraft up out of the blast, spinning down like a drill bit.
     // It is switched on at t=0 but parked at scale 0.001 inside the pedestal body (invisible, yet in the
@@ -1304,22 +1588,29 @@ const gigaDrill: CinematicDef = {
     }, [], T_BURST + 0.04);
     tl.fromTo(coilHead, { value: 0 }, { value: 1.5, duration: 0.42, ease: 'power2.out', immediateRender: false }, T_BURST + 0.04);
     tl.call(() => fx.post('chroma', 0, 0.3), [], T_BURST + 0.2);
-    tl.call(() => void fx.cameraTo(CRANE, { duration: 0.55, ease: 'power2.out' }), [], T_BURST + 0.18);
-    tl.call(() => fx.key({ color: KEY_WARM, intensity: 0.75, angle: 0.3, duration: 0.5 }), [], T_BURST + 0.36);
-    // glass glint once the crane move has mostly landed (keeps the portrait readable mid-move)
-    tl.call(() => {
-      slab.sweep(0.5, 1.2);
-      slab.pulse(2.4, 0.6);
-    }, [], T_BURST + 0.56);
 
-    /* ═════ coda — "…poi il soffitto" ═════ */
+    /* ════ III · HERO FRAME ══════════════════════════════════════════════════════════════════ */
+
+    /* S6 · the hero — then «…poi il soffitto» */
+    c.shot(T_S6, HERO_A, { to: HERO_END, hold: T_SETTLE + 0.16 - T_S6, ease: 'sine.inOut', roll: -0.04, rollTo: 0 });
+    c.lightsUp(T_S6, { ambience: 0.34, exposure: 0.96, key: 1.0, duration: 0.25 });
+    tl.call(() => {
+      rig.breathing = 0.25;
+      fx.key({ color: KEY_WARM, intensity: 0.85, angle: 0.3, duration: 0.3 });
+      fx.post('vignette', 0.9, 0.3);
+      fx.edgeGlow(EMERALD, 0.06, 0.3);
+      fx.pedestalGlow(EMERALD, 1.4, 0.3);
+    }, [], T_S6);
+    c.heroFrame(T_HERO, { color: EMERALD, flareColor: '#FFE9C4' });
+    tl.call(() => fx.sfx('rarity_epic', { volume: 0.32, rate: 1.15 }), [], T_HERO);
+
     // ceiling crumbs (left / right of the slab, never across the portrait)
     tl.call(() => {
-      for (const sx of [-1.75, 1.75])
+      for (const sx of [-1.6, 1.6])
         fx.burst({
           count: 9,
-          at: [AX + sx, 4.0, AZ - 0.5],
-          spread: [0.7, 0.2, 0.6],
+          at: [AX + sx, 3.7, AZ - 0.5],
+          spread: [0.6, 0.2, 0.5],
           velocity: { dir: [0, -1, 0], cone: 0.2, speed: [0.5, 1.5] },
           life: [0.7, 0.9],
           size: [0.03, 0.07],
@@ -1331,16 +1622,18 @@ const gigaDrill: CinematicDef = {
           blend: 'alpha',
           intensity: 1,
         });
-    }, [], T_BURST + 0.1);
+      fx.sfx('card_place', { volume: 0.12, rate: 1.6 });
+    }, [], T_CRUMBS);
     // one chunk drops dead centre and bonks the slab
-    tl.set(pebble.scale, { x: 1.05, y: 0.82, z: 1.1 }, T_BURST + 0.02);
+    const FALL = 0.5;
+    tl.set(pebble.scale, { x: 1.05, y: 0.82, z: 1.1 }, T_BONK - FALL);
     tl.fromTo(
       pebble.position,
-      { x: PEBBLE_X, y: 4.3, z: topZ },
-      { x: PEBBLE_X, y: topY + 0.075, z: topZ, duration: T_BONK - T_BURST - 0.02, ease: 'power2.in', immediateRender: false },
-      T_BURST + 0.02,
+      { x: PEBBLE_X, y: PEBBLE_Y0, z: topZ },
+      { x: PEBBLE_X, y: topY + 0.075, z: topZ, duration: FALL, ease: 'power2.in', immediateRender: false },
+      T_BONK - FALL,
     );
-    tl.fromTo(pebble.rotation, { x: 0, z: 0 }, { x: 5, z: 3, duration: T_BONK - T_BURST, ease: 'none', immediateRender: false }, T_BURST);
+    tl.fromTo(pebble.rotation, { x: 0, z: 0 }, { x: 3, z: 2, duration: FALL, ease: 'none', immediateRender: false }, T_BONK - FALL);
     tl.call(() => {
       fx.sfx('ui_click', { volume: 0.9, rate: 1.35 });
       const hit: [number, number, number] = [PEBBLE_X, topY + 0.02, topZ + 0.03];
@@ -1387,7 +1680,7 @@ const gigaDrill: CinematicDef = {
     }, [], T_BONK);
     rattle(ctx, tl, T_BONK, 0.012, 0.12, 4);
     squash(ctx, tl, T_BONK, 0.045, 0.2);
-    settle(ctx, tl, T_BONK + 0.2, 0.13);
+    settle(ctx, tl, T_SETTLE, 0.16);
     tl.to({}, { duration: 0.04 }, '>');
   },
 };

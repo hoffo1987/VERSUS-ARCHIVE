@@ -25,41 +25,66 @@ import {
   mx_noise_float,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
-import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { TABLE, SLOT_WELL, slotCenter, panelBounds } from '../../engine/layout';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
+import { cutscene, orbit, SHOT, el } from '../cutscene';
 
 /**
- * MEZZOGIORNO: SOLE CRUDELE — Escanor (The Seven Deadly Sins). ~2.62 s (+0.45 s director prelude).
- * The Lion's Sin of Pride: his power climbs with the sun, and at noon nobody stands above him.
+ * MEZZOGIORNO: SOLE CRUDELE — Escanor (The Seven Deadly Sins). Mini-cutscene, ~6.04 s of timeline (+0.45 s
+ * director prelude; real time ≈ +0.35 s for the bullet-time dive and the hit-stops).
  *
- * 0.00  The table becomes a SUNDIAL. A ring of engraved light draws itself clockwise around the
- *       pedestal (Roman hours with the clockmaker's IIII, a little sun in place of the XII tick,
- *       «MERIDIES» under noon and the sundial motto «SINE SOLE SILEO» — without the sun I am silent).
- *       A slim gnomon of light rises out of the pedestal (servo clunk) and casts a long shadow on VIII.
- *       The vault is dawn-red and dim.
- * 0.12  The hour climbs: the shadow sweeps VIII → IX → X → XI, accelerating and shortening as the sun
- *       rises; every hour it crosses ticks, glints, and steps the room light up (red → amber → gold).
- * 0.74  NOON. The shadow vanishes (at noon he casts none), a bell strikes, a blinding white-gold flash,
- *       a wave of light runs round the dial from XII; the travertine starts to bake and shimmer.
- * 0.76  The gnomon shoots up into a raised finger of light; the camera cranes down to look up at it.
- * 0.88  CRUEL SUN: a spark on the fingertip swells into a small sun — a boiling granulated surface, a
- *       licking flame corona, prominences arcing off the limb, embers sucked in from the air, heat
- *       ripples and chromatic shimmer; the stone inlays and the pedestal's travertine disc glow.
- * 1.30  Wind-up: the sun lifts and flares; the finger lets go.
- * 1.40  HURLED down into the pedestal (comet trail, sparks shed on the way; the room dips as the light
- *       leaves the sky)…
- * 1.52  …IMPACT (signature SFX): gold-white explosion — hit-stop, flash, fireball, plasma pillar, shell,
- *       molten fissures on the pedestal, travertine chips, a white-gold ring sweeps the table top
- *       (masked to the table) and every placed slab jumps as it passes.
- * 1.58  DIVINE AXE RHITTA: the giant axe — a black silhouette rimmed in sun-gold, its sun disc lit —
- *       swings through the glare in one pendulum arc (a sundial hand, again), trailing gold; in its
- *       wake (1.74) the slab is revealed, dragged in from the right and swinging round to face us.
- * 1.80  THE LION: a sun-maned lion-head emblem burns outward in front of the slab and fades, while
- *       its mane flares as a halo behind the slab; amber edge glow; the exposure comes back down.
- * 2.12  His sun belt-buckle glints. 2.26 a proud lean back. 2.42 settle → 2.62, portrait clean.
- * (Real time runs ~0.1 s longer than the timeline because of the hit-stop.)
+ * Escanor's whole being is a clock: a timid bartender with round glasses at night, a god at noon. For one minute
+ * at exactly midday he is «The One», and nobody stands above him. The cutscene is built as a SUNRISE IN FAST
+ * FORWARD — the light climbs, accelerates, peaks, and the Lion's Sin of Pride throws his sun at the table.
+ * The grammar is vertical and ascending: ground level → overhead → looking up → the sun comes down.
+ *
+ *  ACT I · PRESAGIO (night → dawn → noon)
+ *  S1  0.00–0.95  EXTREME CLOSE-UP, ground level · THE GLASSES. Deep blue night in the vault. On the pedestal's
+ *                 travertine lie a pair of small round glasses — night-time Escanor's (the shy Boar Hat bartender).
+ *                 A dawn-red light creeps up their lenses (a glint sweeps the glass); behind them a thin gnomon of
+ *                 light rises out of the pedestal with a servo clunk, and the sundial engraving starts to draw
+ *                 itself on the table. Narration caption: «Dicono che il sole, prima o poi, tramonti.»
+ *  S2  0.95–2.00  OVERHEAD CRANE, slowly turning like a clock hand · THE SUNDIAL. The table is a sundial (Roman
+ *                 hours with the clockmaker's IIII, a little sun for XII, «MERIDIES» and the motto «SINE SOLE
+ *                 SILEO» — without the sun I am silent). The gnomon's long shadow sweeps VIII → IX → X → XI,
+ *                 accelerating and shortening; every hour ticks, glints and steps the room up red → amber → gold.
+ *      1.78       NOON: the shadow vanishes (at noon he casts none), a bell strikes, a wave of light runs round
+ *                 the dial from XII, an anamorphic flare across the little sun.
+ *
+ *  ACT II · MANIFESTAZIONE
+ *  S3  2.00–2.48  LOW MEDIUM, tilting up · THE ONE. The glasses blaze white and SHATTER in the heat (the timid man
+ *                 is gone), the red-hot frame flips up into the air and burns away into embers; the gnomon shoots
+ *                 up as Escanor's raised finger and the camera tilts up with it. In the haze behind the pedestal
+ *                 Escanor towers — a giant spectral figure of sunlight, Divine Axe Rhitta on his shoulder, rising
+ *                 like the sun. Caption: «Chi l'ha deciso?» (誰が決めた？ — his answer to anyone who sets him limits).
+ *  S4  2.48–3.46  WORM'S EYE, slow push · CRUEL SUN. Fighting-game cut-in on his eyes and moustache, «THE ONE —
+ *                 ザ・ワン», a sun-glint flashing in his eye. On the fingertip a spark swells into his signature
+ *                 Cruel Sun (残酷な太陽): boiling granulated photosphere, licking flame corona, slow-turning sunburst
+ *                 rays, prominences arcing off the limb, embers sucked in from the air, heat-shimmer ripples; the
+ *                 travertine bakes. Kinetic kanji 残酷な太陽. Wind-up: the sun lifts and flares, the giant warps in
+ *                 the heat.
+ *  S5  3.46–4.16  OVER P2's ROW, low · THE DROP. The finger lets go — BULLET TIME (0.28×): the sun hangs over the
+ *                 table, comet trail and sparks shedding… then plunges into the pedestal. IMPACT (signature SFX):
+ *                 hit-stop, gold-white fireball, plasma pillar, molten fissures, a white-gold ring sweeps the table
+ *                 and every placed slab in the foreground jumps as it passes.
+ *
+ *  ACT III · HERO FRAME
+ *  S6  4.16–6.04  FRONT, low → mythic pose · PRIDE. DIVINE AXE RHITTA — a black silhouette rimmed in sun-gold —
+ *                 swings through the glare in one pendulum arc (a sundial hand, one last time); the slab is
+ *                 revealed in its wake, dragged in and swinging round to face us. The Lion: a sun-maned lion-head
+ *                 emblem burns outward in front of the slab while its mane flares as a slow-turning halo behind it.
+ *                 heroFrame + title at 4.58. His sun belt-buckle glints, a proud lean back (he looks down on you),
+ *                 settle.
+ *
+ * References: the noon/The One power curve · night Escanor's round glasses · «Who decided that?» · Cruel Sun on
+ * the raised finger · Divine Axe Rhitta (sun disc, crescent blade, spiked pommel) · the Lion's Sin emblem · the
+ * sun buckle of his portrait.
+ *
+ * Sound (sparse: the theme plays underneath): night whoosh · vfx_mech (gnomon) · stat_tick/ui_click hours ·
+ * rarity_rare bell + mythic_star (noon) · mythic_glass (lenses) · card_whoosh (finger) · mythic_charge (cut-in) ·
+ * vfx_flame + mythic_rumble (the sun) · whoosh dive · mythic_explosion (signature) + vfx_impact + slab clatter ·
+ * mythic_sword_draw + vfx_slash (Rhitta) · vfx_aura (the lion) · rarity_rare ting (buckle).
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -75,41 +100,42 @@ const HOT = '#FFF8E8';
 const LION = '#FF7A1F';
 const DEEP = '#D9480F';
 const DAWN = '#FF6A2E';
+const NIGHT = '#4E6496';
 const BRASS_HOT = '#F2C77A';
 const SHADE = '#070504';
 const AXE_DARK = '#0B0806';
 const SMOKE = '#3A2A1C';
 const SMOKE_DARK = '#1E160F';
 const TRAVERTINE = '#CFC7B8';
-
-/* ── camera ──────────────────────────────────────────────────────────────── */
-/** High over the table: the whole dial and the pedestal in frame. */
-const DIAL_POSE: CameraPose = { position: [0, 6.0, 4.0], target: [0, 0.05, -0.68], fov: 42 };
-/** Low, looking up at the raised sun. */
-const UP: CameraPose = { position: [0, 0.9, 3.95], target: [0, 2.05, -0.55], fov: 48 };
-/** The explosion and the axe sweep. */
-const IMPACT: CameraPose = { position: [0, 2.3, 5.6], target: [0, 1.0, -0.55], fov: 46 };
-/** Presentation: looks down on the glass by ~16°, so it mirrors the dark table and the portrait reads. */
-const PRESENT: CameraPose = { position: [0, 2.8, 4.5], target: [0, 1.36, -0.55], fov: 38 };
+const FRAME = '#2B2118';
 
 /* ── beats (timeline seconds; the director adds its prelude before 0) ────── */
-const T_SWEEP = 0.12;
-const D_SWEEP = 0.62;
-const T_NOON = T_SWEEP + D_SWEEP; // 0.74
-const T_FINGER = 0.76;
-const T_IGNITE = 0.88;
-const T_FULL = 1.3;
-const T_WIND = 1.3;
-const T_HURL = 1.4;
-const T_IMPACT = 1.52;
-const T_AXE = 1.58;
+const T_GNOMON = 0.3;
+const T_DRAW = 0.36;
+const T_S2 = 0.95;
+const D_SWEEP = 0.83;
+const T_NOON = T_S2 + D_SWEEP; // 1.78
+const T_S3 = 2.0;
+const T_SHATTER = 2.08;
+const T_FINGER = 2.12;
+const T_S4 = 2.48;
+const T_CUTIN = 2.52;
+const T_IGNITE = 2.66;
+const T_KANJI = 2.94;
+const T_FULL = 3.34;
+const T_WIND = 3.34;
+const T_HURL = 3.46;
+const T_IMPACT = 3.76;
+const T_AXE = 4.16;
 const D_AXE = 0.34;
 /** The crescent covers the slab ~0.16 s into the (power2.inOut) swing: the slab appears behind it. */
 const T_REVEAL = T_AXE + 0.16;
-const T_LION = 1.8;
-const T_GLINT = 2.12;
-const T_LEAN = 2.26;
-const T_SETTLE = 2.42;
+/** The lion emblem burns in front of the slab and is (almost) gone by the hero frame, so the title lands on the slab. */
+const T_LION = 4.42;
+const T_HERO = 4.58;
+const T_GLINT = 5.12;
+const T_LEAN = 5.3;
+const T_SETTLE = 5.8;
 
 /* ── the sundial (world units, around the pedestal centre) ───────────────── */
 const DIAL_Y = 0.075; // above basalt, travertine panels and the centre plaque
@@ -129,6 +155,7 @@ const SUN_R = 0.46;
 /** Corona billboard half-size, in sun radii. */
 const CORONA = 2.5;
 const HALO = 5.0;
+const RAYS = 7.0;
 
 /* ── the table-wide ring: expansion law shared by the ring and the slab jolts ── */
 const RING_R = 7.5;
@@ -151,9 +178,15 @@ const IN_R = 1.874;
 const OUT_CX = 0.2;
 const OUT_R = 0.855;
 
-/* Escanor's portrait, slab-local (escanor.webp cover-fit in the portrait window): the sun buckle. */
+/* Escanor's portrait (escanor.webp, 640×768): image fractions from the top-left for the cut-in… */
+const EYES = [0.505, 0.118] as const;
+const EYE_GLINT = [0.532, 0.112] as const;
+/* …and slab-local coordinates (cover-fit in the portrait window): the sun buckle. */
 const BUCKLE = [-0.05, -0.24] as const;
 
+/* ── night Escanor's round glasses, standing on the pedestal disc (world units) ── */
+const GLASS_R = 0.085;
+const GLASS_GAP = 0.1;
 function additiveMat(fx: FxScope, side: THREE.Side = THREE.DoubleSide): THREE.MeshBasicNodeMaterial {
   return fx.track(
     new THREE.MeshBasicNodeMaterial({
@@ -811,6 +844,119 @@ function makeLion(fx: FxScope, tex: THREE.Texture, size: number, renderOrder: nu
   return { mesh, inten, prog };
 }
 
+
+/* ── sunburst: slow-turning god rays around Cruel Sun (lives in the sun group: scale = sun radius) ── */
+interface Rays {
+  mesh: THREE.Mesh;
+  inten: FU;
+  spin: FU;
+}
+
+function makeRays(fx: FxScope): Rays {
+  const inten = uniform(0);
+  const spin = uniform(0);
+  const lion: CU = uniform(new THREE.Color(LION));
+  const gold: CU = uniform(new THREE.Color(SUN));
+  const pale: CU = uniform(new THREE.Color(PALE));
+  const q = uv().sub(0.5).mul(2.0);
+  const r = length(q);
+  const dn = q.div(r.max(1e-4));
+  // the angular pattern turns with `spin` (direction rotated, sampled on a circle in noise space: no seam)
+  const c0 = cos(spin);
+  const s0 = sin(spin);
+  const d = vec2(dn.x.mul(c0).sub(dn.y.mul(s0)), dn.x.mul(s0).add(dn.y.mul(c0)));
+  const thin = mx_noise_float(vec3(d.mul(11.0), spin.mul(0.7)));
+  const wide = mx_noise_float(vec3(d.mul(3.4).add(4.0), spin.mul(0.3).add(2.0)));
+  const beams = smoothstep(0.05, 0.8, thin.mul(0.55).add(wide.mul(0.6)).add(0.25));
+  const E = 1 / RAYS;
+  const t = r.sub(E).div(1 - E).max(0.0);
+  const fall = float(1).sub(t).max(0.0).pow(2.6);
+  const limb = smoothstep(E * 2.6, E, r).mul(step(E * 0.9, r));
+  const mat = additiveMat(fx);
+  mat.colorNode = mix(lion, mix(gold, pale, fall.pow(2.0)), fall.pow(0.5)).mul(inten);
+  mat.opacityNode = beams.mul(fall).add(limb.mul(0.35)).mul(smoothstep(E * 0.9, E * 1.25, r)).mul(smoothstep(1.0, 0.82, r)).min(1.0);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * RAYS, 2 * RAYS), mat);
+  mesh.renderOrder = 20;
+  mesh.frustumCulled = false;
+  return { mesh, inten, spin };
+}
+
+/* ── night Escanor's round glasses: brass wire frame (heats red-hot) + two lenses that catch the dawn ── */
+interface Glasses {
+  group: THREE.Group;
+  lenses: THREE.Mesh[];
+  /** Red-hot glow of the frame (0..3). */
+  heat: FU;
+  lensI: FU;
+  /** Glint band sweeping across the glass (0..1). */
+  sweep: FU;
+  /** 0 night-blue reflection → 1 dawn → 2 noon white. */
+  warm: FU;
+}
+
+function makeGlasses(fx: FxScope, at: THREE.Vector3): Glasses {
+  const heat = uniform(0);
+  const lensI = uniform(0);
+  const sweep = uniform(-0.2);
+  const warm = uniform(0);
+  const hotCol: CU = uniform(new THREE.Color(LION));
+  const whiteCol: CU = uniform(new THREE.Color(HOT));
+  const night: CU = uniform(new THREE.Color(NIGHT));
+  const dawn: CU = uniform(new THREE.Color(DAWN));
+  const noon: CU = uniform(new THREE.Color(PALE));
+
+  const frameMat = fx.track(new THREE.MeshStandardNodeMaterial({ color: FRAME, metalness: 0.85, roughness: 0.3 }));
+  frameMat.emissiveNode = mix(hotCol, whiteCol, heat.mul(0.33).min(1.0)).mul(heat);
+  const group = new THREE.Group();
+  const cy = GLASS_R + 0.008;
+  const rimGeo = new THREE.TorusGeometry(GLASS_R, 0.0072, 8, 44);
+  for (const s of [-1, 1]) {
+    const rim = new THREE.Mesh(rimGeo, frameMat);
+    rim.position.set(s * GLASS_GAP, cy, 0);
+    rim.castShadow = true;
+    group.add(rim);
+  }
+  // the bridge: a little arch between the rims
+  const inner = GLASS_GAP - GLASS_R;
+  const bridge = new THREE.Mesh(new THREE.TorusGeometry(inner + 0.004, 0.006, 6, 18, Math.PI), frameMat);
+  bridge.position.set(0, cy + 0.018, 0);
+  group.add(bridge);
+  // temples folded behind the rims, crossing
+  const templeGeo = new THREE.CylinderGeometry(0.0052, 0.0052, 0.33, 6);
+  templeGeo.rotateZ(Math.PI / 2);
+  for (const s of [-1, 1]) {
+    const tpl = new THREE.Mesh(templeGeo, frameMat);
+    tpl.position.set(s * 0.012, cy + s * 0.018 + 0.012, -0.045);
+    tpl.rotation.set(0, s * 0.12, s * 0.06);
+    group.add(tpl);
+    // hinge stubs
+    const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.03), frameMat);
+    hinge.position.set(s * (GLASS_GAP + GLASS_R + 0.004), cy + 0.012, -0.02);
+    group.add(hinge);
+  }
+  // lenses: a faint reflection of the room's colour + a glint band sweeping across
+  const lensMat = additiveMat(fx);
+  const band = smoothstep(0.09, 0.0, abs(uv().x.mul(0.62).add(uv().y.mul(0.78)).sub(sweep.mul(1.5).sub(0.05))));
+  const rr = length(uv().sub(0.5)).mul(2.0);
+  const tint = mix(mix(night, dawn, warm.min(1.0)), noon, warm.sub(1.0).max(0.0).min(1.0));
+  lensMat.colorNode = mix(tint, whiteCol, band.mul(0.7)).mul(lensI);
+  lensMat.opacityNode = band.mul(0.9).add(0.14).add(smoothstep(0.75, 1.0, rr).mul(0.25)).min(1.0);
+  const lensGeo = new THREE.CircleGeometry(GLASS_R * 0.96, 36);
+  const lenses: THREE.Mesh[] = [];
+  for (const s of [-1, 1]) {
+    const lens = new THREE.Mesh(lensGeo, lensMat);
+    lens.position.set(s * GLASS_GAP, cy, 0.001);
+    lens.renderOrder = 25;
+    lens.frustumCulled = false;
+    lenses.push(lens);
+    group.add(lens);
+  }
+  group.position.copy(at);
+  group.rotation.y = 0.28;
+  fx.add(group);
+  return { group, lenses, heat, lensI, sweep, warm };
+}
+
 /* ─────────────────────────────────────────────────────────────────────────── */
 
 const cruelSun: CinematicDef = {
@@ -818,23 +964,29 @@ const cruelSun: CinematicDef = {
   title: 'MEZZOGIORNO: SOLE CRUDELE',
   subtitle: "Escanor — «Il sole tramonta»? Chi l'ha deciso?",
   owner: 'escanor',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, pedestalTop, tableSlabs } = ctx;
     const rig = ctx.sm.rig;
+    const c = cutscene(ctx, tl);
     const expo0 = ctx.vfx.baseline.post['exposure'] ?? 1;
     const bloom0 = ctx.vfx.baseline.post['bloomStrength'] ?? 0.62;
     const ground = pedestalTop.clone();
     const centre = new THREE.Vector3(ground.x, DIAL_Y, ground.z);
     const sunAt = new THREE.Vector3(ground.x, SUN_Y, ground.z);
+    const glassAt = new THREE.Vector3(ground.x + 0.02, ground.y + 0.002, ground.z + 0.44);
+    const xii = new THREE.Vector3(centre.x, DIAL_Y + 0.03, centre.z - 2.135);
     const tmp = new THREE.Vector3();
 
-    /* everything custom is built up front, invisible (intensity 0 / scale ~0), so its pipeline
-       compiles during the director's prelude; the big planes are then hidden until needed */
+    /* everything custom is built up front, invisible (intensity 0 / scale ~0), so its pipeline compiles during
+       the director's prelude; the big planes are then hidden until needed */
     const dial = makeDial(fx, centre);
     const trav = makeTravertine(fx, ground.z);
     const pool = makePool(fx, new THREE.Vector3(ground.x, ground.y + 0.004, ground.z), 0.9);
     const needle = makeNeedle(fx, ground);
     const sun = makeSun(fx, sunAt);
+    const rays = makeRays(fx);
+    sun.group.add(rays.mesh);
     const ring = makeTableRing(fx, new THREE.Vector3(ground.x, 0.085, ground.z), RING_R);
     const axe = makeAxe(fx, new THREE.Vector3(AXE_PIVOT_X, AXE_PIVOT_Y, rest.position.z + AXE_DZ));
     const lionTex = fx.track(new THREE.CanvasTexture(drawLion()));
@@ -844,11 +996,15 @@ const cruelSun: CinematicDef = {
     haloRig.rotation.copy(rest.rotation);
     const halo = makeLion(fx, lionTex, 3.1, 15, haloRig);
     halo.mesh.position.z = -0.34;
+    const glasses = makeGlasses(fx, glassAt);
+    const plaqueTop = slabPoint(ctx, 0, 0.84, 0.12, new THREE.Vector3());
 
-    // the sun's corona and air glow always face the lens (the group itself never rotates)
+    // the sun's corona, rays and air glow always face the lens (the group itself never rotates)
     const faceStop = fx.onUpdate(() => {
-      sun.corona.quaternion.copy(fx.camera.quaternion);
-      sun.halo.quaternion.copy(fx.camera.quaternion);
+      const q = fx.camera.quaternion;
+      sun.corona.quaternion.copy(q);
+      sun.halo.quaternion.copy(q);
+      rays.mesh.quaternion.copy(q);
     });
     let followStop: (() => void) | null = null;
     let embersStop: (() => void) | null = null;
@@ -869,22 +1025,40 @@ const cruelSun: CinematicDef = {
       0.02,
     );
 
-    /* ── 0.00 · the table becomes a sundial ───────────────────────────────── */
+    /* ════ ACT I · PRESAGIO ═══════════════════════════════════════════════════════════════════ */
+
+    c.begin();
+    c.blackout(0, { ambience: 0.05, exposure: 0.74, key: 0.3, duration: 0.3 });
     tl.call(() => {
-      rig.breathing = 0.4;
-      void fx.cameraTo(DIAL_POSE, { duration: 0.74, ease: 'power2.out' });
-      fx.ambience(0.2, 0.25);
-      fx.key({ color: DAWN, intensity: 0.45, angle: 0.34, duration: 0.25 });
-      fx.post('exposure', expo0 * 0.88, 0.3);
-      fx.pedestalGlow(DAWN, 1.4, 0.3);
-      fx.sfx('vfx_mech', { volume: 0.55, rate: 0.85 });
-      fx.sfx('card_whoosh', { volume: 0.22, rate: 1.4, delay: 0.04 });
+      rig.breathing = 0.2;
+      fx.key({ color: NIGHT, intensity: 0.8, angle: 0.3, duration: 0.3 });
+      fx.pedestalGlow(NIGHT, 0.7, 0.3);
+      fx.sfx('card_whoosh', { volume: 0.14, rate: 0.5 });
     }, [], 0);
-    tl.set(dial.inten, { value: 2.0 }, 0);
-    tl.fromTo(dial.draw, { value: 0 }, { value: 1.06, duration: 0.36, ease: 'power2.inOut', immediateRender: false }, 0.02);
-    // the gnomon of light rises out of the pedestal
-    tl.fromTo(needle.mesh.scale, { y: 0.001 }, { y: 0.85, duration: 0.24, ease: 'power3.out', immediateRender: false }, 0);
-    tl.fromTo(needle.glow.intensity, { value: 0 }, { value: 2.6, duration: 0.12, immediateRender: false }, 0);
+    tl.set(glasses.lensI, { value: 0.8 }, 0);
+
+    /* S1 · the glasses: night-time Escanor's, on the travertine; dawn creeps up the lenses */
+    c.shot(
+      0,
+      orbit({ target: [glassAt.x, glassAt.y + 0.08, glassAt.z], yaw: 32, pitch: 8, dist: 1.3, fov: 32 }),
+      { to: orbit({ target: [glassAt.x, glassAt.y + 0.1, glassAt.z], yaw: 18, pitch: 10, dist: 1.02, fov: 32 }), hold: T_S2 + 0.05, ease: 'sine.inOut' },
+    );
+    c.caption(0.2, { line: 'Dicono che il sole, prima o poi, tramonti.', cps: 50, hold: 0.5 });
+
+    // dawn
+    tl.call(() => {
+      fx.key({ color: DAWN, intensity: 0.7, angle: 0.32, duration: 0.5 });
+      fx.ambience(0.14, 0.5);
+      fx.post('exposure', expo0 * 0.84, 0.5);
+      fx.pedestalGlow(DAWN, 1.3, 0.4);
+      fx.sfx('vfx_mech', { volume: 0.5, rate: 0.85 });
+    }, [], T_GNOMON);
+    tl.fromTo(glasses.warm, { value: 0 }, { value: 1, duration: 0.6, ease: 'sine.inOut', immediateRender: false }, T_GNOMON);
+    tl.fromTo(glasses.sweep, { value: -0.2 }, { value: 1.2, duration: 0.6, ease: 'sine.inOut', immediateRender: false }, T_GNOMON + 0.1);
+    tl.to(glasses.lensI, { value: 1.6, duration: 0.4 }, T_GNOMON + 0.1);
+    // the gnomon of light rises out of the pedestal behind them
+    tl.fromTo(needle.mesh.scale, { y: 0.001 }, { y: 0.85, duration: 0.3, ease: 'power3.out', immediateRender: false }, T_GNOMON);
+    tl.fromTo(needle.glow.intensity, { value: 0 }, { value: 2.6, duration: 0.14, immediateRender: false }, T_GNOMON);
     tl.call(() => {
       tmp.set(ground.x, ground.y + 0.02, ground.z);
       fx.burst({
@@ -901,25 +1075,35 @@ const cruelSun: CinematicDef = {
         stretch: 0.04,
         intensity: 2.4,
       });
-    }, [], 0.03);
-    // its long morning shadow falls on VIII
-    tl.fromTo(dial.shadowOp, { value: 0 }, { value: 0.82, duration: 0.14, immediateRender: false }, 0.06);
+    }, [], T_GNOMON + 0.03);
+    // the sundial draws itself; the gnomon's long morning shadow falls on VIII
+    tl.set(dial.inten, { value: 2.0 }, T_DRAW);
+    tl.fromTo(dial.draw, { value: 0 }, { value: 1.06, duration: 0.5, ease: 'power2.inOut', immediateRender: false }, T_DRAW);
+    tl.fromTo(dial.shadowOp, { value: 0 }, { value: 0.82, duration: 0.2, immediateRender: false }, T_DRAW + 0.25);
+    tl.set(dial.lit, { value: 0.08 }, T_DRAW);
 
-    /* ── 0.12 · the hour climbs: VIII → XII, accelerating, the shadow shortening ── */
-    tl.fromTo(dial.hand, { value: HAND_START }, { value: TAU, duration: D_SWEEP, ease: 'power2.in', immediateRender: false }, T_SWEEP);
-    tl.fromTo(dial.shadowLen, { value: SHADOW_LONG }, { value: 0, duration: D_SWEEP, ease: 'power2.in', immediateRender: false }, T_SWEEP);
-    tl.fromTo(dial.lit, { value: 0.08 }, { value: 1, duration: D_SWEEP, ease: 'power2.in', immediateRender: false }, T_SWEEP);
+    /* S2 · overhead, turning like a clock hand: the hour climbs VIII → XII, accelerating */
+    c.shot(T_S2, orbit({ target: [0, 0.1, -0.62], yaw: -34, pitch: 77, dist: 7.7, fov: 44 }), {
+      to: orbit({ target: [0, 0.1, -0.62], yaw: 4, pitch: 80, dist: 7.1, fov: 44 }),
+      hold: T_S3 - T_S2 + 0.1,
+      ease: 'sine.in',
+    });
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.2, rate: 0.8 }), [], T_S2);
+    tl.fromTo(dial.hand, { value: HAND_START }, { value: TAU, duration: D_SWEEP, ease: 'power2.in', immediateRender: false }, T_S2);
+    tl.fromTo(dial.shadowLen, { value: SHADOW_LONG }, { value: 0, duration: D_SWEEP, ease: 'power2.in', immediateRender: false }, T_S2);
+    tl.fromTo(dial.lit, { value: 0.08 }, { value: 1, duration: D_SWEEP, ease: 'power2.in', immediateRender: false }, T_S2);
+    tl.to(glasses.warm, { value: 1.6, duration: D_SWEEP, ease: 'power2.in' }, T_S2);
     // hours crossed by the power2.in sweep: progress (t/D)² = ¼, ½, ¾
     const HOURS = [
-      { t: T_SWEEP, hour: 8, amb: 0.3, key: DAWN, ki: 0.55, expo: 0.9, rate: 0 },
-      { t: T_SWEEP + D_SWEEP * 0.5, hour: 9, amb: 0.45, key: mixHex(DAWN, SUN, 0.45), ki: 0.75, expo: 0.95, rate: 0.85 },
-      { t: T_SWEEP + D_SWEEP * Math.SQRT1_2, hour: 10, amb: 0.6, key: mixHex(DAWN, SUN, 0.85), ki: 0.95, expo: 1.0, rate: 1.0 },
-      { t: T_SWEEP + D_SWEEP * Math.sqrt(0.75), hour: 11, amb: 0.78, key: mixHex(SUN, PALE, 0.55), ki: 1.2, expo: 1.06, rate: 1.15 },
+      { t: T_S2, hour: 8, amb: 0.22, key: DAWN, ki: 0.75, expo: 0.88, rate: 0 },
+      { t: T_S2 + D_SWEEP * 0.5, hour: 9, amb: 0.36, key: mixHex(DAWN, SUN, 0.45), ki: 0.9, expo: 0.93, rate: 0.85 },
+      { t: T_S2 + D_SWEEP * Math.SQRT1_2, hour: 10, amb: 0.52, key: mixHex(DAWN, SUN, 0.85), ki: 1.05, expo: 0.99, rate: 1.0 },
+      { t: T_S2 + D_SWEEP * Math.sqrt(0.75), hour: 11, amb: 0.7, key: mixHex(SUN, PALE, 0.55), ki: 1.25, expo: 1.05, rate: 1.15 },
     ] as const;
     for (const h of HOURS) {
       tl.call(() => {
         fx.ambience(h.amb, 0.1);
-        fx.key({ color: h.key, intensity: h.ki, duration: 0.1 });
+        fx.key({ color: h.key, intensity: h.ki, angle: 0.34, duration: 0.1 });
         fx.post('exposure', expo0 * h.expo, 0.12);
         if (h.rate === 0) return;
         fx.sfx('stat_tick', { volume: 0.8, rate: h.rate });
@@ -927,14 +1111,14 @@ const cruelSun: CinematicDef = {
         // the hour mark the shadow just crossed glints in the climbing light
         const a = (h.hour / 12) * TAU;
         tmp.set(centre.x + Math.sin(a) * 2.14, DIAL_Y + 0.02, centre.z - Math.cos(a) * 2.14);
-        fx.burst({ count: 1, at: tmp, life: 0.26, size: 0.24, endScale: 0.2, color: mixHex(SUN, PALE, h.hour / 11), shape: 'star', spin: 2, intensity: 3 });
+        fx.burst({ count: 1, at: tmp, life: 0.26, size: 0.3, endScale: 0.2, color: mixHex(SUN, PALE, h.hour / 11), shape: 'star', spin: 2, intensity: 3 });
         fx.burst({
-          count: 5,
+          count: 6,
           at: tmp,
           spread: 0.03,
           velocity: { dir: [0, 1, 0], cone: 0.7, speed: [0.3, 0.9] },
           life: [0.25, 0.45],
-          size: [0.01, 0.022],
+          size: [0.014, 0.026],
           color: [SUN, PALE],
           gravity: 1.5,
           shape: 'dot',
@@ -943,47 +1127,192 @@ const cruelSun: CinematicDef = {
       }, [], h.t);
     }
 
-    /* ── 0.74 · NOON: no shadow, a bell, blinding light ───────────────────── */
+    /* 1.78 · NOON: no shadow, a bell, blinding light */
     tl.to(dial.shadowOp, { value: 0, duration: 0.08 }, T_NOON - 0.03);
     tl.fromTo(dial.wave, { value: 0 }, { value: 1, duration: 0.5, ease: 'power2.out', immediateRender: false }, T_NOON);
     tl.to(dial.inten, { value: 4.2, duration: 0.04 }, T_NOON);
-    tl.to(dial.inten, { value: 2.4, duration: 0.4, ease: 'power2.out' }, T_NOON + 0.05);
+    tl.to(dial.inten, { value: 2.2, duration: 0.4, ease: 'power2.out' }, T_NOON + 0.05);
     tl.call(() => {
       fx.sfx('rarity_rare', { volume: 0.75, rate: 0.62 });
-      fx.sfx('mythic_star', { volume: 0.55, rate: 0.9 });
-      fx.sfx('ui_click', { volume: 0.55, rate: 0.55 });
-      fx.flash(PALE, 0.22, 0.4);
-      fx.post('exposure', expo0 * 1.3, 0.05);
-      fx.post('bloomStrength', bloom0 * 1.3, 0.1);
+      fx.sfx('mythic_star', { volume: 0.5, rate: 0.9 });
+      fx.sfx('ui_click', { volume: 0.5, rate: 0.55 });
+      fx.flash(PALE, 0.12, 0.3);
+      fx.post('exposure', expo0 * 1.12, 0.05);
+      fx.post('bloomStrength', bloom0 * 1.25, 0.1);
       fx.post('vignette', 0.55, 0.2);
       fx.post('saturation', 1.06, 0.2);
-      fx.ambience(1.15, 0.06);
-      fx.key({ color: HOT, intensity: 1.9, angle: 0.28, duration: 0.06 });
+      fx.ambience(0.95, 0.06);
+      fx.key({ color: HOT, intensity: 1.7, angle: 0.28, duration: 0.06 });
       fx.pedestalGlow(PALE, 4.5, 0.08);
-      fx.haze(PALE, 0.9, 1.4);
+      fx.haze(PALE, 0.6, 0.6);
       trav.mesh.visible = true;
       pool.mesh.visible = true;
       // the little sun at XII blazes
-      tmp.set(centre.x, DIAL_Y + 0.03, centre.z - 2.135);
-      fx.burst({ count: 1, at: tmp, life: 0.45, size: 0.6, endScale: 0.3, color: HOT, shape: 'star', spin: 1.5, intensity: 4 });
-      fx.burst({ count: 1, at: tmp, life: 0.4, size: 0.2, endScale: 3, color: SUN, shape: 'ring', intensity: 2.6 });
+      fx.burst({ count: 1, at: xii, life: 0.45, size: 0.7, endScale: 0.3, color: HOT, shape: 'star', spin: 1.5, intensity: 4 });
+      fx.burst({ count: 1, at: xii, life: 0.4, size: 0.2, endScale: 3, color: SUN, shape: 'ring', intensity: 2.6 });
       fx.light([centre.x, 0.8, centre.z - 1.6], { color: PALE, intensity: 14, duration: 0.6, distance: 7 });
     }, [], T_NOON);
-    tl.call(() => fx.post('exposure', expo0 * 1.12, 0.35), [], T_NOON + 0.07);
+    c.flare(T_NOON, xii, { color: PALE, width: 6, height: 0.5, in: 0.04, out: 0.16, peak: 0.9 });
     tl.fromTo(trav.inten, { value: 0 }, { value: 0.55, duration: 0.6, ease: 'sine.out', immediateRender: false }, T_NOON);
+    tl.fromTo(pool.inten, { value: 0 }, { value: 0.35, duration: 0.3, immediateRender: false }, T_NOON);
 
-    /* ── 0.76 · the gnomon becomes a raised finger ────────────────────────── */
-    tl.to(needle.mesh.scale, { y: SUN_Y - ground.y, duration: 0.12, ease: 'expo.out' }, T_FINGER);
-    tl.to(needle.glow.intensity, { value: 4.5, duration: 0.1 }, T_FINGER);
+    /* ════ ACT II · MANIFESTAZIONE ═══════════════════════════════════════════════════════════ */
+
+    /* S3 · THE ONE: the glasses blaze and shatter, the gnomon becomes a raised finger, the camera tilts up */
+    const s3 = orbit({ target: [glassAt.x, 0.6, glassAt.z - 0.25], yaw: -18, pitch: 11, dist: 1.95, fov: 40 });
+    c.shot(T_S3, s3);
+    c.move(T_FINGER, { position: [s3.position[0] * 0.9, s3.position[1] - 0.12, s3.position[2] + 0.1], target: [0, 2.75, -1.3], fov: 50 }, T_S4 - T_FINGER + 0.04, 'power2.inOut');
     tl.call(() => {
-      void fx.cameraTo(UP, { duration: 0.5, ease: 'power3.inOut' });
-      fx.sfx('card_whoosh', { volume: 0.4, rate: 1.3 });
-    }, [], T_FINGER + 0.02);
+      // the light of the whole vault is drawn into the coming sun
+      fx.ambience(0.22, 0.12);
+      fx.post('exposure', expo0 * 0.92, 0.12);
+      fx.post('bloomStrength', bloom0, 0.15);
+      fx.key({ color: PALE, intensity: 0.85, angle: 0.24, duration: 0.15 });
+      fx.pedestalGlow(SUN, 1.6, 0.15);
+      fx.post('vignette', 0.8, 0.3);
+      fx.sfx('vfx_flame', { volume: 0.35, rate: 1.3 });
+      fx.light([glassAt.x, glassAt.y + 0.25, glassAt.z + 0.3], { color: PALE, intensity: 6, duration: 0.4, distance: 3 });
+    }, [], T_S3);
+    tl.to(glasses.heat, { value: 2.6, duration: 0.1, ease: 'power2.in' }, T_S3);
+    tl.to(glasses.lensI, { value: 5, duration: 0.08, ease: 'power2.in' }, T_S3);
+    tl.set(glasses.warm, { value: 2 }, T_S3);
+    tl.set(glasses.sweep, { value: 0.5 }, T_S3);
+    tl.call(() => {
+      fx.sfx('mythic_glass', { volume: 0.7, rate: 1.05 });
+      fx.sfx('clash_crack', { volume: 0.3, rate: 1.3 });
+      for (const lens of glasses.lenses) {
+        lens.visible = false;
+        lens.getWorldPosition(tmp);
+        fx.burst({
+          count: 16,
+          at: tmp,
+          spread: 0.03,
+          velocity: { dir: [0, 0.6, 1], cone: 1.1, speed: [0.8, 2.2] },
+          life: [0.35, 0.6],
+          size: [0.012, 0.028],
+          color: [HOT, PALE],
+          gravity: 6,
+          drag: 0.8,
+          shape: 'shard',
+          spin: [-14, 14],
+          intensity: 2.6,
+        });
+        fx.burst({ count: 1, at: tmp, life: 0.2, size: 0.1, endScale: 2.4, color: PALE, shape: 'ring', intensity: 2.4 });
+      }
+    }, [], T_SHATTER);
+    // the red-hot frame flips up and burns away
+    tl.to(glasses.group.position, { y: glassAt.y + 0.85, z: glassAt.z - 0.2, duration: 0.34, ease: 'power2.out' }, T_SHATTER);
+    tl.to(glasses.group.rotation, { x: -2.8, y: 1.2, z: 0.7, duration: 0.36, ease: 'power1.out' }, T_SHATTER);
+    tl.to(glasses.heat, { value: 3.2, duration: 0.2 }, T_SHATTER);
+    tl.call(() => {
+      glasses.group.getWorldPosition(tmp);
+      fx.burst({
+        count: 34,
+        at: tmp,
+        spread: [0.16, 0.05, 0.05],
+        velocity: { dir: [0, 1, 0], cone: 1.4, speed: [0.3, 1.1] },
+        life: [0.4, 0.8],
+        size: [0.012, 0.03],
+        color: [LION, SUN, HOT],
+        gravity: -0.6,
+        drag: 1.2,
+        shape: 'ember',
+        intensity: [2.2, 3.2],
+      });
+      glasses.group.visible = false;
+    }, [], T_SHATTER + 0.3);
 
-    /* ── 0.88 · CRUEL SUN ignites on the fingertip ────────────────────────── */
+    // the gnomon shoots up: his raised finger
+    tl.to(needle.mesh.scale, { y: SUN_Y - ground.y, duration: 0.16, ease: 'expo.out' }, T_FINGER);
+    tl.to(needle.glow.intensity, { value: 4.5, duration: 0.1 }, T_FINGER);
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.4, rate: 1.3 }), [], T_FINGER);
+    c.caption(T_FINGER + 0.05, { speaker: 'Escanor', line: "…Chi l'ha deciso?", original: '誰が決めた？', cps: 30, hold: 0.7 });
+
+    // Escanor towers in the haze, a giant made of sunlight, rising like the sun
+    const giant = c.apparition(T_S3 + 0.02, {
+      look: 'spectral',
+      colorA: LION,
+      colorB: PALE,
+      at: [0, 3.25, -4.6],
+      height: 6.0,
+      from: 'up',
+      in: 0.55,
+      hold: 0.98,
+      out: 0.42,
+      rise: 0.5,
+      scaleFrom: 0.92,
+      intensity: 1.15,
+      feather: 0.55,
+    });
+    tl.to(giant.warp, { value: 0.3, duration: 0.4 }, T_IGNITE);
+    tl.to(giant.warp, { value: 1, duration: 0.12 }, T_WIND);
+    tl.to(giant.glitch, { value: 0.35, duration: 0.1 }, T_WIND);
+
+    /* S4 · worm's eye: CRUEL SUN on the fingertip */
+    c.shot(T_S4, { position: [0.55, 0.82, 2.7], target: [0, 2.8, -1.4], fov: 54 }, {
+      to: { position: [0.18, 0.76, 2.2], target: [0, 2.85, -1.4], fov: 52 },
+      hold: T_HURL - T_S4,
+      ease: 'sine.inOut',
+      roll: 0.05,
+      rollTo: -0.03,
+    });
+    tl.call(() => {
+      fx.haze(SUN, 0.7, 1.0);
+      fx.edgeGlow(LION, 0.2, 0.2);
+    }, [], T_S4);
+
+    // the fighting-game cut-in: his eyes and moustache, a sun glint flashing in the eye
+    const band = c.cutIn(T_CUTIN, {
+      focus: EYES,
+      zoom: 0.155,
+      from: 'right',
+      y: 0.76,
+      height: 0.21,
+      slant: 5,
+      label: 'THE ONE',
+      sublabel: 'ザ・ワン · mezzogiorno',
+      labelFont: 'display',
+      colorA: '#A63A0B',
+      colorB: PALE,
+      in: 0.12,
+      hold: 0.46,
+      out: 0.12,
+      seed: 11,
+    });
+    {
+      const p = band.toWindow(EYE_GLINT[0], EYE_GLINT[1]);
+      const S = band.geom.height * 0.5;
+      const star = el(
+        'div',
+        {
+          position: 'absolute',
+          left: `${p.x - S / 2}px`,
+          top: `${p.y - S / 2}px`,
+          width: `${S}px`,
+          height: `${S}px`,
+          background:
+            'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,241,194,0.95) 7%, rgba(255,168,40,0.35) 20%, rgba(255,140,20,0) 42%),' +
+            'linear-gradient(90deg, rgba(255,240,200,0) 0%, rgba(255,250,235,0.95) 50%, rgba(255,240,200,0) 100%) center / 100% 4% no-repeat,' +
+            'linear-gradient(0deg, rgba(255,240,200,0) 10%, rgba(255,250,235,0.9) 50%, rgba(255,240,200,0) 90%) center / 3% 80% no-repeat',
+          mixBlendMode: 'screen',
+          opacity: '0',
+        },
+        band.art,
+      );
+      tl.fromTo(star, { opacity: 0, scale: 0.2, rotation: -20 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.07, ease: 'power3.out', immediateRender: false }, T_CUTIN + 0.14);
+      tl.to(star, { rotation: 30, duration: 0.3, ease: 'none' }, T_CUTIN + 0.21);
+      tl.to(star, { opacity: 0, scale: 0.5, duration: 0.16, ease: 'power2.in' }, T_CUTIN + 0.42);
+      tl.call(() => fx.sfx('rarity_rare', { volume: 0.3, rate: 1.9 }), [], T_CUTIN + 0.14);
+    }
+    tl.call(() => {
+      fx.sfx('mythic_charge', { volume: 0.5, rate: 1.05 });
+      fx.sfx('card_whoosh', { volume: 0.38, rate: 1.25 });
+    }, [], T_CUTIN);
+
+    // ignition
     tl.call(() => {
       fx.sfx('vfx_flame', { volume: 0.85, rate: 0.9 });
-      fx.sfx('mythic_charge', { volume: 0.7 });
+      fx.sfx('mythic_rumble', { volume: 0.35, rate: 0.7 });
       fx.burst({ count: 1, at: sunAt, life: 0.35, size: 0.9, endScale: 0.2, color: HOT, shape: 'star', spin: 2, intensity: 5 });
       fx.burst({ count: 1, at: sunAt, life: 0.3, size: 0.2, endScale: 4, color: SUN, shape: 'ring', intensity: 3 });
       fx.burst({
@@ -1001,7 +1330,7 @@ const cruelSun: CinematicDef = {
         hot: 0.8,
         intensity: 3,
       });
-      const l = fx.light(sunAt, { color: SUN, intensity: 26, attack: 0.42, duration: 0.8, distance: 10 });
+      const l = fx.light(sunAt, { color: SUN, intensity: 18, attack: 0.42, duration: 0.85, distance: 10 });
       followStop = fx.onUpdate(() => l.position.copy(sun.group.position));
       // the sun drinks the light out of the air: embers spiral in from all around it
       embersStop = fx.stream({
@@ -1017,9 +1346,8 @@ const cruelSun: CinematicDef = {
         shape: 'ember',
         intensity: [2, 3.2],
       });
-      fx.ambience(1.0, 0.3);
-      fx.key({ color: PALE, intensity: 1.6, angle: 0.36, duration: 0.3 });
-      fx.post('vignette', 0.5, 0.3);
+      fx.key({ color: PALE, intensity: 1.1, angle: 0.36, duration: 0.3 });
+      fx.post('exposure', expo0 * 0.86, 0.3);
       fx.post('saturation', 1.08, 0.3);
       fx.post('chroma', 0.005, 0.3);
     }, [], T_IGNITE);
@@ -1028,21 +1356,24 @@ const cruelSun: CinematicDef = {
     tl.fromTo(sun.inten, { value: 9 }, { value: 4, duration: 0.42, ease: 'power2.out', immediateRender: false }, T_IGNITE);
     tl.fromTo(sun.coronaI, { value: 0 }, { value: 2.2, duration: 0.3, immediateRender: false }, T_IGNITE);
     tl.fromTo(sun.boil, { value: 0.4 }, { value: 1.0, duration: 0.4, immediateRender: false }, T_IGNITE);
-    tl.fromTo(sun.haloI, { value: 0 }, { value: 0.55, duration: 0.4, immediateRender: false }, T_IGNITE);
-    tl.fromTo(pool.inten, { value: 0 }, { value: 1.1, duration: 0.5, immediateRender: false }, T_IGNITE);
+    tl.fromTo(sun.haloI, { value: 0 }, { value: 0.3, duration: 0.4, immediateRender: false }, T_IGNITE);
+    tl.fromTo(rays.inten, { value: 0 }, { value: 0.6, duration: 0.45, ease: 'power2.out', immediateRender: false }, T_IGNITE + 0.05);
+    tl.fromTo(rays.spin, { value: 0 }, { value: 0.9, duration: T_IMPACT - T_IGNITE, ease: 'none', immediateRender: false }, T_IGNITE);
+    tl.to(pool.inten, { value: 1.1, duration: 0.5 }, T_IGNITE);
     tl.to(needle.glow.intensity, { value: 3.2, duration: 0.3 }, T_IGNITE);
     // heat shimmer: refraction ripples rolling off the sun
-    for (const t of [0.98, 1.13, 1.26]) tl.call(() => fx.shock(sun.group.position, { strength: 0.012, radius: 0.42, duration: 0.42 }), [], t);
+    for (const t of [0.1, 0.25, 0.38, 0.52]) tl.call(() => fx.shock(sun.group.position, { strength: 0.012, radius: 0.45, duration: 0.42 }), [], T_IGNITE + t);
     // prominences arcing off the limb and falling back
     for (const [t, dx, dy] of [
-      [1.0, -0.72, 0.7],
-      [1.12, 0.8, 0.56],
-      [1.24, 0.12, 1.0],
+      [0.12, -0.72, 0.7],
+      [0.26, 0.8, 0.56],
+      [0.4, 0.12, 1.0],
+      [0.55, -0.9, 0.2],
     ] as const) {
       tl.call(() => {
         const r = sun.group.scale.x;
-        const c = sun.group.position;
-        tmp.set(c.x + dx * r, c.y + dy * r, c.z + 0.05);
+        const p = sun.group.position;
+        tmp.set(p.x + dx * r, p.y + dy * r, p.z + 0.05);
         fx.burst({
           count: 12,
           at: tmp,
@@ -1057,48 +1388,52 @@ const cruelSun: CinematicDef = {
           hot: 0.6,
           intensity: [2.4, 3.6],
         });
-      }, [], t);
+      }, [], T_IGNITE + t);
     }
-    tl.call(() => {
-      rig.push(0.1, 0.35);
-      rig.dutch(-0.035, 0.4);
-      fx.sfx('vfx_flame', { volume: 0.35, rate: 1.25 });
-    }, [], 1.05);
+    tl.call(() => fx.sfx('vfx_flame', { volume: 0.35, rate: 1.25 }), [], T_IGNITE + 0.3);
+    c.stamp(T_KANJI, { text: '残酷な太陽', font: 'cjk', x: 0.8, y: 0.56, size: 0.075, color: '#FFE3A6', enter: 'wipe', hold: 0.22, out: 0.12 });
 
-    /* ── 1.30 · wind-up: the sun lifts and flares, the finger lets go ─────── */
+    /* 3.34 · wind-up: the sun lifts and flares, the finger lets go */
     tl.to(sun.group.position, { y: SUN_Y + 0.28, duration: 0.1, ease: 'power2.out' }, T_WIND);
     tl.to(sun.group.scale, { x: SUN_R * 0.9, y: SUN_R * 0.9, z: SUN_R * 0.9, duration: 0.1, ease: 'power2.out' }, T_WIND);
     tl.to(sun.boil, { value: 1.5, duration: 0.1 }, T_WIND);
     tl.to(sun.coronaI, { value: 3.0, duration: 0.1 }, T_WIND);
+    tl.to(rays.inten, { value: 0.95, duration: 0.1 }, T_WIND);
     tl.to(needle.glow.intensity, { value: 0, duration: 0.1 }, T_WIND);
     tl.call(() => {
       embersStop?.();
       fx.sfx('mythic_rumble', { volume: 0.5, rate: 0.8 });
-      fx.post('exposure', expo0 * 1.18, 0.1);
+      fx.post('exposure', expo0 * 0.98, 0.1);
     }, [], T_WIND);
 
-    /* ── 1.40 · HURLED into the pedestal ──────────────────────────────────── */
+    /* S5 · over P2's row: the drop, in bullet time, then IMPACT */
+    c.shot(T_HURL, SHOT.overTable(1, { yaw: 60, pitch: 11, dist: 7.0, fov: 40, target: [0, 1.3, -0.6] }), {
+      to: SHOT.overTable(1, { yaw: 54, pitch: 8, dist: 6.2, fov: 40, target: [0, 1.0, -0.6] }),
+      hold: T_AXE - T_HURL,
+      ease: 'power1.out',
+      roll: -0.04,
+      rollTo: 0.02,
+    });
+    c.ramp(T_HURL + 0.14, 0.28, { in: 0.03, hold: 0.1, out: 0.05 });
     const diveFrom = SUN_Y + 0.28;
     const diveTo = ground.y + 0.12;
     const D_DIVE = T_IMPACT - T_HURL;
     tl.call(() => {
-      void fx.cameraTo(IMPACT, { duration: 0.24, ease: 'power2.out' });
-      rig.push(0, 0.2);
-      rig.dutch(0, 0.25);
       fx.sfx('card_whoosh', { volume: 0.75, rate: 0.55 });
       cometStop = fx.trail(sun.group, { color: SUN, width: 0.36, length: 16, intensity: 3.2 });
       // the light leaves the sky
       fx.post('exposure', expo0 * 0.92, 0.1);
-      fx.ambience(0.5, 0.1);
+      fx.ambience(0.45, 0.1);
+      fx.edgeGlow(LION, 0.0, 0.2);
     }, [], T_HURL);
-    tl.to(sun.group.position, { y: diveTo, duration: D_DIVE, ease: 'power3.in' }, T_HURL);
+    tl.to(sun.group.position, { y: diveTo, duration: D_DIVE, ease: 'power2.in' }, T_HURL);
     tl.to(sun.group.scale, { x: 0.3, y: 0.3, z: 0.3, duration: D_DIVE, ease: 'power2.in' }, T_HURL);
-    // sparks shed along the dive (power3.in: height fraction k³ at time fraction k)
-    for (const k of [0.3, 0.55, 0.78, 0.92]) {
-      const y = diveFrom + (diveTo - diveFrom) * k * k * k;
+    // sparks shed along the dive (power2.in: height fraction k² at time fraction k)
+    for (const k of [0.25, 0.5, 0.72, 0.9]) {
+      const y = diveFrom + (diveTo - diveFrom) * k * k;
       tl.call(() => {
         fx.burst({
-          count: 8,
+          count: 10,
           at: [ground.x, y, ground.z],
           spread: 0.12,
           velocity: { dir: [0, 1, 0], cone: 1.2, speed: [0.5, 1.6] },
@@ -1113,32 +1448,35 @@ const cruelSun: CinematicDef = {
       }, [], T_HURL + D_DIVE * k);
     }
 
-    /* ── 1.52 · IMPACT: gold-white explosion (signature SFX) ──────────────── */
+    /* 3.76 · IMPACT: gold-white explosion (signature SFX) */
     tl.set(sun.group, { visible: false }, T_IMPACT);
+    tl.set(needle.mesh, { visible: false }, T_IMPACT);
     tl.call(() => {
       followStop?.();
       faceStop();
       cometStop?.(0.15);
       fx.sfx(character.vfx.sfxKey || 'mythic_explosion', { volume: 1 });
       fx.sfx('vfx_impact', { volume: 0.55, rate: 0.75 });
+      fx.sfx('card_place', { volume: 0.4, rate: 0.9, delay: 0.25 });
+      fx.sfx('card_place', { volume: 0.32, rate: 1.1, delay: 0.42 });
       fx.hitStop(0.1, 0.05);
       fx.shake(0.95);
       fx.fov(7);
       rig.kick(0, -0.1, 0.04);
-      fx.flash(HOT, 0.42, 0.32);
-      fx.post('exposure', expo0 * 1.38, 0.04);
+      fx.flash(HOT, 0.16, 0.24);
+      fx.post('exposure', expo0 * 1.14, 0.04);
       fx.post('chroma', 0.012, 0.04);
-      fx.post('bloomStrength', bloom0 * 1.4, 0.05);
+      fx.post('bloomStrength', bloom0 * 1.25, 0.05);
       fx.shock(ground, { strength: 0.045, radius: 0.95, duration: 0.6 });
-      fx.haze(HOT, 0.8, 0.6);
-      fx.ambience(1.25, 0.04);
+      fx.haze(HOT, 0.5, 0.6);
+      fx.ambience(0.95, 0.04);
       fx.key({ color: HOT, intensity: 2.4, angle: 0.5, duration: 0.04 });
       fx.pedestalGlow(HOT, 7, 0.04);
       fx.pedestalKick(36, 1.8);
       fx.light([ground.x, ground.y + 0.8, ground.z + 0.4], { color: HOT, intensity: 45, duration: 0.45, distance: 14 });
       fx.light([ground.x, 0.6, ground.z], { color: LION, intensity: 25, duration: 0.6, distance: 18 });
       tmp.set(ground.x, ground.y + 0.2, ground.z);
-      fx.sphere(tmp, { mode: 'energy', color: HOT, radius: 1.5, duration: 0.36, grow: 0.08, intensity: 4 });
+      fx.sphere(tmp, { mode: 'energy', color: SUN, radius: 1.3, duration: 0.4, grow: 0.08, intensity: 3 });
       fx.sphere(ground, { mode: 'shell', color: SUN, radius: 4.8, duration: 0.4, intensity: 1.2 });
       fx.pillar(ground, { color: SUN, radius: 0.7, height: 7, duration: 0.32, intensity: 3.4, swirl: 1.4 });
       fx.shockwave([ground.x, ground.y + 0.4, ground.z], { color: HOT, radius: 2.4, duration: 0.3, facing: 'camera', intensity: 4 });
@@ -1236,7 +1574,7 @@ const cruelSun: CinematicDef = {
     tl.to(trav.inten, { value: 0, duration: 0.3, ease: 'power2.out' }, T_IMPACT + 0.08);
     tl.to(pool.inten, { value: 3, duration: 0.04 }, T_IMPACT);
     tl.to(pool.inten, { value: 0, duration: 0.35, ease: 'power2.out' }, T_IMPACT + 0.06);
-    // the glare is short: exposure is back at baseline by ~1.75, so Rhitta and the lion read on the slab
+    // the glare is short: exposure is back at baseline before Rhitta swings, so the axe and the lion read
     tl.call(() => {
       fx.post('exposure', expo0, 0.18);
       fx.post('chroma', 0, 0.3);
@@ -1246,13 +1584,20 @@ const cruelSun: CinematicDef = {
       fx.pedestalGlow(SUN, 3, 0.25);
     }, [], T_IMPACT + 0.06);
 
-    /* ── 1.58 · DIVINE AXE RHITTA sweeps through the glare ────────────────── */
+    /* ════ ACT III · HERO FRAME ══════════════════════════════════════════════════════════════ */
+
+    /* S6 · DIVINE AXE RHITTA sweeps through the glare; the slab in its wake */
+    c.shot(T_AXE, { position: [0, 2.3, 5.9], target: [0, 1.05, -0.55], fov: 46 }, {
+      to: { position: [0, 1.3, 4.7], target: [0, 1.58, -0.55], fov: 44 },
+      hold: T_HERO - T_AXE + 0.14,
+      ease: 'power2.inOut',
+    });
+    c.move(T_HERO + 0.14, SHOT.mythic(), T_SETTLE - T_HERO + 0.06, 'sine.inOut');
     tl.set(axe.pivot.scale, { x: 1, y: 1, z: 1 }, T_AXE);
     tl.set(axe.rim, { value: 3.4 }, T_AXE);
     tl.fromTo(axe.pivot.rotation, { z: AXE_FROM }, { z: AXE_TO, duration: D_AXE, ease: 'power2.inOut', immediateRender: false }, T_AXE);
     tl.call(() => {
       fx.sfx('mythic_sword_draw', { volume: 0.85, rate: 0.7 });
-      void fx.cameraTo(PRESENT, { duration: 0.78, ease: 'power2.inOut' });
       edgeTrail = fx.trail(axe.edge, { color: SUN, width: 0.34, length: 26, intensity: 3.4 });
       tipTrail = fx.trail(axe.tip, { color: PALE, width: 0.14, length: 22, intensity: 3 });
     }, [], T_AXE);
@@ -1299,26 +1644,22 @@ const cruelSun: CinematicDef = {
         hot: 0.6,
         intensity: 2.8,
       });
-      // soft and off-axis: lights the frame, its glint on the glass lands beside the portrait
       fx.light([rest.position.x + 1.3, rest.position.y + 0.6, rest.position.z + 1.6], { color: PALE, intensity: 4, duration: 0.6, distance: 6 });
     }, [], T_REVEAL);
 
-    /* ── 1.80 · THE LION: emblem burned in front, mane as a halo behind ───── */
+    /* THE LION: emblem burned in front, mane as a slow-turning sun halo behind; the hero frame */
     tl.call(() => {
       stamp.mesh.visible = true;
       halo.mesh.visible = true;
       stamp.mesh.position.set(rest.position.x, rest.position.y + 0.03, rest.position.z + 1.05);
       stampStop = fx.onUpdate(() => stamp.mesh.quaternion.copy(fx.camera.quaternion));
       fx.sfx('vfx_aura', { volume: 0.65, rate: 0.88 });
-      fx.sfx('mythic_rumble', { volume: 0.42, rate: 0.6 });
+      fx.sfx('mythic_rumble', { volume: 0.4, rate: 0.6 });
       fx.edgeGlow(LION, 0.38, 0.08);
-      fx.post('exposure', expo0, 0.4);
-      fx.post('bloomStrength', bloom0, 0.5);
-      fx.ambience(0.8, 0.4);
-      fx.key({ color: PALE, intensity: 1.25, angle: 0.32, duration: 0.4 });
+      fx.ambience(0.45, 0.3);
       fx.pedestalGlow(SUN, 3, 0.3);
       // behind the slab, so it rims the frame instead of glaring on the glass
-      fx.light([rest.position.x, rest.position.y + 0.3, rest.position.z - 0.9], { color: LION, intensity: 10, duration: 0.6, distance: 5 });
+      fx.light([rest.position.x, rest.position.y + 0.3, rest.position.z - 0.9], { color: LION, intensity: 10, duration: 0.8, distance: 5 });
       fx.burst({
         count: 36,
         at: rest.position,
@@ -1334,27 +1675,50 @@ const cruelSun: CinematicDef = {
       });
     }, [], T_LION);
     tl.fromTo(stamp.prog, { value: 0 }, { value: 1.08, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_LION);
-    tl.fromTo(stamp.inten, { value: 3.4 }, { value: 0, duration: 0.3, ease: 'power1.in', immediateRender: false }, T_LION + 0.06);
-    tl.fromTo(stamp.mesh.scale, { x: 1.25, y: 1.25 }, { x: 0.96, y: 0.96, duration: 0.36, ease: 'power2.out', immediateRender: false }, T_LION);
+    tl.fromTo(stamp.inten, { value: 3.0 }, { value: 0, duration: 0.24, ease: 'power1.out', immediateRender: false }, T_LION + 0.04);
+    tl.fromTo(stamp.mesh.scale, { x: 1.25, y: 1.25 }, { x: 0.96, y: 0.96, duration: 0.28, ease: 'power2.out', immediateRender: false }, T_LION);
     tl.call(() => {
       stampStop?.();
       stamp.mesh.visible = false;
-    }, [], T_LION + 0.4);
+    }, [], T_LION + 0.3);
     tl.fromTo(halo.prog, { value: 0 }, { value: 1.08, duration: 0.2, ease: 'power2.out', immediateRender: false }, T_LION + 0.03);
     tl.fromTo(halo.inten, { value: 0 }, { value: 2.4, duration: 0.05, immediateRender: false }, T_LION + 0.03);
-    tl.to(halo.inten, { value: 0, duration: 0.32, ease: 'power1.in' }, T_LION + 0.18);
-    tl.fromTo(halo.mesh.rotation, { z: 0.2 }, { z: -0.25, duration: 0.6, ease: 'power1.out', immediateRender: false }, T_LION + 0.03);
-    tl.call(() => fx.edgeGlow(LION, 0.12, 0.4), [], T_LION + 0.1);
+    tl.to(halo.inten, { value: 0.9, duration: 0.35, ease: 'power2.out' }, T_LION + 0.12);
+    tl.to(halo.inten, { value: 0, duration: 0.45, ease: 'power1.in' }, T_SETTLE - 0.4);
+    tl.fromTo(halo.mesh.rotation, { z: 0.2 }, { z: -0.55, duration: T_SETTLE - T_LION, ease: 'power1.out', immediateRender: false }, T_LION + 0.03);
+    tl.call(() => {
+      halo.mesh.visible = false;
+      fx.edgeGlow(LION, 0.1, 0.4);
+    }, [], T_SETTLE + 0.06);
 
-    /* ── 2.12 · the sun buckle glints · a proud lean · settle ─────────────── */
+    c.heroFrame(T_HERO, { color: SUN, flare: false });
+    c.flare(T_HERO, plaqueTop, { color: '#FFE2B0', width: 7, height: 0.5, in: 0.05, out: 0.9, peak: 0.9 });
+    // heat motes rising off the slab in the hero light
+    tl.call(() => {
+      fx.burst({
+        count: 30,
+        at: [rest.position.x, rest.position.y - 0.9, rest.position.z],
+        spread: [0.7, 0.1, 0.3],
+        velocity: { dir: [0, 1, 0], cone: 0.4, speed: [0.25, 0.6] },
+        life: [0.8, 1.2],
+        size: [0.012, 0.026],
+        color: [SUN, PALE, LION],
+        drag: 0.6,
+        gravity: -0.3,
+        shape: 'ember',
+        intensity: [1.6, 2.6],
+      });
+    }, [], T_HERO + 0.1);
+
+    /* his sun buckle glints · a proud lean back (he looks down on you) · settle */
     tl.call(() => {
       slabPoint(ctx, BUCKLE[0], BUCKLE[1], 0.1, tmp);
       fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.26, endScale: 0.25, color: HOT, shape: 'star', spin: 2.5, intensity: 3.6 });
       fx.burst({ count: 1, at: tmp, life: 0.26, size: 0.1, endScale: 2.4, color: PALE, shape: 'ring', intensity: 2 });
       fx.sfx('rarity_rare', { volume: 0.32, rate: 1.75 });
     }, [], T_GLINT);
-    tl.to(slab.body.rotation, { x: -0.05, duration: 0.14, ease: 'power2.out' }, T_LEAN);
-    settle(ctx, tl, T_SETTLE, 0.16);
+    tl.to(slab.body.rotation, { x: -0.06, duration: 0.2, ease: 'power2.out' }, T_LEAN);
+    settle(ctx, tl, T_SETTLE, 0.2);
     tl.to({}, { duration: 0.04 }, '>');
   },
 };
