@@ -41,6 +41,21 @@ import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 
+/**
+ * Ceiling for scene radiance entering the post chain. Legit highlights (kintsugi, flashes, lamp lens) stay far below.
+ */
+const HDR_CEIL = 64;
+
+/**
+ * Finite, non-negative HDR colour. A single NaN or ±Inf pixel in the half-float scene target (an extreme specular
+ * glint, a 0/0 in some shader) is invisible on its own, but every blur after it (bloom mips, depth of field)
+ * smears it into a black block: on WebGPU, where WGSL keeps those values, it showed as a black square flashing
+ * over the pedestal. max/min return their non-NaN operand, so NaN becomes 0 and Inf the ceiling.
+ */
+function finiteColor(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
+  return min(max(c, vec3(0.0)), vec3(HDR_CEIL)) as THREE.Node<'vec3'>;
+}
+
 export type BackendKind = 'webgpu' | 'webgl2';
 /**
  * Render quality tier. 'low' trades resolution and a few atmospheric layers for frame rate; 'ultra' is the opt-in
@@ -381,7 +396,7 @@ export class RendererManager {
     const lit = Fn(() => {
       const gloss = float(1).sub(surfaceTex.g);
       const weight = mix(gloss.mul(gloss).mul(0.4).add(0.03), gloss.mul(0.5).add(0.18), surfaceTex.r);
-      return vec4(colorTex.rgb.add(reflectionTex.rgb.mul(weight)), 1.0);
+      return vec4(finiteColor(colorTex.rgb.add(reflectionTex.rgb.mul(weight))), 1.0);
     })();
 
     // sharp band around the focal plane: distances inside it read as "in focus" to the depth-of-field node
@@ -444,7 +459,7 @@ export class RendererManager {
       return vec3(mix(sharp.r, r, split), sharp.g, mix(sharp.b, b, split));
     })();
 
-    const bloomPass = bloom(sceneTex, 0.62, 0.38, 0.92);
+    const bloomPass = bloom(vec4(finiteColor(sceneTex.rgb), 1.0), 0.62, 0.38, 0.92);
     bloomPass.strength = p.bloomStrength;
     bloomPass.threshold = p.bloomThreshold;
 
@@ -453,7 +468,7 @@ export class RendererManager {
       const bloomRgb = bloomPass.rgb;
       const bloomLum = luminance(bloomRgb);
       const halation = mix(bloomRgb, bloomRgb.mul(vec3(1.05, 0.99, 0.92)), clamp(bloomLum.mul(0.45), 0.0, 0.55));
-      const base = chromaColor.add(halation).mul(p.exposure).toVar();
+      const base = finiteColor(chromaColor.add(halation)).mul(p.exposure).toVar();
       // contrast around middle grey (0.18): the vault reads deep and solid instead of milky
       base.assign(pow(max(base, vec3(1e-5)).div(0.18), vec3(p.contrast, p.contrast, p.contrast)).mul(0.18));
       // Subtle editorial micro-contrast toe: only the deepest shadows (luminance < 0.055) sink, by up to 8%, keeping
@@ -481,7 +496,7 @@ export class RendererManager {
       base.addAssign(vec3(g, g, g));
       // dip to black
       base.mulAssign(float(1.0).sub(p.curtain));
-      return vec4(base, 1.0);
+      return vec4(finiteColor(base), 1.0);
     })();
     return graded;
   }
