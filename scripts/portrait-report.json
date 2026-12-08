@@ -1403,6 +1403,2436 @@
     "doctor-strange": {
       "id": "doctor-strange",
       "status": "cached"
+    },
+    "zeke-yeager": {
+      "id": "zeke-yeager",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/shingekinokyojin/images/1/1a/Zeke_Jaeger_%28Anime%29_character_image_%28850%29.png/revision/latest?cb=20201213220105",
+      "srcW": 600,
+      "srcH": 600,
+      "alpha": false,
+      "bytes": 32532
+    },
+    "akame": {
+      "id": "akame",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/akamegakill/images/d/df/Akame_main.png/revision/latest?cb=20260822172129",
+      "srcW": 1200,
+      "srcH": 1200,
+      "alpha": false,
+      "bytes": 17240
+    },
+    "misaka-mikoto": {
+      "id": "misaka-mikoto",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/to-aru-majutsu-no-index/images/1/19/Misaka.png/revision/latest?cb=20120511115657",
+      "srcW": 1280,
+      "srcH": 720,
+      "alpha": false,
+      "bytes": 37250
+    },
+    "tatsumi": {
+      "id": "tatsumi",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/akamegakill/images/1/1e/Tatsumi_main.png/revision/latest?cb=20260822200044",
+      "srcW": 1200,
+      "srcH": 1200,
+      "alpha": false,
+      "bytes": 22316
+    },
+    "reiner-braun": {
+      "id": "reiner-braun",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/shingekinokyojin/images/6/6d/Reiner_Braun_%28Anime%29_character_image.png/revision/latest?cb=20231105182010",
+      "srcW": 900,
+      "srcH": 900,
+      "alpha": false,
+      "bytes": 40200
+    },
+    "jack-hanma": {
+      "id": "jack-hanma",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/baki/images/e/e8/Jack_2018_e_e.png/revision/latest?cb=20181015222020",
+      "srcW": 1000,
+      "srcH": 565,
+      "alpha": false,
+      "bytes": 18336
+    },
+    "kaoru-hanayama": {
+      "id": "kaoru-hanayama",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/baki/images/d/d4/Hanayama_2023.png/revision/latest?cb=20230923200826",
+      "srcW": 970,
+      "srcH": 550,
+      "alpha": false,
+      "bytes": 28230
+    },
+    "erwin-smith": {
+      "id": "erwin-smith",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/shingekinokyojin/images/d/de/Erwin_Smith_%28Anime%29_character_image.png/revision/latest?cb=20190604212647",
+      "srcW": 1080,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 29132
+    },
+    "kamijou-touma": {
+      "id": "kamijou-touma",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/to-aru-majutsu-no-index/images/b/b6/Kamijou_Touma_New_Clothing%28Anime%29.png/revision/latest?cb=20190201144719",
+      "srcW": 3840,
+      "srcH": 2160,
+      "alpha": false,
+      "bytes": 27622
+    },
+    "balalaika": {
+      "id": "balalaika",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lagooncompany/images/1/11/Balalaika.jpg/revision/latest?cb=20130719031032",
+      "srcW": 757,
+      "srcH": 898,
+      "alpha": false,
+      "bytes": 25948
+    },
+    "byakuya-kuchiki": {
+      "id": "byakuya-kuchiki",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bleach/images/f/ff/Ep416ByakuyaProfile.png/revision/latest?cb=20261027132655&path-prefix=en",
+      "srcW": 1000,
+      "srcH": 1059,
+      "alpha": false,
+      "bytes": 34864
+    },
+    "roberta": {
+      "id": "roberta",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lagooncompany/images/2/21/Ep10Roberta205.jpg/revision/latest?cb=20150618144421",
+      "srcW": 1366,
+      "srcH": 1515,
+      "alpha": false,
+      "bytes": 32858
+    },
+    "yamamoto": {
+      "id": "yamamoto",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bleach/images/f/f3/RoS_Yamamoto.png/revision/latest?cb=20250921093120&path-prefix=en",
+      "srcW": 1282,
+      "srcH": 1809,
+      "alpha": true,
+      "bytes": 66010
+    },
+    "skull-knight": {
+      "id": "skull-knight",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/berserk/images/2/23/Skull_Knight_cold_stare.png/revision/latest?cb=20160806082202",
+      "srcW": 1920,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 35764
+    },
+    "aki-hayakawa": {
+      "id": "aki-hayakawa",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/chainsaw-man/images/c/cb/Aki_Reze_Arc_anime_design.png/revision/latest?cb=20250323073818",
+      "srcW": 583,
+      "srcH": 972,
+      "alpha": true,
+      "bytes": 44146
+    },
+    "ulquiorra-cifer": {
+      "id": "ulquiorra-cifer",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bleach/images/3/3b/RoS_Ulquiorra.png/revision/latest?cb=20250921093606&path-prefix=en",
+      "srcW": 846,
+      "srcH": 1926,
+      "alpha": true,
+      "bytes": 44392
+    },
+    "reze": {
+      "id": "reze",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/chainsaw-man/images/1/19/Reze_Infobox.png/revision/latest?cb=20231222210742",
+      "srcW": 1520,
+      "srcH": 2363,
+      "alpha": false,
+      "bytes": 49964
+    },
+    "casca": {
+      "id": "casca",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/berserk/images/f/f4/Casca_holding_her_sword.jpg/revision/latest?cb=20161001125605",
+      "srcW": 2512,
+      "srcH": 2817,
+      "alpha": false,
+      "bytes": 121402
+    },
+    "faye-valentine": {
+      "id": "faye-valentine",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/cowboybebop/images/b/b7/Faye_Valentine_Main.webp/revision/latest?cb=20250315012906",
+      "srcW": 512,
+      "srcH": 640,
+      "alpha": false,
+      "bytes": 27372
+    },
+    "suzaku-kururugi": {
+      "id": "suzaku-kururugi",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/codegeass/images/2/28/Suzaku253.jpg/revision/latest?cb=20120108065204",
+      "srcW": 1280,
+      "srcH": 720,
+      "alpha": false,
+      "bytes": 31436
+    },
+    "cc": {
+      "id": "cc",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/codegeass/images/f/f8/C.C.20.jpg/revision/latest?cb=20120108105947",
+      "srcW": 1280,
+      "srcH": 720,
+      "alpha": false,
+      "bytes": 45768
+    },
+    "vicious": {
+      "id": "vicious",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/cowboybebop/images/5/55/Vicious.png/revision/latest?cb=20111031201459",
+      "srcW": 640,
+      "srcH": 480,
+      "alpha": false,
+      "bytes": 26932
+    },
+    "ryuk": {
+      "id": "ryuk",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/deathnote/images/a/a8/Ryuk_DN_Coloured.png/revision/latest?cb=20170621011059",
+      "srcW": 860,
+      "srcH": 1384,
+      "alpha": false,
+      "bytes": 40128
+    },
+    "giyu-tomioka": {
+      "id": "giyu-tomioka",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/4/43/Giyu_anime_design.png/revision/latest?cb=20190831073602",
+      "srcW": 572,
+      "srcH": 817,
+      "alpha": true,
+      "bytes": 41976
+    },
+    "kokushibo": {
+      "id": "kokushibo",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/1/18/Kokushibo_%28Anime%29.png/revision/latest?cb=20241010231102",
+      "srcW": 1493,
+      "srcH": 2602,
+      "alpha": true,
+      "bytes": 60022
+    },
+    "nezuko-kamado": {
+      "id": "nezuko-kamado",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/0e/Nezuko_anime_right_face.png/revision/latest?cb=20241228000758",
+      "srcW": 689,
+      "srcH": 1154,
+      "alpha": true,
+      "bytes": 51644
+    },
+    "misa-amane": {
+      "id": "misa-amane",
+      "status": "ok",
+      "url": "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/5f75bc9a-98a5-4fb2-b45a-93283ae087b9/d6n9r7n-f7f5ba02-b261-4706-a3be-9390dd5ed831.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7InBhdGgiOiIvZi81Zjc1YmM5YS05OGE1LTRmYjItYjQ1YS05MzI4M2FlMDg3YjkvZDZuOXI3bi1mN2Y1YmEwMi1iMjYxLTQ3MDYtYTNiZS05MzkwZGQ1ZWQ4MzEucG5nIn1dXSwiYXVkIjpbInVybjpzZXJ2aWNlOmZpbGUuZG93bmxvYWQiXX0.4gKGx03sl1t3933KtAQKniSlSXorAvDtndmOCcUDqjM",
+      "srcW": 735,
+      "srcH": 922,
+      "alpha": true,
+      "bytes": 60402
+    },
+    "gen-asagiri": {
+      "id": "gen-asagiri",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dr-stone/images/5/52/Gen_Asagiri_Full_Body_Anime.png/revision/latest?cb=20201218115059",
+      "srcW": 587,
+      "srcH": 1175,
+      "alpha": true,
+      "bytes": 44522
+    },
+    "tsukasa-shishio": {
+      "id": "tsukasa-shishio",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dr-stone/images/5/50/Tsukasa_Shishio_%28Anime%29.png/revision/latest?cb=20190712212715",
+      "srcW": 712,
+      "srcH": 1318,
+      "alpha": true,
+      "bytes": 54250
+    },
+    "whis": {
+      "id": "whis",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dragonball/images/f/f1/Sparking%21_Zero_-_Whis_artwork.png/revision/latest?cb=20260605044404",
+      "srcW": 1536,
+      "srcH": 2048,
+      "alpha": true,
+      "bytes": 57236
+    },
+    "broly": {
+      "id": "broly",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dragonball/images/c/ca/Sparking%21_Zero_-_LSSJ_Broly_%28Z%29_artwork.png/revision/latest?cb=20260605024057",
+      "srcW": 1536,
+      "srcH": 2048,
+      "alpha": true,
+      "bytes": 73466
+    },
+    "kaworu-nagisa": {
+      "id": "kaworu-nagisa",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/evangelion/images/c/c3/Kaworu_Nagisa_Promotional_Artwork.png/revision/latest?cb=20120321003040",
+      "srcW": 658,
+      "srcH": 1000,
+      "alpha": false,
+      "bytes": 51812
+    },
+    "cell": {
+      "id": "cell",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dragonball/images/7/75/Sparking%21_Zero_-_Perfect_Cell_artwork.png/revision/latest?cb=20260604223730",
+      "srcW": 1536,
+      "srcH": 2048,
+      "alpha": true,
+      "bytes": 77226
+    },
+    "gohan": {
+      "id": "gohan",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dragonball/images/a/a4/Sparking%21_Zero_-_SSJ2_Gohan_%28Teen%29_artwork.png/revision/latest?cb=20260604051548",
+      "srcW": 1152,
+      "srcH": 1536,
+      "alpha": true,
+      "bytes": 125840
+    },
+    "rei-ayanami": {
+      "id": "rei-ayanami",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/evangelion/images/2/20/Rei_%28Plugsuit%29_mugshot.png/revision/latest?cb=20120506061516",
+      "srcW": 455,
+      "srcH": 735,
+      "alpha": true,
+      "bytes": 57008
+    },
+    "piccolo": {
+      "id": "piccolo",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dragonball/images/9/95/PiccoloDBZkakarotart.png/revision/latest?cb=20191201161803",
+      "srcW": 1500,
+      "srcH": 2124,
+      "alpha": true,
+      "bytes": 71220
+    },
+    "shinji-ikari": {
+      "id": "shinji-ikari",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/evangelion/images/d/dd/Shinji_In_Plugsuit_%28Mugshot%29.png/revision/latest?cb=20121109004321",
+      "srcW": 906,
+      "srcH": 1600,
+      "alpha": true,
+      "bytes": 60112
+    },
+    "benimaru-shinmon": {
+      "id": "benimaru-shinmon",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fire-brigade-of-flames/images/1/15/Benimaru_Shinmon.png/revision/latest?cb=20200702124829",
+      "srcW": 510,
+      "srcH": 510,
+      "alpha": false,
+      "bytes": 25932
+    },
+    "arthur-boyle": {
+      "id": "arthur-boyle",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fire-brigade-of-flames/images/4/4c/Arthur_Boyle.png/revision/latest?cb=20190923063001",
+      "srcW": 754,
+      "srcH": 754,
+      "alpha": false,
+      "bytes": 37142
+    },
+    "gray-fullbuster": {
+      "id": "gray-fullbuster",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fairytail/images/c/c6/Gray_in_Alvarez_Empire_arc.png/revision/latest?cb=20190519091455",
+      "srcW": 1080,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 31160
+    },
+    "raoh": {
+      "id": "raoh",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hokuto/images/6/6d/Legends_ReVIVE_Raoh_2.png/revision/latest?cb=20200229074426",
+      "srcW": 800,
+      "srcH": 800,
+      "alpha": true,
+      "bytes": 60376
+    },
+    "zeref-dragneel": {
+      "id": "zeref-dragneel",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fairytail/images/6/6b/Emperor_Spriggan.png/revision/latest?cb=20181209133101",
+      "srcW": 1898,
+      "srcH": 1790,
+      "alpha": false,
+      "bytes": 28118
+    },
+    "toki": {
+      "id": "toki",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hokuto/images/5/55/Toki-profile.jpg/revision/latest?cb=20121108215055",
+      "srcW": 420,
+      "srcH": 470,
+      "alpha": false,
+      "bytes": 68076
+    },
+    "archer-emiya": {
+      "id": "archer-emiya",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/typemoon/images/e/ee/Archer1.png/revision/latest?cb=20141008192629",
+      "srcW": 1300,
+      "srcH": 3200,
+      "alpha": true,
+      "bytes": 75162
+    },
+    "lancer-cu-chulainn": {
+      "id": "lancer-cu-chulainn",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/typemoon/images/0/06/Cuchullain.png/revision/latest?cb=20141017095417",
+      "srcW": 1464,
+      "srcH": 3550,
+      "alpha": true,
+      "bytes": 77784
+    },
+    "fern": {
+      "id": "fern",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/frieren/images/a/a7/Fern_manga_profile.png/revision/latest?cb=20240722205107",
+      "srcW": 679,
+      "srcH": 796,
+      "alpha": true,
+      "bytes": 77384
+    },
+    "himmel": {
+      "id": "himmel",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/frieren/images/0/0e/Himmel_manga_profile.png/revision/latest?cb=20240722180017",
+      "srcW": 739,
+      "srcH": 777,
+      "alpha": true,
+      "bytes": 79686
+    },
+    "batou": {
+      "id": "batou",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ghostintheshell/images/a/ae/SAC_2045_Batou.png/revision/latest?cb=20200801045810&path-prefix=en",
+      "srcW": 728,
+      "srcH": 1274,
+      "alpha": true,
+      "bytes": 70908
+    },
+    "kagura": {
+      "id": "kagura",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gintama/images/f/fa/Tfiju.png/revision/latest?cb=20161221232328",
+      "srcW": 346,
+      "srcH": 354,
+      "alpha": false,
+      "bytes": 30482
+    },
+    "father": {
+      "id": "father",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fma/images/8/82/Fullmetal_Alchemist_-_44_-_Large_29.jpg/revision/latest?cb=20110826195601",
+      "srcW": 1278,
+      "srcH": 720,
+      "alpha": false,
+      "bytes": 18524
+    },
+    "takasugi-shinsuke": {
+      "id": "takasugi-shinsuke",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gintama/images/5/5a/Takasugi_face.png/revision/latest?cb=20251030000355",
+      "srcW": 1192,
+      "srcH": 930,
+      "alpha": false,
+      "bytes": 30126
+    },
+    "alexander-anderson": {
+      "id": "alexander-anderson",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hellsing/images/a/a2/AndersonAnime.png/revision/latest?cb=20250113141103",
+      "srcW": 622,
+      "srcH": 473,
+      "alpha": false,
+      "bytes": 24822
+    },
+    "seras-victoria": {
+      "id": "seras-victoria",
+      "status": "ok",
+      "url": "https://wallpapers.com/images/hd/seras-victoria-in-battle-mode-ldq6b6f3rilt6s51.jpg",
+      "srcW": 700,
+      "srcH": 1000,
+      "alpha": false,
+      "bytes": 126398
+    },
+    "alphonse-elric": {
+      "id": "alphonse-elric",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fma/images/f/fc/Alphonse_Full_Body.png/revision/latest?cb=20250220120923",
+      "srcW": 553,
+      "srcH": 1301,
+      "alpha": true,
+      "bytes": 111316
+    },
+    "king-bradley": {
+      "id": "king-bradley",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/fma/images/0/0b/KingBradley1080p.png/revision/latest?cb=20161230194652",
+      "srcW": 2560,
+      "srcH": 1440,
+      "alpha": false,
+      "bytes": 18722
+    },
+    "yoko-littner": {
+      "id": "yoko-littner",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gurennlagann/images/0/0f/Yoko_Team_Gurren.png/revision/latest?cb=20220406192402",
+      "srcW": 440,
+      "srcH": 576,
+      "alpha": true,
+      "bytes": 42856
+    },
+    "yoshikage-kira": {
+      "id": "yoshikage-kira",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/jjba/images/1/16/Kira_Anime_Shot.png/revision/latest?cb=20160910135000",
+      "srcW": 500,
+      "srcH": 742,
+      "alpha": false,
+      "bytes": 44944
+    },
+    "naraku": {
+      "id": "naraku",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/inuyasha/images/6/67/Naraku.png/revision/latest?cb=20150114032518",
+      "srcW": 1118,
+      "srcH": 626,
+      "alpha": false,
+      "bytes": 22318
+    },
+    "kurapika": {
+      "id": "kurapika",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hunterxhunter/images/b/b5/Kurapika_YC_Portrait.png/revision/latest?cb=20190124184322",
+      "srcW": 684,
+      "srcH": 684,
+      "alpha": false,
+      "bytes": 44270
+    },
+    "leorio-paradinight": {
+      "id": "leorio-paradinight",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hunterxhunter/images/7/73/HxH2011_EP145_Leorio_Portrait.png/revision/latest?cb=20230902193715",
+      "srcW": 1080,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 18988
+    },
+    "chrollo-lucilfer": {
+      "id": "chrollo-lucilfer",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hunterxhunter/images/d/d3/HxH2011_EP41_Chrollo_Portrait.png/revision/latest?cb=20230511054142",
+      "srcW": 1080,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 23864
+    },
+    "jolyne-cujoh": {
+      "id": "jolyne-cujoh",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/jjba/images/a/ae/JolyneAnimeSitting.jpg/revision/latest?cb=20211216201925",
+      "srcW": 726,
+      "srcH": 1024,
+      "alpha": false,
+      "bytes": 50212
+    },
+    "josuke-higashikata": {
+      "id": "josuke-higashikata",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/jjba/images/2/24/JosukeAnime.PNG/revision/latest?cb=20171212081940",
+      "srcW": 1084,
+      "srcH": 1560,
+      "alpha": false,
+      "bytes": 60620
+    },
+    "kagome-higurashi": {
+      "id": "kagome-higurashi",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/inuyasha/images/a/a2/Kagome_Higurashi_Anime.png/revision/latest?cb=20241109031918",
+      "srcW": 2880,
+      "srcH": 1615,
+      "alpha": false,
+      "bytes": 19508
+    },
+    "yuta-okkotsu": {
+      "id": "yuta-okkotsu",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/e/e6/Yuta_Okkotsu_%28Anime_2%29.png/revision/latest?cb=20251230155621",
+      "srcW": 356,
+      "srcH": 1094,
+      "alpha": true,
+      "bytes": 42112
+    },
+    "miyuki-shirogane": {
+      "id": "miyuki-shirogane",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kaguyasama-wa-kokurasetai/images/b/bd/ShiroganeAnime.png/revision/latest?cb=20190209185936",
+      "srcW": 480,
+      "srcH": 984,
+      "alpha": true,
+      "bytes": 38532
+    },
+    "megumi-fushiguro": {
+      "id": "megumi-fushiguro",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/6/6e/Megumi_Fushiguro_%28Anime_4%29.png/revision/latest?cb=20251230155327",
+      "srcW": 473,
+      "srcH": 1094,
+      "alpha": true,
+      "bytes": 31062
+    },
+    "chika-fujiwara": {
+      "id": "chika-fujiwara",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kaguyasama-wa-kokurasetai/images/d/d3/FujiwaraAnime.png/revision/latest?cb=20190209190348",
+      "srcW": 480,
+      "srcH": 916,
+      "alpha": true,
+      "bytes": 48348
+    },
+    "megumin": {
+      "id": "megumin",
+      "status": "ok",
+      "url": "https://static.wikitide.net/greatcharacterswiki/9/9a/Megumin_Render_3.png",
+      "srcW": 976,
+      "srcH": 1378,
+      "alpha": true,
+      "bytes": 77252
+    },
+    "aqua": {
+      "id": "aqua",
+      "status": "ok",
+      "url": "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/62506b4b-9410-4b0a-8f5b-8ee4483c39c8/dg603qx-96666dca-7b44-46c4-9bb2-c6f37873dca3.png/v1/fill/w_638,h_1252/aqua_render_by_noobalation_dg603qx-pre.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9MzkyMCIsInBhdGgiOiIvZi82MjUwNmI0Yi05NDEwLTRiMGEtOGY1Yi04ZWU0NDgzYzM5YzgvZGc2MDNxeC05NjY2NmRjYS03YjQ0LTQ2YzQtOWJiMi1jNmYzNzg3M2RjYTMucG5nIiwid2lkdGgiOiI8PTIwMDAifV1dLCJhdWQiOlsidXJuOnNlcnZpY2U6aW1hZ2Uub3BlcmF0aW9ucyJdfQ._8wcnVbhEUdzrKxHOQudSXvEKa-w8PBfXdRrnEj-hSE",
+      "srcW": 638,
+      "srcH": 1252,
+      "alpha": true,
+      "bytes": 96058
+    },
+    "reg": {
+      "id": "reg",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/madeinabyss/images/a/a7/Reg_Second_Season_Anime_Design.png/revision/latest?cb=20220402025002",
+      "srcW": 849,
+      "srcH": 1235,
+      "alpha": true,
+      "bytes": 53812
+    },
+    "kenjaku": {
+      "id": "kenjaku",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/2/2b/Kenjaku_%28Anime%29.png/revision/latest?cb=20250726010244",
+      "srcW": 820,
+      "srcH": 2144,
+      "alpha": true,
+      "bytes": 51942
+    },
+    "goemon": {
+      "id": "goemon",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lupin/images/0/00/Goemon_ishikawa_transparent.png/revision/latest?cb=20190620151810",
+      "srcW": 2191,
+      "srcH": 4462,
+      "alpha": true,
+      "bytes": 48656
+    },
+    "daisuke-jigen": {
+      "id": "daisuke-jigen",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lupin/images/a/ac/Jigen_Part5.png/revision/latest?cb=20210913165749",
+      "srcW": 625,
+      "srcH": 1119,
+      "alpha": true,
+      "bytes": 35644
+    },
+    "teruki-hanazawa": {
+      "id": "teruki-hanazawa",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mob-psycho-100/images/d/d5/Teruki_-_MP100_anime.jpg/revision/latest?cb=20161026002244",
+      "srcW": 534,
+      "srcH": 720,
+      "alpha": false,
+      "bytes": 35156
+    },
+    "lay-glanzudlii": {
+      "id": "lay-glanzudlii",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/maou-gakuin/images/c/cc/Img_lay.png/revision/latest?cb=20200801145340",
+      "srcW": 570,
+      "srcH": 1160,
+      "alpha": true,
+      "bytes": 45618
+    },
+    "tomura-shigaraki": {
+      "id": "tomura-shigaraki",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/7/75/Tomura_Shigaraki_Season_2_Artwork.png/revision/latest?cb=20201104205902",
+      "srcW": 893,
+      "srcH": 1217,
+      "alpha": true,
+      "bytes": 73536
+    },
+    "shoto-todoroki": {
+      "id": "shoto-todoroki",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/d/d1/Shoto_Todoroki_Action_6.png/revision/latest?cb=20260602031421",
+      "srcW": 874,
+      "srcH": 1332,
+      "alpha": true,
+      "bytes": 131106
+    },
+    "minato-namikaze": {
+      "id": "minato-namikaze",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/naruto/images/7/71/Minato_Namikaze.png/revision/latest?cb=20160125175116",
+      "srcW": 1440,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 34022
+    },
+    "sasuke-uchiha": {
+      "id": "sasuke-uchiha",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/naruto/images/1/13/Sasuke_Part_2.png/revision/latest?cb=20170716092003",
+      "srcW": 2700,
+      "srcH": 2000,
+      "alpha": false,
+      "bytes": 19398
+    },
+    "pain-nagato": {
+      "id": "pain-nagato",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/naruto/images/e/e3/Deva_Path.png/revision/latest?cb=20160128035833",
+      "srcW": 1440,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 29298
+    },
+    "endeavor": {
+      "id": "endeavor",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bokunoheroacademia/images/2/2e/Endeavor_MHUR_Icon.png/revision/latest?cb=20240806235028",
+      "srcW": 808,
+      "srcH": 994,
+      "alpha": true,
+      "bytes": 85672
+    },
+    "gaara": {
+      "id": "gaara",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/naruto/images/4/4f/Gaara_full_body.png/revision/latest?cb=20210823011138",
+      "srcW": 1791,
+      "srcH": 3870,
+      "alpha": true,
+      "bytes": 43208
+    },
+    "portgas-d-ace": {
+      "id": "portgas-d-ace",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepiece/images/4/4f/Portgas_D._Ace_Anime_Infobox.png/revision/latest?cb=20240629132600",
+      "srcW": 678,
+      "srcH": 1132,
+      "alpha": false,
+      "bytes": 46830
+    },
+    "gol-d-roger": {
+      "id": "gol-d-roger",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepiece/images/6/6f/Gol_D._Roger_Thousand_Storm.png/revision/latest?cb=20210504132321",
+      "srcW": 1511,
+      "srcH": 1996,
+      "alpha": true,
+      "bytes": 61780
+    },
+    "trafalgar-law": {
+      "id": "trafalgar-law",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepiece/images/4/4d/Trafalgar_D._Water_Law_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20230124163510",
+      "srcW": 752,
+      "srcH": 1694,
+      "alpha": false,
+      "bytes": 35798
+    },
+    "sanji": {
+      "id": "sanji",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepiece/images/b/b6/Sanji_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20240122012744",
+      "srcW": 968,
+      "srcH": 2898,
+      "alpha": false,
+      "bytes": 29176
+    },
+    "barbanera": {
+      "id": "barbanera",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepiece/images/f/ff/Marshall_D._Teach_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20240128044952",
+      "srcW": 1920,
+      "srcH": 2185,
+      "alpha": false,
+      "bytes": 37932
+    },
+    "garou": {
+      "id": "garou",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepunchman/images/e/e5/Garou_Anime_Fullbody.png/revision/latest?cb=20220804164515",
+      "srcW": 1145,
+      "srcH": 1587,
+      "alpha": false,
+      "bytes": 64834
+    },
+    "albedo": {
+      "id": "albedo",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/overlordmaruyama/images/c/c6/Albedo_Anime_Updated.png/revision/latest?cb=20220209052114",
+      "srcW": 1500,
+      "srcH": 1800,
+      "alpha": true,
+      "bytes": 61278
+    },
+    "shalltear-bloodfallen": {
+      "id": "shalltear-bloodfallen",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/overlordmaruyama/images/f/fe/Shalltear_Anime_Updated.png/revision/latest?cb=20220209052132",
+      "srcW": 1500,
+      "srcH": 1800,
+      "alpha": true,
+      "bytes": 57702
+    },
+    "genos": {
+      "id": "genos",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/onepunchman/images/5/5b/Genos_Profile.png/revision/latest?cb=20210325171010",
+      "srcW": 1285,
+      "srcH": 1935,
+      "alpha": false,
+      "bytes": 102814
+    },
+    "red": {
+      "id": "red",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ssb/images/b/b6/Pokemon_Trainer_%28Red%29_-_Super_Smash_Bros._Ultimate.png/revision/latest?cb=20180615152028",
+      "srcW": 1500,
+      "srcH": 1500,
+      "alpha": true,
+      "bytes": 42894
+    },
+    "hiei": {
+      "id": "hiei",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/yuyuhakusho/images/0/0b/Hiei_ep103_%28YYH%29_1.png/revision/latest?cb=20220701082420",
+      "srcW": 776,
+      "srcH": 582,
+      "alpha": false,
+      "bytes": 37990
+    },
+    "toguro-minore": {
+      "id": "toguro-minore",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/yuyuhakusho/images/e/e2/Younger_Toguro.jpg/revision/latest?cb=20130624065241",
+      "srcW": 1280,
+      "srcH": 960,
+      "alpha": false,
+      "bytes": 22852
+    },
+    "team-rocket": {
+      "id": "team-rocket",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/pokemon/images/b/b0/Team_Rocket_trio_OS.png/revision/latest?cb=20150915073657",
+      "srcW": 2590,
+      "srcH": 2337,
+      "alpha": true,
+      "bytes": 70946
+    },
+    "hajime-saito": {
+      "id": "hajime-saito",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kenshin/images/6/6c/Saitou.Hajime.%28Rurouni.Kenshin%29.full.1047922.jpg/revision/latest?cb=20160909112342",
+      "srcW": 702,
+      "srcH": 1207,
+      "alpha": false,
+      "bytes": 58034
+    },
+    "beru": {
+      "id": "beru",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/solo-leveling/images/1/1b/Beru0.jpg/revision/latest?cb=20250130140143",
+      "srcW": 719,
+      "srcH": 1079,
+      "alpha": false,
+      "bytes": 79860
+    },
+    "cha-hae-in": {
+      "id": "cha-hae-in",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/solo-leveling/images/9/91/Cha_Hae-In.png/revision/latest?cb=20240119133508",
+      "srcW": 406,
+      "srcH": 649,
+      "alpha": false,
+      "bytes": 48210
+    },
+    "makoto-shishio": {
+      "id": "makoto-shishio",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kenshin/images/a/a8/Makoto_Shishio_smoking.jpg/revision/latest?cb=20230324122745",
+      "srcW": 720,
+      "srcH": 655,
+      "alpha": false,
+      "bytes": 117412
+    },
+    "yor-forger": {
+      "id": "yor-forger",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/spy-x-family9171/images/5/53/Yor_Forger_Anime_3.png/revision/latest?cb=20211031154658",
+      "srcW": 853,
+      "srcH": 1066,
+      "alpha": true,
+      "bytes": 61328
+    },
+    "milim-nava": {
+      "id": "milim-nava",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/tensei-shitara-slime-datta-ken/images/9/95/Milim_Nava_Anime_Promo.png/revision/latest",
+      "srcW": 540,
+      "srcH": 763,
+      "alpha": true,
+      "bytes": 75294
+    },
+    "kurisu-makise": {
+      "id": "kurisu-makise",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/steins-gate/images/9/9b/Kurisuanimee.jpg/revision/latest?cb=20230627090726",
+      "srcW": 640,
+      "srcH": 785,
+      "alpha": false,
+      "bytes": 15278
+    },
+    "mayuri-shiina": {
+      "id": "mayuri-shiina",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/steins-gate/images/d/df/Mayuri_Shiina_SG_anime_portrait.png/revision/latest?cb=20241124142624",
+      "srcW": 1035,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 19824
+    },
+    "loid-forger": {
+      "id": "loid-forger",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/spy-x-family9171/images/c/cd/Loid_Forger_Anime_3.png/revision/latest?cb=20211031154403",
+      "srcW": 641,
+      "srcH": 1336,
+      "alpha": true,
+      "bytes": 45662
+    },
+    "veldora-tempest": {
+      "id": "veldora-tempest",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/tensei-shitara-slime-datta-ken/images/2/28/ISEKAI_Chronicles_-_Veldora_Tempest.png/revision/latest?cb=20250225024711",
+      "srcW": 582,
+      "srcH": 766,
+      "alpha": true,
+      "bytes": 41916
+    },
+    "millions-knives": {
+      "id": "millions-knives",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/trigun/images/f/f4/Knives1.jpg/revision/latest?cb=20120307182011",
+      "srcW": 640,
+      "srcH": 480,
+      "alpha": false,
+      "bytes": 28924
+    },
+    "touka-kirishima": {
+      "id": "touka-kirishima",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/tokyoghoul/images/6/6c/Touka_re_anime.jpg/revision/latest?cb=20180413183402",
+      "srcW": 1199,
+      "srcH": 622,
+      "alpha": false,
+      "bytes": 18260
+    },
+    "meliodas": {
+      "id": "meliodas",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/nanatsu-no-taizai/images/2/2e/Meliodas_Anime_Season_3_Design.png/revision/latest?cb=20190809210953",
+      "srcW": 784,
+      "srcH": 1300,
+      "alpha": true,
+      "bytes": 57980
+    },
+    "kishou-arima": {
+      "id": "kishou-arima",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/tokyoghoul/images/3/3f/KishouArima.png/revision/latest?cb=20161206215517",
+      "srcW": 1326,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 28884
+    },
+    "ban": {
+      "id": "ban",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/nanatsu-no-taizai/images/3/32/Ban_Anime_Season_3_Design.png/revision/latest?cb=20190809211311",
+      "srcW": 784,
+      "srcH": 1300,
+      "alpha": true,
+      "bytes": 60700
+    },
+    "thorkell": {
+      "id": "thorkell",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/vinlandsaga/images/6/6e/Thorkell_anime_design.png/revision/latest?cb=20190525082207",
+      "srcW": 566,
+      "srcH": 808,
+      "alpha": true,
+      "bytes": 63708
+    },
+    "merlin": {
+      "id": "merlin",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/nanatsu-no-taizai/images/b/b2/Merlin_New_Holy_War.png/revision/latest?cb=20210526191918",
+      "srcW": 720,
+      "srcH": 1520,
+      "alpha": false,
+      "bytes": 29050
+    },
+    "sasaki-kojiro": {
+      "id": "sasaki-kojiro",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/vagabond/images/f/f0/Sasaki_Kojirou.jpg/revision/latest?cb=20120726145451",
+      "srcW": 1257,
+      "srcH": 1663,
+      "alpha": false,
+      "bytes": 61446
+    },
+    "nicholas-d-wolfwood": {
+      "id": "nicholas-d-wolfwood",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/trigun/images/7/7f/Wolfwood_anime_infobox.png/revision/latest?cb=20220412121513",
+      "srcW": 814,
+      "srcH": 1133,
+      "alpha": true,
+      "bytes": 64970
+    },
+    "jeanne": {
+      "id": "jeanne",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bayonetta/images/4/41/Jeanne_ready_to_fight.jpg/revision/latest?cb=20250903121137",
+      "srcW": 1910,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 11656
+    },
+    "isabelle": {
+      "id": "isabelle",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/animalcrossing/images/9/95/Isabelle_NH.png/revision/latest?cb=20200610024111",
+      "srcW": 1200,
+      "srcH": 2193,
+      "alpha": true,
+      "bytes": 39944
+    },
+    "altair": {
+      "id": "altair",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/assassinscreed/images/9/93/ACR_Altair_Render2.png/revision/latest?cb=20250725023629",
+      "srcW": 745,
+      "srcH": 1790,
+      "alpha": true,
+      "bytes": 83572
+    },
+    "yasha": {
+      "id": "yasha",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/asuraswrath/images/b/b8/AW_Yasha_Full_Appearance.jpg/revision/latest?cb=20220522230544",
+      "srcW": 2000,
+      "srcH": 2848,
+      "alpha": false,
+      "bytes": 60464
+    },
+    "edward-kenway": {
+      "id": "edward-kenway",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/assassinscreed/images/a/a5/Edward_Render.png/revision/latest?cb=20261120034935",
+      "srcW": 754,
+      "srcH": 1488,
+      "alpha": true,
+      "bytes": 118778
+    },
+    "miles-edgeworth": {
+      "id": "miles-edgeworth",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/aceattorney/images/e/e4/Miles_Edgeworth_Trilogy_Art.png/revision/latest?cb=20211021013409",
+      "srcW": 1504,
+      "srcH": 4863,
+      "alpha": true,
+      "bytes": 36654
+    },
+    "padre-gascoigne": {
+      "id": "padre-gascoigne",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bloodborne/images/c/c8/Art-bloodborne-screen-b09.jpg/revision/latest?cb=20150304033812",
+      "srcW": 917,
+      "srcH": 1920,
+      "alpha": false,
+      "bytes": 36446
+    },
+    "handsome-jack": {
+      "id": "handsome-jack",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/borderlands/images/9/90/Handsome_Jack.png/revision/latest?cb=20200415123317",
+      "srcW": 640,
+      "srcH": 1625,
+      "alpha": true,
+      "bytes": 55002
+    },
+    "gehrman": {
+      "id": "gehrman",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bloodborne/images/6/6a/German_%E2%84%961.png/revision/latest?cb=20170927130349",
+      "srcW": 1612,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 62450
+    },
+    "mugman": {
+      "id": "mugman",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/cuphead/images/9/9e/Mugman_results.png/revision/latest?cb=20220727224539",
+      "srcW": 478,
+      "srcH": 674,
+      "alpha": true,
+      "bytes": 42576
+    },
+    "king-dice": {
+      "id": "king-dice",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/cuphead/images/c/c8/KingTheDice.jpg/revision/latest?cb=20171115125406",
+      "srcW": 930,
+      "srcH": 769,
+      "alpha": false,
+      "bytes": 40780
+    },
+    "badeline": {
+      "id": "badeline",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/celestegame/images/d/dc/Badeline.png/revision/latest?cb=20180516071457",
+      "srcW": 945,
+      "srcH": 1275,
+      "alpha": true,
+      "bytes": 45930
+    },
+    "neo-cortex": {
+      "id": "neo-cortex",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/crashban/images/1/17/Doctor_Neo_Cortex.png/revision/latest?cb=20260509170004",
+      "srcW": 1572,
+      "srcH": 2072,
+      "alpha": true,
+      "bytes": 37776
+    },
+    "gwyn": {
+      "id": "gwyn",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/darksouls/images/d/db/DS1R_Gwyn%2C_Lord_of_Cinder_%28half_body%29.webp/revision/latest?cb=20231126230624",
+      "srcW": 1152,
+      "srcH": 1440,
+      "alpha": false,
+      "bytes": 131204
+    },
+    "alucard-castlevania": {
+      "id": "alucard-castlevania",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/castlevania/images/c/c9/SoN_Alucard_Main_Portrait.jpg/revision/latest?cb=20190412164520",
+      "srcW": 2056,
+      "srcH": 2732,
+      "alpha": false,
+      "bytes": 97112
+    },
+    "cyberdemon": {
+      "id": "cyberdemon",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/doom/images/e/ef/2878B5A5-ADDC-4A0E-B787-2620B252DE18.png/revision/latest?cb=20200523042030",
+      "srcW": 1031,
+      "srcH": 1639,
+      "alpha": true,
+      "bytes": 82418
+    },
+    "simon-belmont": {
+      "id": "simon-belmont",
+      "status": "ok",
+      "url": "https://ssb.wiki.gallery/images/9/95/Simon_SSBU.png",
+      "srcW": 2500,
+      "srcH": 2500,
+      "alpha": true,
+      "bytes": 99826
+    },
+    "lady": {
+      "id": "lady",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/devilmaycry/images/c/c9/DMC5_Lady.png/revision/latest?cb=20260820183212",
+      "srcW": 1935,
+      "srcH": 5200,
+      "alpha": true,
+      "bytes": 61012
+    },
+    "king-k-rool": {
+      "id": "king-k-rool",
+      "status": "ok",
+      "url": "https://ssb.wiki.gallery/images/b/b6/King_K._Rool_SSBU.png",
+      "srcW": 3200,
+      "srcH": 3200,
+      "alpha": true,
+      "bytes": 96210
+    },
+    "giygas": {
+      "id": "giygas",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/earthbound/images/2/24/Giygas_phase_1.png/revision/latest?cb=20080520230116",
+      "srcW": 256,
+      "srcH": 224,
+      "alpha": false,
+      "bytes": 13814
+    },
+    "ranni": {
+      "id": "ranni",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/eldenring/images/5/59/ER_Ranni_%28square_portrait%29.png/revision/latest?cb=20240229232343",
+      "srcW": 692,
+      "srcH": 692,
+      "alpha": false,
+      "bytes": 39758
+    },
+    "terra-branford": {
+      "id": "terra-branford",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/finalfantasy/images/9/96/Terra_Branford_Dissidia_%28Arcade%29_2015.png/revision/latest?cb=20170809171500",
+      "srcW": 676,
+      "srcH": 882,
+      "alpha": true,
+      "bytes": 55848
+    },
+    "geese-howard": {
+      "id": "geese-howard",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/snk/images/8/8f/Kofxvgeeserender.webp/revision/latest?cb=20220516021125",
+      "srcW": 932,
+      "srcH": 1624,
+      "alpha": true,
+      "bytes": 26828
+    },
+    "zack-fair": {
+      "id": "zack-fair",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/finalfantasy/images/3/3e/Zack_Fair_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180312",
+      "srcW": 717,
+      "srcH": 1665,
+      "alpha": true,
+      "bytes": 50114
+    },
+    "godfrey": {
+      "id": "godfrey",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/eldenring/images/7/7a/ER_Godfrey.png/revision/latest?cb=20220204222224",
+      "srcW": 1281,
+      "srcH": 1800,
+      "alpha": false,
+      "bytes": 124010
+    },
+    "maliketh": {
+      "id": "maliketh",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/eldenring/images/a/a3/Maliketh%2C_the_Black_Blade_Concept_Art.jpg/revision/latest?cb=20230923060556",
+      "srcW": 2444,
+      "srcH": 1750,
+      "alpha": false,
+      "bytes": 103750
+    },
+    "aerith-gainsborough": {
+      "id": "aerith-gainsborough",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/finalfantasy/images/a/ab/Aerith_Gainsborough_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180404",
+      "srcW": 915,
+      "srcH": 1407,
+      "alpha": true,
+      "bytes": 58532
+    },
+    "khotun-khan": {
+      "id": "khotun-khan",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ghostoftsushima/images/c/c6/Khotun_close_up_2.jpeg/revision/latest?cb=20200817141318",
+      "srcW": 876,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 37956
+    },
+    "carl-johnson": {
+      "id": "carl-johnson",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gtawiki/images/7/70/CJ-GTASA.png/revision/latest?cb=20260330025009",
+      "srcW": 1000,
+      "srcH": 1000,
+      "alpha": false,
+      "bytes": 14066
+    },
+    "niko-bellic": {
+      "id": "niko-bellic",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gtawiki/images/9/9e/NikoBellic-GTAIV-Portrait.png/revision/latest?cb=20260212152128",
+      "srcW": 950,
+      "srcH": 950,
+      "alpha": false,
+      "bytes": 19950
+    },
+    "baldur": {
+      "id": "baldur",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/godofwar/images/f/f0/Baldur2.png/revision/latest?cb=20230219143256",
+      "srcW": 734,
+      "srcH": 1073,
+      "alpha": true,
+      "bytes": 71256
+    },
+    "thor-gow": {
+      "id": "thor-gow",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/godofwar/images/2/2b/ThorGoWR.png/revision/latest?cb=20231110123959",
+      "srcW": 916,
+      "srcH": 1280,
+      "alpha": true,
+      "bytes": 97932
+    },
+    "baiken": {
+      "id": "baiken",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/guilty-gear/images/d/da/Baiken_Guilty_Gear_Strive.png/revision/latest?cb=20220322031144",
+      "srcW": 1093,
+      "srcH": 1375,
+      "alpha": true,
+      "bytes": 78876
+    },
+    "ky-kiske": {
+      "id": "ky-kiske",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/guilty-gear/images/e/e9/Ky_Guilty_Gear_Strive.png/revision/latest?cb=20191119010359",
+      "srcW": 1529,
+      "srcH": 2287,
+      "alpha": true,
+      "bytes": 63770
+    },
+    "g-man": {
+      "id": "g-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/half-life/images/4/41/G-Man_Alyx_Trailer.jpg/revision/latest?cb=20191122020607&path-prefix=en",
+      "srcW": 1100,
+      "srcH": 1100,
+      "alpha": false,
+      "bytes": 21284
+    },
+    "ade": {
+      "id": "ade",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hades_gamepedia_en/images/6/64/Hades.png/revision/latest?cb=20210207072259",
+      "srcW": 896,
+      "srcH": 1089,
+      "alpha": true,
+      "bytes": 84280
+    },
+    "thanatos": {
+      "id": "thanatos",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hades_gamepedia_en/images/9/9b/Thanatos.png/revision/latest?cb=20190314172913",
+      "srcW": 1224,
+      "srcH": 1271,
+      "alpha": true,
+      "bytes": 76536
+    },
+    "arbiter": {
+      "id": "arbiter",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/halo/images/1/12/The_Arbiter.png/revision/latest?cb=20110628202610",
+      "srcW": 824,
+      "srcH": 1006,
+      "alpha": true,
+      "bytes": 59410
+    },
+    "the-radiance": {
+      "id": "the-radiance",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hollowknight/images/5/52/B_Radiance.png/revision/latest?cb=20170412205005",
+      "srcW": 512,
+      "srcH": 545,
+      "alpha": true,
+      "bytes": 40960
+    },
+    "roxas": {
+      "id": "roxas",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kingdomhearts/images/9/9d/Roxas_KHIII.png/revision/latest?cb=20250404013328",
+      "srcW": 1047,
+      "srcH": 962,
+      "alpha": true,
+      "bytes": 65972
+    },
+    "riku": {
+      "id": "riku",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kingdomhearts/images/7/75/Riku_KHIII.png/revision/latest?cb=20180614200451",
+      "srcW": 1248,
+      "srcH": 1680,
+      "alpha": true,
+      "bytes": 43428
+    },
+    "hornet": {
+      "id": "hornet",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hollowknight/images/8/89/B_Hornet.png/revision/latest?cb=20170413174908",
+      "srcW": 1707,
+      "srcH": 1704,
+      "alpha": true,
+      "bytes": 39294
+    },
+    "sylens": {
+      "id": "sylens",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/horizonzerodawn/images/9/9c/Sylens.png/revision/latest?cb=20240325155827",
+      "srcW": 837,
+      "srcH": 980,
+      "alpha": true,
+      "bytes": 69330
+    },
+    "meta-knight": {
+      "id": "meta-knight",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kirby/images/f/f7/KSA_Meta_Knight_artwork.png/revision/latest?cb=20191016041640&path-prefix=en",
+      "srcW": 3089,
+      "srcH": 1301,
+      "alpha": true,
+      "bytes": 42420
+    },
+    "yasuo": {
+      "id": "yasuo",
+      "status": "ok",
+      "url": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Yasuo_0.jpg",
+      "srcW": 1215,
+      "srcH": 717,
+      "alpha": false,
+      "bytes": 66804
+    },
+    "aurelion-sol": {
+      "id": "aurelion-sol",
+      "status": "ok",
+      "url": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/AurelionSol_0.jpg",
+      "srcW": 1215,
+      "srcH": 717,
+      "alpha": false,
+      "bytes": 76376
+    },
+    "vi": {
+      "id": "vi",
+      "status": "ok",
+      "url": "https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Vi_0.jpg",
+      "srcW": 1215,
+      "srcH": 717,
+      "alpha": false,
+      "bytes": 98060
+    },
+    "king-dedede": {
+      "id": "king-dedede",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/kirby/images/9/9c/DededeAirRidersRender.png/revision/latest?cb=20250819185651&path-prefix=en",
+      "srcW": 1814,
+      "srcH": 1576,
+      "alpha": true,
+      "bytes": 67772
+    },
+    "revolver-ocelot": {
+      "id": "revolver-ocelot",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/metalgear/images/8/85/OcelotMB.PNG/revision/latest?cb=20230530114742",
+      "srcW": 512,
+      "srcH": 512,
+      "alpha": false,
+      "bytes": 33730
+    },
+    "herobrine": {
+      "id": "herobrine",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/minecraft_gamepedia/images/b/b4/Herobrine.png/revision/latest?cb=20201018002728",
+      "srcW": 480,
+      "srcH": 1080,
+      "alpha": true,
+      "bytes": 15874
+    },
+    "the-boss": {
+      "id": "the-boss",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/metalgear/images/e/e9/BossI15.png/revision/latest?cb=20260101052537",
+      "srcW": 2128,
+      "srcH": 2128,
+      "alpha": false,
+      "bytes": 33942
+    },
+    "garrus-vakarian": {
+      "id": "garrus-vakarian",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/masseffect/images/9/9d/ME_garrus_charshot.png/revision/latest?cb=20210620043621",
+      "srcW": 1700,
+      "srcH": 2160,
+      "alpha": false,
+      "bytes": 66154
+    },
+    "liu-kang": {
+      "id": "liu-kang",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mkwikia/images/e/e9/Liu_Kang_Render_%28MK1%29.png/revision/latest?cb=20250319165938",
+      "srcW": 500,
+      "srcH": 1350,
+      "alpha": true,
+      "bytes": 67874
+    },
+    "johnny-cage": {
+      "id": "johnny-cage",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mkwikia/images/c/c0/JohnnyCage_MK1_render.webp/revision/latest?cb=20250409201914",
+      "srcW": 638,
+      "srcH": 1263,
+      "alpha": true,
+      "bytes": 36528
+    },
+    "dark-samus": {
+      "id": "dark-samus",
+      "status": "ok",
+      "url": "https://www.ssbwiki.com/images/a/a6/Dark_Samus_SSBU.png",
+      "srcW": 4200,
+      "srcH": 4200,
+      "alpha": true,
+      "bytes": 99392
+    },
+    "a2": {
+      "id": "a2",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/nier/images/f/fe/YoRHa_No.2A.png/revision/latest?cb=20170423025735",
+      "srcW": 1046,
+      "srcH": 2183,
+      "alpha": true,
+      "bytes": 61698
+    },
+    "proto-man": {
+      "id": "proto-man",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/megaman/images/6/6f/Proto_Man_-_MM-_Dual_Override_artwork.png/revision/latest?cb=20260826043724",
+      "srcW": 3400,
+      "srcH": 5300,
+      "alpha": true,
+      "bytes": 48170
+    },
+    "rayquaza": {
+      "id": "rayquaza",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/pokemon/images/c/cc/0384Rayquaza_DBPR.png/revision/latest?cb=20211113090825",
+      "srcW": 4260,
+      "srcH": 3932,
+      "alpha": true,
+      "bytes": 57950
+    },
+    "genji": {
+      "id": "genji",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/17/OW2_Genji.png/revision/latest?cb=20241102133634",
+      "srcW": 521,
+      "srcH": 1227,
+      "alpha": true,
+      "bytes": 57810
+    },
+    "chell": {
+      "id": "chell",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/characterprofile/images/5/57/15a187294924b097bc64de956b377f70.jpg/revision/latest?cb=20180623162220",
+      "srcW": 900,
+      "srcH": 2002,
+      "alpha": false,
+      "bytes": 21450
+    },
+    "reaper": {
+      "id": "reaper",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/8c/OW2_Reaper.png/revision/latest?cb=20241108201455",
+      "srcW": 739,
+      "srcH": 1298,
+      "alpha": true,
+      "bytes": 50650
+    },
+    "luke-triton": {
+      "id": "luke-triton",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/layton/images/8/85/LukeTriton_NWS.png/revision/latest?cb=20230309192908",
+      "srcW": 355,
+      "srcH": 1160,
+      "alpha": true,
+      "bytes": 37242
+    },
+    "john-marston": {
+      "id": "john-marston",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/reddeadredemption/images/7/73/John_Marston_TBTN_5_Cropped.png/revision/latest?cb=20250808171334",
+      "srcW": 586,
+      "srcH": 771,
+      "alpha": false,
+      "bytes": 121874
+    },
+    "clank": {
+      "id": "clank",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ratchet/images/f/f1/Clank_from_RA_render.png/revision/latest?cb=20210614141804",
+      "srcW": 868,
+      "srcH": 926,
+      "alpha": true,
+      "bytes": 50014
+    },
+    "goro-akechi": {
+      "id": "goro-akechi",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/megamitensei/images/1/15/Gor%C5%8D_Akechi.png/revision/latest?cb=20230603111738",
+      "srcW": 1627,
+      "srcH": 5557,
+      "alpha": true,
+      "bytes": 42118
+    },
+    "arceus": {
+      "id": "arceus",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/pokemon/images/9/9e/0493Arceus.png/revision/latest?cb=20260223065111",
+      "srcW": 3276,
+      "srcH": 3276,
+      "alpha": true,
+      "bytes": 66008
+    },
+    "genichiro-ashina": {
+      "id": "genichiro-ashina",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/shadowsdietwice/images/6/60/Genichiro_Ashina.png/revision/latest?cb=20190418124558",
+      "srcW": 480,
+      "srcH": 650,
+      "alpha": false,
+      "bytes": 17796
+    },
+    "james-sunderland": {
+      "id": "james-sunderland",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/silent/images/0/06/James_Sunderland_-_SH_2.png/revision/latest?cb=20181007210819",
+      "srcW": 1172,
+      "srcH": 1040,
+      "alpha": true,
+      "bytes": 77090
+    },
+    "chris-redfield": {
+      "id": "chris-redfield",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/residentevil/images/d/d8/ChrisBFull.png/revision/latest?cb=20231222181841",
+      "srcW": 823,
+      "srcH": 2044,
+      "alpha": true,
+      "bytes": 40948
+    },
+    "ada-wong": {
+      "id": "ada-wong",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/residentevil/images/a/a7/Ada_Wong_RE6_render.png/revision/latest?cb=20260116014956",
+      "srcW": 825,
+      "srcH": 1895,
+      "alpha": true,
+      "bytes": 58574
+    },
+    "wolf-odonnell": {
+      "id": "wolf-odonnell",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/starfox/images/a/af/Wolf_O%27Donnell.jpg/revision/latest?cb=20080227061825",
+      "srcW": 1400,
+      "srcH": 1600,
+      "alpha": false,
+      "bytes": 37516
+    },
+    "tails": {
+      "id": "tails",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/sonic/images/a/a8/SRCTails.png/revision/latest?cb=20250826092341",
+      "srcW": 1492,
+      "srcH": 1558,
+      "alpha": true,
+      "bytes": 77732
+    },
+    "knuckles": {
+      "id": "knuckles",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/sonic/images/2/2c/SRCKnuckles.png/revision/latest?cb=20250826092333",
+      "srcW": 1687,
+      "srcH": 1705,
+      "alpha": true,
+      "bytes": 76486
+    },
+    "m-bison": {
+      "id": "m-bison",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/streetfighter/images/c/c3/M_Bison_SF6.png/revision/latest?cb=20240608085336",
+      "srcW": 1175,
+      "srcH": 1724,
+      "alpha": true,
+      "bytes": 143276
+    },
+    "ken-masters": {
+      "id": "ken-masters",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/streetfighter/images/1/14/Ken_SF6_Render.png/revision/latest?cb=20220915164810",
+      "srcW": 1281,
+      "srcH": 1464,
+      "alpha": true,
+      "bytes": 152838
+    },
+    "spy": {
+      "id": "spy",
+      "status": "ok",
+      "url": "https://wiki.teamfortress.com/w/images/0/00/Steam_Profile_Background_Spy.png",
+      "srcW": 1920,
+      "srcH": 1202,
+      "alpha": false,
+      "bytes": 23196
+    },
+    "ellie-williams": {
+      "id": "ellie-williams",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/thelastofus/images/3/34/Part_II_Ellie_infobox.png/revision/latest?cb=20250711183842",
+      "srcW": 1350,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 51308
+    },
+    "rosalina": {
+      "id": "rosalina",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mario/images/c/cf/Rosalina_%28MP10_Render%29.png/revision/latest?cb=20230703230909",
+      "srcW": 2640,
+      "srcH": 3464,
+      "alpha": true,
+      "bytes": 35642
+    },
+    "principessa-peach": {
+      "id": "principessa-peach",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/mario/images/7/7c/Peach_Posing_Alt_3D_Artwork.png/revision/latest?cb=20250809092529",
+      "srcW": 1270,
+      "srcH": 2284,
+      "alpha": true,
+      "bytes": 30672
+    },
+    "principessa-zelda": {
+      "id": "principessa-zelda",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/zelda_gamepedia_en/images/0/0f/BotW_Zelda_Artwork.png/revision/latest?cb=20170417211716",
+      "srcW": 2645,
+      "srcH": 2992,
+      "alpha": true,
+      "bytes": 79456
+    },
+    "ciri": {
+      "id": "ciri",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/witcher/images/f/f5/Tw3_journal_ciri.png/revision/latest?cb=20160527150710",
+      "srcW": 654,
+      "srcH": 727,
+      "alpha": true,
+      "bytes": 102622
+    },
+    "yennefer-di-vengerberg": {
+      "id": "yennefer-di-vengerberg",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/witcher/images/4/47/Tw3_journal_yennefer.png/revision/latest?cb=20160328143927",
+      "srcW": 654,
+      "srcH": 727,
+      "alpha": true,
+      "bytes": 73866
+    },
+    "jin-kazama": {
+      "id": "jin-kazama",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/tekken/images/a/ab/T8_-_Jin_Render_%28High_Resolution%29.jpg/revision/latest?cb=20251202234836&path-prefix=en",
+      "srcW": 3184,
+      "srcH": 4320,
+      "alpha": false,
+      "bytes": 81238
+    },
+    "midna": {
+      "id": "midna",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/zelda_gamepedia_en/images/b/b6/TPHD_Midna_Artwork.png/revision/latest?cb=20160130084342",
+      "srcW": 1679,
+      "srcH": 3108,
+      "alpha": true,
+      "bytes": 86742
+    },
+    "king-tekken": {
+      "id": "king-tekken",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/tekken/images/7/71/King_Tekken_8_%28High_Resolution%29.jpg/revision/latest?cb=20251203012405&path-prefix=en",
+      "srcW": 3744,
+      "srcH": 4320,
+      "alpha": false,
+      "bytes": 114076
+    },
+    "bart-simpson": {
+      "id": "bart-simpson",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/simpsons/images/0/0a/Profile_-_Bart_Simpson.png/revision/latest?cb=20250301184943",
+      "srcW": 576,
+      "srcH": 720,
+      "alpha": false,
+      "bytes": 22232
+    },
+    "jack-cooper": {
+      "id": "jack-cooper",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/titanfall/images/9/9a/JackCooper.jpg/revision/latest?cb=20160617180147",
+      "srcW": 669,
+      "srcH": 729,
+      "alpha": false,
+      "bytes": 96044
+    },
+    "agente-smith": {
+      "id": "agente-smith",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/matrix/images/4/4d/Agent-smith-the-matrix-movie-hd-wallpaper-2880x1800-4710.png/revision/latest?cb=20250617223739",
+      "srcW": 660,
+      "srcH": 990,
+      "alpha": false,
+      "bytes": 41168
+    },
+    "asriel-dreemurr": {
+      "id": "asriel-dreemurr",
+      "status": "ok",
+      "url": "https://undertale.wiki/images/Asriel_tarot_God_of_Hyperdeath.png?cb=ow4rb5&h=thumb.php&f=Asriel_tarot_God_of_Hyperdeath.png",
+      "srcW": 500,
+      "srcH": 1147,
+      "alpha": true,
+      "bytes": 46164
+    },
+    "ichiban-kasuga": {
+      "id": "ichiban-kasuga",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/yakuza/images/f/fb/YLAD_-_Character_Profile_-_Ichiban_Kasuga.png/revision/latest?cb=20201115123141",
+      "srcW": 1920,
+      "srcH": 1080,
+      "alpha": false,
+      "bytes": 29424
+    },
+    "gabriel": {
+      "id": "gabriel",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ultrakill/images/5/5c/MuralGabriel.jpeg/revision/latest?cb=20260324235518",
+      "srcW": 1199,
+      "srcH": 2064,
+      "alpha": false,
+      "bytes": 46698
+    },
+    "unicron": {
+      "id": "unicron",
+      "status": "ok",
+      "url": "https://tfwiki.net/mediawiki/images2/8/83/Unicron-UltimateGuide.jpg",
+      "srcW": 500,
+      "srcH": 618,
+      "alpha": false,
+      "bytes": 104394
+    },
+    "bumblebee": {
+      "id": "bumblebee",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/transformers/images/2/24/Bumblebee_BB3.png/revision/latest?cb=20230426135015",
+      "srcW": 640,
+      "srcH": 891,
+      "alpha": true,
+      "bytes": 100620
+    },
+    "ozymandias": {
+      "id": "ozymandias",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/b/b0/Before_Watchmen_Ozymandias_Vol_1_1_Textless_Variant_A.jpg/revision/latest?cb=20191113033021",
+      "srcW": 548,
+      "srcH": 864,
+      "alpha": false,
+      "bytes": 114850
+    },
+    "re-ghiaccio": {
+      "id": "re-ghiaccio",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/villains/images/7/78/Ice_King.png/revision/latest?cb=20251216052740",
+      "srcW": 594,
+      "srcH": 759,
+      "alpha": true,
+      "bytes": 42252
+    },
+    "wasp": {
+      "id": "wasp",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/2/22/Wasp_Quantumania.jpg/revision/latest?cb=20231124223547",
+      "srcW": 580,
+      "srcH": 836,
+      "alpha": false,
+      "bytes": 102554
+    },
+    "azula": {
+      "id": "azula",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/villains/images/9/9c/Azula_avatar_render2.png/revision/latest?cb=20260821195520",
+      "srcW": 1280,
+      "srcH": 1707,
+      "alpha": true,
+      "bytes": 46698
+    },
+    "ellen-ripley": {
+      "id": "ellen-ripley",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/avp/images/2/2f/Ellen_Ripley_badass.png/revision/latest?cb=20130410133950",
+      "srcW": 800,
+      "srcH": 1014,
+      "alpha": false,
+      "bytes": 95270
+    },
+    "jake-il-cane": {
+      "id": "jake-il-cane",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/adventuretimewithfinnandjake/images/3/3b/Jakesalad.png/revision/latest?cb=20240905203644",
+      "srcW": 1700,
+      "srcH": 2455,
+      "alpha": true,
+      "bytes": 32866
+    },
+    "zio-iroh": {
+      "id": "zio-iroh",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/p__/images/7/7b/Iroh_%28Avatar%29.png/revision/latest?cb=20210806030820&path-prefix=protagonist",
+      "srcW": 1080,
+      "srcH": 1920,
+      "alpha": true,
+      "bytes": 33594
+    },
+    "marty-mcfly": {
+      "id": "marty-mcfly",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/bttf/images/d/d2/MartyMcFly1955.png/revision/latest?cb=20260411162245",
+      "srcW": 921,
+      "srcH": 1152,
+      "alpha": false,
+      "bytes": 56910
+    },
+    "war-machine": {
+      "id": "war-machine",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/1/1d/War_Machine_Infobox.jpg/revision/latest?cb=20231025163822",
+      "srcW": 1544,
+      "srcH": 2212,
+      "alpha": false,
+      "bytes": 89960
+    },
+    "vedova-nera": {
+      "id": "vedova-nera",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/7/72/Natasha_Romanoff_Infobox.jpg/revision/latest?cb=20231025163748",
+      "srcW": 1620,
+      "srcH": 2212,
+      "alpha": false,
+      "bytes": 86522
+    },
+    "kevin-levin": {
+      "id": "kevin-levin",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ben10/images/d/d3/Kevin_NWB_Timeline.png/revision/latest?cb=20190321071821",
+      "srcW": 551,
+      "srcH": 681,
+      "alpha": false,
+      "bytes": 19320
+    },
+    "due-facce": {
+      "id": "due-facce",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/arkhamcity/images/c/c7/Two-Face_promo.webp/revision/latest?cb=20250215230220",
+      "srcW": 637,
+      "srcH": 714,
+      "alpha": false,
+      "bytes": 48916
+    },
+    "red-hood": {
+      "id": "red-hood",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/injusticegodsamongus/images/6/6c/Red_Hood_Injustice_2.png/revision/latest?cb=20170510004929",
+      "srcW": 708,
+      "srcH": 767,
+      "alpha": false,
+      "bytes": 46718
+    },
+    "deathstroke-arkham": {
+      "id": "deathstroke-arkham",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/arkhamcity/images/7/72/BAO_Deathstroke_Render.jpg/revision/latest?cb=20260828115748",
+      "srcW": 1080,
+      "srcH": 1920,
+      "alpha": false,
+      "bytes": 104946
+    },
+    "vilgax": {
+      "id": "vilgax",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/ben10/images/3/35/Vilgax_AF_AP3.png/revision/latest?cb=20250415154248",
+      "srcW": 1301,
+      "srcH": 2000,
+      "alpha": true,
+      "bytes": 41070
+    },
+    "mandark": {
+      "id": "mandark",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dexterslab/images/9/96/Mandark_laugh_a_mandark_cartoon.png/revision/latest?cb=20200406233403",
+      "srcW": 2048,
+      "srcH": 1536,
+      "alpha": false,
+      "bytes": 31596
+    },
+    "killmonger": {
+      "id": "killmonger",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/3/33/Killmonger_EW_Promo.jpg/revision/latest?cb=20170713182439",
+      "srcW": 1800,
+      "srcH": 2626,
+      "alpha": false,
+      "bytes": 102290
+    },
+    "wong": {
+      "id": "wong",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/0/00/Wong_in_She-Hulk.jpg/revision/latest?cb=20240802144541",
+      "srcW": 1013,
+      "srcH": 1609,
+      "alpha": false,
+      "bytes": 100942
+    },
+    "kingpin": {
+      "id": "kingpin",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/9/9c/Kingpin_Infobox.jpg/revision/latest?cb=20260313171448",
+      "srcW": 1705,
+      "srcH": 2273,
+      "alpha": false,
+      "bytes": 66016
+    },
+    "dipper-pines": {
+      "id": "dipper-pines",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gravityfalls/images/2/29/Dipper_Pines_appearance.png/revision/latest?cb=20140811000941",
+      "srcW": 404,
+      "srcH": 839,
+      "alpha": true,
+      "bytes": 41852
+    },
+    "mechagodzilla": {
+      "id": "mechagodzilla",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/godzilla/images/a/a4/MechaGodzilla_%28PS4%29.png/revision/latest?cb=20150617180944",
+      "srcW": 476,
+      "srcH": 812,
+      "alpha": true,
+      "bytes": 63742
+    },
+    "prozio-stan": {
+      "id": "prozio-stan",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/gravityfalls/images/9/92/S1e16_something_about_you.png/revision/latest?cb=20130530141339",
+      "srcW": 1280,
+      "srcH": 718,
+      "alpha": false,
+      "bytes": 27332
+    },
+    "king-ghidorah": {
+      "id": "king-ghidorah",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/godzilla/images/d/dc/PS3_Godzilla_King_Ghidorah_Full.png/revision/latest?cb=20140910224907",
+      "srcW": 1191,
+      "srcH": 963,
+      "alpha": true,
+      "bytes": 98588
+    },
+    "la-cosa": {
+      "id": "la-cosa",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/a4/Fantastic_Four_Vol_6_1_The_Thing_Variant_Textless.jpg/revision/latest?cb=20180523101159",
+      "srcW": 922,
+      "srcH": 1400,
+      "alpha": false,
+      "bytes": 44608
+    },
+    "torcia-umana": {
+      "id": "torcia-umana",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/8/88/Fantastic_Four_Vol_6_1_Human_Torch_Variant_Textless.jpg/revision/latest?cb=20180523100956",
+      "srcW": 922,
+      "srcH": 1400,
+      "alpha": false,
+      "bytes": 58186
+    },
+    "sinestro": {
+      "id": "sinestro",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/d/db/Green_Lantern_Vol_5_23.4_Sinestro_Textless.jpg/revision/latest?cb=20130925201722",
+      "srcW": 1500,
+      "srcH": 2308,
+      "alpha": false,
+      "bytes": 70236
+    },
+    "abe-sapien": {
+      "id": "abe-sapien",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/hellboy/images/b/b2/Abe_Sapien_%28Guillermo_del_Toro_film_version%29.jpg/revision/latest?cb=20180519175019",
+      "srcW": 1800,
+      "srcH": 1012,
+      "alpha": false,
+      "bytes": 40004
+    },
+    "star-lord": {
+      "id": "star-lord",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/6/6c/Star-Lord_Infobox.jpg/revision/latest?cb=20241126002144",
+      "srcW": 1396,
+      "srcH": 1821,
+      "alpha": false,
+      "bytes": 120548
+    },
+    "drax-il-distruttore": {
+      "id": "drax-il-distruttore",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvelcinematicuniverse/images/b/b7/Drax_Promo_Wall_Decor.png/revision/latest?cb=20161113061118",
+      "srcW": 3200,
+      "srcH": 3900,
+      "alpha": true,
+      "bytes": 72404
+    },
+    "atom-eve": {
+      "id": "atom-eve",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazon-invincible/images/7/74/Atom-EveProfile.png/revision/latest?cb=20250520153227",
+      "srcW": 623,
+      "srcH": 1175,
+      "alpha": true,
+      "bytes": 41156
+    },
+    "freccia-verde": {
+      "id": "freccia-verde",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/injusticegodsamongus/images/9/9f/Injustice2GreenArrow.jpg/revision/latest?cb=20180606225813",
+      "srcW": 749,
+      "srcH": 1088,
+      "alpha": false,
+      "bytes": 57324
+    },
+    "doctor-fate": {
+      "id": "doctor-fate",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/injusticegodsamongus/images/2/2c/Injustice2-DR-FATE-wallpaper-MOBILE-60.jpg/revision/latest?cb=20171019193157",
+      "srcW": 749,
+      "srcH": 1117,
+      "alpha": false,
+      "bytes": 66158
+    },
+    "caine": {
+      "id": "caine",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/john-wick8561/images/a/ad/F1CED30A-A0A7-4761-9D0C-8D94BC80313A.jpeg/revision/latest?cb=20230215152300",
+      "srcW": 1080,
+      "srcH": 1350,
+      "alpha": false,
+      "bytes": 85522
+    },
+    "thragg": {
+      "id": "thragg",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazon-invincible/images/b/be/GrandRegentThragg-render.png/revision/latest?cb=20260714065038",
+      "srcW": 1360,
+      "srcH": 3340,
+      "alpha": true,
+      "bytes": 26172
+    },
+    "tai-lung": {
+      "id": "tai-lung",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/villains/images/5/51/Tai_lung_icon.png/revision/latest?cb=20260412134544",
+      "srcW": 546,
+      "srcH": 709,
+      "alpha": true,
+      "bytes": 66952
+    },
+    "maestro-oogway": {
+      "id": "maestro-oogway",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/dreamworks/images/e/e1/Oogway_Profile.jpg/revision/latest?cb=20240208192611",
+      "srcW": 712,
+      "srcH": 760,
+      "alpha": false,
+      "bytes": 64446
+    },
+    "davy-jones": {
+      "id": "davy-jones",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/pirates/images/6/66/DavyJones-P2PromoPoster-Textless.jpg/revision/latest?cb=20260109125931",
+      "srcW": 1782,
+      "srcH": 3000,
+      "alpha": false,
+      "bytes": 94306
+    },
+    "daffy-duck": {
+      "id": "daffy-duck",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/looneytunes/images/0/0d/Daffy_Sheldon_Duck.webp/revision/latest?cb=20221130203902",
+      "srcW": 1000,
+      "srcH": 1540,
+      "alpha": true,
+      "bytes": 28372
+    },
+    "aku": {
+      "id": "aku",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/villains/images/b/b7/Aku.png/revision/latest?cb=20251119002526",
+      "srcW": 1604,
+      "srcH": 2476,
+      "alpha": true,
+      "bytes": 41784
+    },
+    "malebolgia": {
+      "id": "malebolgia",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/spawn/images/8/8f/MortalKombatMalebolgia.JPG/revision/latest?cb=20200525053613",
+      "srcW": 456,
+      "srcH": 516,
+      "alpha": false,
+      "bytes": 39004
+    },
+    "spider-man-2099": {
+      "id": "spider-man-2099",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/intothespiderverse/images/5/59/SpiderMan2099-AcrosstheSpiderverse.png/revision/latest?cb=20260915065400",
+      "srcW": 830,
+      "srcH": 1320,
+      "alpha": true,
+      "bytes": 58670
+    },
+    "miles-morales": {
+      "id": "miles-morales",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/intothespiderverse/images/c/c1/Miles_Morales_%28Masked%29.jpg/revision/latest?cb=20240515041940",
+      "srcW": 736,
+      "srcH": 736,
+      "alpha": false,
+      "bytes": 52320
+    },
+    "green-goblin": {
+      "id": "green-goblin",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/4/48/Amazing_Spider-Man_Vol_5_76_Marvel_Masterpieces_Variant_Textless.jpg/revision/latest?cb=20220405011735",
+      "srcW": 795,
+      "srcH": 1212,
+      "alpha": false,
+      "bytes": 73984
+    },
+    "luke-skywalker": {
+      "id": "luke-skywalker",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/starwars/images/6/6c/LukeSkywalker-RotJAVA.png/revision/latest?cb=20260214054914",
+      "srcW": 930,
+      "srcH": 1240,
+      "alpha": false,
+      "bytes": 67398
+    },
+    "mace-windu": {
+      "id": "mace-windu",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/starwars/images/2/27/MaceWindu_-WoSW.png/revision/latest?cb=20220914013358",
+      "srcW": 555,
+      "srcH": 704,
+      "alpha": true,
+      "bytes": 84390
+    },
+    "ciuchino": {
+      "id": "ciuchino",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/shrek/images/d/dc/DonkeyTransparent.png/revision/latest?cb=20171218193004",
+      "srcW": 1182,
+      "srcH": 2864,
+      "alpha": true,
+      "bytes": 64620
+    },
+    "generale-grievous": {
+      "id": "generale-grievous",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/starwars/images/4/45/GrievousStand-SWHC821.png/revision/latest?cb=20241118020627",
+      "srcW": 1200,
+      "srcH": 1600,
+      "alpha": true,
+      "bytes": 63068
+    },
+    "patrick-stella": {
+      "id": "patrick-stella",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/spongebob/images/5/5f/Patrick_stock_art_%28oil_painted%29.png/revision/latest?cb=20220801050245",
+      "srcW": 2500,
+      "srcH": 2500,
+      "alpha": true,
+      "bytes": 39424
+    },
+    "generale-zod": {
+      "id": "generale-zod",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/superman/images/8/88/Zod_-_Michael_Shannon.jpg/revision/latest?cb=20160827145639",
+      "srcW": 400,
+      "srcH": 400,
+      "alpha": false,
+      "bytes": 36496
+    },
+    "t-1000": {
+      "id": "t-1000",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/vsbattles/images/d/d9/T-1000_Pic.jpg/revision/latest?cb=20231120165719",
+      "srcW": 700,
+      "srcH": 1000,
+      "alpha": false,
+      "bytes": 23894
+    },
+    "soldier-boy": {
+      "id": "soldier-boy",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazons-the-boys/images/2/22/Soldier_Boy_S5.png/revision/latest?cb=20260408015637",
+      "srcW": 700,
+      "srcH": 700,
+      "alpha": true,
+      "bytes": 48944
+    },
+    "raven": {
+      "id": "raven",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/teentitans/images/6/66/Raven.png/revision/latest?cb=20261014010027",
+      "srcW": 1080,
+      "srcH": 1352,
+      "alpha": true,
+      "bytes": 32790
+    },
+    "robin": {
+      "id": "robin",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/teentitans/images/0/0a/Robin_2.png/revision/latest?cb=20261015134007",
+      "srcW": 1246,
+      "srcH": 1652,
+      "alpha": true,
+      "bytes": 37358
+    },
+    "billy-butcher": {
+      "id": "billy-butcher",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazons-the-boys/images/4/4d/Billy_Butcher_S5.png/revision/latest?cb=20260408015616",
+      "srcW": 700,
+      "srcH": 700,
+      "alpha": true,
+      "bytes": 31762
+    },
+    "aragorn": {
+      "id": "aragorn",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lotr/images/d/de/Viggo_Mortensen_as_Aragorn_in-chainmail-waist_up.jpg/revision/latest?cb=20240829043758",
+      "srcW": 640,
+      "srcH": 760,
+      "alpha": false,
+      "bytes": 70696
+    },
+    "legolas": {
+      "id": "legolas",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/lotr/images/b/be/Legolas_%284%29.jpg/revision/latest?cb=20250217002841",
+      "srcW": 1015,
+      "srcH": 1536,
+      "alpha": false,
+      "bytes": 20810
+    },
+    "doomsday": {
+      "id": "doomsday",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/a/a8/Batman_Superman_Vol_1_3.1_Doomsday_Textless.jpg/revision/latest?cb=20130925200353",
+      "srcW": 1500,
+      "srcH": 2278,
+      "alpha": false,
+      "bytes": 133562
+    },
+    "starlight": {
+      "id": "starlight",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/amazons-the-boys/images/3/39/Starlight_s3.jpg/revision/latest?cb=20221115060118",
+      "srcW": 2250,
+      "srcH": 3000,
+      "alpha": false,
+      "bytes": 44544
+    },
+    "ares": {
+      "id": "ares",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marvel_dc/images/8/8f/Wonder_Woman_Vol_2_6_Textless.jpg/revision/latest?cb=20171110194154",
+      "srcW": 736,
+      "srcH": 1131,
+      "alpha": false,
+      "bytes": 91730
+    },
+    "gambit": {
+      "id": "gambit",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/4/46/Uncanny_X-Men_Vol_6_12_Clarke_Variant_Textless.jpg/revision/latest?cb=20250314183728",
+      "srcW": 1448,
+      "srcH": 2048,
+      "alpha": false,
+      "bytes": 56762
+    },
+    "tempesta": {
+      "id": "tempesta",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/c/c5/Storm_Vol_5_1_Lee_Virgin_Variant.jpg/revision/latest?cb=20241005230535",
+      "srcW": 1821,
+      "srcH": 2800,
+      "alpha": false,
+      "bytes": 47854
+    },
+    "ciclope": {
+      "id": "ciclope",
+      "status": "ok",
+      "url": "https://static.wikia.nocookie.net/marveldatabase/images/a/ab/Cyclops_Vol_4_1_Crain_Virgin_Variant.jpg/revision/latest?cb=20260216055026",
+      "srcW": 1821,
+      "srcH": 2800,
+      "alpha": false,
+      "bytes": 56162
     }
   }
 }
