@@ -21,10 +21,22 @@ export interface EntranceRequest {
   cameraAfter?: PoseName | CameraPose | null;
   /** 'auto' plays the mythic cinematic when available. */
   mode?: 'auto' | 'archetype';
-  /** Called when a mythic title card should appear / disappear. */
-  onTitle?: (card: { title: string; subtitle: string } | null) => void;
+  /**
+   * Called when a mythic title card should appear / disappear. `pending` cards only put the HUD in cinema mode
+   * (the chrome steps back); the same card follows without `pending` when the cutscene reaches its title beat.
+   */
+  onTitle?: (card: MythicCard | null) => void;
   /** Layer the character's own signature flourish on its archetype entrance (default true). */
   signature?: boolean;
+  /** Dev (FX lab): play this mythic cinematic instead of the character's own. */
+  cinematicId?: string;
+}
+
+export interface MythicCard {
+  title: string;
+  subtitle: string;
+  /** cinema mode only: the card itself lands later (`CinematicDef.titleAt`) */
+  pending?: boolean;
 }
 
 export interface EntranceHandle {
@@ -57,7 +69,15 @@ export class EntranceDirector {
   }
 
   /** Resolve which choreography a character uses. */
-  static resolve(character: CharacterData, mode: 'auto' | 'archetype' = 'auto'): { fn: EntranceFn; cinematic: CinematicDef | null } {
+  static resolve(
+    character: CharacterData,
+    mode: 'auto' | 'archetype' = 'auto',
+    override?: string,
+  ): { fn: EntranceFn; cinematic: CinematicDef | null } {
+    if (override && MYTHIC_CINEMATICS[override]) {
+      const def = MYTHIC_CINEMATICS[override]!;
+      return { fn: def.fn, cinematic: def };
+    }
     const cid = character.vfx.mythicCinematicId;
     if (mode === 'auto' && character.rarity === 'mythic' && cid && MYTHIC_CINEMATICS[cid]) {
       const def = MYTHIC_CINEMATICS[cid]!;
@@ -97,7 +117,7 @@ class InternalHandle implements EntranceHandle {
     this.req = req;
     this.done = new Promise((r) => (this.resolveDone = r));
     const { character, slab } = req;
-    const { fn, cinematic } = EntranceDirector.resolve(character, req.mode);
+    const { fn, cinematic } = EntranceDirector.resolve(character, req.mode, req.cinematicId);
     this.cinematic = cinematic;
     this.kind = cinematic ? 'mythic' : 'archetype';
 
@@ -149,7 +169,8 @@ class InternalHandle implements EntranceHandle {
           .to(vfx.rm.post.edgeGlow, { value: 0.42, duration: 0.14, ease: 'power2.out' }, 0.36)
           .to(vfx.rm.post.edgeGlow, { value: 0.16, duration: 0.5, ease: 'power1.out' }, 0.5);
         void fx.cameraTo('mythic', { duration: 1.1, ease: 'power3.inOut' });
-        req.onTitle?.(cinematicCard(cinematic!, character));
+        const card = cinematicCard(cinematic!, character);
+        req.onTitle?.(cinematic!.titleAt === undefined ? card : { ...card, pending: true });
       } else {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
       }
@@ -177,6 +198,10 @@ class InternalHandle implements EntranceHandle {
     this.unregisterSlow = vfx.registerSlowable(this.master);
     this.master.add(pre, 0);
     this.master.add(tl, preDur);
+    if (cinematic?.titleAt !== undefined) {
+      const card = cinematicCard(cinematic, character);
+      this.master.call(() => req.onTitle?.(card), [], preDur + Math.max(0, Math.min(cinematic.titleAt, tl.duration())));
+    }
     // safety: never leave the slab hidden
     this.master.set(slab.group, { visible: true }, preDur + tl.duration());
     this.duration = preDur + tl.duration();

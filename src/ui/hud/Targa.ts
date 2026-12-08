@@ -150,7 +150,7 @@ export class Targa {
   }
 
   /** Mythic title card (cinema mode: the rest of the chrome steps back). */
-  showMythic(card: { title: string; subtitle: string } | null): void {
+  showMythic(card: { title: string; subtitle: string; pending?: boolean } | null): void {
     if (!card) {
       delete this.hudRoot.dataset.cinema;
       void dismiss(this.mythicEl, 'fade-lift', { duration: 200 });
@@ -160,6 +160,11 @@ export class Targa {
     void dismiss(this.bannerEl, 'pop', { immediate: true });
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
     this.hudRoot.dataset.cinema = '1';
+    // a cutscene is starting: the chrome steps back now, the card lands on the cutscene's title beat
+    if (card.pending) {
+      void dismiss(this.mythicEl, 'fade-lift', { immediate: true });
+      return;
+    }
 
     setText(this.mythicTitle, card.title);
     const cut = card.subtitle.indexOf(' — ');

@@ -16,7 +16,8 @@ import type { FxScope, VFXManager } from './VFXManager';
  *  - Spawn everything through `fx` (particles, meshes, lights, sounds, tweens, custom meshes via
  *    fx.add, per-frame hooks via fx.onUpdate). Timed spawns go through `tl.call(() => ..., [], t)`.
  *    Never add lights to the scene; use fx.light(). Never allocate inside per-frame hooks.
- *  - Durations: archetypes 0.8–1.2 s, mythic cinematics 2.2–2.8 s.
+ *  - Durations: archetypes 0.8–1.2 s; mythic cinematics are mini-cutscenes of 4.6–6.6 s (timeline time, built
+ *    with the cutscene kit in ./cutscene: camera shots and hard cuts, letterbox, speed ramps, apparition, cut-in).
  *  - Play the character's own SFX (`character.vfx.sfxKey`) at the signature moment.
  *  - Leave post/ambience/key light wherever you like: the director restores them afterwards.
  */
@@ -56,5 +57,10 @@ export interface CinematicDef {
   owner: string | null;
   /** Other roster ids the subtitle's line also fits: they get it after their own name instead of their tagline. */
   lineFits?: readonly string[];
+  /**
+   * Seconds into the cinematic timeline where the title card lands (the climax / hero frame). Until then the HUD
+   * only steps back for the cinema; omitted, the card shows as soon as the prelude starts.
+   */
+  titleAt?: number;
   fn: EntranceFn;
 }

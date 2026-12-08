@@ -6,6 +6,8 @@ import type { SceneManager } from '../engine/SceneManager';
 import type { AudioManager, PlayOptions, Voice } from '../engine/AudioManager';
 import type { MusicManager } from '../engine/MusicManager';
 import type { Slab } from '../engine/SlabFactory';
+import { warmApparitions } from './cutscene/apparition';
+import { createFlare } from './cutscene/optics';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { ParticlePool, expandBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
 import {
@@ -120,6 +122,7 @@ const POST_SCALARS: PostScalarKey[] = [
   'invert',
   'shock',
   'edgeGlow',
+  'letterbox',
 ];
 
 export interface EnvBaseline {
@@ -159,6 +162,8 @@ export class VFXManager {
   private readonly updatables = new Set<(dt: number, t: number) => void>();
   private hitStopLeft = 0;
   private hitStopScale = 1;
+  /** Speed ramp (cutscene slow motion), multiplies hit-stop: 1 = real time. */
+  private warp = 1;
   /** Timelines slowed by hit-stop (the active entrance / showdown choreography). */
   private readonly slowables = new Set<gsap.core.Animation>();
 
@@ -270,6 +275,9 @@ export class VFXManager {
     fx.track(ghost(park, stand, { opacity: 0 }));
     // the signature kit's few shared programs (sprites, glows, lit props)
     warmSignatureKit(fx, park);
+    // the cutscene kit: both apparition programs and the anamorphic flare
+    warmApparitions(fx, park, blank);
+    park.add(createFlare(fx, [0, 0, 0]).mesh);
     return fx;
   }
 
@@ -282,7 +290,7 @@ export class VFXManager {
   /** Register a choreography timeline that hit-stop should slow down. Returns unregister. */
   registerSlowable(anim: gsap.core.Animation): () => void {
     this.slowables.add(anim);
-    if (this.hitStopLeft > 0) anim.timeScale(this.hitStopScale);
+    if (this.hitStopLeft > 0 || this.warp !== 1) anim.timeScale(this.slowScale());
     return () => {
       this.slowables.delete(anim);
       anim.timeScale(1);
@@ -297,12 +305,36 @@ export class VFXManager {
   hitStop(duration = 0.07, scale = 0.04): void {
     this.hitStopLeft = Math.max(this.hitStopLeft, duration);
     this.hitStopScale = scale;
-    for (const a of this.slowables) a.timeScale(scale);
+    const s = this.slowScale();
+    for (const a of this.slowables) a.timeScale(s);
   }
 
   private endHitStop(): void {
     this.hitStopLeft = 0;
-    for (const a of this.slowables) a.timeScale(1);
+    const s = this.slowScale();
+    for (const a of this.slowables) a.timeScale(s);
+  }
+
+  /** Current playback rate of the slowable timelines: hit-stop × speed ramp. */
+  private slowScale(): number {
+    return (this.hitStopLeft > 0 ? this.hitStopScale : 1) * this.warp;
+  }
+
+  /** Current speed-ramp factor (1 = real time). */
+  get timeWarp(): number {
+    return this.warp;
+  }
+
+  /**
+   * Speed ramp: the registered choreography timelines and the particle clock run at `scale` (0.05..4) until it is
+   * set again. Cutscenes tween it through `FxScope.ramp()`; `restoreEnv()` puts it back to 1.
+   */
+  setTimeWarp(scale: number): void {
+    const v = Math.min(4, Math.max(0.05, scale));
+    if (v === this.warp) return;
+    this.warp = v;
+    const s = this.slowScale();
+    for (const a of this.slowables) a.timeScale(s);
   }
 
   /** Create a scoped toolkit: everything it spawns is cleaned up by `dispose()`. */
@@ -329,7 +361,8 @@ export class VFXManager {
     this.sm.rig.parallax = 1;
     this.sm.rig.breathing = 1;
     this.timeScale = 1;
-    if (this.hitStopLeft > 0) this.endHitStop();
+    this.warp = 1;
+    this.endHitStop();
   }
 
   /** Remove every live effect immediately (used when leaving a screen). */
@@ -346,7 +379,7 @@ export class VFXManager {
       this.hitStopLeft -= dt;
       if (this.hitStopLeft <= 0) this.endHitStop();
     }
-    const scale = (this.hitStopLeft > 0 ? this.hitStopScale : 1) * this.timeScale;
+    const scale = this.slowScale() * this.timeScale;
     this.simTime.value += dt * scale;
     // attract-mode cuts: the camera rig asks for the dip to black, the post chain draws it
     this.rm.post.curtain.value = this.sm.rig.fade;
@@ -599,6 +632,50 @@ export class FxScope {
   fov(delta = 4): void {
     this.vfx.sm.rig.punchFov(delta);
   }
+
+  /**
+   * Speed ramp (slow motion / overcrank) of the choreography and the particles: eases to `scale` in `inDur` real
+   * seconds, holds `hold`, eases back to 1 in `outDur` (omit `hold` to stay until the next ramp). Real time, so a
+   * ramp is never slowed by itself; restored to 1 by the director (and on dispose).
+   */
+  ramp(scale: number, o: { in?: number; hold?: number; out?: number; ease?: string } = {}): gsap.core.Timeline {
+    const v = this.vfx;
+    const proxy = { s: v.timeWarp };
+    const apply = () => v.setTimeWarp(proxy.s);
+    const tl = this.timeline();
+    tl.to(proxy, { s: scale, duration: Math.max(0.001, o.in ?? 0.12), ease: o.ease ?? 'power2.out', onUpdate: apply });
+    if (o.hold !== undefined) tl.to(proxy, { s: 1, duration: Math.max(0.001, o.out ?? 0.25), ease: 'power2.in', onUpdate: apply }, `+=${o.hold}`);
+    if (!this.warpRestore) {
+      this.warpRestore = true;
+      this.onDispose(() => v.setTimeWarp(1));
+    }
+    return tl;
+  }
+  private warpRestore = false;
+
+  /** Cinemascope bars 0..1 (restored by the director). */
+  letterbox(value: number, duration = 0.45, ease = 'power3.inOut'): gsap.core.Tween {
+    return this.post('letterbox', value, duration, ease);
+  }
+
+  /**
+   * Dip to black for a hard cut: closes in `close` s, holds `hold`, opens in `open` (real time). Reuses the
+   * camera rig's curtain (only the attract mode drives it otherwise); always reopened on dispose.
+   */
+  dip(o: { close?: number; hold?: number; open?: number; depth?: number } = {}): gsap.core.Timeline {
+    const rig = this.vfx.sm.rig;
+    const tl = this.timeline();
+    tl.to(rig, { fade: o.depth ?? 1, duration: Math.max(0.001, o.close ?? 0.06), ease: 'power2.in' });
+    tl.to(rig, { fade: 0, duration: Math.max(0.001, o.open ?? 0.14), ease: 'power2.out' }, `+=${o.hold ?? 0.04}`);
+    if (!this.dipRestore) {
+      this.dipRestore = true;
+      this.onDispose(() => {
+        rig.fade = 0;
+      });
+    }
+    return tl;
+  }
+  private dipRestore = false;
 
   hitStop(duration = 0.07, scale = 0.04): void {
     this.vfx.hitStop(duration, scale);

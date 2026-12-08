@@ -12,7 +12,7 @@ import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
 import { VFXManager } from '../vfx/VFXManager';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
-import { CINEMATIC_IDS } from '../vfx/mythicCinematics';
+import { CINEMATIC_IDS, MYTHIC_CINEMATICS } from '../vfx/mythicCinematics';
 import { InspectController } from '../game/InspectController';
 
 /**
@@ -69,8 +69,9 @@ function characterFor(key: string): CharacterData | undefined {
     return ROSTER.find((c) => c.vfx.archetype === a && c.rarity !== 'mythic') ?? ROSTER.find((c) => c.vfx.archetype === a);
   }
   if (key.startsWith('cine:')) {
-    const id = key.slice(5);
-    return ROSTER.find((c) => c.vfx.mythicCinematicId === id);
+    const [id, who] = key.slice(5).split('@');
+    if (who) return getCharacter(who);
+    return ROSTER.find((c) => c.vfx.mythicCinematicId === id) ?? (MYTHIC_CINEMATICS[id!]?.owner ? getCharacter(MYTHIC_CINEMATICS[id!]!.owner!) : undefined);
   }
   return getCharacter(key);
 }
@@ -171,9 +172,10 @@ export async function runLab(): Promise<void> {
       slab,
       tableSlabs,
       signature: !params.has('nosig'),
+      cinematicId: key.startsWith('cine:') ? key.slice(5).split('@')[0] : undefined,
       cameraAfter: 'reveal',
       onTitle: (card) => {
-        titleEl.innerHTML = card
+        titleEl.innerHTML = card && !card.pending
           ? `<div class="display text-[clamp(28px,4vw,56px)] text-paper">${card.title}</div><div class="label-mono mt-2 text-paper-dim">${card.subtitle}</div>`
           : '';
       },

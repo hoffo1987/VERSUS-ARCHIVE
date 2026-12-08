@@ -425,7 +425,7 @@ export class HUDController {
     this.live.polite(`Estrazione ${gs.drawIndex + 1} di 14: ${c.name}, ${c.series}`);
   }
 
-  mythicTitle(card: { title: string; subtitle: string } | null): void {
+  mythicTitle(card: { title: string; subtitle: string; pending?: boolean } | null): void {
     this.targa.showMythic(card);
   }
 

@@ -82,6 +82,11 @@ export interface PostUniforms {
   edgeColor: THREE.UniformNode<'color', THREE.Color>;
   /** Dip to black 0..1 (attract-mode cuts). Driven by the camera rig, not by effects. */
   curtain: THREE.UniformNode<'float', number>;
+  /**
+   * Cinemascope bars 0..1 (mythic cutscenes): at 1 a black bar covers `LETTERBOX_BAR` of the frame height at the
+   * top and at the bottom (≈ 2.39:1 on a 16:9 screen), with a hairline of `edgeColor` on the inner edge.
+   */
+  letterbox: THREE.UniformNode<'float', number>;
   /** Filmic contrast around middle grey (1 = linear): deeper blacks, livelier highlights. */
   contrast: THREE.UniformNode<'float', number>;
   /** Clamped unsharp-mask gain (set by the render scale: more when upscaling, less when supersampling). */
@@ -92,6 +97,8 @@ export interface PostUniforms {
 
 type ResizeListener = (width: number, height: number) => void;
 
+/** Height of one cinemascope bar (fraction of the frame) at `letterbox` = 1: ≈ 2.39:1 inside a 16:9 frame. */
+const LETTERBOX_BAR = 0.128;
 /** Full-screen flash gain; prefers-reduced-motion players get a much softer flash (photosensitivity). */
 const FLASH_GAIN = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.1 : 3.0;
 /** Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain (≈ 2560×1600 device pixels). */
@@ -233,6 +240,7 @@ export class RendererManager {
       edgeGlow: uniform(0),
       edgeColor: uniform(new THREE.Color('#E6B84C')),
       curtain: uniform(0),
+      letterbox: uniform(0),
       contrast: uniform(1.07),
       sharpen: uniform(0.3),
       texel: uniform(new THREE.Vector2(1 / 1920, 1 / 1080)),
@@ -481,6 +489,13 @@ export class RendererManager {
       base.addAssign(vec3(g, g, g));
       // dip to black
       base.mulAssign(float(1.0).sub(p.curtain));
+      // cinemascope bars: the frame closes from both edges, a kintsugi hairline rides the inner edge
+      const bar = p.letterbox.mul(LETTERBOX_BAR);
+      const edgeDist = min(screenUV.y, float(1.0).sub(screenUV.y));
+      const inBar = smoothstep(bar.add(0.0015), bar.sub(0.0015), edgeDist);
+      const hair = smoothstep(0.0022, 0.0, abs(edgeDist.sub(bar).sub(0.0024))).mul(smoothstep(0.0, 0.2, p.letterbox)).mul(0.55);
+      base.assign(mix(base, vec3(0.0), inBar));
+      base.addAssign(p.edgeColor.mul(hair));
       return vec4(base, 1.0);
     })();
     return graded;
