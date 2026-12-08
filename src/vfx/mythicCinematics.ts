@@ -51,6 +51,7 @@ import ankhseramCurse from './cinematics/ankhseram-curse';
 import kamusari from './cinematics/kamusari';
 import starForger from './cinematics/star-forger';
 import keeperOfTime from './cinematics/keeper-of-time';
+import alphaJudgment from './cinematics/alpha-judgment';
 import gravityBeam from './cinematics/gravity-beam';
 import viltrumConquest from './cinematics/viltrum-conquest';
 import celestialVote from './cinematics/celestial-vote';
@@ -121,6 +122,7 @@ const LIST: CinematicDef[] = [
   kamusari,
   starForger,
   keeperOfTime,
+  alphaJudgment,
   gravityBeam,
   viltrumConquest,
   celestialVote,
