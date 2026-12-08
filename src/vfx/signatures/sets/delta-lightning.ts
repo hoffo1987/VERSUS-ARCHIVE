@@ -11,10 +11,12 @@ import {
   spriteMat,
   canvasTex,
   fly,
+  orbit,
   popIn,
   sparks,
   smoke,
   shards,
+  flakes,
   motes,
   streaks,
   glint,
@@ -25,6 +27,9 @@ import {
   glow,
   poly,
   text,
+  radial,
+  shapeGeo,
+  starShape,
 } from '../kit';
 
 /**
@@ -96,6 +101,50 @@ function part(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mate
 /** Tween a world position to `to` on the signature timeline. */
 function moveTo(s: Sig, obj: THREE.Object3D, to: THREE.Vector3, t: number, dur: number, ease = 'power2.out'): void {
   s.tl.to(obj.position, { x: to.x, y: to.y, z: to.z, duration: dur, ease }, t);
+}
+
+/** Ribbon trail on `obj` between t0 and t1. */
+function trailFor(s: Sig, obj: THREE.Object3D, t0: number, t1: number, o: TrailOptions): void {
+  let stop: ((fade?: number) => void) | null = null;
+  s.at(t0, () => {
+    stop = s.fx.trail(obj, o);
+  });
+  s.at(t1, () => {
+    stop?.(0.2);
+  });
+}
+
+/** Orient `obj` so local +y runs along `dir` and its face turns toward `face`. */
+function aimY(obj: THREE.Object3D, dir: THREE.Vector3, face: THREE.Vector3): void {
+  const y = dir.clone().normalize();
+  const x = new THREE.Vector3().crossVectors(y, face).normalize();
+  const z = new THREE.Vector3().crossVectors(x, y);
+  obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+}
+
+/** Move `obj` along a polyline at constant speed. */
+function along(s: Sig, obj: THREE.Object3D, pts: readonly THREE.Vector3[], t: number, dur: number, ease = 'none'): void {
+  const acc: number[] = [0];
+  for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1]! + pts[i]!.distanceTo(pts[i - 1]!));
+  const total = acc[acc.length - 1]! || 1;
+  const st = { u: 0 };
+  obj.position.copy(pts[0]!);
+  s.tl.to(
+    st,
+    {
+      u: 1,
+      duration: dur,
+      ease,
+      onUpdate: () => {
+        const d = st.u * total;
+        let i = 1;
+        while (i < acc.length - 1 && acc[i]! < d) i++;
+        const seg = acc[i]! - acc[i - 1]!;
+        obj.position.lerpVectors(pts[i - 1]!, pts[i]!, seg > 0 ? Math.min(1, (d - acc[i - 1]!) / seg) : 1);
+      },
+    },
+    t,
+  );
 }
 
 /** Stroked circle (canvas). */
@@ -702,6 +751,509 @@ const SET: SignatureSet = {
     s.drop(timer.obj, T, 0.04);
     sfx(s, 0.12, 'vfx_slash', 0.35, 1.5);
     sfx(s, T, 'clash_hit', 0.42, 1.15);
+  },
+  // Thor (God of War) — a swig from the mead horn, the Thurisaz rune flares on the pedestal and Mjölnir is thrown
+  // around the slab in a crackling orbit before he calls it back.
+  'thor-gow': (s) => {
+    const CY = '#8FD8FF';
+    // the mead horn, tipped back
+    const horn = group(s, s.p(1.0, 0.42, 0.25));
+    faceCam(s, horn, Math.PI - 0.55);
+    part(horn, new THREE.ConeGeometry(0.085, 0.42, 16, 1, true), solidMat(s, '#D8C49A', { metal: 0.1, rough: 0.5, emissive: '#3A2E18', emissiveIntensity: 0.5 }));
+    part(horn, new THREE.TorusGeometry(0.085, 0.014, 6, 20), solidMat(s, '#A68B5B', { metal: 0.9, rough: 0.3 }), 0, -0.2, 0).rotation.x = Math.PI / 2;
+    popIn(s, horn, 0, 0.14);
+    s.tl.to(horn.rotation, { z: horn.rotation.z + 0.7, duration: 0.18, ease: 'power2.inOut' }, 0.12);
+    s.at(0.2, () => flakes(s, s.p(0.86, 0.6, 0.25), { shape: 'dot', color: ['#FFF6E0', '#F0D79A'], count: 12, spread: 0.06, size: [0.025, 0.05], speed: [0.6, 1.4], dir: [0, 1, 0], cone: 0.7, gravity: 3 }));
+    s.drop(horn, 0.5, 0.15);
+    // Thurisaz on the stone
+    emblem(
+      s,
+      (c, w) => {
+        const m = w / 2;
+        glow(c, '#FF5A2A', 16, () => {
+          ring(c, m, m, m * 0.92, w * 0.02, '#FFFFFF');
+          ring(c, m, m, m * 0.76, w * 0.01, '#FFFFFF');
+          c.strokeStyle = '#FFFFFF';
+          c.lineWidth = w * 0.035;
+          c.beginPath();
+          c.moveTo(m - w * 0.08, m - w * 0.26);
+          c.lineTo(m - w * 0.08, m + w * 0.26);
+          c.moveTo(m - w * 0.08, m - w * 0.14);
+          c.lineTo(m + w * 0.1, m);
+          c.lineTo(m - w * 0.08, m + w * 0.14);
+          c.stroke();
+          c.lineWidth = w * 0.012;
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * TAU;
+            const cx = m + Math.cos(a) * m * 0.84;
+            const cy = m + Math.sin(a) * m * 0.84;
+            c.beginPath();
+            c.moveTo(cx - w * 0.012, cy - w * 0.025);
+            c.lineTo(cx - w * 0.012, cy + w * 0.025);
+            c.lineTo(cx + w * 0.014, cy + (i % 2 ? -1 : 1) * w * 0.01);
+            c.stroke();
+          }
+        });
+      },
+      { t: 0.14, at: onDisc(s, 0, 0.05, 0.012), where: 'floor', w: 1.8, px: 512, blend: 'add', color: '#FF7A4A', hold: 0.6, spin: -0.4, pop: 0.16 },
+    );
+    lamp(s, 0.14, onDisc(s, 0, 0.3, 0.3), '#FF6A3A', 8, 0.7);
+    // Mjölnir: chunky head, short wrapped haft
+    const ham = group(s);
+    const iron = solidMat(s, '#5C6470', { metal: 0.9, rough: 0.35, emissive: '#10161E', emissiveIntensity: 0.5 });
+    part(ham, new THREE.BoxGeometry(0.3, 0.16, 0.16), iron);
+    part(ham, new THREE.BoxGeometry(0.32, 0.05, 0.17), solidMat(s, '#3A4048', { metal: 0.8, rough: 0.4 }));
+    part(ham, new THREE.CylinderGeometry(0.025, 0.028, 0.26, 8), solidMat(s, '#4A2E1C', { metal: 0.1, rough: 0.8 }), 0, -0.2, 0);
+    part(ham, new THREE.SphereGeometry(0.035, 10, 8), iron, 0, -0.34, 0);
+    const hR = s.right.clone().setY(0).normalize();
+    const hF = s.toCam.clone().setY(0).normalize();
+    const T0 = 0.26;
+    const DUR = 0.5;
+    popIn(s, ham, T0, 0.06, 1.45);
+    orbit(s, [ham], { t: T0, dur: DUR, radius: [1.15, 0.95], speed: 13, center: onDisc(s, 0, 0, 0.55), axisA: hR, axisB: hF, phase: Math.PI, face: true });
+    trailFor(s, ham, T0, T0 + DUR, { color: CY, width: 0.1, length: 16, intensity: 2.2 });
+    for (let i = 0; i < 5; i++) {
+      s.at(T0 + 0.05 + i * 0.09, () => {
+        const a = ham.position.clone();
+        s.fx.bolt(a, a.clone().setY(s.disc.y + 0.02), { color: i % 2 ? CY : '#FFFFFF', width: 0.01, jitter: 0.25, segments: 7, branches: 1, duration: 0.1, intensity: 6 });
+        sparks(s, a.clone().setY(s.disc.y + 0.03), { color: [CY, '#FFFFFF'], count: 6, speed: [1, 2.4] });
+      });
+    }
+    // recalled: up and out
+    s.tl.to(ham.position, { y: '+=2.4', duration: 0.18, ease: 'power3.in' }, T0 + DUR);
+    s.drop(ham, T0 + DUR + 0.2, 0.05);
+    s.at(T0 + DUR, () => {
+      s.fx.light(onDisc(s, 0, 0.4, 0.6), { color: CY, intensity: 12, duration: 0.4, distance: 5 });
+      s.fx.shake(0.15);
+    });
+    sfx(s, T0, 'card_whoosh', 0.4, 0.8);
+    sfx(s, T0 + 0.2, 'mythic_thunder', 0.3, 1.2);
+  },
+
+  // Ky Kiske — "Stun Edge!": a thrust of the Thunderseal looses a blade of lightning that skims off across the table,
+  // then the Holy Order's cross gleams behind him.
+  'ky-kiske': (s) => {
+    const B = '#9FD0FF';
+    const from = s.p(-0.62, -0.28, 0.35);
+    s.at(0, () => {
+      s.fx.slash(s.p(-0.75, -0.28, 0.35), { color: '#E6F2FF', angle: 0, length: 0.7, width: 0.04, duration: 0.12, intensity: 5 });
+      glint(s, from, { color: '#FFF6C0', size: 0.35 });
+    });
+    const edge = sprite(s, {
+      draw: (c, w, h) => {
+        glow(c, '#FFFFFF', 14, () => {
+          upoly(c, w, h, [
+            [0.02, 0.5],
+            [0.3, 0.18],
+            [0.42, 0.38],
+            [0.7, 0.12],
+            [0.98, 0.5],
+            [0.7, 0.88],
+            [0.42, 0.62],
+            [0.3, 0.82],
+          ], { fill: '#FFFFFF' });
+        });
+      },
+      w: 0.6,
+      aspect: 0.5,
+      at: from,
+      blend: 'add',
+      color: B,
+      opacity: 0,
+    });
+    s.tl.set(edge.mat, { opacity: 1 }, 0.06);
+    moveTo(s, edge.obj, s.p(-3.4, -0.32, 0.4), 0.06, 0.3, 'power1.in');
+    trailFor(s, edge.obj, 0.06, 0.36, { color: B, width: 0.12, length: 12, intensity: 2.4 });
+    for (let i = 0; i < 4; i++) {
+      s.at(0.08 + i * 0.05, () => {
+        const a = edge.obj.position.clone();
+        s.fx.bolt(a, a.clone().addScaledVector(s.up, (s.rng() - 0.5) * 0.5).addScaledVector(s.right, 0.25), { color: B, width: 0.006, jitter: 0.3, segments: 5, branches: 0, duration: 0.08, intensity: 5 });
+      });
+    }
+    s.drop(edge.obj, 0.36, 0.05);
+    lamp(s, 0.06, from, B, 10, 0.4);
+    // the Holy Order cross
+    const cross = emblem(
+      s,
+      (c, w, h) => {
+        glow(c, '#FFE066', 18, () => {
+          const t = w * 0.13;
+          poly(c, [
+            [w / 2 - t, h * 0.04],
+            [w / 2 + t, h * 0.04],
+            [w / 2 + t * 0.55, h * 0.3],
+            [w * 0.82, h * 0.25],
+            [w * 0.82, h * 0.39],
+            [w / 2 + t * 0.55, h * 0.34],
+            [w / 2 + t * 0.9, h * 0.96],
+            [w / 2 - t * 0.9, h * 0.96],
+            [w / 2 - t * 0.55, h * 0.34],
+            [w * 0.18, h * 0.39],
+            [w * 0.18, h * 0.25],
+            [w / 2 - t * 0.55, h * 0.3],
+          ], { fill: '#FFFFFF' });
+        });
+      },
+      { t: 0.3, w: 0.62, aspect: 1.5, px: 256, blend: 'add', color: '#FFF2B0', opacity: 0.95, hold: 0.45, pop: 0.18, drift: 1.06 },
+    );
+    cross.obj.position.copy(s.p(0.98, 0.42, -0.05));
+    lamp(s, 0.3, s.p(0.95, 0.45, 0.2), '#FFE066', 7, 0.6);
+    sfx(s, 0.04, 'card_whoosh', 0.35, 1.5);
+    sfx(s, 0.3, 'rarity_rare', 0.3, 1.2);
+  },
+
+  // Genichiro Ashina — a volley from his longbow thuds into the pedestal, then the Lightning of Tomoe: he catches the
+  // sky's bolt on his blade under the red mitsudomoe and hurls it back down.
+  'genichiro-ashina': (s) => {
+    const shaft = solidMat(s, '#5A3E26', { metal: 0.05, rough: 0.8 });
+    const tipM = solidMat(s, '#9AA0A8', { metal: 0.9, rough: 0.3 });
+    const flet = solidMat(s, '#E8E2D6', { metal: 0, rough: 0.9 });
+    for (let i = 0; i < 3; i++) {
+      const a = group(s);
+      a.scale.setScalar(1.7);
+      part(a, new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6), shaft, 0, 0.25, 0);
+      part(a, new THREE.ConeGeometry(0.02, 0.07, 4), tipM, 0, -0.03, 0).rotation.x = Math.PI;
+      for (const r of [0, Math.PI / 2]) {
+        const f = part(a, new THREE.PlaneGeometry(0.05, 0.1), flet, 0, 0.45, 0);
+        f.rotation.y = r;
+      }
+      const from = s.p(-2.4, 1.9, -0.3 + i * 0.1);
+      const land = onDisc(s, 0.55 + i * 0.17, 0.25 - i * 0.22, 0.04);
+      aimY(a, from.clone().sub(land), s.toCam);
+      const t = i * 0.06;
+      fly(s, a, { from, to: land, t, dur: 0.12, ease: 'none' });
+      s.at(t + 0.12, () => {
+        sparks(s, land, { color: ['#FFD9A0', '#FFFFFF'], count: 6, speed: [0.8, 2] });
+        smoke(s, land, { count: 2, size: [0.06, 0.12], rise: [0.05, 0.2] });
+      });
+      s.tl.to(a.rotation, { z: '+=0.06', duration: 0.04, yoyo: true, repeat: 3, ease: 'sine.inOut' }, t + 0.12);
+      s.drop(a, 0.95, 0.15);
+    }
+    // the mitsudomoe
+    const tomoe = emblem(
+      s,
+      (c, w) => {
+        const m = w / 2;
+        glow(c, '#FF3A2A', 14, () => {
+          for (let i = 0; i < 3; i++) {
+            const a = (i * TAU) / 3;
+            const hx = m + Math.cos(a) * m * 0.38;
+            const hy = m + Math.sin(a) * m * 0.38;
+            c.fillStyle = '#FFFFFF';
+            c.beginPath();
+            c.arc(hx, hy, m * 0.3, 0, TAU);
+            c.fill();
+            c.beginPath();
+            c.arc(m, m, m * 0.86, a - 0.2, a + 1.7);
+            c.arc(m, m, m * 0.62, a + 1.7, a + 0.6, true);
+            c.closePath();
+            c.fill();
+          }
+        });
+      },
+      { t: 0.28, w: 0.7, px: 256, blend: 'add', color: '#FF4A3A', opacity: 0.9, hold: 0.42, spin: 3, pop: 0.16 },
+    );
+    tomoe.obj.position.copy(s.p(-0.95, 1.25, -0.2));
+    // catch and throw
+    const blade = s.p(-0.82, 0.92, 0.2);
+    s.at(0.34, () => {
+      s.fx.bolt(s.p(-0.9, 3.4, 0), blade, { color: '#FFE08A', width: 0.025, jitter: 0.12, segments: 12, branches: 2, duration: 0.2, intensity: 6 });
+      s.fx.slash(s.p(-0.82, 0.68, 0.2), { color: '#FFE9B0', angle: Math.PI / 2 - 0.2, length: 0.55, width: 0.03, duration: 0.24, intensity: 5 });
+      glint(s, blade, { color: '#FFF2C0', size: 0.45 });
+      s.fx.light(blade, { color: '#FFD27A', intensity: 10, duration: 0.3, distance: 4 });
+    });
+    const hit = onDisc(s, 0.78, 0.1, 0.02);
+    s.at(0.52, () => {
+      s.fx.bolt(blade, hit, { color: '#FFE08A', width: 0.03, jitter: 0.14, segments: 12, branches: 3, duration: 0.22, intensity: 6 });
+      s.fx.shockwave(hit, { color: '#FFC94A', radius: 0.6, duration: 0.35, facing: 'y', intensity: 2.5, thickness: 0.12 });
+      sparks(s, hit, { color: ['#FFE08A', '#FFFFFF'], count: 18, speed: [2, 4.5] });
+      s.fx.light(hit, { color: '#FFC94A', intensity: 14, duration: 0.4, distance: 4 });
+      s.fx.flash('#FFF0C8', 0.12, 0.2);
+      s.fx.shake(0.18);
+    });
+    sfx(s, 0, 'card_whoosh', 0.3, 1.8);
+    sfx(s, 0.52, 'mythic_thunder', 0.35, 1.1);
+  },
+
+  // Jin Kazama — the Devil Gene's black tattoo burns up his arm, Heat Burst detonates in blue lightning around the slab,
+  // and a Heat Smash lands with a red-and-blue crack.
+  'jin-kazama': (s) => {
+    const R = '#D32F2F';
+    const B = '#4FC3F7';
+    const tat = emblem(
+      s,
+      (c, w, h) => {
+        glow(c, '#FF2A2A', 16, () => {
+          c.fillStyle = '#0C0C10';
+          c.strokeStyle = '#0C0C10';
+          c.lineCap = 'round';
+          // tribal flames curling off a spine
+          c.lineWidth = w * 0.11;
+          c.beginPath();
+          c.moveTo(w * 0.5, h * 0.95);
+          c.bezierCurveTo(w * 0.42, h * 0.7, w * 0.6, h * 0.45, w * 0.5, h * 0.05);
+          c.stroke();
+          for (let i = 0; i < 5; i++) {
+            const y = h * (0.82 - i * 0.16);
+            const sd = i % 2 ? 1 : -1;
+            c.beginPath();
+            c.moveTo(w * 0.5, y + h * 0.04);
+            c.quadraticCurveTo(w * (0.5 + sd * 0.5), y + h * 0.02, w * (0.5 + sd * 0.4), y - h * 0.16);
+            c.quadraticCurveTo(w * (0.5 + sd * 0.22), y - h * 0.06, w * 0.5, y - h * 0.06);
+            c.fill();
+          }
+        });
+      },
+      { t: 0, w: 0.75, aspect: 1.8, px: 256, at: s.p(-1.0, 0.15, 0.15), blend: 'alpha', hold: 0.5, pop: 0.14 },
+    );
+    s.tl.fromTo(tat.obj.position, { y: tat.obj.position.y - 0.15 }, { y: tat.obj.position.y, duration: 0.3, ease: 'power2.out', immediateRender: false }, 0);
+    lamp(s, 0.02, s.p(-0.95, 0.15, 0.35), R, 7, 0.5);
+    // Heat Burst
+    const HB = 0.24;
+    s.at(HB, () => {
+      s.fx.sphere(s.center, { color: B, radius: 1.05, duration: 0.42, mode: 'shell', intensity: 2.2, grow: 0.16 });
+      s.fx.shockwave(s.center, { color: '#BFEAFF', radius: 1.6, duration: 0.42, facing: 'camera', intensity: 2.6, thickness: 0.07 });
+      s.fx.light(s.p(0, 0, 0.6), { color: B, intensity: 14, duration: 0.5, distance: 5 });
+      s.fx.flash('#D8F2FF', 0.14, 0.2);
+    });
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + 0.2;
+      zap(s, HB + i * 0.02, s.p(Math.cos(a) * 0.55, Math.sin(a) * 0.85, 0.1), s.p(Math.cos(a) * 1.15, Math.sin(a) * 1.35, 0.1), { color: i % 2 ? B : '#FFFFFF', width: 0.008, jitter: 0.3, segments: 6, branches: 1, duration: 0.12, intensity: 6 });
+    }
+    // Heat Smash
+    const hit = s.p(0.88, -0.4, 0.32);
+    s.at(0.56, () => {
+      s.fx.slash(s.p(0.82, -0.55, 0.32), { color: R, angle: 1.0, length: 0.95, width: 0.08, duration: 0.16, intensity: 5, curve: 0.12 });
+      burst(s, { count: 22, at: hit, spread: 0.03, velocity: { cone: Math.PI, speed: [2, 5] }, life: [0.12, 0.3], size: [0.02, 0.05], color: [B, R, '#FFFFFF'], gravity: 2, drag: 2, shape: 'shard', spin: [-10, 10], intensity: [2.6, 3.6] });
+      s.fx.shockwave(hit, { color: '#FFB0A0', radius: 0.5, duration: 0.25, facing: 'camera', intensity: 3, thickness: 0.12 });
+      glint(s, hit, { color: '#FFFFFF', size: 0.5 });
+      s.fx.light(hit, { color: R, intensity: 14, duration: 0.35, distance: 4 });
+      s.fx.shake(0.22);
+      s.fx.hitStop(0.04);
+    });
+    sfx(s, HB, 'mythic_charge', 0.3, 1.4);
+    sfx(s, 0.56, 'clash_hit', 0.42, 1.0);
+  },
+
+  // Yennefer of Vengerberg — a violet portal tears open beside the slab in a gust of lilac (and gooseberries), a bolt
+  // of her lightning leaps from it, and the obsidian star on its velvet ribbon swings into the light.
+  'yennefer-di-vengerberg': (s) => {
+    const V = '#B06AFF';
+    const at = s.p(-1.0, 0.05, 0.15);
+    const portal = emblem(
+      s,
+      (c, w) => {
+        const m = w / 2;
+        radial(c, m, m, m * 0.6, [
+          [0, 'rgba(10,0,20,0.95)'],
+          [0.7, 'rgba(40,0,70,0.7)'],
+          [1, 'rgba(40,0,70,0)'],
+        ]);
+        glow(c, '#C99BFF', 14, () => {
+          c.strokeStyle = '#FFFFFF';
+          for (let k = 0; k < 5; k++) {
+            c.lineWidth = w * (0.02 - k * 0.002);
+            c.beginPath();
+            for (let i = 0; i <= 40; i++) {
+              const u = i / 40;
+              const a = (k / 5) * TAU + u * 4.2;
+              const r = m * (0.92 - u * 0.62);
+              if (i) c.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+              else c.moveTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+            }
+            c.stroke();
+          }
+        });
+      },
+      { t: 0, at, w: 0.95, px: 256, blend: 'add', color: V, hold: 0.62, spin: -5, pop: 0.2, ease: 'power3.out' },
+    );
+    portal.obj.scale.y = 1.3;
+    s.at(0.08, () => flakes(s, at, { shape: 'feather', color: ['#C8A2E8', '#E8D8F5', '#7A4AA8'], count: 18, spread: 0.2, size: [0.035, 0.06], speed: [0.6, 1.6], dir: s.right, cone: 0.9, gravity: 0.6 }));
+    lamp(s, 0.04, at, V, 10, 0.7);
+    s.at(0.22, () => {
+      s.fx.bolt(at, onDisc(s, -0.55, 0.45, 0.02), { color: '#D7B8FF', width: 0.018, jitter: 0.2, segments: 10, branches: 2, duration: 0.18, intensity: 6 });
+      sparks(s, onDisc(s, -0.55, 0.45, 0.03), { color: [V, '#FFFFFF'], count: 12 });
+    });
+    // the obsidian star
+    const pend = group(s, s.p(0.92, 1.12, 0.2));
+    faceCam(s, pend);
+    part(pend, new THREE.BoxGeometry(0.012, 0.36, 0.004), solidMat(s, '#141018', { metal: 0.1, rough: 0.9 }), 0, -0.18, 0);
+    const star = part(pend, shapeGeo(starShape(0.12, 0.05, 8), 0.025, 0.006), solidMat(s, '#1A1222', { metal: 0.6, rough: 0.12, emissive: '#7A44C8', emissiveIntensity: 1.1 }), 0, -0.4, 0);
+    part(pend, new THREE.OctahedronGeometry(0.03, 0), solidMat(s, '#E8F0FF', { metal: 0.3, rough: 0.05, emissive: '#8090B0', emissiveIntensity: 0.8 }), 0, -0.4, 0.02);
+    popIn(s, pend, 0.24, 0.16, 1.6);
+    s.tl.fromTo(pend.rotation, { z: pend.rotation.z + 0.5 }, { z: pend.rotation.z, duration: 0.6, ease: 'elastic.out(1, 0.35)', immediateRender: false }, 0.24);
+    s.tl.to(star.rotation, { y: TAU, duration: 0.6, ease: 'power2.out' }, 0.24);
+    lamp(s, 0.26, s.p(0.92, 0.55, 0.5), '#E8E3D9', 7, 0.6);
+    s.at(0.44, () => glint(s, s.p(0.92, 0.48, 0.3), { color: '#FFFFFF', size: 0.45 }));
+    s.drop(pend, 0.9, 0.18);
+    sfx(s, 0, 'mythic_portal', 0.35, 1.2);
+    sfx(s, 0.44, 'rarity_rare', 0.25, 1.4);
+  },
+
+  // Wasp — Janet shrinks to a glowing speck on buzzing wings, zig-zags round the slab and lands two "Wasp's Sting"
+  // bio-electric blasts.
+  wasp: (s) => {
+    const Y = '#FFD23A';
+    const bug = group(s);
+    s.billboard(bug);
+    part(bug, new THREE.SphereGeometry(0.05, 10, 8), glowMat(s, '#FFF4C0', { intensity: 4 }).material);
+    const wingMat = spriteMat(
+      s,
+      canvasTex(s, (c, w, h) => {
+        c.fillStyle = 'rgba(220,240,255,0.85)';
+        c.beginPath();
+        c.ellipse(w * 0.3, h * 0.45, w * 0.26, h * 0.18, -0.5, 0, TAU);
+        c.ellipse(w * 0.7, h * 0.45, w * 0.26, h * 0.18, 0.5, 0, TAU);
+        c.fill();
+      }, 128, 0.6),
+      { blend: 'add', color: '#FFFFFF' },
+    );
+    const wings = part(bug, new THREE.PlaneGeometry(0.4, 0.24), wingMat, 0, 0.045, -0.01);
+    s.tl.to(wings.scale, { y: 0.2, duration: 0.03, yoyo: true, repeat: 15, ease: 'none' }, 0);
+    const pts = [s.p(-1.1, 0.9, 0.3), s.p(-0.7, 0.2, 0.35), s.p(-0.95, -0.4, 0.3), s.p(0.85, 0.7, 0.3), s.p(0.7, 0.0, 0.35), s.p(0.95, -0.35, 0.3)];
+    const D = 0.46;
+    along(s, bug, pts, 0, D, 'power1.inOut');
+    trailFor(s, bug, 0, D, { color: Y, width: 0.035, length: 14, intensity: 2 });
+    const last = pts[pts.length - 1]!;
+    for (let i = 0; i < 2; i++) {
+      const tgt = onDisc(s, 0.35 + i * 0.35, 0.45 - i * 0.25, 0.02);
+      s.at(D + i * 0.1, () => {
+        s.fx.bolt(last, tgt, { color: Y, width: 0.012, jitter: 0.18, segments: 8, branches: 1, duration: 0.12, intensity: 6 });
+        sparks(s, tgt, { color: [Y, '#FFFFFF'], count: 10 });
+        s.fx.light(tgt, { color: Y, intensity: 9, duration: 0.3, distance: 3 });
+      });
+    }
+    s.drop(bug, D + 0.25, 0.12);
+    sfx(s, 0, 'mythic_charge', 0.2, 2.2);
+    sfx(s, D, 'vfx_lightning', 0.3, 1.6);
+  },
+
+  // Miles Morales — his spider emblem is sprayed beside the slab Brooklyn-style (red drips and all), then a Venom
+  // Strike pops off the other side in yellow bio-electricity.
+  'miles-morales': (s) => {
+    const RED = '#E0141E';
+    const tagAt = s.p(-1.0, 0.25, -0.05);
+    for (let i = 0; i < 4; i++) {
+      s.at(i * 0.05, () => smoke(s, s.p(-1.0 + (i - 1.5) * 0.12, 0.3 - i * 0.05, 0.05), { count: 3, color: ['#1A1A1A', '#B0141C'], size: [0.06, 0.12], rise: [0.05, 0.2], opacity: [0.25, 0.4] }));
+    }
+    emblem(
+      s,
+      (c, w, h) => {
+        const m = w / 2;
+        // red spray splatter with drips
+        radial(c, m, h * 0.42, w * 0.46, [
+          [0, 'rgba(224,20,30,0.85)'],
+          [0.75, 'rgba(224,20,30,0.55)'],
+          [1, 'rgba(224,20,30,0)'],
+        ]);
+        c.strokeStyle = 'rgba(200,16,24,0.9)';
+        c.lineWidth = w * 0.025;
+        for (const [x, l] of [[0.34, 0.3], [0.5, 0.42], [0.62, 0.22], [0.72, 0.34]] as const) {
+          c.beginPath();
+          c.moveTo(w * x, h * 0.6);
+          c.lineTo(w * x, h * (0.6 + l * 0.6));
+          c.stroke();
+        }
+        // the spider
+        c.fillStyle = '#0B0B0C';
+        c.beginPath();
+        c.ellipse(m, h * 0.34, w * 0.05, h * 0.06, 0, 0, TAU);
+        c.ellipse(m, h * 0.47, w * 0.075, h * 0.1, 0, 0, TAU);
+        c.fill();
+        c.strokeStyle = '#0B0B0C';
+        c.lineWidth = w * 0.03;
+        for (const sd of [-1, 1]) {
+          for (let i = 0; i < 4; i++) {
+            const y0 = h * (0.36 + i * 0.05);
+            c.beginPath();
+            c.moveTo(m, y0);
+            c.lineTo(m + sd * w * 0.18, y0 + h * (i < 2 ? -0.1 + i * 0.05 : 0.02 + (i - 2) * 0.06));
+            c.lineTo(m + sd * w * (0.26 - i * 0.02), y0 + h * (i < 2 ? -0.02 + i * 0.06 : 0.14 + (i - 2) * 0.08));
+            c.stroke();
+          }
+        }
+      },
+      { t: 0.04, at: tagAt, w: 0.85, aspect: 1.1, px: 256, blend: 'alpha', hold: 0.6, pop: 0.14, ease: 'power2.out' },
+    );
+    lamp(s, 0.04, s.p(-0.95, 0.25, 0.25), RED, 6, 0.5);
+    // Venom Strike
+    const hit = s.p(0.9, -0.38, 0.32);
+    s.at(0.36, () => {
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + s.rng();
+        s.fx.bolt(hit, s.p(0.9 + Math.cos(a) * 0.45, -0.38 + Math.sin(a) * 0.45, 0.32), { color: i % 2 ? '#FFE14A' : '#BFF3FF', width: 0.01, jitter: 0.3, segments: 6, branches: 1, duration: 0.12, intensity: 6 });
+      }
+      s.fx.shockwave(hit, { color: '#FFE88A', radius: 0.6, duration: 0.3, facing: 'camera', intensity: 3, thickness: 0.1 });
+      streaks(s, hit, s.right, { color: ['#FFE14A', '#FFFFFF'], count: 12, spread: [0.05, 0.25, 0.08] });
+      glint(s, hit, { color: '#FFF6C0', size: 0.5 });
+      s.fx.light(hit, { color: '#FFD23A', intensity: 14, duration: 0.4, distance: 4 });
+      s.fx.shake(0.2);
+    });
+    sfx(s, 0, 'vfx_stealth', 0.3, 1.6);
+    sfx(s, 0.36, 'mythic_punch', 0.4, 1.3);
+  },
+
+  // Starlight — she drinks the light in: sparks from every lamp around stream into her hands... and she gives it back
+  // as a blinding white-gold blast.
+  starlight: (s) => {
+    const G = '#FFD54A';
+    const hand = s.p(0.86, -0.18, 0.35);
+    const srcs = [s.p(1.9, 1.2, -0.3), s.p(1.6, -0.9, 0.2), s.p(0.3, 1.5, -0.2), s.p(1.9, 0.3, 0.3), s.p(-0.4, 1.3, -0.3), s.p(1.4, 1.6, 0)];
+    srcs.forEach((from, i) => {
+      const o = prop(s, new THREE.SphereGeometry(0.03, 8, 6), glowMat(s, i % 2 ? '#FFFFFF' : G, { intensity: 4 }).material);
+      const t = i * 0.025;
+      fly(s, o, { from, to: hand, t, dur: 0.22, arc: 0.1, ease: 'power2.in', trail: { color: '#FFF1B0', width: 0.025, length: 8 } });
+      s.drop(o, t + 0.22, 0.03);
+    });
+    s.at(0.08, () => s.fx.sphere(hand, { color: '#FFF4C8', radius: 0.12, duration: 0.3, mode: 'energy', intensity: 4, grow: 0.22 }));
+    const T = 0.34;
+    s.at(T, () => {
+      s.fx.sphere(hand, { color: '#FFFFFF', radius: 0.3, duration: 0.3, mode: 'energy', intensity: 5, grow: 0.05 });
+      s.fx.beam(hand, s.p(3.8, -0.1, 0.4), { color: '#FFF0B0', width: 0.22, duration: 0.3, intensity: 5, attack: 0.02 });
+      glint(s, hand, { color: '#FFFFFF', size: 0.8, life: 0.4 });
+      burst(s, { count: 22, at: hand, spread: 0.05, velocity: { cone: Math.PI, speed: [1.5, 3.5] }, life: [0.3, 0.6], size: [0.025, 0.045], color: [G, '#FFFFFF'], drag: 1.5, shape: 'star', intensity: [2.4, 3.4] });
+      s.fx.light(hand, { color: '#FFF4D0', intensity: 18, duration: 0.5, distance: 5 });
+      s.fx.flash('#FFF8E0', 0.2, 0.25);
+      s.fx.shake(0.15);
+    });
+    sfx(s, 0, 'mythic_charge', 0.3, 1.5);
+    sfx(s, T, 'mythic_laser', 0.35, 1.4);
+  },
+
+  // Storm — the weather answers: thunderheads boil over the slab, rain lashes down, a ring of wind tears round the
+  // pedestal and she drops three bolts in a row.
+  tempesta: (s) => {
+    const W = '#DCE8FF';
+    s.at(0, () => {
+      burst(s, { count: 20, at: s.p(0, 1.45, -0.25), spread: [1.2, 0.12, 0.3], velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.1, 0.35] }, life: [0.9, 1.2], size: [0.3, 0.5], endScale: 1.6, color: ['#3A4050', '#2A2F3C', '#505868'], drag: 1.5, shape: 'smoke', blend: 'alpha', spin: [-0.6, 0.6], intensity: [0.5, 0.7] });
+    });
+    // rain
+    for (let i = 0; i < 4; i++) {
+      s.at(0.1 + i * 0.1, () => {
+        for (const sd of [-1, 1]) streaks(s, s.p(sd * 0.95, 0.5, 0.1), [0, -1, 0], { color: ['#AFC8FF', W], count: 8, spread: [0.35, 0.4, 0.3], speed: [7, 10], life: [0.1, 0.18] });
+      });
+    }
+    // wind
+    s.at(0.05, () => {
+      burst(s, { count: 30, at: onDisc(s, 0, 0, 0.2), ring: { radius: [0.85, 1.05] }, velocity: { swirl: [4, 6], speed: [0.1, 0.4], dir: [0, 1, 0], cone: 0.3 }, life: [0.5, 0.8], size: [0.02, 0.035], color: [W, '#FFFFFF'], drag: 0.4, shape: 'spark', stretch: 0.09, intensity: [1.8, 2.6] });
+    });
+    // three strikes
+    const hits = [onDisc(s, -0.85, 0.2, 0.02), onDisc(s, 0.88, 0.1, 0.02), onDisc(s, 0.1, -0.75, 0.02)];
+    hits.forEach((h, i) => {
+      const t = 0.24 + i * 0.11;
+      s.at(t, () => {
+        s.fx.bolt(h.clone().setY(h.y + 3.2).addScaledVector(s.right, (s.rng() - 0.5) * 0.6), h, { color: i === 1 ? '#FFFFFF' : '#C8DAFF', width: 0.03, jitter: 0.12, segments: 14, branches: 3, duration: 0.2, intensity: 7 });
+        s.fx.shockwave(h, { color: W, radius: 0.5, duration: 0.3, facing: 'y', intensity: 2.5, thickness: 0.12 });
+        sparks(s, h, { color: [W, '#FFFFFF'], count: 14 });
+        s.fx.light(h, { color: '#C8DAFF', intensity: 14, duration: 0.35, distance: 4 });
+        if (i === 2) {
+          s.fx.flash('#E8F0FF', 0.18, 0.22);
+          s.fx.shake(0.22);
+        }
+      });
+    });
+    sfx(s, 0, 'card_whoosh', 0.3, 0.6);
+    sfx(s, 0.24, 'mythic_thunder', 0.45, 1.0);
   },
 };
 
