@@ -5,7 +5,9 @@ import {
   type Sig,
   type SignatureSet,
   type SpriteHandle,
+  burst,
   canvasTex,
+  embers,
   emblem,
   flakes,
   fly,
@@ -489,6 +491,171 @@ const drawSkyCrack: Draw = (c, w, h) => {
   });
 };
 
+/** Small full bat (canvas unit outline, y down), mirrored from its right half. */
+const BAT_HALF: readonly Pt[] = [
+  [0, 0.34], [0.05, 0.2], [0.08, 0.3], [0.22, 0.2], [0.38, 0.16], [0.5, 0.32], [0.42, 0.34], [0.38, 0.46], [0.3, 0.42],
+  [0.24, 0.54], [0.16, 0.48], [0.08, 0.6], [0, 0.7],
+];
+const BAT: readonly Pt[] = [...BAT_HALF, ...BAT_HALF.slice(1, -1).reverse().map(([x, y]): Pt => [-x, y])];
+const drawBat =
+  (fill: string, rim: string): Draw =>
+  (c, w, h) =>
+    glow(c, rim, 8, () => poly(c, BAT.map(([x, y]): [number, number] => [w / 2 + x * w * 0.95, y * h]), { fill, stroke: rim, lineWidth: 2 }));
+
+/** Insect wing (translucent, veined), root at the left. */
+const drawInsectWing =
+  (tint: string, vein: string): Draw =>
+  (c, w, h) => {
+    const shape = () => {
+      c.beginPath();
+      c.moveTo(w * 0.03, h * 0.5);
+      c.bezierCurveTo(w * 0.3, h * 0.02, w * 0.85, h * 0.05, w * 0.97, h * 0.4);
+      c.bezierCurveTo(w * 0.9, h * 0.8, w * 0.4, h * 0.85, w * 0.03, h * 0.5);
+      c.closePath();
+    };
+    shape();
+    c.fillStyle = tint;
+    c.fill();
+    glow(c, vein, 10, () => {
+      c.strokeStyle = vein;
+      c.lineWidth = w * 0.012;
+      shape();
+      c.stroke();
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.moveTo(w * 0.05, h * 0.5);
+        c.quadraticCurveTo(w * 0.5, h * (0.25 + i * 0.14), w * (0.9 - i * 0.1), h * (0.3 + i * 0.13));
+        c.stroke();
+      }
+    });
+  };
+
+/** Shadow-ant head: dark chitin, mandibles and two burning compound eyes. */
+const drawAntHead: Draw = (c, w, h) => {
+  const cx = w / 2;
+  poly(c, [[cx - w * 0.3, h * 0.3], [cx - w * 0.12, h * 0.1], [cx + w * 0.12, h * 0.1], [cx + w * 0.3, h * 0.3], [cx + w * 0.24, h * 0.66], [cx, h * 0.78], [cx - w * 0.24, h * 0.66]], { fill: '#151018', stroke: '#8E5BFF', lineWidth: 3 });
+  for (const sx of [-1, 1]) {
+    poly(c, [[cx + sx * w * 0.14, h * 0.7], [cx + sx * w * 0.3, h * 0.84], [cx + sx * w * 0.1, h * 0.98], [cx + sx * w * 0.2, h * 0.84]], { fill: '#151018', stroke: '#8E5BFF', lineWidth: 3 });
+    c.strokeStyle = '#8E5BFF';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(cx + sx * w * 0.08, h * 0.12);
+    c.quadraticCurveTo(cx + sx * w * 0.2, h * -0.05, cx + sx * w * 0.42, h * 0.04);
+    c.stroke();
+    glow(c, '#B48CFF', 22, () => poly(c, [[cx + sx * w * 0.05, h * 0.34], [cx + sx * w * 0.25, h * 0.3], [cx + sx * w * 0.2, h * 0.46], [cx + sx * w * 0.06, h * 0.44]], { fill: '#E6D8FF' }));
+  }
+};
+
+const drawHexCounter: Draw = (c, w, h) => {
+  const cx = w / 2;
+  const cy = h / 2;
+  glow(c, '#F2D16B', 18, () => {
+    for (let i = 0; i < 2; i++) {
+      const r = w * (0.46 - i * 0.08);
+      const pts: [number, number][] = [];
+      for (let k = 0; k < 6; k++) pts.push([cx + Math.cos((k * TAU) / 6) * r, cy + Math.sin((k * TAU) / 6) * r]);
+      poly(c, pts, { stroke: i ? '#FFF2C0' : '#F2D16B', lineWidth: w * (0.03 - i * 0.012) });
+    }
+  });
+  radial(c, cx, cy, w * 0.34, [[0, 'rgba(255,240,190,0.5)'], [1, 'rgba(242,209,107,0)']]);
+};
+
+/** Umbran clock: Jeanne's moon-and-runes watch face. */
+const drawUmbran: Draw = (c, w, h) => {
+  const cx = w / 2;
+  const cy = h / 2;
+  glow(c, '#FF4060', 16, () => {
+    c.strokeStyle = '#E8E8EC';
+    c.lineWidth = w * 0.014;
+    for (const r of [0.46, 0.38]) {
+      c.beginPath();
+      c.arc(cx, cy, w * r, 0, TAU);
+      c.stroke();
+    }
+  });
+  for (let i = 0; i < 12; i++) {
+    const a = (i * TAU) / 12;
+    text(c, '☽☉✦◇'.charAt(i % 4), { x: cx + Math.cos(a) * w * 0.42, y: cy + Math.sin(a) * w * 0.42, size: w * 0.05, font: 'serif', fill: '#E8E8EC' });
+  }
+  glow(c, '#C8102E', 18, () => {
+    c.fillStyle = '#C8102E';
+    c.beginPath();
+    c.arc(cx, cy, w * 0.24, 0, TAU);
+    c.fill();
+  });
+  c.fillStyle = '#0E0F12';
+  c.beginPath();
+  c.arc(cx + w * 0.08, cy - w * 0.03, w * 0.21, 0, TAU);
+  c.fill();
+  c.strokeStyle = '#E8E8EC';
+  c.lineWidth = w * 0.012;
+  c.beginPath();
+  c.moveTo(cx, cy);
+  c.lineTo(cx, cy - w * 0.32);
+  c.moveTo(cx, cy);
+  c.lineTo(cx + w * 0.2, cy + w * 0.1);
+  c.stroke();
+};
+
+/** Badeline: floating-haired silhouette (a dark reflection mid-dash), facing right. */
+const drawBadeline: Draw = (c, w, h) => {
+  glow(c, '#E0294B', 14, () => {
+    c.fillStyle = '#8E3BA8';
+    c.strokeStyle = '#8E3BA8';
+    c.lineCap = 'round';
+    c.lineWidth = w * 0.07;
+    for (let i = 0; i < 4; i++) {
+      c.beginPath();
+      c.moveTo(w * 0.5, h * 0.24);
+      c.bezierCurveTo(w * (0.36 - i * 0.04), h * (0.05 + i * 0.02), w * (0.2 - i * 0.03), h * (0.3 + i * 0.06), w * (0.12 - i * 0.02), h * (0.12 + i * 0.1));
+      c.stroke();
+    }
+    ell(c, w * 0.52, h * 0.26, w * 0.11, h * 0.09, '#8E3BA8');
+    poly(c, [[w * 0.44, h * 0.34], [w * 0.62, h * 0.34], [w * 0.66, h * 0.62], [w * 0.4, h * 0.62]], { fill: '#6A2A84' });
+    c.lineWidth = w * 0.06;
+    c.strokeStyle = '#4A1E5E';
+    c.beginPath();
+    c.moveTo(w * 0.46, h * 0.62);
+    c.lineTo(w * 0.36, h * 0.86);
+    c.moveTo(w * 0.6, h * 0.62);
+    c.lineTo(w * 0.74, h * 0.82);
+    c.stroke();
+  });
+  ell(c, w * 0.56, h * 0.25, w * 0.018, h * 0.016, '#FF4A6A');
+};
+
+/** The Rune of Destined Death: thorned strands braided into a twisted spire. */
+const drawDestinedDeath: Draw = (c, w, h) => {
+  const cx = w / 2;
+  const strand = (ph: number, col: string, lw: number) => {
+    c.strokeStyle = col;
+    c.lineWidth = lw;
+    c.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40;
+      const x = cx + Math.sin(u * TAU * 1.6 + ph) * w * 0.2 * (1 - u * 0.6);
+      const y = h * (0.95 - u * 0.9);
+      if (i) c.lineTo(x, y);
+      else c.moveTo(x, y);
+    }
+    c.stroke();
+  };
+  glow(c, '#FF2A3A', 22, () => {
+    for (let k = 0; k < 3; k++) strand((k * TAU) / 3, '#A3162B', w * 0.05);
+  });
+  for (let k = 0; k < 3; k++) strand((k * TAU) / 3, '#0A0406', w * 0.025);
+  c.strokeStyle = '#E8DCC6';
+  c.lineWidth = w * 0.012;
+  for (let i = 0; i < 7; i++) {
+    const y = h * (0.85 - i * 0.11);
+    const x = cx + Math.sin(i * 2.4) * w * 0.12;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + (i % 2 ? 1 : -1) * w * 0.12, y - h * 0.05);
+    c.stroke();
+  }
+};
+
 /* ── the set ─────────────────────────────────────────────────────────────── */
 
 const SET: SignatureSet = {
@@ -886,6 +1053,304 @@ const SET: SignatureSet = {
       s.fx.sfx('mythic_rumble', { volume: 0.44, rate: 0.9 });
     });
     word(s, 'ZEHAHAHA!', { t: 0.5, w: 1.35, where: 'above', fill: '#E8E2D0', stroke: '#2A1B3D', skew: -0.12, hold: 0.42 });
+  },
+  // Shalltear — the Spuit Lance, a crimson spiral-grooved spike, thrusts up at her side and drinks: drops of blood are
+  // pulled out of the air into its grooves... «...de arinsu!»
+  'shalltear-bloodfallen': (s) => {
+    const g = rig(s, s.p(0.95, -0.35, 0.3));
+    g.scale.setScalar(1.45);
+    const lance = s.fx.add(new THREE.Group(), g);
+    lance.rotation.z = 0.42;
+    const crimson = solidMat(s, '#9A0F30', { metal: 0.8, rough: 0.25, emissive: '#B0123A', emissiveIntensity: 0.5 });
+    prop(s, new THREE.ConeGeometry(0.1, 1.25, 20), crimson, [0, 0.62, 0], lance);
+    const helix: THREE.Vector3[] = [];
+    for (let i = 0; i <= 40; i++) {
+      const u = i / 40;
+      const r = 0.1 * (1 - u) + 0.006;
+      helix.push(new THREE.Vector3(Math.cos(u * TAU * 3) * r, u * 1.25, Math.sin(u * TAU * 3) * r));
+    }
+    const groove = glowMat(s, '#FF4A6A', { intensity: 1.4 });
+    prop(s, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helix), 80, 0.008, 5, false), groove.material, undefined, lance);
+    prop(s, new THREE.TorusGeometry(0.12, 0.02, 8, 24), solidMat(s, '#E6E1EE', { metal: 0.9, rough: 0.2 }), [0, 0, 0], lance).rotation.x = Math.PI / 2;
+    prop(s, new THREE.CylinderGeometry(0.022, 0.022, 0.3, 8), solidMat(s, '#2A0A14', { metal: 0.4, rough: 0.5 }), [0, -0.16, 0], lance);
+    const base = g.position.clone();
+    const ax = s.up.clone().multiplyScalar(Math.cos(0.42)).addScaledVector(s.right, -Math.sin(0.42));
+    s.tl.fromTo(g.position, { x: base.x - ax.x * 0.9, y: base.y - ax.y * 0.9, z: base.z - ax.z * 0.9 }, { x: base.x, y: base.y, z: base.z, duration: 0.14, ease: 'power4.out', immediateRender: true }, 0);
+    s.at(0, () => s.fx.sfx('mythic_sword_draw', { volume: 0.36, rate: 1.15 }));
+    s.at(0.12, () => glint(s, worldOf(lance, 0, 1.25, 0), { color: '#FFD0DA', size: 0.44 }));
+    const blood = solidMat(s, '#8A0016', { metal: 0.2, rough: 0.15, emissive: '#5A0010', emissiveIntensity: 0.9 });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU;
+      const at = s.p(0.6 + Math.cos(a) * 0.7, 0.35 + Math.sin(a) * 0.6, 0.15);
+      const d = prop(s, new THREE.SphereGeometry(0.024, 8, 6), blood, at);
+      popIn(s, d, 0.18 + i * 0.012, 0.1);
+      s.at(0.3 + i * 0.02, () => {
+        const tip = worldOf(lance, 0, 0.5 + (i % 3) * 0.2, 0);
+        moveTo(s, d, tip, s.tl.time(), 0.16, { ease: 'power2.in', trail: '#C0123A', width: 0.02, onArrive: () => (d.visible = false) });
+      });
+      s.drop(d, 0.6, 0.02);
+    }
+    s.tl.to(groove.intensity, { value: 4, duration: 0.15, ease: 'power2.out' }, 0.44);
+    s.tl.to(crimson, { emissiveIntensity: 1.4, duration: 0.15, yoyo: true, repeat: 1 }, 0.44);
+    s.at(0.46, () => {
+      s.fx.light(worldOf(lance, 0, 0.6, 0), { color: '#FF2A4A', intensity: 10, duration: 0.45 });
+      s.fx.sfx('synergy_link', { volume: 0.3, rate: 0.75 });
+    });
+    word(s, '...de arinsu!', { t: 0.5, w: 1.1, at: s.p(-0.85, 1.05, 0.05), font: 'serif', italic: true, fill: '#E6E1EE', stroke: '#B0123A', hold: 0.4 });
+    s.drop(g, 0.96, 0.2);
+  },
+
+  // Beru — the shadow ant-king rises: four veined insect wings thrum behind the slab, his burning eyes open over it,
+  // two claw strokes rake an X... and he kneels: «MIO RE.»
+  beru: (s) => {
+    const wings = planes(s, canvasTex(s, drawInsectWing('rgba(142,91,255,0.22)', '#B48CFF'), 256, 0.42), 4, 1.05, { aspect: 0.42, blend: 'alpha', opacity: 0, renderOrder: 17 });
+    wings.forEach((w, i) => {
+      const side = i % 2 ? 1 : -1;
+      const low = i >= 2;
+      s.p(side * 0.62, low ? 0.1 : 0.42, -0.35, w.obj.position);
+      w.mesh.scale.x = side;
+      w.mesh.position.x = side * 0.48;
+      w.obj.rotation.z = side * (low ? -0.35 : 0.3);
+      s.tl.to(w.mat, { opacity: 1, duration: 0.1 }, 0.02 + i * 0.03);
+      s.drop(w.obj, 0.9, 0.2);
+    });
+    let ft = 0;
+    const un = s.fx.onUpdate((dt) => {
+      ft += dt;
+      wings.forEach((w, i) => (w.mesh.scale.y = 0.55 + 0.45 * Math.abs(Math.sin(ft * 34 + i * 0.8))));
+    });
+    s.at(1.1, un);
+    s.fx.sfx('mythic_wings', { volume: 0.3, rate: 1.9 });
+    emblem(s, drawAntHead, { t: 0.08, at: s.p(0, 1.22, 0.05), w: 0.8, px: 256, blend: 'alpha', hold: 0.4, pop: 0.18 });
+    s.at(0.1, () => s.fx.light(s.p(0, 1.1, 0.2), { color: '#8E5BFF', intensity: 8, duration: 0.5 }));
+    ([[-0.75, 0.3], [0.75, 0.3]] as const).forEach(([a, x], i) =>
+      s.at(0.3 + i * 0.07, () => {
+        const at = s.p(x * 0.05, 0.05, 0.35);
+        s.fx.slash(at, { color: '#B48CFF', angle: i ? a : -a + Math.PI, length: 1.9, width: 0.08, duration: 0.22, intensity: 3.6, facing: 'camera', curve: 0.18 });
+        sparks(s, at, { color: ['#E6D8FF', '#8E5BFF'], count: 10, speed: [2, 4.5] });
+        if (!i) s.fx.sfx('vfx_slash', { volume: 0.38, rate: 1.4 });
+      }),
+    );
+    word(s, 'MIO RE.', { t: 0.56, w: 0.85, at: s.p(0, -1.0, 0.35), fill: '#E6D8FF', stroke: '#151018', hold: 0.42, font: 'syne', weight: 800 });
+    s.at(0.56, () => smoke(s, floorPt(s, 0, 0.3, 0.05), { color: ['#151018', '#2A1A40'], count: 8, spread: 0.4, opacity: [0.3, 0.45] }));
+  },
+
+  // Meliodas — a fireball comes screaming at him, a golden hexagon catches it — FULL COUNTER — and sends it back twice as
+  // big, to burst against the far dark.
+  meliodas: (s) => {
+    const ball = s.fx.add(new THREE.Group());
+    const core = glowMat(s, '#FF7A2A', { intensity: 3.2, fresnel: true });
+    prop(s, new THREE.IcosahedronGeometry(0.11, 2), core.material, undefined, ball);
+    const catchAt = s.p(-0.55, 0.05, 0.4);
+    fly(s, ball, { from: s.p(-2.3, 0.45, 0.1), to: catchAt, t: 0, dur: 0.22, ease: 'power1.in', trail: { color: '#FF7A2A', width: 0.09, length: 12, intensity: 2 } });
+    s.at(0.02, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 0.9 }));
+    emblem(s, drawHexCounter, { t: 0.2, at: s.p(-0.55, 0.05, 0.45), w: 0.75, px: 256, blend: 'add', hold: 0.18, pop: 0.06, ease: 'power4.out' });
+    s.at(0.22, () => {
+      s.fx.hitStop(0.05);
+      s.fx.shockwave(catchAt, { color: '#F2D16B', radius: 0.9, duration: 0.3, facing: 'camera', intensity: 2.6, thickness: 0.06 });
+      sparks(s, catchAt, { color: ['#FFF2C0', '#F2D16B'], count: 16, speed: [2, 5] });
+      s.fx.flash('#FFE7A0', 0.12, 0.18);
+      core.color.value.set('#FFD34A');
+    });
+    word(s, 'FULL COUNTER!', { t: 0.24, w: 1.4, where: 'above', fill: '#F2D16B', stroke: '#16151A', skew: -0.1, hold: 0.45 });
+    s.tl.to(ball.scale, { x: 1.9, y: 1.9, z: 1.9, duration: 0.08, ease: 'power2.out' }, 0.26);
+    const boom = s.p(1.55, 0.55, -0.35);
+    moveTo(s, ball, boom, 0.3, 0.16, {
+      ease: 'power2.in',
+      trail: '#FFD34A',
+      width: 0.14,
+      onArrive: () => {
+        ball.visible = false;
+        s.fx.sphere(boom, { color: '#FF9A3A', radius: 0.55, duration: 0.45, grow: 0.08, intensity: 3.4 });
+        s.fx.light(boom, { color: '#FF9A3A', intensity: 16, duration: 0.4, distance: 5 });
+        sparks(s, boom, { color: ['#FFE7A0', '#FF7A2A'], count: 24, speed: [2.5, 6] });
+        s.fx.shake(0.16);
+        s.fx.sfx('mythic_explosion', { volume: 0.34, rate: 1.2 });
+      },
+    });
+    s.drop(ball, 0.5, 0.02);
+  },
+
+  // Jeanne — the Umbran clock turns behind her shoulder, Witch Time stops the world for a heartbeat, then Bullet
+  // Climax: her four guns spin a ring of muzzle flashes all round the slab.
+  jeanne: (s) => {
+    emblem(s, drawUmbran, { t: 0, at: s.p(-0.95, 0.5, -0.3), w: 1.0, px: 384, blend: 'alpha', hold: 0.6, pop: 0.2, spin: 0.9, ease: 'power2.out' });
+    s.at(0.04, () => {
+      s.fx.hitStop(0.05);
+      s.fx.shockwave(s.center, { color: '#E8E8EC', radius: 1.6, duration: 0.4, facing: 'camera', intensity: 2, thickness: 0.015 });
+      s.fx.sfx('mythic_timestop', { volume: 0.3, rate: 1.6 });
+    });
+    const dir = new THREE.Vector3();
+    for (let i = 0; i < 12; i++) {
+      const t = 0.16 + i * 0.032;
+      s.at(t, () => {
+        const a = 0.4 + i * 1.1;
+        const at = s.p(Math.cos(a) * 0.72, Math.sin(a) * 0.95, 0.25);
+        dir.copy(s.right).multiplyScalar(Math.cos(a)).addScaledVector(s.up, Math.sin(a)).normalize();
+        glint(s, at, { color: '#FFE2B0', size: 0.26, life: 0.12 });
+        sparks(s, at, { dir, cone: 0.3, count: 5, speed: [4, 8], color: ['#FFE2B0', '#C8102E'], gravity: 1 });
+        streaks(s, at, dir, { count: 2, spread: 0.02, color: ['#FFFFFF', '#FFE2B0'] });
+        if (i % 3 === 0) s.fx.light(at, { color: '#FFB070', intensity: 6, duration: 0.12, distance: 3 });
+      });
+    }
+    s.at(0.16, () => s.fx.sfx('clash_hit', { volume: 0.3, rate: 2.1 }));
+    s.at(0.56, () => smoke(s, s.center, { color: ['#6A6266', '#4A4448'], count: 7, spread: 0.7, size: [0.15, 0.25] }));
+  },
+
+  // Alucard — he comes apart into mist and a flight of bats, and his Sword Familiar floats up beside him, turns point
+  // down and drives itself into the stone.
+  'alucard-castlevania': (s) => {
+    smoke(s, s.p(0, -0.1, 0), { color: ['#C9C2D8', '#8E86A6'], count: 14, spread: 0.85, size: [0.25, 0.4], opacity: [0.2, 0.32] });
+    const bats = planes(s, canvasTex(s, drawBat('#14080C', '#E9E0C9'), 128, 0.75), 7, 0.24, { aspect: 0.75, blend: 'alpha', opacity: 0 });
+    bats.forEach((b, i) => {
+      const a = (i / bats.length) * TAU + 0.3;
+      const t0 = 0.02 + i * 0.025;
+      s.tl.set(b.mat, { opacity: 1 }, t0);
+      fly(s, b.obj, { from: s.p(Math.cos(a) * 0.3, Math.sin(a) * 0.4, 0.1), to: s.p(Math.cos(a) * 1.6, Math.sin(a) * 1.1 + 0.4, 0.2), t: t0, dur: 0.5, arc: 0.2, ease: 'power1.in' });
+      s.tl.to(b.mat, { opacity: 0, duration: 0.12 }, t0 + 0.4);
+      s.drop(b.obj, t0 + 0.55, 0.02);
+    });
+    let ft = 0;
+    const un = s.fx.onUpdate((dt) => {
+      ft += dt;
+      bats.forEach((b, i) => (b.mesh.scale.y = 0.5 + 0.5 * Math.abs(Math.sin(ft * 22 + i))));
+    });
+    s.at(0.8, un);
+    s.fx.sfx('mythic_wings', { volume: 0.34, rate: 1.4 });
+
+    const sw = s.fx.add(new THREE.Group());
+    const steel = solidMat(s, '#D8DCE6', { metal: 0.95, rough: 0.15, emissive: '#3A4A7A', emissiveIntensity: 0.6 });
+    prop(s, new THREE.BoxGeometry(0.05, 0.62, 0.012), steel, [0, -0.31, 0], sw);
+    prop(s, new THREE.ConeGeometry(0.025, 0.08, 4), steel, [0, -0.66, 0], sw).rotation.x = Math.PI;
+    prop(s, new THREE.BoxGeometry(0.2, 0.03, 0.03), solidMat(s, '#C9A44C', { metal: 0.9, rough: 0.3 }), [0, 0, 0], sw);
+    prop(s, new THREE.CylinderGeometry(0.016, 0.016, 0.14, 8), solidMat(s, '#7A1324', { metal: 0.2, rough: 0.6 }), [0, 0.08, 0], sw);
+    const hover = s.p(0.95, 0.75, 0.2);
+    sw.position.copy(hover);
+    sw.quaternion.copy(s.fx.camera.quaternion);
+    sw.rotateZ(Math.PI);
+    popIn(s, sw, 0.1, 0.2, 1.7);
+    s.tl.to(sw.rotation, { z: '+=' + Math.PI, duration: 0.24, ease: 'back.out(1.5)' }, 0.12);
+    s.at(0.16, () => motes(s, hover, { color: ['#CFE0FF', '#E9E0C9'], count: 12, spread: 0.25 }));
+    const hit = floorPt(s, 0.78, 0.35, 0.02);
+    moveTo(s, sw, hit.clone().setY(hit.y + 0.62 * 1.7 - 0.12), 0.46, 0.1, {
+      ease: 'power3.in',
+      trail: '#CFE0FF',
+      width: 0.05,
+      onArrive: () => {
+        sparks(s, hit, { color: ['#FFFFFF', '#CFE0FF'], count: 16, speed: [1.5, 4] });
+        s.fx.shockwave(hit, { color: '#CFE0FF', radius: 0.45, duration: 0.3, facing: 'y', intensity: 2, thickness: 0.1 });
+        s.fx.sfx('mythic_sword_draw', { volume: 0.36, rate: 0.9 });
+      },
+    });
+    s.drop(sw, 0.95, 0.2);
+  },
+
+  // Badeline — "Part of Me": a chase of purple after-images dashes round the slab, each one a step behind the last,
+  // and the leader flicks a shard of dark energy at you.
+  badeline: (s) => {
+    const tex = canvasTex(s, drawBadeline, 256);
+    const path = [s.p(-1.3, -0.35, -0.3), s.p(-1.05, 0.6, -0.1), s.p(-0.15, 1.2, 0.1), s.p(0.85, 0.85, 0.25), s.p(1.15, -0.05, 0.3)];
+    const ghosts = planes(s, tex, 5, 0.95, { blend: 'alpha', opacity: 0 });
+    ghosts.forEach((g, i) => {
+      g.obj.position.copy(path[i]!);
+      const t0 = 0.02 + i * 0.06;
+      s.tl.set(g.mat, { opacity: i === 4 ? 1 : 0.35 + i * 0.12 }, t0);
+      popIn(s, g.obj, t0, 0.08, 1, 'power3.out');
+      s.tl.to(g.mat, { opacity: 0, duration: 0.18 }, t0 + (i === 4 ? 0.48 : 0.14));
+      s.drop(g.obj, t0 + 0.7, 0.02);
+      s.at(t0, () => motes(s, path[i]!, { color: ['#E0294B', '#8E3BA8'], count: 4, spread: 0.12 }));
+    });
+    s.at(0.02, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 1.25 }));
+    const shot = prop(s, new THREE.OctahedronGeometry(0.06), glowMat(s, '#FF4A8A', { intensity: 3 }).material);
+    fly(s, shot, {
+      from: s.p(1.05, 0.05, 0.32),
+      to: s.p(0.3, -0.7, 0.6),
+      t: 0.34,
+      dur: 0.16,
+      spin: [0, 0, 18],
+      trail: { color: '#E0294B', width: 0.04 },
+      onArrive: () => {
+        shot.visible = false;
+        sparks(s, s.p(0.3, -0.7, 0.6), { color: ['#FFB0C8', '#8E3BA8'], count: 12, speed: [1.5, 3.5] });
+      },
+    });
+    s.drop(shot, 0.52, 0.02);
+  },
+
+  // Maliketh — the Rune of Destined Death burns over him in black and crimson, the Black Blade sweeps a dark arc, and
+  // its phantom blades rain down into the stone around the pedestal.
+  maliketh: (s) => {
+    emblem(s, drawDestinedDeath, { t: 0, at: s.p(0, 1.25, 0.05), w: 0.5, aspect: 1.5, px: 256, blend: 'alpha', hold: 0.55, pop: 0.2 });
+    s.at(0, () => {
+      burst(s, { count: 20, at: s.p(0, 0.2, 0.1), spread: [0.8, 0.9, 0.2], velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.3, 1] }, life: [0.6, 1], size: [0.03, 0.05], color: ['#0A0406', '#3A0A10'], gravity: -0.6, shape: 'ember', blend: 'alpha', intensity: [0.8, 1] });
+      s.fx.light(s.p(0, 1.0, 0.2), { color: '#A3162B', intensity: 7, duration: 0.7 });
+    });
+    s.at(0.16, () => {
+      const at = s.p(0.1, 0.0, 0.35);
+      s.fx.slash(at, { color: '#FF3A4A', angle: 0.5, length: 2.4, width: 0.1, duration: 0.26, intensity: 3.4, facing: 'camera', curve: 0.45 });
+      s.fx.slash(at, { color: '#2A0408', angle: 0.5, length: 2.2, width: 0.18, duration: 0.3, intensity: 1, facing: 'camera', curve: 0.47 });
+      embers(s, at, { color: ['#FF3A4A', '#0A0406'], count: 16, spread: 0.6 });
+      s.fx.sfx('mythic_sword_draw', { volume: 0.4, rate: 0.7 });
+    });
+    const blade = solidMat(s, '#141014', { metal: 0.85, rough: 0.3, emissive: '#A3162B', emissiveIntensity: 0.8 });
+    ([[-0.85, 0.35], [0.0, 0.62], [0.85, 0.35]] as const).forEach(([x, z], i) => {
+      const hit = floorPt(s, x, z, 0.02);
+      const from = hit.clone().setY(hit.y + 1.5).addScaledVector(s.right, x * 0.3);
+      const dir = new THREE.Vector3().subVectors(hit, from).normalize();
+      const b = s.fx.add(new THREE.Group());
+      b.position.copy(from);
+      b.quaternion.setFromUnitVectors(UP, dir.clone().negate());
+      prop(s, new THREE.BoxGeometry(0.06, 0.5, 0.012), blade, [0, -0.25, 0], b);
+      prop(s, new THREE.ConeGeometry(0.03, 0.09, 4), blade, [0, -0.54, 0], b).rotation.x = Math.PI;
+      popIn(s, b, 0.3 + i * 0.04, 0.12);
+      moveTo(s, b, hit.clone().addScaledVector(dir, -0.45), 0.44 + i * 0.05, 0.1, {
+        ease: 'power3.in',
+        trail: '#A3162B',
+        width: 0.04,
+        onArrive: () => {
+          embers(s, hit, { color: ['#FF3A4A', '#2A0408'], count: 8, spread: 0.1 });
+          s.fx.shockwave(hit, { color: '#A3162B', radius: 0.35, duration: 0.3, facing: 'y', intensity: 2, thickness: 0.12 });
+          if (i === 2) {
+            s.fx.shake(0.12);
+            s.fx.sfx('clash_hit', { volume: 0.36, rate: 0.65 });
+          }
+        },
+      });
+      s.drop(b, 0.98, 0.2);
+    });
+  },
+
+  // Hades — the Lord of the Dead's bident spins down and stakes the stone in a burst of Styx-red, his Helm of Darkness
+  // leaves a hanging smoke... «NON C'È SCAMPO.»
+  ade: (s) => {
+    const bident = s.fx.add(new THREE.Group());
+    const bronze = solidMat(s, '#3A2A22', { metal: 0.8, rough: 0.4 });
+    const gold = solidMat(s, '#D4A537', { metal: 0.95, rough: 0.25, emissive: '#5A3A00' });
+    prop(s, new THREE.CylinderGeometry(0.02, 0.02, 1.2, 8), bronze, [0, 0, 0], bident);
+    prop(s, new THREE.BoxGeometry(0.24, 0.035, 0.035), gold, [0, -0.6, 0], bident);
+    for (const sx of [-1, 1]) prop(s, new THREE.ConeGeometry(0.03, 0.26, 6), gold, [sx * 0.1, -0.74, 0], bident).rotation.x = Math.PI;
+    prop(s, new THREE.SphereGeometry(0.04, 10, 8), gold, [0, 0.6, 0], bident);
+    const hit = floorPt(s, -0.8, 0.42, 0.0);
+    const rest = hit.clone().setY(hit.y + 0.86 * 1.4);
+    bident.scale.setScalar(1.4);
+    fly(s, bident, { from: s.p(-1.6, 1.6, 0.0), to: rest, t: 0, dur: 0.24, arc: 0.1, ease: 'power2.in', spin: [0, 0, 14] });
+    s.tl.set(bident.rotation, { x: 0, y: 0, z: 0 }, 0.24);
+    s.at(0.24, () => {
+      s.fx.crack(hit, { color: '#FF2A2A', radius: 0.7, duration: 0.9, intensity: 4, scale: 3.5 });
+      s.fx.shockwave(hit, { color: '#B3121B', radius: 1.2, duration: 0.42, facing: 'y', intensity: 2.6, thickness: 0.08 });
+      s.fx.light(hit, { color: '#FF3A2A', intensity: 14, duration: 0.5, distance: 5 });
+      embers(s, hit, { color: ['#FF6A3A', '#B3121B'], count: 18, spread: 0.3 });
+      s.fx.shake(0.18);
+      s.fx.sfx('clash_hit', { volume: 0.46, rate: 0.7 });
+    });
+    s.tl.to(bident.rotation, { z: 0.08, duration: 0.05, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0.24);
+    s.drop(bident, 0.98, 0.2);
+    s.at(0.34, () => {
+      smoke(s, s.p(0.55, 0.55, 0.1), { color: ['#0E0A0A', '#2A1414'], count: 9, spread: 0.3, opacity: [0.35, 0.5] });
+      glint(s, s.p(0.5, 0.8, 0.12), { color: '#D4A537', size: 0.36 });
+      s.fx.sfx('mythic_rumble', { volume: 0.26, rate: 1.4 });
+    });
+    word(s, "NON C'È SCAMPO.", { t: 0.4, w: 1.45, where: 'above', font: 'serif', weight: 700, fill: '#D4A537', stroke: '#2A0608', hold: 0.45 });
   },
 };
 
