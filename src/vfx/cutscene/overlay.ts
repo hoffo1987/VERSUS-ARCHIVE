@@ -170,11 +170,23 @@ export interface CutInOptions {
   seed?: number;
 }
 
+/** A cut-in band, with its portrait window and art layer (to put glows / marks on the art). */
+export type CutInHandle = HTMLDivElement & {
+  /** the slanted portrait window (clips the art) */
+  readonly window: HTMLDivElement;
+  /** the portrait layer inside the window (background image) */
+  readonly art: HTMLDivElement;
+  /** window geometry in px, band coordinates (the band is 140vw wide, starting 20vw left of the viewport) */
+  readonly geom: { left: number; width: number; height: number; imgW: number; imgH: number; focus: readonly [number, number] };
+  /** px position, in window coordinates, of an image point given as fractions (x from left, y from top) */
+  toWindow(fx: number, fy: number): { x: number; y: number };
+};
+
 /**
  * Fighting-game super-art cut-in: a slanted band crosses the screen with a tight crop of the character's portrait
  * (the eyes, the grin, the fist), racing speed streaks and a big label. Returns the band element.
  */
-export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOptions & { primary: string; secondary: string }): HTMLDivElement {
+export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOptions & { primary: string; secondary: string }): CutInHandle {
   const root = overlayRoot(fx);
   const A = o.colorA ?? o.primary;
   const B = o.colorB ?? o.secondary;
@@ -340,7 +352,14 @@ export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOp
     t,
   );
   if (label) tl.fromTo(label, { x: dir * 120, opacity: 0 }, { x: 0, opacity: 1, duration: tin + 0.12, ease: 'power3.out', immediateRender: false }, t + tin * 0.5);
-  return band;
+  const bgX = winPx / 2 - o.focus[0] * imgW;
+  const bgY = bandPx / 2 - o.focus[1] * imgH;
+  return Object.assign(band, {
+    window: win,
+    art,
+    geom: { left: winLeftPx, width: winPx, height: bandPx, imgW, imgH, focus: o.focus },
+    toWindow: (x: number, y: number) => ({ x: bgX + x * imgW, y: bgY + y * imgH }),
+  });
 }
 
 export interface CaptionOptions {

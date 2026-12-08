@@ -12,6 +12,7 @@ import {
   stamp,
   wipe,
   type CaptionOptions,
+  type CutInHandle,
   type CutInOptions,
   type FocusLinesOptions,
   type StampOptions,
@@ -21,7 +22,7 @@ import {
 export { SHOT, orbit, shift, dollyIn, lerpPose, SLAB_POINT, PEDESTAL_POINT, type OrbitOptions } from './poses';
 export { createApparition, portraitTexture, type Apparition, type ApparitionLook, type ApparitionOptions } from './apparition';
 export { createFlare, type Flare, type FlareOptions } from './optics';
-export { OVERLAY_FONTS, BAR, overlayRoot, el, type OverlayFont, type CutInOptions, type CaptionOptions, type StampOptions } from './overlay';
+export { OVERLAY_FONTS, BAR, overlayRoot, el, type OverlayFont, type CutInHandle, type CutInOptions, type CaptionOptions, type StampOptions } from './overlay';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -79,7 +80,7 @@ export interface Cut {
     o?: ApparitionOptions & { in?: number; hold?: number; out?: number; rise?: number; scaleFrom?: number; opacity?: number },
   ): Apparition;
   /** Fighting-game super-art cut-in band with a crop of the portrait (see CutInOptions: calibrate `focus`!). */
-  cutIn(t: number, o: Omit<CutInOptions, 'image' | 'imageSize'>): HTMLDivElement;
+  cutIn(t: number, o: Omit<CutInOptions, 'image' | 'imageSize'>): CutInHandle;
   /** Subtitle typed in the letterbox bar. Returns how long it stays (s). */
   caption(t: number, o: CaptionOptions): number;
   /** Big kinetic lettering. */
@@ -101,7 +102,10 @@ export interface Cut {
    * THE HERO FRAME — the climax lands: key light snaps to a hot narrow cone on the slab, an anamorphic flare, a
    * kintsugi edge pulse, a ground ring, a breath of freeze. Put the title card here (`CinematicDef.titleAt`).
    */
-  heroFrame(t: number, o?: { color?: THREE.ColorRepresentation; freeze?: number; flare?: boolean; ring?: boolean }): void;
+  heroFrame(
+    t: number,
+    o?: { color?: THREE.ColorRepresentation; freeze?: number; flare?: boolean; flareAt?: Vec3In; flareColor?: THREE.ColorRepresentation; ring?: boolean },
+  ): void;
 }
 
 export function cutscene(ctx: EntranceContext, tl: gsap.core.Timeline): Cut {
@@ -312,7 +316,9 @@ export function cutscene(ctx: EntranceContext, tl: gsap.core.Timeline): Cut {
         [],
         t,
       );
-      if (o.flare !== false) api.flare(t, [rest.x, rest.y + 0.05, rest.z + 0.2], { color: '#FFE2B0', width: 8, in: 0.05, out: 0.9, peak: 1 });
+      // default: along the plaque's top edge, so the streak never washes out the portrait
+      if (o.flare !== false)
+        api.flare(t, o.flareAt ?? [rest.x, rest.y + 0.86, rest.z + 0.12], { color: o.flareColor ?? '#FFE2B0', width: 8, height: 0.6, in: 0.05, out: 0.9, peak: 0.85 });
     },
   };
   return api;

@@ -6,12 +6,14 @@ import {
   color,
   cos,
   dot,
+  exp,
   float,
   fract,
   fwidth,
   hash,
   instanceIndex,
   length,
+  log,
   min,
   mix,
   mx_noise_float,
@@ -26,30 +28,51 @@ import {
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el } from '../cutscene';
 
 /**
- * DOMINIO // VUOTO INFINITO — Gojo Satoru.
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  RYŌIKI TENKAI // MURYŌKŪSHO — Satoru Gojo (Jujutsu Kaisen)          ~6.1 s
+ * ─────────────────────────────────────────────────────────────────────────────
  *
- *  0.00  HOLLOW PURPLE — Lapse Blue (it pulls: motes are sucked into it) and Reversal Red (it pushes:
- *        sparks spit out of it) pop in on opposite sides and spiral together on ribbon trails while space
- *        bends inward…
- *  0.32  …and collide: a violet Hollow flare with a white-hot core, a micro freeze, purple light on the room.
- *  0.35  DOMAIN EXPANSION — an opaque black Event Horizon sphere opens out of the purple, girdled by a tilted
- *        3D relativistic Accretion Disk just outside the horizon and wrapped in a camera-facing lensed
- *        Photon Halo that hugs the sphere's silhouette; 72 instanced 3D radial "Infinite Information"
- *        warp filaments stream past the camera while every slab on the table drifts up in zero gravity.
- *  0.90  INFINITE INFORMATION (INVERSION) — reality inverts to stark white/cyan monochrome; a 3D
- *        geodesic icosahedral domain barrier crystallises around the void and rings like glass.
- *  1.32  DOMAIN COLLAPSE — inversion snaps back, the geodesic barrier shatters outward into glass
- *        shards, and the accretion rings implode into the singularity with the horizon.
- *  1.60  LANDING — the slab materialises out of the collapsed horizon as table slabs drop back into their
- *        wells; the vault's exposure and key light come back up on it.
- *  1.68  INFINITY — the domain's debris rushes the slab and never arrives: exponential drag makes each piece
- *        slow down forever on a rounded contour just outside the slab edge (Zeno, i.e. Mugen), and a micro
- *        ripple marks every point where it touched nothing.
- *  1.96  SIX EYES — azure glints flare *behind the blindfold*, exactly on Gojo's eyes in the portrait, with a
- *        light streak running across the cloth and a crystalline chime. Everything is gone by ~2.22 s.
- *  2.40  settle → 2.60 s.
+ *  I · PRESAGIO
+ *  S1 0.00–0.98  «AO»  Medium shot from P2's side, looking across at P1's row. The vault goes dark. Out of
+ *                nothing, a tiny azure singularity — Cursed Technique Lapse: BLUE — opens beside the pedestal
+ *                and inhales: motes spiral into it from the dark, the slabs of P1's row slide and tilt
+ *                towards it. 蒼 in brush kanji. Caption starts typing the line from the Toji fight:
+ *                «Nei cieli e in terra, io solo sono il venerato.»  (天上天下唯我独尊).
+ *                SFX: vfx_shadow (inhale), low mythic_charge.
+ *  S2 0.98–1.72  «AKA»  Reverse angle from P1's side: Cursed Technique Reversal: RED flares on the other side
+ *                and exhales — a shockwave, sparks spat outward, P2's slabs shoved away. 赫. SFX: vfx_flame up.
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 1.72–2.42  «MURASAKI»  Frontal medium, slight dutch, pushing in: Blue and Red leave ribbon trails and
+ *                spiral into each other in front of the pedestal; SPEED RAMP (0.2) the instant they touch,
+ *                then Hollow Technique: PURPLE — violet flash, white-hot core, every slab on the table jumps,
+ *                茈 slammed across the screen. SFX: card_whoosh → mythic_explosion.
+ *  S4 2.42–3.32  «RYŌIKI TENKAI»  Hard cut on the flash to a wide, low establishing shot: the purple core
+ *                caves in to a black seed; GOJO HIMSELF materialises, enormous, in the haze behind the
+ *                pedestal (duotone apparition, navy shadows / ice-white light). Fighting-game CUT-IN on the
+ *                portrait's own hand sign — index and middle finger crossed, the Taishakuten seal of the
+ *                Unlimited Void — «領域展開». Caption: «Espansione del dominio. Vuoto Infinito.»
+ *  S5 3.32–4.28  «MURYŌKŪSHO»  Low hero angle, dutch, pushing in under the giant: the void explodes open
+ *                (sfxKey mythic_void) — black event horizon, relativistic accretion disk, lensed photon halo,
+ *                72 instanced warp filaments of "infinite information", every table slab drifting up in zero
+ *                gravity, manga focus lines. CUT-IN on the face: the SIX EYES blaze azure *through* the
+ *                blindfold (glows composited on the exact eyes of the art) «無量空処»; then reality INVERTS
+ *                white/cyan and a geodesic glass barrier crystallises around the void.
+ *
+ *  III · HERO FRAME
+ *  S6 4.28–6.08  Hard cut to the low hero angle: the barrier shatters into glass, the horizon implodes and the
+ *                slab materialises out of it; gravity returns (slabs drop into their wells). INFINITY: the
+ *                debris rushes the slab and never arrives (exponential drag parks every piece on a contour a
+ *                hair outside the slab — Zeno's Mugen). HERO FRAME + title at 4.95; the camera rises to the
+ *                mythic pose; the Six Eyes glint behind the blindfold on the slab with a crystalline chime.
+ *                settle 5.86 → 6.08.
+ *
+ *  Source nods: Blue (attraction) / Red (repulsion) / Hollow Purple with their kanji 蒼 赫 茈 · the Unlimited
+ *  Void hand seal (the portrait's own crossed fingers) · «領域展開 無量空処» · the Six Eyes behind the blindfold ·
+ *  Infinity (nothing ever touches him) · «天上天下唯我独尊» · the domain's flood of infinite information.
  */
 
 const CYAN = '#7FE3FF';
@@ -61,15 +84,22 @@ const PURPLE_HOT = '#F1E4FF';
 const ICE = '#EAFBFF';
 
 /** Timeline beats (s). */
-const T_HOLLOW = 0.32;
-const T_DOMAIN = 0.35;
-const T_INVERT = 0.9;
-const T_SNAP = 1.32;
-const T_SHATTER = 1.37;
-const T_LAND = 1.6;
-const T_INFINITY = 1.68;
-const T_EYES = 1.96;
-const T_SETTLE = 2.4;
+const T_AO = 0.1;
+const T_AKA = 0.98;
+const T_CONVERGE = 1.72;
+const T_HOLLOW = 2.3;
+const T_TENKAI = 2.42;
+const T_DOMAIN = 3.32;
+const T_EYES_CUT = 3.6;
+const T_INVERT = 3.86;
+const T_HERO_CUT = 4.28;
+const T_SHATTER = 4.3;
+const T_SNAP = 4.3;
+const T_LAND = 4.58;
+const T_INFINITY = 4.66;
+const T_HERO = 4.95;
+const T_EYES = 5.3;
+const T_SETTLE = 5.86;
 
 /**
  * Six Eyes, calibrated on public/assets/portraits/gojo-satoru.webp as fitted in the slab window: the blindfold
@@ -79,15 +109,23 @@ const EYE_L: readonly [number, number] = [-0.083, 0.132];
 const EYE_R: readonly [number, number] = [0.022, 0.132];
 const BLINDFOLD_MID: readonly [number, number] = [-0.031, 0.134];
 
+/** The same, in the portrait image (fractions from top-left, 640 × 768): eyes behind the cloth, the hand seal. */
+const IMG_EYE_L: readonly [number, number] = [262 / 640, 233 / 768];
+const IMG_EYE_R: readonly [number, number] = [336 / 640, 228 / 768];
+const FACE_FOCUS: readonly [number, number] = [0.468, 0.312];
+const HAND_FOCUS: readonly [number, number] = [0.125, 0.37];
+
 /** Infinity: half extents of the invisible contour (slab 0.5 × 0.8 + a hair) and the drag that never lets go. */
 const INF_HW = 0.62;
 const INF_HH = 0.92;
 const INF_DRAG = 9;
 
-/** World radius of the event-horizon sphere (fx.sphere 'void'). */
+/** World radius of the event-horizon sphere. */
 const HORIZON_R = 1.62;
 /** Radius of the geodesic barrier. */
 const SHELL_R = 2.25;
+/** Blue / Red start this far either side of the slab's hover point. */
+const ORB_SPAN = 1.3;
 
 type FU = THREE.UniformNode<'float', number>;
 
@@ -101,6 +139,46 @@ function additiveMat(fx: FxScope, side: THREE.Side = THREE.DoubleSide): THREE.Me
       blending: THREE.AdditiveBlending,
     }),
   );
+}
+
+/**
+ * Cursed-energy orb billboard (Blue / Red). Log-polar spiral arms that wind INWARD for Lapse Blue (sign +1, the
+ * pull) and flare OUTWARD as ragged turbulent tongues for Reversal Red (sign −1, the push), around a white-hot
+ * core and a thin bright event ring. One program for both (colour and sign are uniforms).
+ */
+function makeOrb(fx: FxScope, hex: string, sign: number, size: number): { mesh: THREE.Mesh; amp: FU } {
+  const amp = uniform(0);
+  const col = uniform(new THREE.Color(hex));
+  const sgn = uniform(sign);
+  const t = fx.vfx.simTime;
+  const q = uv().sub(0.5).mul(2.0);
+  const r = length(q).max(1e-4);
+  const ang = atan(q.y, q.x);
+  // spiral arms (3 per turn: seamless at ±π), flowing in (+) or out (−)
+  const phase = ang.mul(3.0).add(log(r).mul(sgn.mul(5.0))).add(t.mul(sgn.mul(9.0)));
+  const arms = sin(phase).mul(0.5).add(0.5).pow(2.5);
+  // turbulence sampled on a circle in noise space (periodic in the angle)
+  const turb = mx_noise_float(vec3(cos(ang).mul(2.6), sin(ang).mul(2.6), r.mul(4.5).add(t.mul(sgn).mul(3.2)))).mul(0.5).add(0.5);
+  const tongues = smoothstep(0.42, 0.9, turb).mul(smoothstep(1.0, 0.3, r)).mul(float(1).sub(sgn).mul(0.5)); // red only
+  const body = smoothstep(1.0, 0.12, r);
+  const core = smoothstep(0.3, 0.02, r);
+  const ring = smoothstep(0.06, 0.0, abs(r.sub(0.34))).mul(0.9);
+  const halo = exp(r.mul(-3.2)).mul(0.55);
+  const white = vec3(1, 1, 1);
+  const mat = additiveMat(fx);
+  mat.colorNode = mix(col.mul(2.6), white.mul(3.2), core.add(ring.mul(0.45)).min(1.0)).add(col.mul(tongues.mul(2.0)));
+  mat.opacityNode = core
+    .add(ring)
+    .add(arms.mul(body).mul(turb.mul(0.8).add(0.4)))
+    .add(halo.mul(body))
+    .add(tongues)
+    .mul(amp)
+    .min(1.0);
+  const mesh = fx.add(new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat));
+  mesh.renderOrder = 26;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  return { mesh, amp };
 }
 
 /**
@@ -120,37 +198,33 @@ function makeAccretionRing(
   const outerU = uniform(outerR);
   const gainU = uniform(spiralGain);
   const mat = additiveMat(fx);
-  // RingGeometry UVs are planar over the outer radius → q is in the ring's own units
   const q = uv().sub(0.5).mul(outerU.mul(2.0));
   const r = length(q);
   const ang = atan(q.y, q.x);
   const normR = r.sub(innerU).div(outerU.sub(innerU)).clamp(0, 1);
-  // Spiral relativistic plasma arms winding into the event horizon (integer arm count: seamless at ±π)
   const spiral = ang.mul(3.0).add(float(1.0).sub(normR).pow(1.4).mul(gainU)).sub(flow.mul(5.2));
   const arms = mx_noise_float(vec3(sin(spiral).mul(2.2), normR.mul(6.0).sub(flow.mul(1.8)), 1.4)).mul(0.5).add(0.5);
-  // Fine turbulence sampled on a circle in noise space (periodic in the angle, no seam at ±π)
   const fa = ang.sub(flow.mul(0.8));
   const fine = mx_noise_float(vec3(cos(fa).mul(8.0), sin(fa).mul(8.0), normR.mul(12.0))).mul(0.35).add(0.75);
-  // Bright photon ring right at the inner boundary + Doppler beaming asymmetry
   const photonRim = smoothstep(0.14, 0.0, abs(normR.sub(0.08))).mul(1.6);
   const body = smoothstep(0.0, 0.08, normR).mul(float(1.0).sub(normR).pow(1.5)).mul(arms.mul(0.8).add(0.3)).mul(fine);
   const doppler = sin(ang.add(0.6)).mul(0.28).add(0.86);
-
-  const col = mix(color(DEEP_AZURE), color(CYAN), normR.mul(0.5).add(arms.mul(0.5)))
+  mat.colorNode = mix(color(DEEP_AZURE), color(CYAN), normR.mul(0.5).add(arms.mul(0.5)))
     .add(vec3(1.0, 0.99, 1.0).mul(photonRim))
     .mul(doppler)
     .mul(2.4);
-  mat.colorNode = col;
   mat.opacityNode = body.add(photonRim.mul(0.85)).mul(amp).min(1.0);
-
   const mesh = fx.add(new THREE.Mesh(new THREE.RingGeometry(innerR, outerR, 128, 4), mat), parent);
   mesh.renderOrder = 24;
   mesh.frustumCulled = false;
   return { mesh, amp };
 }
 
-/** 72 instanced 3D radial "Infinite Information" warp streaks surrounding the domain centre. */
-function makeWarpLattice(fx: FxScope, center: THREE.Vector3, flow: FU): { mesh: THREE.InstancedMesh; amp: FU } {
+/**
+ * 72 instanced 3D radial "Infinite Information" warp streaks surrounding the domain centre. `orient()` turns
+ * every streak's face to the camera of the moment (call it on the shot that shows them: no edge-on slivers).
+ */
+function makeWarpLattice(fx: FxScope, center: THREE.Vector3, flow: FU): { mesh: THREE.InstancedMesh; amp: FU; orient: () => void } {
   const N = 72;
   const amp = uniform(0);
   const geo = new THREE.PlaneGeometry(0.026, 1.55);
@@ -180,45 +254,47 @@ function makeWarpLattice(fx: FxScope, center: THREE.Vector3, flow: FU): { mesh: 
   const nrm = new THREE.Vector3();
   const toCam = new THREE.Vector3();
   const crs = new THREE.Vector3();
-  const camPos = new THREE.Vector3().setFromMatrixPosition(fx.camera.matrixWorld);
+  const camPos = new THREE.Vector3();
 
-  for (let i = 0; i < N; i++) {
-    // Golden-spiral distribution around a flattened sphere avoiding dead-centre occlusion
-    const u = (i + 0.5) / N;
-    const phi = i * 2.39996;
-    const y = (u * 2 - 1) * 0.78;
-    const rHoriz = Math.sqrt(Math.max(0.08, 1 - y * y));
-    dir.set(Math.cos(phi) * rHoriz, y * 0.72, Math.sin(phi) * rHoriz * 0.65).normalize();
-    const dist = 2.05 + (i % 5) * 0.42;
-    p.copy(center).addScaledVector(dir, dist);
-    q.setFromUnitVectors(up, dir);
-    // Spin each streak about its own axis so its face turns to the camera (no edge-on slivers)
-    nrm.set(0, 0, 1).applyQuaternion(q);
-    toCam.subVectors(camPos, p);
-    toCam.addScaledVector(dir, -toCam.dot(dir));
-    if (toCam.lengthSq() > 1e-8) {
-      toCam.normalize();
-      crs.crossVectors(nrm, toCam);
-      q.premultiply(qa.setFromAxisAngle(dir, Math.atan2(crs.dot(dir), nrm.dot(toCam))));
+  const orient = () => {
+    camPos.setFromMatrixPosition(fx.camera.matrixWorld);
+    for (let i = 0; i < N; i++) {
+      // golden-spiral distribution around a flattened sphere, avoiding dead-centre occlusion
+      const u = (i + 0.5) / N;
+      const phi = i * 2.39996;
+      const y = (u * 2 - 1) * 0.78;
+      const rHoriz = Math.sqrt(Math.max(0.08, 1 - y * y));
+      dir.set(Math.cos(phi) * rHoriz, y * 0.72, Math.sin(phi) * rHoriz * 0.65).normalize();
+      const dist = 2.05 + (i % 5) * 0.42;
+      p.copy(center).addScaledVector(dir, dist);
+      q.setFromUnitVectors(up, dir);
+      nrm.set(0, 0, 1).applyQuaternion(q);
+      toCam.subVectors(camPos, p);
+      toCam.addScaledVector(dir, -toCam.dot(dir));
+      if (toCam.lengthSq() > 1e-8) {
+        toCam.normalize();
+        crs.crossVectors(nrm, toCam);
+        q.premultiply(qa.setFromAxisAngle(dir, Math.atan2(crs.dot(dir), nrm.dot(toCam))));
+      }
+      s.set(0.8 + (i % 3) * 0.35, 0.75 + (i % 4) * 0.32, 1);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
     }
-    s.set(0.8 + (i % 3) * 0.35, 0.75 + (i % 4) * 0.32, 1);
-    m.compose(p, q, s);
-    mesh.setMatrixAt(i, m);
-  }
-  mesh.instanceMatrix.needsUpdate = true;
-  return { mesh, amp };
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  orient();
+  return { mesh, amp, orient };
 }
 
 /**
  * 3D geodesic icosahedral domain barrier: flat crystal facets whose edges are drawn in the facet shader
- * (barycentric distance, constant ~1.5 px width, antialiased) and brighten towards the silhouette, like
- * glass catching grazing light — one draw instead of facets + a 1 px debug wireframe.
+ * (barycentric distance, constant ~1.5 px width, antialiased) and brighten towards the silhouette.
  * Returns the unit directions of its vertices for the shatter.
  */
 function makeGeodesicShell(fx: FxScope, center: THREE.Vector3): { mesh: THREE.Mesh; amp: FU; verts: THREE.Vector3[] } {
   const amp = uniform(0);
-  const geo = new THREE.IcosahedronGeometry(SHELL_R, 1); // non-indexed: 3 consecutive vertices per facet
-  geo.computeVertexNormals(); // flat facet normals
+  const geo = new THREE.IcosahedronGeometry(SHELL_R, 1);
+  geo.computeVertexNormals();
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const bary = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) bary[i * 3 + (i % 3)] = 1;
@@ -243,7 +319,6 @@ function makeGeodesicShell(fx: FxScope, center: THREE.Vector3): { mesh: THREE.Me
   mesh.renderOrder = 23;
   mesh.frustumCulled = false;
 
-  // unique vertex directions (12 icosahedron corners + 30 edge midpoints) for the shard burst
   const verts: THREE.Vector3[] = [];
   const seen = new Set<string>();
   for (let i = 0; i < pos.count; i++) {
@@ -257,11 +332,13 @@ function makeGeodesicShell(fx: FxScope, center: THREE.Vector3): { mesh: THREE.Me
 
 const domainVoid: CinematicDef = {
   id: 'domain-void',
-  title: 'DOMINIO // VUOTO INFINITO',
+  title: 'RYŌIKI TENKAI // MURYŌKŪSHO',
   subtitle: "Gojo Satoru — l'infinito ti guarda",
   owner: 'gojo-satoru',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, rest, character } = ctx;
+    const c = cutscene(ctx, tl);
     const core = rest.position.clone();
     let voidSphere: ReturnType<typeof fx.sphere> | null = null;
     let floatStop: (() => void) | null = null;
@@ -279,17 +356,14 @@ const domainVoid: CinematicDef = {
       }
     });
 
+    /* ── build everything up-front (materials compile during the prelude) ─────────────── */
     const flow = uniform(0);
-    // Build bespoke 3D domain structures up-front so pipelines compile cleanly during the prelude.
-    // Disk: world radii just outside the horizon (1.62), so its inner photon ring is never swallowed.
     const disk = makeAccretionRing(fx, flow, HORIZON_R * 1.08, HORIZON_R * 1.64, 11.0);
     disk.mesh.position.copy(core);
     disk.mesh.rotation.set(Math.PI * 0.41, 0.14, -0.18);
     disk.mesh.scale.setScalar(0.01);
 
-    // Halo: lensed photon ring around the horizon's silhouette. It lives in "silhouette units" (1 = the
-    // sphere's apparent radius in the plane through its centre) on a pivot that faces the camera and is
-    // rescaled every frame from the sphere's live radius, so it hugs the edge while the void grows and dies.
+    // lensed photon halo hugging the horizon's silhouette (rescaled every frame from the sphere's live radius)
     const haloPivot = fx.add(new THREE.Group());
     haloPivot.position.copy(core);
     haloPivot.scale.setScalar(0.0001);
@@ -298,14 +372,17 @@ const domainVoid: CinematicDef = {
     const lattice = makeWarpLattice(fx, core, flow);
     const geodesic = makeGeodesicShell(fx, core);
 
-    // Hollow Purple: Lapse Blue + Reversal Red
-    const orbAMat = fx.glowMaterial({ color: LAPSE_BLUE, intensity: 4.8, opacity: 0, fresnelPower: 1.4 });
-    const orbBMat = fx.glowMaterial({ color: CRIMSON, intensity: 4.8, opacity: 0, fresnelPower: 1.4 });
-    const orbGeo = new THREE.SphereGeometry(0.12, 20, 14);
-    const orbA = fx.add(new THREE.Mesh(orbGeo, orbAMat.material));
-    const orbB = fx.add(new THREE.Mesh(orbGeo, orbBMat.material));
-    orbA.renderOrder = 25;
-    orbB.renderOrder = 25;
+    // Blue (pull) and Red (push): billboards + a tiny solid anchor for the ribbon trails
+    const blue = makeOrb(fx, LAPSE_BLUE, 1, 1.25);
+    const red = makeOrb(fx, CRIMSON, -1, 1.25);
+    const anchorA = fx.add(new THREE.Object3D());
+    const anchorB = fx.add(new THREE.Object3D());
+
+    // where the orbs are born (left / right of the hover point, a step towards the players)
+    const B0 = new THREE.Vector3(core.x - ORB_SPAN, core.y + 0.05, core.z + 0.3);
+    const R0 = new THREE.Vector3(core.x + ORB_SPAN, core.y + 0.05, core.z + 0.3);
+    const B0a: [number, number, number] = [B0.x, B0.y, B0.z];
+    const R0a: [number, number, number] = [R0.x, R0.y, R0.z];
 
     // Infinity contour lives in the slab's rest frame (so it hugs the slab however the rest pose is tilted)
     const restM = new THREE.Matrix4().compose(rest.position, new THREE.Quaternion().setFromEuler(rest.rotation), new THREE.Vector3(1, 1, 1));
@@ -313,63 +390,147 @@ const domainVoid: CinematicDef = {
     const fromP = new THREE.Vector3();
     const dirV = new THREE.Vector3();
 
-    const conv = { r: 0.85, a: 0 };
+    // the orbs' dance: angle around the core (π = Blue on the left) and radius
+    const conv = { r: ORB_SPAN, a: Math.PI, lift: 0.05 };
     const camPos = new THREE.Vector3();
+    const cam = fx.camera;
     fx.onUpdate((dt) => {
       flow.value += dt;
       disk.mesh.rotation.z -= dt * 0.85;
       halo.mesh.rotation.z += dt * 0.55;
       geodesic.mesh.rotation.y += dt * 0.35;
       geodesic.mesh.rotation.x -= dt * 0.18;
-      orbA.position.set(core.x + Math.cos(conv.a) * conv.r, core.y + Math.sin(conv.a) * conv.r * 0.45, core.z + 0.25);
-      orbB.position.set(core.x - Math.cos(conv.a) * conv.r, core.y - Math.sin(conv.a) * conv.r * 0.45, core.z + 0.25);
+      const ca = Math.cos(conv.a) * conv.r;
+      const sa = Math.sin(conv.a) * conv.r * 0.42;
+      anchorA.position.set(core.x + ca, core.y + conv.lift + sa, core.z + 0.3);
+      anchorB.position.set(core.x - ca, core.y + conv.lift - sa, core.z + 0.3);
+      blue.mesh.position.copy(anchorA.position);
+      red.mesh.position.copy(anchorB.position);
+      blue.mesh.quaternion.copy(cam.quaternion);
+      red.mesh.quaternion.copy(cam.quaternion);
       // perspective silhouette of a sphere of radius R seen from distance d: R·d / √(d² − R²)
       const R = voidSphere ? voidSphere.object.scale.x : 0;
-      camPos.setFromMatrixPosition(fx.camera.matrixWorld);
+      camPos.setFromMatrixPosition(cam.matrixWorld);
       const d = Math.max(R * 1.05, camPos.distanceTo(core));
       haloPivot.scale.setScalar(R > 0.001 ? (R * d) / Math.sqrt(d * d - R * R) : 0.0001);
       haloPivot.lookAt(camPos);
     });
 
-    // 0.00 — HOLLOW PURPLE: Blue pulls, Red pushes, both spiral inward on ribbon trails
-    tl.set(orbAMat.opacity, { value: 1 }, 0);
-    tl.set(orbBMat.opacity, { value: 1 }, 0);
-    tl.fromTo([orbA.scale, orbB.scale], { x: 0.01, y: 0.01, z: 0.01 }, { x: 1, y: 1, z: 1, duration: 0.09, ease: 'back.out(2.2)' }, 0);
-    tl.to(conv, { r: 0, a: Math.PI * 2.1, duration: T_HOLLOW, ease: 'power2.in' }, 0);
-    tl.to(orbAMat.opacity, { value: 0, duration: 0.03 }, T_HOLLOW - 0.02);
-    tl.to(orbBMat.opacity, { value: 0, duration: 0.03 }, T_HOLLOW - 0.02);
+    /* ═════════ I · PRESAGIO ═════════════════════════════════════════════════════════════ */
+    c.begin();
+    c.blackout(0, { ambience: 0.05, exposure: 0.66, key: 0.12, duration: 0.4 });
+    c.caption(0.22, {
+      speaker: 'Satoru Gojo',
+      line: 'Nei cieli e in terra, io solo sono il venerato.',
+      original: '天上天下唯我独尊',
+      cps: 40,
+      hold: 0.75,
+    });
 
+    // S1 — AO: from P2's side across at P1's row, the Blue opens in the dark and inhales
+    c.shot(0, orbit({ target: B0a, yaw: 52, pitch: 7, dist: 3.0, fov: 40 }), {
+      to: orbit({ target: B0a, yaw: 44, pitch: 5, dist: 2.35, fov: 38 }),
+      hold: 0.98,
+      roll: 0.05,
+      rollTo: 0.02,
+    });
+    tl.set(blue.mesh, { visible: true }, T_AO);
+    tl.fromTo(blue.mesh.scale, { x: 0.05, y: 0.05, z: 0.05 }, { x: 1, y: 1, z: 1, duration: 0.5, ease: 'expo.out', immediateRender: false }, T_AO);
+    tl.fromTo(blue.amp, { value: 0 }, { value: 1, duration: 0.18, ease: 'power2.out', immediateRender: false }, T_AO);
+    c.stamp(T_AO + 0.24, { text: '蒼', font: 'cjk', x: 0.27, y: 0.36, size: 0.24, color: '#A8DCFF', enter: 'pop', hold: 0.46, out: 0.16 });
     tl.call(() => {
-      fx.post('exposure', 0.52, 0.24);
-      chargeVoice = fx.sfx('mythic_charge', { volume: 0.36, rate: 1.4 });
-      trailBlue = fx.trail(orbA, { color: LAPSE_BLUE, width: 0.07, length: 16, intensity: 3.2 });
-      trailRed = fx.trail(orbB, { color: CRIMSON, width: 0.07, length: 16, intensity: 3.2 });
-      // the purple builds between them as they close in
-      fx.light(core, { color: PURPLE, intensity: 12, duration: 0.3, attack: T_HOLLOW });
-      // Lapse Blue: attraction — motes are sucked into the orb from a little ring around it
+      fx.sfx('vfx_shadow', { volume: 0.6, rate: 0.82 });
+      chargeVoice = fx.sfx('mythic_charge', { volume: 0.28, rate: 0.72 });
+      fx.light(B0, { color: LAPSE_BLUE, intensity: 14, distance: 6, duration: 0.95, attack: 0.15 });
+      fx.shock(B0, { strength: 0.022, duration: 0.6, radius: 0.5 });
+      fx.edgeGlow(DEEP_AZURE, 0.32, 0.4);
+      // inhale: motes from all around spiral into the singularity
       fx.stream({
-        rate: 230,
-        duration: T_HOLLOW - 0.02,
+        rate: 260,
+        duration: 0.8,
         count: 0,
-        at: orbA.position,
-        ring: { radius: [0.2, 0.34], axis: 'z' },
-        velocity: { radial: [-1.6, -1.0] },
-        life: [0.15, 0.22],
-        size: [0.012, 0.024],
+        at: B0,
+        ring: { radius: [0.45, 1.25], axis: 'z' },
+        velocity: { radial: [-2.6, -1.4], swirl: [1.2, 2.4] },
+        life: [0.28, 0.42],
+        size: [0.012, 0.028],
         endScale: 0.2,
         color: [CYAN, LAPSE_BLUE, ICE],
-        shape: 'dot',
-        intensity: 2.6,
+        shape: 'spark',
+        stretch: 0.04,
+        intensity: 2.8,
       });
-      // Reversal Red: repulsion — sparks are spat out of the orb
       fx.stream({
-        rate: 210,
-        duration: T_HOLLOW - 0.02,
+        rate: 40,
+        duration: 0.7,
         count: 0,
-        at: orbB.position,
+        at: B0,
+        spread: [1.6, 1.0, 1.0],
+        velocity: { radial: [-1.4, -0.8] },
+        life: [0.5, 0.7],
+        size: [0.03, 0.07],
+        endScale: 0.3,
+        color: ['#7C8794', '#5D6674', '#A4B2C2'],
+        shape: 'shard',
+        spin: [-6, 6],
+        blend: 'alpha',
+        intensity: 0.9,
+      });
+    }, [], T_AO);
+    // P1's slabs are dragged towards the Blue (and fall back when the Red answers)
+    for (const a of adrift) {
+      if (a.p0.x > 0) continue;
+      const toward = Math.sign(B0.x - a.p0.x) || 1;
+      const k = 1 / Math.max(1, Math.abs(B0.x - a.p0.x) * 0.45);
+      tl.to(a.g.position, { x: a.p0.x + toward * 0.16 * k, y: a.p0.y + 0.07 * k, duration: 0.6, ease: 'sine.out' }, T_AO + 0.12);
+      tl.to(a.g.rotation, { y: a.r0.y + toward * 0.16 * k, duration: 0.6, ease: 'sine.out' }, T_AO + 0.12);
+      tl.to(a.g.position, { x: a.p0.x, y: a.p0.y, duration: 0.4, ease: 'bounce.out' }, T_AKA + 0.04);
+      tl.to(a.g.rotation, { y: a.r0.y, duration: 0.3, ease: 'power2.out' }, T_AKA + 0.04);
+    }
+
+    // S2 — AKA: reverse angle from P1's side, the Red flares and exhales
+    c.shot(T_AKA, orbit({ target: R0a, yaw: -50, pitch: 9, dist: 2.9, fov: 40 }), {
+      to: orbit({ target: R0a, yaw: -42, pitch: 6, dist: 2.4, fov: 38 }),
+      hold: T_CONVERGE - T_AKA,
+      roll: -0.06,
+      rollTo: -0.02,
+    });
+    tl.set(red.mesh, { visible: true }, T_AKA + 0.04);
+    tl.fromTo(red.mesh.scale, { x: 0.05, y: 0.05, z: 0.05 }, { x: 1, y: 1, z: 1, duration: 0.22, ease: 'back.out(2.6)', immediateRender: false }, T_AKA + 0.04);
+    tl.fromTo(red.amp, { value: 0 }, { value: 1, duration: 0.08, ease: 'power2.out', immediateRender: false }, T_AKA + 0.04);
+    c.stamp(T_AKA + 0.2, { text: '赫', font: 'cjk', x: 0.73, y: 0.36, size: 0.24, color: '#FF6A7C', enter: 'slam', hold: 0.36, out: 0.14 });
+    tl.call(() => {
+      chargeVoice?.stop(0.1);
+      fx.sfx('vfx_flame', { volume: 0.5, rate: 1.3 });
+      fx.sfx('clash_hit', { volume: 0.3, rate: 0.7, delay: 0.02 });
+      fx.light(R0, { color: CRIMSON, intensity: 20, distance: 6, duration: 0.7 });
+      fx.edgeGlow(CRIMSON, 0.36, 0.12);
+      fx.shockwave(R0, { color: CRIMSON, radius: 2.2, duration: 0.42, facing: 'camera', intensity: 3, thickness: 0.06 });
+      fx.shock(R0, { strength: 0.03, duration: 0.5, radius: 0.7 });
+      fx.shake(0.18);
+      fx.burst({
+        count: 70,
+        at: R0,
+        spread: 0.08,
+        velocity: { radial: [3.5, 7.5] },
+        life: [0.22, 0.42],
+        size: [0.016, 0.034],
+        endScale: 0.3,
+        color: [CRIMSON, '#FF7A66', '#FFD0C8'],
+        shape: 'spark',
+        stretch: 0.05,
+        drag: 2.6,
+        intensity: 3.2,
+      });
+      // a steady exhale while it hangs there
+      fx.stream({
+        rate: 160,
+        duration: T_HOLLOW - T_AKA - 0.1,
+        count: 0,
+        at: anchorB.position,
         spread: 0.06,
-        velocity: { radial: [1.4, 2.6] },
-        life: [0.14, 0.22],
+        velocity: { radial: [1.4, 2.8] },
+        life: [0.14, 0.24],
         size: [0.012, 0.026],
         endScale: 0.3,
         color: [CRIMSON, '#FF7A66', '#FFD0C8'],
@@ -378,87 +539,202 @@ const domainVoid: CinematicDef = {
         drag: 2,
         intensity: 2.8,
       });
+      // P2's row is shoved away from it
+      for (const a of adrift) {
+        if (a.p0.x < 0) continue;
+        const away = Math.sign(a.p0.x - R0.x) || 1;
+        const k = 1 / Math.max(1, Math.abs(a.p0.x - R0.x) * 0.4);
+        fx.jolt(a.g, { height: 0.16 * k + 0.04, tilt: 0.2 * k, duration: 0.55, delay: Math.abs(a.p0.x - R0.x) * 0.03 });
+        void away;
+      }
+    }, [], T_AKA + 0.04);
+
+    /* ═════════ II · MANIFESTAZIONE ══════════════════════════════════════════════════════ */
+    // S3 — MURASAKI: Blue and Red spiral into each other in front of the pedestal
+    const core3: [number, number, number] = [core.x, core.y + 0.05, core.z + 0.3];
+    c.shot(T_CONVERGE, orbit({ target: core3, yaw: 0, pitch: 4, dist: 4.7, fov: 40 }), {
+      to: orbit({ target: core3, yaw: 6, pitch: 2, dist: 3.5, fov: 40 }),
+      hold: T_HOLLOW - T_CONVERGE + 0.12,
+      roll: 0.07,
+      rollTo: -0.03,
+      ease: 'power1.in',
+    });
+    tl.to(conv, { r: 0, a: Math.PI * 3.2, duration: T_HOLLOW - T_CONVERGE, ease: 'power2.in' }, T_CONVERGE);
+    tl.call(() => {
+      fx.sfx('card_whoosh', { volume: 0.55, rate: 0.7 });
+      trailBlue = fx.trail(anchorA, { color: LAPSE_BLUE, width: 0.09, length: 18, intensity: 3.2 });
+      trailRed = fx.trail(anchorB, { color: CRIMSON, width: 0.09, length: 18, intensity: 3.2 });
+      fx.light(core, { color: PURPLE, intensity: 14, duration: 0.3, attack: T_HOLLOW - T_CONVERGE });
       // space bends inward towards the convergence
       fx.burst({
-        count: 64,
-        at: core,
-        ring: { radius: [1.4, 2.2], axis: 'z' },
-        velocity: { radial: [-2.8, -1.8], swirl: [1.2, 2.2] },
-        life: [0.32, 0.48],
+        count: 80,
+        at: core3,
+        ring: { radius: [1.4, 2.4], axis: 'z' },
+        velocity: { radial: [-3.4, -2.2], swirl: [1.2, 2.2] },
+        life: [0.42, 0.58],
         size: [0.02, 0.042],
-        color: [CYAN, ICE, DEEP_AZURE],
+        color: [CYAN, ICE, '#D9B8FF'],
         shape: 'spark',
         stretch: 0.06,
         intensity: 3.2,
+        delay: [0, 0.1],
       });
-    }, [], 0);
+    }, [], T_CONVERGE);
+    // the instant they touch: everything slows to a crawl…
+    c.ramp(T_HOLLOW - 0.1, 0.2, { in: 0.05, hold: 0.22, out: 0.1 });
+    tl.to([blue.amp, red.amp], { value: 0, duration: 0.03 }, T_HOLLOW - 0.01);
 
-    // 0.32 — COLLISION: Imaginary Technique, Purple
+    // …and HOLLOW TECHNIQUE: PURPLE
+    c.stamp(T_HOLLOW + 0.01, { text: '茈', font: 'cjk', x: 0.5, y: 0.47, size: 0.5, color: '#D7B8FF', enter: 'slam', hold: 0.1, out: 0.08, blend: 'screen' });
+    c.flare(T_HOLLOW, core3, { color: '#C9A2FF', width: 9, in: 0.04, out: 0.5, peak: 1 });
+    c.tableQuake(T_HOLLOW + 0.03, { height: 0.18, tilt: 0.14, duration: 0.55, stagger: 0.02 });
     tl.call(() => {
-      chargeVoice?.stop(0.06);
       trailBlue?.(0.1);
       trailRed?.(0.1);
-      fx.sphere(core, { mode: 'energy', radius: 0.5, color: PURPLE, intensity: 5.5, duration: 0.36, grow: 0.07 });
-      fx.sphere(core, { mode: 'energy', radius: 0.18, color: PURPLE_HOT, intensity: 7, duration: 0.2, grow: 0.04 });
-      fx.light(core, { color: PURPLE, intensity: 30, duration: 0.42 });
-      fx.flash(PURPLE, 0.3, 0.2);
-      fx.shockwave(core, { color: PURPLE, radius: 1.5, duration: 0.3, facing: 'camera', intensity: 3, thickness: 0.06 });
+      blue.mesh.visible = false;
+      red.mesh.visible = false;
+      fx.sfx('mythic_explosion', { volume: 0.55, rate: 1.2 });
+      fx.sphere(core3, { mode: 'energy', radius: 0.62, color: PURPLE, intensity: 5.5, duration: 0.42, grow: 0.07 });
+      fx.sphere(core3, { mode: 'energy', radius: 0.22, color: PURPLE_HOT, intensity: 7, duration: 0.26, grow: 0.04 });
+      fx.light(core, { color: PURPLE, intensity: 34, duration: 0.5 });
+      fx.flash(PURPLE, 0.38, 0.24);
+      fx.edgeGlow(PURPLE, 0.55, 0.08);
+      fx.shockwave(core3, { color: PURPLE, radius: 2.4, duration: 0.36, facing: 'camera', intensity: 3.2, thickness: 0.06 });
+      fx.shake(0.34);
       fx.burst({
-        count: 36,
-        at: core,
+        count: 60,
+        at: core3,
         spread: 0.05,
-        velocity: { radial: [3.5, 6.5] },
-        life: [0.16, 0.26],
-        size: [0.02, 0.04],
+        velocity: { radial: [4, 8] },
+        life: [0.18, 0.32],
+        size: [0.02, 0.045],
         color: [PURPLE, '#D9B8FF', PURPLE_HOT],
         shape: 'spark',
         stretch: 0.05,
         drag: 3,
         intensity: 3.4,
       });
-      fx.hitStop(0.04, 0.08);
+      fx.hitStop(0.05, 0.08);
     }, [], T_HOLLOW);
 
-    // 0.35 — DOMAIN EXPANSION: Black Event Horizon + 3D Accretion Rings + Infinite Information Lattice
+    // S4 — RYŌIKI TENKAI: wide and low; the purple caves into a black seed, Gojo towers in the haze
+    c.shot(T_TENKAI, orbit({ target: [0, 2.35, -1.4], yaw: -6, pitch: 4, dist: 10.2, fov: 44 }), {
+      to: orbit({ target: [0, 2.45, -1.4], yaw: 2, pitch: 3, dist: 8.6, fov: 44 }),
+      hold: T_DOMAIN - T_TENKAI,
+      roll: -0.03,
+      rollTo: 0.01,
+    });
+    const app = c.apparition(T_TENKAI + 0.02, {
+      look: 'duotone',
+      colorA: '#0A1838',
+      colorB: '#DDF3FF',
+      at: [0, 3.55, -3.9],
+      height: 5.8,
+      from: 'up',
+      in: 0.6,
+      hold: 0.95,
+      out: 0.4,
+      rise: 0.35,
+      scaleFrom: 0.92,
+      intensity: 1.05,
+    });
+    // the domain warps the figure when it opens, and the inversion turns it into its own negative
+    tl.to(app.warp, { value: 0.8, duration: 0.15, ease: 'power2.out' }, T_DOMAIN);
+    tl.to(app.warp, { value: 0.15, duration: 0.4, ease: 'power2.in' }, T_DOMAIN + 0.15);
+    tl.to(app.glitch, { value: 0.5, duration: 0.05 }, T_INVERT);
+    tl.to(app.glitch, { value: 0, duration: 0.2 }, T_INVERT + 0.1);
+    tl.call(() => {
+      fx.haze(PURPLE, 1.2, 1.0);
+      fx.post('exposure', 0.62, 0.3);
+      fx.edgeGlow('#2A1656', 0.3, 0.4);
+      voidSphere = fx.sphere(core, { mode: 'void', radius: 0.42, color: PURPLE, intensity: 2.2, duration: 1, grow: 0.55, hold: true });
+      fx.light([0, 3.2, -3.2], { color: ICE, intensity: 10, distance: 9, duration: 0.9, attack: 0.4 });
+      fx.burst({
+        count: 40,
+        at: core,
+        ring: { radius: [0.9, 1.5], axis: 'z' },
+        velocity: { radial: [-2.2, -1.4], swirl: [1, 2] },
+        life: [0.45, 0.6],
+        size: [0.018, 0.036],
+        color: [PURPLE, '#D9B8FF'],
+        shape: 'spark',
+        stretch: 0.05,
+        intensity: 2.8,
+      });
+    }, [], T_TENKAI);
+    // the fighting-game cut-in on the portrait's own hand seal
+    c.cutIn(T_TENKAI + 0.08, {
+      focus: HAND_FOCUS,
+      zoom: 0.32,
+      from: 'left',
+      y: 0.7,
+      height: 0.25,
+      window: 0.22,
+      windowX: 0.3,
+      label: '領域展開',
+      labelFont: 'cjk',
+      sublabel: 'ryōiki tenkai · espansione del dominio',
+      colorA: '#24104A',
+      colorB: '#C9A2FF',
+      in: 0.12,
+      hold: 0.47,
+      out: 0.12,
+      seed: 5,
+    });
+    tl.call(() => fx.sfx('mythic_snap', { volume: 0.5, rate: 1.1 }), [], T_TENKAI + 0.16);
+    c.caption(T_TENKAI + 0.24, {
+      speaker: 'Satoru Gojo',
+      line: 'Espansione del dominio. Vuoto Infinito.',
+      original: '領域展開「無量空処」',
+      cps: 42,
+      hold: 0.95,
+    });
+
+    // S5 — MURYŌKŪSHO: low under the giant, the void explodes open
+    c.shot(T_DOMAIN, orbit({ target: [0, 1.9, -0.55], yaw: -8, pitch: -10, dist: 5.6, fov: 50 }), {
+      to: orbit({ target: [0, 1.95, -0.55], yaw: 4, pitch: -8, dist: 4.7, fov: 48 }),
+      hold: T_HERO_CUT - T_DOMAIN,
+      roll: -0.09,
+      rollTo: 0.04,
+    });
     tl.to(disk.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'expo.out' }, T_DOMAIN);
     tl.to(disk.amp, { value: 0.95, duration: 0.22, ease: 'power2.out' }, T_DOMAIN);
     tl.to(halo.amp, { value: 0.6, duration: 0.26, ease: 'power2.out' }, T_DOMAIN + 0.02);
     tl.to(lattice.amp, { value: 0.88, duration: 0.35, ease: 'power2.out' }, T_DOMAIN + 0.03);
-
+    c.focusLines(T_DOMAIN + 0.02, { color: ICE, inner: 0.36, density: 1.1, opacity: 0.5, in: 0.06, hold: 0.42, out: 0.2 });
+    c.flare(T_DOMAIN, [core.x, core.y, core.z + 0.4], { color: CYAN, width: 10, in: 0.04, out: 0.6, peak: 0.9 });
     tl.call(() => {
+      lattice.orient();
       fx.sfx(character.vfx.sfxKey || 'mythic_void', { volume: 1 });
-      voidSphere = fx.sphere(core, { mode: 'void', radius: HORIZON_R, color: CYAN, intensity: 2.4, duration: 1.2, grow: 0.52, hold: true });
-      fx.shockwave(core, { color: CYAN, radius: 3.4, duration: 0.68, facing: 'camera', intensity: 3.2, thickness: 0.05 });
+      if (voidSphere) fx.tween(voidSphere.object.scale, { x: HORIZON_R, y: HORIZON_R, z: HORIZON_R, duration: 0.5, ease: 'expo.out' });
+      fx.shockwave(core, { color: CYAN, radius: 3.8, duration: 0.68, facing: 'camera', intensity: 3.2, thickness: 0.05 });
       fx.fov(7.5);
-      fx.shake(0.32);
-      fx.haze(CYAN, 1.45, 1.6);
+      fx.shake(0.36);
+      fx.haze(CYAN, 0.9, 0.9);
       fx.post('chroma', 0.009, 0.2);
-      fx.shock(core, { strength: 0.036, duration: 0.88, radius: 1.15 });
-      fx.edgeGlow(CYAN, 0.58, 0.48);
+      fx.shock(core, { strength: 0.04, duration: 0.88, radius: 1.15 });
+      fx.edgeGlow(CYAN, 0.58, 0.3);
+      fx.light(core, { color: CYAN, intensity: 22, distance: 10, duration: 0.8 });
 
-      // Gravity lets go of the table slabs
+      // gravity lets go of the table slabs
       for (const a of adrift) {
-        const lift = 0.22 + Math.random() * 0.26;
+        const lift = 0.24 + Math.random() * 0.28;
         const delay = Math.random() * 0.14;
         fx.tween(a.g.position, { y: a.p0.y + lift, duration: 0.95, delay, ease: 'sine.out' });
         fx.tween(a.g.rotation, {
-          x: a.r0.x + (Math.random() - 0.5) * 0.32,
-          z: a.r0.z + (Math.random() - 0.5) * 0.28,
+          x: a.r0.x + (Math.random() - 0.5) * 0.34,
+          z: a.r0.z + (Math.random() - 0.5) * 0.3,
           duration: 0.95,
           delay,
           ease: 'sine.out',
         });
       }
-
-      // Beams of infinite information converging onto the horizon
+      // beams of infinite information converging onto the horizon
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2 + 0.24;
         const from: [number, number, number] = [core.x + Math.cos(a) * 4.8, core.y + Math.sin(a) * 2.6, core.z - 0.4];
-        fx.beam(from, core, { color: i % 2 ? CYAN : ICE, width: 0.024, duration: 0.5, intensity: 3.2, delay: 0.08 + i * 0.055, attack: 0.07 });
+        fx.beam(from, core, { color: i % 2 ? CYAN : ICE, width: 0.024, duration: 0.5, intensity: 3.2, delay: 0.08 + i * 0.05, attack: 0.07 });
       }
-
-      // Zero-gravity stone/glass shards + orbiting stars inside the domain (sized so the last ones are gone
-      // before the slab's final frames)
       floatStop = fx.stream({
         rate: 80,
         duration: 0.85,
@@ -478,7 +754,7 @@ const domainVoid: CinematicDef = {
         intensity: 0.95,
       });
       orbitStop = fx.stream({
-        rate: 100,
+        rate: 110,
         duration: 0.9,
         count: 0,
         at: core,
@@ -492,14 +768,98 @@ const domainVoid: CinematicDef = {
       });
     }, [], T_DOMAIN);
 
-    // 0.90 — INVERSION: Infinite Information sensory overload + 3D geodesic barrier shell
-    tl.to(geodesic.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.28, ease: 'expo.out' }, T_INVERT);
-    tl.to(geodesic.amp, { value: 0.9, duration: 0.08 }, T_INVERT);
+    // the Six Eyes: cut-in on the face, azure light blazing through the blindfold
+    const eyesBand = c.cutIn(T_EYES_CUT, {
+      focus: FACE_FOCUS,
+      zoom: 0.21,
+      from: 'right',
+      y: 0.3,
+      height: 0.24,
+      window: 0.4,
+      windowX: 0.64,
+      label: '無量空処',
+      labelFont: 'cjk',
+      sublabel: 'muryōkūsho · vuoto infinito',
+      colorA: '#071A3C',
+      colorB: CYAN,
+      in: 0.12,
+      hold: 0.44,
+      out: 0.12,
+      seed: 11,
+    });
+    {
+      // glows composited on the exact eyes of the art (inside the portrait layer, so they follow its zoom)
+      const art = Array.from(eyesBand.querySelectorAll<HTMLDivElement>('div')).find((d) => d.style.backgroundImage.includes(c.portrait.url));
+      if (art) {
+        const vh = window.innerHeight;
+        const vw = window.innerWidth;
+        const bandPx = 0.24 * vh;
+        const winPx = 0.4 * vw;
+        const imgH = bandPx / 0.21;
+        const imgW = imgH * (c.portrait.w / Math.max(1, c.portrait.h));
+        const glows: HTMLDivElement[] = [];
+        for (const [ex, ey] of [IMG_EYE_L, IMG_EYE_R]) {
+          const x = winPx / 2 + (ex - FACE_FOCUS[0]) * imgW;
+          const y = bandPx / 2 + (ey - FACE_FOCUS[1]) * imgH;
+          const w = imgW * 0.075;
+          const h = imgH * 0.03;
+          glows.push(
+            el(
+              'div',
+              {
+                position: 'absolute',
+                left: `${x - w / 2}px`,
+                top: `${y - h / 2}px`,
+                width: `${w}px`,
+                height: `${h}px`,
+                borderRadius: '50%',
+                background: 'radial-gradient(ellipse at center, #FFFFFF 0%, #BFF3FF 22%, rgba(56,182,255,0.85) 48%, rgba(27,107,255,0) 72%)',
+                mixBlendMode: 'screen',
+                opacity: '0',
+              },
+              art,
+            ),
+          );
+        }
+        const yMid = bandPx / 2 + ((IMG_EYE_L[1] + IMG_EYE_R[1]) / 2 - FACE_FOCUS[1]) * imgH;
+        const streak = el(
+          'div',
+          {
+            position: 'absolute',
+            left: '-10%',
+            width: '120%',
+            top: `${yMid - 1.5}px`,
+            height: '3px',
+            background: 'linear-gradient(90deg, rgba(127,227,255,0) 0%, #BFF3FF 35%, #FFFFFF 50%, #BFF3FF 65%, rgba(127,227,255,0) 100%)',
+            mixBlendMode: 'screen',
+            boxShadow: '0 0 12px #7FE3FF',
+            opacity: '0',
+          },
+          art,
+        );
+        const tOn = T_EYES_CUT + 0.16;
+        tl.fromTo(glows, { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.08, ease: 'power3.out', immediateRender: false }, tOn);
+        tl.to(glows, { scale: 1.25, duration: 0.3, ease: 'sine.inOut', yoyo: true, repeat: 1 }, tOn + 0.08);
+        tl.fromTo(streak, { opacity: 0, scaleX: 0.1 }, { opacity: 1, scaleX: 1, duration: 0.1, ease: 'power3.out', immediateRender: false }, tOn + 0.02);
+        tl.to(streak, { opacity: 0, duration: 0.25, ease: 'power1.in' }, tOn + 0.22);
+      }
+    }
+    tl.call(() => fx.sfx('rarity_rare', { volume: 0.45, rate: 1.3 }), [], T_EYES_CUT + 0.16);
 
+    // INVERSION: the flood of infinite information, the geodesic barrier crystallises
+    tl.to(geodesic.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.26, ease: 'expo.out' }, T_INVERT);
+    tl.to(geodesic.amp, { value: 0.9, duration: 0.08 }, T_INVERT);
     tl.call(() => {
-      fx.post('invert', 1, 0.06, 'none');
-      fx.post('saturation', 0.14, 0.06);
-      fx.flash(ICE, 0.5, 0.24);
+      // the flood of information strobes reality to its negative and back (blinks, never a white screen)
+      const post = fx.vfx.rm.post;
+      fx.post('saturation', 0.14, 0.05);
+      fx.timeline()
+        .to(post.invert, { value: 0.85, duration: 0.02, ease: 'none' }, 0)
+        .to(post.invert, { value: 0, duration: 0.02, ease: 'none' }, 0.07)
+        .to(post.invert, { value: 0.7, duration: 0.02, ease: 'none' }, 0.12)
+        .to(post.invert, { value: 0, duration: 0.04, ease: 'power2.out' }, 0.17)
+        .to(post.saturation, { value: 0.9, duration: 0.15 }, 0.25);
+      fx.flash(ICE, 0.35, 0.2);
       fx.burst({
         count: 260,
         at: core,
@@ -511,29 +871,36 @@ const domainVoid: CinematicDef = {
         shape: 'star',
         intensity: 4.2,
       });
-      fx.sphere(core, { mode: 'shell', radius: 2.7, color: ICE, intensity: 2.1, duration: 0.58 });
+      fx.sphere(core, { mode: 'shell', radius: 2.7, color: ICE, intensity: 2.1, duration: 0.5 });
       fx.sfx('mythic_glass', { volume: 0.4, rate: 1.28 });
       fx.shock(core, { strength: 0.05, duration: 0.42, radius: 1.3 });
-      fx.shockwave(core, { color: ICE, radius: 5.6, duration: 0.45, facing: 'camera', intensity: 2.4, thickness: 0.02 });
+      fx.shockwave(core, { color: ICE, radius: 5.6, duration: 0.42, facing: 'camera', intensity: 2.4, thickness: 0.02 });
     }, [], T_INVERT);
 
-    // 1.32 — REALITY SNAPS BACK: Geodesic barrier shatters & accretion rings implode with the horizon
-    // (the halo needs no tween: it follows the collapsing sphere's silhouette)
-    tl.to(geodesic.mesh.scale, { x: 1.4, y: 1.4, z: 1.4, duration: 0.16, ease: 'expo.out' }, T_SHATTER);
+    /* ═════════ III · HERO FRAME ═════════════════════════════════════════════════════════ */
+    // S6 — low hero angle, rising to the mythic pose
+    c.shot(T_HERO_CUT, SHOT.hero({ dist: 4.1, pitch: -9, yaw: -10, fov: 46 }), {
+      to: SHOT.hero({ dist: 3.5, pitch: -6, yaw: -3, fov: 44 }),
+      hold: T_HERO - T_HERO_CUT + 0.05,
+      roll: -0.06,
+      rollTo: 0,
+      ease: 'power2.out',
+    });
+    c.move(T_HERO + 0.12, SHOT.mythic(), T_SETTLE - T_HERO - 0.08, 'power2.inOut');
+
+    // the barrier breaks into glass and the rings implode with the horizon
+    tl.to(geodesic.mesh.scale, { x: 1.38, y: 1.38, z: 1.38, duration: 0.16, ease: 'expo.out' }, T_SHATTER);
     tl.to(geodesic.amp, { value: 0, duration: 0.14, ease: 'power2.in' }, T_SHATTER);
     tl.to(disk.mesh.scale, { x: 0.02, y: 0.02, z: 0.02, duration: 0.28, ease: 'expo.in' }, T_SNAP);
     tl.to(disk.amp, { value: 0, duration: 0.26, ease: 'power2.in' }, T_SNAP);
     tl.to(halo.amp, { value: 0, duration: 0.26, ease: 'power2.in' }, T_SNAP);
     tl.to(lattice.amp, { value: 0, duration: 0.24, ease: 'power2.in' }, T_SNAP);
 
-    // the barrier breaks into glass a beat after the snap-back (mid-inversion everything is mid-grey):
-    // shards fly off every visible vertex of the (rotating) icosahedron, aimed across the frame rather
-    // than into the lens, and each break point flashes once
     const vtx = new THREE.Vector3();
     const toCam = new THREE.Vector3();
     tl.call(() => {
       const radius = SHELL_R * geodesic.mesh.scale.x;
-      camPos.setFromMatrixPosition(fx.camera.matrixWorld);
+      camPos.setFromMatrixPosition(cam.matrixWorld);
       toCam.subVectors(camPos, core).normalize();
       for (const v of geodesic.verts) {
         vtx.copy(v).applyQuaternion(geodesic.mesh.quaternion);
@@ -559,22 +926,13 @@ const domainVoid: CinematicDef = {
         });
         fx.burst({ count: 1, at, life: 0.28, size: 0.18, endScale: 0.25, color: ICE, shape: 'star', intensity: 3.4, spin: 2 });
       }
-      fx.sfx('mythic_glass', { volume: 0.32, rate: 0.92 });
-    }, [], T_SHATTER);
-
-    tl.call(() => {
-      fx.post('invert', 0, 0.12, 'power2.out');
+      fx.sfx('mythic_glass', { volume: 0.34, rate: 0.92 });
+      fx.post('invert', 0, 0.1, 'power2.out');
       fx.post('saturation', 1.15, 0.2);
       fx.post('edgeGlow', 0, 0.3);
       if (voidSphere) {
-        fx.tween(voidSphere.object.scale, {
-          x: 0.001,
-          y: 0.001,
-          z: 0.001,
-          duration: 0.28,
-          ease: 'expo.in',
-          onComplete: () => voidSphere?.dispose(),
-        });
+        const vs = voidSphere;
+        fx.tween(vs.object.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.28, ease: 'expo.in', onComplete: () => vs.dispose() });
       }
       fx.burst({
         count: 96,
@@ -588,35 +946,33 @@ const domainVoid: CinematicDef = {
         stretch: 0.07,
         intensity: 3.6,
       });
-    }, [], T_SNAP);
+    }, [], T_SHATTER);
 
-    // 1.60 — REVEAL & GRAVITY RETURN
+    // the slab materialises out of the collapsed horizon; gravity returns
     reveal(ctx, tl, T_LAND);
     enterFrom(ctx, tl, T_LAND, { scale: 0.35, rot: [0, Math.PI * 0.6, 0], duration: 0.55, ease: 'back.out(1.6)', rotEase: 'expo.out' });
-
+    c.lightsUp(T_LAND, { ambience: 0.32, exposure: 1, key: 1.1, duration: 0.45 });
     tl.call(() => {
       floatStop?.();
       orbitStop?.();
-      fx.remove(orbA);
-      fx.remove(orbB);
+      fx.remove(blue.mesh);
+      fx.remove(red.mesh);
       fx.remove(disk.mesh);
       fx.remove(haloPivot);
       fx.remove(lattice.mesh);
       lattice.mesh.dispose();
       fx.remove(geodesic.mesh);
+      voidSphere = null;
 
-      // the vault comes back up on the slab (the convergence dimmed it to half exposure)
-      fx.post('exposure', 1, 0.45);
-      fx.key({ color: mixHex('#FFE9CF', ICE, 0.5), intensity: 1.0, angle: 0.28, duration: 0.45 });
-
+      fx.key({ color: mixHex('#FFE9CF', ICE, 0.5), angle: 0.28, duration: 0.45 });
+      fx.sfx('clash_hit', { volume: 0.4, rate: 0.85 });
       fx.shockwave(ctx.pedestalTop.clone().setY(ctx.pedestalTop.y + 0.02), { color: CYAN, radius: 3.2, duration: 0.6, facing: 'y', intensity: 3.6 });
-      fx.light(core, { color: CYAN, intensity: 34, duration: 0.6 });
-      fx.flash(CYAN, 0.26, 0.3);
-      fx.shake(0.36);
+      fx.light(core, { color: CYAN, intensity: 22, duration: 0.5 });
+      fx.flash(CYAN, 0.14, 0.25);
+      fx.shake(0.34);
       fx.hitStop(0.06, 0.05);
       fx.post('chroma', 0, 0.4);
       fx.shock(core, { strength: 0.032, duration: 0.5, radius: 0.85 });
-      fx.pillar(ctx.pedestalTop, { color: CYAN, radius: 0.52, height: 6.2, duration: 0.55, intensity: 2.3, swirl: 2.2 });
       fx.shockwave(ctx.pedestalTop.clone().setY(ctx.pedestalTop.y + 0.03), {
         color: ICE,
         radius: 6.6,
@@ -626,25 +982,21 @@ const domainVoid: CinematicDef = {
         thickness: 0.022,
         delay: 0.06,
       });
-
-      // Gravity returns: everything adrift drops back into its slot
       for (const a of adrift) {
         const delay = Math.random() * 0.1;
-        fx.tween(a.g.position, { y: a.p0.y, duration: 0.42, delay, ease: 'bounce.out' });
-        fx.tween(a.g.rotation, { x: a.r0.x, z: a.r0.z, duration: 0.42, delay, ease: 'power2.out' });
+        fx.tween(a.g.position, { x: a.p0.x, y: a.p0.y, z: a.p0.z, duration: 0.42, delay, ease: 'bounce.out' });
+        fx.tween(a.g.rotation, { x: a.r0.x, y: a.r0.y, z: a.r0.z, duration: 0.42, delay, ease: 'power2.out' });
       }
     }, [], T_LAND + 0.02);
 
-    // 1.68 — INFINITY: the debris rushes the slab and never arrives. With drag k a piece launched at speed v
-    // covers exactly v/k and keeps slowing forever (Zeno), so speed = distance·k parks every piece on a
-    // rounded contour a hair outside the slab edge; a micro ripple marks where it touched nothing.
+    // INFINITY: with drag k a piece launched at speed v covers exactly v/k and keeps slowing forever (Zeno),
+    // so speed = distance·k parks every piece on a rounded contour a hair outside the slab edge.
     tl.call(() => {
       const N = 30;
       for (let i = 0; i < N; i++) {
         const a = ((i + Math.random() * 0.6) / N) * Math.PI * 2;
         const cx = Math.cos(a);
         const cy = Math.sin(a);
-        // superellipse (p = 4): a rounded rectangle around the slab
         const k = 1 / Math.pow(Math.pow(Math.abs(cx) / INF_HW, 4) + Math.pow(Math.abs(cy) / INF_HH, 4), 0.25);
         const z = 0.04 + Math.random() * 0.06;
         const reach = 1.1 + Math.random() * 1.0;
@@ -659,7 +1011,7 @@ const domainVoid: CinematicDef = {
             at: fromP,
             velocity: { dir: dirV, cone: 0.004, speed },
             drag: INF_DRAG,
-            life: [0.44, 0.5],
+            life: [0.5, 0.56],
             size: [0.05, 0.08],
             endScale: 0.9,
             color: ['#A4B2C2', '#D6E4F0', '#5D6674'],
@@ -675,7 +1027,7 @@ const domainVoid: CinematicDef = {
             at: fromP,
             velocity: { dir: dirV, cone: 0.004, speed },
             drag: INF_DRAG,
-            life: [0.44, 0.5],
+            life: [0.5, 0.56],
             size: [0.022, 0.034],
             endScale: 1,
             color: [ICE, CYAN, '#FFFFFF'],
@@ -685,27 +1037,31 @@ const domainVoid: CinematicDef = {
             delay,
           });
         }
-        fx.burst({ count: 1, at: stopP, life: 0.18, size: 0.06, endScale: 2.2, color: ICE, shape: 'ring', intensity: 1.3, delay: delay + 0.24 });
+        fx.burst({ count: 1, at: stopP, life: 0.2, size: 0.06, endScale: 2.2, color: ICE, shape: 'ring', intensity: 1.3, delay: delay + 0.26 });
       }
     }, [], T_INFINITY);
 
-    // 1.96 — SIX EYES: they blaze behind the blindfold, a streak of light runs across the cloth
+    // hero frame: the anamorphic streak runs under the slab, on the pedestal, so the portrait stays readable
+    c.heroFrame(T_HERO, { flare: false });
+    c.flare(T_HERO, [rest.position.x, ctx.pedestalTop.y + 0.32, rest.position.z + 0.35], { color: '#FFE2B0', width: 8, in: 0.05, out: 0.9, peak: 1 });
+
+    // SIX EYES: they blaze behind the blindfold on the slab, a streak of light runs across the cloth
     const eyeP = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
         slabPoint(ctx, x, y, 0.1, eyeP);
-        fx.burst({ count: 1, at: eyeP, life: 0.24, size: 0.17, endScale: 0.2, color: ICE, shape: 'star', intensity: 5, spin: 2.2 });
-        fx.burst({ count: 1, at: eyeP, life: 0.2, size: 0.07, endScale: 2.4, color: CYAN, shape: 'ring', intensity: 2.2 });
+        fx.burst({ count: 1, at: eyeP, life: 0.26, size: 0.17, endScale: 0.2, color: ICE, shape: 'star', intensity: 5, spin: 2.2 });
+        fx.burst({ count: 1, at: eyeP, life: 0.22, size: 0.07, endScale: 2.4, color: CYAN, shape: 'ring', intensity: 2.2 });
       }
       slabPoint(ctx, BLINDFOLD_MID[0], BLINDFOLD_MID[1], 0.11, eyeP);
-      fx.slash(eyeP, { color: CYAN, angle: 0, length: 0.62, width: 0.012, duration: 0.22, intensity: 3, facing: 'camera' });
-      fx.light(eyeP, { color: CYAN, intensity: 6, duration: 0.25, distance: 2.5 });
+      fx.slash(eyeP, { color: CYAN, angle: 0, length: 0.62, width: 0.012, duration: 0.24, intensity: 3, facing: 'camera' });
+      fx.light(eyeP, { color: CYAN, intensity: 6, duration: 0.28, distance: 2.5 });
       fx.sfx('rarity_rare', { volume: 0.4, rate: 1.25 });
       ctx.slab.sweep(0.45, 1.6);
       ctx.slab.pulse(3.6, 0.7);
     }, [], T_EYES);
 
-    settle(ctx, tl, T_SETTLE, 0.2);
+    settle(ctx, tl, T_SETTLE, 0.22);
   },
 };
 

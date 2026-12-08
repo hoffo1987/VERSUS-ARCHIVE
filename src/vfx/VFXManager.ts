@@ -725,6 +725,10 @@ export class FxScope {
     const tilt = o.tilt ?? 0.08;
     const dur = o.duration ?? 0.6;
     const tl = this.timeline({ delay: o.delay ?? 0 });
+    // the jolt follows hit-stop and speed ramps like the choreography that triggered it
+    const unslow = this.vfx.registerSlowable(tl);
+    tl.eventCallback('onComplete', unslow);
+    this.onDispose(unslow);
     tl.to(obj.position, { y: p0.y + h, duration: dur * 0.22, ease: 'power2.out' });
     tl.to(
       obj.rotation,

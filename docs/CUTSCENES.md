@@ -43,6 +43,10 @@ Esempi del livello atteso:
 - *Gojo*: la benda che scivola, i Sei Occhi in cut-in, Viola Cava (Blu + Rosso) e l'Espansione del Dominio che
   rovescia il caveau in un vuoto bianco/nero.
 
+**Riferimenti di qualità** (leggili prima di scrivere): `src/vfx/cinematics/domain-void.ts` (Gojo: Blu → Rosso →
+Viola Cava → Espansione del Dominio, Sei Occhi sul cut-in) e `src/vfx/cinematics/one-punch.ts` (Saitama: foglia
+nel silenzio → luci da ufficio → «SERIE SERIA» → il pugno che squarcia le nuvole → «OK.»).
+
 Conserva i momenti migliori della sequenza attuale del file (sono già specifici e rifiniti): **ri-mettili in
 scena** dentro le nuove inquadrature, allungali, aggiungi ciò che mancava. Non buttare via lavoro buono.
 
@@ -87,7 +91,7 @@ alla posa di gioco. Non lasciare il roll ≠ 0 alla fine (il director lo azzera 
 | | |
 |---|---|
 | `c.apparition(t, { look, at, height, colorA, colorB, from, in, hold, out, rise, scaleFrom, opacity, facing, mirror, feather })` | **il ritratto gigante nella foschia** (default dietro il piedistallo, alto 5.2). `look`: `'duotone'` (poster editoriale, ombre→A luci→B), `'ink'` (stencil a due toni), `'hologram'` (scanline additive), `'spectral'` (fantasma di luce). Dissolvenza con bordo bruciato in B, `from`: `'up'/'down'/'center'/'noise'`. Il handle espone uniform da animare: `reveal`, `opacity`, `intensity`, `glitch` (strappi), `warp` (increspature), `negative`, `colorA`, `colorB`, e `mesh` (posizione/scala). |
-| `c.cutIn(t, { focus, zoom, label, sublabel, from, y, height, slant, look, colorA, colorB, labelFont, in, hold, out, seed })` | **cut-in da picchiaduro**: banda inclinata con il crop del ritratto, scie di velocità, scritta enorme. **`focus` = [x, y] frazione dell'immagine da in alto a sinistra** sul punto da inquadrare (tra gli occhi): **aprilo e calibralo** su `public/assets/portraits/<id>.*` (leggi l'immagine con Read). `zoom` = frazione dell'altezza immagine visibile (0.12 occhi, 0.3 volto intero). |
+| `c.cutIn(t, { focus, zoom, label, sublabel, from, y, height, slant, look, colorA, colorB, labelFont, in, hold, out, seed })` | **cut-in da picchiaduro**: banda inclinata con il crop del ritratto, scie di velocità, scritta enorme. **`focus` = [x, y] frazione dell'immagine da in alto a sinistra** sul punto da inquadrare (tra gli occhi): **aprilo e calibralo** su `public/assets/portraits/<id>.*` (leggi l'immagine con Read). `zoom` = frazione dell'altezza immagine visibile (0.12 occhi, 0.3 volto intero). Ritorna la banda con `window`, `art`, `geom` e `toWindow(x, y)` (punto dell'immagine → px nella finestra, prima dello zoom 1.22→1.04 dell'arte attorno al centro) per aggiungere bagliori sugli occhi ecc. |
 | `c.caption(t, { line, speaker?, original?, hold?, cps?, bar? })` | **sottotitolo** battuto a macchina nella banda inferiore: la battuta iconica (in italiano; l'originale — kanji, inglese — in `original`). Max ~60 caratteri. Ritorna la durata. |
 | `c.stamp(t, { text, x, y, size, rotate, color, hollow, font, enter, hold, out, blend })` | scritta cinetica a tutto schermo («OK.», «ゴゴゴ», «WRYYY», onomatopee). `font`: `'syne' 'display' 'archivo' 'mono' 'cjk' 'serif'` · `enter`: `'slam' 'pop' 'wipe' 'fade'` |
 | `c.focusLines(t, { color, inner, density, opacity, in, hold, out, blend })` | linee di concentrazione manga (集中線) che ribollono |
@@ -99,8 +103,8 @@ alla posa di gioco. Non lasciare il roll ≠ 0 alla fine (il director lo azzera 
 | `c.begin({ letterbox?, duration? })` | **sempre a t=0** |
 | `c.blackout(t, {ambience, exposure, key, duration})` · `c.lightsUp(t, …)` | sala al buio / luci in parte di nuovo su |
 | `c.ramp(t, scale, { in, hold, out })` | **ralenti** (0.15–0.4) di coreografia, particelle e camera; `hold` omesso = resta finché non chiami un altro ramp. Ricorda: allunga la durata reale |
-| `c.tableQuake(t, { height, tilt, duration, stagger })` | tutte le lastre del tavolo sobbalzano a onda dal piedistallo |
-| `c.heroFrame(t, { color?, freeze?, flare?, ring? })` | **il frame eroico** (metti `titleAt` qui) |
+| `c.tableQuake(t, { height, tilt, duration, stagger })` | tutte le lastre del tavolo sobbalzano a onda dal piedistallo (anche `fx.jolt` segue ralenti e hit-stop) |
+| `c.heroFrame(t, { color?, freeze?, flare?, flareAt?, flareColor?, ring? })` | **il frame eroico** (metti `titleAt` qui). Il flare di default corre sul bordo superiore della targa, mai sopra il ritratto |
 | `c.letterbox(t, v, dur)` | bande (il director le riapre a fine entrata) |
 
 E tutto l'`FxScope` (`ctx.fx`): `burst`, `stream`, `shockwave`, `slash`, `beam`, `pillar`, `sphere`, `bolt`,
@@ -130,7 +134,8 @@ o originale, maiuscolo, corto), `subtitle` «Nome — battuta». Rispetta `owner
   vfx_stealth vfx_mech · mythic_void mythic_timestop mythic_snap mythic_coin mythic_laser mythic_drill mythic_punch
   mythic_wings mythic_portal mythic_glass mythic_thunder mythic_charge mythic_rumble mythic_sword_draw mythic_star
   mythic_explosion · card_whoosh card_place clash_hit clash_crack clash_standoff stat_tick round_win synergy_link
-  sudden_death match_showdown_intro ui_click ui_swap ui_reroll`. Varia `rate` (0.5–1.6), `volume`, `delay`,
+  sudden_death match_showdown_intro ui_click ui_hover ui_swap ui_reroll rarity_rare rarity_epic` (qualsiasi chiave del
+  manifest è valida). Varia `rate` (0.5–1.6), `volume`, `delay`,
   `offset`, `duration` per ricavarne suoni nuovi. Nessun synth, nessuna musica. Il `character.vfx.sfxKey`
   suona nel momento firma. Sotto c'è il tema musicale del personaggio (il director lo abbassa): lascia
   respirare il mix, niente muro di 15 suoni simultanei.
