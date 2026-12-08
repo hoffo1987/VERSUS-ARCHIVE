@@ -3175,6 +3175,13 @@
   letter-spacing: 0.01em;
   text-transform: uppercase;
   color: var(--paper);
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.va-inspect__name.is-long {
+  font-size: calc(var(--t-h2) * 0.78);
+  letter-spacing: 0;
 }
 .va-inspect__series {
   font-size: var(--t-small);

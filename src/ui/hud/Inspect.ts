@@ -78,6 +78,7 @@ export class InspectOverlay {
   open(info: InspectInfo): void {
     const r = RARITY[info.rarity];
     setText(this.nameEl, info.name);
+    this.nameEl.classList.toggle('is-long', info.name.length > 16);
     setText(this.seriesEl, info.series);
     setText(this.sealEl, `${r.label} · ${r.grade}`);
     setText(this.serialEl, info.serial !== undefined ? `№ ${String(info.serial).padStart(4, '0')}` : 'ARCHIVIO');

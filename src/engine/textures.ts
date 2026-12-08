@@ -353,8 +353,8 @@ export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture 
   // name (with a hair of letter-spacing optical correction from the fit)
   ctx.fillStyle = ink;
   const name = spec.name.toUpperCase();
-  const size = fitFont(ctx, name, '800', FONT_DISPLAY, 88, 38, rightColX - 84);
-  ctx.fillText(name, 44, Math.min(178, 92 + size * 0.86));
+  const size = fitFont(ctx, name, '800', FONT_DISPLAY, 88, 32, rightColX - 84);
+  ctx.fillText(name, 44, Math.min(178, 92 + size * 0.86), rightColX - 84);
 
   // series + data matrix on the bottom line
   const dm = 50;
@@ -362,7 +362,7 @@ export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture 
   const dmY = H - 46 - dm + 6;
   ctx.fillStyle = inkDim;
   fitFont(ctx, spec.series.toUpperCase(), '400', FONT_MONO, 24, 14, dmX - 70);
-  ctx.fillText(spec.series.toUpperCase(), 46, H - 50);
+  ctx.fillText(spec.series.toUpperCase(), 46, H - 50, dmX - 70);
   ctx.fillStyle = inkSoft;
   ctx.font = `700 11px ${FONT_MONO}`;
   ctx.fillText('SERIE / ORIGINE', 46, H - 82);
@@ -405,7 +405,7 @@ export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture 
   ctx.fillText('GRADO ARCHIVIO', bx + bw / 2, 108);
   ctx.fillStyle = ink;
   fitFont(ctx, meta.grade, '600', FONT_COND, 60, 30, bw - 10);
-  ctx.fillText(meta.grade, bx + bw / 2, 147);
+  ctx.fillText(meta.grade, bx + bw / 2, 147, bw - 10);
   ctx.strokeStyle = inkSoft;
   ctx.lineWidth = 0.8;
   ctx.beginPath();
@@ -820,10 +820,10 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
 
     ctx.fillStyle = 'rgba(242,237,228,0.92)';
     fitFont(ctx, cert.name.toUpperCase(), '800', FONT_DISPLAY, 46, 24, x1 - x0 - 52);
-    ctx.fillText(cert.name.toUpperCase(), x0 + 26, top + 112);
+    ctx.fillText(cert.name.toUpperCase(), x0 + 26, top + 112, x1 - x0 - 52);
     ctx.fillStyle = 'rgba(242,237,228,0.6)';
     fitFont(ctx, cert.series.toUpperCase(), '400', FONT_MONO, 18, 12, x1 - x0 - 52);
-    ctx.fillText(cert.series.toUpperCase(), x0 + 26, top + 144);
+    ctx.fillText(cert.series.toUpperCase(), x0 + 26, top + 144, x1 - x0 - 52);
 
     const rows: [string, string][] = [
       ['CLASSE', meta.label],
