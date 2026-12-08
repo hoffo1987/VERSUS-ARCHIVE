@@ -186,6 +186,8 @@ export class RendererManager {
   private standardOutput: THREE.Node | null = null;
   private ultraGraph: UltraGraph | null = null;
   /** The renderer's own context node (the standard graph renders with it; the ULTRA scene pass extends it). */
+  /** `?gfxdiag=` switches (see main.ts): each turns one suspect subsystem off, to isolate a backend-specific fault. */
+  readonly diag = new Set((new URLSearchParams(location.search).get('gfxdiag') ?? '').split(',').filter(Boolean));
   private homeContext: THREE.WebGPURenderer['contextNode'] | null = null;
   /** Index into ULTRA_SCALES. */
   private ultraStep = 0;
@@ -510,6 +512,7 @@ export class RendererManager {
    * concurrent compileAsync() calls would interleave the renderer's shared pre-compile state.
    */
   precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera, graph: 'current' | 'standard' | 'ultra' = 'current'): Promise<void> {
+    if (this.diag.has('nocompile')) return Promise.resolve();
     const run = async (): Promise<void> => {
       // compile even what the current camera pose would cull (staging slabs sit at the origin)
       const culled: THREE.Object3D[] = [];
@@ -614,7 +617,7 @@ export class RendererManager {
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     const r = this.renderer;
-    if (!this.pipeline) {
+    if (!this.pipeline || this.diag.has('nopost')) {
       r.render(scene, camera);
       return;
     }

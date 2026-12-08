@@ -139,7 +139,9 @@ async function boot(): Promise<void> {
   // preloading: portraits decode off-thread + upload when loaded; every slab is precompiled before it is shown
   factory.attachWarmup({
     compile: (obj) => rm.precompile(obj, sm.scene, sm.rig.camera).then(() => gate.prime(obj)),
-    upload: (tex) => rm.renderer.initTexture(tex),
+    upload: (tex) => {
+      if (!rm.diag.has('noupload')) rm.renderer.initTexture(tex);
+    },
   });
   // quality tier: fewer atmospheric layers and particles when the machine cannot hold the frame rate; ULTRA adds
   // larger shadow maps and the finely tessellated slab set (the render graph itself lives in the RendererManager)
@@ -148,6 +150,18 @@ async function boot(): Promise<void> {
     vfx.density = q === 'low' ? 0.6 : 1;
     setSlabTessellation(q === 'ultra' ? 'fine' : 'standard');
   });
+  // ?gfxdiag=a,b — diagnostics for faults seen on one GPU only, each switch turns one suspect subsystem off:
+  //   nocompile (no background shader compiles), nogate (ShaderGate off), noupload (no early portrait uploads),
+  //   noshadow (shadow maps off), shadowsync (both side shadows redrawn every frame), nopost (no post chain);
+  //   every uncaptured WebGPU error is logged with its frame number
+  if (rm.diag.size) {
+    console.warn('[gfxdiag]', [...rm.diag].join(', '));
+    if (rm.diag.has('nogate')) gate.enabled = false;
+    if (rm.diag.has('noshadow')) rm.renderer.shadowMap.enabled = false;
+    if (rm.diag.has('shadowsync')) (sm as unknown as { shadowEveryFrame: boolean }).shadowEveryFrame = true;
+    const device = (rm.renderer.backend as unknown as { device?: GPUDevice }).device;
+    device?.addEventListener('uncapturederror', (e) => console.warn('[gfxdiag] GPU error @frame', rm.renderer.info.frame, (e as GPUUncapturedErrorEvent).error.message));
+  }
   const entrance = new EntranceDirector(vfx);
   const hud = new HUDController(document.getElementById('hud')!, audio, music);
   // the HUD lays out from the camera's destination pose and drives the table's diegetic labels
