@@ -174,9 +174,10 @@ export class MusicManager {
     return p;
   }
 
-  private async refreshItunesPreview(trackId: number): Promise<string | null> {
+  private async refreshItunesPreview(trackId: number, country?: string): Promise<string | null> {
     try {
-      const res = await fetch(`https://itunes.apple.com/lookup?id=${trackId}`);
+      const qs = country ? `&country=${encodeURIComponent(country)}` : '';
+      const res = await fetch(`https://itunes.apple.com/lookup?id=${trackId}${qs}`);
       if (!res.ok) return null;
       const json = (await res.json()) as { results?: { previewUrl?: string }[] };
       const url = json.results?.[0]?.previewUrl;
@@ -231,7 +232,7 @@ export class MusicManager {
         if (spec.previewUrl) {
           let buf = await this.fetchAndDecode(spec.previewUrl);
           if (!buf && spec.trackId) {
-            const freshUrl = await this.refreshItunesPreview(spec.trackId);
+            const freshUrl = await this.refreshItunesPreview(spec.trackId, spec.country);
             if (freshUrl) buf = await this.fetchAndDecode(freshUrl);
           }
           if (buf) {

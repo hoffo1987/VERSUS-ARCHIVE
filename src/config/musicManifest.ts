@@ -39,6 +39,7 @@ export interface CharacterThemeSpec {
   previewUrl?: string;
   title?: string;
   artist?: string;
+  country?: string;
   startOffset?: number;
 }
 
