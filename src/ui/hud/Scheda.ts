@@ -6,7 +6,9 @@ import type { SlotPreview } from '../../game/MatchDirector';
 import { teamSynergy } from '../../game/rules';
 import { isSynergyTag } from '../../game/synergy';
 import type { Team } from '../../game/types';
+import { bioSeal, closeBio } from './Bio';
 import { flag, h, setText, setVar } from './dom';
+import { FIT, fitPending, fitText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, flip, isCalm, present, staggerIn } from './motion';
 import { CAT_SHORT, CAT_WORDS, RARITY_LOOK, catalogNo, sentence } from './vocab';
@@ -59,7 +61,8 @@ export class Scheda {
   private readonly thumbImg: HTMLImageElement;
   private readonly idName: HTMLDivElement;
   private readonly idPill: HTMLSpanElement;
-  private readonly idSeal: HTMLSpanElement;
+  private readonly idSeal: HTMLButtonElement;
+  private idChar: CharacterEntry | null = null;
   private readonly idTags: HTMLDivElement;
   private readonly introWrap: HTMLDivElement;
   private readonly promptText: HTMLSpanElement;
@@ -103,7 +106,10 @@ export class Scheda {
     this.thumbImg = h('img', 'va-dock__thumb-img', { alt: '', decoding: 'async' });
     this.idName = h('div', 'va-dock__name');
     this.idPill = h('span', 'va-rpill');
-    this.idSeal = h('span', 'va-seal va-num is-sealed', { text: '?', title: 'Valori sigillati: si scoprono solo allo scontro' });
+    // the seal no longer only says «sealed»: it opens the character's file (mini description)
+    this.idSeal = bioSeal('va-seal va-num is-sealed', () => this.idChar);
+    this.idSeal.textContent = '?';
+    this.idSeal.title = 'Fascicolo del personaggio (statistiche sigillate fino allo scontro)';
     this.idTags = h('div', 'va-dock__tags');
     this.idWrap = h(
       'div',
@@ -275,6 +281,8 @@ export class Scheda {
     this.hoveredCol = null;
     this.armedKeyCol = null;
     this.lastCharId = null;
+    this.idChar = null;
+    closeBio();
     this.el.dataset.mode = 'hidden';
     this.el.dataset.stage = 'out';
     void dismiss(this.el, 'dock-up', { immediate: !animated, duration: 180 });
@@ -315,12 +323,11 @@ export class Scheda {
     this.el.dataset.code = catalogNo(c.id);
 
     setText(this.revPill, look.label);
-    setText(this.revName, c.name);
-    flag(this.revName, 'is-long', c.name.length > 20);
     setText(this.revSeries, c.series);
     setText(this.revLine, cineTitle ? `${sentence(cineTitle)} · ${c.tagline}` : c.tagline);
     flag(this.revealWrap, 'va-hidden', false);
     flag(this.panelWrap, 'va-hidden', true);
+    fitText(this.revName, c.name, { ...FIT.display, short: c.short });
 
     this.el.dataset.stage = 'in';
     if (!this.suppressed) present(this.el, 'dock-up', { duration: 360 });
@@ -356,10 +363,11 @@ export class Scheda {
     flag(this.idWrap, 'va-hidden', false);
     flag(this.introWrap, 'va-hidden', true);
     if (this.thumbImg.getAttribute('src') !== c.imagePath) this.thumbImg.setAttribute('src', c.imagePath);
-    setText(this.idName, c.name);
-    flag(this.idName, 'is-long', c.name.length > 16);
+    fitText(this.idName, c.name, { ...FIT.heading, short: c.short });
     setText(this.idPill, look.label);
-    this.idSeal.setAttribute('aria-label', 'Valori sigillati fino allo scontro');
+    if (this.idChar?.id !== c.id) closeBio();
+    this.idChar = c;
+    this.idSeal.setAttribute('aria-label', `Fascicolo di ${c.name}`);
 
     const teamCards = pl.team.filter((x): x is CharacterEntry => !!x);
     const pills: HTMLElement[] = [];
@@ -374,6 +382,10 @@ export class Scheda {
     }
     this.idTags.replaceChildren(...pills);
     flag(this.idTags, 'va-hidden', pills.length === 0);
+    for (const pill of pills) {
+      const label = pill.lastElementChild as HTMLElement;
+      fitText(label, label.textContent ?? '', FIT.cell);
+    }
 
     /* prompt */
     if (mode === 'place') this.setPrompt('Dove lo metti?', false);
@@ -428,7 +440,7 @@ export class Scheda {
         flag(t.vs, 'va-hidden', true);
         flag(t.occ, 'va-hidden', false);
         if (t.face.getAttribute('src') !== taken.imagePath) t.face.setAttribute('src', taken.imagePath);
-        setText(t.who, taken.short ?? taken.name);
+        fitText(t.who, taken.short ?? taken.name, FIT.cell);
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: occupato da ${taken.name}`);
       }
     }
@@ -440,6 +452,7 @@ export class Scheda {
         () => {
           flag(this.revealWrap, 'va-hidden', true);
           flag(this.panelWrap, 'va-hidden', false);
+          fitPending(this.el);
         },
         { duration: 320, scale: true },
       );
@@ -448,6 +461,7 @@ export class Scheda {
     } else {
       flag(this.revealWrap, 'va-hidden', true);
       flag(this.panelWrap, 'va-hidden', false);
+      fitPending(this.el);
       this.presentDock(fresh);
     }
   }
@@ -457,6 +471,8 @@ export class Scheda {
     const fresh = this.mode !== 'swap' || this.el.classList.contains('va-hidden');
     this.mode = 'swap';
     this.lastCharId = null;
+    this.idChar = null;
+    closeBio();
     this.hoveredCol = null;
     this.armedKeyCol = null;
     const pl = gs.player(p);
@@ -482,6 +498,7 @@ export class Scheda {
     this.updateSwapTiles(p, picks, gs, interactive);
     flag(this.revealWrap, 'va-hidden', true);
     flag(this.panelWrap, 'va-hidden', false);
+    fitPending(this.el);
     this.presentDock(fresh);
   }
 
@@ -547,7 +564,7 @@ export class Scheda {
 
       flag(t.occ, 'va-hidden', false);
       if (t.face.getAttribute('src') !== shown.imagePath) t.face.setAttribute('src', shown.imagePath);
-      setText(t.who, shown.short ?? shown.name);
+      fitText(t.who, shown.short ?? shown.name, FIT.cell);
       setText(t.val, '?');
       flag(t.val, 'is-sealed', true);
       flag(t.val, 'va-hidden', false);
@@ -572,9 +589,9 @@ export class Scheda {
       return;
     }
     el.className = 'va-tile__vs is-rival';
-    el.replaceChildren(document.createTextNode(`vs ${rival.short ?? rival.name}`));
     el.title = `L’avversario qui schiera ${rival.name}`;
     flag(el, 'va-hidden', false);
+    fitText(el, `vs ${rival.short ?? rival.name}`, FIT.cell);
   }
 
 }

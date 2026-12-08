@@ -3295,3 +3295,103 @@
   line-height: 1.35;
   color: var(--ink-3);
 }
+
+/* ══ fascicolo (mini descrizione dal sigillo) ═══════════════════ */
+.va-bioseal {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  transition: transform 120ms ease, filter 120ms ease;
+}
+.va-bioseal:hover {
+  transform: translateY(-1px) scale(1.06);
+  filter: brightness(1.12);
+}
+.va-bioseal:active {
+  transform: scale(0.96);
+}
+.va-bioseal:focus-visible {
+  outline: 2px solid var(--brass-hi);
+  outline-offset: 3px;
+}
+.va-bioseal[aria-expanded='true'] {
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.3),
+    0 0 0 2px var(--brass-hi),
+    0 2px 5px rgb(0 0 0 / 0.35);
+}
+
+.va-bio {
+  position: fixed;
+  z-index: 60;
+  pointer-events: auto;
+  box-sizing: border-box;
+  padding: 12px 14px 13px;
+  border-radius: var(--r-card);
+  background: var(--surf-ivory);
+  color: var(--ink);
+  box-shadow: var(--sh-ivory), 0 10px 28px rgb(0 0 0 / 0.38);
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+.va-bio.is-open {
+  opacity: 1;
+  transform: none;
+}
+.va-bio.is-above {
+  transform-origin: bottom;
+}
+/* the little tab pointing at the seal */
+.va-bio::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: calc(var(--tip, 50%) - 6px);
+  width: 12px;
+  height: 12px;
+  background: var(--ivory-hi);
+  transform: rotate(45deg);
+  border-radius: 2px;
+}
+.va-bio.is-above::before {
+  top: auto;
+  bottom: -6px;
+  background: var(--ivory-lo);
+}
+.va-bio__head {
+  font-size: var(--t-label);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--brass-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.va-bio__name {
+  margin-top: 3px;
+  font-size: var(--t-lead, 18px);
+  font-weight: 850;
+  font-stretch: 112%;
+  line-height: 1.08;
+  overflow-wrap: break-word;
+}
+.va-bio__text {
+  margin: 7px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--ink-line);
+  font-size: var(--t-small);
+  line-height: 1.42;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.va-bio.is-loading .va-bio__text {
+  color: var(--ink-3);
+  font-style: italic;
+}
+@media (prefers-reduced-motion: reduce) {
+  .va-bio,
+  .va-bioseal {
+    transition: none;
+  }
+}

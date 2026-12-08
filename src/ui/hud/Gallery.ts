@@ -3,7 +3,9 @@ import { RARITY_ORDER, type Rarity } from '../../config/rarity';
 import { ROSTER, bestStat, searchRoster, type CharacterEntry, type Medium } from '../../data/roster';
 import { formFactor } from '../../engine/formFactor';
 import { isUnsealed } from '../../game/archiveRecord';
+import { bioSeal, closeBio } from './Bio';
 import { flag, h, setText, setVar } from './dom';
+import { FIT, fitText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
 import { CAT_WORDS, MEDIUM_WORDS, RARITY_LOOK, catalogNo } from './vocab';
@@ -45,7 +47,7 @@ export class Gallery {
   private readonly detPill: HTMLSpanElement;
   private readonly detName: HTMLDivElement;
   private readonly detSeries: HTMLDivElement;
-  private readonly detOvr: HTMLSpanElement;
+  private readonly detOvr: HTMLButtonElement;
   private readonly detBars: StatBarRefs[] = [];
   private readonly sealNote: HTMLParagraphElement;
   private readonly replayBtn: HTMLButtonElement;
@@ -143,6 +145,7 @@ export class Gallery {
         h('img', 'va-thumb__img', { src: c.imagePath, alt: '', loading: 'lazy', decoding: 'async' }),
         h('span', 'va-thumb__name', { text: c.name }),
       );
+      fitText(card.lastElementChild as HTMLElement, c.name, { ...FIT.cell, short: c.short });
       card.addEventListener('click', () => {
         this.onClickSfx();
         this.selectCard(c.id);
@@ -165,7 +168,8 @@ export class Gallery {
     this.detPill = h('span', 'va-rpill');
     this.detName = h('div', 'va-gallery__name');
     this.detSeries = h('div', 'va-gallery__series');
-    this.detOvr = h('span', 'va-seal va-num');
+    // the seal (OVR, or «?» while sealed) opens the character's file
+    this.detOvr = bioSeal('va-seal va-num', () => this.playingEntry, () => this.onClickSfx());
     const bars = h('div', 'va-gallery__bars');
     for (let i = 0; i < 7; i++) {
       const fill = h('i', 'va-gbar__fill');
@@ -252,12 +256,14 @@ export class Gallery {
   }
 
   close(immediate = false): void {
+    closeBio();
     window.clearTimeout(this.filterTimer);
     window.clearTimeout(this.hoverTimer);
     void dismiss(this.el, formFactor() === 'phone-portrait' ? 'dock-up' : 'slide-right', { immediate, duration: 200 });
   }
 
   showPlaying(c: CharacterEntry): void {
+    if (this.playingEntry?.id !== c.id) closeBio();
     this.playingEntry = c;
     this.selectCard(c.id);
     const look = RARITY_LOOK[c.rarity];
@@ -269,11 +275,14 @@ export class Gallery {
     this.detFace.src = c.imagePath;
     setText(this.detPill, look.label);
     this.detPill.dataset.rarity = c.rarity;
-    setText(this.detName, c.name);
-    this.detSeries.replaceChildren(h('span', 'va-code', { text: `Nº ${catalogNo(c.id)}` }), ` · ${c.series}`);
+    fitText(this.detName, c.name, { ...FIT.heading, short: c.short });
+    const series = h('span', 'va-gallery__series-name');
+    this.detSeries.replaceChildren(h('span', 'va-code', { text: `Nº ${catalogNo(c.id)} ·` }), series);
+    fitText(series, c.series, FIT.cell);
     setText(this.detOvr, sealed ? '?' : String(c.overall));
     flag(this.detOvr, 'is-sealed', sealed);
-    this.detOvr.title = sealed ? 'Valori sigillati' : `Valore complessivo ${c.overall}`;
+    this.detOvr.title = sealed ? 'Fascicolo del personaggio (valori sigillati)' : `Fascicolo · valore complessivo ${c.overall}`;
+    this.detOvr.setAttribute('aria-label', `Fascicolo di ${c.name}`);
     flag(this.sealNote, 'va-hidden', !sealed);
 
     STAT_KEYS.forEach((k, i) => {
