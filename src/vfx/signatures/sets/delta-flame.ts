@@ -1,0 +1,458 @@
+import * as THREE from 'three/webgpu';
+import { type Range, type Vec3In } from '../../particles';
+import {
+  type Draw,
+  type Sig,
+  type SignatureSet,
+  burst,
+  embers,
+  emblem,
+  fly,
+  glint,
+  glow,
+  glowMat,
+  poly,
+  popIn,
+  prop,
+  radial,
+  smoke,
+  solidMat,
+  sparks,
+  sprite,
+  text,
+  word,
+} from '../kit';
+
+/**
+ * Signatures — delta 2026-12-08, archetype "flame" (see ../kit.ts for the contract, ./flame.ts for the archetype).
+ *
+ * They fire at the flame archetype's `sig` label (0.62 s, the PARTING: the fire column recedes into the disc and
+ * the slab un-chars). The archetype still owns the coal bed, the snuffed-wick wisp at the right of the base (+0.18)
+ * and the stray ember on the top-right corner (+0.24): every signature frames the slab around those.
+ */
+
+type ColorIn = THREE.ColorRepresentation | readonly THREE.ColorRepresentation[];
+
+/** Real fire colours (for characters whose own palette is not fire-coloured). */
+const FIRE = ['#FFF1C4', '#FFB347', '#FF6A1F'] as const;
+const TAU = Math.PI * 2;
+
+/* ── shared helpers ─────────────────────────────────────────────────────── */
+
+/** Flame licks: stretched additive puffs licking upward (the archetype's own fire vocabulary). */
+function licks(
+  s: Sig,
+  at: Vec3In,
+  o: { color?: ColorIn; count?: number; spread?: number | readonly [number, number, number]; dir?: Vec3In; cone?: number; speed?: Range; size?: Range; life?: Range; ring?: Range } = {},
+): void {
+  burst(s, {
+    count: o.count ?? 12,
+    at,
+    spread: o.spread ?? 0.06,
+    ring: o.ring !== undefined ? { radius: o.ring, axis: 'y' } : undefined,
+    velocity: { dir: o.dir ?? [0, 1, 0], cone: o.cone ?? 0.45, speed: o.speed ?? [0.7, 1.5] },
+    life: o.life ?? [0.2, 0.36],
+    size: o.size ?? [0.09, 0.16],
+    endScale: 0.3,
+    color: o.color ?? FIRE,
+    gravity: -2,
+    drag: 1.6,
+    shape: 'smoke',
+    stretch: 0.22,
+    hot: 0.5,
+    intensity: [1.3, 2.1],
+  });
+}
+
+/** Point on the pedestal disc: x along the camera's (flattened) right, z toward the camera, `lift` above the top. */
+function floorPt(s: Sig, x: number, z: number, lift = 0.02, out = new THREE.Vector3()): THREE.Vector3 {
+  const rl = Math.hypot(s.right.x, s.right.z) || 1;
+  const fl = Math.hypot(s.toCam.x, s.toCam.z) || 1;
+  return out.set(s.disc.x + (s.right.x / rl) * x + (s.toCam.x / fl) * z, s.disc.y + lift, s.disc.z + (s.right.z / rl) * x + (s.toCam.z / fl) * z);
+}
+
+/** A group lying on the pedestal disc: local x = screen right, z = toward the camera (both flattened), y = up. */
+function floorFrame(s: Sig): THREE.Group {
+  const g = s.fx.add(new THREE.Group());
+  g.position.copy(s.disc);
+  g.position.y += 0.01;
+  g.rotation.y = Math.atan2(s.toCam.x, s.toCam.z);
+  return g;
+}
+
+/** World direction in the screen plane (x right, y up). */
+function sdir(s: Sig, x: number, y: number): THREE.Vector3 {
+  return new THREE.Vector3().addScaledVector(s.right, x).addScaledVector(s.up, y).normalize();
+}
+
+/** A fiery explosion at `p` (ball + sparks + smoke + light). */
+function blast(s: Sig, p: THREE.Vector3, o: { r?: number; color?: string; light?: boolean; smokeCol?: ColorIn } = {}): void {
+  const r = o.r ?? 0.35;
+  s.fx.sphere(p, { color: o.color ?? '#FF8A3A', radius: r, duration: 0.32, mode: 'energy', intensity: 2.4, grow: 0.07 });
+  sparks(s, p, { count: 12, color: ['#FFF1C4', o.color ?? '#FF8A3A'], speed: [1.5, 3.5] });
+  licks(s, p, { count: 8, spread: r * 0.4, speed: [0.8, 1.8], size: [0.12, 0.2] });
+  smoke(s, p, { count: 4, size: [r * 0.6, r], opacity: [0.25, 0.4], color: o.smokeCol ?? ['#4A4440', '#6A625A'] });
+  if (o.light) s.fx.light(p, { color: o.color ?? '#FF8A3A', intensity: 6, duration: 0.35, distance: 4 });
+}
+
+/* ── canvas drawings ────────────────────────────────────────────────────── */
+
+/** Megumin's crimson magic circle: double ring, hexagram, rune ticks. */
+const drawMagicCircle: Draw = (c, w) => {
+  const m = w / 2;
+  glow(c, '#FF2A2A', 16, () => {
+    c.strokeStyle = '#FF6A5A';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.arc(m, m, m * 0.9, 0, TAU);
+    c.stroke();
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(m, m, m * 0.76, 0, TAU);
+    c.stroke();
+    for (const rot of [-Math.PI / 2, Math.PI / 2]) {
+      const pts: [number, number][] = [0, 1, 2].map((i) => [m + Math.cos(rot + (i * TAU) / 3) * m * 0.74, m + Math.sin(rot + (i * TAU) / 3) * m * 0.74]);
+      poly(c, pts, { stroke: '#FF8A7A', lineWidth: 4 });
+    }
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * TAU;
+      c.fillStyle = '#FFB0A0';
+      c.fillRect(m + Math.cos(a) * m * 0.83 - 3, m + Math.sin(a) * m * 0.83 - 3, 6, i % 3 ? 4 : 9);
+    }
+  });
+};
+
+/** Nezuko's bamboo muzzle with its red cord. */
+const drawBamboo: Draw = (c, w, h) => {
+  c.strokeStyle = '#C8102E';
+  c.lineWidth = h * 0.06;
+  c.beginPath();
+  c.moveTo(w * 0.06, h * 0.5);
+  c.quadraticCurveTo(w * 0.02, h * 0.95, w * 0.12, h * 0.98);
+  c.moveTo(w * 0.94, h * 0.5);
+  c.quadraticCurveTo(w * 0.98, h * 0.95, w * 0.88, h * 0.98);
+  c.stroke();
+  const g = c.createLinearGradient(0, h * 0.25, 0, h * 0.75);
+  g.addColorStop(0, '#9CC46A');
+  g.addColorStop(0.5, '#4E7D3A');
+  g.addColorStop(1, '#2F5422');
+  c.fillStyle = g;
+  c.beginPath();
+  c.roundRect(w * 0.08, h * 0.28, w * 0.84, h * 0.44, h * 0.2);
+  c.fill();
+  c.fillStyle = '#2B4A1C';
+  for (const x of [0.32, 0.68]) c.fillRect(w * x, h * 0.28, w * 0.025, h * 0.44);
+  c.fillStyle = 'rgba(255,255,255,0.35)';
+  c.fillRect(w * 0.12, h * 0.34, w * 0.76, h * 0.05);
+};
+
+/** Asanoha (hemp-leaf) star tile in Nezuko's pink. */
+const drawAsanoha: Draw = (c, w) => {
+  const m = w / 2;
+  glow(c, '#FF7AB0', 12, () => {
+    c.strokeStyle = '#FFB8D4';
+    c.lineWidth = 4;
+    for (let ring = 0; ring < 2; ring++) {
+      const r = m * (0.45 + ring * 0.42);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU - Math.PI / 2;
+        const b = ((i + 1) / 6) * TAU - Math.PI / 2;
+        c.beginPath();
+        c.moveTo(m, m);
+        c.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+        c.lineTo(m + Math.cos(b) * r, m + Math.sin(b) * r);
+        c.closePath();
+        c.stroke();
+      }
+    }
+  });
+};
+
+/** Sniper scope reticle. */
+const drawScope: Draw = (c, w) => {
+  const m = w / 2;
+  c.strokeStyle = '#FFD0A0';
+  c.lineWidth = 5;
+  c.beginPath();
+  c.arc(m, m, m * 0.9, 0, TAU);
+  c.stroke();
+  glow(c, '#FF3B1A', 10, () => {
+    c.strokeStyle = '#FF5A3A';
+    c.lineWidth = 3;
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      c.beginPath();
+      c.moveTo(m + dx * m * 0.15, m + dy * m * 0.15);
+      c.lineTo(m + dx * m * 0.85, m + dy * m * 0.85);
+      c.stroke();
+    }
+    for (let i = 1; i <= 3; i++) c.fillRect(m - 8, m + i * m * 0.16, 16, 3);
+    c.beginPath();
+    c.arc(m, m, 4, 0, TAU);
+    c.fill();
+  });
+};
+
+/** A bullet hole: dark pit, bright rim, crack rays. */
+const drawBulletHole: Draw = (c, w) => {
+  const m = w / 2;
+  c.strokeStyle = 'rgba(230,230,230,0.8)';
+  c.lineWidth = 2;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + 0.3;
+    c.beginPath();
+    c.moveTo(m, m);
+    c.lineTo(m + Math.cos(a) * m * (0.6 + (i % 3) * 0.12), m + Math.sin(a) * m * (0.6 + (i % 3) * 0.12));
+    c.stroke();
+  }
+  radial(c, m, m, m * 0.34, [
+    [0, '#050505'],
+    [0.7, '#1A1A1A'],
+    [1, 'rgba(200,200,200,0.9)'],
+  ]);
+};
+
+/** A clenched fist made of fire (Ace's Hiken). */
+const drawFireFist: Draw = (c, w, h) => {
+  // tail of flame streaming left
+  for (let i = 0; i < 5; i++) {
+    const y = h * (0.3 + i * 0.1);
+    const g = c.createLinearGradient(0, y, w * 0.6, y);
+    g.addColorStop(0, 'rgba(255,90,30,0)');
+    g.addColorStop(1, 'rgba(255,140,50,0.75)');
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(w * 0.6, y - h * 0.07);
+    c.quadraticCurveTo(w * 0.3, y - h * 0.12, w * (0.02 + i * 0.03), y);
+    c.quadraticCurveTo(w * 0.3, y + h * 0.1, w * 0.6, y + h * 0.07);
+    c.fill();
+  }
+  glow(c, '#FF6A1F', 24, () => {
+    c.fillStyle = '#FF9A3C';
+    c.beginPath();
+    c.roundRect(w * 0.52, h * 0.24, w * 0.34, h * 0.54, h * 0.12);
+    c.fill();
+  });
+  c.fillStyle = '#FFD27A';
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.arc(w * 0.85, h * (0.3 + i * 0.13), h * 0.075, 0, TAU);
+    c.fill();
+  }
+  c.fillStyle = '#FFF1C4';
+  c.beginPath();
+  c.roundRect(w * 0.6, h * 0.36, w * 0.2, h * 0.28, h * 0.06);
+  c.fill();
+};
+
+/** Ace's arm tattoo: «ASCE» with the S crossed out. */
+const drawAsce: Draw = (c, w, h) => {
+  const size = h * 0.7;
+  text(c, 'ASCE', { x: w / 2, y: h / 2, size, font: 'display', weight: 700, fill: '#2A1A12', stroke: '#FFE2B0', lineWidth: size * 0.06 });
+  c.strokeStyle = '#2A1A12';
+  c.lineWidth = size * 0.1;
+  c.beginPath();
+  c.moveTo(w * 0.36, h * 0.82);
+  c.lineTo(w * 0.5, h * 0.18);
+  c.stroke();
+};
+
+/* ── the set ────────────────────────────────────────────────────────────── */
+
+const SET: SignatureSet = {
+  /* ── commons: one crisp idea ─────────────────────────────────────────── */
+
+  // Yoko Littner — her long rifle's scope settles on a mark beside the slab; one tracer cracks in from across the room and hits dead centre.
+  'yoko-littner': (s) => {
+    const mark = s.p(1.45, 0.55, 0.1);
+    const h = emblem(s, drawScope, { t: 0, at: mark, w: 0.7, blend: 'add', hold: 0.36, pop: 0.16, ease: 'power3.out' });
+    s.tl.fromTo(h.obj.scale, { x: 1.8, y: 1.8, z: 1.8 }, { x: 1, y: 1, z: 1, duration: 0.22, ease: 'power3.out', immediateRender: false }, 0);
+    s.at(0.04, () => s.fx.sfx('ui_click', { volume: 0.4, rate: 0.8 }));
+    s.at(0.3, () => {
+      s.fx.beam(s.p(-2.8, 1.2, -0.3), mark, { color: '#FFB300', width: 0.035, duration: 0.14, intensity: 5, attack: 0.01 });
+      sparks(s, mark, { count: 16, color: ['#FFF1C4', '#FFB300', '#E53935'], speed: [1.5, 3.5] });
+      glint(s, mark, { color: '#FFF4D0', size: 0.5 });
+      s.fx.light(mark, { color: '#FFB300', intensity: 4, duration: 0.25, distance: 3 });
+      s.fx.sfx('mythic_explosion', { volume: 0.3, rate: 1.9 });
+    });
+  },
+
+  // Daisuke Jigen — three Combat Magnum shots punch one tight group beside the slab; then his fedora spins down and settles on the slab's corner.
+  'daisuke-jigen': (s) => {
+    const holes = [s.p(1.38, 0.52, 0.12), s.p(1.48, 0.42, 0.12), s.p(1.36, 0.36, 0.12)];
+    holes.forEach((p, i) => {
+      const t = i * 0.09;
+      s.at(t, () => {
+        s.fx.beam(s.p(-2.6, 0.2 + i * 0.05, -0.4), p, { color: '#FFE6B0', width: 0.02, duration: 0.08, intensity: 4, attack: 0.01 });
+        sparks(s, p, { count: 8, color: ['#FFFFFF', '#C0C6CC'], speed: [1.2, 2.6] });
+        if (i === 0) s.fx.sfx('mythic_explosion', { volume: 0.28, rate: 2.1 });
+      });
+      emblem(s, drawBulletHole, { t, at: p, w: 0.36, blend: 'alpha', hold: 0.6 - t, pop: 0.06, ease: 'power4.out' });
+    });
+    s.at(0, () => s.fx.light(s.p(-1.8, 0.2, 0), { color: '#FFD08A', intensity: 3, duration: 0.3, distance: 3 }));
+    // the hat
+    const hat = s.fx.add(new THREE.Group());
+    const felt = solidMat(s, '#1F2326', { metal: 0.1, rough: 0.75 });
+    const brim = prop(s, new THREE.CylinderGeometry(0.2, 0.2, 0.015, 24), felt, undefined, hat);
+    brim.position.y = 0;
+    const crown = prop(s, new THREE.CylinderGeometry(0.1, 0.12, 0.12, 20), felt, undefined, hat);
+    crown.position.y = 0.065;
+    const band = prop(s, new THREE.CylinderGeometry(0.121, 0.121, 0.025, 20), solidMat(s, '#3A3F44', { metal: 0.2, rough: 0.6 }), undefined, hat);
+    band.position.y = 0.025;
+    hat.scale.setScalar(1.5);
+    hat.rotation.z = 0.25;
+    fly(s, hat, { from: s.p(-0.9, 1.9, 0.25), to: s.onSlab(-0.36, 0.86, 0.12), t: 0.3, dur: 0.3, arc: 0.1, ease: 'power2.out', spin: [0, 9, 0] });
+    s.at(0.6, () => {
+      smoke(s, s.onSlab(-0.36, 0.86, 0.12), { count: 3, size: [0.08, 0.14], opacity: [0.2, 0.3] });
+      s.fx.sfx('ui_click', { volume: 0.3, rate: 0.7 });
+    });
+    s.drop(hat, 0.9, 0.16);
+  },
+
+  /* ── rares: two beats ────────────────────────────────────────────────── */
+
+  // Reze — the Bomb Devil pulls the pin on her choker: the ring flies off on its chain, then a necklace of detonations chains round the slab. BOOM.
+  reze: (s) => {
+    const ring = prop(s, new THREE.TorusGeometry(0.07, 0.014, 8, 24), solidMat(s, '#C9CED4', { metal: 0.95, rough: 0.2 }));
+    ring.quaternion.copy(s.fx.camera.quaternion);
+    ring.scale.setScalar(1.4);
+    fly(s, ring, { from: s.p(0, 0.95, 0.15), to: s.p(-1.55, 1.25, 0.2), dur: 0.24, arc: 0.12, ease: 'power2.out', spin: [6, 0, 12], trail: { color: '#E6E8EE', width: 0.02, length: 10, intensity: 1 } });
+    s.at(0, () => {
+      glint(s, s.p(0, 0.95, 0.18), { color: '#FFFFFF', size: 0.4 });
+      s.fx.sfx('ui_click', { volume: 0.45, rate: 1.9 });
+    });
+    s.drop(ring, 0.5, 0.1);
+    const ringPts = [-0.2, 0.6, 1.4, 2.2, 3.0, 3.8].map((a) => s.p(Math.cos(a) * 1.35, Math.sin(a) * 1.05 + 0.05, -0.35));
+    ringPts.forEach((p, i) =>
+      s.at(0.28 + i * 0.05, () => {
+        blast(s, p, { r: 0.3, color: i % 2 ? '#FF8A2A' : '#FFB347', light: i === 2 });
+        if (i === 0) s.fx.sfx('mythic_explosion', { volume: 0.38, rate: 1.2 });
+        if (i === 3) s.fx.shake(0.18);
+      }),
+    );
+    word(s, 'BOOM', { t: 0.46, where: 'below', w: 1.1, fill: '#FFE0C0', stroke: '#3D2E5C', skew: -0.15, halo: '#FF8A2A', hold: 0.38 });
+  },
+
+  // Nezuko Kamado — her bamboo muzzle pops into view; then Exploding Blood: pink demon fire blooms in a ring round the pedestal over a hemp-leaf crest.
+  'nezuko-kamado': (s) => {
+    const m = emblem(s, drawBamboo, { t: 0, at: s.p(0, 1.2, 0.05), w: 1.0, aspect: 0.4, px: 256, blend: 'alpha', hold: 0.5, pop: 0.16, ease: 'back.out(3)' });
+    s.tl.to(m.mesh.rotation, { keyframes: [{ z: 0.12, duration: 0.06 }, { z: -0.08, duration: 0.07 }, { z: 0, duration: 0.07 }] }, 0.16);
+    s.at(0, () => s.fx.sfx('ui_click', { volume: 0.3, rate: 0.7 }));
+    word(s, 'MMH!', { t: 0.1, at: s.p(0.72, 1.45, 0.05), w: 0.7, fill: '#FFE4EE', stroke: '#E8578A', skew: -0.1, hold: 0.3 });
+    emblem(s, drawAsanoha, { t: 0.24, where: 'behind', w: 2.2, blend: 'add', hold: 0.36, pop: 0.14, ease: 'power3.out', spin: 0.6, drift: 1.1 });
+    const pink = ['#FFE4EE', '#FF7AB0', '#E8578A'] as const;
+    s.at(0.26, () => {
+      licks(s, floorPt(s, 0, 0, 0.05), { color: pink, count: 30, ring: [0.75, 0.95], speed: [1.2, 2.4], size: [0.12, 0.22], life: [0.3, 0.5] });
+      for (const sx of [-1, 1]) licks(s, s.p(sx * 1.2, -0.2, 0.05), { color: pink, count: 12, spread: [0.1, 0.4, 0.1], speed: [1, 2], size: [0.12, 0.2] });
+      s.fx.light(s.p(0, 0, 0.4), { color: '#FF7AB0', intensity: 6, duration: 0.45, distance: 4 });
+      s.fx.sfx('vfx_flame', { volume: 0.35, rate: 1.25 });
+    });
+  },
+
+  // Megumin — crimson magic circles stack up above her... and EXPLOSION! The sky behind the slab erupts. Then the staff topples: she's spent.
+  megumin: (s) => {
+    for (let i = 0; i < 3; i++)
+      emblem(s, drawMagicCircle, { t: i * 0.08, at: s.p(0, 0.95 + i * 0.28, -0.45), w: 1.4 - i * 0.32, blend: 'add', hold: 0.32 - i * 0.04, pop: 0.12, spin: i % 2 ? -2 : 2, ease: 'power3.out' });
+    s.at(0, () => s.fx.sfx('mythic_charge', { volume: 0.3, rate: 1.3 }));
+    s.at(0.32, () => {
+      const p = s.p(0, 1.4, -1.4);
+      s.fx.sphere(p, { color: '#FF6A2A', radius: 1.3, duration: 0.5, mode: 'energy', intensity: 2.6, grow: 0.1 });
+      s.fx.pillar(s.p(0, -0.6, -1.4), { color: '#FF8A3A', radius: 0.45, height: 4, duration: 0.55, intensity: 2.6 });
+      embers(s, p, { count: 30, spread: 0.8, color: ['#FFE08A', '#FF6A1A'], rise: [0.8, 2] });
+      smoke(s, p, { count: 10, size: [0.5, 0.8], opacity: [0.25, 0.4], color: ['#3A2A26', '#5A4440'] });
+      s.fx.light(s.p(0, 1, -0.6), { color: '#FF7A2A', intensity: 14, duration: 0.55, distance: 6 });
+      s.fx.flash('#FFE0C0', 0.22, 0.3);
+      s.fx.shake(0.25);
+      s.fx.fov(2.5);
+      s.fx.sfx('mythic_explosion', { volume: 0.5, rate: 0.85 });
+    });
+    word(s, 'EXPLOSION!', { t: 0.36, where: 'below', w: 1.5, fill: '#FFF1C4', stroke: '#C8102E', skew: -0.15, halo: '#FF5A1F', hold: 0.42 });
+    // her staff falls over on the pedestal
+    const g = floorFrame(s);
+    const staff = new THREE.Group();
+    staff.position.set(0.72, 0, 0.35);
+    g.add(staff);
+    const pole = prop(s, new THREE.CylinderGeometry(0.018, 0.022, 0.9, 8), solidMat(s, '#5A3A22', { metal: 0.1, rough: 0.7 }), undefined, staff);
+    pole.position.y = 0.45;
+    const gem = prop(s, new THREE.OctahedronGeometry(0.05), glowMat(s, '#FF3B3B', { intensity: 2.5 }).material, undefined, staff);
+    gem.position.y = 0.95;
+    popIn(s, staff, 0.5, 0.08, 1, 'power2.out');
+    s.tl.to(staff.rotation, { z: -1.45, duration: 0.24, ease: 'bounce.out' }, 0.58);
+    s.at(0.7, () => s.fx.sfx('clash_hit', { volume: 0.2, rate: 1.6 }));
+    s.drop(g, 0.98, 0.14);
+  },
+
+  // Sanji — the lighter flicks, the cigarette smoke curls; then Diable Jambe: his leg ignites and a blazing kick arcs across the pedestal.
+  sanji: (s) => {
+    const tipAt = s.p(1.28, 0.9, 0.1);
+    s.at(0, () => {
+      licks(s, tipAt, { count: 6, color: ['#FFF1C4', '#FFB347'], size: [0.05, 0.08], speed: [0.3, 0.6] });
+      glint(s, tipAt, { color: '#FFE0A0', size: 0.3 });
+      s.fx.light(tipAt, { color: '#FFB347', intensity: 2.5, duration: 0.25, distance: 2 });
+      s.fx.sfx('ui_click', { volume: 0.4, rate: 1.5 });
+    });
+    const cig = prop(s, new THREE.CylinderGeometry(0.012, 0.012, 0.16, 8), solidMat(s, '#F2EEE6', { metal: 0, rough: 0.8 }), tipAt.clone().addScaledVector(s.right, -0.08));
+    cig.quaternion.copy(s.fx.camera.quaternion);
+    cig.rotateZ(Math.PI / 2 - 0.2);
+    popIn(s, cig, 0, 0.08, 1, 'power2.out');
+    for (const t of [0.08, 0.2, 0.32]) s.at(t, () => smoke(s, tipAt, { count: 3, spread: 0.03, size: [0.07, 0.12], rise: [0.3, 0.6], opacity: [0.3, 0.45], color: ['#D8D8D8', '#B8B8B8'] }));
+    s.drop(cig, 0.5, 0.15);
+    s.at(0.3, () => {
+      s.fx.slash(s.p(0, -0.75, 0.45), { color: '#FF6A1F', angle: 0.35, length: 2.6, width: 0.2, duration: 0.3, intensity: 4, facing: 'camera', curve: 0.35 });
+      for (let i = 0; i < 6; i++) licks(s, s.p(-1.2 + i * 0.48, -0.98 + i * 0.09, 0.45), { count: 5, color: ['#FFF1C4', '#FF8A3A', '#E8541E'], size: [0.12, 0.2] });
+      s.fx.light(s.p(0, -0.7, 0.5), { color: '#FF7A2A', intensity: 7, duration: 0.3, distance: 4 });
+      s.fx.shake(0.14);
+      s.fx.sfx('vfx_flame', { volume: 0.38, rate: 1.15 });
+    });
+    word(s, 'DIABLE JAMBE!', { t: 0.36, where: 'above', w: 1.45, fill: '#FFE7C0', stroke: '#2F6BFF', skew: -0.15, halo: '#E8541E', hold: 0.4 });
+  },
+
+  // Portgas D. Ace — HIKEN! a fist of fire roars across behind the slab; his «ASCE» tattoo (S crossed out) flares... and he nods off mid-entrance. Zzz.
+  'portgas-d-ace': (s) => {
+    const fist = sprite(s, { draw: drawFireFist, w: 1.6, aspect: 0.55, px: 320, at: s.p(-2.6, 0.45, -0.35), blend: 'add', opacity: 0 });
+    const end = s.p(2.8, 0.55, -0.35);
+    s.tl.set(fist.mat, { opacity: 1 }, 0);
+    s.tl.to(fist.obj.position, { x: end.x, y: end.y, z: end.z, duration: 0.3, ease: 'power1.in' }, 0);
+    for (let i = 0; i < 5; i++) s.at(0.04 + i * 0.05, () => licks(s, fist.obj.position, { count: 6, dir: sdir(s, -1, 0.3), cone: 0.6, speed: [0.6, 1.4], size: [0.16, 0.26] }));
+    s.at(0, () => {
+      s.fx.light(s.p(0, 0.5, -0.1), { color: '#FF6A1F', intensity: 10, duration: 0.4, distance: 4 });
+      s.fx.sfx('vfx_flame', { volume: 0.4, rate: 0.85 });
+    });
+    s.drop(fist.obj, 0.3, 0.05);
+    word(s, 'HIKEN!', { t: 0.06, where: 'above', w: 1.1, fill: '#FFF1C4', stroke: '#B3261E', skew: -0.18, halo: '#FF4D1A', hold: 0.3 });
+    emblem(s, drawAsce, { t: 0.36, at: s.p(-1.4, -0.35, 0.12), w: 0.75, aspect: 0.4, px: 256, blend: 'alpha', hold: 0.34, pop: 0.12, ease: 'back.out(2.5)' });
+    s.at(0.36, () => embers(s, s.p(-1.4, -0.35, 0.12), { count: 8, spread: 0.2 }));
+    for (let i = 0; i < 3; i++) word(s, 'Z', { t: 0.52 + i * 0.08, at: s.p(0.62 + i * 0.14, 1.05 + i * 0.16, 0.1), w: 0.22 + i * 0.06, aspect: 1, fill: '#FFF7E0', stroke: '#5A3A22', hold: 0.32 - i * 0.07 });
+  },
+
+  // Endeavor — Hell Spider: blazing threads rake down behind the slab; then a Jet Burn punch flares out the side and the ranking speaks: «HERO N°1».
+  endeavor: (s) => {
+    for (let i = 0; i < 5; i++) {
+      const x = -1.0 + i * 0.5;
+      s.at(i * 0.03, () => {
+        s.fx.beam(s.p(x - 0.15, 1.8, -0.5), s.p(x + 0.15, -1.0, -0.5), { color: '#FF7A1A', width: 0.05, duration: 0.24, intensity: 4.5, attack: 0.02 });
+        licks(s, s.p(x + 0.15, -0.95, -0.45), { count: 5, size: [0.1, 0.18] });
+      });
+    }
+    s.at(0, () => {
+      s.fx.light(s.p(0, 0.4, -0.4), { color: '#FF6A1F', intensity: 9, duration: 0.35, distance: 5 });
+      s.fx.sfx('vfx_flame', { volume: 0.4, rate: 0.9 });
+    });
+    const fistAt = s.p(1.35, 0.1, 0.15);
+    s.at(0.34, () => {
+      s.fx.beam(fistAt, s.p(3.2, 0.25, 0.1), { color: '#FF5A1F', width: 0.34, duration: 0.26, intensity: 2.4, attack: 0.03 });
+      s.fx.beam(fistAt, s.p(3.2, 0.25, 0.1), { color: '#FFF1C4', width: 0.12, duration: 0.22, intensity: 4.5, attack: 0.02 });
+      s.fx.shockwave(fistAt, { color: '#FFB347', radius: 0.55, duration: 0.25, facing: sdir(s, 1, 0), intensity: 2.4 });
+      sparks(s, fistAt, { count: 16, dir: sdir(s, 1, 0.1), cone: 0.5, speed: [3, 6] });
+      s.fx.shake(0.18);
+      s.fx.sfx('mythic_punch', { volume: 0.35, rate: 1.1 });
+    });
+    word(s, 'HERO N°1', { t: 0.4, where: 'below', w: 1.25, fill: '#FFE8C8', stroke: '#1C2E4A', skew: -0.14, halo: '#FF5A1F', hold: 0.4 });
+  },
+};
+
+export default SET;

@@ -22,6 +22,7 @@ import deltaShadow from './sets/delta-shadow';
 import deltaMech from './sets/delta-mech';
 import deltaLightning from './sets/delta-lightning';
 import deltaHalftone from './sets/delta-halftone';
+import deltaFlame from './sets/delta-flame';
 
 /**
  * FIRME D'ARCHIVIO — every character's own flourish on top of its archetype entrance
@@ -50,6 +51,7 @@ export const SIGNATURES: Readonly<SignatureSet> = Object.freeze({
   ...deltaMech,
   ...deltaLightning,
   ...deltaHalftone,
+  ...deltaFlame,
 });
 
 export function hasSignature(id: string): boolean {
