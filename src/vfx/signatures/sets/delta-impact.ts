@@ -3,12 +3,18 @@ import {
   type Draw,
   type Sig,
   type SignatureSet,
+  burst,
+  canvasTex,
+  embers,
+  emblem,
   flakes,
+  fly,
   glint,
   glow,
   glowMat,
   motes,
   ngonPts,
+  orbit,
   poly,
   popIn,
   prop,
@@ -18,8 +24,11 @@ import {
   solidMat,
   sparks,
   sprite,
+  spriteMat,
   starPts,
+  starShape,
   streaks,
+  text,
   word,
 } from '../kit';
 
@@ -102,6 +111,16 @@ function unit(c: CanvasRenderingContext2D, w: number, h: number, fn: () => void,
   c.scale(w / span, w / span);
   fn();
   c.restore();
+}
+
+/** Repaint a canvas texture in place (counters). */
+function repaint(tex: THREE.Texture, draw: Draw): void {
+  const cv = tex.image as HTMLCanvasElement | undefined;
+  const c = cv?.getContext('2d');
+  if (!cv || !c) return;
+  c.clearRect(0, 0, cv.width, cv.height);
+  draw(c, cv.width, cv.height);
+  tex.needsUpdate = true;
 }
 
 /* ── canvas drawings ────────────────────────────────────────────────────── */
@@ -204,6 +223,236 @@ const drawLion: Draw = (c, w, h) =>
       c.stroke();
     }
   });
+
+/** Rinnegan: lilac iris with concentric rings and a dark pupil. */
+const drawRinnegan: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    glow(c, '#B9A8FF', 26, () => {
+      c.fillStyle = '#9C8FD0';
+      c.beginPath();
+      c.arc(0, 0, 118, 0, TAU);
+      c.fill();
+    });
+    c.strokeStyle = '#2A2140';
+    c.lineWidth = 5;
+    for (const r of [104, 80, 56, 32]) {
+      c.beginPath();
+      c.arc(0, 0, r, 0, TAU);
+      c.stroke();
+    }
+    c.fillStyle = '#1A1428';
+    c.beginPath();
+    c.arc(0, 0, 11, 0, TAU);
+    c.fill();
+  });
+
+/** Hero Association ID card (Garou's trophies). */
+const drawHeroCard: Draw = (c, w, h) => {
+  c.fillStyle = '#F4F2EC';
+  rrect(c, 4, 4, w - 8, h - 8, w * 0.06);
+  c.fill();
+  c.fillStyle = '#C21E2E';
+  c.fillRect(4, h * 0.08, w - 8, h * 0.26);
+  text(c, 'HERO', { x: w / 2, y: h * 0.21, size: h * 0.2, font: 'display', weight: 700, fill: '#FFFFFF' });
+  c.fillStyle = '#9AA0A8';
+  c.fillRect(w * 0.1, h * 0.44, w * 0.3, h * 0.42);
+  text(c, 'S', { x: w * 0.7, y: h * 0.64, size: h * 0.4, font: 'display', weight: 700, fill: '#1A1A1A' });
+};
+
+/** One black angel wing (right side, root at the left edge), feathers fanning up and out. */
+const drawWing: Draw = (c, w, h) => {
+  const ox = w * 0.06;
+  const oy = h * 0.62;
+  glow(c, 'rgba(140,90,200,0.85)', 14, () => {
+    for (let row = 0; row < 3; row++) {
+      const n = 9 - row * 2;
+      const len = w * (0.86 - row * 0.24);
+      for (let i = 0; i < n; i++) {
+        const a = -1.25 + (i / Math.max(1, n - 1)) * 1.45;
+        const l = len * (0.62 + 0.38 * Math.sin(((i + 1) / (n + 1)) * Math.PI));
+        c.save();
+        c.translate(ox, oy);
+        c.rotate(a);
+        c.fillStyle = row === 0 ? '#121016' : row === 1 ? '#1E1A26' : '#2C2636';
+        c.beginPath();
+        c.ellipse(l * 0.5, 0, l * 0.5, h * (0.045 + row * 0.01), 0, 0, TAU);
+        c.fill();
+        c.restore();
+      }
+    }
+  });
+};
+
+/** Musical note glyph (Gascoigne's music box). */
+const drawNote: Draw = (c, w, h) => text(c, '♪', { x: w / 2, y: h / 2, size: h * 0.9, font: 'serif', weight: 700, fill: '#F2E6C8', stroke: '#3A1A10', lineWidth: h * 0.04 });
+
+/** Dante's IOU (Lady is still waiting). */
+const drawIOU: Draw = (c, w, h) => {
+  c.fillStyle = '#F3ECD8';
+  c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#B8A888';
+  c.lineWidth = 2;
+  for (let i = 1; i < 5; i++) {
+    c.beginPath();
+    c.moveTo(w * 0.08, (h * i) / 5 + h * 0.06);
+    c.lineTo(w * 0.92, (h * i) / 5 + h * 0.06);
+    c.stroke();
+  }
+  text(c, 'I.O.U.', { x: w / 2, y: h * 0.24, size: h * 0.22, font: 'serif', weight: 700, fill: '#2A1A10' });
+  text(c, '$ ∞ — Dante', { x: w / 2, y: h * 0.58, size: h * 0.15, font: 'serif', italic: true, weight: 700, fill: '#C62828' });
+  c.strokeStyle = '#C62828';
+  c.lineWidth = 6;
+  c.strokeRect(3, 3, w - 6, h - 6);
+};
+
+/** Toguro's percentage counter. */
+function drawPercent(pct: number): Draw {
+  return (c, w, h) =>
+    text(c, `${pct}%`, { x: w / 2, y: h / 2, size: h * 0.82, font: 'display', weight: 700, fill: pct >= 100 ? '#C9E07A' : '#E8E8D8', stroke: '#1A1A1A', lineWidth: h * 0.08, skew: -0.1 });
+}
+
+/** Toguro's black shades. */
+const drawShades: Draw = (c, w, h) => {
+  c.fillStyle = '#0A0A0C';
+  for (const sx of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(w / 2 + sx * w * 0.22, h * 0.5, w * 0.19, h * 0.34, sx * 0.08, 0, TAU);
+    c.fill();
+  }
+  c.strokeStyle = '#0A0A0C';
+  c.lineWidth = h * 0.1;
+  c.beginPath();
+  c.moveTo(w * 0.42, h * 0.38);
+  c.quadraticCurveTo(w * 0.5, h * 0.3, w * 0.58, h * 0.38);
+  c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.55)';
+  for (const sx of [-1, 1]) {
+    c.beginPath();
+    c.ellipse(w / 2 + sx * w * 0.22 - w * 0.06, h * 0.36, w * 0.05, h * 0.07, -0.5, 0, TAU);
+    c.fill();
+  }
+};
+
+/** Fake end credits (K. Rool's favourite trick). */
+const drawCredits: Draw = (c, w, h) => {
+  c.fillStyle = 'rgba(8,10,8,0.92)';
+  c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#B71C1C';
+  c.lineWidth = 4;
+  c.strokeRect(4, 4, w - 8, h - 8);
+  text(c, '~ THE END ~', { x: w / 2, y: h * 0.32, size: h * 0.24, font: 'serif', weight: 700, fill: '#F2E6A0' });
+  text(c, 'KREMLING KREW  ·  KING K. ROOL', { x: w / 2, y: h * 0.62, size: h * 0.1, font: 'mono', weight: 700, fill: '#9CCB6A' });
+  text(c, 'THANK YOU FOR PLAYING', { x: w / 2, y: h * 0.8, size: h * 0.08, font: 'mono', weight: 400, fill: '#C8C8C0' });
+};
+
+/** Mistletoe sprig: the one thing that can hurt Baldur. */
+const drawMistletoe: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    c.strokeStyle = '#6B4A2E';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(-110, 0);
+    c.lineTo(90, 0);
+    c.stroke();
+    poly(c, [[90, -10], [124, 0], [90, 10]], { fill: '#C9CED4' });
+    c.fillStyle = '#7FA33A';
+    for (const [x, y, a] of [[-60, -18, -0.5], [-30, 20, 0.6], [0, -20, -0.4], [30, 18, 0.5], [-90, 16, 0.6]] as const) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(a);
+      c.beginPath();
+      c.ellipse(0, 0, 24, 9, 0, 0, TAU);
+      c.fill();
+      c.restore();
+    }
+    c.fillStyle = '#F4F2E8';
+    for (const [x, y] of [[-46, 4], [-14, -6], [14, 6], [-76, -4]] as const) {
+      c.beginPath();
+      c.arc(x, y, 7, 0, TAU);
+      c.fill();
+    }
+  });
+
+/** Norse ward ring (Freya's spell around Baldur). */
+const drawWard: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    glow(c, '#9FE07A', 16, () => {
+      c.strokeStyle = '#D8F5B8';
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(0, 0, 118, 0, TAU);
+      c.arc(0, 0, 92, 0, TAU);
+      c.stroke();
+      const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃ';
+      for (let i = 0; i < runes.length; i++) {
+        const a = (i / runes.length) * TAU;
+        c.save();
+        c.rotate(a);
+        text(c, runes[i]!, { x: 0, y: -105, size: 20, font: 'serif', weight: 700, fill: '#E8FFD0' });
+        c.restore();
+      }
+    });
+  });
+
+/** King's jaguar mask (front). */
+const drawJaguar: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    for (const sx of [-1, 1]) poly(c, [[sx * 50, -70], [sx * 92, -112], [sx * 96, -50]], { fill: '#E8A317' });
+    c.fillStyle = '#E8A317';
+    c.beginPath();
+    c.ellipse(0, 0, 100, 92, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = '#F6E2B0';
+    c.beginPath();
+    c.ellipse(0, 40, 54, 40, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = '#1A1208';
+    for (const [x, y, r] of [[-62, -30, 9], [62, -30, 9], [-40, -64, 8], [40, -64, 8], [0, -72, 9], [-76, 10, 8], [76, 10, 8], [-20, -48, 6], [20, -48, 6]] as const) {
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    }
+    poly(c, [[-16, 18], [16, 18], [0, 34]], { fill: '#3A1A10' });
+    for (const sx of [-1, 1]) {
+      c.fillStyle = '#FFFFFF';
+      c.beginPath();
+      c.ellipse(sx * 34, -12, 16, 10, sx * 0.25, 0, TAU);
+      c.fill();
+      c.fillStyle = '#1E3A8A';
+      c.beginPath();
+      c.arc(sx * 34, -12, 5, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = '#7A1E1E';
+    c.beginPath();
+    c.ellipse(0, 58, 26, 14, 0, 0, TAU);
+    c.fill();
+  });
+
+/** Red Hood's helmet (front): red dome, white eye slits. */
+const drawHelmet: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    glow(c, 'rgba(255,60,40,0.6)', 18, () => {
+      c.fillStyle = '#B3261E';
+      c.beginPath();
+      c.ellipse(0, 0, 86, 108, 0, 0, TAU);
+      c.fill();
+    });
+    c.fillStyle = 'rgba(255,255,255,0.18)';
+    c.beginPath();
+    c.ellipse(-30, -50, 22, 40, -0.3, 0, TAU);
+    c.fill();
+    c.fillStyle = '#FFFFFF';
+    for (const sx of [-1, 1]) poly(c, [[sx * 12, -8], [sx * 62, -26], [sx * 58, -6], [sx * 14, 4]], { fill: '#FFFFFF' });
+  });
+
+/** Knuckles' spiked glove (a white fist with two spikes). */
+const drawSpikedGlove: Draw = (c, w, h) => {
+  drawFist('#F7F7F4', '#DCDCD6', '#2A2A2A', '#FFFFFF')(c, w, h);
+  unit(c, w, h, () => {
+    for (const x of [-26, 26]) poly(c, [[x - 14, -54], [x + 14, -54], [x, -104]], { fill: '#F7F7F4', stroke: '#2A2A2A', lineWidth: 4 });
+  });
+};
 
 /* ── signatures ─────────────────────────────────────────────────────────── */
 
@@ -560,6 +809,651 @@ const SET: SignatureSet = {
       s.tl.to(h.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.16, ease: 'back.in(2)' }, 0.6);
       s.drop(h, 0.78, 0.05);
     }
+  },
+  // Josuke Higashikata — Crazy Diamond in reverse: pink shards rewind out of the air into a whole diamond, DORARARA!
+  'josuke-higashikata': (s) => {
+    const pink = solidMat(s, '#FFC2DC', { metal: 0.3, rough: 0.1, emissive: '#F07AAE', emissiveIntensity: 1.1 });
+    const shardGeo = new THREE.TetrahedronGeometry(0.06);
+    const G = s.p(0.95, 0.45, 0.22);
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU + s.rng() * 0.4;
+      const r = 0.7 + s.rng() * 0.5;
+      const from = s.p(0.95 + Math.cos(a) * r, 0.45 + Math.sin(a) * r * 0.8, 0.22 + (s.rng() - 0.5) * 0.4);
+      const sh = prop(s, shardGeo, pink, from);
+      sh.rotation.set(s.rng() * 6, s.rng() * 6, 0);
+      const t = s.rng() * 0.06;
+      s.tl.to(sh.position, { x: G.x, y: G.y, z: G.z, duration: 0.3, ease: 'power3.in' }, t);
+      s.tl.to(sh.rotation, { x: 0, y: 0, duration: 0.3, ease: 'power2.in' }, t);
+      s.drop(sh, 0.37, 0.02);
+    }
+    s.at(0, () => streaks(s, G, s.up, { count: 6, color: ['#FFD2E6', '#FFFFFF'], spread: 0.6 }));
+    const gem = stage(s, 0.95, 0.45, 0.22);
+    const dia = prop(s, new THREE.OctahedronGeometry(0.3, 0), pink, undefined, gem);
+    dia.scale.set(1, 1.3, 1);
+    popIn(s, gem, 0.36, 0.16, 1, 'back.out(3)');
+    s.tl.to(dia.rotation, { y: 4, duration: 0.6, ease: 'power2.out' }, 0.36);
+    s.at(0.38, () => {
+      glint(s, G, { color: '#FFFFFF', size: 0.55 });
+      sparks(s, G, { count: 18, color: ['#FFD2E6', '#F07AAE', '#FFFFFF'], speed: [2, 4.5] });
+      s.fx.light(G, { color: '#F07AAE', intensity: 12, duration: 0.4 });
+      s.fx.sfx('mythic_glass', { volume: 0.3, rate: 0.7 });
+    });
+    word(s, 'ドラララ!', { t: 0.5, font: 'cjk', weight: 900, fill: '#FFB6D6', stroke: '#2E3A78', skew: -0.12, w: 1.3, at: s.p(-0.85, 0.9, 0.15), hold: 0.35 });
+    s.at(0.5, () => s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.8 }));
+    s.drop(gem, 0.98, 0.2);
+  },
+
+  // Pain (Nagato) — the Rinnegan opens behind him, 神羅天征 blows everything away, and black chakra receivers rain down to pin the floor.
+  'pain-nagato': (s) => {
+    const eye = sprite(s, { draw: drawRinnegan, w: 1.5, px: 512, at: s.p(0, 0.25, -0.9), blend: 'alpha', opacity: 0 });
+    s.tl.to(eye.mat, { opacity: 0.9, duration: 0.18 }, 0);
+    s.tl.fromTo(eye.obj.scale, { x: 1, y: 0.05, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power3.out', immediateRender: false }, 0);
+    s.tl.to(eye.mesh.rotation, { z: 0.6, duration: 0.8, ease: 'power1.out' }, 0);
+    const C = s.p(0, 0.2, -1.4);
+    s.at(0.28, () => {
+      s.fx.sphere(C, { color: '#E8E2FF', radius: 1.25, duration: 0.42, mode: 'energy', intensity: 2.2 });
+      s.fx.shockwave(s.p(0, 0.2, -0.2), { facing: 'camera', radius: 2.6, color: '#D6CCFF', duration: 0.5, thickness: 0.08, intensity: 2.6 });
+      s.fx.shock(s.center, { strength: 0.035, radius: 0.7, duration: 0.45 });
+      s.fx.burst({ count: 40, at: s.p(0, 0.1, -0.3), spread: 0.4, velocity: { radial: [3, 6] }, life: [0.5, 0.9], size: [0.03, 0.07], color: ['#6A6460', '#8A847C', '#D6CCFF'], gravity: 2, drag: 1.2, shape: 'shard', spin: [-10, 10], intensity: [1.2, 2] });
+      s.fx.flash('#EEE8FF', 0.2, 0.3);
+      s.fx.shake(0.22);
+      s.fx.light(s.p(0, 0.3, 0.3), { color: '#C8BCFF', intensity: 20, duration: 0.45 });
+      s.fx.sfx('mythic_void', { volume: 0.42, rate: 1.1 });
+    });
+    word(s, '神羅天征', { t: 0.3, font: 'cjk', weight: 900, fill: '#F2EEFF', stroke: '#2A2140', halo: '#9C8FD0', w: 1.35, where: 'above', hold: 0.4 });
+    s.drop(eye.obj, 0.5, 0.2);
+    const rodMat = solidMat(s, '#141218', { metal: 0.7, rough: 0.35, emissive: '#3A2A60', emissiveIntensity: 0.4 });
+    const rodGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.7, 8).translate(0, 0.35, 0);
+    const spots: readonly (readonly [number, number])[] = [[-0.62, 0.42], [0.66, 0.36], [-0.3, 0.62], [0.35, 0.6]];
+    spots.forEach(([x, z], i) => {
+      const land = ground(s, x, z, 0);
+      const g = s.fx.add(new THREE.Group());
+      g.position.copy(land);
+      const rod = prop(s, rodGeo, rodMat, undefined, g);
+      const tilt = 0.18 * (x < 0 ? 1 : -1);
+      rod.rotation.z = tilt;
+      const t = 0.52 + i * 0.06;
+      g.position.y = land.y + 1.6;
+      g.visible = false;
+      s.at(t, () => {
+        g.visible = true;
+      });
+      s.tl.to(g.position, { y: land.y - 0.05, duration: 0.08, ease: 'power3.in' }, t);
+      s.at(t + 0.08, () => {
+        sparks(s, land, { count: 8, color: ['#D6CCFF', '#FFFFFF'], speed: [1.5, 3], size: [0.012, 0.024] });
+        smoke(s, land, { count: 2, size: [0.1, 0.16], opacity: [0.2, 0.3] });
+      });
+      s.drop(g, 1.05, 0.2);
+    });
+    s.at(0.6, () => s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.4 }));
+  },
+
+  // Gaara — a river of sand coils up around the slab and clamps shut (Sabaku Sōsō); the red 愛 he carved on his brow burns above.
+  gaara: (s) => {
+    const em = s.fx.add(new THREE.Object3D());
+    const sandCols = ['#D8B77E', '#C9A46A', '#A9864E', '#E8D2A0'];
+    let stopSand: ((fade?: number) => void) | null = null;
+    s.at(0, () => {
+      s.fx.stream({
+        count: 4,
+        rate: 120,
+        duration: 0.46,
+        at: em.position,
+        spread: 0.07,
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.05, 0.35] },
+        life: [0.35, 0.7],
+        size: [0.035, 0.07],
+        color: sandCols,
+        gravity: 1.2,
+        drag: 1.5,
+        shape: 'dot',
+        blend: 'alpha',
+        intensity: [0.85, 1],
+      });
+      s.fx.sfx('vfx_stealth', { volume: 0.35, rate: 0.65 });
+      stopSand = s.fx.trail(em, { color: '#D8B77E', width: 0.2, length: 24, intensity: 1.2 });
+    });
+    const st = { u: 0 };
+    const r = s.right;
+    const f = V().copy(s.toCam).setY(0).normalize();
+    const place = (): void => {
+      const a = st.u * TAU * 1.6 + 1.2;
+      const rad = 1.05 - st.u * 0.35;
+      em.position.copy(s.disc).addScaledVector(r, Math.cos(a) * rad).addScaledVector(f, Math.sin(a) * rad * 0.75);
+      em.position.y = s.disc.y + 0.08 + st.u * 1.5;
+    };
+    place();
+    s.tl.to(st, { u: 1, duration: 0.46, ease: 'power1.inOut', onUpdate: place }, 0);
+    s.at(0.48, () => {
+      stopSand?.(0.15);
+      for (const sx of [-1, 1]) {
+        s.fx.burst({ count: 26, at: s.p(sx * 0.9, 0.1, 0.1), spread: [0.1, 0.6, 0.1], velocity: { dir: dir(s, -sx, 0), cone: 0.4, speed: [2, 4] }, life: [0.25, 0.45], size: [0.03, 0.06], color: sandCols, gravity: 2, drag: 2, shape: 'dot', blend: 'alpha', intensity: [0.85, 1] });
+      }
+      smoke(s, s.center, { count: 10, color: ['#D8C29A', '#B89E70'], spread: 0.5, opacity: [0.25, 0.4] });
+      s.fx.shake(0.16);
+      s.fx.shock(s.center, { strength: 0.02, radius: 0.5, duration: 0.35 });
+      s.fx.sfx('clash_hit', { volume: 0.3, rate: 0.6 });
+    });
+    emblem(s, (c, w, h) => glow(c, '#FF3B2E', 20, () => text(c, '愛', { x: w / 2, y: h / 2, size: h * 0.8, font: 'cjk', weight: 900, fill: '#D3261E' })), { t: 0.52, w: 0.62, where: 'above', blend: 'alpha', hold: 0.4, drift: 1.12 });
+    s.drop(em, 1.0, 0.05);
+  },
+
+  // Garou — Water Stream Rock Smashing Fist: flowing arcs whirl around him, then he swats three Hero Association cards out of the air.
+  garou: (s) => {
+    const arcs: readonly (readonly [number, number, number, number])[] = [
+      [-0.62, 0.2, 0.7, 1.4],
+      [0.6, 0.45, -2.3, -1.2],
+      [-0.4, -0.45, 2.2, 1.2],
+      [0.55, -0.3, -0.6, -1.4],
+      [0, 0.85, 0, 1.6],
+    ];
+    arcs.forEach(([x, y, ang, curve], i) => {
+      s.at(i * 0.06, () =>
+        s.fx.slash(s.p(x, y, 0.22), { color: i % 2 ? '#FFFFFF' : '#CFE6FF', angle: ang, length: 0.9, width: 0.05, duration: 0.2, facing: 'camera', intensity: 2.6, curve }),
+      );
+    });
+    s.at(0, () => s.fx.sfx('vfx_slash', { volume: 0.3, rate: 1.25 }));
+    word(s, '流水岩砕拳', { t: 0.18, font: 'cjk', weight: 900, fill: '#F2F2F6', stroke: '#1A1A1E', w: 1.4, where: 'below', hold: 0.3 });
+    const tex = canvasTex(s, drawHeroCard, 256, 0.62);
+    const cardMat = spriteMat(s, tex, { blend: 'alpha' });
+    const geo = new THREE.PlaneGeometry(0.42, 0.26);
+    const spots: readonly (readonly [number, number])[] = [[-0.9, 0.6], [0.92, 0.75], [0.88, -0.1]];
+    spots.forEach(([x, y], i) => {
+      const g = stage(s, x, y, 0.2);
+      const m = prop(s, geo, cardMat, undefined, g);
+      m.rotation.z = (s.rng() - 0.5) * 0.5;
+      popIn(s, g, 0.3 + i * 0.04, 0.12);
+      const t = 0.5 + i * 0.08;
+      s.at(t, () => {
+        const at = s.p(x, y, 0.22);
+        s.fx.slash(at, { color: '#FF3B3B', angle: -0.7 + i, length: 0.6, width: 0.045, duration: 0.14, facing: 'camera', intensity: 3 });
+        flakes(s, at, { count: 12, shape: 'square', color: ['#F4F2EC', '#C21E2E', '#9AA0A8'], speed: [1, 2.5], cone: Math.PI, gravity: 3, spread: 0.12, size: [0.03, 0.06], life: [0.5, 0.9] });
+        if (i === 2) s.fx.shake(0.14);
+      });
+      s.tl.to(g.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.05 }, t + 0.02);
+      s.drop(g, t + 0.08, 0.02);
+    });
+    s.at(0.5, () => s.fx.sfx('clash_hit', { volume: 0.32, rate: 1.3 }));
+    s.at(0.75, () => {
+      for (const sx of [-1, 1]) glint(s, s.p(sx * 0.1, 0.55, 0.25), { color: '#FF5A5A', size: 0.2 });
+    });
+  },
+
+  // Albedo — black wings unfurl behind the Overseer in a fall of dark feathers, and a heart burns for her one and only: モモンガ様♡.
+  albedo: (s) => {
+    const tex = canvasTex(s, drawWing, 512, 0.75);
+    const wings = [-1, 1].map((sx) => {
+      const { root, arm } = pivot(s, sx * 0.18, 0.35, -0.35);
+      const mat = spriteMat(s, tex, { blend: 'alpha', opacity: 0 });
+      const m = prop(s, new THREE.PlaneGeometry(1.3, 0.975), mat, [0.6, 0.12, 0], arm);
+      m.renderOrder = 29;
+      arm.scale.x = sx;
+      arm.rotation.z = -1.1;
+      s.tl.to(mat, { opacity: 1, duration: 0.12 }, 0);
+      s.tl.to(arm.rotation, { z: 0.08, duration: 0.32, ease: 'back.out(1.6)' }, 0);
+      s.tl.to(arm.rotation, { z: -0.04, duration: 0.25, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.4);
+      return root;
+    });
+    s.at(0, () => s.fx.sfx('mythic_wings', { volume: 0.38, rate: 0.85 }));
+    s.at(0.22, () => {
+      flakes(s, s.p(0, 0.6, -0.3), { count: 30, shape: 'feather', color: ['#121016', '#2C2636', '#4A3A5C'], spread: [1.2, 0.4, 0.2], speed: [0.4, 1.4], gravity: 0.9, size: [0.05, 0.09], life: [1.0, 1.5] });
+      s.fx.light(s.p(0, 0.4, 0.4), { color: '#B48CFF', intensity: 8, duration: 0.5 });
+    });
+    for (const w of wings) s.drop(w, 0.95, 0.25);
+    const heart: Draw = (c, w, h) =>
+      unit(c, w, h, () => {
+        glow(c, '#FF5FA2', 24, () => {
+          c.fillStyle = '#FF7AB6';
+          c.beginPath();
+          c.moveTo(0, 70);
+          c.bezierCurveTo(-120, -10, -70, -100, 0, -40);
+          c.bezierCurveTo(70, -100, 120, -10, 0, 70);
+          c.fill();
+        });
+        text(c, 'モモンガ様', { x: 0, y: 2, size: 26, font: 'cjk', weight: 900, fill: '#FFFFFF', stroke: '#7A1E4A', lineWidth: 5 });
+      });
+    emblem(s, heart, { t: 0.45, w: 0.7, at: s.p(0.78, 0.95, 0.25), blend: 'alpha', hold: 0.42, drift: 1.15 });
+    s.at(0.45, () => s.fx.sfx('rarity_rare', { volume: 0.25, rate: 1.5 }));
+  },
+
+  // Thorkell — a whole tree trunk comes spinning in from off-screen and splinters beside the slab; he's laughing about it.
+  thorkell: (s) => {
+    const bark = solidMat(s, '#6B4A2E', { metal: 0.05, rough: 0.85 });
+    const log = s.fx.add(new THREE.Group());
+    prop(s, new THREE.CylinderGeometry(0.12, 0.14, 1.1, 10), bark, undefined, log);
+    const cut = solidMat(s, '#D9B98A', { metal: 0, rough: 0.7 });
+    prop(s, new THREE.CircleGeometry(0.12, 10), cut, [0, 0.551, 0], log).rotation.x = -Math.PI / 2;
+    const hit = s.p(-0.9, -0.3, 0.15);
+    fly(s, log, { from: s.p(2.6, 1.7, -0.3), to: hit, t: 0, dur: 0.34, arc: 0.25, ease: 'power1.in', spin: [0, 0, 16] });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.35, rate: 0.55 }));
+    s.at(0.34, () => {
+      flakes(s, hit, { count: 30, shape: 'shard', color: ['#6B4A2E', '#8A6440', '#D9B98A'], speed: [1.5, 3.5], cone: Math.PI, gravity: 4, spread: 0.2, size: [0.04, 0.09], life: [0.5, 0.9] });
+      smoke(s, hit, { count: 8, color: ['#9A8C78', '#7A6E5E'], spread: 0.3, opacity: [0.25, 0.4] });
+      s.fx.shake(0.2);
+      s.fx.hitStop(0.04);
+      s.fx.light(hit, { color: '#FFC98A', intensity: 10, duration: 0.3 });
+      s.fx.sfx('clash_hit', { volume: 0.4, rate: 0.7 });
+    });
+    s.tl.to(log.rotation, { z: '+=1.2', x: 0.6, duration: 0.3, ease: 'power2.out' }, 0.34);
+    const rest = s.p(-1.05, -0.62, 0.15);
+    s.tl.to(log.position, { x: rest.x, y: rest.y, z: rest.z, duration: 0.25, ease: 'bounce.out' }, 0.34);
+    s.drop(log, 0.95, 0.2);
+    word(s, 'HAHAHA!', { t: 0.42, fill: '#FFD08A', stroke: '#3A2414', skew: -0.15, w: 1.1, at: s.p(0.7, 1.05, 0.15), hold: 0.4 });
+  },
+
+  // Toguro Minore — the muscle percentage climbs 30 → 100% with a pulse at every step; at full power the dark aura bursts... the shades never move.
+  'toguro-minore': (s) => {
+    const steps = [30, 45, 60, 80, 100];
+    const tex = canvasTex(s, drawPercent(steps[0]!), 512, 0.4);
+    const ctr = sprite(s, { draw: () => {}, w: 0.9, aspect: 0.4, at: s.p(0.95, 0.55, 0.2), blend: 'alpha', opacity: 0 });
+    ctr.mat.map = tex;
+    s.tl.set(ctr.mat, { opacity: 1 }, 0);
+    popIn(s, ctr.obj, 0, 0.14);
+    steps.forEach((pct, i) => {
+      const t = i * 0.11;
+      if (i) s.at(t, () => repaint(tex, drawPercent(pct)));
+      s.tl.fromTo(ctr.obj.scale, { x: 1.18, y: 1.18, z: 1.18 }, { x: 1, y: 1, z: 1, duration: 0.1, ease: 'power2.out', immediateRender: false }, t);
+      s.at(t, () => {
+        s.fx.shockwave(s.p(0, 0.1, -0.1), { facing: 'camera', radius: 0.9 + i * 0.25, color: i === 4 ? '#C9E07A' : '#8A9A5A', duration: 0.3, thickness: 0.04, intensity: 1.8 });
+        if (i < 4) s.fx.shake(0.05 + i * 0.02);
+      });
+    });
+    s.at(0, () => s.fx.sfx('mythic_charge', { volume: 0.3, rate: 0.8 }));
+    s.at(0.44, () => {
+      s.fx.sphere(s.p(0, 0.1, -1.2), { color: '#3A4A22', radius: 1.0, duration: 0.5, mode: 'void', intensity: 1.5 });
+      embers(s, s.p(0, -0.2, 0), { count: 20, color: ['#C9E07A', '#5A6B3A'], spread: 0.6, rise: [1, 2.4] });
+      smoke(s, s.p(0, -0.6, -0.2), { count: 10, color: ['#2A2E22', '#1A1A1A'], spread: 0.6, opacity: [0.3, 0.45] });
+      s.fx.shake(0.22);
+      s.fx.shock(s.center, { strength: 0.03, radius: 0.6, duration: 0.4 });
+      s.fx.light(s.center, { color: '#B8D068', intensity: 16, duration: 0.45 });
+      s.fx.sfx('mythic_punch', { volume: 0.4, rate: 0.75 });
+    });
+    s.drop(ctr.obj, 0.95, 0.2);
+    const sh = sprite(s, { draw: drawShades, w: 0.52, aspect: 0.32, at: s.p(0, 1.02, 0.2), blend: 'alpha', opacity: 0 });
+    s.tl.set(sh.mat, { opacity: 1 }, 0.5);
+    popIn(s, sh.obj, 0.5, 0.12);
+    s.at(0.68, () => glint(s, s.p(-0.14, 1.06, 0.24), { color: '#FFFFFF', size: 0.26 }));
+    s.drop(sh.obj, 0.98, 0.2);
+  },
+
+  // Padre Gascoigne — his daughter's music box chimes on the floor, notes drift up... and his hunter's axe cleaves through the tune.
+  'padre-gascoigne': (s) => {
+    const F = ground(s, -0.78, 0.38, 0);
+    const g = upright(s, F);
+    const wood = solidMat(s, '#5A3420', { metal: 0.1, rough: 0.45 });
+    const brass = solidMat(s, '#C9A45A', { metal: 0.85, rough: 0.3 });
+    prop(s, new THREE.BoxGeometry(0.26, 0.12, 0.18), wood, [0, 0.06, 0], g);
+    const lidPiv = s.fx.add(new THREE.Group(), g);
+    lidPiv.position.set(0, 0.12, -0.09);
+    prop(s, new THREE.BoxGeometry(0.27, 0.03, 0.19), wood, [0, 0.015, 0.095], lidPiv);
+    prop(s, new THREE.CylinderGeometry(0.015, 0.015, 0.06, 8), brass, [0.1, 0.15, 0], g);
+    popIn(s, g, 0, 0.14, 2.0);
+    s.tl.to(lidPiv.rotation, { x: -1.6, duration: 0.2, ease: 'power2.out' }, 0.06);
+    const tex = canvasTex(s, drawNote, 128);
+    const noteMat = spriteMat(s, tex, { blend: 'add', color: '#FFE3A0' });
+    g.scale.setScalar(2.0);
+    g.updateMatrixWorld(true);
+    const top = g.localToWorld(V(0, 0.25, 0));
+    g.scale.setScalar(0.001);
+    for (let i = 0; i < 4; i++) {
+      const n = stage(s);
+      n.position.copy(top);
+      prop(s, new THREE.PlaneGeometry(0.26, 0.26), noteMat, undefined, n);
+      const t = 0.1 + i * 0.07;
+      n.visible = false;
+      s.at(t, () => {
+        n.visible = true;
+      });
+      const to = top.clone().addScaledVector(s.up, 0.5 + i * 0.08).addScaledVector(s.right, (i % 2 ? 1 : -1) * 0.18);
+      s.tl.to(n.position, { x: to.x, y: to.y, z: to.z, duration: 0.5, ease: 'sine.out' }, t);
+      s.drop(n, 0.5, 0.06);
+    }
+    s.at(0.1, () => s.fx.sfx('rarity_rare', { volume: 0.25, rate: 1.7 }));
+    s.at(0.48, () => {
+      s.fx.slash(s.p(-0.4, 0.6, 0.3), { color: '#E8D8C0', angle: -0.9, length: 2.2, width: 0.09, duration: 0.2, facing: 'camera', intensity: 3, curve: 0.6 });
+      burst(s, { count: 22, at: s.p(-0.75, 0.15, 0.3), spread: 0.15, velocity: { dir: dir(s, -1, -0.3, 0.4), cone: 0.8, speed: [1, 3] }, life: [0.4, 0.8], size: [0.03, 0.06], color: ['#8A1C1C', '#5A0E0E', '#B32626'], gravity: 6, drag: 1, shape: 'dot', blend: 'alpha', intensity: [0.9, 1] });
+      s.fx.shake(0.18);
+      s.fx.light(s.p(-0.4, 0.4, 0.3), { color: '#FFD0A0', intensity: 10, duration: 0.3 });
+      s.fx.sfx('vfx_slash', { volume: 0.4, rate: 0.7 });
+    });
+    s.tl.to(lidPiv.rotation, { x: 0, duration: 0.08, ease: 'power3.in' }, 0.5);
+    s.drop(g, 0.95, 0.2);
+  },
+
+  // Lady — Kalina Ann kicks back and a rocket screams off to burst behind the slab; then Dante's unpaid IOU flutters down.
+  lady: (s) => {
+    const { root, arm } = pivot(s, -0.95, 0.2, 0.3);
+    arm.rotation.z = -0.35;
+    const steel = solidMat(s, '#3C4450', { metal: 0.8, rough: 0.35, emissive: '#2F6FD0', emissiveIntensity: 0.15 });
+    prop(s, new THREE.CylinderGeometry(0.07, 0.07, 0.7, 12), steel, [0, 0, 0], arm).rotation.z = Math.PI / 2;
+    prop(s, new THREE.BoxGeometry(0.12, 0.14, 0.08), steel, [-0.08, -0.1, 0], arm);
+    const blade = prop(s, new THREE.ConeGeometry(0.025, 0.28, 4), solidMat(s, '#E6E8EC', { metal: 0.95, rough: 0.15 }), [0.49, -0.05, 0], arm);
+    blade.rotation.z = -Math.PI / 2;
+    const muzzle = new THREE.Object3D();
+    muzzle.position.set(0.36, 0, 0);
+    arm.add(muzzle);
+    popIn(s, root, 0, 0.12, 1.3);
+    const rocket = s.fx.add(new THREE.Group());
+    prop(s, new THREE.ConeGeometry(0.045, 0.16, 8), solidMat(s, '#C62828', { metal: 0.5, rough: 0.4 }), [0, 0.08, 0], rocket);
+    prop(s, new THREE.CylinderGeometry(0.04, 0.04, 0.14, 8), steel, [0, -0.06, 0], rocket);
+    rocket.visible = false;
+    const boom = s.p(0.9, 0.95, -1.0);
+    let stop: ((fade?: number) => void) | null = null;
+    s.at(0.16, () => {
+      const p = worldOf(muzzle);
+      rocket.position.copy(p);
+      rocket.visible = true;
+      rocket.quaternion.setFromUnitVectors(V(0, 1, 0), boom.clone().sub(p).normalize());
+      stop = s.fx.trail(rocket, { color: '#BFC6D0', width: 0.07, length: 18, intensity: 1.2 });
+      smoke(s, p, { count: 6, color: ['#C8C8C8', '#8C8C8C'], size: [0.15, 0.25], opacity: [0.25, 0.4] });
+      s.fx.sphere(p, { color: '#FFC870', radius: 0.12, duration: 0.12, mode: 'energy', intensity: 3 });
+    });
+    s.tl.to(arm.position, { x: -0.08, duration: 0.05, yoyo: true, repeat: 1 }, 0.16);
+    s.at(0.16, () => s.fx.sfx('card_whoosh', { volume: 0.35, rate: 0.7 }));
+    s.tl.to(rocket.position, { x: boom.x, y: boom.y, z: boom.z, duration: 0.24, ease: 'power1.in' }, 0.16);
+    s.at(0.4, () => {
+      stop?.(0.2);
+      rocket.visible = false;
+      s.fx.sphere(boom, { color: '#FFB347', radius: 0.6, duration: 0.4, mode: 'energy', intensity: 2.6 });
+      sparks(s, boom, { count: 26, color: ['#FFE6B0', '#FF7A3C'], speed: [3, 6] });
+      smoke(s, boom, { count: 10, color: ['#4A4440', '#2E2A28'], spread: 0.4, opacity: [0.3, 0.45] });
+      s.fx.light(boom, { color: '#FF9A3C', intensity: 20, duration: 0.45, distance: 5 });
+      s.fx.shake(0.2);
+      s.fx.sfx('mythic_explosion', { volume: 0.4, rate: 1.2 });
+    });
+    s.drop(rocket, 0.45, 0.02);
+    s.drop(root, 0.8, 0.2);
+    const note = sprite(s, { draw: drawIOU, w: 0.62, aspect: 0.62, px: 256, at: s.p(0.8, 1.35, 0.25), blend: 'alpha', opacity: 0 });
+    s.tl.set(note.mat, { opacity: 1 }, 0.5);
+    const lo = s.p(0.72, 0.55, 0.25);
+    s.tl.to(note.obj.position, { x: lo.x, y: lo.y, z: lo.z, duration: 0.55, ease: 'sine.in' }, 0.5);
+    s.tl.to(note.mesh.rotation, { z: 0.35, duration: 0.18, ease: 'sine.inOut', yoyo: true, repeat: 3 }, 0.5);
+    s.drop(note.obj, 1.02, 0.2);
+  },
+  // King K. Rool — fake end credits roll above the slab ("THE END")... then he springs back and his crown boomerangs around the pedestal.
+  'king-k-rool': (s) => {
+    const cr = sprite(s, { draw: drawCredits, w: 1.5, aspect: 0.42, px: 512, at: s.p(0, 0.6, 0.28), blend: 'alpha', opacity: 0 });
+    s.tl.to(cr.mat, { opacity: 1, duration: 0.15 }, 0);
+    const up = s.p(0, 1.15, 0.28);
+    s.tl.to(cr.obj.position, { x: up.x, y: up.y, z: up.z, duration: 0.36, ease: 'none' }, 0);
+    s.at(0, () => s.fx.sfx('rarity_rare', { volume: 0.22, rate: 0.75 }));
+    s.tl.to(cr.mesh.rotation, { z: -0.5, duration: 0.18, ease: 'power2.in' }, 0.36);
+    const fall = s.p(0.4, -0.2, 0.28);
+    s.tl.to(cr.obj.position, { x: fall.x, y: fall.y, z: fall.z, duration: 0.25, ease: 'power2.in' }, 0.36);
+    s.drop(cr.obj, 0.5, 0.12);
+    const gold = solidMat(s, '#E2B23A', { metal: 0.9, rough: 0.25, emissive: '#B71C1C', emissiveIntensity: 0.15 });
+    const crown = s.fx.add(new THREE.Group());
+    prop(s, new THREE.CylinderGeometry(0.13, 0.12, 0.09, 16, 1, true), gold, undefined, crown);
+    const spike = new THREE.ConeGeometry(0.03, 0.09, 4);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      prop(s, spike, gold, [Math.cos(a) * 0.125, 0.085, Math.sin(a) * 0.125], crown);
+    }
+    const ruby = glowMat(s, '#FF3B3B', { intensity: 2.4 });
+    prop(s, new THREE.SphereGeometry(0.025, 8, 6), ruby.material, [0, 0, 0.13], crown);
+    crown.scale.setScalar(1.4);
+    crown.visible = false;
+    let stop: ((fade?: number) => void) | null = null;
+    s.at(0.38, () => {
+      crown.visible = true;
+      stop = s.fx.trail(crown, { color: '#FFD76A', width: 0.08, length: 14, intensity: 1.8 });
+      s.fx.sfx('card_whoosh', { volume: 0.35, rate: 0.9 });
+    });
+    orbit(s, [crown], { t: 0.38, dur: 0.5, radius: [0.5, 1.2], speed: 13, center: s.p(0, 0.05, 0), axisA: s.right, axisB: s.toCam, squash: 0.8, phase: -1.2 });
+    s.tl.to(crown.rotation, { y: 18, duration: 0.5, ease: 'none' }, 0.38);
+    s.at(0.88, () => {
+      stop?.(0.2);
+      glint(s, crown.position, { color: '#FFF4C0', size: 0.35 });
+    });
+    s.drop(crown, 0.9, 0.15);
+  },
+
+  // Godfrey — the axe is flung aside, the lion shrugged off: HOARAH LOUX, WARRIOR! and an Earthshaker stomp cracks the floor in gold.
+  godfrey: (s) => {
+    const steel = solidMat(s, '#B8A070', { metal: 0.9, rough: 0.3, emissive: '#5A3A22', emissiveIntensity: 0.2 });
+    const axe = s.fx.add(new THREE.Group());
+    prop(s, new THREE.CylinderGeometry(0.025, 0.025, 1.0, 8), solidMat(s, '#4A3020', { metal: 0.1, rough: 0.6 }), undefined, axe);
+    const bladePts: [number, number][] = [];
+    for (let i = 0; i <= 10; i++) {
+      const a = -1.2 + (i / 10) * 2.4;
+      bladePts.push([0.06 + Math.cos(a) * 0.26, Math.sin(a) * 0.26]);
+    }
+    bladePts.push([0.04, 0.08], [0.04, -0.08]);
+    prop(s, shapeGeo(bladePts, 0.03, 0.006), steel, [0.12, 0.38, 0], axe);
+    const from = s.p(-0.85, 0.3, 0.2);
+    fly(s, axe, { from, to: s.p(-2.8, 1.5, -0.4), t: 0, dur: 0.4, arc: 0.3, ease: 'power1.in', spin: [0, 0, 14] });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.32, rate: 0.6 }));
+    s.drop(axe, 0.42, 0.02);
+    word(s, 'HOARAH LOUX, WARRIOR!', { t: 0.22, fill: '#F2D27A', stroke: '#3A2414', halo: '#D9A93A', w: 1.9, aspect: 0.16, where: 'above', hold: 0.42 });
+    const F = ground(s, 0, 0.1, 0.006);
+    s.at(0.5, () => {
+      s.fx.shockwave(F, { facing: 'y', radius: 2.6, color: '#FFD36B', duration: 0.5, thickness: 0.12, intensity: 3 });
+      for (const [x, z] of [[-0.6, 0.3], [0.6, 0.3], [0, 0.55]] as const) s.fx.crack(ground(s, x, z, 0.004), { color: '#FFC94A', radius: 0.45, duration: 0.7, intensity: 2, scale: 3 });
+      shards(s, F, { count: 22, color: ['#6B5F55', '#9A8E80', '#D9A93A'], speed: [1.5, 3.5], size: [0.03, 0.07] });
+      embers(s, F, { count: 26, color: ['#FFE3A0', '#D9A93A'], spread: 0.9, rise: [0.6, 1.8] });
+      s.fx.shake(0.25);
+      s.fx.hitStop(0.05);
+      s.fx.shock(F, { strength: 0.035, radius: 0.6, duration: 0.45 });
+      s.fx.light(s.p(0, -0.5, 0.4), { color: '#FFC94A', intensity: 22, duration: 0.5, distance: 5 });
+      s.fx.sfx('mythic_rumble', { volume: 0.45, rate: 0.8 });
+    });
+  },
+
+  // Baldur — Freya's ward of runes rings him, untouchable... until a mistletoe dart flies in and the spell shatters: he finally feels it.
+  baldur: (s) => {
+    const ward = sprite(s, { draw: drawWard, w: 2.1, px: 512, at: s.p(0, 0.05, -0.2), blend: 'add', opacity: 0 });
+    s.tl.to(ward.mat, { opacity: 0.8, duration: 0.16 }, 0);
+    s.tl.to(ward.mesh.rotation, { z: -1.4, duration: 0.5, ease: 'none' }, 0);
+    const dart = sprite(s, { draw: drawMistletoe, w: 0.55, at: s.p(-2.2, 0.6, 0.3), blend: 'alpha', opacity: 1 });
+    const hit = s.p(-0.82, 0.35, 0.1);
+    dart.obj.visible = false;
+    fly(s, dart.obj, { from: s.p(-2.2, 0.75, 0.3), to: hit, t: 0.22, dur: 0.18, ease: 'power1.in' });
+    s.at(0.22, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 1.4 }));
+    s.at(0.4, () => {
+      shards(s, hit, { count: 36, color: ['#D8F5B8', '#9FE07A', '#FFFFFF'], speed: [1.5, 4], size: [0.04, 0.08] });
+      s.fx.sphere(s.center, { color: '#FF3B3B', radius: 0.95, duration: 0.25, mode: 'shell', intensity: 1.6 });
+      glint(s, hit, { size: 0.5 });
+      s.fx.flash('#FFD0D0', 0.15, 0.25);
+      s.fx.shake(0.16);
+      s.fx.light(s.center, { color: '#FF6A5A', intensity: 14, duration: 0.35 });
+      s.fx.sfx('mythic_glass', { volume: 0.42, rate: 0.95 });
+    });
+    s.tl.set(ward.mat, { opacity: 0 }, 0.4);
+    s.drop(ward.obj, 0.42, 0.02);
+    s.drop(dart.obj, 0.75, 0.15);
+  },
+
+  // King Dedede — the royal mallet swings over his head and slams the floor: a bounce, a ring and Dream Land stars everywhere.
+  'king-dedede': (s) => {
+    const { root, arm } = pivot(s, 0.9, -0.55, 0.15);
+    const wood = solidMat(s, '#B07A42', { metal: 0.05, rough: 0.6 });
+    const band = solidMat(s, '#FBC02D', { metal: 0.85, rough: 0.3 });
+    prop(s, new THREE.CylinderGeometry(0.025, 0.03, 0.85, 8).translate(0, 0.425, 0), wood, undefined, arm);
+    const head = new THREE.Group();
+    head.position.set(0, 0.9, 0);
+    arm.add(head);
+    prop(s, new THREE.CylinderGeometry(0.15, 0.15, 0.36, 16), wood, undefined, head).rotation.z = Math.PI / 2;
+    for (const x of [-0.16, 0.16]) prop(s, new THREE.CylinderGeometry(0.155, 0.155, 0.04, 16), band, [x, 0, 0], head).rotation.z = Math.PI / 2;
+    arm.rotation.z = 1.9;
+    popIn(s, root, 0, 0.12);
+    s.tl.to(arm.rotation, { z: 2.3, duration: 0.14, ease: 'power1.out' }, 0.04);
+    s.tl.to(arm.rotation, { z: -1.45, duration: 0.18, ease: 'power3.in' }, 0.18);
+    s.at(0.18, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 0.65 }));
+    const F = ground(s, 0.05 + 0.9, 0.45, 0.01);
+    s.at(0.36, () => {
+      const p = worldOf(head);
+      s.fx.shockwave(V(p.x, s.disc.y + 0.01, p.z), { facing: 'y', radius: 1.3, color: '#FFE36B', duration: 0.4, thickness: 0.08, intensity: 2.6 });
+      flakes(s, p, { count: 18, shape: 'star', color: ['#FFE36B', '#FFF6C0', '#FF9AC8'], speed: [1.5, 3.2], cone: 1.0, gravity: 3, spread: 0.1, size: [0.06, 0.1], blend: 'add', life: [0.6, 1.0] });
+      smoke(s, p, { count: 5, color: ['#E8E0D0', '#C8C0B0'], size: [0.14, 0.24], opacity: [0.2, 0.3] });
+      s.fx.shake(0.22);
+      s.fx.hitStop(0.04);
+      s.fx.light(p, { color: '#FFE36B', intensity: 12, duration: 0.3 });
+      s.fx.sfx('clash_hit', { volume: 0.4, rate: 0.7 });
+    });
+    void F;
+    s.tl.to(arm.rotation, { z: -1.1, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.36);
+    const starMat = solidMat(s, '#FFD84A', { metal: 0.6, rough: 0.3, emissive: '#FBC02D', emissiveIntensity: 0.7 });
+    const starGeo = shapeGeo(starShape(0.11, 0.05), 0.03, 0.008);
+    [-1, 0, 1].forEach((k, i) => {
+      const st = prop(s, starGeo, starMat);
+      st.visible = false;
+      fly(s, st, { from: s.p(1.1, -0.6, 0.3), to: s.p(1.1 + k * 0.55, 0.1 - Math.abs(k) * 0.3, 0.3), t: 0.38 + i * 0.03, dur: 0.4, arc: 0.35, ease: 'power1.out', spin: [0, 6, 10] });
+      s.drop(st, 0.9, 0.15);
+    });
+    s.drop(root, 0.85, 0.2);
+  },
+
+  // Vi — two hextech gauntlets clap together above her head with a clang, then Vault Breaker: a pink hex-shock and her "VI".
+  vi: (s) => {
+    const plate = solidMat(s, '#6E6A78', { metal: 0.85, rough: 0.3, emissive: '#E0457B', emissiveIntensity: 0.2 });
+    const core = glowMat(s, '#FF7AB0', { intensity: 3 });
+    const fists = [-1, 1].map((sx) => {
+      const g = stage(s, sx * 1.2, 1.05, 0.2);
+      prop(s, new THREE.BoxGeometry(0.3, 0.26, 0.24), plate, undefined, g);
+      prop(s, new THREE.BoxGeometry(0.08, 0.28, 0.26), plate, [-sx * 0.15, 0, 0], g);
+      const c = prop(s, new THREE.CylinderGeometry(0.06, 0.06, 0.02, 6), core.material, [0, 0, 0.125], g);
+      c.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 4; i++) prop(s, new THREE.BoxGeometry(0.05, 0.05, 0.05), plate, [sx * 0.165, 0.09 - i * 0.06, 0.05], g);
+      popIn(s, g, 0, 0.12);
+      const to = s.p(sx * 0.17, 1.05, 0.2);
+      s.tl.to(g.position, { x: to.x, y: to.y, z: to.z, duration: 0.14, ease: 'power3.in' }, 0.1);
+      const back = s.p(sx * 0.32, 1.05, 0.2);
+      s.tl.to(g.position, { x: back.x, y: back.y, z: back.z, duration: 0.2, ease: 'power2.out' }, 0.26);
+      return g;
+    });
+    const C = s.p(0, 1.05, 0.25);
+    s.at(0.24, () => {
+      sparks(s, C, { count: 24, color: ['#FFD0E4', '#F5A623', '#FFFFFF'], speed: [2.5, 5.5] });
+      glint(s, C, { size: 0.5 });
+      s.fx.light(C, { color: '#FF7AB0', intensity: 12, duration: 0.25 });
+      s.fx.shake(0.12);
+      s.fx.sfx('clash_hit', { volume: 0.4, rate: 1.1 });
+    });
+    s.at(0.46, () => {
+      s.fx.shockwave(s.p(0, 0.2, 0), { facing: 'camera', radius: 2.4, color: '#FF7AB0', duration: 0.45, thickness: 0.08, intensity: 2.8 });
+      s.fx.shock(s.center, { strength: 0.03, radius: 0.6, duration: 0.4 });
+      s.fx.burst({ count: 16, at: s.p(0, 0.2, 0.1), spread: 0.3, velocity: { radial: [2, 4] }, life: [0.3, 0.6], size: [0.05, 0.08], color: ['#FF7AB0', '#F5A623'], gravity: 0, drag: 2, shape: 'ring', intensity: [2, 3] });
+      s.fx.shake(0.2);
+      s.fx.fov(2);
+      s.fx.sfx('mythic_punch', { volume: 0.4, rate: 1.1 });
+    });
+    for (const g of fists) s.drop(g, 0.62, 0.15);
+    word(s, 'VI', { t: 0.5, fill: '#FF7AB0', stroke: '#2A1020', halo: '#E0457B', w: 0.7, aspect: 0.5, at: s.p(-0.88, 0.6, 0.2), hold: 0.4 });
+  },
+
+  // Chris Redfield — a boulder rolls in hot from the volcano; one punch and it's rubble and magma sparks.
+  'chris-redfield': (s) => {
+    const rockMat = solidMat(s, '#5A524A', { metal: 0.05, rough: 0.9, emissive: '#FF5A1F', emissiveIntensity: 0.18 });
+    const rock = prop(s, new THREE.IcosahedronGeometry(0.34, 0), rockMat, s.p(2.2, -0.35, 0.0));
+    const stop = s.p(0.98, -0.32, 0.05);
+    s.tl.to(rock.position, { x: stop.x, y: stop.y, z: stop.z, duration: 0.3, ease: 'power2.out' }, 0);
+    s.tl.to(rock.rotation, { z: 3.5, x: 0.6, duration: 0.3, ease: 'power2.out' }, 0);
+    s.at(0, () => s.fx.sfx('mythic_rumble', { volume: 0.32, rate: 1.2 }));
+    const fist = sprite(s, { draw: drawFist('#E3B48C', '#C08F68', '#2E2418'), w: 0.5, at: s.p(0.15, -0.25, 0.45), blend: 'alpha', opacity: 0 });
+    s.tl.set(fist.mat, { opacity: 1 }, 0.3);
+    const f1 = s.p(0.68, -0.3, 0.38);
+    s.tl.to(fist.obj.position, { x: f1.x, y: f1.y, z: f1.z, duration: 0.07, ease: 'power3.in' }, 0.3);
+    s.at(0.37, () => {
+      shards(s, stop, { count: 34, color: ['#5A524A', '#7A7068', '#3A342E'], speed: [1.5, 4], size: [0.05, 0.11] });
+      embers(s, stop, { count: 22, color: ['#FFB067', '#FF5A1F'], spread: 0.25, rise: [0.6, 2] });
+      sparks(s, stop, { count: 18, color: ['#FFE0A0', '#FF7A3C'], dir: s.right, cone: 1.0, speed: [3, 6] });
+      s.fx.sphere(stop, { color: '#FF8A3D', radius: 0.32, duration: 0.2, mode: 'energy', intensity: 2.6 });
+      s.fx.shake(0.22);
+      s.fx.hitStop(0.05);
+      s.fx.light(stop, { color: '#FF7A3C', intensity: 16, duration: 0.4 });
+      s.fx.sfx('mythic_punch', { volume: 0.42, rate: 0.95 });
+    });
+    s.tl.set(rockMat, { opacity: 0 }, 0.37);
+    s.drop(rock, 0.39, 0.02);
+    s.drop(fist.obj, 0.62, 0.15);
+  },
+
+  // Knuckles — the Master Emerald rises glowing behind the guardian, then his spiked glove drives an uppercut through the frame.
+  knuckles: (s) => {
+    const g = stage(s, 0, -0.3, -0.75);
+    const em = solidMat(s, '#2EE07A', { metal: 0.3, rough: 0.1, emissive: '#1BAF55', emissiveIntensity: 0.9 });
+    prop(s, new THREE.CylinderGeometry(0.34, 0.34, 0.22, 8), em, undefined, g);
+    prop(s, new THREE.ConeGeometry(0.34, 0.24, 8), em, [0, 0.23, 0], g);
+    prop(s, new THREE.ConeGeometry(0.34, 0.24, 8), em, [0, -0.23, 0], g).rotation.x = Math.PI;
+    g.rotateX(0.25);
+    const top = s.p(0, 1.15, -0.75);
+    popIn(s, g, 0, 0.18);
+    s.tl.to(g.position, { x: top.x, y: top.y, z: top.z, duration: 0.4, ease: 'power2.out' }, 0);
+    s.tl.to(g.rotation, { y: '+=2.2', duration: 0.9, ease: 'power1.out' }, 0);
+    s.at(0.36, () => {
+      glint(s, top, { color: '#D8FFE8', size: 0.6 });
+      motes(s, top, { color: ['#8CFFB8', '#2EE07A'], count: 22, spread: 0.45 });
+      s.fx.light(top, { color: '#2EE07A', intensity: 14, duration: 0.5 });
+      s.fx.sfx('mythic_star', { volume: 0.3, rate: 1.1 });
+    });
+    s.drop(g, 0.95, 0.2);
+    const glove = sprite(s, { draw: drawSpikedGlove, w: 0.55, at: s.p(0.82, -1.1, 0.35), blend: 'alpha', opacity: 0 });
+    s.tl.set(glove.mat, { opacity: 1 }, 0.45);
+    const up = s.p(0.82, 0.55, 0.35);
+    s.tl.to(glove.obj.position, { x: up.x, y: up.y, z: up.z, duration: 0.12, ease: 'power3.out' }, 0.45);
+    s.at(0.5, () => {
+      streaks(s, s.p(0.82, -0.2, 0.35), s.up, { count: 14, color: ['#FFFFFF', '#FF8A80'], spread: [0.15, 0.4, 0.05] });
+      sparks(s, up, { count: 16, color: ['#FFFFFF', '#D32F2F'], speed: [2, 5] });
+      s.fx.shake(0.18);
+      s.fx.sfx('mythic_punch', { volume: 0.38, rate: 1.2 });
+    });
+    s.drop(glove.obj, 0.85, 0.15);
+  },
+
+  // King (Tekken) — the jaguar mask roars, then a Giant Swing whirls twice around the pedestal and lets go.
+  'king-tekken': (s) => {
+    emblem(s, drawJaguar, { t: 0, w: 0.62, at: s.p(-0.85, 0.75, 0.2), blend: 'alpha', hold: 0.32, drift: 1.12 });
+    const o = prop(s, new THREE.SphereGeometry(0.05, 8, 6), glowMat(s, '#FFD36B', { intensity: 3 }).material);
+    o.visible = false;
+    let stop: ((fade?: number) => void) | null = null;
+    s.at(0.15, () => {
+      o.visible = true;
+      stop = s.fx.trail(o, { color: '#E8A317', width: 0.12, length: 22, intensity: 2 });
+      s.fx.sfx('card_whoosh', { volume: 0.32, rate: 0.75 });
+    });
+    orbit(s, [o], { t: 0.15, dur: 0.42, radius: 1.05, speed: 30, center: s.p(0, -0.35, 0), axisA: s.right, axisB: s.toCam, squash: 0.7 });
+    s.at(0.57, () => {
+      stop?.(0.15);
+      const p = o.position.clone();
+      streaks(s, p, dir(s, 1, 0.3), { count: 12, color: ['#FFE6A0', '#FFFFFF'], spread: 0.1 });
+      sparks(s, p, { count: 12, color: ['#FFE6A0', '#E8A317'] });
+      s.fx.shake(0.12);
+      s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.0 });
+    });
+    s.drop(o, 0.6, 0.03);
+  },
+
+  // Red Hood — the red helmet flares up, and twin pistols bark from both sides of the slab.
+  'red-hood': (s) => {
+    emblem(s, drawHelmet, { t: 0, w: 0.5, where: 'above', blend: 'alpha', hold: 0.55, drift: 1.08 });
+    s.at(0.06, () => glint(s, s.p(0.1, 1.12, 0.1), { color: '#FFFFFF', size: 0.3 }));
+    const gunMat = solidMat(s, '#26262A', { metal: 0.8, rough: 0.35 });
+    const guns = [-1, 1].map((sx) => {
+      const { root, arm } = pivot(s, sx * 0.85, 0.05, 0.3);
+      prop(s, new THREE.BoxGeometry(0.28, 0.07, 0.05), gunMat, [sx * 0.07, 0.03, 0], arm);
+      prop(s, new THREE.BoxGeometry(0.07, 0.15, 0.045), gunMat, [-sx * 0.04, -0.06, 0], arm).rotation.z = sx * 0.25;
+      arm.rotation.z = sx * 0.35;
+      popIn(s, root, 0.12, 0.12, 1.3);
+      const muzzle = new THREE.Object3D();
+      muzzle.position.set(sx * 0.22, 0.03, 0);
+      arm.add(muzzle);
+      return { root, arm, muzzle, sx };
+    });
+    [0.3, 0.38, 0.5, 0.58].forEach((t, i) => {
+      const gn = guns[i % 2]!;
+      s.at(t, () => {
+        const p = worldOf(gn.muzzle);
+        const d = p.clone().sub(worldOf(gn.root)).normalize();
+        s.fx.sphere(p, { color: '#FFD08A', radius: 0.08, duration: 0.08, mode: 'energy', intensity: 3.5 });
+        s.fx.burst({ count: 1, at: p, velocity: { dir: d, cone: 0.02, speed: 16 }, life: 0.12, size: 0.025, color: '#FFE6A0', shape: 'spark', stretch: 0.14, drag: 0, gravity: 0, intensity: 3 });
+        sparks(s, p, { count: 5, color: ['#FFF4D0', '#FFB347'], dir: d, cone: 0.5, speed: [2, 4], size: [0.012, 0.024] });
+        s.fx.light(p, { color: '#FFC870', intensity: 8, duration: 0.1 });
+      });
+      s.tl.to(gn.arm.rotation, { z: gn.sx * 0.6, duration: 0.04, yoyo: true, repeat: 1 }, t);
+    });
+    s.at(0.3, () => s.fx.sfx('clash_hit', { volume: 0.28, rate: 2.1 }));
+    s.at(0.5, () => s.fx.sfx('clash_hit', { volume: 0.28, rate: 2.0 }));
+    for (const gn of guns) s.drop(gn.root, 0.85, 0.2);
   },
 };
 
