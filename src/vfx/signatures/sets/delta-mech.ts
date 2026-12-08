@@ -12,6 +12,7 @@ import {
   glow,
   glowMat,
   motes,
+  ngonPts,
   path,
   poly,
   popIn,
@@ -891,6 +892,375 @@ const SET: SignatureSet = {
       s.fx.shake(0.22);
       s.fx.sfx('vfx_impact', { volume: 0.35, rate: 0.6 });
     });
+  },
+
+  // Wolf O'Donnell — his Wolfen screams across the top of the slab, spits two red lasers and taunts: «CAN'T LET YOU DO THAT, STAR FOX!».
+  'wolf-odonnell': (s) => {
+    const ship = s.fx.add(new THREE.Group());
+    ship.quaternion.copy(s.fx.camera.quaternion);
+    ship.scale.setScalar(1.5);
+    const hull = solidMat(s, '#3E3550', { metal: 0.7, rough: 0.3 });
+    const wingMat = solidMat(s, '#B0BEC5', { metal: 0.7, rough: 0.3, emissive: '#C62828', emissiveIntensity: 0.25 });
+    const nose = new THREE.ConeGeometry(0.045, 0.34, 6);
+    nose.rotateZ(Math.PI / 2);
+    prop(s, nose, hull, undefined, ship);
+    // the Wolfen's four splayed, swept wings (an X seen head-on)
+    for (const [sy, sz] of [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ] as const) {
+      const w = prop(s, new THREE.BoxGeometry(0.16, 0.012, 0.28), wingMat, undefined, ship);
+      w.position.set(0.02, sy * 0.06, sz * 0.12);
+      w.rotation.x = sy * sz * 0.7;
+      const tip = prop(s, new THREE.BoxGeometry(0.06, 0.02, 0.03), solidMat(s, '#C62828', { metal: 0.4, rough: 0.4 }), undefined, ship);
+      tip.position.set(0.08, sy * 0.13, sz * 0.24);
+    }
+    const eng = prop(s, new THREE.SphereGeometry(0.035, 10, 8), glowMat(s, '#B388FF', { intensity: 3 }).material, undefined, ship);
+    eng.position.x = 0.17;
+    fly(s, ship, { from: s.p(2.3, 1.35, 0.1), to: s.p(-2.4, 0.95, 0.2), dur: 0.5, arc: 0.04, ease: 'none', trail: { color: '#D1B8FF', width: 0.03, length: 16, intensity: 1.2 } });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.4, rate: 1.1 }));
+    const v = new THREE.Vector3();
+    for (const t of [0.16, 0.24])
+      s.at(t, () => {
+        ship.getWorldPosition(v);
+        s.fx.beam(v, v.clone().addScaledVector(sdir(s, -1, -0.12), 2.2), { color: '#FF3B30', width: 0.04, duration: 0.12, intensity: 4.5, attack: 0.01 });
+        if (t < 0.2) s.fx.sfx('mythic_laser', { volume: 0.3, rate: 1.9 });
+      });
+    s.drop(ship, 0.52, 0.04);
+    word(s, "CAN'T LET YOU DO THAT, STAR FOX!", { t: 0.3, where: 'below', w: 1.9, aspect: 0.2, fill: '#E9DDFF', stroke: '#4A2C6E', skew: -0.14, hold: 0.45 });
+  },
+
+  // Jack Cooper — the grapple fires and snaps taut to the upper right; BT-7274's link lights up: Protocol 1, Protocol 3.
+  'jack-cooper': (s) => {
+    const a = s.p(-1.25, -0.4, 0.1);
+    const b = s.p(2.2, 1.45, -0.1);
+    const rod = prop(s, rodGeo(0.008), glowMat(s, '#F28C28', { intensity: 2 }).material);
+    const hook = prop(s, new THREE.OctahedronGeometry(0.045), solidMat(s, '#5B6B4A', { metal: 0.7, rough: 0.35 }));
+    const st = { u: 0.001 };
+    const tip = new THREE.Vector3();
+    const upd = (): void => {
+      tip.copy(a).lerp(b, st.u);
+      span(rod, a, tip);
+      hook.position.copy(tip);
+    };
+    upd();
+    s.tl.to(st, { u: 1, duration: 0.14, ease: 'power2.out', onUpdate: upd }, 0);
+    s.at(0, () => s.fx.sfx('ui_swap', { volume: 0.35, rate: 1.8 }));
+    s.at(0.14, () => sparks(s, b, { count: 10, color: ['#FFD8A8', '#F28C28'], speed: [1, 2.5] }));
+    s.tl.to(st, { u: 0.001, duration: 0.12, ease: 'power2.in', onUpdate: upd }, 0.34);
+    s.drop(rod, 0.48, 0.02);
+    s.drop(hook, 0.48, 0.02);
+    // BT's cyclopean optic over the slab, then the protocols
+    glint(s, s.p(0, 1.2, 0.05), { color: '#7FD3FF', size: 0.5 });
+    emblem(s, panel(['PILOTA: COOPER // LINK STABILITO', 'PROTOCOLLO 1: COLLEGARSI AL PILOTA', 'PROTOCOLLO 3: PROTEGGERE IL PILOTA'], { fill: '#FFE2C0', halo: '#F28C28', bg: 'rgba(80,40,10,0.45)' }), {
+      t: 0.2,
+      at: s.p(-1.95, 1.05, 0.15),
+      w: 2.0,
+      aspect: 0.24,
+      px: 512,
+      blend: 'add',
+      hold: 0.52,
+      pop: 0.1,
+      ease: 'power3.out',
+    });
+    s.at(0.2, () => s.fx.sfx('stat_tick', { volume: 0.32, rate: 1.2 }));
+  },
+
+  // War Machine — the shoulder rotary cannon spins up and hoses tracers off-frame, then a micro-missile salvo ripples up from the other shoulder.
+  'war-machine': (s) => {
+    const g = frame(s, 1.3, 0.78, 0.05);
+    const gun = new THREE.Group();
+    g.add(gun);
+    gun.scale.setScalar(1.5);
+    const metal = solidMat(s, '#5A6068', { metal: 0.9, rough: 0.3 });
+    const housing = prop(s, new THREE.BoxGeometry(0.16, 0.12, 0.12), metal, undefined, gun);
+    housing.position.x = -0.06;
+    const barrels = new THREE.Group();
+    gun.add(barrels);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU;
+      const geo = new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6);
+      geo.rotateZ(Math.PI / 2);
+      const b = prop(s, geo, solidMat(s, '#C0C6CC', { metal: 0.95, rough: 0.2 }), undefined, barrels);
+      b.position.set(0.14, Math.cos(a) * 0.035, Math.sin(a) * 0.035);
+    }
+    gun.rotation.z = 0.35;
+    popIn(s, gun, 0, 0.12, 1.5, 'back.out(2)');
+    s.tl.to(barrels.rotation, { x: 40, duration: 0.6, ease: 'power2.in' }, 0);
+    s.at(0, () => s.fx.sfx('ui_swap', { volume: 0.3, rate: 0.8 }));
+    const v = new THREE.Vector3();
+    const dir = sdir(s, 1, 0.38);
+    for (let k = 0; k < 8; k++)
+      s.at(0.16 + k * 0.035, () => {
+        wp(gun, 0.3, 0, 0, v);
+        glint(s, v, { color: '#FFE6B0', size: 0.25, life: 0.06 });
+        streaks(s, v, dir, { color: ['#FFE6B0', '#FFB347'], count: 3, spread: 0.02, speed: [8, 11], life: [0.12, 0.2] });
+        if (k % 3 === 0) s.fx.beam(v, v.clone().addScaledVector(dir, 2.2), { color: '#FFD58A', width: 0.025, duration: 0.06, intensity: 3.5, attack: 0.01 });
+        if (k === 0) s.fx.sfx('stat_tick', { volume: 0.35, rate: 1.8 });
+      });
+    s.at(0.16, () => s.fx.light(s.p(1.6, 0.9, 0.2), { color: '#FFC870', intensity: 3, duration: 0.45, distance: 3 }));
+    // micro-missiles from the left shoulder
+    const box = s.fx.add(new THREE.Group());
+    const origin = s.p(-1.25, 0.75, 0.05);
+    for (let i = 0; i < 6; i++) {
+      const m = prop(s, new THREE.SphereGeometry(0.022, 8, 6), glowMat(s, '#FFE0B0', { intensity: 3 }).material, undefined, box);
+      const tgt = s.p(-1.6 - i * 0.18, 1.6 + (i % 3) * 0.15, -0.2);
+      fly(s, m, {
+        from: origin,
+        to: tgt,
+        t: 0.38 + i * 0.03,
+        dur: 0.22,
+        arc: 0.12,
+        trail: { color: '#C9C2B6', width: 0.03, length: 10, intensity: 0.8 },
+        onArrive: () => {
+          m.visible = false;
+          sparks(s, tgt, { count: 6, color: ['#FFE0A0', '#FF8A3A'], speed: [1, 2.5] });
+        },
+      });
+    }
+    s.at(0.38, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 1.9 }));
+    s.drop(box, 0.8, 0.04);
+    s.drop(g, 0.8, 0.12);
+  },
+
+  // Kevin Levin — he soaks up the steel around him: metal flakes are sucked into his fist beside the slab, which hardens into a spiked mace and slams the disc.
+  'kevin-levin': (s) => {
+    const fist = s.p(-1.35, 0.45, 0.1);
+    s.at(0, () => {
+      burst(s, {
+        count: 30,
+        at: fist,
+        ring: { radius: [0.45, 0.7], axis: 'z' },
+        velocity: { radial: [-2.6, -2.0] },
+        life: [0.22, 0.26],
+        size: [0.03, 0.05],
+        color: ['#B8C2C8', '#7D8A92', '#E0E6EA'],
+        drag: 0,
+        shape: 'shard',
+        spin: [-10, 10],
+        intensity: [1.2, 1.8],
+      });
+      motes(s, fist, { color: ['#7CFF6B', '#2E7D32'], count: 10, spread: 0.3, speed: [0.2, 0.5] });
+      s.fx.sfx('ui_swap', { volume: 0.3, rate: 0.7 });
+    });
+    const mace = s.fx.add(new THREE.Group());
+    mace.position.copy(fist);
+    const steel = solidMat(s, '#9AA4AB', { metal: 0.95, rough: 0.25, emissive: '#2E7D32', emissiveIntensity: 0.15 });
+    prop(s, new THREE.SphereGeometry(0.15, 18, 12), steel, undefined, mace);
+    for (const d of [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [0, 0, 1],
+      [0.7, 0.7, 0],
+      [-0.7, 0.7, 0],
+      [0.7, -0.7, 0],
+      [-0.7, -0.7, 0],
+    ] as const) {
+      const sp = prop(s, new THREE.ConeGeometry(0.04, 0.14, 6), steel, undefined, mace);
+      const n = new THREE.Vector3(...d).normalize();
+      sp.position.copy(n).multiplyScalar(0.17);
+      sp.quaternion.setFromUnitVectors(Y_AXIS, n);
+    }
+    popIn(s, mace, 0.24, 0.12, 1.7, 'back.out(2.4)');
+    s.at(0.24, () => {
+      glint(s, fist, { color: '#E8F5E9', size: 0.45 });
+      s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.4 });
+    });
+    const floor = s.disc.clone().addScaledVector(s.right, -0.8).addScaledVector(s.toCam, 0.3);
+    floor.y = s.disc.y + 0.28;
+    s.tl.to(mace.position, { x: floor.x, y: floor.y, z: floor.z, duration: 0.14, ease: 'power3.in' }, 0.42);
+    s.tl.to(mace.rotation, { z: -1.4, duration: 0.14, ease: 'power3.in' }, 0.42);
+    s.at(0.56, () => {
+      const p = floor.clone().setY(s.disc.y + 0.02);
+      s.fx.shockwave(p, { color: '#C0CCD2', radius: 0.8, duration: 0.3, facing: 'y', intensity: 2.2 });
+      sparks(s, p, { count: 16, color: ['#FFFFFF', '#B8C2C8'], speed: [1.5, 3.5] });
+      smoke(s, p, { count: 6, size: [0.16, 0.28], opacity: [0.3, 0.4] });
+      s.fx.shake(0.16);
+      s.fx.sfx('vfx_impact', { volume: 0.32, rate: 1.2 });
+    });
+    s.drop(mace, 0.78, 0.12);
+  },
+
+  // Generale Grievous — four arms, four lightsabers: a whirling wheel of blue and green blades beside the slab. «Generale Kenobi…» *cough cough*.
+  'generale-grievous': (s) => {
+    const g = frame(s, 1.55, 0.05, 0.1);
+    const wheel = new THREE.Group();
+    g.add(wheel);
+    const cols = ['#00B0FF', '#4CFF4C', '#00B0FF', '#4CFF4C'];
+    const hilt = solidMat(s, '#C9C2B0', { metal: 0.9, rough: 0.25 });
+    cols.forEach((col, i) => {
+      const arm = new THREE.Group();
+      arm.rotation.z = (i / 4) * TAU + 0.4;
+      wheel.add(arm);
+      const h = prop(s, new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), hilt, undefined, arm);
+      h.position.y = 0.1;
+      const blade = prop(s, new THREE.CylinderGeometry(0.018, 0.018, 0.62, 8), glowMat(s, '#FFFFFF', { intensity: 3 }).material, undefined, arm);
+      blade.position.y = 0.48;
+      const halo = prop(s, new THREE.CylinderGeometry(0.045, 0.045, 0.64, 10), glowMat(s, col, { intensity: 2.2, fresnel: true }).material, undefined, arm);
+      halo.position.y = 0.48;
+    });
+    popIn(s, wheel, 0, 0.14, 1, 'back.out(1.8)');
+    s.tl.to(wheel.rotation, { z: -14, duration: 0.75, ease: 'power1.inOut' }, 0);
+    s.at(0, () => s.fx.sfx('mythic_sword_draw', { volume: 0.35, rate: 1.3 }));
+    s.at(0.12, () => s.fx.light(s.p(1.55, 0.05, 0.3), { color: '#40C4FF', intensity: 3, duration: 0.6, distance: 3, attack: 0.1 }));
+    s.drop(g, 0.78, 0.14);
+    word(s, 'GENERALE KENOBI…', { t: 0.22, where: 'above', w: 1.5, font: 'serif', italic: true, fill: '#EDE7D8', stroke: '#2A3A4A', halo: '#00B0FF', hold: 0.36 });
+    word(s, 'COF COF', { t: 0.58, at: s.p(-1.25, -0.6, 0.15), w: 0.55, fill: '#E6DFCF', stroke: '#5A5246', skew: -0.1, hold: 0.24 });
+  },
+
+  // Bumblebee — the Autobot crest flares behind the slab, then he "talks" the only way he can: a car radio scanning stations, clip by clip.
+  bumblebee: (s) => {
+    emblem(
+      s,
+      (c, w) => {
+        const u = w / 100;
+        glow(c, '#FFC107', 18, () =>
+          poly(c, [
+            [50 * u, 8 * u],
+            [64 * u, 14 * u],
+            [86 * u, 10 * u],
+            [84 * u, 46 * u],
+            [72 * u, 62 * u],
+            [72 * u, 82 * u],
+            [50 * u, 94 * u],
+            [28 * u, 82 * u],
+            [28 * u, 62 * u],
+            [16 * u, 46 * u],
+            [14 * u, 10 * u],
+            [36 * u, 14 * u],
+          ], { fill: 'rgba(255,193,7,0.25)', stroke: '#FFD54F', lineWidth: 6 * u }),
+        );
+        c.fillStyle = '#FFD54F';
+        for (const sx of [-1, 1]) {
+          poly(c, [
+            [50 * u + sx * 8 * u, 42 * u],
+            [50 * u + sx * 30 * u, 36 * u],
+            [50 * u + sx * 26 * u, 48 * u],
+          ]);
+          c.fill();
+        }
+        c.fillRect(44 * u, 20 * u, 12 * u, 34 * u);
+        c.fillRect(38 * u, 66 * u, 24 * u, 6 * u);
+      },
+      { t: 0, where: 'behind', w: 1.8, blend: 'add', hold: 0.34, pop: 0.12, ease: 'power3.out', drift: 1.12 },
+    );
+    s.at(0, () => s.fx.sfx('synergy_link', { volume: 0.3, rate: 1.2 }));
+    const radio = (freq: string, clip: string): ((c: CanvasRenderingContext2D, w: number, h: number) => void) => (c, w, h) => {
+      c.fillStyle = 'rgba(20,20,22,0.9)';
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#FFC107';
+      c.lineWidth = 3;
+      c.strokeRect(2, 2, w - 4, h - 4);
+      glow(c, '#FFC107', 10, () => {
+        text(c, freq, { x: w * 0.05, y: h * 0.3, size: h * 0.24, font: 'mono', weight: 700, fill: '#FFE082', align: 'left' });
+        text(c, clip, { x: w * 0.05, y: h * 0.72, size: h * 0.24, font: 'mono', weight: 700, fill: '#FFFFFF', align: 'left', maxWidth: w * 0.9 });
+      });
+      c.fillStyle = '#FFC107';
+      for (let i = 0; i < 9; i++) {
+        const bh = h * (0.12 + ((i * 37) % 23) / 60);
+        c.fillRect(w * (0.62 + i * 0.04), h * 0.42 - bh, w * 0.025, bh);
+      }
+    };
+    const at = s.p(0, -1.12, 0.35);
+    const clips: [string, string][] = [
+      ['FM 88.1', '«…TUTTO A POSTO…»'],
+      ['FM 96.4', '«…SONO QUI…»'],
+      ['FM 104.7', '«…PRONTO A ROTOLARE!»'],
+    ];
+    clips.forEach(([f, cl], i) => {
+      const t = 0.14 + i * 0.16;
+      const h = sprite(s, { draw: radio(f, cl), w: 1.4, aspect: 0.24, px: 512, at, blend: 'alpha', opacity: 0 });
+      s.tl.set(h.mat, { opacity: 1 }, t);
+      if (i === 0) popIn(s, h.obj, t, 0.1, 1, 'power3.out');
+      const last = i === clips.length - 1;
+      if (!last) s.tl.set(h.mat, { opacity: 0 }, t + 0.16);
+      s.drop(h.obj, last ? 0.86 : t + 0.18, last ? 0.14 : 0.02);
+    });
+    s.at(0.14, () => s.fx.sfx('ui_click', { volume: 0.4, rate: 1.4 }));
+  },
+
+  /* ── epic: a small set piece ─────────────────────────────────────────── */
+
+  // Mechagodzilla — the eyes kindle over the slab and fire the rainbow Space Beam across the floor, the finger missiles ripple out, and the
+  // neck shield spins up behind it to deflect the counter-fire.
+  mechagodzilla: (s) => {
+    const eyes = [-0.16, 0.16].map((x) => s.p(x, 1.22, 0.05));
+    for (const e of eyes) glint(s, e, { color: '#FFE08A', size: 0.4, life: 0.5 });
+    s.at(0, () => {
+      s.fx.light(s.p(0, 1.2, 0.3), { color: '#FFD54F', intensity: 3, duration: 0.4, distance: 3 });
+      s.fx.sfx('mythic_charge', { volume: 0.3, rate: 1.1 });
+    });
+    // Space Beam: three-colour beam sweeping across the floor to the left
+    const sweep = { u: 0 };
+    const cols = ['#FF3B30', '#FFD54F', '#40C4FF'];
+    s.at(0.12, () => {
+      cols.forEach((col, i) => {
+        const tgt = s.p(-2.3, -1.0 + i * 0.07, 0.4);
+        s.fx.beam(eyes[0]!, tgt, { color: col, width: 0.05, duration: 0.3, intensity: 4, attack: 0.02, delay: i * 0.02 });
+      });
+      s.fx.sfx('mythic_laser', { volume: 0.35, rate: 1.0 });
+    });
+    s.tl.to(sweep, {
+      u: 1,
+      duration: 0.3,
+      ease: 'none',
+      onUpdate: () => {
+        if (s.rng() < 0.5) return;
+        const p = s.p(-2.3 + sweep.u * 0.6, -1.0, 0.4);
+        sparks(s, p, { count: 3, color: cols, speed: [1, 2.5] });
+      },
+    }, 0.12);
+    s.at(0.2, () => {
+      const p = s.p(-2.1, -1.0, 0.4);
+      s.fx.sphere(p, { color: '#FF8A3A', radius: 0.35, duration: 0.35, mode: 'energy', intensity: 2.2, grow: 0.08 });
+      smoke(s, p, { count: 6, size: [0.2, 0.34], opacity: [0.3, 0.45] });
+    });
+    // finger missiles from the right hand
+    const box = s.fx.add(new THREE.Group());
+    const hand = s.p(1.35, 0.1, 0.1);
+    for (let i = 0; i < 10; i++) {
+      const m = prop(s, new THREE.SphereGeometry(0.02, 8, 6), glowMat(s, '#FFE6B0', { intensity: 3 }).material, undefined, box);
+      const tgt = s.p(2.0 + (i % 5) * 0.12, 1.5 - (i % 5) * 0.35 + Math.floor(i / 5) * 0.15, -0.1);
+      fly(s, m, {
+        from: hand,
+        to: tgt,
+        t: 0.36 + i * 0.022,
+        dur: 0.22,
+        arc: 0.08,
+        trail: { color: '#BFC6CC', width: 0.025, length: 8, intensity: 0.8 },
+        onArrive: () => {
+          m.visible = false;
+          sparks(s, tgt, { count: 5, color: ['#FFE0A0', '#FF6A1A'], speed: [1, 2.4] });
+        },
+      });
+    }
+    s.at(0.36, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 2 }));
+    s.at(0.5, () => s.fx.light(s.p(2.1, 0.8, 0), { color: '#FF8A3A', intensity: 4, duration: 0.3, distance: 4 }));
+    s.drop(box, 0.82, 0.04);
+    // neck shield: a spinning hexagon of blue light behind the slab
+    emblem(
+      s,
+      (c, w) => {
+        const m = w / 2;
+        poly(c, ngonPts(m, m, w * 0.44, 6, 0), { fill: 'rgba(64,196,255,0.14)' });
+        glow(c, '#40C4FF', 18, () => poly(c, ngonPts(m, m, w * 0.44, 6, 0), { stroke: '#BDEBFF', lineWidth: 8 }));
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          c.strokeStyle = 'rgba(189,235,255,0.6)';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(m, m);
+          c.lineTo(m + Math.cos(a) * w * 0.44, m + Math.sin(a) * w * 0.44);
+          c.stroke();
+        }
+      },
+      { t: 0.5, where: 'behind', w: 2.4, blend: 'add', hold: 0.3, spin: 5, pop: 0.12 },
+    );
+    s.at(0.5, () => s.fx.shake(0.12));
   },
 
 };
