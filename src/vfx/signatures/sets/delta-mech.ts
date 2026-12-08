@@ -40,6 +40,14 @@ const _d = new THREE.Vector3();
 
 /* ── shared helpers ───────────────────────────────────────────────────────── */
 
+/** A group in the slab's screen plane (local x = right, y = up, z = toward the camera), origin at s.p(x, y, z). */
+function frame(s: Sig, x = 0, y = 0, z = 0): THREE.Group {
+  const g = s.fx.add(new THREE.Group());
+  s.p(x, y, z, g.position);
+  g.quaternion.copy(s.fx.camera.quaternion);
+  return g;
+}
+
 /** A group lying on the pedestal disc: local x = screen right, z = toward the camera (both flattened), y = up. */
 function floorFrame(s: Sig): THREE.Group {
   const g = s.fx.add(new THREE.Group());
@@ -593,6 +601,298 @@ const SET: SignatureSet = {
     note.mesh.rotation.z = 0.04;
     s.at(0.46, () => s.fx.sfx('card_whoosh', { volume: 0.25, rate: 1.6 }));
   },
+  // Nicholas D. Wolfwood — the Punisher, his cloth-wrapped cross, slams down on the pedestal; the wrappings tear and its arm rattles off a burst.
+  'nicholas-d-wolfwood': (s) => {
+    const g = floorFrame(s);
+    const X = -0.88;
+    const Z = 0.28;
+    const cr = new THREE.Group();
+    cr.position.set(X, 0, Z);
+    cr.rotation.y = 0.25;
+    cr.scale.setScalar(1.35);
+    g.add(cr);
+    const steel = solidMat(s, '#6A6D78', { metal: 0.7, rough: 0.3, emissive: '#9A9AAA', emissiveIntensity: 0.45 });
+    const cloth = solidMat(s, '#D8D3C4', { metal: 0, rough: 0.9 });
+    const post = prop(s, new THREE.BoxGeometry(0.15, 0.95, 0.08), steel, undefined, cr);
+    post.position.y = 0.475;
+    const arm = prop(s, new THREE.BoxGeometry(0.6, 0.14, 0.08), steel, undefined, cr);
+    arm.position.y = 0.68;
+    for (const y of [0.18, 0.34, 0.5]) {
+      const band = prop(s, new THREE.BoxGeometry(0.17, 0.045, 0.1), cloth, undefined, cr);
+      band.position.y = y;
+      band.rotation.z = 0.18;
+    }
+    for (const x of [-0.18, 0.18]) {
+      const band = prop(s, new THREE.BoxGeometry(0.045, 0.16, 0.1), cloth, undefined, cr);
+      band.position.set(x, 0.68, 0);
+    }
+    fly(s, cr, { from: [X, 1.8, Z], to: [X, 0, Z], dur: 0.15, ease: 'power3.in' });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 0.8 }));
+    s.at(0.15, () => {
+      const p = wp(g, X, 0.02, Z);
+      s.fx.shockwave(p, { color: '#D8D3C4', radius: 0.7, duration: 0.32, facing: 'y', intensity: 2 });
+      smoke(s, p, { count: 10, size: [0.2, 0.36], opacity: [0.3, 0.45], color: ['#B8B2A4', '#8C877F'] });
+      flakes(s, wp(cr, 0, 0.5, 0), { color: ['#E8E3D4', '#CFC8B6'], count: 12, shape: 'feather', size: [0.06, 0.1], speed: [1, 2.4], gravity: 2 });
+      s.fx.shake(0.16);
+      s.fx.sfx('clash_hit', { volume: 0.4, rate: 0.6 });
+    });
+    const v = new THREE.Vector3();
+    for (let k = 0; k < 6; k++)
+      s.at(0.3 + k * 0.045, () => {
+        wp(cr, -0.32, 0.68, 0, v);
+        glint(s, v, { color: '#FFE6B0', size: 0.3, life: 0.08 });
+        streaks(s, v, sdir(s, -1, 0.05), { color: ['#FFE6B0', '#FFFFFF'], count: 3, spread: 0.03, speed: [7, 10], life: [0.12, 0.2] });
+        if (k === 0) s.fx.sfx('stat_tick', { volume: 0.35, rate: 1.6 });
+      });
+    s.at(0.3, () => s.fx.light(wp(cr, -0.35, 0.68, 0.1), { color: '#FFC870', intensity: 3, duration: 0.3, distance: 3 }));
+    s.drop(g, 0.84, 0.14);
+  },
+
+  // Dr. Neo Cortex — the big yellow «N» stamps itself over the slab like his forehead, and he shrieks for his nemesis: «CRASH BANDICOOOT!».
+  'neo-cortex': (s) => {
+    emblem(
+      s,
+      (c, w, h) => {
+        glow(c, '#E2C044', 20, () =>
+          poly(c, [
+            [w * 0.2, h * 0.88],
+            [w * 0.2, h * 0.12],
+            [w * 0.38, h * 0.12],
+            [w * 0.62, h * 0.58],
+            [w * 0.62, h * 0.12],
+            [w * 0.8, h * 0.12],
+            [w * 0.8, h * 0.88],
+            [w * 0.62, h * 0.88],
+            [w * 0.38, h * 0.42],
+            [w * 0.38, h * 0.88],
+          ], { fill: '#F4D03F', stroke: '#3B2A10', lineWidth: 10 }),
+        );
+      },
+      { t: 0, at: s.p(0, 1.2, 0.05), w: 0.75, blend: 'alpha', hold: 0.5, pop: 0.16, ease: 'back.out(3)' },
+    );
+    s.at(0, () => {
+      s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.3 });
+      sparks(s, s.p(0, 1.2, 0.1), { count: 14, color: ['#FFF3C0', '#E2C044'], speed: [1.2, 2.6] });
+    });
+    s.at(0.22, () => {
+      // a quick shot from his ray gun, green and blue
+      for (const [i, col] of (['#7CFF6B', '#5FB8FF'] as const).entries()) {
+        const a = s.p(-1.7, -0.5 + i * 0.12, 0.1);
+        s.fx.beam(a, s.p(-3.2, -0.3 + i * 0.2, 0.1), { color: col, width: 0.06, duration: 0.18, intensity: 4, attack: 0.02 });
+        glint(s, a, { color: col, size: 0.3 });
+      }
+    });
+    word(s, 'CRASH BANDICOOOT!', { t: 0.26, where: 'below', w: 1.7, fill: '#F4D03F', stroke: '#5A2A8C', skew: -0.16, hold: 0.42 });
+  },
+
+  // Proto Man — his signature whistle drifts in before he does: a little melody of notes, then the scarf flicks and the shield glints.
+  'proto-man': (s) => {
+    const note = (glyph: string): ((c: CanvasRenderingContext2D, w: number, h: number) => void) => (c, w, h) =>
+      glow(c, '#FF5A4A', 14, () => text(c, glyph, { x: w / 2, y: h / 2, size: h * 0.8, font: 'serif', weight: 700, fill: '#FFE7A0' }));
+    const glyphs = ['♪', '♫', '♪', '♬', '♪'];
+    glyphs.forEach((gl, i) => {
+      const t = i * 0.075;
+      const h = emblem(s, note(gl), { t, at: s.p(-1.35 + i * 0.12, 0.5 + Math.sin(i * 1.4) * 0.14 + i * 0.08, 0.1), w: 0.42, px: 128, blend: 'add', hold: 0.42 - i * 0.03, pop: 0.12, drift: 1.2 });
+      const end = s.p(-1.2 + i * 0.16, 0.9 + i * 0.1, 0.1);
+      s.tl.to(h.obj.position, { x: end.x, y: end.y, z: end.z, duration: 0.55, ease: 'sine.out' }, t);
+    });
+    s.at(0, () => s.fx.sfx('ui_hover', { volume: 0.45, rate: 1.5 }));
+    s.at(0.3, () => s.fx.sfx('ui_hover', { volume: 0.4, rate: 1.9 }));
+    s.at(0.42, () => {
+      flakes(s, s.p(1.3, 0.55, 0.05), { color: ['#FFC107', '#FFD54F'], count: 8, shape: 'feather', size: [0.06, 0.1], dir: [1, 0.4, 0], speed: [0.8, 1.6], gravity: 0.6 });
+      glint(s, s.p(1.25, -0.25, 0.12), { color: '#FFE0D0', size: 0.5 });
+      s.fx.light(s.p(1.25, -0.25, 0.3), { color: '#D32F2F', intensity: 2.5, duration: 0.3, distance: 3 });
+    });
+  },
+
+  // Clank — his heli-pack unfolds above the slab: twin rotors whir up, green eye-lights blink, downwash streaks blow past.
+  clank: (s) => {
+    const g = frame(s, 0, 1.12, -0.05);
+    g.rotateX(-0.45);
+    const blade = solidMat(s, '#C9D2D9', { metal: 0.8, rough: 0.3 });
+    const hub = solidMat(s, '#66E05A', { metal: 0.3, rough: 0.4, emissive: '#66E05A', emissiveIntensity: 0.6 });
+    [-0.34, 0.34].map((x, i) => {
+      const r = new THREE.Group();
+      r.position.x = x;
+      g.add(r);
+      for (const ry of [0, Math.PI / 2]) {
+        const b = prop(s, new THREE.BoxGeometry(0.56, 0.015, 0.06), blade, undefined, r);
+        b.rotation.y = ry;
+      }
+      prop(s, new THREE.SphereGeometry(0.04, 12, 8), hub, undefined, r);
+      popIn(s, r, i * 0.05, 0.14, 1, 'back.out(2.4)');
+      s.tl.to(r.rotation, { y: (i ? -1 : 1) * 26, duration: 0.85, ease: 'power2.in' }, 0);
+    });
+    s.at(0, () => s.fx.sfx('ui_swap', { volume: 0.35, rate: 1.7 }));
+    for (const t of [0.2, 0.4, 0.6])
+      s.at(t, () => {
+        streaks(s, s.p(0, 1.0, -0.05), [0, -1, 0], { color: ['#E8F6FF', '#9FFFA0'], count: 10, spread: [0.6, 0.04, 0.1], speed: [4, 6], life: [0.12, 0.2] });
+      });
+    s.at(0.18, () => {
+      for (const x of [-0.12, 0.12]) glint(s, s.p(x, 0.98, 0.1), { color: '#9FFFA0', size: 0.22 });
+      s.fx.sfx('ui_click', { volume: 0.35, rate: 1.8 });
+    });
+    s.drop(g, 0.86, 0.14);
+  },
+
+  // Tails — the Tornado biplane buzzes over the top of the slab, prop spinning, and loops a golden ring on the way past: ding!
+  tails: (s) => {
+    const plane = s.fx.add(new THREE.Group());
+    plane.quaternion.copy(s.fx.camera.quaternion);
+    plane.scale.setScalar(1.6);
+    const blue = solidMat(s, '#1E6FE0', { metal: 0.4, rough: 0.35 });
+    const white = solidMat(s, '#F2F2EE', { metal: 0.2, rough: 0.4 });
+    const body = prop(s, new THREE.CylinderGeometry(0.035, 0.05, 0.34, 10), blue, undefined, plane);
+    body.rotation.z = Math.PI / 2;
+    for (const y of [0.05, -0.04]) {
+      const wing = prop(s, new THREE.BoxGeometry(0.1, 0.012, 0.46), white, undefined, plane);
+      wing.position.set(0.04, y, 0);
+    }
+    const tailFin = prop(s, new THREE.BoxGeometry(0.07, 0.08, 0.01), blue, undefined, plane);
+    tailFin.position.set(-0.16, 0.04, 0);
+    const prop1 = prop(s, new THREE.CircleGeometry(0.07, 16), glowMat(s, '#F5A623', { intensity: 1.2, opacity: 0.55 }).material, undefined, plane);
+    prop1.position.x = 0.18;
+    prop1.rotation.y = Math.PI / 2;
+    plane.rotateY(-0.35);
+    fly(s, plane, { from: s.p(-2.4, 1.0, 0.1), to: s.p(2.4, 1.32, 0.1), dur: 0.62, arc: 0.06, ease: 'none', trail: { color: '#FFE2A8', width: 0.03, length: 18, intensity: 1.2 } });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.35, rate: 0.9 }));
+    const ringAt = s.p(0.35, 1.28, 0.12);
+    const ring = prop(s, new THREE.TorusGeometry(0.11, 0.022, 8, 28), solidMat(s, '#FFD23F', { metal: 0.95, rough: 0.2, emissive: '#F5A623', emissiveIntensity: 0.6 }), ringAt);
+    ring.quaternion.copy(s.fx.camera.quaternion);
+    s.tl.to(ring.rotation, { y: ring.rotation.y + 12, duration: 0.4, ease: 'none' }, 0);
+    s.at(0.36, () => {
+      ring.visible = false;
+      motes(s, ringAt, { color: ['#FFF3C0', '#FFD23F'], count: 16, spread: 0.12, speed: [0.6, 1.4], shape: 'star' });
+      glint(s, ringAt, { color: '#FFF8D0', size: 0.45 });
+      s.fx.sfx('mythic_coin', { volume: 0.35, rate: 1.4 });
+    });
+    s.drop(ring, 0.38, 0.02);
+    s.drop(plane, 0.64, 0.04);
+  },
+
+  // Ellen Ripley — the M314 motion tracker pings beside the slab, the blip closing in: 12 m… 6 m… 2 m — it's right here.
+  'ellen-ripley': (s) => {
+    const tracker = (dist: string, r: number): ((c: CanvasRenderingContext2D, w: number, h: number) => void) => (c, w, h) => {
+      c.fillStyle = 'rgba(6,24,10,0.85)';
+      c.fillRect(0, 0, w, h);
+      const cx = w / 2;
+      const cy = h * 0.92;
+      c.save();
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.arc(cx, cy, h * 0.86, -Math.PI * 0.82, -Math.PI * 0.18);
+      c.closePath();
+      c.clip();
+      radial(c, cx, cy, h * 0.86, [
+        [0, 'rgba(90,255,120,0.05)'],
+        [1, 'rgba(90,255,120,0.22)'],
+      ]);
+      c.strokeStyle = 'rgba(120,255,140,0.55)';
+      c.lineWidth = 2;
+      for (const k of [0.3, 0.55, 0.8]) {
+        c.beginPath();
+        c.arc(cx, cy, h * k, 0, TAU);
+        c.stroke();
+      }
+      glow(c, '#7CFF8A', 16, () => {
+        c.fillStyle = '#D8FFD8';
+        c.beginPath();
+        c.arc(cx + w * 0.05, cy - h * r, h * 0.05, 0, TAU);
+        c.fill();
+      });
+      c.restore();
+      text(c, dist, { x: w * 0.06, y: h * 0.12, size: h * 0.13, font: 'mono', weight: 700, fill: '#9CFFA6', align: 'left' });
+    };
+    const at = s.p(-1.6, -0.1, 0.12);
+    const steps: [string, number][] = [
+      ['12 M', 0.78],
+      ['06 M', 0.5],
+      ['02 M', 0.22],
+    ];
+    steps.forEach(([d, r], i) => {
+      const t = i * 0.2;
+      const h = sprite(s, { draw: tracker(d, r), w: 0.8, aspect: 0.62, px: 256, at, blend: 'alpha', opacity: 0 });
+      h.mesh.rotation.z = 0.06;
+      s.tl.set(h.mat, { opacity: 1 }, t);
+      if (i < steps.length - 1) s.tl.set(h.mat, { opacity: 0 }, t + 0.2);
+      if (i === 0) popIn(s, h.obj, 0, 0.12, 1, 'power3.out');
+      s.drop(h.obj, i < steps.length - 1 ? t + 0.22 : 0.86, i < steps.length - 1 ? 0.02 : 0.14);
+      s.at(t, () => s.fx.shockwave(at, { color: '#7CFF8A', radius: 0.5, duration: 0.25, facing: 'camera', intensity: 1.6 }));
+    });
+    s.at(0, () => s.fx.sfx('stat_tick', { volume: 0.4, rate: 0.55 }));
+    s.at(0.4, () => {
+      s.fx.sfx('stat_tick', { volume: 0.45, rate: 0.7 });
+      s.fx.light(at, { color: '#7CFF8A', intensity: 2, duration: 0.3, distance: 3 });
+    });
+  },
+
+  // Mandark — the evil genius cackle in his own staccato rhythm: «HA HA HA… ha ha… HA!», with a lab bolt crackling between the words.
+  mandark: (s) => {
+    const parts: [string, number, number, number, number][] = [
+      ['HA HA HA', -1.15, 1.05, 1.05, 0],
+      ['ha ha', 1.2, 0.85, 0.6, 0.16],
+      ['HA!', 0, 1.35, 0.8, 0.3],
+    ];
+    for (const [str, x, y, w, t] of parts)
+      word(s, str, { t, at: s.p(x, y, 0.05), w, fill: '#F2E6FF', stroke: '#C62828', skew: -0.18, hold: 0.62 - t, halo: '#6A1B9A' });
+    s.at(0.12, () => {
+      s.fx.bolt(s.p(-1.9, 0.4, -0.2), s.p(-1.3, -0.5, -0.1), { color: '#E57CFF', width: 0.03, duration: 0.2, intensity: 4 });
+      s.fx.sfx('mythic_thunder', { volume: 0.22, rate: 1.6 });
+    });
+    s.at(0.3, () => s.fx.bolt(s.p(1.9, 0.5, -0.2), s.p(1.35, -0.4, -0.1), { color: '#E57CFF', width: 0.03, duration: 0.2, intensity: 4 }));
+  },
+
+  // Cyberdemon — the arm-launcher thumps out three rockets that arc over the slab and blow up the far side; then a hoof stomp cracks the pedestal.
+  cyberdemon: (s) => {
+    const launcher = s.p(-1.55, 0.45, 0.0);
+    const shellMat = solidMat(s, '#8A8E94', { metal: 0.8, rough: 0.35 });
+    const tipMat = solidMat(s, '#B0352A', { metal: 0.4, rough: 0.4 });
+    const targets = [s.p(1.55, -0.55, 0.2), s.p(2.05, 0.2, -0.1), s.p(1.75, -1.0, 0.4)];
+    targets.forEach((tgt, i) => {
+      const r = s.fx.add(new THREE.Group());
+      const body = prop(s, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), shellMat, undefined, r);
+      body.rotation.z = -Math.PI / 2;
+      const nose = prop(s, new THREE.ConeGeometry(0.03, 0.07, 8), tipMat, undefined, r);
+      nose.rotation.z = -Math.PI / 2;
+      nose.position.x = 0.13;
+      r.quaternion.copy(s.fx.camera.quaternion);
+      r.scale.setScalar(1.5);
+      const t = i * 0.1;
+      s.at(t, () => {
+        glint(s, launcher, { color: '#FFB060', size: 0.35, life: 0.12 });
+        smoke(s, launcher, { count: 3, size: [0.12, 0.2], opacity: [0.3, 0.45] });
+        if (i === 0) s.fx.sfx('mythic_explosion', { volume: 0.3, rate: 1.7 });
+      });
+      fly(s, r, {
+        from: launcher,
+        to: tgt,
+        t,
+        dur: 0.26,
+        arc: 0.5,
+        ease: 'power1.in',
+        spin: [0, 0, -2.6],
+        trail: { color: '#BBB4A8', width: 0.05, length: 14, intensity: 0.8 },
+        onArrive: () => {
+          r.visible = false;
+          s.fx.sphere(tgt, { color: '#FF8A3A', radius: 0.32, duration: 0.3, mode: 'energy', intensity: 2.4, grow: 0.06 });
+          sparks(s, tgt, { count: 14, color: ['#FFE0A0', '#FF6A1A'], speed: [1.5, 3.5] });
+          smoke(s, tgt, { count: 5, size: [0.2, 0.34], opacity: [0.3, 0.45], color: ['#4A4440', '#6A625A'] });
+          if (i === 0) s.fx.light(tgt, { color: '#FF8A3A', intensity: 6, duration: 0.35, distance: 4 });
+        },
+      });
+      s.drop(r, t + 0.28, 0.02);
+    });
+    s.at(0.56, () => {
+      const p = s.disc.clone().addScaledVector(s.right, -0.62).addScaledVector(s.toCam, 0.25);
+      p.y = s.disc.y + 0.02;
+      s.fx.crack(p, { color: '#FF5A1F', radius: 0.55, duration: 0.6, intensity: 4 });
+      s.fx.shockwave(p, { color: '#FFB060', radius: 1.1, duration: 0.35, facing: 'y', intensity: 2.2 });
+      smoke(s, p, { count: 8, size: [0.2, 0.35], opacity: [0.3, 0.45], color: ['#5A524A', '#7A7068'] });
+      s.fx.shake(0.22);
+      s.fx.sfx('vfx_impact', { volume: 0.35, rate: 0.6 });
+    });
+  },
+
 };
 
 export default SET;
