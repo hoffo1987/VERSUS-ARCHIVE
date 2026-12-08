@@ -153,11 +153,12 @@
     "artist": "SiM"
   },
   "erza-scarlet": {
-    "mood": "shonen_hype",
-    "trackId": 346057850,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/89/f1/f1/89f1f1a4-4c8d-87f6-9a49-2d48eddababe/mzaf_17015993820667492339.plus.aac.p.m4a",
-    "title": "FAIRY TAIL Main Theme",
-    "artist": "Yasuharu Takanashi"
+    "mood": "heroic_brass",
+    "trackId": 1612105498,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5c/bd/99/5cbd995d-bdd6-b484-201d-b1db703883d2/mzaf_17592370976621030069.plus.aac.p.m4a",
+    "title": "エルザのテーマ",
+    "artist": "高梨康治",
+    "country": "JP"
   },
   "escanor": {
     "mood": "epic_boss",
@@ -536,11 +537,12 @@
     "artist": "Yoshida Brothers"
   },
   "muzan-kibutsuji": {
-    "mood": "samurai_blade",
-    "trackId": 1529543135,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/02/9f/31/029f31d9-865f-8238-795d-0a69106cd7bd/mzaf_4087349157470098609.plus.aac.p.m4a",
-    "title": "Gurenge",
-    "artist": "LiSA"
+    "mood": "dark_gothic",
+    "trackId": 1827140072,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4f/c7/25/4fc725ad-bddb-8fd8-5eed-1cbfd063a507/mzaf_12462912500039999960.plus.aac.p.m4a",
+    "title": "太陽が昇らない世界 - A World Where the Sun Never Rises",
+    "artist": "Aimer",
+    "country": "JP"
   },
   "naruto-uzumaki": {
     "mood": "shonen_hype",
@@ -791,10 +793,11 @@
   },
   "yoriichi-tsugikuni": {
     "mood": "samurai_blade",
-    "trackId": 1529543135,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/02/9f/31/029f31d9-865f-8238-795d-0a69106cd7bd/mzaf_4087349157470098609.plus.aac.p.m4a",
-    "title": "Gurenge",
-    "artist": "LiSA"
+    "trackId": 1568442751,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0e/f5/6e/0ef56e15-e6e2-989a-7733-bc17448b224b/mzaf_2805068234257956168.plus.aac.p.m4a",
+    "title": "竈門炭治郎のうた -OST ver.- (feat. Nami Nakagawa)",
+    "artist": "椎名 豪",
+    "country": "JP"
   },
   "yuji-itadori": {
     "mood": "shonen_hype",
@@ -1010,10 +1013,10 @@
   },
   "dracula-castlevania": {
     "mood": "dark_gothic",
-    "trackId": 1696004065,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/34/a5/2b/34a52bf7-8b90-ff8b-90f4-33ba714a91ea/mzaf_1968452225158066225.plus.aac.p.m4a",
-    "title": "Vampire Killer",
-    "artist": "Yoann Laulan & Konami Kukeiha Club"
+    "trackId": 1459346134,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/76/9a/ce/769acefe-e272-91c4-187d-500fef963dea/mzaf_16942345319348874543.plus.aac.p.m4a",
+    "title": "Dance Of Illusions",
+    "artist": "Castlevania Sound Team"
   },
   "duke-nukem": {
     "mood": "heavy_metal",
@@ -1610,10 +1613,10 @@
     "artist": "Jeremy Zuckerman"
   },
   "alien-x": {
-    "mood": "shonen_hype",
-    "trackId": 1663724104,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d0/2d/29/d02d299d-93b1-da94-4288-d05cda1822c9/mzaf_13976460584046104617.plus.aac.p.m4a",
-    "title": "Ben 10 Theme",
+    "mood": "cosmic_ethereal",
+    "trackId": 1663724107,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bf/ea/e5/bfeae566-2859-33bd-ec62-23c292c89099/mzaf_5536133238893443406.plus.aac.p.m4a",
+    "title": "Ben 10 Alien Force Theme",
     "artist": "Niall Stenson"
   },
   "ant-man": {
@@ -2199,10 +2202,10 @@
   },
   "sentry": {
     "mood": "cosmic_ethereal",
-    "trackId": 1440663698,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bf/a7/9f/bfa79f79-b635-0f8c-d72f-e59db79108af/mzaf_9009025771638181825.plus.aac.p.m4a",
-    "title": "The Avengers",
-    "artist": "Alan Silvestri"
+    "trackId": 1810533747,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/14/64/901464ec-1e19-f867-4bc9-0fa8b95876c0/mzaf_15028904852400762857.plus.aac.p.m4a",
+    "title": "Thunderbolts*",
+    "artist": "Son Lux"
   },
   "shazam": {
     "mood": "heroic_brass",
@@ -2262,10 +2265,10 @@
   },
   "swamp-thing": {
     "mood": "dark_gothic",
-    "trackId": 1820906467,
-    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fa/62/bd/fa62bdb9-710a-9a64-7570-35966c588363/mzaf_4390096204318995803.plus.aac.p.m4a",
-    "title": "Arcane's Theme",
-    "artist": "Chuck Cirino"
+    "trackId": 1455521497,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview124/v4/46/c8/2f/46c82f6c-53f0-82b8-9796-d1f911cab9be/mzaf_57559682779063447.plus.aac.p.m4a",
+    "title": "Swamp Thing",
+    "artist": "Robert J. Kral"
   },
   "t-800": {
     "mood": "cyber_synth",
@@ -2364,5 +2367,1985 @@
     "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b2/1a/78/b21a7853-617e-5634-88a9-fba5fd592c6e/mzaf_6623872185759154147.plus.aac.p.m4a",
     "title": "Avatar: The Last Airbender (Premiere Main Title)",
     "artist": "Jeremy Zuckerman"
+  },
+  "kamijou-touma": {
+    "mood": "shonen_hype",
+    "trackId": 1804660064,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6d/cd/cc/6dcdcc6e-8e5e-7bb3-f741-b6fbae53a02c/mzaf_13470611341589330014.plus.aac.p.m4a",
+    "title": "PSI-missing",
+    "artist": "川田まみ",
+    "country": "JP"
+  },
+  "misaka-mikoto": {
+    "mood": "cyber_synth",
+    "trackId": 1804664579,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/15/62/9f/15629f3b-0529-37ec-cd2a-c1565e5bc743/mzaf_3777364014956998446.plus.aac.p.m4a",
+    "title": "only my railgun",
+    "artist": "fripSide",
+    "country": "JP"
+  },
+  "akame": {
+    "mood": "samurai_blade",
+    "trackId": 1537334827,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a7/f7/b8/a7f7b84c-1274-9151-ab64-1438c8d8df3b/mzaf_2974937910184808542.plus.aac.p.m4a",
+    "title": "Skyreach",
+    "artist": "雨宮天",
+    "country": "JP"
+  },
+  "tatsumi": {
+    "mood": "shonen_hype",
+    "trackId": 1536156003,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/91/41/e7/9141e765-4b9a-94e9-05f4-e1f13c821d55/mzaf_3858613613444239685.plus.aac.p.m4a",
+    "title": "Liar Mask",
+    "artist": "真山りか",
+    "country": "JP"
+  },
+  "reiner-braun": {
+    "mood": "dark_gothic",
+    "trackId": 1552682825,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b3/bc/a9/b3bca922-f39a-ebd5-4335-3d834099b6b9/mzaf_4189981171359419875.plus.aac.p.m4a",
+    "title": "僕の戦争",
+    "artist": "神聖かまってちゃん",
+    "country": "JP"
+  },
+  "zeke-yeager": {
+    "mood": "epic_boss",
+    "trackId": 1467139927,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ca/00/a6/ca00a6ba-6946-c00f-1183-ef4f47aedfa1/mzaf_13065750742760948138.plus.aac.p.m4a",
+    "title": "憧憬と屍の道",
+    "artist": "Linked Horizon",
+    "country": "JP"
+  },
+  "erwin-smith": {
+    "mood": "heroic_brass",
+    "trackId": 1229977150,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/79/07/f9/7907f947-b24b-ab06-6475-40a16a0574d3/mzaf_10430669270296508039.plus.aac.p.m4a",
+    "title": "心臓を捧げよ!",
+    "artist": "Linked Horizon",
+    "country": "JP"
+  },
+  "jack-hanma": {
+    "mood": "heavy_metal",
+    "trackId": 6815993779,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/09/d2/53/09d253cb-d847-1b29-9b25-1c66af0fc2af/mzaf_4490487313512704136.plus.aac.p.m4a",
+    "title": "BEASTFUL",
+    "artist": "GRANRODEO"
+  },
+  "kaoru-hanayama": {
+    "mood": "fighting_arcade",
+    "trackId": 6816858883,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/76/9f/93/769f931a-5a80-2a23-672b-341cb772dae1/mzaf_544872700093818915.plus.aac.p.m4a",
+    "title": "Treasure Pleasure",
+    "artist": "GRANRODEO"
+  },
+  "skull-knight": {
+    "mood": "dark_gothic",
+    "trackId": 495941529,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/33/bc/9a/33bc9ae8-86d0-9eb9-f2ec-d90a44daae9d/mzaf_7518683663207716907.plus.aac.p.m4a",
+    "title": "BERSERK -Forces- (GOD HAND MIX)",
+    "artist": "平沢進",
+    "country": "JP"
+  },
+  "casca": {
+    "mood": "dark_gothic",
+    "trackId": 1711531849,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/b7/82/40/b78240e5-2e99-1953-24f2-e8d168da1336/mzaf_17972209828783688619.plus.aac.p.m4a",
+    "title": "Waiting so long",
+    "artist": "Silver Fins",
+    "country": "JP"
+  },
+  "roberta": {
+    "mood": "heavy_metal",
+    "trackId": 1804659599,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5e/23/be/5e23be1d-8f02-7848-eeaf-0aa4dd741212/mzaf_5698435286039562124.plus.aac.p.m4a",
+    "title": "Red fraction -IO drive mix-",
+    "artist": "MELL",
+    "country": "JP"
+  },
+  "balalaika": {
+    "mood": "jazz_noir",
+    "trackId": 1804684870,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/83/68/9d/83689ddb-1a6b-e8d2-ed31-21913bf0e4a1/mzaf_10010782124677314263.plus.aac.p.m4a",
+    "title": "Red fraction",
+    "artist": "MELL",
+    "country": "JP"
+  },
+  "yamamoto": {
+    "mood": "epic_boss",
+    "trackId": 1648249282,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0b/6c/b6/0b6cb639-6af7-768f-2eda-ebb025cf1349/mzaf_6022809230201126267.plus.aac.p.m4a",
+    "title": "スカー",
+    "artist": "キタニタツヤ",
+    "country": "JP"
+  },
+  "byakuya-kuchiki": {
+    "mood": "samurai_blade",
+    "trackId": 1645825815,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/55/f1/0e/55f10edd-d58e-e3e5-7377-3d3cf7a53217/mzaf_17518340904297880673.plus.aac.p.m4a",
+    "title": "Clavar La Espada",
+    "artist": "Shiro SAGISU"
+  },
+  "ulquiorra-cifer": {
+    "mood": "dark_gothic",
+    "trackId": 1645826032,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/08/f4/90/08f4901b-de02-62e5-0c66-5a99e1681bf9/mzaf_9323443033802178071.plus.aac.p.m4a",
+    "title": "Escalon",
+    "artist": "Shiro SAGISU"
+  },
+  "aki-hayakawa": {
+    "mood": "dark_gothic",
+    "trackId": 1652643092,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6e/98/d5/6e98d5c9-0972-4cc0-8c96-4104f7839303/mzaf_5091399711521887760.plus.aac.p.m4a",
+    "title": "Deep down",
+    "artist": "Aimer"
+  },
+  "reze": {
+    "mood": "heavy_metal",
+    "trackId": 1837658529,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/85/cb/9085cb94-33c8-78bc-b8a6-4750232a210d/mzaf_5526054165895597852.plus.aac.p.m4a",
+    "title": "IRIS OUT",
+    "artist": "Kenshi Yonezu"
+  },
+  "suzaku-kururugi": {
+    "mood": "heroic_brass",
+    "trackId": 1538160325,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/53/7b/6f/537b6fcd-43a8-cc48-d4ce-ee7246c21acd/mzaf_968710935558046820.plus.aac.p.m4a",
+    "title": "World End",
+    "artist": "FLOW"
+  },
+  "cc": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1537237394,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e1/4a/07/e14a0711-10cf-ee25-1683-930999ddbfdd/mzaf_177726842389409876.plus.aac.p.m4a",
+    "title": "モザイクカケラ",
+    "artist": "SunSet Swish",
+    "country": "JP"
+  },
+  "vicious": {
+    "mood": "dark_gothic",
+    "trackId": 1521457291,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/63/70/64/6370647b-6e05-728d-012e-a99532deca1d/mzaf_14441746366662257076.plus.aac.p.m4a",
+    "title": "Green Bird",
+    "artist": "Gabriela Robin"
+  },
+  "faye-valentine": {
+    "mood": "jazz_noir",
+    "trackId": 1521442611,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/26/19/41/261941e7-e1bc-8505-6384-7d4e6700fe9e/mzaf_12140331422424698445.plus.aac.p.m4a",
+    "title": "The Real Folk Blues",
+    "artist": "Mai Yamane"
+  },
+  "ryuk": {
+    "mood": "dark_gothic",
+    "trackId": 1611734764,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f2/e1/77/f2e17759-4027-279e-0452-9e21cae551d4/mzaf_16103503956314227399.plus.aac.p.m4a",
+    "title": "Death Note",
+    "artist": "タニウチヒデキ",
+    "country": "JP"
+  },
+  "misa-amane": {
+    "mood": "dark_gothic",
+    "trackId": 1423426350,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview118/v4/57/95/b8/5795b80c-7baa-fbb7-419d-b6bfc902c76b/mzaf_502746279553135435.plus.aac.p.m4a",
+    "title": "おもいで",
+    "artist": "宮内れんげ (CV.小岩井ことり)、一条 蛍 (CV.村川梨衣)、越谷夏海 (CV.佐倉綾音)、越谷小鞠 (CV.阿澄佳奈)",
+    "country": "JP"
+  },
+  "kokushibo": {
+    "mood": "epic_boss",
+    "trackId": 1827140072,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4f/c7/25/4fc725ad-bddb-8fd8-5eed-1cbfd063a507/mzaf_12462912500039999960.plus.aac.p.m4a",
+    "title": "太陽が昇らない世界 - A World Where the Sun Never Rises",
+    "artist": "Aimer",
+    "country": "JP"
+  },
+  "giyu-tomioka": {
+    "mood": "samurai_blade",
+    "trackId": 1678949894,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a8/ae/c7/a8aec7db-8119-da3f-d8c9-1fc178c8a162/mzaf_11232565264777031517.plus.aac.p.m4a",
+    "title": "Koi Kogare",
+    "artist": "milet & MAN WITH A MISSION"
+  },
+  "nezuko-kamado": {
+    "mood": "samurai_blade",
+    "trackId": 1568442751,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0e/f5/6e/0ef56e15-e6e2-989a-7733-bc17448b224b/mzaf_2805068234257956168.plus.aac.p.m4a",
+    "title": "竈門炭治郎のうた -OST ver.- (feat. Nami Nakagawa)",
+    "artist": "椎名 豪",
+    "country": "JP"
+  },
+  "tsukasa-shishio": {
+    "mood": "epic_boss",
+    "trackId": 1548308058,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8d/e2/7f/8de27fbb-0a43-0227-f70a-75b365d0bc0a/mzaf_4975951583222574285.plus.aac.p.m4a",
+    "title": "楽園",
+    "artist": "フジファブリック",
+    "country": "JP"
+  },
+  "gen-asagiri": {
+    "mood": "stealth_spy",
+    "trackId": 1536508110,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/90/f4/a3/90f4a34c-1bfb-4e0a-a4a0-6744d1d3afe2/mzaf_2757559338841336346.plus.aac.p.m4a",
+    "title": "三原色",
+    "artist": "PELICAN FANCLUB",
+    "country": "JP"
+  },
+  "whis": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1345240118,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f7/bd/4f/f7bd4fb6-1ea0-3093-8a1a-b60b2114f69d/mzaf_18406907360156071815.plus.aac.p.m4a",
+    "title": "究極の聖戦 (バトル) [オリジナル・カラオケ]",
+    "artist": "串田アキラ",
+    "country": "JP"
+  },
+  "broly": {
+    "mood": "epic_boss",
+    "trackId": 1440448453,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9e/5c/45/9e5c4559-8cde-c2cc-ff9f-d37bce0666d7/mzaf_18173765918980135802.plus.aac.p.m4a",
+    "title": "Blizzard",
+    "artist": "三浦大知",
+    "country": "JP"
+  },
+  "gohan": {
+    "mood": "shonen_hype",
+    "trackId": 435413356,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e6/53/4a/e6534a44-fe5c-f9c0-dddb-4eb9c89ce722/mzaf_15219587932175708040.plus.aac.p.m4a",
+    "title": "運命の日 ~魂VS魂~",
+    "artist": "影山ヒロノブ",
+    "country": "JP"
+  },
+  "cell": {
+    "mood": "epic_boss",
+    "trackId": 82687350,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/01/cb/fa/01cbfa9c-d6fb-b0ee-4186-44e2a1edb7f1/mzaf_9297097616067140395.plus.aac.p.m4a",
+    "title": "Perfect Cell Runs",
+    "artist": "Bruce Faulconer"
+  },
+  "piccolo": {
+    "mood": "shonen_hype",
+    "trackId": 435413360,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2f/fd/fc/2ffdfc69-a05c-1774-a278-9d7cbc030147/mzaf_6866152415514728720.plus.aac.p.m4a",
+    "title": "CHA-LA HEAD-CHA-LA",
+    "artist": "影山ヒロノブ",
+    "country": "JP"
+  },
+  "kaworu-nagisa": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1445033374,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/11/ba/8d/11ba8d9b-d7ed-09d8-3a35-3e0f0af7738d/mzaf_4214191427029148428.plus.aac.p.m4a",
+    "title": "Beautiful World",
+    "artist": "宇多田ヒカル",
+    "country": "JP"
+  },
+  "rei-ayanami": {
+    "mood": "cosmic_ethereal",
+    "trackId": 910881595,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c0/4e/54/c04e5451-1dd6-0f43-d1db-fcfb61580d77/mzaf_16267298698655173104.plus.aac.p.m4a",
+    "title": "FLY ME TO THE MOON (AYANAMI Version)",
+    "artist": "林原めぐみ",
+    "country": "JP"
+  },
+  "shinji-ikari": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1671675878,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/91/59/e1/9159e1c7-c054-629b-9821-4971fd5bc18f/mzaf_13552891593695847983.plus.aac.p.m4a",
+    "title": "KOMM, SUSSER TOD (M-10 Director's Edit Version)",
+    "artist": "Arianne"
+  },
+  "zeref-dragneel": {
+    "mood": "dark_gothic",
+    "trackId": 1612106157,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/97/f2/ec/97f2ec1c-1722-111a-2d0f-b9d3ae07888c/mzaf_4822345738390547600.plus.aac.p.m4a",
+    "title": "ゼレフの憂鬱",
+    "artist": "高梨康治",
+    "country": "JP"
+  },
+  "gray-fullbuster": {
+    "mood": "shonen_hype",
+    "trackId": 997647863,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/71/4a/30/714a30e6-8953-49fa-be5f-b55b5ac6a429/mzaf_569789620429265646.plus.aac.p.m4a",
+    "title": "Snow fairy",
+    "artist": "FUNKIST",
+    "country": "JP"
+  },
+  "archer-emiya": {
+    "mood": "epic_boss",
+    "trackId": 1576631501,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/68/46/6f/68466f8f-03ae-3a9d-a46a-2f94d21018c0/mzaf_4485408472222256955.plus.aac.p.m4a",
+    "title": "エミヤ_UBW Extended",
+    "artist": "James Harris",
+    "country": "JP"
+  },
+  "lancer-cu-chulainn": {
+    "mood": "heroic_brass",
+    "trackId": 1535817965,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/d9/67/3f/d9673f3d-fe1e-1999-662b-0ea42813f63a/mzaf_11500323597087004460.plus.aac.p.m4a",
+    "title": "ideal white",
+    "artist": "綾野 ましろ",
+    "country": "JP"
+  },
+  "benimaru-shinmon": {
+    "mood": "shonen_hype",
+    "trackId": 1538262061,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/c1/39/bd/c139bd08-a851-1302-d08c-83ee989f1fab/mzaf_16552961541667359247.plus.aac.p.m4a",
+    "title": "SPARK-AGAIN",
+    "artist": "Aimer",
+    "country": "JP"
+  },
+  "arthur-boyle": {
+    "mood": "shonen_hype",
+    "trackId": 1539133583,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dc/c5/78/dcc5781d-cc80-e4cd-b975-61b5190b67d6/mzaf_558846571607392117.plus.aac.p.m4a",
+    "title": "Torch of Liberty",
+    "artist": "KANA-BOON",
+    "country": "JP"
+  },
+  "raoh": {
+    "mood": "epic_boss",
+    "trackId": 915724673,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3c/bf/d0/3cbfd023-3d1f-9a80-197c-364afe151736/mzaf_8882497967441953757.plus.aac.p.m4a",
+    "title": "TOUGH BOY",
+    "artist": "TOM★CAT",
+    "country": "JP"
+  },
+  "toki": {
+    "mood": "heroic_brass",
+    "trackId": 915724672,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/28/d8/13/28d81359-c2eb-656a-4743-e43ae5963dcd/mzaf_12609469791159373820.plus.aac.p.m4a",
+    "title": "ユリア・・・永遠に",
+    "artist": "クリスタルキング",
+    "country": "JP"
+  },
+  "fern": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1708333825,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5e/37/bc/5e37bc4d-24f4-2bb8-9167-03ff36eff3ef/mzaf_12019400102538358885.plus.aac.p.m4a",
+    "title": "Anytime Anywhere",
+    "artist": "milet",
+    "country": "JP"
+  },
+  "himmel": {
+    "mood": "heroic_brass",
+    "trackId": 1721450223,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/67/f1/7a/67f17aa9-2909-5a14-a949-31959c1d4d80/mzaf_13425942078361372642.plus.aac.p.m4a",
+    "title": "晴る",
+    "artist": "ヨルシカ",
+    "country": "JP"
+  },
+  "father": {
+    "mood": "epic_boss",
+    "trackId": 1618728364,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/50/9f/29/509f2942-34d9-83f8-dae8-69035f1371ed/mzaf_3463389839711048576.plus.aac.p.m4a",
+    "title": "Lapis Philosophorum ～Chant～",
+    "artist": "千住明",
+    "country": "JP"
+  },
+  "king-bradley": {
+    "mood": "epic_boss",
+    "trackId": 1536381419,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/06/b7/50/06b75091-f815-59c9-44b0-87a581a5e695/mzaf_1051719220148591.plus.aac.p.m4a",
+    "title": "レイン",
+    "artist": "シド",
+    "country": "JP"
+  },
+  "alphonse-elric": {
+    "mood": "shonen_hype",
+    "trackId": 1444845551,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/39/c3/55/39c35589-e9d2-e198-9fdd-79344b58fd71/mzaf_11231873070296131514.plus.aac.p.m4a",
+    "title": "ゴールデンタイムラバー",
+    "artist": "スキマスイッチ",
+    "country": "JP"
+  },
+  "batou": {
+    "mood": "cyber_synth",
+    "trackId": 423766536,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c1/e4/b1/c1e4b12b-11fe-1e64-c79a-e0db6f226e0d/mzaf_12940300631407654580.plus.aac.p.m4a",
+    "title": "Rise",
+    "artist": "Origa"
+  },
+  "takasugi-shinsuke": {
+    "mood": "samurai_blade",
+    "trackId": 1539150967,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/cc/e9/21/cce921cf-a230-bbcf-6e7c-ac0e43e0534f/mzaf_8903708552048344890.plus.aac.p.m4a",
+    "title": "サクラミツツキ",
+    "artist": "SPYAIR",
+    "country": "JP"
+  },
+  "kagura": {
+    "mood": "comedy_meme",
+    "trackId": 1537436939,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/86/70/e4/8670e493-ee42-38fe-bf62-8ffb0e1d2339/mzaf_8475317880843529189.plus.aac.p.m4a",
+    "title": "桃源郷エイリアン",
+    "artist": "serial TV drama",
+    "country": "JP"
+  },
+  "yoko-littner": {
+    "mood": "shonen_hype",
+    "trackId": 1768906261,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7d/bf/01/7dbf016e-5541-1bcc-8206-1dbae7e27931/mzaf_3196329202607459242.plus.aac.p.m4a",
+    "title": "YM31",
+    "artist": "岩崎琢",
+    "country": "JP"
+  },
+  "alexander-anderson": {
+    "mood": "heavy_metal",
+    "trackId": 1270576313,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/87/b9/1a/87b91a88-907a-5cda-a5b1-317b6598e18a/mzaf_7567526303141853378.plus.aac.p.m4a",
+    "title": "Shine",
+    "artist": "Mr. Big"
+  },
+  "seras-victoria": {
+    "mood": "jazz_noir",
+    "trackId": 1834313547,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/22/ba/6a/22ba6ad5-bff4-5313-540f-789df56195de/mzaf_9479575472355560343.plus.aac.p.m4a",
+    "title": "Hellsing Logos Naki World (ft. Lzzy Hale)",
+    "artist": "Yasushi Ishii",
+    "country": "JP"
+  },
+  "chrollo-lucilfer": {
+    "mood": "dark_gothic",
+    "trackId": 1710338422,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/68/26/df/6826df90-1f4f-1772-dad2-6d8410015ae4/mzaf_2631833415245524112.plus.aac.p.m4a",
+    "title": "Requiem Aranea",
+    "artist": "平野義久",
+    "country": "JP"
+  },
+  "kurapika": {
+    "mood": "dark_gothic",
+    "trackId": 1710312885,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/79/61/6b/79616b85-fa37-7ca9-5596-f8a6bebd6596/mzaf_189454213828338723.plus.aac.p.m4a",
+    "title": "緋色の瞳の哀歌",
+    "artist": "平野義久",
+    "country": "JP"
+  },
+  "leorio-paradinight": {
+    "mood": "comedy_meme",
+    "trackId": 1710313036,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/55/bf/a2/55bfa24f-8bdb-4637-efd1-56100da47f72/mzaf_12985269849346181.plus.aac.p.m4a",
+    "title": "All I Need Is MONEY!",
+    "artist": "平野義久",
+    "country": "JP"
+  },
+  "naraku": {
+    "mood": "dark_gothic",
+    "trackId": 1541275228,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/51/65/86/516586db-d733-68a9-09d0-76e2b7cbe392/mzaf_14291304152818143681.plus.aac.p.m4a",
+    "title": "邪妖 奈落",
+    "artist": "和田薫",
+    "country": "JP"
+  },
+  "kagome-higurashi": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1061504231,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/61/b5/d9/61b5d911-7e65-6cd0-b06b-f3afe105ddb9/mzaf_5875418528229815758.plus.aac.p.m4a",
+    "title": "Every Heart",
+    "artist": "BoA",
+    "country": "JP"
+  },
+  "yoshikage-kira": {
+    "mood": "dark_gothic",
+    "trackId": 1274857901,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fd/34/af/fd34af5b-b42e-668e-caa3-32f44d1d3add/mzaf_2214262606489591992.plus.aac.p.m4a",
+    "title": "Killer",
+    "artist": "菅野祐悟",
+    "country": "JP"
+  },
+  "josuke-higashikata": {
+    "mood": "shonen_hype",
+    "trackId": 1106360647,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/cf/a3/f2/cfa3f2bb-4754-0388-6613-9fdf1ee74da9/mzaf_11430399539696955662.plus.aac.p.m4a",
+    "title": "CRAZY NOISY BIZARRE TOWN",
+    "artist": "THE DU",
+    "country": "JP"
+  },
+  "jolyne-cujoh": {
+    "mood": "shonen_hype",
+    "trackId": 1594293520,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d8/31/56/d83156e2-0dc9-08e8-1fcd-5ab98438c9ac/mzaf_5774263888199589079.plus.aac.p.m4a",
+    "title": "STONE OCEAN",
+    "artist": "ichigo from 岸田教団&THE明星ロケッツ",
+    "country": "JP"
+  },
+  "yuta-okkotsu": {
+    "mood": "shonen_hype",
+    "trackId": 1597279110,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0c/22/67/0c226719-bf0f-6533-15d1-110368613e3a/mzaf_15137976394212881089.plus.aac.p.m4a",
+    "title": "一途",
+    "artist": "King Gnu",
+    "country": "JP"
+  },
+  "kenjaku": {
+    "mood": "dark_gothic",
+    "trackId": 1860538548,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/29/a2/1a/29a21ac0-9c04-75cc-4b46-d1ec4168c0f0/mzaf_15133126017791169575.plus.aac.p.m4a",
+    "title": "AIZO",
+    "artist": "King Gnu",
+    "country": "JP"
+  },
+  "megumi-fushiguro": {
+    "mood": "shonen_hype",
+    "trackId": 1546061848,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/01/df/99/01df998d-de51-5fcf-06ea-ce2fba392efd/mzaf_13798467611775417036.plus.aac.p.m4a",
+    "title": "VIVID VICE",
+    "artist": "Who-ya Extended",
+    "country": "JP"
+  },
+  "miyuki-shirogane": {
+    "mood": "comedy_meme",
+    "trackId": 1538139684,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ac/bd/f5/acbdf525-c931-0d79-a3d5-0d317b8a6879/mzaf_16651129379682975156.plus.aac.p.m4a",
+    "title": "DADDY ! DADDY ! DO ! (feat. Airi Suzuki)",
+    "artist": "鈴木雅之",
+    "country": "JP"
+  },
+  "chika-fujiwara": {
+    "mood": "comedy_meme",
+    "trackId": 1618925388,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b8/48/af/b848af45-7b72-d06b-6033-309867539ffb/mzaf_17383963494548662878.plus.aac.p.m4a",
+    "title": "チカっとチカ千花っ",
+    "artist": "藤原千花(CV:小原好美)",
+    "country": "JP"
+  },
+  "megumin": {
+    "mood": "comedy_meme",
+    "trackId": 1881864230,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bf/98/c4/bf98c43c-13ad-fcf3-7567-8dc46e5471f8/mzaf_10174148358838061532.plus.aac.p.m4a",
+    "title": "STAY FREE",
+    "artist": "Machico",
+    "country": "JP"
+  },
+  "aqua": {
+    "mood": "comedy_meme",
+    "trackId": 1077263545,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/f4/bf/ea/f4bfea4d-b097-10c7-15a1-d4e2dccd8a6d/mzaf_7537315996135683336.plus.aac.p.m4a",
+    "title": "ちいさな冒険者",
+    "artist": "アクア (CV: 雨宮天)、めぐみん (CV: 高橋李依)、ダクネス (CV: 茅野愛衣)",
+    "country": "JP"
+  },
+  "goemon": {
+    "mood": "samurai_blade",
+    "trackId": 1624028773,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/37/d9/dd/37d9dd9a-9fde-46a1-8474-94a11f747dbb/mzaf_4518944218977129860.plus.aac.p.m4a",
+    "title": "斬鉄剣 (日本テレビ系アニメ『ルパン三世』 石川五ェ門のテーマ) [大野雄二ベスト・ヒット・ライブ]",
+    "artist": "大野雄二",
+    "country": "JP"
+  },
+  "daisuke-jigen": {
+    "mood": "jazz_noir",
+    "trackId": 1588672669,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/44/b0/f4/44b0f44b-8afb-9e44-281b-e9ef33d0dbc2/mzaf_849366556314070019.plus.aac.p.m4a",
+    "title": "トルネイド (次元大介のテーマ)",
+    "artist": "ユー & ザ・エクスプロージョン・バンド",
+    "country": "JP"
+  },
+  "reg": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1266195885,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview128/v4/26/c0/8e/26c08e4f-6fca-04b9-ec5b-17578551d682/mzaf_7144199761009996560.plus.aac.p.m4a",
+    "title": "Deep in Abyss",
+    "artist": "リコ(CV:富田美憂)、レグ(CV:伊瀬茉莉也)",
+    "country": "JP"
+  },
+  "lay-glanzudlii": {
+    "mood": "samurai_blade",
+    "trackId": 1538284600,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f0/d6/d8/f0d6d899-25ec-b959-1b45-f2870af6a52a/mzaf_9711081842545002859.plus.aac.p.m4a",
+    "title": "正解不正解",
+    "artist": "CIVILIAN",
+    "country": "JP"
+  },
+  "teruki-hanazawa": {
+    "mood": "shonen_hype",
+    "trackId": 1144397118,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1b/a1/cb/1ba1cbd6-6bc4-e674-95d3-2ab9f03e737d/mzaf_13546122307671733777.plus.aac.p.m4a",
+    "title": "99",
+    "artist": "MOB CHOIR",
+    "country": "JP"
+  },
+  "tomura-shigaraki": {
+    "mood": "dark_gothic",
+    "trackId": 1644828121,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/48/d4/cb/48d4cb27-a8c9-dd9f-ee0c-c5729c64995b/mzaf_4097756645940630290.plus.aac.p.m4a",
+    "title": "ひたむき",
+    "artist": "SUPER BEAVER",
+    "country": "JP"
+  },
+  "shoto-todoroki": {
+    "mood": "shonen_hype",
+    "trackId": 1537458310,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/fd/52/b9fd5217-fff9-2b2e-4868-7612d1625e1f/mzaf_618230796667663233.plus.aac.p.m4a",
+    "title": "ピースサイン - Peace Sign",
+    "artist": "米津玄師",
+    "country": "JP"
+  },
+  "endeavor": {
+    "mood": "heroic_brass",
+    "trackId": 1522810021,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/95/20/1d/95201d6c-1213-3f73-54e5-4b711c154108/mzaf_16957544737763141030.plus.aac.p.m4a",
+    "title": "Might*U",
+    "artist": "Yuki Hayashi"
+  },
+  "sasuke-uchiha": {
+    "mood": "samurai_blade",
+    "trackId": 1584794219,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f7/a7/19/f7a7196d-b496-720d-b88c-3be9155f1db3/mzaf_6424241969842817257.plus.aac.p.m4a",
+    "title": "漂泊",
+    "artist": "高梨康治 & 刃-yaiba-",
+    "country": "JP"
+  },
+  "minato-namikaze": {
+    "mood": "shonen_hype",
+    "trackId": 1584794077,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/77/5a/2f/775a2f7d-3d12-414d-c7e2-1b6ceab990c7/mzaf_5002427982845473177.plus.aac.p.m4a",
+    "title": "疾風伝",
+    "artist": "高梨康治",
+    "country": "JP"
+  },
+  "pain-nagato": {
+    "mood": "dark_gothic",
+    "trackId": 1584794450,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8e/bf/23/8ebf2376-3df0-5946-729f-266c531d6b29/mzaf_1164552977828921247.plus.aac.p.m4a",
+    "title": "儀礼",
+    "artist": "高梨康治 & 刃-yaiba-",
+    "country": "JP"
+  },
+  "gaara": {
+    "mood": "shonen_hype",
+    "trackId": 1536898529,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fc/49/52/fc49528e-30fe-606f-c665-39219a7ef355/mzaf_15121485042338500956.plus.aac.p.m4a",
+    "title": "Hero's Come Back!!",
+    "artist": "nobodyknows+",
+    "country": "JP"
+  },
+  "gol-d-roger": {
+    "mood": "epic_boss",
+    "trackId": 1830952636,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1b/50/b4/1b50b4bc-8d06-6589-37f2-ab9beffde6d5/mzaf_18239804365794361580.plus.aac.p.m4a",
+    "title": "ウィーアー!",
+    "artist": "きただにひろし",
+    "country": "JP"
+  },
+  "barbanera": {
+    "mood": "epic_boss",
+    "trackId": 1863580211,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/55/e1/06/55e106ff-1d17-8375-d251-68de7bdfb3e6/mzaf_16151929644973526457.plus.aac.p.m4a",
+    "title": "「四皇」黒ひげ海賊団",
+    "artist": "田中公平",
+    "country": "JP"
+  },
+  "sanji": {
+    "mood": "jazz_noir",
+    "trackId": 1830952794,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0e/d3/6e/0ed36eda-7f03-d2b2-e23f-37500cac14c5/mzaf_4534844255325666388.plus.aac.p.m4a",
+    "title": "サンジ",
+    "artist": "田中公平 & 浜口史郎",
+    "country": "JP"
+  },
+  "trafalgar-law": {
+    "mood": "shonen_hype",
+    "trackId": 1024336457,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7a/eb/d2/7aebd2a4-3878-6f8c-9c62-32c593fbcc9d/mzaf_5095566798029667801.plus.aac.p.m4a",
+    "title": "Hard Knock Days",
+    "artist": "GENERATIONS from EXILE TRIBE"
+  },
+  "portgas-d-ace": {
+    "mood": "shonen_hype",
+    "trackId": 396835086,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/55/8a/1b/558a1b06-04eb-822c-4487-0efa59442966/mzaf_1759039581046366226.plus.aac.p.m4a",
+    "title": "One day",
+    "artist": "The ROOTLESS"
+  },
+  "garou": {
+    "mood": "epic_boss",
+    "trackId": 6818383810,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/db/c8/2b/dbc82b8b-5eb6-4fc4-cdce-4b281faf4d56/mzaf_5291738728160807678.plus.aac.p.m4a",
+    "title": "静寂のアポストル",
+    "artist": "JAM Project",
+    "country": "JP"
+  },
+  "genos": {
+    "mood": "cyber_synth",
+    "trackId": 1815244063,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/74/cc/c2/74ccc25f-1f6a-73e8-f215-8b1f4d845b55/mzaf_2846475500927600366.plus.aac.p.m4a",
+    "title": "Genos fights",
+    "artist": "宮崎 誠",
+    "country": "JP"
+  },
+  "albedo": {
+    "mood": "dark_gothic",
+    "trackId": 1500537676,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f0/b9/19/f0b919b2-fa7b-e3c4-9b04-ac430837498a/mzaf_2220672110456074022.plus.aac.p.m4a",
+    "title": "L.L.L.",
+    "artist": "MYTH & ROID"
+  },
+  "shalltear-bloodfallen": {
+    "mood": "dark_gothic",
+    "trackId": 1335910686,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview128/v4/4e/3d/2f/4e3d2f99-99d4-74b5-3b96-127514661526/mzaf_4475981361708175733.plus.aac.p.m4a",
+    "title": "HYDRA",
+    "artist": "MYTH & ROID"
+  },
+  "milim-nava": {
+    "mood": "shonen_hype",
+    "trackId": 1872624949,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/be/d0/74/bed07492-586f-2e58-78a9-625400d090cd/mzaf_8375486756540666415.plus.aac.p.m4a",
+    "title": "ユートピア",
+    "artist": "TRUE",
+    "country": "JP"
+  },
+  "veldora-tempest": {
+    "mood": "epic_boss",
+    "trackId": 1775777403,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/1d/68/f6/1d68f6b8-3375-88af-c80f-2aeb55b6d554/mzaf_10010877336054067899.plus.aac.p.m4a",
+    "title": "PEACEKEEPER",
+    "artist": "STEREO DIVE FOUNDATION"
+  },
+  "makoto-shishio": {
+    "mood": "epic_boss",
+    "trackId": 1015748936,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7f/2f/28/7f2f288a-6cd4-df51-ef7c-52cf66fc7f97/mzaf_15004256580327097441.plus.aac.p.m4a",
+    "title": "Mighty Long Fall",
+    "artist": "ONE OK ROCK"
+  },
+  "hajime-saito": {
+    "mood": "samurai_blade",
+    "trackId": 1608853502,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1e/2a/7f/1e2a7fcd-bf08-bdab-a2db-af8aeba86a60/mzaf_7860096127302198545.plus.aac.p.m4a",
+    "title": "1/2",
+    "artist": "川本真琴",
+    "country": "JP"
+  },
+  "beru": {
+    "mood": "epic_boss",
+    "trackId": 1783371197,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fc/ab/2e/fcab2ebd-ce24-6e25-9370-2947e559cad6/mzaf_6756020074526336737.plus.aac.p.m4a",
+    "title": "ReawakeR (feat. Felix of Stray Kids)",
+    "artist": "LiSA feat. Felix of Stray Kids"
+  },
+  "cha-hae-in": {
+    "mood": "shonen_hype",
+    "trackId": 1728616824,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/3e/75/12/3e751293-f93a-a608-24ea-da7f01045e14/mzaf_3194345965401598586.plus.aac.p.m4a",
+    "title": "request (Animation: Solo Leveling Edition)",
+    "artist": "krage"
+  },
+  "yor-forger": {
+    "mood": "stealth_spy",
+    "trackId": 1708177336,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1f/f5/7c/1ff57c55-c4fb-b3f9-5c47-c30113eae7b0/mzaf_4586119715915097532.plus.aac.p.m4a",
+    "title": "クラクラ",
+    "artist": "Ado",
+    "country": "JP"
+  },
+  "loid-forger": {
+    "mood": "stealth_spy",
+    "trackId": 1644656901,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/46/e6/7e/46e67e9e-62dd-f1ae-a6ed-8f022e81a26d/mzaf_3591599974972982260.plus.aac.p.m4a",
+    "title": "SOUVENIR",
+    "artist": "BUMP OF CHICKEN"
+  },
+  "kurisu-makise": {
+    "mood": "cosmic_ethereal",
+    "trackId": 6791059737,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e4/78/da/e478da10-2641-707b-92e3-02abbf69eb85/mzaf_2289378387028689532.plus.aac.p.m4a",
+    "title": "GATE OF STEINER -Main theme-",
+    "artist": "阿保剛",
+    "country": "JP"
+  },
+  "mayuri-shiina": {
+    "mood": "cosmic_ethereal",
+    "trackId": 6791036280,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e8/bc/89/e8bc89a8-ee74-023b-47b7-fc8c26a58a7b/mzaf_9745259373103710542.plus.aac.p.m4a",
+    "title": "スカイクラッドの観測者",
+    "artist": "いとうかなこ",
+    "country": "JP"
+  },
+  "meliodas": {
+    "mood": "shonen_hype",
+    "trackId": 1536271840,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0a/bd/7e/0abd7e55-e3b3-e91d-beb6-c85c98396d0b/mzaf_11186076089191573052.plus.aac.p.m4a",
+    "title": "熱情のスペクトラム",
+    "artist": "いきものがかり",
+    "country": "JP"
+  },
+  "ban": {
+    "mood": "heavy_metal",
+    "trackId": 1537452458,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/54/5c/4e/545c4e49-9f9e-b8ce-40f4-e6a7b7c08ef4/mzaf_2240046628637159749.plus.aac.p.m4a",
+    "title": "Seven Deadly Sins",
+    "artist": "MAN WITH A MISSION"
+  },
+  "merlin": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1537790375,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4b/ba/4e/4bba4e7b-a45a-335c-0f13-8f8deef7f9bb/mzaf_17326962204513092003.plus.aac.p.m4a",
+    "title": "Perfect Time",
+    "artist": "澤野弘之",
+    "country": "JP"
+  },
+  "kishou-arima": {
+    "mood": "dark_gothic",
+    "trackId": 978308646,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/Music3/v4/05/d0/9a/05d09aec-7b65-1ffb-fb25-b257c9695029/mzaf_6166454303873626485.plus.aac.p.m4a",
+    "title": "GLASSY SKY",
+    "artist": "やまだ豊",
+    "country": "JP"
+  },
+  "touka-kirishima": {
+    "mood": "dark_gothic",
+    "trackId": 1538109174,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9d/1f/fc/9d1ffcf9-fec4-134e-3d8b-3274d749d979/mzaf_6193964474637302666.plus.aac.p.m4a",
+    "title": "asphyxia",
+    "artist": "Cö shu Nie"
+  },
+  "millions-knives": {
+    "mood": "epic_boss",
+    "trackId": 1667848229,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview113/v4/11/6b/a9/116ba930-fb08-69c2-1a4c-0b7b2d21d77d/mzaf_8513481134621719043.plus.aac.p.m4a",
+    "title": "Millions Knives",
+    "artist": "Tatsuya Kato"
+  },
+  "nicholas-d-wolfwood": {
+    "mood": "western_grit",
+    "trackId": 969897522,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f5/ac/68/f5ac68f2-a68e-dca0-3ba3-ed3cdecf9525/mzaf_14477651960521820061.plus.aac.p.m4a",
+    "title": "Kaze ha mirai ni fuku",
+    "artist": "AKIMA & NEOS(秋間経夫)"
+  },
+  "sasaki-kojiro": {
+    "mood": "samurai_blade",
+    "trackId": 1538304277,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/31/c8/29/31c829c1-cdb4-070a-9b6d-52a84f5bfb61/mzaf_12395243595477146225.plus.aac.p.m4a",
+    "title": "Kodo",
+    "artist": "Yoshida Brothers"
+  },
+  "thorkell": {
+    "mood": "heavy_metal",
+    "trackId": 1538283596,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/86/f1/6e/86f16e5e-26a1-05d8-71e3-aeadab4c0d27/mzaf_7536157598810414154.plus.aac.p.m4a",
+    "title": "Dark Crow",
+    "artist": "MAN WITH A MISSION"
+  },
+  "toguro-minore": {
+    "mood": "epic_boss",
+    "trackId": 1714229414,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/a8/24/a4/a824a460-9eb0-0c32-3216-145ee7b71d4c/mzaf_17281168580695343456.plus.aac.p.m4a",
+    "title": "Icy Blood",
+    "artist": "戸愚呂(弟)(CV:玄田哲章)",
+    "country": "JP"
+  },
+  "hiei": {
+    "mood": "samurai_blade",
+    "trackId": 1714575658,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/93/5c/14/935c144c-0dec-d138-0a50-bee610b76729/mzaf_537991099022495796.plus.aac.p.m4a",
+    "title": "飛影のテーマ",
+    "artist": "本間勇輔",
+    "country": "JP"
+  },
+  "red": {
+    "mood": "epic_boss",
+    "trackId": 1536633743,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/52/fe/84/52fe842c-398f-d758-9091-5665b51002f6/mzaf_6911503767728295521.plus.aac.p.m4a",
+    "title": "「戦闘!トレーナー」~TV Anime Ver.",
+    "artist": "林ゆうき",
+    "country": "JP"
+  },
+  "team-rocket": {
+    "mood": "comedy_meme",
+    "trackId": 1834060964,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/91/f2/63/91f263e7-8fad-872b-9bfe-da0d5c5865da/mzaf_4114018423413618520.plus.aac.p.m4a",
+    "title": "Double Trouble (Team Rocket)",
+    "artist": "Pokémon"
+  },
+  "miles-edgeworth": {
+    "mood": "heroic_brass",
+    "trackId": 771630813,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/9e/9a/d0/9e9ad0e6-d1b1-2a27-68f6-9c14f0fe0dd5/mzaf_8869807369713343461.plus.aac.p.m4a",
+    "title": "追求 ~追いつめないと",
+    "artist": "カプコン・サウンドチーム",
+    "country": "JP"
+  },
+  "isabelle": {
+    "mood": "comedy_meme",
+    "trackId": 1469138001,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/49/f6/99/49f69999-d3e3-c23f-4198-44cc1dda7c31/mzaf_12131744936528929098.plus.aac.p.m4a",
+    "title": "Isabelle (From \"Animal Crossing: New Leaf\")",
+    "artist": "Moisés Nieto"
+  },
+  "altair": {
+    "mood": "stealth_spy",
+    "trackId": 1640066313,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview112/v4/4d/93/68/4d9368b6-e7ee-a362-2e19-0b25c2c3ad2d/mzaf_15959075121933472501.plus.aac.p.m4a",
+    "title": "Access the Animus",
+    "artist": "Jesper Kyd"
+  },
+  "edward-kenway": {
+    "mood": "heroic_brass",
+    "trackId": 1640085817,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/52/14/9d/52149db5-1da7-5fdd-66be-c041da869aa7/mzaf_15561049186139534457.plus.aac.p.m4a",
+    "title": "Assassin's Creed IV Black Flag Main Theme",
+    "artist": "Brian Tyler"
+  },
+  "yasha": {
+    "mood": "epic_boss",
+    "trackId": 1440759444,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f4/7b/d1/f47bd167-45a3-35ec-eff4-c7072aed2e47/mzaf_2498781197002130471.plus.aac.p.m4a",
+    "title": "Symphony No. 9 in E Minor, Op. 95, B. 178 \"From the New World\": IV. Allegro con fuoco",
+    "artist": "Vienna Philharmonic & Herbert von Karajan"
+  },
+  "jeanne": {
+    "mood": "jazz_noir",
+    "trackId": 929917615,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b1/93/52/b193528b-fd8e-a9f8-e3ea-fd08f6a1c8bd/mzaf_15153035071830787445.plus.aac.p.m4a",
+    "title": "Red & Black",
+    "artist": "SEGA"
+  },
+  "gehrman": {
+    "mood": "dark_gothic",
+    "trackId": 1538319781,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/a6/b6/2a/a6b62a6a-94c1-080e-e01b-6b1fe0307de0/mzaf_15495540612587603301.plus.aac.p.m4a",
+    "title": "Gehrman,The First Hunter (From \"Bloodborne\")",
+    "artist": "Shyar Kiki"
+  },
+  "padre-gascoigne": {
+    "mood": "dark_gothic",
+    "trackId": 983475740,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/77/ce/bd/77cebd04-3e8b-75eb-64d7-2c242dba7c49/mzaf_5340895911126610329.plus.aac.p.m4a",
+    "title": "Cleric Beast",
+    "artist": "Tsukasa Saitoh"
+  },
+  "handsome-jack": {
+    "mood": "western_grit",
+    "trackId": 1443500631,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/f1/e8/01/f1e8018b-a2d4-5e79-ff70-90ec4f0d8bd8/mzaf_13149672593597170791.plus.aac.p.m4a",
+    "title": "Short Change Hero",
+    "artist": "The Heavy"
+  },
+  "alucard-castlevania": {
+    "mood": "dark_gothic",
+    "trackId": 1459349105,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ca/93/35/ca93357e-16ed-07a3-577e-70d6c6e79c15/mzaf_2084099087272248193.plus.aac.p.m4a",
+    "title": "Dracula's Castle",
+    "artist": "Castlevania Sound Team"
+  },
+  "simon-belmont": {
+    "mood": "dark_gothic",
+    "trackId": 1459345734,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/84/63/64/84636421-8323-6877-d98b-42a88a2e50ca/mzaf_9632264869667411587.plus.aac.p.m4a",
+    "title": "Bloody Tears",
+    "artist": "Castlevania Sound Team"
+  },
+  "badeline": {
+    "mood": "epic_boss",
+    "trackId": 1544899674,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/23/09/4f/23094f87-80f7-4749-bf53-1f6005d1d73f/mzaf_1722975273397176968.plus.aac.p.m4a",
+    "title": "Confronting Myself",
+    "artist": "Lena Raine"
+  },
+  "neo-cortex": {
+    "mood": "comedy_meme",
+    "trackId": 1542800071,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/38/f3/bc/38f3bc86-f8be-ae1d-70e7-95512fa835d5/mzaf_11112529206416684874.plus.aac.p.m4a",
+    "title": "Dr. Neo Cortex",
+    "artist": "Vicarious Visions Audio"
+  },
+  "king-dice": {
+    "mood": "jazz_noir",
+    "trackId": 1305353650,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/75/82/60/7582601e-97e4-d513-fbcc-17bc5f53cf53/mzaf_10179636139422512692.plus.aac.p.m4a",
+    "title": "All Bets Are Off",
+    "artist": "Kristofer Maddigan"
+  },
+  "mugman": {
+    "mood": "jazz_noir",
+    "trackId": 1305353574,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/81/ed/1b/81ed1b3c-f75e-cd2c-07ac-f0c2fc0adebc/mzaf_598793996379977970.plus.aac.p.m4a",
+    "title": "Don't Deal with the Devil",
+    "artist": "Kristofer Maddigan"
+  },
+  "gwyn": {
+    "mood": "dark_gothic",
+    "trackId": 1777191721,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/67/f2/59/67f25931-616e-f90c-a4be-c3f4802008a3/mzaf_8339142820184459335.plus.aac.p.m4a",
+    "title": "Gwyn, Lord of Cinder",
+    "artist": "Motoi Sakuraba"
+  },
+  "lady": {
+    "mood": "heavy_metal",
+    "trackId": 507028546,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e7/33/04/e73304ce-7bf6-a8a3-6915-755b5f9ef639/mzaf_14125383101449035043.plus.aac.p.m4a",
+    "title": "\"DEVILS NEVER CRY\"(スタッフロール)",
+    "artist": "Capcom Sound Team"
+  },
+  "king-k-rool": {
+    "mood": "epic_boss",
+    "trackId": 1742151541,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/5f/38/83/5f3883bc-7a08-af9b-49bc-9b76283cc188/mzaf_17089751541685930087.plus.aac.p.m4a",
+    "title": "Gang-Plank Galleon",
+    "artist": "RichaadEB"
+  },
+  "cyberdemon": {
+    "mood": "heavy_metal",
+    "trackId": 1885804159,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/28/53/e1/2853e167-eeac-32f7-2937-e6936e934dab/mzaf_10163700956164161602.plus.aac.p.m4a",
+    "title": "Cyberdemon",
+    "artist": "Mick Gordon"
+  },
+  "giygas": {
+    "mood": "dark_gothic",
+    "trackId": 1536707214,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview114/v4/e1/45/3a/e1453a84-d134-31eb-4f80-1dc386c95797/mzaf_3889596461454767202.plus.aac.p.m4a",
+    "title": "最終戦闘のテーマ",
+    "artist": "ゲームミュージック",
+    "country": "JP"
+  },
+  "maliketh": {
+    "mood": "epic_boss",
+    "trackId": 1642393032,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview112/v4/cf/cd/8c/cfcd8c04-f392-9e42-e78b-a738ea45e3f4/mzaf_4981960362790052157.plus.aac.p.m4a",
+    "title": "Beast Clergyman",
+    "artist": "Shoi Miyazawa"
+  },
+  "godfrey": {
+    "mood": "epic_boss",
+    "trackId": 1642393271,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview122/v4/e9/f8/ea/e9f8ea58-419d-a850-3587-95706185841b/mzaf_9551525956870068579.plus.aac.p.m4a",
+    "title": "Godfrey, First Elden Lord",
+    "artist": "Tai Tomisawa"
+  },
+  "ranni": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1642392847,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview122/v4/57/d6/7f/57d67f70-f558-1051-81b2-79d5398ee26e/mzaf_6496441261657270578.plus.aac.p.m4a",
+    "title": "Rennala, Queen of the Full Moon",
+    "artist": "Yuka Kitamura"
+  },
+  "geese-howard": {
+    "mood": "fighting_arcade",
+    "trackId": 1436280933,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/b0/bc/2e/b0bc2e5e-a475-a467-77ac-7cc0c72f93c4/mzaf_684430957983440630.plus.aac.p.m4a",
+    "title": "Soy Sauce for Geese (America Stage IV) Geese Howard",
+    "artist": "SNK SOUND TEAM"
+  },
+  "terra-branford": {
+    "mood": "heroic_brass",
+    "trackId": 62446770,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/1e/a8/04/1ea804d4-e5a2-7e3a-5771-335d9d97af44/mzaf_13815425037926870217.plus.aac.p.m4a",
+    "title": "Terra's Theme",
+    "artist": "Nobuo Uematsu"
+  },
+  "zack-fair": {
+    "mood": "heroic_brass",
+    "trackId": 266736929,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/64/28/be/6428be03-8bf3-7aab-338b-eae3307b71a1/mzaf_12195183634181557702.plus.aac.p.m4a",
+    "title": "The Price of Freedom",
+    "artist": "Takeharu Ishimoto"
+  },
+  "aerith-gainsborough": {
+    "mood": "cosmic_ethereal",
+    "trackId": 61017453,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/37/72/3c/37723ca9-b190-a6bc-75f8-4ef5d5b33e66/mzaf_8036518219967602992.plus.aac.p.m4a",
+    "title": "Aerith's Theme",
+    "artist": "Nobuo Uematsu"
+  },
+  "khotun-khan": {
+    "mood": "epic_boss",
+    "trackId": 1521542394,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ab/d9/98/abd998d2-f06d-7b3c-4f2c-f85293dc6de3/mzaf_7232657300327316896.plus.aac.p.m4a",
+    "title": "Khotun Khan",
+    "artist": "Ilan Eshkeri"
+  },
+  "thor-gow": {
+    "mood": "epic_boss",
+    "trackId": 1651184202,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/fb/cf/7d/fbcf7d39-c44a-705c-c2b2-0475891a1afb/mzaf_4096176941340442773.plus.aac.p.m4a",
+    "title": "The Hammer of Thor",
+    "artist": "Bear McCreary"
+  },
+  "baldur": {
+    "mood": "epic_boss",
+    "trackId": 1370191770,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/68/e9/5d/68e95d05-9864-dbcf-d0ad-65f098d8627b/mzaf_4765404026437475808.plus.aac.p.m4a",
+    "title": "God of War",
+    "artist": "Bear McCreary"
+  },
+  "carl-johnson": {
+    "mood": "stealth_spy",
+    "trackId": 1708262968,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e1/d2/9f/e1d29fa9-a174-6cd7-9dae-91218a84689d/mzaf_1707805269116727507.plus.aac.p.m4a",
+    "title": "Grand Theft Auto: San Andreas (Official Theme Song)",
+    "artist": "Michael Hunter"
+  },
+  "niko-bellic": {
+    "mood": "stealth_spy",
+    "trackId": 1655225567,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9b/2a/04/9b2a049f-8ac1-3015-f7e7-cc4817a2ceb7/mzaf_546700858036168727.plus.aac.p.m4a",
+    "title": "Soviet Connection (Theme from Gta IV)",
+    "artist": "Michael Hunter"
+  },
+  "ky-kiske": {
+    "mood": "heavy_metal",
+    "trackId": 446630991,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2e/0d/8c/2e0d8ce5-6e88-a743-38d3-e0a961cdf71a/mzaf_12169326943706940607.plus.aac.p.m4a",
+    "title": "Holy Orders (Be Just or Be Dead) [Ky's Theme]",
+    "artist": "Daisuke Ishiwatari"
+  },
+  "baiken": {
+    "mood": "samurai_blade",
+    "trackId": 445525161,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7b/e1/7f/7be17f50-5143-9c46-43d3-c4b9fb05e09e/mzaf_9124400695554474295.plus.aac.p.m4a",
+    "title": "Momentary Life (Baiken's Theme)",
+    "artist": "Daisuke Ishiwatari"
+  },
+  "ade": {
+    "mood": "epic_boss",
+    "trackId": 1531341318,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3f/78/72/3f7872fb-46de-e01a-5d08-0d9febf73ec8/mzaf_17514059001299814991.plus.aac.p.m4a",
+    "title": "God of the Dead",
+    "artist": "Darren Korb"
+  },
+  "thanatos": {
+    "mood": "dark_gothic",
+    "trackId": 1531340671,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b7/4c/40/b74c4005-7cf5-9e49-9607-53b0cbd5ef64/mzaf_11873242003126061832.plus.aac.p.m4a",
+    "title": "Death and I",
+    "artist": "Darren Korb"
+  },
+  "g-man": {
+    "mood": "cyber_synth",
+    "trackId": 1891387554,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6f/63/bb/6f63bb87-0322-6061-1886-7174781835f7/mzaf_10877587229171203065.plus.aac.p.m4a",
+    "title": "Something Secret Steers Us",
+    "artist": "Valve"
+  },
+  "arbiter": {
+    "mood": "epic_boss",
+    "trackId": 1682512595,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/dc/87/4a/dc874a5d-4ee4-ac3c-bc21-21405f7afc8b/mzaf_13710793984021664660.plus.aac.p.m4a",
+    "title": "Heretic, Hero",
+    "artist": "Martin O'Donnell & Michael Salvatori"
+  },
+  "the-radiance": {
+    "mood": "epic_boss",
+    "trackId": 1263341957,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/29/d8/1f/29d81f4d-18f7-0d2c-9da6-c81a012c59f5/mzaf_2255268116822998134.plus.aac.p.m4a",
+    "title": "Radiance",
+    "artist": "Christopher Larkin"
+  },
+  "hornet": {
+    "mood": "epic_boss",
+    "trackId": 1263341724,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/da/71/50/da71509d-daf5-0d5f-9149-c1bd68ca794c/mzaf_14564864668209368203.plus.aac.p.m4a",
+    "title": "Hornet",
+    "artist": "Christopher Larkin"
+  },
+  "sylens": {
+    "mood": "heroic_brass",
+    "trackId": 1615443977,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/24/2e/a9/242ea959-e487-9d72-16a8-a06c5259b83d/mzaf_4056745876783051108.plus.aac.p.m4a",
+    "title": "Aloy's Theme - Forbidden West (feat. Julie Elven)",
+    "artist": "Joris de Man"
+  },
+  "riku": {
+    "mood": "dark_gothic",
+    "trackId": 1670073811,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c5/b0/2e/c5b02e02-f41d-2be4-3e91-8a8f9e77875c/mzaf_15180696176307280075.plus.aac.p.m4a",
+    "title": "Fragments of Sorrow",
+    "artist": "Yoko Shimomura"
+  },
+  "roxas": {
+    "mood": "epic_boss",
+    "trackId": 1669116600,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/6a/c7/e3/6ac7e3ad-c2d7-5b56-4614-79ac817913ca/mzaf_7558131717137565163.plus.aac.p.m4a",
+    "title": "The Other Promise",
+    "artist": "Yoko Shimomura"
+  },
+  "meta-knight": {
+    "mood": "epic_boss",
+    "trackId": 905397784,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/20/92/ff/2092ffad-ea1a-5221-2749-9014b0d14831/mzaf_12644348049135885787.plus.aac.p.m4a",
+    "title": "Revenge of Meta Knight",
+    "artist": "Kirby's Dream Band",
+    "country": "JP"
+  },
+  "king-dedede": {
+    "mood": "comedy_meme",
+    "trackId": 1403344585,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/64/66/ed/6466edb7-ef60-1459-2319-631723cb1d0f/mzaf_11737503962532089707.plus.aac.p.m4a",
+    "title": "CROWNED: Ver.2 (デデデ大王のデデデでデンZ)",
+    "artist": "星のカービィ ロボボプラネット サウンドチーム",
+    "country": "JP"
+  },
+  "aurelion-sol": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1837565970,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/cd/df/a6cddf0b-2fd6-f8af-c352-e6dae5873cbe/mzaf_13502781770900728706.plus.aac.p.m4a",
+    "title": "Aurelion Sol, the Star Forger (From League of Legends: Season 6)",
+    "artist": "League of Legends Music"
+  },
+  "yasuo": {
+    "mood": "samurai_blade",
+    "trackId": 1832606243,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/52/b6/6d/52b66d1e-d7f3-6a0c-4ba7-2f837b55744a/mzaf_17901519314196867976.plus.aac.p.m4a",
+    "title": "Yasuo, the Unforgiven (From League of Legends: Season 3)",
+    "artist": "League of Legends Music"
+  },
+  "vi": {
+    "mood": "dark_gothic",
+    "trackId": 1748186912,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5a/f9/99/5af999eb-686a-c951-c44d-9ffecd4db35a/mzaf_16034099464597795684.plus.aac.p.m4a",
+    "title": "Playground (from the series Arcane League of Legends)",
+    "artist": "Bea Miller"
+  },
+  "garrus-vakarian": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1519359236,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f8/f6/50/f8f650fc-bc88-2045-e597-65a835a95a2c/mzaf_2521121439128161990.plus.aac.p.m4a",
+    "title": "Suicide Mission",
+    "artist": "Jack Wall"
+  },
+  "proto-man": {
+    "mood": "chiptune_retro",
+    "trackId": 1406684719,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/96/e4/80/96e480f0-0fac-64a9-6a7e-ef9b11295046/mzaf_15128776392867877978.plus.aac.p.m4a",
+    "title": "TITLE",
+    "artist": "CAPCOM SOUND TEAM"
+  },
+  "the-boss": {
+    "mood": "epic_boss",
+    "trackId": 1189857556,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/61/ae/4e/61ae4e5e-8522-6698-5a69-e4ae12ae8c69/mzaf_11568807277268131807.plus.aac.p.m4a",
+    "title": "Snake Eater",
+    "artist": "Cynthia Harrell"
+  },
+  "revolver-ocelot": {
+    "mood": "stealth_spy",
+    "trackId": 1440750546,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/08/82/c9/0882c9cc-03ff-c035-1116-cbfc35cc50e9/mzaf_4215413250311876599.plus.aac.p.m4a",
+    "title": "The Battle",
+    "artist": "Harry Gregson-Williams"
+  },
+  "dark-samus": {
+    "mood": "epic_boss",
+    "trackId": 1692842430,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/de/8d/76/de8d7620-8052-f872-4ffc-8b7c8654d35b/mzaf_14239065239387509572.plus.aac.p.m4a",
+    "title": "Theme of Samus (From \"Metroid: Samus Returns\")",
+    "artist": "Pontus Hultgren"
+  },
+  "herobrine": {
+    "mood": "dark_gothic",
+    "trackId": 1867890091,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e9/5e/d8/e95ed89e-6089-44ca-4ec6-d63fcc8b0f46/mzaf_2901126448303916454.plus.aac.p.m4a",
+    "title": "Dead Voxel",
+    "artist": "C418"
+  },
+  "liu-kang": {
+    "mood": "fighting_arcade",
+    "trackId": 1710849953,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b8/35/6e/b8356ee3-3ca1-998d-6221-3f36a8c70706/mzaf_16107257385332506548.plus.aac.p.m4a",
+    "title": "A New Era (Mortal Kombat 1 Main Theme)",
+    "artist": "Wilbert Roget, II"
+  },
+  "johnny-cage": {
+    "mood": "fighting_arcade",
+    "trackId": 1021788123,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ef/4f/eb/ef4feb42-d51a-ff8d-87d4-d375895f1253/mzaf_18118633569990224833.plus.aac.p.m4a",
+    "title": "Techno Syndrome (Mortal Kombat)",
+    "artist": "The Immortals"
+  },
+  "a2": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1212177161,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/8f/ef/6f/8fef6fa2-e363-e457-1ae2-ea9d8886dcc4/mzaf_8028334913739822951.plus.aac.p.m4a",
+    "title": "Song of the Ancients - Atonement",
+    "artist": "Keiichi Okabe"
+  },
+  "genji": {
+    "mood": "samurai_blade",
+    "trackId": 1810458534,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/e3/9c/a6e39cb9-befa-38b4-8b61-234eb3ee6a99/mzaf_1024177041989234711.plus.aac.p.m4a",
+    "title": "Hanamura",
+    "artist": "Derek Duke"
+  },
+  "reaper": {
+    "mood": "dark_gothic",
+    "trackId": 1543619649,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview124/v4/94/e0/67/94e06785-1ddf-2ba6-8760-b567a428dac7/mzaf_4344839451537884253.plus.aac.p.m4a",
+    "title": "Reaper Theme",
+    "artist": "TuXe"
+  },
+  "goro-akechi": {
+    "mood": "epic_boss",
+    "trackId": 1226946570,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e3/31/03/e33103d7-723a-d2be-d348-d13606492b48/mzaf_9116426806131397830.plus.aac.p.m4a",
+    "title": "Rivers in the Desert",
+    "artist": "Lyn"
+  },
+  "arceus": {
+    "mood": "epic_boss",
+    "trackId": 1610566946,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/b0/69/3b/b0693b45-5e43-0b5c-1cb6-ae2580f67159/mzaf_1365160026249633727.plus.aac.p.m4a",
+    "title": "Wielder Volo Battle (from \"Pokemon Legends: Arceus\")",
+    "artist": "The Greatest Bits"
+  },
+  "rayquaza": {
+    "mood": "epic_boss",
+    "trackId": 951855650,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/Music3/v4/20/48/44/20484425-0a11-323e-51c9-12f6c9ebeff6/mzaf_7054847213804242793.plus.aac.p.m4a",
+    "title": "Battle! (Super-Ancient Pokémon)",
+    "artist": "Junichi Masuda, Minako Adachi & GAME FREAK"
+  },
+  "chell": {
+    "mood": "cyber_synth",
+    "trackId": 552376211,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/a6/75/bc/a675bcd9-863c-dbec-d468-4188cb7d90b6/mzaf_11285125395098077389.plus.aac.p.m4a",
+    "title": "Want You Gone (feat. the Elegant Too)",
+    "artist": "Jonathan Coulton"
+  },
+  "luke-triton": {
+    "mood": "jazz_noir",
+    "trackId": 1584821114,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/1c/c6/8b/1cc68b7b-f3ff-e9eb-c62e-b477c7e2fe06/mzaf_2742924069751493429.plus.aac.p.m4a",
+    "title": "レイトン教授のテーマ (TVアニメVer)",
+    "artist": "西浦 智仁",
+    "country": "JP"
+  },
+  "clank": {
+    "mood": "cyber_synth",
+    "trackId": 1569269971,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/e1/24/d7/e124d71e-7e26-6883-d584-39dc7656e7db/mzaf_13696930861085625345.plus.aac.p.m4a",
+    "title": "Rift Apart",
+    "artist": "Mark Mothersbaugh & Wataru Hokoyama"
+  },
+  "john-marston": {
+    "mood": "western_grit",
+    "trackId": 828007787,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e2/a5/64/e2a56405-4509-ec88-d030-19847a236a5c/mzaf_6818599257429280810.plus.aac.p.m4a",
+    "title": "Far Away",
+    "artist": "José González"
+  },
+  "chris-redfield": {
+    "mood": "heroic_brass",
+    "trackId": 895690123,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/7e/24/4d/7e244d3a-9af3-6cce-8ce8-3314334ad000/mzaf_1457393048798098538.plus.aac.p.m4a",
+    "title": "The First Floor",
+    "artist": "Capcom Sound Team"
+  },
+  "ada-wong": {
+    "mood": "stealth_spy",
+    "trackId": 895690125,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/66/55/82/665582bd-0470-e976-7ff6-86b0fbb499a4/mzaf_14264640965701521199.plus.aac.p.m4a",
+    "title": "Secure Place",
+    "artist": "Capcom Sound Team"
+  },
+  "genichiro-ashina": {
+    "mood": "samurai_blade",
+    "trackId": 1464213558,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/81/3b/3d/813b3d4f-8d71-04c6-5140-f0c886405a8a/mzaf_2214936465106676206.plus.aac.p.m4a",
+    "title": "Emma, The Gentle Blade (From \"Sekiro: Shadows Die Twice\")",
+    "artist": "Utamaru"
+  },
+  "james-sunderland": {
+    "mood": "dark_gothic",
+    "trackId": 164070838,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d0/b2/24/d0b22422-b061-9b97-cef0-765124095ff5/mzaf_11655234648540919730.plus.aac.p.m4a",
+    "title": "Promise (Reprise)",
+    "artist": "Akira Yamaoka"
+  },
+  "knuckles": {
+    "mood": "shonen_hype",
+    "trackId": 915244340,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/0a/94/9d/0a949d97-a69c-fd8d-6ed7-25cce874b5dc/mzaf_11071851658212107403.plus.aac.p.m4a",
+    "title": "Unknown from M.E. ver.1 (Instrumental)",
+    "artist": "SEGA"
+  },
+  "tails": {
+    "mood": "shonen_hype",
+    "trackId": 915244414,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/Music1/v4/62/ca/97/62ca97cb-61e4-2e53-7464-941d6a6cc35d/mzaf_7018726683539943838.plus.aac.p.m4a",
+    "title": "Believe In Myself ver.2 (Instrumental)",
+    "artist": "SEGA / Jun Senoue"
+  },
+  "wolf-odonnell": {
+    "mood": "epic_boss",
+    "trackId": 1717724561,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview126/v4/79/04/53/79045363-95df-2655-4a3a-b580c52d4aa2/mzaf_6009100085097339525.plus.aac.p.m4a",
+    "title": "Star Wolf Theme (From \"Star Fox\") [String Cover]",
+    "artist": "String Theory"
+  },
+  "m-bison": {
+    "mood": "epic_boss",
+    "trackId": 1697452856,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/df/69/c1/df69c1f4-ea62-f9e9-ebac-62d4ea0696e8/mzaf_1816935897771906339.plus.aac.p.m4a",
+    "title": "Reinvent the Game - Variation B",
+    "artist": "Capcom Sound Team, 寺山善也, Randy Marx & GRP"
+  },
+  "ken-masters": {
+    "mood": "fighting_arcade",
+    "trackId": 1086829702,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/0c/bd/22/0cbd2290-b5e6-3da7-7ab7-9a3d549f3859/mzaf_16555409290646637323.plus.aac.p.m4a",
+    "title": "Alex & Ken Stage (Jazzy Nyc '99)",
+    "artist": "カプコン・サウンドチーム"
+  },
+  "rosalina": {
+    "mood": "cosmic_ethereal",
+    "trackId": 936984666,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/d7/e9/1e/d7e91e72-069a-398c-08f6-65b854289755/mzaf_4517169700527382437.plus.aac.p.m4a",
+    "title": "Rosalina in the Observatory",
+    "artist": "The Greatest Bits"
+  },
+  "principessa-peach": {
+    "mood": "heroic_brass",
+    "trackId": 1679090488,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/37/f7/94/37f794a6-0413-d4e2-60a1-0d4fa96db24b/mzaf_3099124121395588317.plus.aac.p.m4a",
+    "title": "Platforming Princess",
+    "artist": "Brian Tyler"
+  },
+  "spy": {
+    "mood": "stealth_spy",
+    "trackId": 1891388872,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/47/60/d3/4760d3e0-a582-e2c5-28ca-3f63b72e8eb7/mzaf_5559094256748624827.plus.aac.p.m4a",
+    "title": "Intruder Alert",
+    "artist": "Valve Studio Orchestra"
+  },
+  "jin-kazama": {
+    "mood": "fighting_arcade",
+    "trackId": 1724288867,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/82/0a/7a820af9-3194-da5d-cb7a-e31dfb00f75a/mzaf_15332133352249069755.plus.aac.p.m4a",
+    "title": "Jin Kazama (Arcade Version)",
+    "artist": "TEKKEN Project & Bandai Namco Game Music"
+  },
+  "king-tekken": {
+    "mood": "fighting_arcade",
+    "trackId": 1724288704,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/81/59/bb/8159bbbf-bdd3-3bc5-7933-5bcfaf910b05/mzaf_11603359445350808472.plus.aac.p.m4a",
+    "title": "King (Arcade Version)",
+    "artist": "TEKKEN Project & Bandai Namco Game Music"
+  },
+  "ellie-williams": {
+    "mood": "western_grit",
+    "trackId": 1815530924,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/73/b3/8f/73b38fde-00b7-8b52-3c89-aef4e16ca312/mzaf_4672655173824638626.plus.aac.p.m4a",
+    "title": "Through The Valley",
+    "artist": "Ashley Johnson"
+  },
+  "principessa-zelda": {
+    "mood": "cosmic_ethereal",
+    "trackId": 6788568137,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/a7/c0/38/a7c03863-cc0e-6aa4-6777-92c31631d2dc/mzaf_13265667696550364471.plus.aac.p.m4a",
+    "title": "Zelda's Lullaby",
+    "artist": "Ryoto"
+  },
+  "midna": {
+    "mood": "dark_gothic",
+    "trackId": 763234117,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a1/5a/e3/a15ae3f8-7b6f-f402-b48a-c46b29bd0906/mzaf_16598269534378021803.plus.aac.p.m4a",
+    "title": "Midna's Lament (From \"Twilight Princess\")",
+    "artist": "Taylor Davis"
+  },
+  "ciri": {
+    "mood": "dark_gothic",
+    "trackId": 1333501419,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bf/87/0d/bf870de4-28d6-3236-ceed-50464a37fc27/mzaf_640094907333349657.plus.aac.p.m4a",
+    "title": "Wake Up, Ciri",
+    "artist": "Mikolai Stroinski"
+  },
+  "yennefer-di-vengerberg": {
+    "mood": "dark_gothic",
+    "trackId": 1495204178,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/21/fa/70/21fa70d9-3f76-97e5-3930-51f8b27b0ad4/mzaf_3634289890152829935.plus.aac.p.m4a",
+    "title": "Yennefer of Vengerberg",
+    "artist": "Sonya Belousova & Giona Ostinelli"
+  },
+  "jack-cooper": {
+    "mood": "heroic_brass",
+    "trackId": 1499557014,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/ce/81/7e/ce817ead-1f74-8b84-23d6-279cc359ad71/mzaf_5535532805083568728.plus.aac.p.m4a",
+    "title": "Rifleman Cooper",
+    "artist": "Stephen Barton"
+  },
+  "gabriel": {
+    "mood": "epic_boss",
+    "trackId": 1694704751,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/36/b1/06/36b10602-f176-d80c-fcfc-d77e0a164721/mzaf_9563437901005758491.plus.aac.p.m4a",
+    "title": "The Death of God's Will",
+    "artist": "Heaven Pierce Her"
+  },
+  "asriel-dreemurr": {
+    "mood": "cosmic_ethereal",
+    "trackId": 6813343176,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6f/cb/20/6fcb2002-cc44-8579-79c0-c09c18e0f1d8/mzaf_5523273285569376699.plus.aac.p.m4a",
+    "title": "His Theme",
+    "artist": "Toby Fox"
+  },
+  "ichiban-kasuga": {
+    "mood": "fighting_arcade",
+    "trackId": 1492267114,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/4d/bd/fe/4dbdfea8-510c-489f-90fd-8279df920bbc/mzaf_1064593237548526573.plus.aac.p.m4a",
+    "title": "夢見た姿へ【Full Spec Edition】",
+    "artist": "春日一番(中谷一博)",
+    "country": "JP"
+  },
+  "re-ghiaccio": {
+    "mood": "comedy_meme",
+    "trackId": 1513179070,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3b/d4/82/3bd482ab-ae8b-f3cf-d1d9-8379bb7811c6/mzaf_10688774515372303550.plus.aac.p.m4a",
+    "title": "Remember You (feat. Olivia Olson & Tom Kenny)",
+    "artist": "Adventure Time"
+  },
+  "jake-il-cane": {
+    "mood": "comedy_meme",
+    "trackId": 1513178373,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ba/4e/5a/ba4e5a2a-869b-d99a-6801-84ee64587464/mzaf_5946693940993260281.plus.aac.p.m4a",
+    "title": "Bacon Pancakes (feat. John DiMaggio)",
+    "artist": "Adventure Time"
+  },
+  "ellen-ripley": {
+    "mood": "epic_boss",
+    "trackId": 1440719051,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/c0/f6/19c0f602-98b7-0d97-f203-37749c92258b/mzaf_5767178362360522563.plus.aac.p.m4a",
+    "title": "Bishop's Countdown",
+    "artist": "James Horner & London Symphony Orchestra"
+  },
+  "wasp": {
+    "mood": "heroic_brass",
+    "trackId": 1403506472,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/be/ef/96/beef9693-af2e-91db-0f9b-8fec8557ada6/mzaf_13899886808900818660.plus.aac.p.m4a",
+    "title": "It Ain't Over Till the Wasp Lady Stings",
+    "artist": "Christophe Beck"
+  },
+  "azula": {
+    "mood": "epic_boss",
+    "trackId": 6784503878,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/cf/ed/3d/cfed3d2c-40c1-a44f-5a91-9694d55e91c5/mzaf_16463005442566374327.plus.aac.p.m4a",
+    "title": "Last Agni Kai",
+    "artist": "Jeremy Zuckerman"
+  },
+  "zio-iroh": {
+    "mood": "samurai_blade",
+    "trackId": 1825186853,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/0b/78/1a/0b781adb-c7bc-d56f-f01f-620173934fb3/mzaf_2645497667884447051.plus.aac.p.m4a",
+    "title": "Leaves From the Vine",
+    "artist": "Jeremy Zuckerman"
+  },
+  "war-machine": {
+    "mood": "heavy_metal",
+    "trackId": 575998830,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/15/dc/ba/15dcba6b-c072-1a0b-ed0c-fd40ed2a85ef/mzaf_12356279261576656973.plus.aac.p.m4a",
+    "title": "War Machine",
+    "artist": "AC/DC"
+  },
+  "vedova-nera": {
+    "mood": "stealth_spy",
+    "trackId": 1574253796,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c8/d8/5a/c8d85a31-61e5-152c-c113-1b6d4e7cf1aa/mzaf_6735857259051464444.plus.aac.p.m4a",
+    "title": "Natasha's Lullaby",
+    "artist": "Lorne Balfe"
+  },
+  "marty-mcfly": {
+    "mood": "heroic_brass",
+    "trackId": 1440829906,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/72/78/b9/7278b965-d28d-36af-7b25-c5e556fb81b8/mzaf_9486799449732400731.plus.aac.p.m4a",
+    "title": "The Power of Love",
+    "artist": "Huey Lewis & The News"
+  },
+  "deathstroke-arkham": {
+    "mood": "epic_boss",
+    "trackId": 1454873504,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bc/6b/25/bc6b2579-5e95-d0fe-669d-a9928489ceea/mzaf_5324015991180661095.plus.aac.p.m4a",
+    "title": "Deathstroke",
+    "artist": "Christopher Drake"
+  },
+  "red-hood": {
+    "mood": "dark_gothic",
+    "trackId": 1454875870,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/42/ae/e7/42aee72b-73ce-d7aa-214b-1854f42209e6/mzaf_7425612631189267340.plus.aac.p.m4a",
+    "title": "A Death In the Family",
+    "artist": "Christopher Drake"
+  },
+  "due-facce": {
+    "mood": "dark_gothic",
+    "trackId": 302505042,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/e2/d1/d7/e2d1d71b-7f92-cca5-2149-0450c7528cb6/mzaf_17240850082770825721.plus.aac.p.m4a",
+    "title": "Harvey Two-Face",
+    "artist": "James Newton Howard & Hans Zimmer"
+  },
+  "vilgax": {
+    "mood": "epic_boss",
+    "trackId": 1663724104,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d0/2d/29/d02d299d-93b1-da94-4288-d05cda1822c9/mzaf_13976460584046104617.plus.aac.p.m4a",
+    "title": "Ben 10 Theme",
+    "artist": "Niall Stenson"
+  },
+  "kevin-levin": {
+    "mood": "shonen_hype",
+    "trackId": 1663724107,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bf/ea/e5/bfeae566-2859-33bd-ec62-23c292c89099/mzaf_5536133238893443406.plus.aac.p.m4a",
+    "title": "Ben 10 Alien Force Theme",
+    "artist": "Niall Stenson"
+  },
+  "killmonger": {
+    "mood": "epic_boss",
+    "trackId": 1440629101,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/72/ea/04/72ea04a7-ae53-0b2f-caf2-17b6123b5396/mzaf_1915776060351201148.plus.aac.p.m4a",
+    "title": "Killmonger",
+    "artist": "Ludwig Göransson"
+  },
+  "kingpin": {
+    "mood": "epic_boss",
+    "trackId": 1443156910,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/bd/22/6f/bd226fdf-705d-0fef-6514-5004b31e4367/mzaf_4848500719057867645.plus.aac.p.m4a",
+    "title": "Wilson Fisk",
+    "artist": "John Paesano"
+  },
+  "mandark": {
+    "mood": "comedy_meme",
+    "trackId": 1805615065,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bc/54/9f/bc549f76-5160-bbea-45fb-a5f726dc2811/mzaf_13398815425053087765.plus.aac.p.m4a",
+    "title": "Dexter (Say His Name)",
+    "artist": "Coolio"
+  },
+  "wong": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1440809517,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/37/19/70/3719705e-54e3-71d3-a8f5-ad767e92586b/mzaf_12222297936894720338.plus.aac.p.m4a",
+    "title": "Mystery Training",
+    "artist": "Michael Giacchino"
+  },
+  "la-cosa": {
+    "mood": "heroic_brass",
+    "trackId": 1826654071,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/52/06/86/52068655-e5ed-efff-82a7-e61ed25bc32e/mzaf_1297103385991743096.plus.aac.p.m4a",
+    "title": "The Fantastic Four: First Steps Main Theme Extended Version",
+    "artist": "Michael Giacchino"
+  },
+  "torcia-umana": {
+    "mood": "heroic_brass",
+    "trackId": 1826654071,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/52/06/86/52068655-e5ed-efff-82a7-e61ed25bc32e/mzaf_1297103385991743096.plus.aac.p.m4a",
+    "title": "The Fantastic Four: First Steps Main Theme Extended Version",
+    "artist": "Michael Giacchino"
+  },
+  "king-ghidorah": {
+    "mood": "epic_boss",
+    "trackId": 1460856071,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/f9/86/d7/f986d7ef-0f54-b348-40f4-d534ef91eb76/mzaf_962006885065447528.plus.aac.p.m4a",
+    "title": "Ghidorah Theme",
+    "artist": "Bear McCreary"
+  },
+  "mechagodzilla": {
+    "mood": "epic_boss",
+    "trackId": 56457341,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/66/9e/b9669e32-76b2-a696-5680-c656bb31a081/mzaf_17992753442064904298.plus.aac.p.m4a",
+    "title": "Main Title (From \"Godzilla vs. Mechagodzilla II\")",
+    "artist": "Akira Ifukube"
+  },
+  "dipper-pines": {
+    "mood": "comedy_meme",
+    "trackId": 1723888879,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8b/3d/26/8b3d26e1-4cd3-ac42-6370-0b2a248440c3/mzaf_12937097011813674783.plus.aac.p.m4a",
+    "title": "Gravity Falls Main Title Theme",
+    "artist": "Brad Breeck"
+  },
+  "prozio-stan": {
+    "mood": "comedy_meme",
+    "trackId": 1723888879,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8b/3d/26/8b3d26e1-4cd3-ac42-6370-0b2a248440c3/mzaf_12937097011813674783.plus.aac.p.m4a",
+    "title": "Gravity Falls Main Title Theme",
+    "artist": "Brad Breeck"
+  },
+  "sinestro": {
+    "mood": "epic_boss",
+    "trackId": 1455158912,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/60/c9/18/60c918b1-7f07-f1be-4a6f-04e145e095de/mzaf_10626150727341818762.plus.aac.p.m4a",
+    "title": "Prologue/Parallax Unbound",
+    "artist": "James Newton Howard"
+  },
+  "drax-il-distruttore": {
+    "mood": "heroic_brass",
+    "trackId": 1440642017,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/49/d5/47/49d547d7-2231-9f7a-fe27-5684a8f79b6b/mzaf_7416480231798259257.plus.aac.p.m4a",
+    "title": "Guardians United",
+    "artist": "Tyler Bates"
+  },
+  "star-lord": {
+    "mood": "comedy_meme",
+    "trackId": 1268712504,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/97/ad/d6/97add60f-11c1-b4ba-bf80-0bf91d081cc5/mzaf_5554682491106040961.plus.aac.p.m4a",
+    "title": "Come and Get Your Love",
+    "artist": "Redbone"
+  },
+  "abe-sapien": {
+    "mood": "dark_gothic",
+    "trackId": 1833188097,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f1/18/ee/f118ee23-2015-0939-65c4-a61db9d385fa/mzaf_10594290283913118190.plus.aac.p.m4a",
+    "title": "Hellboy Suite (From \"Hellboy\")",
+    "artist": "Brussells Philharmonic & Dirk Brossé"
+  },
+  "thragg": {
+    "mood": "epic_boss",
+    "trackId": 1794864037,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4a/c5/57/4ac55725-63a1-c0f7-930e-99f620c584a3/mzaf_12942966278364530918.plus.aac.p.m4a",
+    "title": "Invincible",
+    "artist": "John Paesano"
+  },
+  "atom-eve": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1740376756,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/30/fc/01/30fc0147-4c52-3468-2e2f-ccb167fec7c9/mzaf_16100738106620463684.plus.aac.p.m4a",
+    "title": "Don't Have a Fear (Main Title)",
+    "artist": "Milk & Bone"
+  },
+  "caine": {
+    "mood": "samurai_blade",
+    "trackId": 1685046403,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/d9/bb/dc/d9bbdcea-b9ae-4994-d617-bb3707344439/mzaf_2561741905412663398.plus.aac.p.m4a",
+    "title": "High Table in Osaka",
+    "artist": "Tyler Bates & Joel J. Richard"
+  },
+  "freccia-verde": {
+    "mood": "heroic_brass",
+    "trackId": 1455249774,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e3/52/5a/e3525a4c-0f1f-c89c-b413-9fd33548f821/mzaf_5938568969529871860.plus.aac.p.m4a",
+    "title": "Setting Up the Lair (Main Theme from “Arrow”)",
+    "artist": "Blake Neely"
+  },
+  "doctor-fate": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1648154638,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/c7/6b/fd/c76bfd25-c49f-a5f4-2b2e-ef8369379165/mzaf_11076950362216036780.plus.aac.p.m4a",
+    "title": "Dr. Fate",
+    "artist": "Lorne Balfe"
+  },
+  "tai-lung": {
+    "mood": "epic_boss",
+    "trackId": 1450669496,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2a/2e/70/2a2e70ff-5a64-3d01-c4a0-8c1f705d929b/mzaf_2338418487816497741.plus.aac.p.m4a",
+    "title": "Tai Lung Escapes",
+    "artist": "Hans Zimmer & John Powell"
+  },
+  "maestro-oogway": {
+    "mood": "cosmic_ethereal",
+    "trackId": 1450669519,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a3/c3/33/a3c3330f-ac8c-3daa-2af9-7117878b15f6/mzaf_3960137280610359666.plus.aac.p.m4a",
+    "title": "Oogway Ascends",
+    "artist": "Hans Zimmer & John Powell"
+  },
+  "daffy-duck": {
+    "mood": "comedy_meme",
+    "trackId": 6837413133,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/61/6d/1a/616d1abe-e25e-aff3-828d-b701b194dc04/mzaf_6733069888047959651.plus.aac.p.m4a",
+    "title": "Merrily We Roll Along",
+    "artist": "Tom Howe & Looney Tunes"
+  },
+  "davy-jones": {
+    "mood": "dark_gothic",
+    "trackId": 1445882019,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/74/5d/4b/745d4b02-c9e0-2543-0f92-5f7d724aa610/mzaf_4424717143947949425.plus.aac.p.m4a",
+    "title": "Davy Jones",
+    "artist": "Hans Zimmer"
+  },
+  "aku": {
+    "mood": "dark_gothic",
+    "trackId": 1516704874,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/0c/c7/900cc732-725f-ca41-7ba1-7186da25da15/mzaf_16612320129814835321.plus.aac.p.m4a",
+    "title": "Samurai Jack (feat. Phil Lamarr) [Main Title]",
+    "artist": "Samurai Jack"
+  },
+  "ciuchino": {
+    "mood": "comedy_meme",
+    "trackId": 1440517522,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/8a/fe/70/8afe70e7-668f-b674-7cb9-c91653486c6f/mzaf_12130408814718476286.plus.aac.p.m4a",
+    "title": "I'm a Believer",
+    "artist": "Smash Mouth"
+  },
+  "malebolgia": {
+    "mood": "dark_gothic",
+    "trackId": 170029955,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7b/14/de/7b14deb1-5d9b-787c-1b45-0c963521f654/mzaf_2104607806470752941.plus.aac.p.m4a",
+    "title": "(Can't You) Trip Like I Do",
+    "artist": "Filter & The Crystal Method"
+  },
+  "green-goblin": {
+    "mood": "epic_boss",
+    "trackId": 264542112,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/38/dd/0b/38dd0b61-bc58-2c32-8c39-24c9a30ddbd7/mzaf_12412662253000520108.plus.aac.p.m4a",
+    "title": "Transformations",
+    "artist": "Danny Elfman"
+  },
+  "miles-morales": {
+    "mood": "heroic_brass",
+    "trackId": 1445949266,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/4a/6b/3b/4a6b3bb7-eebe-bd03-2897-810411089d55/mzaf_4386187771356652173.plus.aac.p.m4a",
+    "title": "What's Up Danger",
+    "artist": "Blackway & Black Caviar"
+  },
+  "spider-man-2099": {
+    "mood": "cyber_synth",
+    "trackId": 1700550853,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b2/43/e5/b243e525-aed1-5118-5601-39fe767621f0/mzaf_7905808174002982786.plus.aac.p.m4a",
+    "title": "Spider Society",
+    "artist": "Daniel Pemberton"
+  },
+  "patrick-stella": {
+    "mood": "comedy_meme",
+    "trackId": 1467260176,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/41/22/d0/4122d075-b247-feff-1354-ee93fa4886ad/mzaf_11952328956245537163.plus.aac.p.m4a",
+    "title": "Campfire Song",
+    "artist": "Andrew Prahlow"
+  },
+  "luke-skywalker": {
+    "mood": "heroic_brass",
+    "trackId": 1151963747,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/83/dd/dc/83dddc6d-a95e-91af-5e44-0d6045a25efa/mzaf_18360837962273252932.plus.aac.p.m4a",
+    "title": "Binary Sunset (Force Theme) [From \"Star Wars - A New Hope\"]",
+    "artist": "The Eternal Dreamers"
+  },
+  "mace-windu": {
+    "mood": "epic_boss",
+    "trackId": 1375814326,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/1e/56/191e5629-6aff-7b65-4bac-a69498bea9d8/mzaf_808750678465876011.plus.aac.p.m4a",
+    "title": "Duel of the Fates",
+    "artist": "John Williams & London Symphony Orchestra"
+  },
+  "generale-grievous": {
+    "mood": "epic_boss",
+    "trackId": 1375808207,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2f/0d/3f/2f0d3f4a-0404-cda8-ca5d-b894c5574f6f/mzaf_8181137174073466222.plus.aac.p.m4a",
+    "title": "General Grievous",
+    "artist": "John Williams & London Symphony Orchestra"
+  },
+  "doomsday": {
+    "mood": "epic_boss",
+    "trackId": 1454323293,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/32/5b/04/325b0464-0dc2-1930-e403-a169e1a637eb/mzaf_732763718922808743.plus.aac.p.m4a",
+    "title": "This Is My World",
+    "artist": "Hans Zimmer & Junkie XL"
+  },
+  "generale-zod": {
+    "mood": "epic_boss",
+    "trackId": 1454398385,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ee/b2/cc/eeb2cc67-6ed1-a9fe-90b1-25d0b2688c55/mzaf_12009043082876924514.plus.aac.p.m4a",
+    "title": "Terraforming",
+    "artist": "Hans Zimmer"
+  },
+  "raven": {
+    "mood": "dark_gothic",
+    "trackId": 1536364857,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ce/b2/46/ceb246f9-11c8-6deb-15c4-fe27ebe1f25a/mzaf_2985890063182489227.plus.aac.p.m4a",
+    "title": "Teen Titans Theme",
+    "artist": "PUFFY"
+  },
+  "robin": {
+    "mood": "shonen_hype",
+    "trackId": 1536364857,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ce/b2/46/ceb246f9-11c8-6deb-15c4-fe27ebe1f25a/mzaf_2985890063182489227.plus.aac.p.m4a",
+    "title": "Teen Titans Theme",
+    "artist": "PUFFY"
+  },
+  "t-1000": {
+    "mood": "cyber_synth",
+    "trackId": 1440895540,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/08/5c/24/085c240c-080d-8bb1-afde-c6f89de77620/mzaf_2292569570345746832.plus.aac.p.m4a",
+    "title": "Main Title Terminator 2 Theme (Remastered 2017)",
+    "artist": "Brad Fiedel"
+  },
+  "soldier-boy": {
+    "mood": "heavy_metal",
+    "trackId": 1816024769,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/90/fb/14/90fb149c-a0cb-3183-f9a0-a8a56a840f72/mzaf_871195582056874485.plus.aac.p.m4a",
+    "title": "Soldier Boy",
+    "artist": "Christopher Lennertz"
+  },
+  "billy-butcher": {
+    "mood": "dark_gothic",
+    "trackId": 1816027722,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/68/c4/21/68c421eb-643c-6797-88f3-b85c197f4d85/mzaf_15763415320531466436.plus.aac.p.m4a",
+    "title": "Butcher",
+    "artist": "Christopher Lennertz"
+  },
+  "starlight": {
+    "mood": "heroic_brass",
+    "trackId": 1816023156,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e4/e1/76/e4e17680-39f3-42cc-270b-c8c2097bab6e/mzaf_17135311460527134821.plus.aac.p.m4a",
+    "title": "Never Truly Vanish",
+    "artist": "Erin Moriarty"
+  },
+  "aragorn": {
+    "mood": "heroic_brass",
+    "trackId": 3991392,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/db/fb/6b/dbfb6b84-f606-4ae2-a68b-5ada61527367/mzaf_12973022300863867490.plus.aac.p.m4a",
+    "title": "The Black Gate Opens (feat. James Galway)",
+    "artist": "Howard Shore"
+  },
+  "legolas": {
+    "mood": "heroic_brass",
+    "trackId": 297981272,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/28/43/b92843bf-d4fb-9461-9b0f-d4bd4444abd4/mzaf_12139979652313723385.plus.aac.p.m4a",
+    "title": "Helm's Deep",
+    "artist": "Howard Shore"
+  },
+  "agente-smith": {
+    "mood": "cyber_synth",
+    "trackId": 328872376,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ec/6f/6e/ec6f6e03-889a-c129-51d2-ac15c9cc4a5a/mzaf_3258494813386059280.plus.aac.p.m4a",
+    "title": "Burly Brawl",
+    "artist": "Juno Reactor & DON DAVIS"
+  },
+  "bart-simpson": {
+    "mood": "comedy_meme",
+    "trackId": 1443618134,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/52/95/9c/52959c75-21de-3580-e8d7-7701684cf3a0/mzaf_1189704865306991138.plus.aac.p.m4a",
+    "title": "Do the Bartman",
+    "artist": "The Simpsons"
+  },
+  "unicron": {
+    "mood": "epic_boss",
+    "trackId": 254634211,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/91/8a/bd/918abd18-1af4-21e1-549d-ce2e63517d07/mzaf_7720321511585463517.plus.aac.p.m4a",
+    "title": "Unicron Medley",
+    "artist": "Vince DiCola"
+  },
+  "bumblebee": {
+    "mood": "heroic_brass",
+    "trackId": 1445593107,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f0/92/ca/f092cad7-997f-e8e5-9a0e-92884beeda80/mzaf_1675783487744153449.plus.aac.p.m4a",
+    "title": "Meeting Bumblebee",
+    "artist": "Dario Marianelli"
+  },
+  "ozymandias": {
+    "mood": "epic_boss",
+    "trackId": 305688943,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/a7/fc/5e/a7fc5ebe-4b7d-7ffc-b961-d4c251d84b9d/mzaf_7755865464164359491.plus.aac.p.m4a",
+    "title": "I Love You",
+    "artist": "Tyler Bates"
+  },
+  "ares": {
+    "mood": "epic_boss",
+    "trackId": 1454371819,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/38/50/be/3850be9d-40de-cd55-763c-19c3ff17b564/mzaf_6685112644138236453.plus.aac.p.m4a",
+    "title": "Wonder Woman's Wrath",
+    "artist": "Rupert Gregson-Williams"
+  },
+  "tempesta": {
+    "mood": "heroic_brass",
+    "trackId": 1747395210,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9e/86/d0/9e86d06b-74c7-35b7-4308-b9d196e0cd86/mzaf_15280273901774456306.plus.aac.p.m4a",
+    "title": "X-Men '97 Theme",
+    "artist": "The Newton Brothers"
+  },
+  "ciclope": {
+    "mood": "heroic_brass",
+    "trackId": 1747395210,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9e/86/d0/9e86d06b-74c7-35b7-4308-b9d196e0cd86/mzaf_15280273901774456306.plus.aac.p.m4a",
+    "title": "X-Men '97 Theme",
+    "artist": "The Newton Brothers"
+  },
+  "gambit": {
+    "mood": "jazz_noir",
+    "trackId": 1747395210,
+    "previewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9e/86/d0/9e86d06b-74c7-35b7-4308-b9d196e0cd86/mzaf_15280273901774456306.plus.aac.p.m4a",
+    "title": "X-Men '97 Theme",
+    "artist": "The Newton Brothers"
   }
 }
