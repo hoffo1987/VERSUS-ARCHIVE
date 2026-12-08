@@ -24,6 +24,7 @@ import {
   starPts,
   streaks,
   text,
+  word,
 } from '../kit';
 
 /**
@@ -101,6 +102,15 @@ function sfx(s: Sig, t: number, key: SfxKey, volume: number, rate = 1): void {
 function boing(s: Sig, obj: THREE.Object3D, t: number, base = 1, k = 1.22, dur = 0.22): void {
   s.tl.to(obj.scale, { x: base * k, y: base * k, z: base * k, duration: dur * 0.3, ease: 'power2.out' }, t);
   s.tl.to(obj.scale, { x: base, y: base, z: base, duration: dur * 0.7, ease: 'elastic.out(1.2, 0.4)' }, t + dur * 0.3);
+}
+
+/** Speed-line wake behind a moving prop between t0 and t1. */
+function trailForH(s: Sig, obj: THREE.Object3D, t0: number, t1: number): void {
+  let stop: ((fade?: number) => void) | null = null;
+  s.at(t0, () => {
+    stop = s.fx.trail(obj, { color: PAPER, width: 0.04, length: 10, intensity: 1.2 });
+  });
+  s.at(t1, () => stop?.(0.15));
 }
 
 /* ── canvas drawing ─────────────────────────────────────────────────────── */
@@ -713,6 +723,520 @@ const SET: SignatureSet = {
     s.drop(fr, 0.8, 0.15);
     sfx(s, 0, 'round_win', 0.35, 1.05);
     sfx(s, 0.22, 'stat_bonus', 0.25, 1.2);
+  },
+  // Johnny Cage — Shadow Kick: a green flying-kick silhouette rockets in under the slab with its afterimages... then the
+  // shades drop into place. Still got it.
+  'johnny-cage': (s) => {
+    const G = '#3CCB4A';
+    const kick: Draw = (c, w, h) => {
+      glow(c, '#7CFF8A', 14, () => {
+        c.fillStyle = '#FFFFFF';
+        c.strokeStyle = '#FFFFFF';
+        c.lineCap = 'round';
+        dot(c, w * 0.2, h * 0.3, h * 0.12, '#FFFFFF');
+        c.lineWidth = h * 0.16;
+        c.beginPath();
+        c.moveTo(w * 0.24, h * 0.42);
+        c.lineTo(w * 0.46, h * 0.55);
+        c.lineTo(w * 0.94, h * 0.5);
+        c.moveTo(w * 0.46, h * 0.55);
+        c.lineTo(w * 0.34, h * 0.8);
+        c.lineTo(w * 0.44, h * 0.92);
+        c.moveTo(w * 0.3, h * 0.48);
+        c.lineTo(w * 0.12, h * 0.62);
+        c.stroke();
+      });
+    };
+    const y = -0.62;
+    for (let i = 0; i < 4; i++) {
+      const sp = sprite(s, { draw: kick, w: 0.8, aspect: 0.5, px: 256, at: s.p(-2.0, y, 0.4), blend: 'add', color: G, opacity: 0 });
+      const t = i * 0.03;
+      s.tl.set(sp.mat, { opacity: 1 - i * 0.22 }, t);
+      s.tl.to(sp.obj.position, { x: s.p(-0.55 - i * 0.22, y, 0.4).x, y: s.p(-0.55 - i * 0.22, y, 0.4).y, z: s.p(-0.55 - i * 0.22, y, 0.4).z, duration: 0.14, ease: 'power3.out' }, t);
+      s.drop(sp.obj, 0.3 + i * 0.03, 0.12);
+    }
+    const hit = s.p(-0.15, y, 0.45);
+    s.at(0.14, () => {
+      streaks(s, s.p(-0.7, y, 0.4), s.right, { color: [G, '#FFFFFF'], count: 12, spread: [0.3, 0.12, 0.05] });
+      burst(s, { count: 10, at: hit, spread: 0.03, velocity: { cone: Math.PI, speed: [1.2, 2.6] }, life: [0.2, 0.35], size: [0.03, 0.06], color: ['#7CFF8A', PAPER], drag: 2, shape: 'star', intensity: [1.8, 2.6] });
+      s.fx.light(hit, { color: G, intensity: 9, duration: 0.3, distance: 3 });
+      s.fx.shake(0.14);
+    });
+    // the shades
+    const shades = emblem(
+      s,
+      (c, w, h) => {
+        c.lineWidth = h * 0.08;
+        c.strokeStyle = INK;
+        c.beginPath();
+        c.moveTo(w * 0.42, h * 0.32);
+        c.quadraticCurveTo(w * 0.5, h * 0.22, w * 0.58, h * 0.32);
+        c.stroke();
+        for (const cx of [0.25, 0.75]) {
+          c.beginPath();
+          c.moveTo(w * (cx - 0.2), h * 0.22);
+          c.lineTo(w * (cx + 0.2), h * 0.22);
+          c.quadraticCurveTo(w * (cx + 0.2), h * 0.9, w * cx, h * 0.85);
+          c.quadraticCurveTo(w * (cx - 0.2), h * 0.9, w * (cx - 0.2), h * 0.22);
+          inked(c, '#1A1A1E', h * 0.06);
+          c.strokeStyle = 'rgba(255,255,255,0.8)';
+          c.lineWidth = h * 0.05;
+          c.beginPath();
+          c.moveTo(w * (cx - 0.1), h * 0.36);
+          c.lineTo(w * (cx - 0.02), h * 0.5);
+          c.stroke();
+        }
+      },
+      { t: 0.34, at: s.p(-0.95, 0.62, 0.25), w: 0.6, aspect: 0.4, px: 256, blend: 'alpha', hold: 0.42, pop: 0.12, ease: 'power3.out' },
+    );
+    s.tl.fromTo(shades.obj.position, { y: shades.obj.position.y + 0.3 }, { y: shades.obj.position.y, duration: 0.12, ease: 'power2.in', immediateRender: false }, 0.34);
+    s.at(0.48, () => glint(s, s.p(-1.06, 0.66, 0.3), { color: '#FFFFFF', size: 0.35 }));
+    sfx(s, 0, 'card_whoosh', 0.35, 1.3);
+    sfx(s, 0.46, 'ui_click', 0.3, 0.9);
+  },
+
+  // Luke Triton — the apprentice's blue cap flips up and tips to the gentleman's way, and a little friend answers him in
+  // a balloon only Luke understands: a paw print.
+  'luke-triton': (s) => {
+    const B = '#2E5AAC';
+    const cap = emblem(
+      s,
+      (c, w, h) => {
+        c.beginPath();
+        c.moveTo(w * 0.12, h * 0.7);
+        c.quadraticCurveTo(w * 0.14, h * 0.12, w * 0.55, h * 0.12);
+        c.quadraticCurveTo(w * 0.9, h * 0.14, w * 0.86, h * 0.62);
+        c.closePath();
+        inked(c, B, w * 0.03);
+        c.strokeStyle = 'rgba(255,255,255,0.25)';
+        c.lineWidth = w * 0.015;
+        for (const x of [0.36, 0.55, 0.72]) {
+          c.beginPath();
+          c.moveTo(w * 0.5, h * 0.14);
+          c.quadraticCurveTo(w * x, h * 0.4, w * (x - 0.06), h * 0.66);
+          c.stroke();
+        }
+        dot(c, w * 0.5, h * 0.14, w * 0.035, '#1E3E7C');
+        c.beginPath();
+        c.moveTo(w * 0.08, h * 0.66);
+        c.quadraticCurveTo(w * 0.5, h * 0.92, w * 0.96, h * 0.62);
+        c.quadraticCurveTo(w * 0.5, h * 0.78, w * 0.08, h * 0.66);
+        inked(c, '#1E3E7C', w * 0.025);
+      },
+      { t: 0, at: s.p(-0.95, 0.75, 0.2), w: 0.62, aspect: 0.65, px: 256, blend: 'alpha', hold: 0.5, pop: 0.16 },
+    );
+    s.tl.fromTo(cap.obj.position, { y: cap.obj.position.y - 0.25 }, { y: cap.obj.position.y, duration: 0.2, ease: 'back.out(2)', immediateRender: false }, 0);
+    s.tl.to(cap.mesh.rotation, { z: 0.45, duration: 0.1, yoyo: true, repeat: 1, ease: 'power2.inOut' }, 0.24);
+    s.tl.to(cap.mesh.rotation, { y: TAU, duration: 0.3, ease: 'power2.out' }, 0);
+    say(
+      s,
+      balloon('', {
+        fill: PAPER,
+        tail: 'left',
+        extra: (c, w, h) => {
+          const cx = w * 0.5;
+          const cy = h * 0.46;
+          c.beginPath();
+          c.ellipse(cx, cy + h * 0.06, w * 0.08, h * 0.1, 0, 0, TAU);
+          c.fillStyle = '#6D4C41';
+          c.fill();
+          for (const [dx, dy] of [[-0.1, -0.1], [-0.035, -0.17], [0.035, -0.17], [0.1, -0.1]] as const) dot(c, cx + w * dx, cy + h * dy, w * 0.03, '#6D4C41');
+          text(c, '?!', { x: w * 0.76, y: h * 0.4, size: h * 0.26, font: 'serif', fill: '#E7B53C', stroke: INK, lineWidth: h * 0.02 });
+        },
+      }),
+      { t: 0.36, at: s.p(0.98, 0.78, 0.22), w: 0.62, hold: 0.42 },
+    );
+    sfx(s, 0, 'card_whoosh', 0.3, 1.5);
+    sfx(s, 0.36, 'synergy_link', 0.25, 1.4);
+  },
+
+  // Ichiban Kasuga — life is an RPG: a command window pops up, the cursor lands on ATTACCA, and the nail bat comes round
+  // for a big white damage number.
+  'ichiban-kasuga': (s) => {
+    const fr = frame(s);
+    const menu = card(
+      s,
+      fr,
+      (c, w, h) => {
+        rrect(c, 6, 6, w - 12, h - 12, w * 0.04);
+        c.fillStyle = 'rgba(8,10,24,0.92)';
+        c.fill();
+        c.strokeStyle = '#FFFFFF';
+        c.lineWidth = w * 0.02;
+        c.stroke();
+        rrect(c, w * 0.05, h * 0.06, w * 0.9, h * 0.88, w * 0.03);
+        c.lineWidth = w * 0.008;
+        c.stroke();
+        ['ATTACCA', 'ABILITÀ', 'OGGETTI', 'FUGA'].forEach((str, i) => text(c, str, { x: w * 0.24, y: h * (0.2 + i * 0.2), size: h * 0.13, font: 'mono', weight: 700, fill: '#FFFFFF', align: 'left' }));
+      },
+      0.7,
+      0.85,
+      -1.05,
+      -0.25,
+      0.2,
+    );
+    popIn(s, menu.mesh, 0, 0.14);
+    const cur = card(s, fr, (c, w, h) => poly(c, [[w * 0.1, h * 0.1], [w * 0.9, h * 0.5], [w * 0.1, h * 0.9]], { fill: '#FFFFFF' }), 0.07, 1, -1.32, -0.25 + 0.85 * 0.7 * 0.3 - 0.85 * 0.7 * 0.6, 0.21, 64);
+    const rowY = (i: number) => -0.25 + 0.595 * (0.5 - (0.2 + i * 0.2));
+    cur.mesh.position.y = rowY(2);
+    cur.mesh.visible = false;
+    s.at(0.1, () => {
+      cur.mesh.visible = true;
+    });
+    s.tl.to(cur.mesh.position, { y: rowY(1), duration: 0.01 }, 0.16);
+    s.tl.to(cur.mesh.position, { y: rowY(0), duration: 0.01 }, 0.24);
+    s.tl.to(cur.mesh.scale, { x: 1.5, y: 1.5, duration: 0.05, yoyo: true, repeat: 1 }, 0.3);
+    s.drop(fr, 0.62, 0.12);
+    // the bat
+    const hit = s.p(0.9, -0.2, 0.35);
+    s.at(0.4, () => {
+      s.fx.slash(s.p(0.82, -0.05, 0.35), { color: '#E8C547', angle: -0.7, length: 1.0, width: 0.09, duration: 0.16, intensity: 4, curve: 0.18 });
+      burst(s, { count: 14, at: hit, spread: 0.04, velocity: { cone: Math.PI, speed: [1.5, 3.5] }, life: [0.2, 0.4], size: [0.035, 0.06], color: [PAPER, '#E8C547', '#C8102E'], drag: 2, shape: 'star', intensity: [1.8, 2.6] });
+      s.fx.light(hit, { color: '#FFE08A', intensity: 10, duration: 0.3, distance: 3 });
+      s.fx.shake(0.18);
+      s.fx.hitStop(0.04);
+    });
+    word(s, '9999', { t: 0.44, at: s.p(0.95, 0.42, 0.3), w: 0.7, fill: '#FFFFFF', stroke: INK, font: 'mono', weight: 800, hold: 0.4 });
+    sfx(s, 0.24, 'ui_select_pick', 0.3, 1.2);
+    sfx(s, 0.4, 'clash_hit', 0.35, 1.3);
+  },
+
+  // Jake the Dog — stretchy powers: a rubbery arm noodles out under the slab in a big loop and a giant fist boings up
+  // at the end of it.
+  'jake-il-cane': (s) => {
+    const O = '#F5A623';
+    const fr = frame(s);
+    const W = 2.1;
+    const armTex = canvasTex(
+      s,
+      (c, w, h) => {
+        const pts: Pt[] = [];
+        for (let i = 0; i <= 40; i++) {
+          const u = i / 40;
+          const x = w * (0.02 + u * 0.82);
+          const y = h * (0.62 + Math.sin(u * Math.PI * 3) * 0.22 * (1 - u * 0.4));
+          pts.push([x, y]);
+        }
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        const trace = () => {
+          c.beginPath();
+          pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+        };
+        trace();
+        c.lineWidth = h * 0.16;
+        c.strokeStyle = INK;
+        c.stroke();
+        trace();
+        c.lineWidth = h * 0.11;
+        c.strokeStyle = O;
+        c.stroke();
+        // the fist
+        const fx0 = w * 0.9;
+        const fy = pts[pts.length - 1]![1];
+        rrect(c, fx0 - h * 0.28, fy - h * 0.28, h * 0.56, h * 0.52, h * 0.16);
+        inked(c, O, h * 0.04);
+        c.strokeStyle = INK;
+        c.lineWidth = h * 0.03;
+        for (let i = 1; i < 4; i++) {
+          c.beginPath();
+          c.moveTo(fx0 - h * 0.28 + i * h * 0.14, fy - h * 0.28);
+          c.lineTo(fx0 - h * 0.28 + i * h * 0.14, fy - h * 0.06);
+          c.stroke();
+        }
+      },
+      512,
+      0.25,
+    );
+    const arm = flat(s, fr, spriteMat(s, armTex, { blend: 'alpha' }), W, W * 0.25, 0, -0.82, 0.35);
+    arm.geometry.translate(W / 2, 0, 0);
+    arm.position.x = -1.25;
+    arm.scale.set(0.001, 1, 1);
+    s.tl.to(arm.scale, { x: 1, duration: 0.28, ease: 'back.out(1.6)' }, 0);
+    s.tl.to(arm.scale, { y: 1.25, duration: 0.08, yoyo: true, repeat: 1, ease: 'power2.out' }, 0.3);
+    const fist = s.p(0.65, -0.82 + W * 0.25 * (0.5 - 0.62), 0.4);
+    s.at(0.3, () => {
+      burst(s, { count: 10, at: fist, spread: 0.04, velocity: { cone: Math.PI, speed: [1.2, 2.6] }, life: [0.2, 0.35], size: [0.035, 0.06], color: [O, PAPER], drag: 2, shape: 'star', intensity: [1.8, 2.6] });
+      s.fx.shake(0.12);
+    });
+    s.tl.to(arm.scale, { x: 0.001, duration: 0.18, ease: 'power3.in' }, 0.66);
+    s.drop(fr, 0.86, 0.05);
+    sfx(s, 0, 'card_whoosh', 0.35, 0.7);
+    sfx(s, 0.3, 'mythic_punch', 0.3, 1.5);
+  },
+
+  // Dipper Pines — Journal 3 pops out of his vest: the six-fingered gold hand on the cover, then it flips open on
+  // cryptograms and creature sketches.
+  'dipper-pines': (s) => {
+    const fr = frame(s);
+    const W = 0.62;
+    const cover = card(
+      s,
+      fr,
+      (c, w, h) => {
+        rrect(c, 4, 4, w - 8, h - 8, w * 0.04);
+        inked(c, '#6A2C22', w * 0.025);
+        c.fillStyle = 'rgba(0,0,0,0.25)';
+        c.fillRect(w * 0.06, 4, w * 0.05, h - 8);
+        glow(c, '#FFD86A', 10, () => {
+          // six-fingered hand
+          c.fillStyle = '#E8C04A';
+          c.beginPath();
+          c.ellipse(w * 0.52, h * 0.55, w * 0.17, h * 0.13, 0, 0, TAU);
+          c.fill();
+          for (let i = 0; i < 6; i++) {
+            const a = -Math.PI * 0.95 + i * 0.33;
+            const len = i === 0 ? 0.2 : 0.27;
+            c.save();
+            c.translate(w * 0.52, h * 0.52);
+            c.rotate(a + Math.PI / 2);
+            rrect(c, -w * 0.035, -h * len - h * 0.06, w * 0.07, h * len, w * 0.035);
+            c.fill();
+            c.restore();
+          }
+        });
+        text(c, '3', { x: w * 0.52, y: h * 0.57, size: h * 0.14, font: 'serif', weight: 800, fill: '#6A2C22' });
+      },
+      W,
+      1.3,
+      -1.0,
+      0.05,
+      0.2,
+    );
+    popIn(s, cover.mesh, 0, 0.16);
+    s.tl.to(cover.mesh.scale, { x: 0.001, duration: 0.07, ease: 'power2.in' }, 0.3);
+    const open = card(
+      s,
+      fr,
+      (c, w, h) => {
+        for (const sd of [0, 1]) {
+          rrect(c, 4 + sd * (w / 2 - 4), 4, w / 2 - 4, h - 8, w * 0.02);
+          inked(c, '#EFE3C4', w * 0.012);
+        }
+        c.strokeStyle = 'rgba(60,40,20,0.8)';
+        c.lineWidth = w * 0.006;
+        for (let i = 0; i < 7; i++) {
+          c.beginPath();
+          c.moveTo(w * 0.06, h * (0.15 + i * 0.1));
+          c.lineTo(w * 0.44, h * (0.15 + i * 0.1));
+          c.stroke();
+        }
+        text(c, 'ΔΞ⊕ ∴ ╪◊Ж', { x: w * 0.25, y: h * 0.86, size: h * 0.07, font: 'mono', fill: '#6A2C22' });
+        // a creature sketch: the Gremloblin-ish eye and teeth
+        c.beginPath();
+        c.ellipse(w * 0.75, h * 0.45, w * 0.16, h * 0.26, 0, 0, TAU);
+        c.strokeStyle = 'rgba(60,40,20,0.9)';
+        c.lineWidth = w * 0.008;
+        c.stroke();
+        dot(c, w * 0.75, h * 0.38, w * 0.035, 'rgba(60,40,20,0.9)');
+        for (let i = 0; i < 6; i++) {
+          poly(c, [[w * (0.66 + i * 0.03), h * 0.58], [w * (0.675 + i * 0.03), h * 0.66], [w * (0.69 + i * 0.03), h * 0.58]], { stroke: 'rgba(60,40,20,0.9)', lineWidth: 2 });
+        }
+        text(c, '?', { x: w * 0.9, y: h * 0.2, size: h * 0.12, font: 'serif', fill: '#B0302A' });
+      },
+      W * 1.9,
+      0.62,
+      -1.0,
+      0.05,
+      0.2,
+    );
+    open.mesh.scale.set(0.001, 1, 1);
+    s.tl.to(open.mesh.scale, { x: 1, duration: 0.14, ease: 'back.out(2)' }, 0.37);
+    s.at(0.38, () => motes(s, s.p(-1.0, 0.1, 0.3), { color: ['#FFD86A', '#FFFFFF'], count: 14, spread: 0.35, shape: 'star' }));
+    s.drop(fr, 0.9, 0.16);
+    sfx(s, 0, 'card_draw', 0.3, 1.4);
+    sfx(s, 0.37, 'card_inspect_open', 0.3, 1.2);
+  },
+
+  // Daffy Duck — "Duck season!" BLAM: a puff of soot beside the slab, his bill spins clean round... and gets screwed
+  // back on, with a spray of spit for good measure.
+  'daffy-duck': (s) => {
+    const at = s.p(-0.95, 0.35, 0.25);
+    s.at(0, () => {
+      smoke(s, at, { count: 8, color: ['#2A2A2A', '#4A4A4A'], size: [0.14, 0.26], rise: [0.2, 0.6], opacity: [0.5, 0.7] });
+      burst(s, { count: 10, at, spread: 0.05, velocity: { cone: Math.PI, speed: [1.5, 3] }, life: [0.2, 0.35], size: [0.03, 0.06], color: ['#FFB300', PAPER], drag: 2, shape: 'star', intensity: [1.8, 2.6] });
+      s.fx.light(at, { color: '#FFB300', intensity: 10, duration: 0.25, distance: 3 });
+      s.fx.shake(0.16);
+    });
+    const bill = emblem(
+      s,
+      (c, w, h) => {
+        c.beginPath();
+        c.moveTo(w * 0.08, h * 0.3);
+        c.quadraticCurveTo(w * 0.7, h * 0.05, w * 0.95, h * 0.45);
+        c.quadraticCurveTo(w * 0.7, h * 0.62, w * 0.1, h * 0.58);
+        c.closePath();
+        inked(c, '#FF8F00', h * 0.05);
+        c.beginPath();
+        c.moveTo(w * 0.12, h * 0.6);
+        c.quadraticCurveTo(w * 0.7, h * 0.66, w * 0.9, h * 0.52);
+        c.quadraticCurveTo(w * 0.7, h * 0.95, w * 0.12, h * 0.8);
+        c.closePath();
+        inked(c, '#F57C00', h * 0.05);
+        dot(c, w * 0.78, h * 0.32, h * 0.03, INK);
+      },
+      { t: 0.04, at, w: 0.5, aspect: 0.5, px: 256, blend: 'alpha', hold: 0.55, pop: 0.1, ease: 'power3.out' },
+    );
+    s.tl.to(bill.mesh.rotation, { z: -TAU * 2, duration: 0.42, ease: 'power2.out' }, 0.06);
+    s.tl.to(bill.obj.position, { x: at.x + s.right.x * 0.18, y: at.y + 0.18, z: at.z + s.right.z * 0.18, duration: 0.2, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.06);
+    s.at(0.5, () => flakes(s, s.p(-0.78, 0.35, 0.3), { shape: 'dot', color: ['#CFEFFF', '#FFFFFF'], count: 14, spread: 0.05, size: [0.02, 0.035], speed: [1.5, 3], dir: s.right, cone: 0.6, gravity: 4, blend: 'add' }));
+    sfx(s, 0, 'clash_hit', 0.35, 1.6);
+    sfx(s, 0.06, 'card_whoosh', 0.25, 1.9);
+  },
+
+  // Ciuchino (Donkey) — a golden waffle flips up off the pedestal like breakfast is served... and from top right, the
+  // eternal question: SIAMO ARRIVATI?
+  ciuchino: (s) => {
+    const wafTex = canvasTex(s, (c, w) => {
+      c.fillStyle = '#E0A845';
+      c.fillRect(0, 0, w, w);
+      c.fillStyle = '#B87A28';
+      const n = 6;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c.fillRect(w * (0.04 + i / n), w * (0.04 + j / n), w * 0.11, w * 0.11);
+      c.fillStyle = 'rgba(255,240,180,0.9)';
+      c.fillRect(w * 0.38, w * 0.38, w * 0.22, w * 0.2);
+    }, 128);
+    const side = solidMat(s, '#C88A34', { metal: 0, rough: 0.8, emissive: '#3A2208', emissiveIntensity: 0.4 });
+    const top = spriteMat(s, wafTex, { blend: 'alpha' });
+    const waf = s.fx.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.34), [side, side, top, top, side, side]));
+    waf.frustumCulled = false;
+    const land = floorPt(s, -0.72, 0.42, 0.04);
+    waf.position.copy(land);
+    waf.scale.setScalar(0.001);
+    s.tl.to(waf.scale, { x: 1, y: 1, z: 1, duration: 0.1, ease: 'back.out(2)' }, 0);
+    s.tl.to(waf.position, { y: land.y + 0.55, duration: 0.18, ease: 'power2.out' }, 0.06);
+    s.tl.to(waf.position, { y: land.y, duration: 0.16, ease: 'power2.in' }, 0.24);
+    s.tl.to(waf.rotation, { x: TAU, duration: 0.34, ease: 'none' }, 0.06);
+    s.at(0.4, () => {
+      motes(s, land, { color: ['#FFE08A', '#FFFFFF'], count: 10, spread: 0.15, shape: 'star' });
+      smoke(s, land, { count: 2, color: ['#E8E0D0', '#D0C8B8'], size: [0.06, 0.12], rise: [0.1, 0.3], opacity: [0.2, 0.3] });
+    });
+    s.drop(waf, 0.86, 0.15);
+    say(s, balloon('SIAMO ARRIVATI?', { fill: PAPER, color: INK, tail: 'left', size: 70 }), { t: 0.38, at: s.p(1.05, 0.72, 0.22), w: 1.0, hold: 0.45 });
+    sfx(s, 0.06, 'card_whoosh', 0.3, 1.2);
+    sfx(s, 0.4, 'card_place', 0.3, 1.6);
+  },
+
+  // Patrick Star — his rock lifts like a lid on the pedestal, bubbles drifting out, and he asks the big question.
+  'patrick-stella': (s) => {
+    const st = stand(s, -0.7, 0.4);
+    const rockM = solidMat(s, '#8D6E52', { metal: 0.05, rough: 0.9, emissive: '#2A1C10', emissiveIntensity: 0.5 });
+    const hinge = group(s, st, 0, 0, -0.22);
+    const dome = part(s, hinge, new THREE.SphereGeometry(0.24, 20, 10, 0, TAU, 0, Math.PI / 2), rockM, 0, 0, 0.22);
+    dome.scale.set(1, 0.75, 1);
+    part(s, hinge, new THREE.CylinderGeometry(0.008, 0.008, 0.14, 6), solidMat(s, '#5A4A3A', { metal: 0.6, rough: 0.4 }), 0, 0.24, 0.22);
+    part(s, hinge, new THREE.ConeGeometry(0.03, 0.08, 4), solidMat(s, '#5A4A3A', { metal: 0.6, rough: 0.4 }), 0.03, 0.3, 0.22).rotation.z = -Math.PI / 2;
+    st.scale.setScalar(0.001);
+    s.tl.to(st.scale, { x: 1.4, y: 1.4, z: 1.4, duration: 0.14, ease: 'back.out(2)' }, 0);
+    s.tl.to(hinge.rotation, { x: -1.0, duration: 0.16, ease: 'back.out(2.2)' }, 0.18);
+    s.tl.to(hinge.rotation, { x: 0, duration: 0.14, ease: 'power2.in' }, 0.62);
+    const inside = floorPt(s, -0.7, 0.4, 0.1);
+    s.at(0.2, () => {
+      s.fx.light(inside, { color: '#F48FB1', intensity: 8, duration: 0.5, distance: 3 });
+      burst(s, { count: 14, at: inside, spread: 0.1, velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.4, 1] }, life: [0.6, 1.0], size: [0.03, 0.06], color: ['#DFF6FF', '#FFFFFF'], gravity: -0.6, drag: 1, shape: 'ring', intensity: [1.6, 2.4] });
+    });
+    s.drop(st, 0.86, 0.12);
+    say(
+      s,
+      balloon('', {
+        fill: PAPER,
+        tail: 'down',
+        extra: (c, w, h) => {
+          text(c, 'LA MAIONESE', { x: w / 2, y: h * 0.3, size: h * 0.17, font: 'display', fill: INK, maxWidth: w * 0.78 });
+          text(c, 'È UNO STRUMENTO?', { x: w / 2, y: h * 0.52, size: h * 0.14, font: 'display', fill: '#C2185B', maxWidth: w * 0.78 });
+        },
+      }),
+      { t: 0.36, at: s.p(-0.95, 1.0, 0.22), w: 0.95, hold: 0.45 },
+    );
+    sfx(s, 0.18, 'ui_click', 0.3, 0.7);
+    sfx(s, 0.36, 'synergy_link', 0.22, 1.2);
+  },
+
+  // Robin — two birdarangs scythe round the slab and snap back to his hand, then the call: TITANS, GO!
+  robin: (s) => {
+    const R = '#D32F2F';
+    const birdTex = canvasTex(s, (c, w, h) => {
+      c.beginPath();
+      c.moveTo(w * 0.5, h * 0.62);
+      c.quadraticCurveTo(w * 0.3, h * 0.3, w * 0.02, h * 0.2);
+      c.quadraticCurveTo(w * 0.26, h * 0.55, w * 0.3, h * 0.86);
+      c.lineTo(w * 0.5, h * 0.72);
+      c.lineTo(w * 0.7, h * 0.86);
+      c.quadraticCurveTo(w * 0.74, h * 0.55, w * 0.98, h * 0.2);
+      c.quadraticCurveTo(w * 0.7, h * 0.3, w * 0.5, h * 0.62);
+      c.closePath();
+      inked(c, R, w * 0.03);
+      c.fillStyle = 'rgba(255,255,255,0.4)';
+      c.beginPath();
+      c.moveTo(w * 0.5, h * 0.62);
+      c.quadraticCurveTo(w * 0.32, h * 0.36, w * 0.1, h * 0.27);
+      c.quadraticCurveTo(w * 0.32, h * 0.42, w * 0.5, h * 0.66);
+      c.fill();
+    }, 128);
+    const paths = [
+      [s.p(-0.8, -0.35, 0.35), s.p(-1.3, 0.5, 0.2), s.p(-0.3, 1.15, 0.1), s.p(0.9, 0.95, 0.15), s.p(1.2, -0.1, 0.3), s.p(-0.8, -0.35, 0.35)],
+      [s.p(-0.8, -0.35, 0.35), s.p(-0.2, -1.05, 0.45), s.p(1.05, -0.8, 0.4), s.p(1.3, 0.4, 0.2), s.p(0.2, 1.25, 0.05), s.p(-0.8, -0.35, 0.35)],
+    ];
+    paths.forEach((pts, i) => {
+      const g = s.fx.add(new THREE.Group());
+      s.billboard(g);
+      const m = part(s, g, new THREE.PlaneGeometry(0.26, 0.26), spriteMat(s, birdTex, { blend: 'alpha' }));
+      m.renderOrder = 31;
+      s.tl.to(m.rotation, { z: -TAU * 4, duration: 0.6, ease: 'none' }, i * 0.05);
+      const t = i * 0.05;
+      const D = 0.55;
+      const st = { u: 0 };
+      const curve = new THREE.CatmullRomCurve3(pts, false);
+      g.position.copy(pts[0]!);
+      s.tl.to(st, { u: 1, duration: D, ease: 'power1.inOut', onUpdate: () => curve.getPointAt(st.u, g.position) }, t);
+      let stop: ((fade?: number) => void) | null = null;
+      s.at(t, () => {
+        stop = s.fx.trail(g, { color: R, width: 0.05, length: 12, intensity: 1.8 });
+      });
+      s.at(t + D, () => stop?.(0.15));
+      s.drop(g, t + D, 0.06);
+    });
+    s.at(0.62, () => glint(s, s.p(-0.8, -0.35, 0.4), { color: '#FFFFFF', size: 0.4 }));
+    word(s, 'TITANS, GO!', { t: 0.42, at: s.p(0.95, 0.98, 0.25), w: 1.15, fill: '#FFD23A', stroke: INK, italic: true, skew: -0.14, hold: 0.42 });
+    sfx(s, 0, 'card_whoosh', 0.35, 1.6);
+    sfx(s, 0.42, 'synergy_link', 0.3, 1.1);
+  },
+
+  // Bart Simpson — he rolls across the front of the pedestal on his skateboard, pops an ollie, lands it... and the
+  // Italian dub's immortal line: CIUCCIATI IL CALZINO!
+  'bart-simpson': (s) => {
+    const sk = s.fx.add(new THREE.Group());
+    sk.rotation.set(0, Math.atan2(s.toCam.x, s.toCam.z), 0);
+    const deck = solidMat(s, '#E8501E', { metal: 0.1, rough: 0.6, emissive: '#4A1408', emissiveIntensity: 0.5 });
+    const wheel = solidMat(s, '#FDD835', { metal: 0.1, rough: 0.5, emissive: '#4A3A08', emissiveIntensity: 0.4 });
+    part(s, sk, new THREE.BoxGeometry(0.46, 0.025, 0.14), deck, 0, 0.06, 0);
+    for (const sd of [-1, 1]) {
+      const tail = part(s, sk, new THREE.BoxGeometry(0.08, 0.025, 0.14), deck, sd * 0.26, 0.075, 0);
+      tail.rotation.z = sd * 0.35;
+      for (const zz of [-0.055, 0.055]) {
+        const wl = part(s, sk, new THREE.CylinderGeometry(0.025, 0.025, 0.025, 12), wheel, sd * 0.15, 0.025, zz);
+        wl.rotation.x = Math.PI / 2;
+      }
+    }
+    sk.scale.setScalar(1.4);
+    const a = floorPt(s, -1.6, 0.75, 0);
+    const mid = floorPt(s, -0.1, 0.78, 0);
+    const b = floorPt(s, 1.5, 0.72, 0);
+    sk.position.copy(a);
+    s.tl.to(sk.position, { x: mid.x, z: mid.z, duration: 0.22, ease: 'none' }, 0);
+    s.tl.to(sk.position, { y: a.y + 0.28, duration: 0.11, ease: 'power2.out' }, 0.2);
+    s.tl.to(sk.position, { y: a.y, duration: 0.11, ease: 'power2.in' }, 0.31);
+    s.tl.to(sk.rotation, { z: TAU, duration: 0.22, ease: 'power1.inOut' }, 0.2);
+    s.tl.to(sk.position, { x: b.x, z: b.z, duration: 0.42, ease: 'none' }, 0.22);
+    trailForH(s, sk, 0, 0.64);
+    s.at(0.42, () => {
+      sparks(s, floorPt(s, 0.2, 0.78, 0.02), { color: ['#FFE08A', '#FFFFFF'], count: 10, speed: [1, 2.5] });
+      s.fx.shake(0.1);
+    });
+    s.drop(sk, 0.64, 0.1);
+    word(s, 'CIUCCIATI IL CALZINO!', { t: 0.4, at: s.p(0.9, 0.98, 0.25), w: 1.4, fill: '#FDD835', stroke: INK, italic: true, skew: -0.12, hold: 0.45 });
+    sfx(s, 0, 'card_whoosh', 0.3, 0.8);
+    sfx(s, 0.42, 'card_place', 0.3, 1.5);
   },
 };
 
