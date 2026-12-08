@@ -152,7 +152,9 @@ function watch(el: HTMLElement): void {
         if (w <= 0) continue; // hidden: fitted when shown
         if (Math.abs(w - st.w) >= 0.5) due.push(el);
       }
-      if (due.length) run(due);
+      // refit on the next frame, not inside the observer: changing the font size here would resize the observed
+      // boxes again within the same frame and trip «ResizeObserver loop completed with undelivered notifications»
+      if (due.length) requestAnimationFrame(() => run(due.filter((el) => el.isConnected)));
     });
   }
   ro?.observe(el);
