@@ -11,10 +11,13 @@ import {
   glint,
   glow,
   glowMat,
+  orbit,
   poly,
   popIn,
   prop,
+  radial,
   shapeGeo,
+  shards,
   smoke,
   solidMat,
   sparks,
@@ -23,7 +26,7 @@ import {
   text,
   word,
 } from '../kit';
-import { TAU, Y_AXIS, card, dirOf, extrude, faceCam, floorPt, pivot, plane, rope, strip, rrect, stage, sword, whip, worldOf } from './delta-slash';
+import { TAU, Y_AXIS, bladePts, card, dirOf, extrude, faceCam, floorPt, halfPlane, pivot, plane, rope, strip, rrect, stage, sword, whip, worldOf } from './delta-slash';
 
 /**
  * Signatures — delta 2026-12-08, set "slash" (part B; helpers and archetype notes in delta-slash.ts).
@@ -638,6 +641,424 @@ const SET: SignatureSet = {
       s.fx.shake(0.1);
     });
     s.drop(helm.g, 0.92, 0.04);
+  },
+
+  /* ═══ EPIC — small set pieces ═══ */
+
+  // Skull Knight — a Behelit tumbles into the skull's jaws and is swallowed; the Sword of Resonance answers by slitting space itself open.
+  'skull-knight': (s) => {
+    const skullAt = s.p(0, 1.12, 0.04);
+    const skull = emblem(
+      s,
+      (c, w, h) => {
+        c.fillStyle = '#D8CDB2';
+        c.beginPath();
+        c.ellipse(w / 2, h * 0.42, w * 0.36, h * 0.36, 0, 0, TAU);
+        c.fill();
+        c.fillRect(w * 0.3, h * 0.6, w * 0.4, h * 0.3);
+        poly(c, [[w * 0.14, h * 0.3], [w * 0.02, h * 0.02], [w * 0.28, h * 0.18]], { fill: '#D8CDB2' });
+        poly(c, [[w * 0.86, h * 0.3], [w * 0.98, h * 0.02], [w * 0.72, h * 0.18]], { fill: '#D8CDB2' });
+        c.fillStyle = '#16100E';
+        for (const e of [-1, 1]) {
+          c.beginPath();
+          c.ellipse(w / 2 + e * w * 0.14, h * 0.44, w * 0.1, h * 0.09, 0, 0, TAU);
+          c.fill();
+        }
+        c.fillRect(w * 0.36, h * 0.7, w * 0.28, h * 0.14);
+        c.fillStyle = '#D8CDB2';
+        for (let i = 0; i < 4; i++) c.fillRect(w * (0.385 + i * 0.065), h * 0.7, w * 0.025, h * 0.14);
+      },
+      { t: 0, w: 0.62, aspect: 1, at: skullAt, blend: 'alpha', hold: 0.62, pop: 0.12 },
+    );
+    void skull;
+    const eyes = emblem(
+      s,
+      (c, w) => {
+        for (const e of [-1, 1]) radial(c, w / 2 + e * w * 0.14, w * 0.44, w * 0.09, [[0, 'rgba(255,255,255,1)'], [1, 'rgba(255,255,255,0)']]);
+      },
+      { t: 0.3, w: 0.62, at: skullAt.clone().addScaledVector(s.toCam, 0.02), color: '#FF2A2A', hold: 0.4, pop: 0.05 },
+    );
+    void eyes;
+    // the Behelit
+    const beh = card(
+      s,
+      s.p(-1.6, 1.5, 0.1),
+      (c, w, h) => {
+        c.fillStyle = '#B3121F';
+        c.beginPath();
+        c.ellipse(w / 2, h / 2, w * 0.36, h * 0.46, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = '#4A0608';
+        for (const [x, y] of [[0.36, 0.3], [0.62, 0.46], [0.42, 0.62], [0.6, 0.24]] as const) {
+          c.beginPath();
+          c.ellipse(w * x, h * y, w * 0.05, h * 0.03, 0.5, 0, TAU);
+          c.fill();
+        }
+        c.fillRect(w * 0.38, h * 0.76, w * 0.24, h * 0.03);
+      },
+      { w: 0.26, aspect: 1.3, blend: 'alpha' },
+    );
+    fly(s, beh.g, { from: beh.g.position.clone(), to: s.p(0, 0.98, 0.08), t: 0, dur: 0.26, arc: 0.15, ease: 'power1.in' });
+    s.tl.to(beh.mesh.rotation, { z: TAU * 2, duration: 0.26, ease: 'none' }, 0);
+    s.tl.to(beh.g.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.06, ease: 'power2.in' }, 0.24);
+    s.drop(beh.g, 0.32, 0.02);
+    s.at(0.3, () => s.fx.light(skullAt, { color: '#FF2A2A', intensity: 8, duration: 0.5 }));
+    // the cut through space: a slit of void with a burning rim, along a diagonal
+    const R = stage(s, 0.25, 0.0, 0.32);
+    const pv = pivot(s, R, 0, 0, 0, -0.75);
+    const voidP = plane(
+      s,
+      pv,
+      (c, w, h) => {
+        glow(c, '#FF4A2A', 18, () => {
+          c.fillStyle = '#050304';
+          c.beginPath();
+          c.ellipse(w / 2, h / 2, w * 0.46, h * 0.4, 0, 0, TAU);
+          c.fill();
+        });
+        c.strokeStyle = '#FFD8C0';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.ellipse(w / 2, h / 2, w * 0.46, h * 0.4, 0, 0, TAU);
+        c.stroke();
+      },
+      { w: 2.3, aspect: 0.16, px: 512, blend: 'alpha' },
+    );
+    voidP.mesh.scale.y = 0.001;
+    s.at(0.4, () => {
+      s.fx.sfx('mythic_void', { volume: 0.4, rate: 1.2 });
+      s.fx.slash(s.p(0.25, 0, 0.34), { angle: -0.75, length: 2.4, width: 0.03, color: '#FFFFFF', duration: 0.2, intensity: 4.5 });
+      s.fx.shock(s.p(0.25, 0, 0.3), { strength: 0.025, radius: 0.6, duration: 0.5 });
+      s.fx.shake(0.16);
+      s.fx.hitStop(0.04, 0.06);
+    });
+    s.tl.to(voidP.mesh.scale, { y: 1, duration: 0.12, ease: 'power3.out' }, 0.44);
+    s.at(0.5, () =>
+      burst(s, { count: 26, at: s.p(0.25, 0, 0.3), spread: [0.9, 0.5, 0.1], velocity: { radial: [-1.6, -0.8] }, life: [0.3, 0.5], size: [0.015, 0.03], color: ['#FF8A6A', '#FFFFFF'], drag: 1, shape: 'spark', stretch: 0.05, intensity: 2.2 }),
+    );
+    s.tl.to(voidP.mesh.scale, { y: 0.001, duration: 0.14, ease: 'power3.in' }, 0.74);
+    s.at(0.86, () => {
+      s.fx.sfx('mythic_glass', { volume: 0.3, rate: 1.3 });
+      shards(s, s.p(0.25, 0, 0.3), { color: ['#FFD8C0', '#7A0F16'], count: 14 });
+    });
+    s.drop(R, 0.9, 0.05);
+  },
+
+  // Kokushibō — six eyes open, the living-flesh blade grows and sprouts eyes, and Moon Breathing sprays crescent moons in every direction.
+  kokushibo: (s) => {
+    emblem(
+      s,
+      (c, w, h) => {
+        for (const [y, sc] of [[0.2, 0.75], [0.5, 1], [0.8, 0.7]] as const) {
+          for (const e of [-1, 1]) {
+            const cx = w / 2 + e * w * 0.2 * sc;
+            const cy = h * y;
+            c.fillStyle = '#F2E8C8';
+            c.beginPath();
+            c.ellipse(cx, cy, w * 0.12 * sc, h * 0.07 * sc, 0, 0, TAU);
+            c.fill();
+            c.fillStyle = '#C8102E';
+            c.beginPath();
+            c.arc(cx, cy, w * 0.055 * sc, 0, TAU);
+            c.fill();
+            c.fillStyle = '#E3C770';
+            c.beginPath();
+            c.arc(cx, cy, w * 0.03 * sc, 0, TAU);
+            c.fill();
+            c.strokeStyle = '#1A0A22';
+            c.lineWidth = 4 * sc;
+            c.beginPath();
+            c.ellipse(cx, cy, w * 0.12 * sc, h * 0.07 * sc, 0, 0, TAU);
+            c.stroke();
+          }
+        }
+      },
+      { t: 0, w: 0.6, aspect: 1.1, at: s.p(-1.0, 0.55, 0.1), blend: 'alpha', hold: 0.6, pop: 0.12 },
+    );
+    s.at(0, () => s.fx.sfx('rarity_epic', { volume: 0.32, rate: 0.75 }));
+    // the flesh sword: purple, knotted, eyes along the blade, and it keeps growing
+    const S = stage(s, 0.98, -0.7, 0.1);
+    const pv = pivot(s, S, 0, 0, 0, 0.15);
+    const flesh = solidMat(s, '#5B2A6E', { metal: 0.2, rough: 0.45, emissive: '#4B2366', emissiveIntensity: 0.8 });
+    extrude(s, pv, [[-0.05, 0], [0.05, 0], [0.12, 0.3], [0.05, 0.34], [0.07, 0.7], [0.16, 0.76], [0.06, 0.82], [0.04, 1.2], [-0.02, 1.32], [-0.06, 1.0], [-0.14, 0.55], [-0.05, 0.5]], flesh, 0.04, 0.01);
+    prop(s, new THREE.CylinderGeometry(0.03, 0.03, 0.24, 8), solidMat(s, '#2A1A22', { metal: 0.2, rough: 0.7 }), [0, -0.14, 0], pv);
+    const eyeM = glowMat(s, '#E3C770', { intensity: 2.6 }).material;
+    for (const y of [0.25, 0.55, 0.9, 1.12]) prop(s, new THREE.SphereGeometry(0.022, 8, 6), eyeM, [0, y, 0.03], pv);
+    pv.scale.set(1, 0.5, 1);
+    popIn(s, S, 0.06, 0.12);
+    s.tl.to(pv.scale, { y: 1.15, duration: 0.3, ease: 'power2.out' }, 0.1);
+    s.tl.to(pv.rotation, { z: -1.2, duration: 0.12, ease: 'power3.in' }, 0.42);
+    s.drop(S, 0.75, 0.15);
+    // Moon Breathing
+    const moon = canvasTex(
+      s,
+      (c, w) =>
+        glow(c, '#E3C770', 8, () => {
+          c.fillStyle = '#FFF2C8';
+          c.beginPath();
+          c.arc(w / 2, w / 2, w * 0.4, Math.PI * 0.35, Math.PI * 1.65);
+          c.arc(w * 0.66, w / 2, w * 0.33, Math.PI * 1.55, Math.PI * 0.45, true);
+          c.closePath();
+          c.fill();
+        }),
+      64,
+      1,
+    );
+    s.at(0.5, () => {
+      s.fx.sfx('mythic_sword_draw', { volume: 0.4, rate: 0.8 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU + 0.3;
+        s.fx.slash(s.p(Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.25), { angle: a + Math.PI / 2, length: 0.9, width: 0.035, color: '#C9A0FF', duration: 0.3, intensity: 3.2, curve: 0.12, delay: i * 0.02 });
+      }
+      s.fx.light(s.p(0, 0, 0.5), { color: '#9A5AFF', intensity: 9, duration: 0.45 });
+      s.fx.shake(0.12);
+    });
+    const N = Math.round(14 * s.k);
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * TAU + s.rng() * 0.3;
+      const from = s.p(Math.cos(a) * 0.4, Math.sin(a) * 0.5, 0.25);
+      const m = card(s, from, moon, { w: 0.13 + s.rng() * 0.08, color: i % 3 ? '#E3C770' : '#C9A0FF', opacity: 0 });
+      m.mesh.rotation.z = a;
+      s.tl.set(m.mat, { opacity: 1 }, 0.5);
+      fly(s, m.g, { from, to: s.p(Math.cos(a) * 1.5, Math.sin(a) * 1.3, 0.25), t: 0.5, dur: 0.36, ease: 'power2.out' });
+      s.tl.to(m.mesh.rotation, { z: a + 6, duration: 0.4, ease: 'none' }, 0.5);
+      s.drop(m.g, 0.84, 0.12);
+    }
+    word(s, '月の呼吸', { t: 0.52, at: s.p(0, 1.15, 0.05), font: 'cjk', weight: 900, fill: '#F2E8C8', stroke: '#4B2366', halo: '#E3C770', w: 1.1, hold: 0.4 });
+  },
+
+  // King Bradley — the eyepatch comes off on the Ouroboros eye; five sabres fan out; a flurry of cuts and a whole tank falls apart.
+  'king-bradley': (s) => {
+    emblem(
+      s,
+      (c, w, h) => {
+        c.fillStyle = '#F2EEE4';
+        c.beginPath();
+        c.ellipse(w / 2, h / 2, w * 0.44, h * 0.26, 0, 0, TAU);
+        c.fill();
+        c.fillStyle = '#8E1A1A';
+        c.beginPath();
+        c.arc(w / 2, h / 2, h * 0.24, 0, TAU);
+        c.fill();
+        // the ouroboros: a snake ring eating its tail
+        c.strokeStyle = '#1A0A0A';
+        c.lineWidth = h * 0.05;
+        c.beginPath();
+        c.arc(w / 2, h / 2, h * 0.15, 0.4, TAU - 0.1);
+        c.stroke();
+        poly(c, [[w / 2 + h * 0.15, h / 2 + h * 0.06], [w / 2 + h * 0.22, h / 2 + h * 0.1], [w / 2 + h * 0.12, h / 2 + h * 0.12]], { fill: '#1A0A0A' });
+        c.fillStyle = '#1A0A0A';
+        c.beginPath();
+        c.arc(w / 2, h / 2, h * 0.05, 0, TAU);
+        c.fill();
+        c.strokeStyle = '#1E3A6E';
+        c.lineWidth = 6;
+        c.beginPath();
+        c.ellipse(w / 2, h / 2, w * 0.44, h * 0.26, 0, 0, TAU);
+        c.stroke();
+      },
+      { t: 0, w: 0.62, aspect: 0.6, at: s.p(0, 1.12, 0.05), blend: 'alpha', hold: 0.5, pop: 0.1 },
+    );
+    s.at(0, () => {
+      s.fx.sfx('rarity_epic', { volume: 0.3, rate: 1.1 });
+      s.fx.light(s.p(0, 1.1, 0.2), { color: '#FF3B3B', intensity: 6, duration: 0.4 });
+    });
+    // five sabres fan out behind the slab
+    const F = stage(s, -0.98, -0.72, 0.08);
+    for (let i = 0; i < 5; i++) {
+      const pv = pivot(s, F, 0, 0, 0, -0.15 + i * 0.26);
+      sword(s, pv, { len: 1.25, w: 0.05, curve: 0.06, tip: 0.1, steel: '#DCE1E8', guard: 'bar', guardW: 0.13, guardColor: '#D4AF37', grip: '#1E3A6E', gripLen: 0.2 });
+      popIn(s, pv, 0.06 + i * 0.035, 0.14);
+    }
+    s.drop(F, 0.5, 0.12);
+    // the flurry
+    s.at(0.36, () => {
+      s.fx.sfx('mythic_sword_draw', { volume: 0.4, rate: 1.6 });
+      for (let i = 0; i < 10; i++) {
+        const at = s.p(0.95 + (s.rng() - 0.5) * 0.5, 0.15 + (s.rng() - 0.5) * 0.6, 0.28);
+        s.fx.slash(at, { angle: s.rng() * Math.PI, length: 0.6 + s.rng() * 0.4, width: 0.018, color: '#FFFFFF', duration: 0.16, intensity: 4, delay: i * 0.018 });
+      }
+      sparks(s, s.p(0.95, 0.15, 0.3), { color: ['#FFFFFF', '#D4AF37'], count: 22, speed: [2, 5] });
+    });
+    // a tank silhouette, cut clean in two
+    const tankDraw: Draw = (c, w, h) => {
+      c.fillStyle = '#4A5240';
+      c.fillRect(w * 0.08, h * 0.5, w * 0.84, h * 0.24);
+      c.fillRect(w * 0.3, h * 0.3, w * 0.36, h * 0.22);
+      c.fillRect(w * 0.6, h * 0.36, w * 0.38, h * 0.06);
+      c.fillStyle = '#2A2E24';
+      rrect(c, w * 0.04, h * 0.72, w * 0.92, h * 0.2, h * 0.1);
+      c.fill();
+      c.fillStyle = '#6A7058';
+      for (let i = 0; i < 6; i++) {
+        c.beginPath();
+        c.arc(w * (0.14 + i * 0.145), h * 0.82, h * 0.06, 0, TAU);
+        c.fill();
+      }
+    };
+    const T = stage(s, 1.05, 0.15, 0.2);
+    const tex = canvasTex(s, tankDraw, 256, 0.8);
+    const top = plane(s, T, tex, { w: 0.8, blend: 'alpha', geo: halfPlane(0.8, 0.64, true), opacity: 0 });
+    const bot = plane(s, T, tex, { w: 0.8, blend: 'alpha', geo: halfPlane(0.8, 0.64, false), opacity: 0 });
+    for (const m of [top.mat, bot.mat]) s.tl.to(m, { opacity: 1, duration: 0.08 }, 0.26);
+    s.tl.to(top.mesh.position, { x: 0.18, y: 0.12, duration: 0.4, ease: 'power2.out' }, 0.58);
+    s.tl.to(top.mesh.rotation, { z: -0.35, duration: 0.4, ease: 'power2.out' }, 0.58);
+    s.tl.to(bot.mesh.position, { y: -0.08, duration: 0.4, ease: 'power2.in' }, 0.58);
+    s.at(0.58, () => {
+      s.fx.sfx('clash_crack', { volume: 0.4, rate: 0.9 });
+      s.fx.slash(s.p(0.98, 0.15, 0.3), { angle: 0.05, length: 1.0, width: 0.02, color: '#FFFFFF', duration: 0.2, intensity: 4 });
+      smoke(s, s.p(0.98, 0.15, 0.2), { count: 6, color: ['#5A5A52', '#3A3A34'], size: [0.12, 0.22] });
+      s.fx.shake(0.12);
+    });
+    s.drop(T, 0.96, 0.2);
+  },
+
+  // Alexander Anderson — Bible pages storm around him, blessed bayonets nail into the air in a great cross, and he roars "AMEN!"
+  'alexander-anderson': (s) => {
+    s.at(0, () => {
+      s.fx.sfx('card_whoosh', { volume: 0.4, rate: 0.9 });
+      burst(s, { count: 30, at: s.p(0, 0, -0.1), spread: [1.1, 0.9, 0.2], velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.4, 1.2], swirl: [1.5, 3] }, life: [0.8, 1.2], size: [0.06, 0.1], color: ['#F2EDE0', '#E3DCC8'], gravity: 0.3, drag: 1.4, shape: 'square', blend: 'alpha', spin: [-6, 6], intensity: [0.8, 1] });
+    });
+    const page = canvasTex(
+      s,
+      (c, w, h) => {
+        c.fillStyle = '#F2EDE0';
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = '#7A1E1E';
+        c.fillRect(w * 0.1, h * 0.08, w * 0.24, h * 0.1);
+        c.fillStyle = '#6A6258';
+        for (let i = 0; i < 10; i++) c.fillRect(w * 0.1, h * (0.24 + i * 0.07), w * (0.6 + ((i * 7) % 3) * 0.1), h * 0.025);
+      },
+      64,
+      1.35,
+    );
+    // the cross of bayonets, each pinning a page
+    const steel = solidMat(s, '#D6DCE2', { metal: 0.95, rough: 0.2, emissive: '#C9A227', emissiveIntensity: 0.15 });
+    const cross: [number, number][] = [[0, 1.2], [0, 0.85], [0, -0.85], [-0.7, 0.6], [-1.1, 0.6], [0.7, 0.6], [1.1, 0.6]];
+    cross.forEach(([x, y], i) => {
+      const at = s.p(x, y, -0.15);
+      const pg = card(s, at, page, { w: 0.18, aspect: 1.35, blend: 'alpha', opacity: 0 });
+      pg.mesh.rotation.z = (s.rng() - 0.5) * 0.4;
+      const g = s.fx.add(new THREE.Group());
+      const pv = pivot(s, g, 0, 0, 0);
+      extrude(s, pv, bladePts(0.42, 0.04, 0, 0.1, 0.4), steel, 0.012, 0.002);
+      prop(s, new THREE.BoxGeometry(0.14, 0.025, 0.03), steel, [0, 0, 0], pv);
+      prop(s, new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), solidMat(s, '#4A3426', { metal: 0.1, rough: 0.8 }), [0, -0.08, 0], pv);
+      const from = s.p(x < 0 ? -2.2 : x > 0 ? 2.2 : (i % 2 ? -2.2 : 2.2), y + 0.4, 0.2);
+      const dir = at.clone().sub(from).normalize();
+      g.quaternion.setFromUnitVectors(Y_AXIS, dir);
+      const t = 0.14 + i * 0.04;
+      fly(s, g, {
+        from,
+        to: at.clone().addScaledVector(dir, -0.16),
+        t,
+        dur: 0.12,
+        ease: 'power2.in',
+        trail: { color: '#E8E2D0', width: 0.03, length: 8 },
+        onArrive: () => sparks(s, at, { color: ['#FFFFFF', '#C9A227'], count: 6, speed: [1, 2.5] }),
+      });
+      s.tl.set(pg.mat, { opacity: 1 }, t + 0.12);
+      s.drop(g, 0.95, 0.2);
+      s.drop(pg.g, 0.95, 0.2);
+    });
+    s.at(0.32, () => s.fx.sfx('clash_hit', { volume: 0.35, rate: 1.6 }));
+    s.at(0.44, () => {
+      s.fx.light(s.p(0, 0.5, 0), { color: '#FFE08A', intensity: 9, duration: 0.5 });
+      s.fx.shake(0.12);
+    });
+    word(s, 'AMEN!', { t: 0.44, at: s.p(0.62, 1.22, 0.1), font: 'serif', weight: 900, fill: '#F2EDE0', stroke: '#5A1A1A', halo: '#C9A227', w: 1.0, hold: 0.42 });
+  },
+
+  // Lay Glanzudlii — seven root souls orbit him (seven lives to spend); the holy sword Evansmana descends in light and drinks them in.
+  'lay-glanzudlii': (s) => {
+    const soulM = glowMat(s, '#9FC0FF', { intensity: 2.6 }).material;
+    const souls: THREE.Mesh[] = [];
+    for (let i = 0; i < 7; i++) {
+      const m = prop(s, new THREE.SphereGeometry(0.06, 12, 10), soulM);
+      popIn(s, m, i * 0.03, 0.12);
+      souls.push(m);
+    }
+    orbit(s, souls, { t: 0, dur: 0.5, radius: 1.1, speed: 6, squash: 0.95, axisA: s.right, axisB: s.up });
+    let stops: ((fade?: number) => void)[] = [];
+    s.at(0.01, () => {
+      stops = souls.map((m) => s.fx.trail(m, { color: '#9FC0FF', width: 0.04, length: 8, intensity: 1.8 }));
+      s.fx.sfx('rarity_epic', { volume: 0.32, rate: 1.2 });
+    });
+    word(s, 'VII', { t: 0.04, at: s.p(-1.0, 1.0, 0.1), font: 'serif', weight: 700, fill: '#E6D08A', stroke: '#2A3A6E', w: 0.45, aspect: 0.5, hold: 0.5 });
+    // Evansmana descends
+    const g = s.fx.add(new THREE.Group());
+    faceCam(s, g, Math.PI);
+    const k = sword(s, g, { len: 0.95, w: 0.09, tip: 0.14, taper: 0.1, steel: '#F2F0E8', emissive: '#E6D08A', glowI: 0.8, guardW: 0.3, guardColor: '#E6D08A', grip: '#3F6FD6', gripLen: 0.22 });
+    const tip = floorPt(s, 0, 0.62);
+    const rest = tip.clone().addScaledVector(s.up, 0.95 * 0.6);
+    s.at(0.34, () => s.fx.pillar(tip, { color: '#FFE9A8', radius: 0.18, height: 3, duration: 0.6, intensity: 2.2 }));
+    fly(s, g, {
+      from: rest.clone().addScaledVector(s.up, 2),
+      to: rest,
+      t: 0.34,
+      dur: 0.14,
+      ease: 'power3.in',
+      onArrive: () => {
+        s.fx.sfx('mythic_sword_draw', { volume: 0.38, rate: 0.9 });
+        s.fx.shockwave(tip, { color: '#FFE9A8', radius: 1.2, duration: 0.4, thickness: 0.05, intensity: 2 });
+        sparks(s, tip, { color: ['#FFFFFF', '#E6D08A'], count: 18 });
+        s.fx.light(rest, { color: '#FFE9A8', intensity: 12, duration: 0.5 });
+        s.fx.shake(0.12);
+      },
+    });
+    // the souls stream into the blade
+    souls.forEach((m, i) => {
+      s.tl.to(m.position, { x: rest.x, y: rest.y, z: rest.z, duration: 0.16, ease: 'power2.in' }, 0.5 + i * 0.02);
+      s.drop(m, 0.7, 0.04);
+    });
+    s.at(0.66, () => stops.forEach((f) => f(0.1)));
+    s.tl.to(k.steel, { emissiveIntensity: 2.4, duration: 0.12 }, 0.66);
+    s.drop(g, 0.98, 0.2);
+  },
+
+  // Gehrman — the pale moon of the Hunter's Dream rises; the Burial Blade unfolds from sword to scythe and reaps a wide arc; white flowers scatter.
+  gehrman: (s) => {
+    const M = stage(s, 0, 0.55, -0.6);
+    const moon = plane(
+      s,
+      M,
+      (c, w) => {
+        radial(c, w / 2, w / 2, w / 2, [[0, 'rgba(255,255,255,1)'], [0.42, 'rgba(255,255,255,0.95)'], [0.46, 'rgba(255,255,255,0.4)'], [1, 'rgba(255,255,255,0)']]);
+        c.fillStyle = 'rgba(160,170,190,0.35)';
+        for (const [x, y, r] of [[0.4, 0.42, 0.06], [0.58, 0.55, 0.05], [0.47, 0.62, 0.03]] as const) {
+          c.beginPath();
+          c.arc(w * x, w * y, w * r, 0, TAU);
+          c.fill();
+        }
+      },
+      { w: 2.0, px: 256, color: '#E8EEF8', opacity: 0, blend: 'add' },
+    );
+    moon.mesh.position.y = -0.6;
+    s.tl.to(moon.mat, { opacity: 0.6, duration: 0.25 }, 0);
+    s.tl.to(moon.mesh.position, { y: 0, duration: 0.4, ease: 'power2.out' }, 0);
+    s.drop(M, 0.92, 0.25);
+    // the Burial Blade: a staff with the curved blade folded along it, swinging out into a scythe
+    const S = stage(s, 1.0, -0.7, 0.12);
+    const pv = pivot(s, S, 0, 0, 0, 0.25);
+    prop(s, new THREE.CylinderGeometry(0.022, 0.022, 1.2, 10), solidMat(s, '#3A3028', { metal: 0.4, rough: 0.6 }), [0, 0.6, 0], pv);
+    const hinge = pivot(s, pv, 0, 1.18, 0, 0);
+    extrude(s, hinge, bladePts(0.7, 0.09, 0.14, 0.14, 0.2), solidMat(s, '#C9D0DA', { metal: 0.95, rough: 0.25 }), 0.02, 0.004);
+    hinge.rotation.z = Math.PI;
+    popIn(s, S, 0, 0.12);
+    s.tl.to(hinge.rotation, { z: Math.PI / 2 + 0.15, duration: 0.14, ease: 'back.out(2)' }, 0.2);
+    s.at(0.32, () => {
+      s.fx.sfx('ui_click', { volume: 0.5, rate: 0.6 });
+      glint(s, worldOf(hinge, 0, 0, 0.03), { size: 0.24, color: '#DDE8F8' });
+    });
+    s.tl.to(pv.rotation, { z: 1.4, duration: 0.12, ease: 'power2.out' }, 0.36);
+    s.tl.to(pv.rotation, { z: -1.3, duration: 0.18, ease: 'power3.in' }, 0.48);
+    s.at(0.56, () => {
+      s.fx.sfx('card_whoosh', { volume: 0.45, rate: 0.7 });
+      s.fx.slash(s.p(0, -0.1, 0.32), { angle: 0.1, length: 2.8, width: 0.07, color: '#DDE8F8', duration: 0.35, intensity: 3.2, curve: 0.35 });
+      flakes(s, s.p(0, -0.4, 0.3), { color: ['#FFFFFF', '#E8EEF8', '#C9D6E8'], shape: 'feather', count: 26, spread: [1.0, 0.2, 0.2], speed: [0.6, 1.6], gravity: 0.5, size: [0.05, 0.08] });
+      s.fx.light(s.p(0, 0, 0.5), { color: '#C9D6E8', intensity: 8, duration: 0.4 });
+    });
+    s.drop(S, 0.9, 0.15);
   },
 
 };
