@@ -454,6 +454,138 @@ const drawSpikedGlove: Draw = (c, w, h) => {
   });
 };
 
+/** Omnitrix dial: hourglass on a ringed disc, in `col`. */
+function drawOmnitrix(col: string): Draw {
+  return (c, w, h) =>
+    unit(c, w, h, () => {
+      glow(c, col, 26, () => {
+        c.fillStyle = '#1C1C1C';
+        c.beginPath();
+        c.arc(0, 0, 112, 0, TAU);
+        c.fill();
+      });
+      c.strokeStyle = '#D8D8D8';
+      c.lineWidth = 10;
+      c.beginPath();
+      c.arc(0, 0, 104, 0, TAU);
+      c.stroke();
+      c.fillStyle = col;
+      poly(c, [[-62, -78], [62, -78], [14, 0], [62, 78], [-62, 78], [-14, 0]], { fill: col });
+    });
+}
+
+/** Night skyline: Kingpin's New York, windows lit in purple. */
+function drawSkyline(rng: () => number): Draw {
+  return (c, w, h) => {
+    let x = 0;
+    while (x < w) {
+      const bw = w * (0.05 + rng() * 0.07);
+      const bh = h * (0.35 + rng() * 0.6);
+      c.fillStyle = '#16121E';
+      c.fillRect(x, h - bh, bw - 2, bh);
+      c.fillStyle = 'rgba(180,140,255,0.85)';
+      for (let yy = h - bh + 8; yy < h - 6; yy += 12) {
+        for (let xx = x + 5; xx < x + bw - 8; xx += 9) if (rng() < 0.4) c.fillRect(xx, yy, 4, 6);
+      }
+      x += bw;
+    }
+  };
+}
+
+/** Rock fist (the Thing): orange plated knuckles with dark seams. */
+const drawRockFist: Draw = (c, w, h) => {
+  drawFist('#E0762B', '#C45E1C', '#4A2410', '#FFB070')(c, w, h);
+  unit(c, w, h, () => {
+    c.strokeStyle = '#5A2A10';
+    c.lineWidth = 3;
+    c.beginPath();
+    for (const [x0, y0, x1, y1] of [[-50, -10, -20, 30], [10, -20, 40, 10], [-30, 30, 10, 50], [30, 30, 58, 44]] as const) {
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+    }
+    c.stroke();
+  });
+};
+
+/** Fantastic Four "4" in its circle. */
+const drawFour: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    c.fillStyle = '#1F4FA0';
+    c.beginPath();
+    c.arc(0, 0, 112, 0, TAU);
+    c.fill();
+    c.strokeStyle = '#FFFFFF';
+    c.lineWidth = 12;
+    c.beginPath();
+    c.arc(0, 0, 92, 0, TAU);
+    c.stroke();
+    text(c, '4', { x: 0, y: 6, size: 160, font: 'display', weight: 700, fill: '#FFFFFF' });
+  });
+
+/** Brass knuckles. */
+const drawBrass: Draw = (c, w, h) =>
+  unit(c, w, h, () => {
+    glow(c, '#FFE08A', 14, () => {
+      c.strokeStyle = '#D9A93A';
+      c.lineWidth = 16;
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.arc(-72 + i * 48, -20, 22, 0, TAU);
+        c.stroke();
+      }
+      c.fillStyle = '#C8962C';
+      rrect(c, -100, 10, 200, 40, 18);
+      c.fill();
+    });
+    c.fillStyle = 'rgba(255,255,255,0.5)';
+    c.fillRect(-84, 16, 120, 6);
+  });
+
+/** Wuxi finger hold: a golden fist with the pinky raised. */
+const drawWuxi: Draw = (c, w, h) => {
+  drawFist('#F2D27A', '#D9B04A', '#5A3A10', '#FFE9A0')(c, w, h);
+  unit(c, w, h, () => {
+    c.fillStyle = '#F2D27A';
+    rrect(c, 34, -118, 30, 80, 14);
+    c.fill();
+    c.strokeStyle = '#5A3A10';
+    c.lineWidth = 5;
+    rrect(c, 34, -118, 30, 80, 14);
+    c.stroke();
+  });
+};
+
+/** Superman's torn cape with the S-shield. */
+const drawCape: Draw = (c, w, h) => {
+  c.fillStyle = '#B71C1C';
+  c.beginPath();
+  c.moveTo(w * 0.2, 0);
+  c.lineTo(w * 0.8, 0);
+  c.lineTo(w * 0.95, h * 0.82);
+  for (let i = 0; i <= 8; i++) c.lineTo(w * (0.95 - i * 0.11), h * (i % 2 ? 0.88 : 1.0) - (i === 8 ? h * 0.1 : 0));
+  c.closePath();
+  c.fill();
+  unit(c, w, w, () => {
+    c.translate(0, -10);
+    poly(c, [[-48, -38], [48, -38], [64, -14], [0, 56], [-64, -14]], { fill: '#FBC02D', stroke: '#7A0E0E', lineWidth: 5 });
+    text(c, 'S', { x: 0, y: -2, size: 64, font: 'serif', weight: 900, fill: '#B71C1C' });
+  });
+};
+
+/** Cyclops' ruby-quartz visor. */
+const drawVisor: Draw = (c, w, h) => {
+  c.fillStyle = '#E0B020';
+  rrect(c, w * 0.02, h * 0.18, w * 0.96, h * 0.64, h * 0.3);
+  c.fill();
+  glow(c, '#FF2A2A', 18, () => {
+    c.fillStyle = '#E53935';
+    rrect(c, w * 0.1, h * 0.34, w * 0.8, h * 0.32, h * 0.16);
+    c.fill();
+  });
+  c.fillStyle = 'rgba(255,255,255,0.55)';
+  c.fillRect(w * 0.16, h * 0.38, w * 0.3, h * 0.06);
+};
+
 /* ── signatures ─────────────────────────────────────────────────────────── */
 
 const SET: SignatureSet = {
@@ -1279,7 +1411,6 @@ const SET: SignatureSet = {
     s.tl.to(arm.rotation, { z: 2.3, duration: 0.14, ease: 'power1.out' }, 0.04);
     s.tl.to(arm.rotation, { z: -1.45, duration: 0.18, ease: 'power3.in' }, 0.18);
     s.at(0.18, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 0.65 }));
-    const F = ground(s, 0.05 + 0.9, 0.45, 0.01);
     s.at(0.36, () => {
       const p = worldOf(head);
       s.fx.shockwave(V(p.x, s.disc.y + 0.01, p.z), { facing: 'y', radius: 1.3, color: '#FFE36B', duration: 0.4, thickness: 0.08, intensity: 2.6 });
@@ -1290,7 +1421,6 @@ const SET: SignatureSet = {
       s.fx.light(p, { color: '#FFE36B', intensity: 12, duration: 0.3 });
       s.fx.sfx('clash_hit', { volume: 0.4, rate: 0.7 });
     });
-    void F;
     s.tl.to(arm.rotation, { z: -1.1, duration: 0.12, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.36);
     const starMat = solidMat(s, '#FFD84A', { metal: 0.6, rough: 0.3, emissive: '#FBC02D', emissiveIntensity: 0.7 });
     const starGeo = shapeGeo(starShape(0.11, 0.05), 0.03, 0.008);
@@ -1387,7 +1517,7 @@ const SET: SignatureSet = {
       s.fx.sfx('mythic_star', { volume: 0.3, rate: 1.1 });
     });
     s.drop(g, 0.95, 0.2);
-    const glove = sprite(s, { draw: drawSpikedGlove, w: 0.55, at: s.p(0.82, -1.1, 0.35), blend: 'alpha', opacity: 0 });
+    const glove = sprite(s, { draw: drawSpikedGlove, w: 0.8, at: s.p(0.82, -1.1, 0.35), blend: 'alpha', opacity: 0 });
     s.tl.set(glove.mat, { opacity: 1 }, 0.45);
     const up = s.p(0.82, 0.55, 0.35);
     s.tl.to(glove.obj.position, { x: up.x, y: up.y, z: up.z, duration: 0.12, ease: 'power3.out' }, 0.45);
@@ -1427,13 +1557,13 @@ const SET: SignatureSet = {
   'red-hood': (s) => {
     emblem(s, drawHelmet, { t: 0, w: 0.5, where: 'above', blend: 'alpha', hold: 0.55, drift: 1.08 });
     s.at(0.06, () => glint(s, s.p(0.1, 1.12, 0.1), { color: '#FFFFFF', size: 0.3 }));
-    const gunMat = solidMat(s, '#26262A', { metal: 0.8, rough: 0.35 });
+    const gunMat = solidMat(s, '#5A5A64', { metal: 0.85, rough: 0.25, emissive: '#3B3330', emissiveIntensity: 0.4 });
     const guns = [-1, 1].map((sx) => {
       const { root, arm } = pivot(s, sx * 0.85, 0.05, 0.3);
       prop(s, new THREE.BoxGeometry(0.28, 0.07, 0.05), gunMat, [sx * 0.07, 0.03, 0], arm);
       prop(s, new THREE.BoxGeometry(0.07, 0.15, 0.045), gunMat, [-sx * 0.04, -0.06, 0], arm).rotation.z = sx * 0.25;
       arm.rotation.z = sx * 0.35;
-      popIn(s, root, 0.12, 0.12, 1.3);
+      popIn(s, root, 0.12, 0.12, 1.9);
       const muzzle = new THREE.Object3D();
       muzzle.position.set(sx * 0.22, 0.03, 0);
       arm.add(muzzle);
@@ -1454,6 +1584,258 @@ const SET: SignatureSet = {
     s.at(0.3, () => s.fx.sfx('clash_hit', { volume: 0.28, rate: 2.1 }));
     s.at(0.5, () => s.fx.sfx('clash_hit', { volume: 0.28, rate: 2.0 }));
     for (const gn of guns) s.drop(gn.root, 0.85, 0.2);
+  },
+  // Vilgax — the Omnitrix flares on one side, his tentacles lash out of the dark to seize it... and it flashes red: time out.
+  vilgax: (s) => {
+    const A = s.p(-0.98, 0.62, 0.15);
+    const green = sprite(s, { draw: drawOmnitrix('#4CFF5A'), w: 0.55, at: A, blend: 'alpha', opacity: 0 });
+    s.tl.set(green.mat, { opacity: 1 }, 0);
+    popIn(s, green.obj, 0, 0.16);
+    s.at(0.02, () => s.fx.light(A, { color: '#4CFF5A', intensity: 10, duration: 0.4 }));
+    const skin = solidMat(s, '#2F6E3B', { metal: 0.2, rough: 0.5, emissive: '#1A3A20', emissiveIntensity: 0.3 });
+    const tents = [0, 1].map((k) => {
+      const { root, arm } = pivot(s, -0.15, -0.35 + k * 0.5, -0.35);
+      const end = new THREE.Vector3(-0.78, 0.95 - k * 0.48, 0.45);
+      const curve = new THREE.CatmullRomCurve3([V(0, 0, 0), V(-0.15, 0.4 - k * 0.2, 0.1), V(-0.5, 0.75 - k * 0.4, 0.3), end]);
+      prop(s, new THREE.TubeGeometry(curve, 24, 0.045 - k * 0.008, 7), skin, undefined, arm);
+      const tip = prop(s, new THREE.ConeGeometry(0.045, 0.12, 7), skin, end, arm);
+      tip.quaternion.setFromUnitVectors(V(0, 1, 0), curve.getTangent(1).normalize());
+      arm.scale.setScalar(0.15);
+      arm.rotation.z = -0.6;
+      s.tl.to(arm.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'power3.out' }, 0.18 + k * 0.05);
+      s.tl.to(arm.rotation, { z: 0, duration: 0.2, ease: 'power3.out' }, 0.18 + k * 0.05);
+      s.tl.to(arm.rotation, { z: 0.06, duration: 0.08, ease: 'sine.inOut', yoyo: true, repeat: 3 }, 0.4);
+      return root;
+    });
+    s.at(0.18, () => s.fx.sfx('vfx_shadow', { volume: 0.32, rate: 1.3 }));
+    const red = sprite(s, { draw: drawOmnitrix('#FF3030'), w: 0.55, at: A, blend: 'alpha', opacity: 0 });
+    for (const t of [0.46, 0.6]) {
+      s.tl.set(red.mat, { opacity: 1 }, t);
+      s.tl.set(red.mat, { opacity: 0 }, t + 0.07);
+    }
+    s.tl.set(red.mat, { opacity: 1 }, 0.72);
+    s.at(0.72, () => {
+      s.fx.sphere(A, { color: '#FF3030', radius: 0.35, duration: 0.25, mode: 'energy', intensity: 3 });
+      sparks(s, A, { count: 20, color: ['#FF8A8A', '#4CFF5A'], speed: [2, 4.5] });
+      s.fx.light(A, { color: '#FF3030', intensity: 14, duration: 0.3 });
+      s.fx.shake(0.14);
+      s.fx.sfx('ui_denied', { volume: 0.4, rate: 0.8 });
+    });
+    s.drop(green.obj, 0.74, 0.05);
+    s.drop(red.obj, 0.9, 0.15);
+    for (const r of tents) s.drop(r, 0.92, 0.2);
+  },
+
+  // Kingpin — the diamond-topped cane strikes the floor once, and behind him his New York lights up window by window.
+  kingpin: (s) => {
+    const F = ground(s, 0.78, 0.36, 0);
+    const g = upright(s, F);
+    const cane = s.fx.add(new THREE.Group(), g);
+    prop(s, new THREE.CylinderGeometry(0.014, 0.014, 0.78, 10).translate(0, 0.39, 0), solidMat(s, '#141218', { metal: 0.6, rough: 0.3 }), undefined, cane);
+    const dia = prop(s, new THREE.OctahedronGeometry(0.06, 0), solidMat(s, '#F2F4FF', { metal: 0.2, rough: 0.05, emissive: '#B9A8FF', emissiveIntensity: 0.6 }), [0, 0.83, 0], cane);
+    dia.scale.y = 1.3;
+    cane.position.y = 0.4;
+    popIn(s, g, 0, 0.12, 1.5);
+    s.tl.to(cane.position, { y: 0, duration: 0.14, ease: 'power3.in' }, 0.08);
+    s.at(0.22, () => {
+      s.fx.shockwave(V(F.x, s.disc.y + 0.01, F.z), { facing: 'y', radius: 1.4, color: '#C8B4FF', duration: 0.4, thickness: 0.06, intensity: 2.2 });
+      glint(s, g.localToWorld(V(0, 1.25, 0)), { color: '#FFFFFF', size: 0.42 });
+      s.fx.shake(0.12);
+      s.fx.sfx('card_place', { volume: 0.45, rate: 0.7 });
+    });
+    s.drop(g, 0.95, 0.2);
+    const sky = sprite(s, { draw: drawSkyline(s.rng), w: 3.2, aspect: 0.35, px: 1024, at: s.p(0, -0.05, -1.1), blend: 'alpha', opacity: 0 });
+    s.tl.to(sky.mat, { opacity: 0.9, duration: 0.3, ease: 'power1.out' }, 0.25);
+    s.at(0.3, () => {
+      s.fx.light(s.p(0, 0.2, -0.8), { color: '#9C6BFF', intensity: 10, duration: 0.6 });
+      s.fx.sfx('synergy_link', { volume: 0.25, rate: 0.8 });
+    });
+    s.drop(sky.obj, 0.95, 0.25);
+  },
+
+  // The Thing — IT'S CLOBBERIN' TIME! The rock fist hammers the floor, rubble flies and the blue "4" pops.
+  'la-cosa': (s) => {
+    word(s, "IT'S CLOBBERIN' TIME!", { t: 0, fill: '#FFB070', stroke: '#1F2A4A', halo: '#E0762B', skew: -0.12, w: 1.9, aspect: 0.16, where: 'above', hold: 0.55 });
+    const fist = sprite(s, { draw: drawRockFist, w: 0.62, at: s.p(0.9, 1.0, 0.3), blend: 'alpha', opacity: 0 });
+    s.tl.set(fist.mat, { opacity: 1 }, 0.18);
+    fist.mesh.rotation.z = Math.PI;
+    const hit = s.p(0.9, -0.62, 0.3);
+    s.tl.to(fist.obj.position, { x: hit.x, y: hit.y, z: hit.z, duration: 0.12, ease: 'power4.in' }, 0.18);
+    const F = ground(s, 0.9, 0.3, 0.004);
+    s.at(0.3, () => {
+      s.fx.crack(F, { color: '#FF9A4A', radius: 0.45, duration: 0.7, intensity: 1.6, scale: 3 });
+      shards(s, F, { count: 30, color: ['#E0762B', '#A94E18', '#6B5F55'], speed: [1.5, 4], size: [0.04, 0.09] });
+      smoke(s, F, { count: 8, color: ['#A89A88', '#7A6E5E'], spread: 0.3, opacity: [0.25, 0.4] });
+      s.fx.shake(0.22);
+      s.fx.hitStop(0.05);
+      s.fx.light(F, { color: '#FFB070', intensity: 14, duration: 0.35 });
+      s.fx.sfx('mythic_punch', { volume: 0.45, rate: 0.85 });
+    });
+    s.drop(fist.obj, 0.6, 0.15);
+    emblem(s, drawFour, { t: 0.45, w: 0.5, at: s.p(-0.9, 0.5, 0.2), blend: 'alpha', hold: 0.4, drift: 1.1 });
+    s.at(0.45, () => s.fx.sfx('rarity_rare', { volume: 0.22, rate: 1.2 }));
+  },
+
+  // Grunkle Stan — brass knuckles out, one dirty jab, and the fez flies off his head.
+  'prozio-stan': (s) => {
+    const br = sprite(s, { draw: drawBrass, w: 0.55, at: s.p(-1.5, 0.15, 0.3), blend: 'alpha', opacity: 0 });
+    s.tl.set(br.mat, { opacity: 1 }, 0);
+    const hit = s.p(-0.62, 0.2, 0.32);
+    s.tl.to(br.obj.position, { x: hit.x, y: hit.y, z: hit.z, duration: 0.14, ease: 'power3.in' }, 0.04);
+    s.at(0.18, () => {
+      sparks(s, hit, { count: 16, color: ['#FFE08A', '#FFFFFF'], speed: [2, 5] });
+      glint(s, hit, { color: '#FFF2C0', size: 0.4 });
+      s.fx.shake(0.14);
+      s.fx.light(hit, { color: '#FFD36B', intensity: 10, duration: 0.25 });
+      s.fx.sfx('clash_hit', { volume: 0.38, rate: 1.2 });
+    });
+    s.drop(br.obj, 0.5, 0.15);
+    const fez = s.fx.add(new THREE.Group());
+    const red = solidMat(s, '#B3262E', { metal: 0.1, rough: 0.6 });
+    prop(s, new THREE.CylinderGeometry(0.075, 0.1, 0.14, 14), red, undefined, fez);
+    prop(s, new THREE.CylinderGeometry(0.006, 0.006, 0.08, 6), solidMat(s, '#1C1C1C', { metal: 0, rough: 0.8 }), [0.04, 0.1, 0], fez).rotation.z = -0.8;
+    fez.scale.setScalar(1.6);
+    fez.visible = false;
+    fly(s, fez, { from: s.p(0.1, 0.85, 0.1), to: s.p(0.85, -0.4, 0.3), t: 0.2, dur: 0.5, arc: 0.4, ease: 'power1.in', spin: [3, 0, -8] });
+    s.drop(fez, 0.85, 0.15);
+  },
+
+  // Drax the Destroyer — his twin knives carve an X, then he holds perfectly still: "SONO INVISIBILE." (He isn't.)
+  'drax-il-distruttore': (s) => {
+    const steel = '#DDE3E8';
+    s.at(0, () => s.fx.slash(s.p(0, 0.15, 0.3), { color: steel, angle: 0.8, length: 1.8, width: 0.07, duration: 0.18, facing: 'camera', intensity: 3 }));
+    s.at(0.08, () => {
+      s.fx.slash(s.p(0, 0.15, 0.3), { color: '#FF6A5A', angle: -0.8, length: 1.8, width: 0.07, duration: 0.18, facing: 'camera', intensity: 3 });
+      sparks(s, s.p(0, 0.15, 0.3), { count: 16, color: ['#FFFFFF', '#FFB0A0'], speed: [2, 5] });
+      s.fx.shake(0.12);
+      s.fx.sfx('vfx_slash', { volume: 0.35, rate: 1.1 });
+    });
+    const blade = shapeGeo([[0, 0.24], [0.04, 0.02], [0.03, -0.06], [-0.03, -0.06], [-0.04, 0.02]], 0.012, 0.003);
+    const kn = [-1, 1].map((sx) => {
+      const g = stage(s, sx * 0.85, -0.25, 0.2);
+      prop(s, blade, solidMat(s, steel, { metal: 0.95, rough: 0.15 }), [0, 0.08, 0], g);
+      prop(s, new THREE.BoxGeometry(0.035, 0.12, 0.03), solidMat(s, '#3A2A20', { metal: 0.1, rough: 0.6 }), [0, -0.08, 0], g);
+      g.rotateZ(-sx * 0.3);
+      popIn(s, g, 0.14, 0.12, 1.4);
+      return g;
+    });
+    s.at(0.3, () => {
+      for (const sx of [-1, 1]) glint(s, s.p(sx * 0.85, 0.05, 0.22), { color: '#FFFFFF', size: 0.26 });
+    });
+    for (const g of kn) s.drop(g, 0.85, 0.2);
+    const w = word(s, 'SONO INVISIBILE.', { t: 0.35, fill: '#C8D0D2', stroke: '#2A1A1A', w: 1.6, aspect: 0.16, where: 'below', hold: 0.5 });
+    s.tl.to(w.mat, { opacity: 0.35, duration: 0.12, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0.55);
+    s.at(0.6, () => s.fx.sfx('vfx_stealth', { volume: 0.25, rate: 1.2 }));
+  },
+
+  // Tai Lung — three nerve-strike claw rakes... then the Wuxi finger hold appears: SKADOOSH, a golden ring blows out.
+  'tai-lung': (s) => {
+    [-0.18, 0, 0.18].forEach((dx, i) => {
+      s.at(i * 0.04, () => s.fx.slash(s.p(0.55 + dx, 0.2, 0.3), { color: '#ECE6DA', angle: 1.25, length: 1.1, width: 0.04, duration: 0.15, facing: 'camera', intensity: 2.8 }));
+    });
+    s.at(0.06, () => {
+      sparks(s, s.p(0.55, 0.2, 0.3), { count: 12, color: ['#FFFFFF', '#B8B2A6'], dir: dir(s, -0.3, -1), cone: 0.6, speed: [2, 4] });
+      s.fx.sfx('vfx_slash', { volume: 0.32, rate: 1.3 });
+    });
+    emblem(s, drawWuxi, { t: 0.34, w: 0.5, at: s.p(-0.82, 0.55, 0.25), blend: 'alpha', hold: 0.36, drift: 1.05 });
+    s.at(0.55, () => {
+      s.fx.shockwave(s.p(0, 0.1, -0.2), { facing: 'camera', radius: 2.8, color: '#FFD36B', duration: 0.5, thickness: 0.1, intensity: 3 });
+      s.fx.shock(s.center, { strength: 0.03, radius: 0.6, duration: 0.4 });
+      motes(s, s.center, { color: ['#FFF0B0', '#FFD36B'], count: 28, spread: 0.9, speed: [0.5, 1.5] });
+      s.fx.flash('#FFF0C0', 0.18, 0.3);
+      s.fx.light(s.center, { color: '#FFD36B', intensity: 18, duration: 0.45 });
+      s.fx.sfx('mythic_star', { volume: 0.38, rate: 0.9 });
+    });
+    word(s, 'SKADOOSH!', { t: 0.58, fill: '#FFE08A', stroke: '#4A2C6B', halo: '#FFD36B', skew: -0.1, w: 1.3, where: 'above', hold: 0.35 });
+  },
+
+  // Doomsday — bone spikes tear up through the floor in a ring, and a torn red cape with the S-shield drifts down: the day Superman died.
+  doomsday: (s) => {
+    const bone = solidMat(s, '#E8E0CC', { metal: 0.05, rough: 0.55 });
+    const spikeGeo = new THREE.ConeGeometry(0.06, 0.5, 6).translate(0, 0.25, 0);
+    for (let i = 0; i < 9; i++) {
+      const a = -0.25 + (i / 8) * (Math.PI + 0.5);
+      const x = Math.cos(a) * 1.05;
+      const z = Math.sin(a) * 0.62 - 0.05;
+      const at = ground(s, x, -z, 0);
+      const g = s.fx.add(new THREE.Group());
+      g.position.copy(at);
+      const sp = prop(s, spikeGeo, bone, undefined, g);
+      sp.rotation.set((s.rng() - 0.5) * 0.5, 0, (s.rng() - 0.5) * 0.6);
+      sp.scale.setScalar(0.85 + s.rng() * 0.6);
+      g.scale.set(1, 0.001, 1);
+      const t = i * 0.035;
+      s.tl.to(g.scale, { y: 1, duration: 0.12, ease: 'back.out(2.5)' }, t);
+      s.at(t, () => {
+        shards(s, at, { count: 5, color: ['#6B6E66', '#9A9C92'], speed: [1, 2.4], size: [0.02, 0.05] });
+        if (i % 3 === 0) s.fx.crack(V(at.x, s.disc.y + 0.004, at.z), { color: '#C8D0B8', radius: 0.25, duration: 0.5, intensity: 0.9, scale: 3 });
+      });
+      s.tl.to(g.scale, { y: 0.001, duration: 0.2, ease: 'power2.in' }, 0.85);
+      s.drop(g, 1.06, 0.02);
+    }
+    s.at(0, () => {
+      s.fx.shake(0.2);
+      s.fx.sfx('clash_crack', { volume: 0.42, rate: 0.6 });
+    });
+    const cape = sprite(s, { draw: drawCape, w: 0.7, aspect: 1.1, at: s.p(-0.75, 1.5, 0.3), blend: 'alpha', opacity: 0 });
+    s.tl.to(cape.mat, { opacity: 1, duration: 0.15 }, 0.35);
+    const lo = s.p(-0.85, 0.35, 0.3);
+    s.tl.to(cape.obj.position, { x: lo.x, y: lo.y, z: lo.z, duration: 0.7, ease: 'sine.out' }, 0.35);
+    s.tl.to(cape.mesh.rotation, { z: 0.3, duration: 0.22, ease: 'sine.inOut', yoyo: true, repeat: 2 }, 0.35);
+    s.at(0.4, () => s.fx.sfx('mythic_wings', { volume: 0.22, rate: 0.6 }));
+    s.drop(cape.obj, 1.05, 0.2);
+  },
+
+  // Billy Butcher — a crowbar swung like he means it, sparks off the slab's edge: DIABOLICAL!
+  'billy-butcher': (s) => {
+    const { root, arm } = pivot(s, 0.9, 0.95, 0.25);
+    const iron = solidMat(s, '#9E2A22', { metal: 0.7, rough: 0.4, emissive: '#3A0A08', emissiveIntensity: 0.3 });
+    prop(s, new THREE.CylinderGeometry(0.02, 0.02, 0.75, 8).translate(0, -0.375, 0), iron, undefined, arm);
+    const hook = prop(s, new THREE.TorusGeometry(0.06, 0.02, 6, 10, Math.PI * 1.1), iron, [0.06, -0.75, 0], arm);
+    hook.rotation.z = Math.PI;
+    arm.rotation.z = 2.0;
+    popIn(s, root, 0, 0.1, 1.3);
+    s.tl.to(arm.rotation, { z: 0.2, duration: 0.16, ease: 'power3.in' }, 0.08);
+    s.at(0.24, () => {
+      const p = worldOf(arm, V(0.03, -0.72, 0));
+      sparks(s, p, { count: 22, color: ['#FFF4E0', '#FFB347'], speed: [2.5, 5.5] });
+      glint(s, p, { size: 0.35 });
+      s.fx.shake(0.16);
+      s.fx.light(p, { color: '#FFC870', intensity: 10, duration: 0.25 });
+      s.fx.sfx('clash_hit', { volume: 0.4, rate: 0.9 });
+    });
+    s.tl.to(arm.rotation, { z: 0.5, duration: 0.15, ease: 'power2.out' }, 0.24);
+    s.drop(root, 0.7, 0.15);
+    word(s, 'DIABOLICAL!', { t: 0.32, fill: '#F2F2F2', stroke: '#A51C1C', skew: -0.12, w: 1.4, where: 'below', hold: 0.45 });
+  },
+
+  // Cyclops — the ruby visor glows, then an optic blast banks off two points in the room and lands behind him, dead on target.
+  ciclope: (s) => {
+    emblem(s, drawVisor, { t: 0, w: 0.7, aspect: 0.32, where: 'above', blend: 'alpha', hold: 0.6, drift: 1.04 });
+    const eyes = s.p(0, 1.15, 0.12);
+    const A = s.p(-1.6, 1.4, -0.4);
+    const B = s.p(1.5, 1.9, -0.7);
+    const C = ground(s, 0.55, -0.7, 0.05);
+    const legs: readonly (readonly [THREE.Vector3, THREE.Vector3, number])[] = [
+      [eyes, A, 0.18],
+      [A, B, 0.28],
+      [B, C, 0.38],
+    ];
+    for (const [a, b, t] of legs) {
+      s.at(t, () => {
+        s.fx.beam(a, b, { color: '#FF3B30', width: 0.045, duration: 0.3, attack: 0.03, intensity: 5 });
+        sparks(s, b, { count: 10, color: ['#FFB0A8', '#FF3B30'], speed: [1.5, 3.5] });
+        glint(s, b, { color: '#FFD0C8', size: 0.3 });
+      });
+    }
+    s.at(0.18, () => s.fx.sfx('mythic_laser', { volume: 0.35, rate: 1.2 }));
+    s.at(0.4, () => {
+      s.fx.sphere(C, { color: '#FF5A3C', radius: 0.4, duration: 0.3, mode: 'energy', intensity: 2.8 });
+      smoke(s, C, { count: 6, color: ['#5A4A48', '#3A3230'], opacity: [0.25, 0.4] });
+      s.fx.light(C, { color: '#FF3B30', intensity: 16, duration: 0.4, distance: 5 });
+      s.fx.shake(0.15);
+      s.fx.sfx('clash_hit', { volume: 0.3, rate: 0.8 });
+    });
   },
 };
 
