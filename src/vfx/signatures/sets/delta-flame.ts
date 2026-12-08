@@ -7,6 +7,7 @@ import {
   burst,
   embers,
   emblem,
+  flakes,
   fly,
   glint,
   glow,
@@ -19,6 +20,7 @@ import {
   solidMat,
   sparks,
   sprite,
+  streaks,
   text,
   word,
 } from '../kit';
@@ -77,6 +79,14 @@ function floorFrame(s: Sig): THREE.Group {
   g.position.copy(s.disc);
   g.position.y += 0.01;
   g.rotation.y = Math.atan2(s.toCam.x, s.toCam.z);
+  return g;
+}
+
+/** A group in the slab's screen plane (local x = right, y = up, z = toward the camera), origin at s.p(x, y, z). */
+function frame(s: Sig, x = 0, y = 0, z = 0): THREE.Group {
+  const g = s.fx.add(new THREE.Group());
+  s.p(x, y, z, g.position);
+  g.quaternion.copy(s.fx.camera.quaternion);
   return g;
 }
 
@@ -453,6 +463,312 @@ const SET: SignatureSet = {
     });
     word(s, 'HERO N°1', { t: 0.4, where: 'below', w: 1.25, fill: '#FFE8C8', stroke: '#1C2E4A', skew: -0.14, halo: '#FF5A1F', hold: 0.4 });
   },
+  // Khotun Khan — the Mongol archers loose a volley of fire arrows that rain onto the pedestal around the slab and keep burning where they stick.
+  'khotun-khan': (s) => {
+    const shaft = solidMat(s, '#6B4A2E', { metal: 0.1, rough: 0.7 });
+    const head = solidMat(s, '#9A9488', { metal: 0.8, rough: 0.35 });
+    const box = s.fx.add(new THREE.Group());
+    const spots: [number, number][] = [
+      [-0.95, 0.2],
+      [-0.6, 0.6],
+      [0.7, 0.55],
+      [1.0, 0.15],
+      [-0.35, 0.8],
+      [0.4, 0.82],
+      [-1.15, 0.5],
+    ];
+    spots.forEach(([x, z], i) => {
+      const to = floorPt(s, x, z, 0.12);
+      const from = s.p(-2.6 + i * 0.12, 2.2, -0.6);
+      const ar = s.fx.add(new THREE.Group(), box);
+      const sh = prop(s, new THREE.CylinderGeometry(0.008, 0.008, 0.36, 6), shaft, undefined, ar);
+      sh.position.y = -0.1;
+      const hd = prop(s, new THREE.ConeGeometry(0.018, 0.06, 4), head, undefined, ar);
+      hd.position.y = 0.1;
+      const dir = to.clone().sub(from).normalize();
+      dir.y -= 0.6;
+      ar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      ar.scale.setScalar(1.4);
+      const t = i * 0.035;
+      let stop: ((f?: number) => void) | null = null;
+      s.at(t, () => (stop = s.fx.trail(ar, { color: '#FFB347', width: 0.03, length: 8, intensity: 1.6 })));
+      fly(s, ar, {
+        from,
+        to,
+        t,
+        dur: 0.3,
+        arc: 0.25,
+        ease: 'power1.in',
+        onArrive: () => {
+          stop?.(0.1);
+          sparks(s, to, { count: 5, speed: [0.8, 1.8] });
+          licks(s, to, { count: 6, size: [0.07, 0.12], speed: [0.4, 0.9] });
+        },
+      });
+      for (const dt of [0.12, 0.26]) s.at(t + 0.3 + dt, () => licks(s, to, { count: 3, size: [0.06, 0.1], speed: [0.3, 0.7] }));
+    });
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.35, rate: 1.3 }));
+    s.at(0.32, () => {
+      s.fx.light(floorPt(s, 0, 0.5, 0.3), { color: '#FF8A3A', intensity: 4, duration: 0.5, distance: 3 });
+      s.fx.sfx('vfx_flame', { volume: 0.3, rate: 1.3 });
+    });
+    s.drop(box, 0.94, 0.14);
+  },
+
+  // John Marston — his lasso whirls overhead, then sails out to the side and cinches tight in a puff of prairie dust.
+  'john-marston': (s) => {
+    const rope = solidMat(s, '#C9A66B', { metal: 0, rough: 0.85 });
+    const g = frame(s, 0.15, 1.2, 0);
+    const loop = prop(s, new THREE.TorusGeometry(0.4, 0.016, 6, 40), rope, undefined, g);
+    loop.rotation.x = Math.PI / 2 - 0.45;
+    popIn(s, loop, 0, 0.12, 1, 'power2.out');
+    s.tl.to(loop.rotation, { z: 14, duration: 0.7, ease: 'none' }, 0);
+    const stem = prop(s, new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), rope, undefined, g);
+    stem.position.set(-0.3, -0.28, 0);
+    stem.rotation.z = 0.9;
+    s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 0.75 }));
+    const tgt = s.p(1.65, -0.45, 0.15);
+    s.tl.to(g.position, { x: tgt.x, y: tgt.y, z: tgt.z, duration: 0.22, ease: 'power2.in' }, 0.34);
+    s.tl.to(stem.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.1 }, 0.34);
+    s.tl.to(loop.scale, { x: 0.35, y: 0.35, z: 0.35, duration: 0.12, ease: 'power3.in' }, 0.56);
+    s.at(0.34, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 1.2 }));
+    s.at(0.6, () => {
+      smoke(s, tgt, { count: 6, size: [0.14, 0.24], opacity: [0.3, 0.45], color: ['#C8B08A', '#A88E68'] });
+      s.fx.sfx('clash_hit', { volume: 0.2, rate: 1.8 });
+    });
+    s.drop(g, 0.84, 0.12);
+  },
+
+  // Uncle Iroh — a White Lotus Pai Sho tile spins in beside the slab (the old general's quiet secret), and he exhales a gentle dragon's breath of flame.
+  'zio-iroh': (s) => {
+    const tile = emblem(
+      s,
+      (c, w) => {
+        const m = w / 2;
+        radial(c, m, m, m * 0.96, [
+          [0, '#D8B27A'],
+          [0.85, '#9C6E3C'],
+          [1, '#5A3A1C'],
+        ]);
+        c.strokeStyle = '#4A2E14';
+        c.lineWidth = 5;
+        c.beginPath();
+        c.arc(m, m, m * 0.9, 0, TAU);
+        c.stroke();
+        for (let i = 0; i < 8; i++) {
+          c.save();
+          c.translate(m, m);
+          c.rotate((i / 8) * TAU);
+          c.fillStyle = i % 2 ? '#F2EEE6' : '#FFFFFF';
+          c.beginPath();
+          c.ellipse(0, -m * 0.38, m * 0.13, m * 0.36, 0, 0, TAU);
+          c.fill();
+          c.restore();
+        }
+        c.fillStyle = '#E8A0B4';
+        c.beginPath();
+        c.arc(m, m, m * 0.15, 0, TAU);
+        c.fill();
+      },
+      { t: 0, at: s.p(1.42, 0.45, 0.12), w: 0.75, blend: 'alpha', hold: 0.55, pop: 0.16, ease: 'back.out(2.4)' },
+    );
+    s.tl.fromTo(tile.obj.rotation, { y: -6 }, { y: 0, duration: 0.3, ease: 'power2.out', immediateRender: false }, 0);
+    s.at(0.02, () => s.fx.sfx('ui_click', { volume: 0.35, rate: 0.9 }));
+    s.at(0.3, () => {
+      glint(s, s.p(1.42, 0.45, 0.15), { color: '#FFFFFF', size: 0.35 });
+      const mouth = s.p(-1.3, 0.75, 0.05);
+      licks(s, mouth, { count: 16, dir: sdir(s, -1, 0.25), cone: 0.3, speed: [1.6, 2.6], size: [0.12, 0.2], life: [0.3, 0.45], color: ['#FFF1C4', '#FFB347', '#E6C36A'] });
+      s.fx.light(mouth, { color: '#FFB347', intensity: 3, duration: 0.4, distance: 3 });
+      s.fx.sfx('vfx_flame', { volume: 0.25, rate: 1.4 });
+    });
+  },
+
+  // Marty McFly — two lines of fire streak across the front of the pedestal at 88 mph, then the DeLorean is gone in a flash.
+  'marty-mcfly': (s) => {
+    for (let i = 0; i < 12; i++) {
+      const x = -1.5 + i * 0.27;
+      s.at(i * 0.022, () => {
+        for (const z of [0.55, 0.85]) licks(s, floorPt(s, x, z, 0.03), { count: 7, size: [0.12, 0.18], speed: [0.5, 1.2], life: [0.35, 0.55] });
+      });
+    }
+    s.at(0, () => {
+      streaks(s, floorPt(s, -1.2, 0.7, 0.15), s.right, { color: ['#BFE6FF', '#FFFFFF'], count: 16, spread: [0.3, 0.1, 0.2], speed: [12, 18] });
+      s.fx.sfx('card_whoosh', { volume: 0.35, rate: 0.9 });
+    });
+    s.at(0.27, () => {
+      const p = floorPt(s, 1.7, 0.7, 0.2);
+      glint(s, p, { color: '#DFF2FF', size: 0.8 });
+      s.fx.light(p, { color: '#9FD8FF', intensity: 6, duration: 0.25, distance: 4 });
+      s.fx.flash('#E8F6FF', 0.08, 0.18);
+      s.fx.sfx('mythic_thunder', { volume: 0.25, rate: 1.5 });
+    });
+    word(s, '88 MPH', { t: 0.3, where: 'above', w: 1.0, font: 'mono', fill: '#FFB0A0', stroke: '#3A1A14', halo: '#D7262E', hold: 0.42 });
+  },
+
+  // Makoto Shishio — the serrated Mugenjin drags along the pedestal, sparking until the fat-soaked blade ignites... Guren Kaina: the gauntlet blows.
+  'makoto-shishio': (s) => {
+    const blade = s.fx.add(new THREE.Group());
+    blade.quaternion.copy(s.fx.camera.quaternion);
+    const steel = solidMat(s, '#C9CCD0', { metal: 0.95, rough: 0.25, emissive: '#E2461E', emissiveIntensity: 0.2 });
+    const b = prop(s, new THREE.BoxGeometry(0.7, 0.07, 0.012), steel, undefined, blade);
+    b.position.x = 0.2;
+    for (let i = 0; i < 9; i++) {
+      const tooth = prop(s, new THREE.ConeGeometry(0.02, 0.04, 3), steel, undefined, blade);
+      tooth.rotation.z = Math.PI;
+      tooth.position.set(-0.1 + i * 0.07, -0.05, 0);
+    }
+    const hilt = prop(s, new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), solidMat(s, '#2A1E18', { metal: 0.1, rough: 0.8 }), undefined, blade);
+    hilt.rotation.z = Math.PI / 2;
+    hilt.position.x = -0.2;
+    blade.rotateZ(-0.18);
+    blade.scale.setScalar(1.8);
+    const a = floorPt(s, -1.9, 0.6, 0.1);
+    const e = floorPt(s, 1.2, 0.6, 0.1);
+    fly(s, blade, { from: a, to: e, dur: 0.4, ease: 'power1.inOut' });
+    const v = new THREE.Vector3();
+    for (let i = 0; i < 8; i++)
+      s.at(0.04 + i * 0.045, () => {
+        blade.getWorldPosition(v);
+        v.y = s.disc.y + 0.03;
+        sparks(s, v, { count: 6, color: ['#FFF1C4', '#FFB347'], dir: sdir(s, -1, 0.6), cone: 0.6, speed: [1.5, 3] });
+        if (i >= 3) licks(s, v, { count: 4, size: [0.1, 0.16] });
+      });
+    s.at(0, () => s.fx.sfx('mythic_sword_draw', { volume: 0.3, rate: 0.8 }));
+    s.at(0.2, () => s.fx.sfx('vfx_flame', { volume: 0.3, rate: 1.1 }));
+    s.drop(blade, 0.44, 0.06);
+    s.at(0.5, () => {
+      const p = s.p(1.5, -0.3, 0.2);
+      blast(s, p, { r: 0.5, color: '#FF6A1F', light: true });
+      flakes(s, p, { color: ['#EDE6D6', '#D8CBB0'], count: 10, shape: 'feather', size: [0.06, 0.12], speed: [1, 2.4], gravity: 1.5 });
+      s.fx.shake(0.2);
+    });
+    word(s, 'GUREN KAINA!', { t: 0.54, where: 'above', w: 1.35, fill: '#FFE6C8', stroke: '#6A1A0E', skew: -0.14, halo: '#E2461E', hold: 0.38 });
+  },
+
+  // Hiei — the Jagan opens on a third-eye scar above the slab; then the Dragon of the Darkness Flame coils once round the slab in black-violet fire.
+  hiei: (s) => {
+    const eye = sprite(s, {
+      draw: (c, w, h) => {
+        glow(c, '#9B4DFF', 16, () => {
+          c.fillStyle = '#F4EEF8';
+          c.beginPath();
+          c.moveTo(w * 0.05, h / 2);
+          c.quadraticCurveTo(w / 2, -h * 0.25, w * 0.95, h / 2);
+          c.quadraticCurveTo(w / 2, h * 1.25, w * 0.05, h / 2);
+          c.fill();
+        });
+        radial(c, w / 2, h / 2, h * 0.38, [
+          [0, '#E0B8FF'],
+          [0.5, '#7A2FD0'],
+          [1, '#2A0E4A'],
+        ]);
+        c.fillStyle = '#0A0510';
+        c.beginPath();
+        c.ellipse(w / 2, h / 2, h * 0.06, h * 0.3, 0, 0, TAU);
+        c.fill();
+      },
+      w: 0.85,
+      aspect: 0.5,
+      px: 256,
+      at: s.p(0, 1.15, 0.08),
+      blend: 'alpha',
+      opacity: 0,
+    });
+    eye.obj.scale.set(1, 0.001, 1);
+    s.tl.set(eye.mat, { opacity: 1 }, 0);
+    s.tl.to(eye.obj.scale, { y: 1, duration: 0.14, ease: 'power3.out' }, 0.02);
+    s.at(0.02, () => {
+      s.fx.light(s.p(0, 1.15, 0.3), { color: '#9B4DFF', intensity: 3, duration: 0.3, distance: 3 });
+      s.fx.sfx('vfx_shadow', { volume: 0.3, rate: 1.2 });
+    });
+    s.tl.to(eye.obj.scale, { y: 0.001, duration: 0.1, ease: 'power2.in' }, 0.5);
+    s.drop(eye.obj, 0.6, 0.02);
+    // the black dragon: a dark head trailing violet-black fire on one coil round the slab
+    const head = prop(s, new THREE.SphereGeometry(0.09, 14, 10), glowMat(s, '#B266FF', { intensity: 2.5, fresnel: true }).material);
+    head.scale.set(1.6, 1, 1);
+    head.visible = false;
+    const st = { a: 0 };
+    const c0 = s.center;
+    const upd = (): void => {
+      const r = 1.3;
+      head.position.copy(c0).addScaledVector(s.right, Math.cos(st.a) * r).addScaledVector(s.toCam, Math.sin(st.a) * r * 0.6).addScaledVector(s.up, -0.7 + st.a * 0.22);
+    };
+    upd();
+    let stop: ((f?: number) => void) | null = null;
+    s.at(0.22, () => {
+      head.visible = true;
+      stop = s.fx.trail(head, { color: '#5A1A9A', width: 0.16, length: 22, intensity: 2.2 });
+      s.fx.sfx('vfx_flame', { volume: 0.38, rate: 0.7 });
+    });
+    s.tl.to(st, { a: TAU, duration: 0.46, ease: 'power1.inOut', onUpdate: upd }, 0.22);
+    for (let i = 0; i < 6; i++) s.at(0.26 + i * 0.07, () => licks(s, head.position, { count: 5, color: ['#E0B8FF', '#6A2AB0', '#1A0A26'], size: [0.12, 0.2] }));
+    s.at(0.68, () => {
+      stop?.(0.2);
+      head.visible = false;
+      s.fx.sphere(head.position, { color: '#9B4DFF', radius: 0.4, duration: 0.3, mode: 'energy', intensity: 2.2, grow: 0.06 });
+      s.fx.shake(0.14);
+    });
+    s.drop(head, 0.7, 0.02);
+    word(s, 'KOKURYUHA!', { t: 0.34, where: 'below', w: 1.25, fill: '#EAD8FF', stroke: '#1A0A26', halo: '#9B4DFF', skew: -0.14, hold: 0.4 });
+  },
+
+  // Ken Masters — SHORYUKEN! a flaming dragon-punch arc rips up beside the slab; then the Shinryuken fire tornado spirals up the other side.
+  'ken-masters': (s) => {
+    s.at(0, () => {
+      s.fx.slash(s.p(-1.35, 0.25, 0.1), { color: '#FF6A1F', angle: Math.PI / 2 - 0.25, length: 1.9, width: 0.22, duration: 0.3, intensity: 4.5, facing: 'camera', curve: 0.4 });
+      s.fx.light(s.p(-1.35, 0.3, 0.3), { color: '#FF7A2A', intensity: 7, duration: 0.3, distance: 3 });
+      s.fx.shake(0.14);
+      s.fx.sfx('mythic_punch', { volume: 0.35, rate: 1.2 });
+    });
+    for (let i = 0; i < 6; i++) s.at(i * 0.03, () => licks(s, s.p(-1.45 + i * 0.04, -0.6 + i * 0.32, 0.1), { count: 6, size: [0.12, 0.2] }));
+    word(s, 'SHORYUKEN!', { t: 0.04, at: s.p(-1.4, 1.35, 0.1), w: 1.2, fill: '#FFF1C4', stroke: '#D32F2F', skew: -0.18, hold: 0.32 });
+    const base = s.p(1.4, -0.85, 0.05);
+    const st = { a: 0 };
+    s.tl.to(st, {
+      a: 1,
+      duration: 0.42,
+      ease: 'none',
+      onUpdate: () => {
+        const ang = st.a * 22;
+        const y = st.a * 2.1;
+        const r = 0.18 + st.a * 0.22;
+        const p = base.clone().addScaledVector(s.up, y).addScaledVector(s.right, Math.cos(ang) * r).addScaledVector(s.toCam, Math.sin(ang) * r * 0.6);
+        licks(s, p, { count: 5, size: [0.16, 0.26], speed: [0.4, 1], life: [0.25, 0.4] });
+      },
+    }, 0.3);
+    s.at(0.3, () => {
+      s.fx.light(s.p(1.4, 0.2, 0.3), { color: '#FFC72C', intensity: 6, duration: 0.45, distance: 4 });
+      s.fx.sfx('vfx_flame', { volume: 0.35, rate: 1.0 });
+    });
+  },
+
+  // Azula — twin jets of blue fire knife past the slab; then she conjures lightning, cold and blue-white: «Quasi non basta.»
+  azula: (s) => {
+    const BLUE = ['#EAF2FF', '#7FA8FF', '#2F6BFF'] as const;
+    for (const [i, y] of [0.5, 0.2].entries()) {
+      const from = s.p(-1.4, y, 0.1);
+      const to = s.p(-3.0, y + 0.55, -0.2);
+      s.at(i * 0.06, () => {
+        s.fx.beam(from, to, { color: '#4F86FF', width: 0.14, duration: 0.26, intensity: 3, attack: 0.03 });
+        licks(s, from, { color: BLUE, count: 10, dir: to.clone().sub(from).normalize(), cone: 0.25, speed: [2.5, 4], size: [0.12, 0.2] });
+      });
+    }
+    s.at(0, () => {
+      s.fx.light(s.p(-1.6, 0.4, 0.2), { color: '#4F86FF', intensity: 7, duration: 0.35, distance: 4 });
+      s.fx.sfx('vfx_flame', { volume: 0.35, rate: 1.3 });
+    });
+    const tip = s.p(1.35, 0.55, 0.1);
+    s.at(0.34, () => {
+      s.fx.bolt(tip, s.p(2.7, 1.7, -0.2), { color: '#CFE0FF', width: 0.05, duration: 0.3, intensity: 5, branches: 3, jitter: 0.12 });
+      s.fx.bolt(tip, s.p(2.9, 0.9, -0.2), { color: '#9FC0FF', width: 0.03, duration: 0.24, intensity: 4, branches: 2 });
+      glint(s, tip, { color: '#FFFFFF', size: 0.5 });
+      s.fx.light(tip, { color: '#BFD4FF', intensity: 7, duration: 0.25, distance: 4 });
+      s.fx.flash('#DDE8FF', 0.14, 0.2);
+      s.fx.sfx('mythic_thunder', { volume: 0.3, rate: 1.4 });
+    });
+    word(s, 'QUASI NON BASTA.', { t: 0.4, where: 'below', w: 1.6, font: 'serif', italic: true, fill: '#E6EEFF', stroke: '#8E0E0E', halo: '#2F6BFF', hold: 0.4 });
+  },
+
 };
 
 export default SET;
