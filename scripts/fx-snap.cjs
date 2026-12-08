@@ -54,8 +54,17 @@ const safe = key.replace(/[^a-z0-9-]+/gi, '_');
   let audit = null;
   let skipAudit = null;
   if (!args.includes('--no-audit')) {
-    const end = Math.max(total + 2400, marks[marks.length - 1] + 2400);
+    // speed ramps and hit-stops stretch the real playback past the timeline: find the moment the entrance really
+    // finishes, then audit after the 2.4 s grace its leftover effects get to fade (up to 12 s of overrun)
+    let end = Math.max(total, marks[marks.length - 1]);
     await page.evaluate((m) => window.__LAB.stepTo(m), end);
+    audit = await page.evaluate(() => window.__LAB.audit());
+    for (let extra = 0; !audit.finished && extra < 12000; extra += 250) {
+      end += 250;
+      await page.evaluate((m) => window.__LAB.stepTo(m), end);
+      audit = await page.evaluate(() => window.__LAB.audit());
+    }
+    await page.evaluate((m) => window.__LAB.stepTo(m), end + 2400);
     audit = await page.evaluate(() => window.__LAB.audit());
     await page.evaluate((k) => window.__LAB.prepare(k), key);
     await page.evaluate((m) => window.__LAB.stepTo(m), Math.round(total * 0.45));
