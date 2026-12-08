@@ -1482,8 +1482,8 @@ const ragingDemon: CinematicDef = {
     tl.to(aura.op, { value: 0.45, duration: 0.05, ease: 'power2.out' }, T_HERO - 0.05);
     tl.to(aura.op, { value: 0.85, duration: 0.6, ease: 'power1.inOut' }, T_HERO + 0.12);
     c.heroFrame(T_HERO, { color: '#FF6A3D', flareColor: '#FFD2B8', freeze: 0.08 });
-    // …and the kit's full-screen flash (0.22 × the post's ×3 gain, held by the freeze) would still bury the slab
-    // under a cream veil right as the title lands: same instant, called after it, so this softer one replaces it
+    // …and the kit's full-screen flash (×3 post gain, held by the freeze) must stay a blink under the additive 天:
+    // same instant, called after it, so this warmer, slightly softer one replaces the kit's
     tl.call(() => fx.flash('#FFE2C8', 0.08, 0.3), [], T_HERO);
     tl.call(() => fx.key({ color: mixHex(WARM_KEY, blood, 0.3), intensity: 1.0, angle: 0.25, duration: 0.6 }), [], T_HERO + 0.3);
 

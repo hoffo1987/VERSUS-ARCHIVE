@@ -122,7 +122,7 @@ const T_SHRUG = 4.92;
 const T_STAR = 5.1;
 const T_SETTLE = 5.75;
 
-/* ── the portrait (640 × 768, black background): pupils and face, fractions from top-left ─────────── */
+/* ── the portrait (640 × 768, cut-out on transparent): pupils and face, fractions from top-left ──── */
 const IMG_PUPIL_L: readonly [number, number] = [0.375, 0.21]; // screen-left (his right eye)
 const IMG_PUPIL_R: readonly [number, number] = [0.625, 0.21]; // screen-right: his LEFT eye, the one that burns
 const FACE_FOCUS: readonly [number, number] = [0.5, 0.24];
@@ -508,7 +508,8 @@ const gasterFlash: CinematicDef = {
       fx.add(pillars);
     }
 
-    // the giant (built now, invisible): the portrait as a spectral ghost of light — black background vanishes
+    // the giant (built now, invisible): the portrait as a spectral ghost of light — the kit's cutout keeps it a
+    // clean silhouette (no junk from the transparent area's RGB)
     const giant = c.apparition(T_S2 + 0.02, {
       look: 'spectral',
       colorA: '#86A9FF',

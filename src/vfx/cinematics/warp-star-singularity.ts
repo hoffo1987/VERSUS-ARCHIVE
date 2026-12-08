@@ -18,7 +18,6 @@ import {
   length,
   clamp,
   smoothstep,
-  texture,
   instancedBufferAttribute,
   modelViewMatrix,
   normalView,
@@ -592,7 +591,7 @@ const warpStarSingularity: CinematicDef = {
       }
     });
 
-    /* ── the giant (alpha-masked: the portrait's transparent background must not show as a grey card) ── */
+    /* ── the giant (the kit's `cutout` masks it on the portrait's alpha: a clean round silhouette, no card) ── */
     const giant = c.apparition(T_GIANT, {
       look: 'duotone',
       colorA: PLUM,
@@ -608,11 +607,6 @@ const warpStarSingularity: CinematicDef = {
       out: 0.05,
       opacity: 0.94,
     });
-    {
-      const gm = giant.mesh.material as THREE.MeshBasicNodeMaterial;
-      const alpha = texture(c.portrait.texture, uv()).a;
-      gm.opacityNode = (gm.opacityNode as THREE.Node<'float'>).mul(smoothstep(0.35, 0.9, alpha));
-    }
 
     const sparkle = (count: number, spread: number) => {
       starRoot.getWorldPosition(wp);

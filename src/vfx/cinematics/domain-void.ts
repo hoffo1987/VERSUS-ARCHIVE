@@ -626,7 +626,7 @@ const domainVoid: CinematicDef = {
     });
     const app = c.apparition(T_TENKAI + 0.02, {
       look: 'duotone',
-      colorA: '#0A1838',
+      colorA: '#16306A',
       colorB: '#DDF3FF',
       at: [0, 3.55, -3.9],
       height: 5.8,

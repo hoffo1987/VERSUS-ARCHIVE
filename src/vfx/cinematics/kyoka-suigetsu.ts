@@ -14,7 +14,6 @@ import {
   abs,
   max,
   mix,
-  mul,
   dot,
   fract,
   hash,
@@ -1286,15 +1285,6 @@ const kyokaSuigetsu: CinematicDef = {
       scaleFrom: 0.94,
       intensity: 1.15,
     });
-    {
-      // kit gap: the apparition shades the image by luminance only, so a cut-out portrait would show its
-      // transparent background; mask it with the portrait's own alpha (built now, compiled with the cutscene)
-      const am = app.mesh.material as THREE.MeshBasicNodeMaterial;
-      if (am.opacityNode) {
-        am.opacityNode = mul(am.opacityNode as unknown as ReturnType<typeof float>, texture(c.portrait.texture, uv()).a);
-        am.needsUpdate = true;
-      }
-    }
     tl.fromTo(app.warp, { value: 0.7 }, { value: 0.12, duration: 0.9, ease: 'power2.out', immediateRender: false }, T_S3 + 0.04);
 
     c.caption(T_S3 + 0.08, {

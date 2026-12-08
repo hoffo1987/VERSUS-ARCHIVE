@@ -875,34 +875,6 @@ function makeHalo(fx: FxScope): Halo {
   return { mesh, op, line };
 }
 
-/* ── the portrait matted on black, for the apparition ──────────────────────
-   The kit's apparition reads RGB only, and this TotK key art is a transparent webp whose empty pixels still carry
-   red colour bleed (alpha 0): the spectral ghost lit them as a red slab with hard rectangular edges. A one-off
-   canvas (≤ 1024 px, built at build time) with the image composited on black keeps the ghost to the figure. */
-function mattedPortrait(fx: FxScope, src: THREE.Texture): THREE.Texture {
-  const img = src.image as (CanvasImageSource & { width?: number; height?: number }) | undefined;
-  if (!img?.width || !img.height) return src;
-  const k = Math.min(1, 1024 / Math.max(img.width, img.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(img.width * k);
-  c.height = Math.round(img.height * k);
-  const g = c.getContext('2d');
-  if (!g) return src;
-  try {
-    g.fillStyle = '#000000';
-    g.fillRect(0, 0, c.width, c.height);
-    g.drawImage(img, 0, 0, c.width, c.height);
-  } catch {
-    return src;
-  }
-  const tex = fx.track(new THREE.CanvasTexture(c));
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.generateMipmaps = false;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  return tex;
-}
-
 /* ────────────────────────────────────────────────────────────────────────── */
 
 const triforceOfPower: CinematicDef = {
@@ -1182,8 +1154,9 @@ const triforceOfPower: CinematicDef = {
     tl.fromTo(gloom.heat, { value: 2.2 }, { value: 1, duration: 0.6, ease: 'power2.out', immediateRender: false }, T_GLOOM + 0.02);
     c.tableQuake(T_GLOOM + 0.05, { height: 0.07, tilt: 0.06, duration: 0.45, stagger: 0.02 });
 
-    // the Demon King in the haze (c.apparition's timing, on the matted portrait — see mattedPortrait)
-    const king = createApparition(fx, mattedPortrait(fx, portraitTexture(slab)), {
+    // the Demon King in the haze (c.apparition's timing). The TotK key art is a transparent webp whose empty pixels
+    // carry red colour bleed: the kit's cutout (default) keys them out, so the ghost stays on the figure.
+    const king = createApparition(fx, portraitTexture(slab), {
       look: 'spectral',
       colorA: '#FF5230',
       colorB: GOLD,
