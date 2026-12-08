@@ -438,8 +438,15 @@ function makeGiant(fx: FxScope, tex: THREE.Texture, blue: string, ice: string) {
   const imgTop = float(1).sub(img.y);
   const ex = length(vec2(img.x.sub(0.86).div(0.13), imgTop.sub(0.5).div(0.21)));
   const skull = float(1).sub(smoothstep(0.7, 0.72, img.x).mul(smoothstep(0.57, 0.53, imgTop)));
+  // the big face's jaw/neck edge and the blue watch rings at the poster's foot leak through the key as a
+  // sliver beside his raised hand: cut everything right of x≈0.725 (0.775 only where his fingertips reach,
+  // 0.68 below his hands)
+  const fingers = smoothstep(0.585, 0.6, imgTop).mul(smoothstep(0.715, 0.7, imgTop));
+  const xLim = mix(mix(float(0.725), float(0.775), fingers), float(0.68), smoothstep(0.72, 0.74, imgTop));
+  const side = smoothstep(xLim.add(0.006), xLim.sub(0.006), img.x);
   const frame = smoothstep(0.95, 1.1, ex)
     .mul(skull)
+    .mul(side)
     .mul(smoothstep(0.0, 0.05, q.x))
     .mul(smoothstep(1.0, 0.95, q.x))
     .mul(smoothstep(0.0, 0.06, q.y));
@@ -483,7 +490,7 @@ function makeGiant(fx: FxScope, tex: THREE.Texture, blue: string, ice: string) {
   const hc = fract(sin(dot(cell, vec2(127.1, 311.7))).mul(43758.5453));
   const dotm = smoothstep(0.44, 0.1, length(fract(cp).sub(0.5))).mul(step(hc, 0.62));
   const tw = sin(time.mul(11.0).add(hc.mul(40.0))).mul(0.35).add(0.75);
-  const af = u.atoms.mul(1.3).sub(n2.mul(0.3)).sub(float(1).sub(q.y).mul(0.0));
+  const af = u.atoms.mul(1.3).sub(n2.mul(0.3));
   const av = smoothstep(0.0, 0.08, af.sub(n.mul(0.25))).mul(float(1).sub(sv.mul(0.92)));
   const wA = body.mul(dotm).mul(av).mul(tw);
 
@@ -1063,7 +1070,6 @@ const atomicReassemble: CinematicDef = {
     const dustDir = new THREE.Vector3();
     const nucP = C.clone().add(new THREE.Vector3(0, 0, 0.06));
     for (let t = T_FIELD + 0.02; t < T_TEAR_END; t += 0.035) {
-      const k = (t - T_FIELD) / (T_TEAR_END - T_FIELD);
       tl.call(() => {
         const frontQ = Math.min(1, Math.max(0, 1.06 - giant.tear.value * 1.14));
         const span = frontQ > 0.86 ? 0.12 : frontQ > 0.55 ? 0.7 : 0.32;
@@ -1087,7 +1093,6 @@ const atomicReassemble: CinematicDef = {
           });
         }
       }, [], t);
-      void k;
     }
     tl.to(nuc, { core: 0.05, halo: 0.95, duration: 0.6, ease: 'power1.in' }, T_FIELD + 0.2);
     tl.call(() => {
@@ -1258,8 +1263,6 @@ const atomicReassemble: CinematicDef = {
         giantRoot.localToWorld(eyeW.copy(e));
         fx.burst({ count: 1, at: eyeW, life: 0.5, size: 0.42, endScale: 0.25, color: WHITE_HOT, shape: 'star', spin: 1.6, intensity: 4.5 });
       }
-      // the table's slabs float up in his field
-      for (const a of adrift) a.g.updateMatrixWorld();
     }, [], T_IGNITE);
     for (const a of adrift) {
       const delay = Math.min(0.25, a.p0.length() * 0.025);

@@ -15,7 +15,7 @@ import {
   min,
   mix,
   mx_noise_float,
-  normalLocal,
+  normalGeometry,
   normalView,
   positionLocal,
   sin,
@@ -131,11 +131,11 @@ const END = 6.0;
 
 /** Yellow/black hazard strobe after the snap: [time, slab visible, flash strength]. */
 const STROBE: readonly (readonly [number, boolean, number])[] = [
-  [T_S6, true, 0.3],
+  [T_S6, true, 0.18],
   [T_S6 + 0.04, false, 0],
-  [T_S6 + 0.075, true, 0.36],
+  [T_S6 + 0.075, true, 0.22],
   [T_S6 + 0.105, false, 0],
-  [T_S6 + 0.14, true, 0.22],
+  [T_S6 + 0.14, true, 0.12],
 ];
 
 /* ── Bill geometry (local units; the whole figure is scaled by BILL_S) ───── */
@@ -888,7 +888,8 @@ function makeEyeballMat(fx: FxScope, lid: THREE.InstancedBufferAttribute): THREE
   const uWhite = uniform(new THREE.Color(HOT));
   const open = instancedBufferAttribute<'float'>(lid, 'float');
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
-  const n = normalLocal;
+  // the sphere's own normal (normalLocal is already instance-transformed: the iris would face world +z, not the lens)
+  const n = normalGeometry;
   const irisM = smoothstep(0.7, 0.74, n.z);
   const limbus = smoothstep(0.68, 0.71, n.z).sub(smoothstep(0.72, 0.76, n.z)).max(0.0);
   const pupil = smoothstep(0.88, 0.9, n.z);
@@ -1067,11 +1068,12 @@ const weirdmageddon: CinematicDef = {
         const ox = base.x + Math.cos(a) * o.rad;
         const oy = o.h + Math.sin(orbAng * 1.7 + o.bob) * 0.12;
         const oz = base.z + Math.sin(a) * o.rad;
-        dummy.position.set(
-          lerp(lerp(hx, ox, bl), SIG.x, ge),
-          lerp(lerp(hy, oy, bl), SIG.y, ge),
-          lerp(lerp(hz, oz, bl), SIG.z, ge),
-        );
+        const px = lerp(hx, ox, bl);
+        const pz = lerp(hz, oz, bl);
+        // a bat crossing in front of Bill swoops over his hat instead of covering his eye
+        const fz = clamp01((pz - SIG.z - 0.3) / 0.5) * clamp01(1 - Math.abs(px - SIG.x) / 1.0);
+        const py = lerp(hy, oy, bl) + fz * fz * (3 - 2 * fz) * 1.15;
+        dummy.position.set(lerp(px, SIG.x, ge), lerp(py, SIG.y, ge), lerp(pz, SIG.z, ge));
         // every eye stares at the lens, with a little nervous saccade
         lookT.set(
           camPos.x + Math.sin(i * 1.7 + clock * 2.1) * 0.4,
@@ -1237,12 +1239,13 @@ const weirdmageddon: CinematicDef = {
       fx.shake(0.18);
       fx.burst({ count: 1, at: tmp.copy(SIG).setY(SIG.y + EYE_Y * BILL_S).setZ(SIG.z + 0.15), life: 0.3, size: 0.9, endScale: 2.4, color: GOLD_HOT, shape: 'ring', intensity: 2.2 });
     }, [], T_OPEN);
-    tl.call(() => fx.post('invert', 0, 0.001, 'none'), [], T_OPEN + 0.07);
-    tl.call(() => fx.post('invert', 1, 0.001, 'none'), [], T_OPEN + 0.1);
+    // keep the stutter short: the negative of the grey Mindscape is an almost white screen
+    tl.call(() => fx.post('invert', 0, 0.001, 'none'), [], T_OPEN + 0.04);
+    tl.call(() => fx.post('invert', 1, 0.001, 'none'), [], T_OPEN + 0.07);
     tl.call(() => {
-      fx.post('invert', 0, 0.06, 'power1.in');
+      fx.post('invert', 0, 0.035, 'power1.out');
       fx.post('saturation', 1.12, 0.3);
-    }, [], T_OPEN + 0.15);
+    }, [], T_OPEN + 0.1);
 
     // the pupil darts to P1, then to P2 — a pink zap hits the table each time
     const zap = (t: number, side: number): void => {
@@ -1565,7 +1568,8 @@ const weirdmageddon: CinematicDef = {
       rt.call(() => {
         fx.post('invert', 0, 0.001, 'none');
         fx.post('saturation', 1.15, 0.25);
-        fx.flash(GOLD_HOT, 0.3, 0.18);
+        // kept light: the hazard strobe right after stacks its own yellow flashes on top
+        fx.flash(GOLD_HOT, 0.16, 0.14);
       }, [], 0.045);
       fx.edgeGlow(YELLOW, 0, 0.2);
       fx.haze(YELLOW, 0.4, 0.4);

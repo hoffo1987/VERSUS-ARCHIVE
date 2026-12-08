@@ -90,7 +90,7 @@ alla posa di gioco. Non lasciare il roll ≠ 0 alla fine (il director lo azzera 
 ### Il personaggio in scena
 | | |
 |---|---|
-| `c.apparition(t, { look, at, height, colorA, colorB, from, in, hold, out, rise, scaleFrom, opacity, facing, mirror, feather })` | **il ritratto gigante nella foschia** (default dietro il piedistallo, alto 5.2). `look`: `'duotone'` (poster editoriale, ombre→A luci→B), `'ink'` (stencil a due toni), `'hologram'` (scanline additive), `'spectral'` (fantasma di luce). Dissolvenza con bordo bruciato in B, `from`: `'up'/'down'/'center'/'noise'`. Il handle espone uniform da animare: `reveal`, `opacity`, `intensity`, `glitch` (strappi), `warp` (increspature), `negative`, `colorA`, `colorB`, e `mesh` (posizione/scala). |
+| `c.apparition(t, { look, at, height, colorA, colorB, from, in, hold, out, rise, scaleFrom, opacity, facing, mirror, feather, cutout })` | **il ritratto gigante nella foschia** (default dietro il piedistallo, alto 5.2). `look`: `'duotone'` (poster editoriale, ombre→A luci→B), `'ink'` (stencil a due toni), `'hologram'` (scanline additive), `'spectral'` (fantasma di luce). Dissolvenza con bordo bruciato in B, `from`: `'up'/'down'/'center'/'noise'`. Il handle espone uniform da animare: `reveal`, `opacity`, `intensity`, `glitch` (strappi), `warp` (increspature), `negative`, `colorA`, `colorB`, e `mesh` (posizione/scala). `cutout` (default true) rispetta l'alfa del ritratto: un ritratto scontornato diventa una silhouette. Profondità sicura `z` ≈ −3.6…−3.9 (oltre −3.9 finisce dietro il muro di fondo). |
 | `c.cutIn(t, { focus, zoom, label, sublabel, from, y, height, slant, look, colorA, colorB, labelFont, in, hold, out, seed })` | **cut-in da picchiaduro**: banda inclinata con il crop del ritratto, scie di velocità, scritta enorme. **`focus` = [x, y] frazione dell'immagine da in alto a sinistra** sul punto da inquadrare (tra gli occhi): **aprilo e calibralo** su `public/assets/portraits/<id>.*` (leggi l'immagine con Read). `zoom` = frazione dell'altezza immagine visibile (0.12 occhi, 0.3 volto intero). Ritorna la banda con `window`, `art`, `geom` e `toWindow(x, y)` (punto dell'immagine → px nella finestra, prima dello zoom 1.22→1.04 dell'arte attorno al centro) per aggiungere bagliori sugli occhi ecc. |
 | `c.caption(t, { line, speaker?, original?, hold?, cps?, bar? })` | **sottotitolo** battuto a macchina nella banda inferiore: la battuta iconica (in italiano; l'originale — kanji, inglese — in `original`). Max ~60 caratteri. Ritorna la durata. |
 | `c.stamp(t, { text, x, y, size, rotate, color, hollow, font, enter, hold, out, blend })` | scritta cinetica a tutto schermo («OK.», «ゴゴゴ», «WRYYY», onomatopee). `font`: `'syne' 'display' 'archivo' 'mono' 'cjk' 'serif'` · `enter`: `'slam' 'pop' 'wipe' 'fade'` |
@@ -104,7 +104,7 @@ alla posa di gioco. Non lasciare il roll ≠ 0 alla fine (il director lo azzera 
 | `c.blackout(t, {ambience, exposure, key, duration})` · `c.lightsUp(t, …)` | sala al buio / luci in parte di nuovo su |
 | `c.ramp(t, scale, { in, hold, out })` | **ralenti** (0.15–0.4) di coreografia, particelle e camera; `hold` omesso = resta finché non chiami un altro ramp. Ricorda: allunga la durata reale |
 | `c.tableQuake(t, { height, tilt, duration, stagger })` | tutte le lastre del tavolo sobbalzano a onda dal piedistallo (anche `fx.jolt` segue ralenti e hit-stop) |
-| `c.heroFrame(t, { color?, freeze?, flare?, flareAt?, flareColor?, ring? })` | **il frame eroico** (metti `titleAt` qui). Il flare di default corre sul bordo superiore della targa, mai sopra il ritratto |
+| `c.heroFrame(t, { color?, freeze?, flare?, flareAt?, flareColor?, ring?, flash?, sweep? })` | **il frame eroico** (metti `titleAt` qui). `flash` (default 0.1) è un battito, non un lavaggio: alzalo solo su scene buie. Il flare di default corre sul bordo superiore della targa, mai sopra il ritratto |
 | `c.letterbox(t, v, dur)` | bande (il director le riapre a fine entrata) |
 
 E tutto l'`FxScope` (`ctx.fx`): `burst`, `stream`, `shockwave`, `slash`, `beam`, `pillar`, `sphere`, `bolt`,
@@ -158,7 +158,7 @@ Dev server condiviso già attivo su `http://127.0.0.1:5173` (non avviarne un alt
 npx tsc --noEmit -p tsconfig.json 2>&1 | grep 'cinematics/<id>' || echo OK
 
 # fotogrammi a istanti scelti (ms dall'inizio, preludio incluso) + contact sheet + audit di contratto
-node scripts/fx-snap.cjs cine:<id> /tmp/claude-0/s/582578335762/scratchpad/<id> 400,900,1500,2100,2700,3300,3900,4500,5100,5800
+node scripts/fx-snap.cjs cine:<id> /tmp/fx/<id> 400,900,1500,2100,2700,3300,3900,4500,5100,5800
 #   --no-audit per le iterazioni intermedie (più veloce); l'audit finale deve dare errors: [] e problems: []
 #   cine:<id>@<characterId> prova la cutscene con un altro personaggio
 ```
@@ -167,3 +167,22 @@ Guarda il contact sheet (`<outdir>/cine_<id>-sheet.png`, leggilo con Read) e i s
 ogni inquadratura è leggibile? il personaggio si riconosce subito? il cut-in inquadra davvero gli occhi? niente
 camera dentro il tavolo, niente schermo vuoto o bianco per più di un istante, niente elementi rimasti a fine
 corsa? Il rendering headless è WebGL2/SwiftShader: lento ma fedele.
+
+---
+
+## 5. Lezioni dal campo (43 cutscene)
+
+- **Il tempo dei segni di cattura è reale**: ramp e hit-stop allungano la riproduzione (anche +0.5 s a fine
+  sequenza). Sposta i segni di conseguenza.
+- **Overlay e ramp**: cut-in, didascalie e timbri vivono sulla timeline, quindi un `c.ramp` li rallenta. Falli
+  uscire prima del ramp o accorcia gli `hold`.
+- **Shader custom**: usa `fx.vfx.simTime` come orologio (rallenta con ramp e hit-stop), non il `time` di TSL.
+- **`c.apparition` con `rise`/`scaleFrom`** possiede posizione Y e scala per tutta la vita: per ri-inquadrare la
+  figura tra due shot scrivi i tuoi tween e lascia fuori quelle opzioni.
+- **Look dell'apparizione**: `'ink'` vuole ritratti ad alto contrasto; `'duotone'` è la scelta sicura per volti a
+  mezzi toni; i look additivi su ritratti con sfondo chiaro diventano un alone.
+- **Subito dopo `c.shot()`** la camera è ancora quella dello shot precedente fino al frame successivo: orienta le
+  mesh verso la camera in un `onUpdate`, non nello stesso `tl.call`.
+- **Flare e cut duri**: i flare ignorano la profondità e guardano la camera; un flare che sta ancora sfumando dopo
+  un taglio lava lo shot successivo.
+- **Prop vicino alla camera** devono partire nascosti: il preludio di 0.45 s porta la camera alla posa mitica.

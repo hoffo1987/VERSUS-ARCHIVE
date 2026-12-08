@@ -1394,8 +1394,9 @@ const supernovaWing: CinematicDef = {
     tl.fromTo(blade.glint, { value: -0.1 }, { value: 1.06, duration: T_SHING - T_GLINT, ease: 'power1.in', immediateRender: false }, T_GLINT);
     c.ramp(T_SHING - 0.03, 0.3, { in: 0.04, hold: 0.12, out: 0.08 });
     tl.call(() => {
-      fx.burst({ count: 1, at: bladeTip, life: 0.3, size: 0.42, endScale: 0.2, color: HOT, shape: 'star', intensity: 6, spin: 1.4 });
-      fx.burst({ count: 1, at: bladeTip, life: 0.22, size: 0.12, endScale: 0.4, color: MAKO, shape: 'dot', intensity: 3 });
+      // a twinkle, not a sunburst: the lens is ~1 unit from the point (0.14 ≈ a quarter of the frame height)
+      fx.burst({ count: 1, at: bladeTip, life: 0.26, size: 0.14, endScale: 0.15, color: HOT, shape: 'star', intensity: 4, spin: 1.4 });
+      fx.burst({ count: 1, at: bladeTip, life: 0.2, size: 0.05, endScale: 0.4, color: MAKO, shape: 'dot', intensity: 2.5 });
       fx.sfx('rarity_rare', { volume: 0.34, rate: 1.6 });
     }, [], T_SHING);
     // ...and keeps going: a hairline pre-traces the cut across the whole frame
@@ -1434,7 +1435,7 @@ const supernovaWing: CinematicDef = {
       fx.sfx('mythic_glass', { volume: 0.45, rate: 0.82 });
       fx.sfx('clash_hit', { volume: 0.4, rate: 0.62 });
       fx.sfx('card_whoosh', { volume: 0.6, rate: 0.62 });
-      fx.flash(MAKO, 0.12, 0.3);
+      fx.flash(MAKO, 0.07, 0.25);
       fx.light(center.clone().add(new THREE.Vector3(0, 1.0, 0.8)), { color: MAKO, intensity: 11, duration: 0.8 });
       fx.shake(0.48);
       fx.fov(6);
@@ -1553,7 +1554,8 @@ const supernovaWing: CinematicDef = {
         intensity: 2.2,
       });
     }, [], T_S6);
-    c.heroFrame(T_HERO, { color: '#BFEFD0', flare: false });
+    // saturated mako for the edge glow: a pale tint here washed the whole hero frame out to beige
+    c.heroFrame(T_HERO, { color: MAKO, flare: false });
     c.flare(T_HERO, slabPoint(ctx, 0, 0.84, 0.12, new THREE.Vector3()), { color: '#DFFFF0', width: 7, height: 0.45, in: 0.05, out: 0.9, peak: 0.85 });
     tl.call(() => fx.sfx('rarity_epic', { volume: 0.3, rate: 0.85 }), [], T_HERO);
     tl.call(() => {

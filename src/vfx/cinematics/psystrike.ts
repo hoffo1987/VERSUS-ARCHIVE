@@ -1481,7 +1481,8 @@ const psystrike: CinematicDef = {
 
     /* S7 · low hero angle, rising to the mythic pose */
     c.shot(T_S7, SHOT.hero({ yaw: 14, dist: 4.0, pitch: -7, fov: 46 }), {
-      to: SHOT.hero({ yaw: 4, dist: 3.55, pitch: -4, fov: 44 }),
+      // framed so the whole slab (grade plate included) clears the bottom band under the title
+      to: SHOT.hero({ yaw: 4, dist: 3.85, pitch: -4, fov: 44, target: [0, 1.56, -0.55] }),
       hold: T_HERO - T_S7 + 0.1,
       roll: 0.06,
       rollTo: 0,

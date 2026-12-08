@@ -803,6 +803,46 @@ const speedforceBlitz: CinematicDef = {
     };
 
     const tableSlabs = ctx.tableSlabs;
+    /*
+     * Local jolt for the table slabs. fx.jolt captures its "rest" when it STARTS, so a jolt that begins while a
+     * previous one is still airborne (sim-time gating drifts from the slowable timelines under ramps/hit-stops)
+     * bakes the lifted pose in, and the scope's restores then leave the slab off by a few mm. Here the rest pose
+     * is captured once, at build time; a new hop kills the previous one and always lands back on that pose.
+     */
+    const tBase = tableSlabs.map((s) => ({ p: s.group.position.clone(), r: s.group.rotation.clone() }));
+    const tHop: (ReturnType<FxScope['timeline']> | null)[] = tableSlabs.map(() => null);
+    const tUnslow: ((() => void) | null)[] = tableSlabs.map(() => null);
+    const endHop = (i: number): void => {
+      tHop[i]?.kill();
+      tHop[i] = null;
+      tUnslow[i]?.();
+      tUnslow[i] = null;
+    };
+    const hop = (i: number, height: number, tilt: number, dur: number): void => {
+      if (fx.isDisposed) return;
+      endHop(i);
+      const o = tableSlabs[i]!.group;
+      const b = tBase[i]!;
+      const h = fx.timeline();
+      tHop[i] = h;
+      tUnslow[i] = fx.vfx.registerSlowable(h);
+      h.eventCallback('onComplete', () => endHop(i));
+      h.to(o.position, { y: b.p.y + height, duration: dur * 0.22, ease: 'power2.out' });
+      h.to(o.rotation, { x: b.r.x + (Math.random() - 0.5) * tilt, z: b.r.z + (Math.random() - 0.5) * tilt, duration: dur * 0.22, ease: 'power2.out' }, 0);
+      h.to(o.position, { y: b.p.y, duration: dur * 0.5, ease: 'bounce.out' });
+      h.to(o.rotation, { x: b.r.x, z: b.r.z, duration: dur * 0.5, ease: 'elastic.out(1, 0.4)' }, '<');
+      h.call(() => {
+        o.position.copy(b.p);
+        o.rotation.copy(b.r);
+      });
+    };
+    fx.onDispose(() => {
+      for (let i = 0; i < tableSlabs.length; i++) {
+        endHop(i);
+        tableSlabs[i]!.group.position.copy(tBase[i]!.p);
+        tableSlabs[i]!.group.rotation.copy(tBase[i]!.r);
+      }
+    });
     const joltBusy = tableSlabs.map(() => -1);
     const slamPending = tableSlabs.map(() => false);
     const JOLT_R = 2.3;
@@ -810,8 +850,7 @@ const speedforceBlitz: CinematicDef = {
     let followLight: THREE.PointLight | null = null;
     let lastT = 0;
     let ringSpin = 0;
-    // jolt gating runs on SIM time: fx.jolt is slowable, and a jolt started over an unfinished one
-    // would capture the lifted pose as its 'rest' (table slabs not restored)
+    // lap hops are rate-limited on SIM time (the hop timelines are slowable too)
     let simNow = 0;
 
     fx.onUpdate((dt, now) => {
@@ -903,7 +942,7 @@ const speedforceBlitz: CinematicDef = {
           const d2 = segDist2(tp.x, tp.z);
           if (d2 < JOLT_R * JOLT_R) {
             const f = 1 - Math.sqrt(d2) / JOLT_R;
-            fx.jolt(tableSlabs[i]!.group, { height: 0.04 + 0.12 * f, tilt: 0.05 + 0.08 * f, duration: JOLT_DUR });
+            hop(i, 0.04 + 0.12 * f, 0.05 + 0.08 * f, JOLT_DUR);
             joltBusy[i] = simNow + JOLT_DUR + 0.05;
           }
         }
@@ -913,13 +952,13 @@ const speedforceBlitz: CinematicDef = {
           ctx.sm.key.aimAt(keyAim);
         }
       }
-      // the final shockwave: every slab on the table jumps (once it is free)
+      // the final shockwave: every slab on the table jumps (a hop still in the air is simply taken over)
       for (let i = 0; i < tableSlabs.length; i++) {
-        if (!slamPending[i] || simNow < joltBusy[i]!) continue;
+        if (!slamPending[i]) continue;
         slamPending[i] = false;
         const tp = tableSlabs[i]!.group.position;
         const f = clamp01(1 - Math.hypot(tp.x - R.x, tp.z - R.z) / 9);
-        fx.jolt(tableSlabs[i]!.group, { height: 0.12 + 0.22 * f, tilt: 0.1 + 0.12 * f, duration: 0.5 });
+        hop(i, 0.12 + 0.22 * f, 0.1 + 0.12 * f, 0.5);
         joltBusy[i] = simNow + 0.5 + 0.05;
       }
       lastT = T;

@@ -119,7 +119,7 @@ const T_UP = 2.98;
 const T_S5 = 3.22;
 const T_FIRE = 3.24;
 const T_FREEZE = 3.56;
-const T_CUTIN = 3.6;
+const T_CUTIN = 3.58;
 const T_S6 = 4.02;
 const T_GLINT = 4.2;
 const T_DROP = 4.42;
@@ -1314,9 +1314,10 @@ const bulletTime: CinematicDef = {
       labelFont: 'mono',
       labelColor: '#E9FFF0',
       sublabel: 'bullet time · il proiettile non esiste',
-      in: 0.12,
-      hold: 0.42,
-      out: 0.12,
+      // gone by the S6 cut, so the band never hides the macro's subject
+      in: 0.1,
+      hold: 0.26,
+      out: 0.1,
       seed: 7,
     });
     {
@@ -1347,11 +1348,11 @@ const bulletTime: CinematicDef = {
           ),
         );
       }
-      tl.fromTo(glare, { opacity: 0 }, { opacity: 0.85, duration: 0.08, immediateRender: false }, T_CUTIN + 0.1);
+      tl.fromTo(glare, { opacity: 0 }, { opacity: 0.85, duration: 0.08, immediateRender: false }, T_CUTIN + 0.08);
       tl.fromTo(
         glare,
         { backgroundPosition: '0px 0%, 0px 0%' },
-        { backgroundPosition: '0px 0%, 0px 100%', duration: 0.5, ease: 'none', immediateRender: false },
+        { backgroundPosition: '0px 0%, 0px 100%', duration: 0.38, ease: 'none', immediateRender: false },
         T_CUTIN + 0.08,
       );
     }

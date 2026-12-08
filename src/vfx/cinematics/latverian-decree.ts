@@ -37,14 +37,14 @@ import { cutscene, SHOT, orbit, el } from '../cutscene';
  *  I · PRESAGIO
  *  S1 0.00–1.10  «LA LEGIONE»  Wide, low, frontal, past the dark pedestal into the depths of the vault. Blackout.
  *                One by one, from the centre out, twenty-one pairs of crimson eye-slits ignite in the dark — three
- *                tiers of hooded iron masks: the DOOMBOT legion (instanced TSL masks: hood, face plate, brow, mouth
- *                grille, angry slits). Servo ticks. At 0.84 a distant green lightning flash lights the whole army
+ *                tiers of hooded iron sentinels: the robot legion (instanced TSL figures: hood, plain visor plate,
+ *                angry slits). Servo ticks. At 0.84 a distant green lightning flash lights the whole army
  *                for a blink, then only the eyes remain. The camera creeps in.
  *                Caption (third person, of course): «Inginocchiatevi davanti a Destino.» (Kneel before Doom!)
  *                SFX: mythic_rumble (low, until the freeze) · vfx_mech + stat_tick servos · far mythic_thunder.
  *  S2 1.10–1.92  «IL SIGILLO»  Hard cut, high crane over the pedestal, slowly orbiting: Doom's arcane sigil
  *                pen-traces itself on the disc (double ring, 24 ticks, hexagram), an emerald pillar with a gunmetal
- *                core erupts out of it, and twelve geometric runes (a tiny Doom mask among them) shoot out and
+ *                core erupts out of it, and twelve geometric runes (a heraldic shield at their head) shoot out and
  *                write themselves into a CROWN above, a tilted armillary ring of gunmetal runes counter-rotating.
  *                SFX: mythic_portal (the sorcery) · vfx_aura (the pillar).
  *
@@ -60,11 +60,11 @@ import { cutscene, SHOT, orbit, el } from '../cutscene';
  *                Fighting-game CUT-IN on the iron mask, from the left, the eyes behind the slits glowing crimson
  *                (glows composited on the exact eyes of the art): «DESTINO». SFX: mythic_charge · clash_standoff.
  *  S5 3.66–4.55  «IL DECRETO»  Kneeling camera, looking up at the throne. 3.80 Doom commands — SILENCE: the rumble
- *                cuts, both rings stop dead (the mask rune lands front and centre), the vault goes black, Doom's
+ *                cuts, both rings stop dead (the shield rune lands front and centre), the vault goes black, Doom's
  *                eyes IGNITE behind the mask on the slab, every eye of the legion flares with him, and every rune
  *                throws a thin lock-on thread to the glass. SPEED RAMP (0.28): the runes wind back and fly in
  *                along their threads in slow motion… 3.99 DECREED — full speed again, hit-stop, the runes SLAM flat
- *                onto the glass and leave the royal SEAL OF LATVERIA (double ring, the crown over Doom's mask)
+ *                onto the glass and leave the royal SEAL OF LATVERIA (double ring, the crown over a heraldic shield)
  *                burning over his face; the giant projection tears apart; shockwaves, gunmetal
  *                sparks, steel shards, emerald fissures across the pedestal, the pillar swallowed; camera punch-in.
  *                SFX: vfx_mech (the command) · card_whoosh (slow-mo) · mythic_thunder + clash_hit (the stamp).
@@ -78,7 +78,7 @@ import { cutscene, SHOT, orbit, el } from '../cutscene';
  *                brow with a metallic ting (rarity_rare). settle 6.08 → 6.28 (nothing over the portrait after 4.56).
  *
  *  Source nods: Doom speaks of himself in the third person · «Kneel before Doom!» and the whole table bowing to it ·
- *  the Doombot legion (which one is the real Doom?) · Doom's giant holographic broadcasts · technomagic, sorcery and
+ *  an army of armoured robot sentinels · Doom's giant holographic broadcasts · technomagic, sorcery and
  *  science fused in one armour · the
  *  iron mask with burning eyes behind the slits · the royal seal and crown of Latveria · the portrait's Doom
  *  wielding the hammer of thunder (hence the lightning, his sfxKey).
@@ -106,7 +106,7 @@ const S4 = 2.95;
 const S5 = 3.66;
 const S6 = 4.55;
 const S7 = 5.1;
-/** Doombot legion: first ignition, stagger, the lightning that reveals the whole army. */
+/** Sentinel legion: first ignition, stagger, the lightning that reveals the whole army. */
 const T_LEG = 0.05;
 const LEG_STAG = 0.03;
 const T_LEG_FLASH = 0.84;
@@ -147,7 +147,7 @@ const GB = 0.23;
 const LEAN = 0.24;
 const HW_RUNE = 0.032;
 const TWO_PI = Math.PI * 2;
-/** Doombot mask quad (world units). */
+/** Sentinel quad (world units). */
 const LEG_W = 1.3;
 const LEG_H = 1.6;
 
@@ -205,7 +205,7 @@ const spinB = (T: number): number => {
   const k = Math.max(0, t - T_BOLTS);
   return -(0.8 * t + 0.85 * k * k);
 };
-/** Crown phase offset so the mask rune (index 0) faces the camera when the rings freeze. */
+/** Crown phase offset so the shield rune (index 0) faces the camera when the rings freeze. */
 const PHI_A0 = TWO_PI - spinA(T_FREEZE);
 const PHI_B0 = 0.4;
 
@@ -231,14 +231,11 @@ const ticks = (n: number, r0: number, r1: number, phase = 0): Stroke[] =>
 const scaled = (strokes: readonly Stroke[], s: number, dx = 0, dy = 0): Stroke[] =>
   strokes.map((st) => ({ pts: st.pts.map((p): P2 => [p[0] * s + dx, p[1] * s + dy]), closed: st.closed }));
 
-const MASK: Stroke[] = [
-  loop([-0.3, 0.46], [0.3, 0.46], [0.37, 0.04], [0.2, -0.46], [-0.2, -0.46], [-0.37, 0.04]),
-  line([-0.25, 0.13], [-0.07, 0.13]),
-  line([0.07, 0.13], [0.25, 0.13]),
-  line([0, 0.4], [0, 0.21]),
-  line([-0.1, -0.12], [-0.1, -0.34]),
-  line([0, -0.1], [0, -0.37]),
-  line([0.1, -0.12], [0.1, -0.34]),
+/** The sovereign's mark: a heraldic shield quartered by a cross (the head of the crown ring). */
+const SHIELD: Stroke[] = [
+  loop([-0.34, 0.46], [0.34, 0.46], [0.34, 0.02], [0, -0.48], [-0.34, 0.02]),
+  line([0, 0.38], [0, -0.34]),
+  line([-0.26, 0.16], [0.26, 0.16]),
 ];
 const TRI: Stroke[] = [loop([0, 0.5], [0.433, -0.25], [-0.433, -0.25]), line([0, 0.14], [0, -0.1])];
 const CROSS_CIRCLE: Stroke[] = [circle(0.34), line([0, 0.5], [0, -0.5]), line([-0.5, 0], [0.5, 0])];
@@ -257,7 +254,7 @@ const SPEAR: Stroke[] = [line([0, -0.5], [0, 0.5]), line([-0.2, 0.26], [0, 0.5],
 const CONCENTRIC: Stroke[] = [circle(0.42), circle(0.17, 18)];
 const ZIGZAG: Stroke[] = [line([-0.24, 0.5], [0.16, 0.06], [-0.16, -0.06], [0.24, -0.5])];
 
-const CROWN_GLYPHS = [MASK, TRI, CROSS_CIRCLE, TRIGRAM, DIAMOND, ZIGZAG, TRI_CIRCLE, HOURGLASS, SPEAR, CHEVRONS, SQUARE_X, CONCENTRIC];
+const CROWN_GLYPHS = [SHIELD, TRI, CROSS_CIRCLE, TRIGRAM, DIAMOND, ZIGZAG, TRI_CIRCLE, HOURGLASS, SPEAR, CHEVRONS, SQUARE_X, CONCENTRIC];
 const ORBIT_GLYPHS = [CONCENTRIC, CHEVRONS, TRI, SQUARE_X, ZIGZAG, CROSS_CIRCLE, DIAMOND, TRIGRAM, HOURGLASS, SPEAR];
 
 /** Pedestal sigil (world units, flat in xy — laid down on the disc by the mesh rotation). */
@@ -273,8 +270,8 @@ const SIGIL: Stroke[] = [
 /** The royal crown of Latveria (sits above the mask inside the seal's inner ring). */
 const CROWN: Stroke[] = [loop([-0.1, 0.255], [0.1, 0.255], [0.1, 0.325], [0.05, 0.283], [0, 0.345], [-0.05, 0.283], [-0.1, 0.325])];
 
-/** The royal seal stamped on the glass: double ring, 12 ticks, the crown of Latveria over Doom's mask. */
-const SEAL: Stroke[] = [circle(0.445, 64), circle(0.39, 60), ...ticks(12, 0.398, 0.437, Math.PI / 12), ...CROWN, ...scaled(MASK, 0.5, 0, -0.03)];
+/** The royal seal stamped on the glass: double ring, 12 ticks, the crown of Latveria over the heraldic shield. */
+const SEAL: Stroke[] = [circle(0.445, 64), circle(0.39, 60), ...ticks(12, 0.398, 0.437, Math.PI / 12), ...CROWN, ...scaled(SHIELD, 0.46, 0, -0.04)];
 
 /**
  * Technomagic circuit for the slab's back (slab-body units, flat in xy): a rune core (double ring, inverted
@@ -477,10 +474,10 @@ interface Legion {
 }
 
 /**
- * THE DOOMBOT LEGION — 21 hooded iron masks standing in three tiers in the dark at the back of the vault, one
- * instanced quad each, drawn entirely in TSL: an oval hood with a top-lit emerald rim and a black opening, Doom's
- * face plate (wide cheekbones tapering to the chin, under-lit emerald, steel edge highlight), the brow ridge, the
- * forehead crest, the mouth grille, and the two angry eye-slits (white-hot core, crimson halo, anamorphic streak).
+ * THE SENTINEL LEGION — 21 hooded iron sentinels standing in three tiers in the dark at the back of the vault, one
+ * instanced quad each, drawn entirely in TSL: an oval hood with a top-lit emerald rim and a black opening, a
+ * plain visor plate (under-lit emerald, steel edge highlight) and two angry eye-slits (white-hot core, crimson halo,
+ * anamorphic streak) — generic armoured sentinels, not a likeness.
  * Each mask ignites at T_LEG + index·LEG_STAG (index = centre-out order): the eyes flare on like a servo waking
  * up, then smoulder with a slow per-unit breathing; `lit` reveals every silhouette for a lightning blink.
  */
@@ -532,12 +529,6 @@ function makeLegion(fx: FxScope, clock: FU): Legion {
   const dx = ax.sub(halfW);
   const plate = smoothstep(0.006, -0.004, dx).mul(smoothstep(-0.262, -0.25, y)).mul(smoothstep(0.205, 0.193, y));
   const plateEdge = plate.mul(smoothstep(-0.02, -0.004, dx));
-  const grille = smoothstep(0.006, 0.002, abs(ax.sub(0.024)))
-    .add(smoothstep(0.006, 0.002, abs(ax.sub(0.068))))
-    .mul(step(-0.215, y))
-    .mul(step(y, -0.085));
-  const brow = smoothstep(0.007, 0.0, abs(y.sub(0.125))).mul(step(ax, 0.155));
-  const crest = smoothstep(0.005, 0.0, ax).mul(step(0.13, y)).mul(step(y, 0.2));
   // eye slits, angry: the inner ends lower
   const ex = ax.sub(0.074);
   const ey = y.sub(0.066).sub(ex.mul(0.32));
@@ -548,10 +539,7 @@ function makeLegion(fx: FxScope, clock: FU): Legion {
   const under = smoothstep(0.22, -0.26, y);
   const plateCol = mix(color(GUN).mul(0.07), color(EMERALD).mul(0.5), under.mul(0.6))
     .add(color(STEEL_HI).mul(plateEdge.mul(0.32)))
-    .add(color(STEEL_HI).mul(crest.mul(0.4)))
-    .mul(float(1).sub(grille.mul(0.85)))
-    .mul(float(1).sub(brow.mul(0.6)))
-    .add(color(STEEL_HI).mul(plateEdge.add(crest).mul(lit.mul(1.2))))
+    .add(color(STEEL_HI).mul(plateEdge.mul(lit.mul(1.2))))
     .add(color(GUN).mul(lit.mul(0.12)));
   const hoodCol = color('#0A1A0F')
     .mul(0.55)
@@ -1493,7 +1481,6 @@ const latverianDecree: CinematicDef = {
     c.move(S7 + 0.36, SHOT.mythic(), T_SETTLE - S7 - 0.3, 'power2.inOut');
     tl.to(g.rotation, { x: rest.rotation.x, duration: 0.38, ease: 'power2.inOut' }, T_RAISE);
     c.heroFrame(T_HERO);
-    tl.call(() => slab.sweep(0.55, 1.6), [], T_HERO + 0.3);
 
     settle(ctx, tl, T_SETTLE, 0.2);
     tl.call(() => {

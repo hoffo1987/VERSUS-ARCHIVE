@@ -1088,7 +1088,9 @@ const ultrakillRicochet: CinematicDef = {
     }
     squash(ctx, tl, T_SLAM, 0.14, 0.34);
     rattle(ctx, tl, T_SLAM + 0.01, 0.022, 0.22, 6);
-    rankUp(R_UK, T_SLAM, 0.9);
+    // a light punch only: the word is ~2× wider than a letter rank and, scaled from the right edge, a big
+    // punch spills across the slab right on the slam frame
+    rankUp(R_UK, T_SLAM, 0.28);
     tl.fromTo(hud.bonus, { opacity: 0, x: 30 }, { opacity: 1, x: 0, duration: 0.04, ease: 'power3.out', immediateRender: false }, T_SLAM);
     tl.call(() => {
       fx.sfx('card_place', { volume: 0.8 });

@@ -57,6 +57,12 @@ export interface ApparitionOptions {
   intensity?: number;
   /** Oval feather of the frame: 1 = soft oval vignette (default), 0 = the full rectangle. */
   feather?: number;
+  /**
+   * Respect the portrait's alpha channel (default true): a cut-out portrait becomes a silhouette instead of a
+   * rectangle, and the junk RGB hidden under its transparent pixels never shows. false = the old behaviour (the
+   * transparent area reads as whatever colour is stored there).
+   */
+  cutout?: boolean;
   /** Mirror horizontally (a figure that should face the other way). */
   mirror?: boolean;
   /** Draw order (default −2: behind every slab and effect, it lives in the back of the room). */
@@ -114,6 +120,7 @@ export function createApparition(fx: FxScope, tex: THREE.Texture, o: ApparitionO
   const colorB = uniform(new THREE.Color(o.colorB ?? o.secondary));
   const feather = uniform(o.feather ?? 1);
   const mirror = uniform(o.mirror ? 1 : 0);
+  const cutout = uniform(o.cutout === false ? 0 : 1);
   // look weights (uniforms, not branches: one program per blending)
   const ink = uniform(look === 'ink' ? 1 : 0);
   const scan = uniform(look === 'hologram' ? 1 : 0);
@@ -162,7 +169,9 @@ export function createApparition(fx: FxScope, tex: THREE.Texture, o: ApparitionO
   const e = length(q.sub(0.5).mul(vec2(1.95, 1.95)));
   const oval = mix(float(1), smoothstep(1.0, 0.5, e), feather);
   const foot = smoothstep(0.0, 0.2, q.y);
-  const frame = oval.mul(foot);
+  // alpha of the portrait (a uniform weight: one program whatever the option)
+  const alphaW = mix(float(1), px.a, cutout);
+  const frame = oval.mul(foot).mul(alphaW);
 
   // dissolve with a burning edge
   const n = mx_noise_float(vec3(q.x.mul(6.0), q.y.mul(8.0), 2.3)).mul(0.5).add(0.5);

@@ -100,8 +100,11 @@ const S_RED = '#E8202E';
 /* ── camera ─────────────────────────────────────────────────────────────────── */
 const SKYWARD_A: CameraPose = { position: [-2.5, 0.95, 3.8], target: [1.4, 4.4, -2.6], fov: 54 };
 const SKYWARD_B: CameraPose = { position: [-2.3, 0.9, 3.6], target: [-0.3, 6.0, -2.4], fov: 52 };
-const SUN_A: CameraPose = { position: [0.4, 1.1, 3.6], target: [0, 8.4, -12], fov: 54 };
-const SUN_B: CameraPose = { position: [0.25, 1.0, 3.1], target: [0, 8.9, -12], fov: 46 };
+/* the sky sun hangs LEFT of the back wall's central fissure: its brass reveal (x = 0, baked architecture) would
+   otherwise run straight up into the disc and read as a stick holding the sun */
+const SKY_X = -4;
+const SUN_A: CameraPose = { position: [0.4, 1.1, 3.6], target: [-3.73, 8.4, -12], fov: 54 };
+const SUN_B: CameraPose = { position: [0.25, 1.0, 3.1], target: [-3.74, 8.9, -12], fov: 46 };
 const DESCENT_A: CameraPose = { position: [0.25, 1.0, 4.4], target: [0, 2.6, -0.55], fov: 50 };
 const DESCENT_B: CameraPose = { position: [0.4, 2.15, 4.6], target: [0, 1.72, -0.55], fov: 44 };
 const LAND_A = orbit({ target: [0.08, 1.12, -0.45], yaw: 30, pitch: 8, dist: 3.9, fov: 46 });
@@ -132,7 +135,7 @@ const T_S5 = 3.32;
 const T_NOVA = 3.86;
 const T_S7 = 4.46;
 const T_HERO = 4.56;
-const T_CAPTION2 = 4.64;
+const T_CAPTION2 = 4.5;
 const T_EYES = 5.22;
 const T_SNAP = 5.44;
 const T_SETTLE = 5.92;
@@ -183,7 +186,7 @@ const STREAK_PATH = [
   new THREE.Vector3(0, 9.8, -12.5),
 ];
 /** The yellow sun rises in the depth of the vault, low over the back wall (clear of the key-light rig). */
-const SKY_SUN_AT = new THREE.Vector3(0, 10, -13);
+const SKY_SUN_AT = new THREE.Vector3(SKY_X, 10, -13);
 
 function additiveMat(fx: FxScope, side: THREE.Side = THREE.DoubleSide): THREE.MeshBasicNodeMaterial {
   return fx.track(
@@ -823,7 +826,10 @@ const solarFlare: CinematicDef = {
 
     // billboards face the camera; the streak head flies its path and drags the contrail
     const flight = new THREE.CatmullRomCurve3(STREAK_PATH, false, 'centripetal');
-    flight.getLengths(220);
+    // cache the arc lengths now at the SAME division count getPointAt() asks for, so the per-frame lookup never
+    // rebuilds (and reallocates) the table
+    flight.arcLengthDivisions = 220;
+    flight.getLengths();
     const fly = { u: 0, on: 0 };
     const billboards = [sky.mesh, nova.mesh, head.mesh, streak.mesh];
     fx.onUpdate(() => {
@@ -933,6 +939,8 @@ const solarFlare: CinematicDef = {
       fx.haze(SUN, 0.35, 1.0);
       fx.edgeGlow(SUN_DEEP, 0.25, 0.3);
       fx.flash(SUN, 0.12, 0.25);
+      // kill the key light's volumetric cone: looking up along it, it reads as a stick under the sun
+      fx.key({ intensity: 0, duration: 0.06 });
     }, [], T_S2);
     tl.fromTo(sky.open, { value: 0.05 }, { value: 1, duration: 0.42, ease: 'expo.out', immediateRender: false }, T_S2);
     tl.fromTo(sky.inten, { value: 0 }, { value: 1.5, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_S2);
@@ -941,7 +949,7 @@ const solarFlare: CinematicDef = {
       look: 'ink',
       colorA: '#0A1A4A',
       colorB: '#FFD98A',
-      at: [0, 9.3, -10.5],
+      at: [0.4 + (SKY_X - 0.4) * (14.1 / 16.6), 9.3, -10.5],
       height: 7.4,
       from: 'center',
       in: 0.42,
@@ -1116,8 +1124,8 @@ const solarFlare: CinematicDef = {
     });
     {
       const glows: HTMLDivElement[] = [];
-      const w = band.geom.imgW * 0.062;
-      const h = band.geom.imgH * 0.034;
+      const w = band.geom.imgW * 0.085;
+      const h = band.geom.imgH * 0.046;
       for (const [ex, ey] of [IMG_EYE_L, IMG_EYE_R]) {
         const p = band.toWindow(ex, ey);
         glows.push(
@@ -1130,7 +1138,7 @@ const solarFlare: CinematicDef = {
               width: `${w}px`,
               height: `${h}px`,
               borderRadius: '50%',
-              background: 'radial-gradient(ellipse at center, #FFFFFF 0%, #FFB09A 14%, rgba(255,40,20,0.95) 40%, rgba(255,20,10,0) 72%)',
+              background: 'radial-gradient(ellipse at center, #FFFFFF 0%, #FFE0D0 18%, rgba(255,60,30,1) 42%, rgba(255,20,10,0) 72%)',
               mixBlendMode: 'screen',
               opacity: '0',
             },
@@ -1468,7 +1476,7 @@ const solarFlare: CinematicDef = {
       speaker: 'Superman',
       line: 'Non è una S. Sul mio pianeta significa speranza.',
       original: "It's not an S. On my world, it means hope.",
-      cps: 54,
+      cps: 58,
       hold: 0.5,
     });
 

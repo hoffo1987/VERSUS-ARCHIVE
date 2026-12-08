@@ -104,7 +104,18 @@ export interface Cut {
    */
   heroFrame(
     t: number,
-    o?: { color?: THREE.ColorRepresentation; freeze?: number; flare?: boolean; flareAt?: Vec3In; flareColor?: THREE.ColorRepresentation; ring?: boolean },
+    o?: {
+      color?: THREE.ColorRepresentation;
+      freeze?: number;
+      flare?: boolean;
+      flareAt?: Vec3In;
+      flareColor?: THREE.ColorRepresentation;
+      ring?: boolean;
+      /** Strength of the full-screen flash (default 0.1: a blink, not a wash; 0 = none). */
+      flash?: number;
+      /** The glass glint across the slab (default true). */
+      sweep?: boolean;
+    },
   ): void;
 }
 
@@ -304,14 +315,15 @@ export function cutscene(ctx: EntranceContext, tl: gsap.core.Timeline): Cut {
             .to(post.bloomStrength, { value: 0.95, duration: 0.1, ease: 'power2.out' }, 0)
             .to(post.bloomStrength, { value: 0.7, duration: 0.8, ease: 'power2.out' }, 0.15);
           fx.post('saturation', 1.12, 0.2);
-          fx.flash('#FFF4E0', 0.22, 0.3);
+          const flash = o.flash ?? 0.1;
+          if (flash > 0) fx.flash('#FFF4E0', flash, 0.26);
           fx.fov(-2.5);
           if (o.freeze !== 0) fx.hitStop(o.freeze ?? 0.1, 0.06);
           if (o.ring !== false) {
             const p = ctx.pedestalTop;
             fx.shockwave([p.x, p.y + 0.02, p.z], { color, radius: 3.4, duration: 0.8, facing: 'y', intensity: 1.6, thickness: 0.035 });
           }
-          ctx.slab.sweep(0.7, 1.6);
+          if (o.sweep !== false) ctx.slab.sweep(0.7, 1.6);
         },
         [],
         t,

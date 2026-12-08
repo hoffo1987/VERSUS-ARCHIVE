@@ -196,7 +196,8 @@ const BASE_Y = -0.06;
 /* cut-in: calibrated on public/assets/portraits/godzilla.webp (640 × 768, Godzilla 1984 facing left) */
 const IMG_EYE: readonly [number, number] = [190 / 640, 75 / 768];
 const IMG_MOUTH: readonly [number, number] = [136 / 640, 162 / 768];
-const FACE_FOCUS: readonly [number, number] = [0.25, 0.17];
+/** Between the eye (0.30, 0.10) and the open jaws (0.21, 0.21), nudged right so the snout, not the sky, fills the window. */
+const FACE_FOCUS: readonly [number, number] = [0.3, 0.15];
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -640,7 +641,7 @@ function makeHead(fx: FxScope, tex: THREE.Texture, facing: THREE.Vector3, cBlue:
   const back = additiveMat(fx);
   const r = length(uv().sub(vec2(0.5, 0.5)).mul(vec2(1.0, 1.25)));
   const cMist = uniform(new THREE.Color(MIST));
-  back.colorNode = mix(cBlue, cMist, smoothstep(0.0, 0.45, r)).mul(glow.mul(0.85));
+  back.colorNode = mix(cBlue, cMist, smoothstep(0.0, 0.45, r)).mul(glow.mul(1.7));
   back.opacityNode = smoothstep(0.5, 0.05, r).mul(mx_noise_float(vec3(uv().mul(4.0), time.mul(0.4))).mul(0.25).add(0.8)).mul(opacity);
   const backMesh = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.9, H * 1.6), back);
   backMesh.renderOrder = 3;
@@ -1502,7 +1503,7 @@ const atomicBreath: CinematicDef = {
     // CUT-IN: the 1984 face, mono; the mouth fills with atomic light, the eye glints
     const face = c.cutIn(T_CUTIN, {
       focus: FACE_FOCUS,
-      zoom: 0.2,
+      zoom: 0.17,
       from: 'left',
       y: 0.31,
       height: 0.27,
