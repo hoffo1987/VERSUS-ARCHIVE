@@ -9,7 +9,7 @@
  * Output: public/assets/portraits/<id>.webp  (640×768, cover crop: faces/top bias, alpha preserved)
  *         scripts/portrait-report.json       (ok / failed with reasons)
  *
- * Usage: node scripts/fetch-portraits.mjs [--force] [--only id1,id2]
+ * Usage: node scripts/fetch-portraits.mjs [--force] [--only id1,id2] [--sources=f.json] [--report=f.json] [--roster=f.json]
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -18,8 +18,14 @@ import sharp from 'sharp';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = resolve(root, 'public/assets/portraits');
-const SOURCES = resolve(root, 'scripts/portrait-sources.json');
-const REPORT = resolve(root, 'scripts/portrait-report.json');
+const flagPath = (name, def) => {
+  const a = process.argv.slice(2).find((x) => x.startsWith(`--${name}=`));
+  return a ? resolve(process.cwd(), a.slice(name.length + 3)) : def;
+};
+// --sources=/--report=/--roster= let several batches run side by side without sharing files.
+const SOURCES = flagPath('sources', resolve(root, 'scripts/portrait-sources.json'));
+const REPORT = flagPath('report', resolve(root, 'scripts/portrait-report.json'));
+const ROSTER = flagPath('roster', resolve(root, 'src/data/roster.json'));
 const W = 640;
 const H = 768;
 const MIN_BYTES = 4096;
@@ -31,7 +37,7 @@ const force = args.includes('--force');
 const onlyArg = args.find((a) => a.startsWith('--only'));
 const only = onlyArg ? (onlyArg.includes('=') ? onlyArg.split('=')[1] : args[args.indexOf(onlyArg) + 1]).split(',') : null;
 
-const roster = JSON.parse(readFileSync(resolve(root, 'src/data/roster.json'), 'utf8'));
+const roster = JSON.parse(readFileSync(ROSTER, 'utf8'));
 const sources = existsSync(SOURCES) ? JSON.parse(readFileSync(SOURCES, 'utf8')) : {};
 mkdirSync(OUT_DIR, { recursive: true });
 

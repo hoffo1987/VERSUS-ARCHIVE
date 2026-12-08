@@ -43,6 +43,30 @@ import phoenixForce from './cinematics/phoenix-force';
 import psystrike from './cinematics/psystrike';
 import venuzdonoa from './cinematics/venuzdonoa';
 import ringRush from './cinematics/ring-rush';
+import ryujinJakka from './cinematics/ryujin-jakka';
+import temporalDoOver from './cinematics/temporal-do-over';
+import legendaryWrath from './cinematics/legendary-wrath';
+import godInTheFlask from './cinematics/god-in-the-flask';
+import ankhseramCurse from './cinematics/ankhseram-curse';
+import kamusari from './cinematics/kamusari';
+import starForger from './cinematics/star-forger';
+import keeperOfTime from './cinematics/keeper-of-time';
+import alphaJudgment from './cinematics/alpha-judgment';
+import hyperGoner from './cinematics/hyper-goner';
+import gravityBeam from './cinematics/gravity-beam';
+import viltrumConquest from './cinematics/viltrum-conquest';
+import planetEater from './cinematics/planet-eater';
+import celestialVote from './cinematics/celestial-vote';
+import controlArtZero from './cinematics/control-art-zero';
+import mantraWrath from './cinematics/mantra-wrath';
+import whatIsAMan from './cinematics/what-is-a-man';
+import theEclipse from './cinematics/the-eclipse';
+import demonProgenitor from './cinematics/demon-progenitor';
+import beelzebuth from './cinematics/beelzebuth';
+import goldenVoid from './cinematics/golden-void';
+import arise from './cinematics/arise';
+import sunBreathing from './cinematics/sun-breathing';
+import ogreBack from './cinematics/ogre-back';
 
 /**
  * Level 2 — exclusive MYTHIC / OP cinematics (~2.2–2.8 s, skippable).
@@ -92,6 +116,30 @@ const LIST: CinematicDef[] = [
   psystrike,
   venuzdonoa,
   ringRush,
+  ryujinJakka,
+  temporalDoOver,
+  legendaryWrath,
+  godInTheFlask,
+  ankhseramCurse,
+  kamusari,
+  starForger,
+  keeperOfTime,
+  alphaJudgment,
+  hyperGoner,
+  gravityBeam,
+  viltrumConquest,
+  planetEater,
+  celestialVote,
+  controlArtZero,
+  mantraWrath,
+  whatIsAMan,
+  theEclipse,
+  demonProgenitor,
+  beelzebuth,
+  goldenVoid,
+  arise,
+  sunBreathing,
+  ogreBack,
 ];
 
 export const MYTHIC_CINEMATICS: Record<string, CinematicDef> = Object.fromEntries(LIST.map((c) => [c.id, c]));

@@ -1,0 +1,2125 @@
+{
+ "rev": "2026-12-08-delta",
+ "note": "Trascrizione delle tabelle del PDF utente (270 nuovi, 29 cambi rarità)",
+ "newCharacters": [
+  {
+   "name": "Kamijou Touma",
+   "series": "A Certain Magical Index",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "kamijou-touma"
+  },
+  {
+   "name": "Misaka Mikoto",
+   "series": "A Certain Magical Index",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "misaka-mikoto"
+  },
+  {
+   "name": "Akame",
+   "series": "Akame ga Kill!",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "akame"
+  },
+  {
+   "name": "Tatsumi",
+   "series": "Akame ga Kill!",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "tatsumi"
+  },
+  {
+   "name": "Reiner Braun",
+   "series": "Attack on Titan",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "reiner-braun"
+  },
+  {
+   "name": "Zeke Yeager",
+   "series": "Attack on Titan",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "zeke-yeager"
+  },
+  {
+   "name": "Erwin Smith",
+   "series": "Attack on Titan",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "erwin-smith"
+  },
+  {
+   "name": "Jack Hanma",
+   "series": "Baki",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "jack-hanma"
+  },
+  {
+   "name": "Kaoru Hanayama",
+   "series": "Baki",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "kaoru-hanayama"
+  },
+  {
+   "name": "Skull Knight",
+   "series": "Berserk",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "skull-knight"
+  },
+  {
+   "name": "Casca",
+   "series": "Berserk",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "casca"
+  },
+  {
+   "name": "Roberta",
+   "series": "Black Lagoon",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "roberta"
+  },
+  {
+   "name": "Balalaika",
+   "series": "Black Lagoon",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "balalaika"
+  },
+  {
+   "name": "Genryūsai Yamamoto",
+   "series": "Bleach",
+   "medium": "anime",
+   "rarity": "mythic",
+   "id": "yamamoto",
+   "mythicCinematicId": "ryujin-jakka"
+  },
+  {
+   "name": "Byakuya Kuchiki",
+   "series": "Bleach",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "byakuya-kuchiki"
+  },
+  {
+   "name": "Ulquiorra Cifer",
+   "series": "Bleach",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "ulquiorra-cifer"
+  },
+  {
+   "name": "Aki Hayakawa",
+   "series": "Chainsaw Man",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "aki-hayakawa"
+  },
+  {
+   "name": "Reze",
+   "series": "Chainsaw Man",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "reze"
+  },
+  {
+   "name": "Suzaku Kururugi",
+   "series": "Code Geass",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "suzaku-kururugi"
+  },
+  {
+   "name": "C.C.",
+   "series": "Code Geass",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "cc"
+  },
+  {
+   "name": "Vicious",
+   "series": "Cowboy Bebop",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "vicious"
+  },
+  {
+   "name": "Faye Valentine",
+   "series": "Cowboy Bebop",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "faye-valentine"
+  },
+  {
+   "name": "Ryuk",
+   "series": "Death Note",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "ryuk"
+  },
+  {
+   "name": "Misa Amane",
+   "series": "Death Note",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "misa-amane"
+  },
+  {
+   "name": "Kokushibo",
+   "series": "Demon Slayer",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "kokushibo"
+  },
+  {
+   "name": "Giyu Tomioka",
+   "series": "Demon Slayer",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "giyu-tomioka"
+  },
+  {
+   "name": "Nezuko Kamado",
+   "series": "Demon Slayer",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "nezuko-kamado"
+  },
+  {
+   "name": "Tsukasa Shishio",
+   "series": "Dr. Stone",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "tsukasa-shishio"
+  },
+  {
+   "name": "Gen Asagiri",
+   "series": "Dr. Stone",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "gen-asagiri"
+  },
+  {
+   "name": "Whis",
+   "series": "Dragon Ball",
+   "medium": "anime",
+   "rarity": "mythic",
+   "id": "whis",
+   "mythicCinematicId": "temporal-do-over"
+  },
+  {
+   "name": "Broly",
+   "series": "Dragon Ball",
+   "medium": "anime",
+   "rarity": "mythic",
+   "id": "broly",
+   "mythicCinematicId": "legendary-wrath"
+  },
+  {
+   "name": "Gohan",
+   "series": "Dragon Ball",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "gohan"
+  },
+  {
+   "name": "Cell",
+   "series": "Dragon Ball",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "cell"
+  },
+  {
+   "name": "Piccolo",
+   "series": "Dragon Ball",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "piccolo"
+  },
+  {
+   "name": "Kaworu Nagisa",
+   "series": "Evangelion",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "kaworu-nagisa"
+  },
+  {
+   "name": "Rei Ayanami",
+   "series": "Evangelion",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "rei-ayanami"
+  },
+  {
+   "name": "Shinji Ikari",
+   "series": "Evangelion",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "shinji-ikari"
+  },
+  {
+   "name": "Zeref Dragneel",
+   "series": "Fairy Tail",
+   "medium": "anime",
+   "rarity": "mythic",
+   "id": "zeref-dragneel",
+   "mythicCinematicId": "ankhseram-curse"
+  },
+  {
+   "name": "Gray Fullbuster",
+   "series": "Fairy Tail",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "gray-fullbuster"
+  },
+  {
+   "name": "Archer (EMIYA)",
+   "series": "Fate",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "archer-emiya"
+  },
+  {
+   "name": "Lancer (Cú Chulainn)",
+   "series": "Fate",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "lancer-cu-chulainn"
+  },
+  {
+   "name": "Benimaru Shinmon",
+   "series": "Fire Force",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "benimaru-shinmon"
+  },
+  {
+   "name": "Arthur Boyle",
+   "series": "Fire Force",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "arthur-boyle"
+  },
+  {
+   "name": "Raoh",
+   "series": "Fist of the North Star",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "raoh"
+  },
+  {
+   "name": "Toki",
+   "series": "Fist of the North Star",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "toki"
+  },
+  {
+   "name": "Fern",
+   "series": "Frieren",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "fern"
+  },
+  {
+   "name": "Himmel",
+   "series": "Frieren",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "himmel"
+  },
+  {
+   "name": "Father",
+   "series": "Fullmetal Alchemist",
+   "medium": "anime",
+   "rarity": "mythic",
+   "id": "father",
+   "mythicCinematicId": "god-in-the-flask"
+  },
+  {
+   "name": "King Bradley",
+   "series": "Fullmetal Alchemist",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "king-bradley"
+  },
+  {
+   "name": "Alphonse Elric",
+   "series": "Fullmetal Alchemist",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "alphonse-elric"
+  },
+  {
+   "name": "Batou",
+   "series": "Ghost in the Shell",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "batou"
+  },
+  {
+   "name": "Takasugi Shinsuke",
+   "series": "Gintama",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "takasugi-shinsuke"
+  },
+  {
+   "name": "Kagura",
+   "series": "Gintama",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "kagura"
+  },
+  {
+   "name": "Yoko Littner",
+   "series": "Gurren Lagann",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "yoko-littner"
+  },
+  {
+   "name": "Alexander Anderson",
+   "series": "Hellsing",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "alexander-anderson"
+  },
+  {
+   "name": "Seras Victoria",
+   "series": "Hellsing",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "seras-victoria"
+  },
+  {
+   "name": "Chrollo Lucilfer",
+   "series": "Hunter x Hunter",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "chrollo-lucilfer"
+  },
+  {
+   "name": "Kurapika",
+   "series": "Hunter x Hunter",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "kurapika"
+  },
+  {
+   "name": "Leorio Paradinight",
+   "series": "Hunter x Hunter",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "leorio-paradinight"
+  },
+  {
+   "name": "Naraku",
+   "series": "Inuyasha",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "naraku"
+  },
+  {
+   "name": "Kagome Higurashi",
+   "series": "Inuyasha",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "kagome-higurashi"
+  },
+  {
+   "name": "Yoshikage Kira",
+   "series": "JoJo's Bizarre Adventure",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "yoshikage-kira"
+  },
+  {
+   "name": "Josuke Higashikata",
+   "series": "JoJo's Bizarre Adventure",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "josuke-higashikata"
+  },
+  {
+   "name": "Jolyne Cujoh",
+   "series": "JoJo's Bizarre Adventure",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "jolyne-cujoh"
+  },
+  {
+   "name": "Yuta Okkotsu",
+   "series": "Jujutsu Kaisen",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "yuta-okkotsu"
+  },
+  {
+   "name": "Kenjaku",
+   "series": "Jujutsu Kaisen",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "kenjaku"
+  },
+  {
+   "name": "Megumi Fushiguro",
+   "series": "Jujutsu Kaisen",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "megumi-fushiguro"
+  },
+  {
+   "name": "Miyuki Shirogane",
+   "series": "Kaguya-sama: Love Is War",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "miyuki-shirogane"
+  },
+  {
+   "name": "Chika Fujiwara",
+   "series": "Kaguya-sama: Love Is War",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "chika-fujiwara"
+  },
+  {
+   "name": "Megumin",
+   "series": "KonoSuba",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "megumin"
+  },
+  {
+   "name": "Aqua",
+   "series": "KonoSuba",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "aqua"
+  },
+  {
+   "name": "Goemon Ishikawa XIII",
+   "series": "Lupin III",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "goemon"
+  },
+  {
+   "name": "Daisuke Jigen",
+   "series": "Lupin III",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "daisuke-jigen"
+  },
+  {
+   "name": "Reg",
+   "series": "Made in Abyss",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "reg"
+  },
+  {
+   "name": "Lay Glanzudlii",
+   "series": "Misfit of Demon King Academy",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "lay-glanzudlii"
+  },
+  {
+   "name": "Teruki Hanazawa",
+   "series": "Mob Psycho 100",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "teruki-hanazawa"
+  },
+  {
+   "name": "Tomura Shigaraki",
+   "series": "My Hero Academia",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "tomura-shigaraki"
+  },
+  {
+   "name": "Shoto Todoroki",
+   "series": "My Hero Academia",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "shoto-todoroki"
+  },
+  {
+   "name": "Endeavor",
+   "series": "My Hero Academia",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "endeavor"
+  },
+  {
+   "name": "Sasuke Uchiha",
+   "series": "Naruto",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "sasuke-uchiha"
+  },
+  {
+   "name": "Minato Namikaze",
+   "series": "Naruto",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "minato-namikaze"
+  },
+  {
+   "name": "Pain (Nagato)",
+   "series": "Naruto",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "pain-nagato"
+  },
+  {
+   "name": "Gaara",
+   "series": "Naruto",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "gaara"
+  },
+  {
+   "name": "Gol D. Roger",
+   "series": "One Piece",
+   "medium": "anime",
+   "rarity": "mythic",
+   "id": "gol-d-roger",
+   "mythicCinematicId": "kamusari"
+  },
+  {
+   "name": "Barbanera",
+   "series": "One Piece",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "barbanera"
+  },
+  {
+   "name": "Sanji",
+   "series": "One Piece",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "sanji"
+  },
+  {
+   "name": "Trafalgar Law",
+   "series": "One Piece",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "trafalgar-law"
+  },
+  {
+   "name": "Portgas D. Ace",
+   "series": "One Piece",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "portgas-d-ace"
+  },
+  {
+   "name": "Garou",
+   "series": "One-Punch Man",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "garou"
+  },
+  {
+   "name": "Genos",
+   "series": "One-Punch Man",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "genos"
+  },
+  {
+   "name": "Albedo",
+   "series": "Overlord",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "albedo"
+  },
+  {
+   "name": "Shalltear Bloodfallen",
+   "series": "Overlord",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "shalltear-bloodfallen"
+  },
+  {
+   "name": "Red",
+   "series": "Pokémon",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "red"
+  },
+  {
+   "name": "Team Rocket (Jessie & James)",
+   "series": "Pokémon",
+   "medium": "game",
+   "rarity": "common",
+   "id": "team-rocket"
+  },
+  {
+   "name": "Milim Nava",
+   "series": "Reincarnated as a Slime",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "milim-nava"
+  },
+  {
+   "name": "Veldora Tempest",
+   "series": "Reincarnated as a Slime",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "veldora-tempest"
+  },
+  {
+   "name": "Makoto Shishio",
+   "series": "Rurouni Kenshin",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "makoto-shishio"
+  },
+  {
+   "name": "Hajime Saito",
+   "series": "Rurouni Kenshin",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "hajime-saito"
+  },
+  {
+   "name": "Beru",
+   "series": "Solo Leveling",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "beru"
+  },
+  {
+   "name": "Cha Hae-In",
+   "series": "Solo Leveling",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "cha-hae-in"
+  },
+  {
+   "name": "Yor Forger",
+   "series": "Spy x Family",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "yor-forger"
+  },
+  {
+   "name": "Loid Forger",
+   "series": "Spy x Family",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "loid-forger"
+  },
+  {
+   "name": "Kurisu Makise",
+   "series": "Steins;Gate",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "kurisu-makise"
+  },
+  {
+   "name": "Mayuri Shiina",
+   "series": "Steins;Gate",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "mayuri-shiina"
+  },
+  {
+   "name": "Meliodas",
+   "series": "The Seven Deadly Sins",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "meliodas"
+  },
+  {
+   "name": "Ban",
+   "series": "The Seven Deadly Sins",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "ban"
+  },
+  {
+   "name": "Merlin",
+   "series": "The Seven Deadly Sins",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "merlin"
+  },
+  {
+   "name": "Kishou Arima",
+   "series": "Tokyo Ghoul",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "kishou-arima"
+  },
+  {
+   "name": "Touka Kirishima",
+   "series": "Tokyo Ghoul",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "touka-kirishima"
+  },
+  {
+   "name": "Millions Knives",
+   "series": "Trigun",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "millions-knives"
+  },
+  {
+   "name": "Nicholas D. Wolfwood",
+   "series": "Trigun",
+   "medium": "anime",
+   "rarity": "common",
+   "id": "nicholas-d-wolfwood"
+  },
+  {
+   "name": "Sasaki Kojiro",
+   "series": "Vagabond",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "sasaki-kojiro"
+  },
+  {
+   "name": "Thorkell",
+   "series": "Vinland Saga",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "thorkell"
+  },
+  {
+   "name": "Toguro Minore",
+   "series": "Yu Yu Hakusho",
+   "medium": "anime",
+   "rarity": "epic",
+   "id": "toguro-minore"
+  },
+  {
+   "name": "Hiei",
+   "series": "Yu Yu Hakusho",
+   "medium": "anime",
+   "rarity": "rare",
+   "id": "hiei"
+  },
+  {
+   "name": "Miles Edgeworth",
+   "series": "Ace Attorney",
+   "medium": "game",
+   "rarity": "common",
+   "id": "miles-edgeworth"
+  },
+  {
+   "name": "Isabelle",
+   "series": "Animal Crossing",
+   "medium": "game",
+   "rarity": "common",
+   "id": "isabelle"
+  },
+  {
+   "name": "Altaïr Ibn-La'Ahad",
+   "series": "Assassin's Creed",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "altair"
+  },
+  {
+   "name": "Edward Kenway",
+   "series": "Assassin's Creed",
+   "medium": "game",
+   "rarity": "common",
+   "id": "edward-kenway"
+  },
+  {
+   "name": "Yasha",
+   "series": "Asura's Wrath",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "yasha"
+  },
+  {
+   "name": "Jeanne",
+   "series": "Bayonetta",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "jeanne"
+  },
+  {
+   "name": "Gehrman",
+   "series": "Bloodborne",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "gehrman"
+  },
+  {
+   "name": "Padre Gascoigne",
+   "series": "Bloodborne",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "padre-gascoigne"
+  },
+  {
+   "name": "Handsome Jack",
+   "series": "Borderlands",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "handsome-jack"
+  },
+  {
+   "name": "Alucard (Castlevania)",
+   "series": "Castlevania",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "alucard-castlevania"
+  },
+  {
+   "name": "Simon Belmont",
+   "series": "Castlevania",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "simon-belmont"
+  },
+  {
+   "name": "Badeline",
+   "series": "Celeste",
+   "medium": "game",
+   "rarity": "common",
+   "id": "badeline"
+  },
+  {
+   "name": "Dr. Neo Cortex",
+   "series": "Crash Bandicoot",
+   "medium": "game",
+   "rarity": "common",
+   "id": "neo-cortex"
+  },
+  {
+   "name": "King Dice",
+   "series": "Cuphead",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "king-dice"
+  },
+  {
+   "name": "Mugman",
+   "series": "Cuphead",
+   "medium": "game",
+   "rarity": "common",
+   "id": "mugman"
+  },
+  {
+   "name": "Gwyn, Lord of Cinder",
+   "series": "Dark Souls",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "gwyn"
+  },
+  {
+   "name": "Lady",
+   "series": "Devil May Cry",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "lady"
+  },
+  {
+   "name": "King K. Rool",
+   "series": "Donkey Kong",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "king-k-rool"
+  },
+  {
+   "name": "Cyberdemon",
+   "series": "DOOM",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "cyberdemon"
+  },
+  {
+   "name": "Giygas",
+   "series": "EarthBound",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "giygas"
+  },
+  {
+   "name": "Maliketh",
+   "series": "Elden Ring",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "maliketh"
+  },
+  {
+   "name": "Godfrey",
+   "series": "Elden Ring",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "godfrey"
+  },
+  {
+   "name": "Ranni the Witch",
+   "series": "Elden Ring",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "ranni"
+  },
+  {
+   "name": "Geese Howard",
+   "series": "Fatal Fury",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "geese-howard"
+  },
+  {
+   "name": "Terra Branford",
+   "series": "Final Fantasy VI",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "terra-branford"
+  },
+  {
+   "name": "Zack Fair",
+   "series": "Final Fantasy VII",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "zack-fair"
+  },
+  {
+   "name": "Aerith Gainsborough",
+   "series": "Final Fantasy VII",
+   "medium": "game",
+   "rarity": "common",
+   "id": "aerith-gainsborough"
+  },
+  {
+   "name": "Khotun Khan",
+   "series": "Ghost of Tsushima",
+   "medium": "game",
+   "rarity": "common",
+   "id": "khotun-khan"
+  },
+  {
+   "name": "Thor (God of War)",
+   "series": "God of War",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "thor-gow"
+  },
+  {
+   "name": "Baldur",
+   "series": "God of War",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "baldur"
+  },
+  {
+   "name": "Carl Johnson (CJ)",
+   "series": "Grand Theft Auto",
+   "medium": "game",
+   "rarity": "common",
+   "id": "carl-johnson"
+  },
+  {
+   "name": "Niko Bellic",
+   "series": "Grand Theft Auto",
+   "medium": "game",
+   "rarity": "common",
+   "id": "niko-bellic"
+  },
+  {
+   "name": "Ky Kiske",
+   "series": "Guilty Gear",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "ky-kiske"
+  },
+  {
+   "name": "Baiken",
+   "series": "Guilty Gear",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "baiken"
+  },
+  {
+   "name": "Ade",
+   "series": "Hades",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "ade"
+  },
+  {
+   "name": "Thanatos",
+   "series": "Hades",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "thanatos"
+  },
+  {
+   "name": "G-Man",
+   "series": "Half-Life",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "g-man"
+  },
+  {
+   "name": "Arbiter",
+   "series": "Halo",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "arbiter"
+  },
+  {
+   "name": "The Radiance",
+   "series": "Hollow Knight",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "the-radiance"
+  },
+  {
+   "name": "Hornet",
+   "series": "Hollow Knight",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "hornet"
+  },
+  {
+   "name": "Sylens",
+   "series": "Horizon",
+   "medium": "game",
+   "rarity": "common",
+   "id": "sylens"
+  },
+  {
+   "name": "Riku",
+   "series": "Kingdom Hearts",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "riku"
+  },
+  {
+   "name": "Roxas",
+   "series": "Kingdom Hearts",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "roxas"
+  },
+  {
+   "name": "Meta Knight",
+   "series": "Kirby",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "meta-knight"
+  },
+  {
+   "name": "King Dedede",
+   "series": "Kirby",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "king-dedede"
+  },
+  {
+   "name": "Aurelion Sol",
+   "series": "League of Legends",
+   "medium": "game",
+   "rarity": "mythic",
+   "id": "aurelion-sol",
+   "mythicCinematicId": "star-forger"
+  },
+  {
+   "name": "Yasuo",
+   "series": "League of Legends",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "yasuo"
+  },
+  {
+   "name": "Vi",
+   "series": "League of Legends",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "vi"
+  },
+  {
+   "name": "Garrus Vakarian",
+   "series": "Mass Effect",
+   "medium": "game",
+   "rarity": "common",
+   "id": "garrus-vakarian"
+  },
+  {
+   "name": "Proto Man",
+   "series": "Mega Man",
+   "medium": "game",
+   "rarity": "common",
+   "id": "proto-man"
+  },
+  {
+   "name": "The Boss",
+   "series": "Metal Gear",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "the-boss"
+  },
+  {
+   "name": "Revolver Ocelot",
+   "series": "Metal Gear",
+   "medium": "game",
+   "rarity": "common",
+   "id": "revolver-ocelot"
+  },
+  {
+   "name": "Dark Samus",
+   "series": "Metroid",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "dark-samus"
+  },
+  {
+   "name": "Herobrine",
+   "series": "Minecraft",
+   "medium": "game",
+   "rarity": "common",
+   "id": "herobrine"
+  },
+  {
+   "name": "Liu Kang",
+   "series": "Mortal Kombat",
+   "medium": "game",
+   "rarity": "mythic",
+   "id": "liu-kang",
+   "mythicCinematicId": "keeper-of-time"
+  },
+  {
+   "name": "Johnny Cage",
+   "series": "Mortal Kombat",
+   "medium": "game",
+   "rarity": "common",
+   "id": "johnny-cage"
+  },
+  {
+   "name": "A2",
+   "series": "NieR:Automata",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "a2"
+  },
+  {
+   "name": "Genji",
+   "series": "Overwatch",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "genji"
+  },
+  {
+   "name": "Reaper",
+   "series": "Overwatch",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "reaper"
+  },
+  {
+   "name": "Goro Akechi",
+   "series": "Persona 5",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "goro-akechi"
+  },
+  {
+   "name": "Arceus",
+   "series": "Pokémon",
+   "medium": "game",
+   "rarity": "mythic",
+   "id": "arceus",
+   "mythicCinematicId": "alpha-judgment"
+  },
+  {
+   "name": "Rayquaza",
+   "series": "Pokémon",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "rayquaza"
+  },
+  {
+   "name": "Chell",
+   "series": "Portal",
+   "medium": "game",
+   "rarity": "common",
+   "id": "chell"
+  },
+  {
+   "name": "Luke Triton",
+   "series": "Professor Layton",
+   "medium": "game",
+   "rarity": "common",
+   "id": "luke-triton"
+  },
+  {
+   "name": "Clank",
+   "series": "Ratchet & Clank",
+   "medium": "game",
+   "rarity": "common",
+   "id": "clank"
+  },
+  {
+   "name": "John Marston",
+   "series": "Red Dead Redemption",
+   "medium": "game",
+   "rarity": "common",
+   "id": "john-marston"
+  },
+  {
+   "name": "Chris Redfield",
+   "series": "Resident Evil",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "chris-redfield"
+  },
+  {
+   "name": "Ada Wong",
+   "series": "Resident Evil",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "ada-wong"
+  },
+  {
+   "name": "Genichiro Ashina",
+   "series": "Sekiro: Shadows Die Twice",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "genichiro-ashina"
+  },
+  {
+   "name": "James Sunderland",
+   "series": "Silent Hill",
+   "medium": "game",
+   "rarity": "common",
+   "id": "james-sunderland"
+  },
+  {
+   "name": "Knuckles the Echidna",
+   "series": "Sonic the Hedgehog",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "knuckles"
+  },
+  {
+   "name": "Tails",
+   "series": "Sonic the Hedgehog",
+   "medium": "game",
+   "rarity": "common",
+   "id": "tails"
+  },
+  {
+   "name": "Wolf O'Donnell",
+   "series": "Star Fox",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "wolf-odonnell"
+  },
+  {
+   "name": "M. Bison",
+   "series": "Street Fighter",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "m-bison"
+  },
+  {
+   "name": "Ken Masters",
+   "series": "Street Fighter",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "ken-masters"
+  },
+  {
+   "name": "Rosalina",
+   "series": "Super Mario",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "rosalina"
+  },
+  {
+   "name": "Principessa Peach",
+   "series": "Super Mario",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "principessa-peach"
+  },
+  {
+   "name": "Spy",
+   "series": "Team Fortress 2",
+   "medium": "game",
+   "rarity": "common",
+   "id": "spy"
+  },
+  {
+   "name": "Jin Kazama",
+   "series": "Tekken",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "jin-kazama"
+  },
+  {
+   "name": "King (Tekken)",
+   "series": "Tekken",
+   "medium": "game",
+   "rarity": "common",
+   "id": "king-tekken"
+  },
+  {
+   "name": "Ellie Williams",
+   "series": "The Last of Us",
+   "medium": "game",
+   "rarity": "common",
+   "id": "ellie-williams"
+  },
+  {
+   "name": "Principessa Zelda",
+   "series": "The Legend of Zelda",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "principessa-zelda"
+  },
+  {
+   "name": "Midna",
+   "series": "The Legend of Zelda",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "midna"
+  },
+  {
+   "name": "Ciri",
+   "series": "The Witcher",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "ciri"
+  },
+  {
+   "name": "Yennefer di Vengerberg",
+   "series": "The Witcher",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "yennefer-di-vengerberg"
+  },
+  {
+   "name": "Jack Cooper",
+   "series": "Titanfall 2",
+   "medium": "game",
+   "rarity": "rare",
+   "id": "jack-cooper"
+  },
+  {
+   "name": "Gabriel",
+   "series": "ULTRAKILL",
+   "medium": "game",
+   "rarity": "epic",
+   "id": "gabriel"
+  },
+  {
+   "name": "Asriel Dreemurr",
+   "series": "Undertale",
+   "medium": "game",
+   "rarity": "mythic",
+   "id": "asriel-dreemurr",
+   "mythicCinematicId": "hyper-goner"
+  },
+  {
+   "name": "Ichiban Kasuga",
+   "series": "Yakuza",
+   "medium": "game",
+   "rarity": "common",
+   "id": "ichiban-kasuga"
+  },
+  {
+   "name": "Re Ghiaccio",
+   "series": "Adventure Time",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "re-ghiaccio"
+  },
+  {
+   "name": "Jake il Cane",
+   "series": "Adventure Time",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "jake-il-cane"
+  },
+  {
+   "name": "Ellen Ripley",
+   "series": "Alien",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "ellen-ripley"
+  },
+  {
+   "name": "Wasp",
+   "series": "Ant-Man",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "wasp"
+  },
+  {
+   "name": "Azula",
+   "series": "Avatar: La leggenda di Aang",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "azula"
+  },
+  {
+   "name": "Zio Iroh",
+   "series": "Avatar: La leggenda di Aang",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "zio-iroh"
+  },
+  {
+   "name": "War Machine",
+   "series": "Avengers",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "war-machine"
+  },
+  {
+   "name": "Vedova Nera",
+   "series": "Avengers",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "vedova-nera"
+  },
+  {
+   "name": "Marty McFly",
+   "series": "Back to the Future",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "marty-mcfly"
+  },
+  {
+   "name": "Deathstroke (Arkham)",
+   "series": "Batman",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "deathstroke-arkham"
+  },
+  {
+   "name": "Red Hood",
+   "series": "Batman",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "red-hood"
+  },
+  {
+   "name": "Due Facce",
+   "series": "Batman",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "due-facce"
+  },
+  {
+   "name": "Vilgax",
+   "series": "Ben 10",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "vilgax"
+  },
+  {
+   "name": "Kevin Levin",
+   "series": "Ben 10",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "kevin-levin"
+  },
+  {
+   "name": "Killmonger",
+   "series": "Black Panther",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "killmonger"
+  },
+  {
+   "name": "Kingpin",
+   "series": "Daredevil",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "kingpin"
+  },
+  {
+   "name": "Mandark",
+   "series": "Dexter's Laboratory",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "mandark"
+  },
+  {
+   "name": "Wong",
+   "series": "Doctor Strange",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "wong"
+  },
+  {
+   "name": "La Cosa",
+   "series": "Fantastic Four",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "la-cosa"
+  },
+  {
+   "name": "Torcia Umana",
+   "series": "Fantastic Four",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "torcia-umana"
+  },
+  {
+   "name": "King Ghidorah",
+   "series": "Godzilla",
+   "medium": "comic",
+   "rarity": "mythic",
+   "id": "king-ghidorah",
+   "mythicCinematicId": "gravity-beam"
+  },
+  {
+   "name": "Mechagodzilla",
+   "series": "Godzilla",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "mechagodzilla"
+  },
+  {
+   "name": "Dipper Pines",
+   "series": "Gravity Falls",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "dipper-pines"
+  },
+  {
+   "name": "Prozio Stan",
+   "series": "Gravity Falls",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "prozio-stan"
+  },
+  {
+   "name": "Sinestro",
+   "series": "Green Lantern",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "sinestro"
+  },
+  {
+   "name": "Drax il Distruttore",
+   "series": "Guardians of the Galaxy",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "drax-il-distruttore"
+  },
+  {
+   "name": "Star-Lord",
+   "series": "Guardians of the Galaxy",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "star-lord"
+  },
+  {
+   "name": "Abe Sapien",
+   "series": "Hellboy",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "abe-sapien"
+  },
+  {
+   "name": "Thragg",
+   "series": "Invincible",
+   "medium": "comic",
+   "rarity": "mythic",
+   "id": "thragg",
+   "mythicCinematicId": "viltrum-conquest"
+  },
+  {
+   "name": "Atom Eve",
+   "series": "Invincible",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "atom-eve"
+  },
+  {
+   "name": "Caine",
+   "series": "John Wick",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "caine"
+  },
+  {
+   "name": "Freccia Verde",
+   "series": "Justice League",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "freccia-verde"
+  },
+  {
+   "name": "Doctor Fate",
+   "series": "Justice League Dark",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "doctor-fate"
+  },
+  {
+   "name": "Tai Lung",
+   "series": "Kung Fu Panda",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "tai-lung"
+  },
+  {
+   "name": "Maestro Oogway",
+   "series": "Kung Fu Panda",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "maestro-oogway"
+  },
+  {
+   "name": "Daffy Duck",
+   "series": "Looney Tunes",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "daffy-duck"
+  },
+  {
+   "name": "Davy Jones",
+   "series": "Pirates of the Caribbean",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "davy-jones"
+  },
+  {
+   "name": "Aku",
+   "series": "Samurai Jack",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "aku"
+  },
+  {
+   "name": "Ciuchino",
+   "series": "Shrek",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "ciuchino"
+  },
+  {
+   "name": "Malebolgia",
+   "series": "Spawn",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "malebolgia"
+  },
+  {
+   "name": "Green Goblin",
+   "series": "Spider-Man",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "green-goblin"
+  },
+  {
+   "name": "Miles Morales",
+   "series": "Spider-Man",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "miles-morales"
+  },
+  {
+   "name": "Spider-Man 2099",
+   "series": "Spider-Man",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "spider-man-2099"
+  },
+  {
+   "name": "Patrick Stella",
+   "series": "SpongeBob SquarePants",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "patrick-stella"
+  },
+  {
+   "name": "Luke Skywalker",
+   "series": "Star Wars",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "luke-skywalker"
+  },
+  {
+   "name": "Mace Windu",
+   "series": "Star Wars",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "mace-windu"
+  },
+  {
+   "name": "Generale Grievous",
+   "series": "Star Wars",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "generale-grievous"
+  },
+  {
+   "name": "Doomsday",
+   "series": "Superman",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "doomsday"
+  },
+  {
+   "name": "Generale Zod",
+   "series": "Superman",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "generale-zod"
+  },
+  {
+   "name": "Raven",
+   "series": "Teen Titans",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "raven"
+  },
+  {
+   "name": "Robin",
+   "series": "Teen Titans",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "robin"
+  },
+  {
+   "name": "T-1000",
+   "series": "Terminator",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "t-1000"
+  },
+  {
+   "name": "Soldier Boy",
+   "series": "The Boys",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "soldier-boy"
+  },
+  {
+   "name": "Billy Butcher",
+   "series": "The Boys",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "billy-butcher"
+  },
+  {
+   "name": "Starlight",
+   "series": "The Boys",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "starlight"
+  },
+  {
+   "name": "Aragorn",
+   "series": "The Lord of the Rings",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "aragorn"
+  },
+  {
+   "name": "Legolas",
+   "series": "The Lord of the Rings",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "legolas"
+  },
+  {
+   "name": "Agente Smith",
+   "series": "The Matrix",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "agente-smith"
+  },
+  {
+   "name": "Bart Simpson",
+   "series": "The Simpsons",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "bart-simpson"
+  },
+  {
+   "name": "Unicron",
+   "series": "Transformers",
+   "medium": "comic",
+   "rarity": "mythic",
+   "id": "unicron",
+   "mythicCinematicId": "planet-eater"
+  },
+  {
+   "name": "Bumblebee",
+   "series": "Transformers",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "bumblebee"
+  },
+  {
+   "name": "Ozymandias",
+   "series": "Watchmen",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "ozymandias"
+  },
+  {
+   "name": "Ares",
+   "series": "Wonder Woman",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "ares"
+  },
+  {
+   "name": "Tempesta",
+   "series": "X-Men",
+   "medium": "comic",
+   "rarity": "epic",
+   "id": "tempesta"
+  },
+  {
+   "name": "Ciclope",
+   "series": "X-Men",
+   "medium": "comic",
+   "rarity": "rare",
+   "id": "ciclope"
+  },
+  {
+   "name": "Gambit",
+   "series": "X-Men",
+   "medium": "comic",
+   "rarity": "common",
+   "id": "gambit"
+  }
+ ],
+ "rarityChanges": [
+  {
+   "id": "alien-x",
+   "name": "Alien X (Ben 10)",
+   "series": "Ben 10",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "celestial-vote"
+  },
+  {
+   "id": "alucard-hellsing",
+   "name": "Alucard",
+   "series": "Hellsing",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "control-art-zero"
+  },
+  {
+   "id": "ash-ketchum",
+   "name": "Ash Ketchum",
+   "series": "Pokémon",
+   "from": "common",
+   "to": "rare"
+  },
+  {
+   "id": "asura",
+   "name": "Asura",
+   "series": "Asura's Wrath",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "mantra-wrath"
+  },
+  {
+   "id": "baki-hanma",
+   "name": "Baki Hanma",
+   "series": "Baki",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "denji",
+   "name": "Denji",
+   "series": "Chainsaw Man",
+   "from": "common",
+   "to": "rare"
+  },
+  {
+   "id": "dracula-castlevania",
+   "name": "Dracula",
+   "series": "Castlevania",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "what-is-a-man"
+  },
+  {
+   "id": "eren-yeager",
+   "name": "Eren Yeager",
+   "series": "Attack on Titan",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "erza-scarlet",
+   "name": "Erza Scarlet",
+   "series": "Fairy Tail",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "frieren",
+   "name": "Frieren",
+   "series": "Frieren",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "ghost-rider",
+   "name": "Ghost Rider",
+   "series": "Ghost Rider",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "griffith",
+   "name": "Griffith",
+   "series": "Berserk",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "the-eclipse"
+  },
+  {
+   "id": "invincible",
+   "name": "Invincible",
+   "series": "Invincible",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "jin-sakai",
+   "name": "Jin Sakai",
+   "series": "Ghost of Tsushima",
+   "from": "common",
+   "to": "rare"
+  },
+  {
+   "id": "joker-p5",
+   "name": "Joker",
+   "series": "Persona 5",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "kenpachi-zaraki",
+   "name": "Kenpachi Zaraki",
+   "series": "Bleach",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "lelouch-vi-britannia",
+   "name": "Lelouch vi Britannia",
+   "series": "Code Geass",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "levi-ackerman",
+   "name": "Levi Ackerman",
+   "series": "Attack on Titan",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "lobo",
+   "name": "Lobo",
+   "series": "Lobo",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "muzan-kibutsuji",
+   "name": "Muzan Kibutsuji",
+   "series": "Demon Slayer",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "demon-progenitor"
+  },
+  {
+   "id": "rimuru-tempest",
+   "name": "Rimuru Tempest",
+   "series": "Reincarnated as a Slime",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "beelzebuth"
+  },
+  {
+   "id": "saber-artoria",
+   "name": "Saber (Artoria Pendragon)",
+   "series": "Fate",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "sentry",
+   "name": "Sentry",
+   "series": "Sentry",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "golden-void"
+  },
+  {
+   "id": "shinra-kusakabe",
+   "name": "Shinra Kusakabe",
+   "series": "Fire Force",
+   "from": "common",
+   "to": "rare"
+  },
+  {
+   "id": "spawn",
+   "name": "Spawn",
+   "series": "Spawn",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "sung-jin-woo",
+   "name": "Sung Jin-Woo",
+   "series": "Solo Leveling",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "arise"
+  },
+  {
+   "id": "swamp-thing",
+   "name": "Swamp Thing",
+   "series": "Swamp Thing",
+   "from": "rare",
+   "to": "epic"
+  },
+  {
+   "id": "yoriichi-tsugikuni",
+   "name": "Yoriichi Tsugikuni",
+   "series": "Demon Slayer",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "sun-breathing"
+  },
+  {
+   "id": "yujiro-hanma",
+   "name": "Yujiro Hanma",
+   "series": "Baki",
+   "from": "epic",
+   "to": "mythic",
+   "mythicCinematicId": "ogre-back"
+  }
+ ]
+}

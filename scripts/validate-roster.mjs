@@ -26,6 +26,11 @@ export const CINEMATICS = [
   'ultrakill-ricochet', 'solar-flare', 'shrine-slash', 'kyoka-suigetsu', 'latverian-decree', 'gaster-flash',
   'za-warudo', 'infinity-snap', 'gate-of-babylon',
  'gura-gura-quake', 'atomic-breath', 'omega-sanction', 'raging-demon', 'bullet-time', 'goal-of-all-life', 'hakai', 'cruel-sun', 'world-devourer', 'infinite-tsukuyomi', 'the-almighty', 'determination', 'triforce-of-power', 'ashina-cross', 'light-of-judgment', 'weirdmageddon', 'eye-of-agamotto', 'phoenix-force', 'psystrike', 'venuzdonoa', 'ring-rush',
+  // delta 2026-12-08: 13 new Mythics + 11 promoted to Mythic
+  'ryujin-jakka', 'temporal-do-over', 'legendary-wrath', 'god-in-the-flask', 'ankhseram-curse', 'kamusari', 'star-forger',
+  'keeper-of-time', 'alpha-judgment', 'hyper-goner', 'gravity-beam', 'viltrum-conquest', 'planet-eater',
+  'celestial-vote', 'control-art-zero', 'mantra-wrath', 'what-is-a-man', 'the-eclipse', 'demon-progenitor', 'beelzebuth',
+  'golden-void', 'arise', 'sun-breathing', 'ogre-back',
 ];
 export const SFX_KEYS = [
   ...ARCHETYPES.map((a) => `vfx_${a}`),
