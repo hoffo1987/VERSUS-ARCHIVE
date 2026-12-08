@@ -11,6 +11,9 @@ import shadowFrost from './sets/shadow-frost';
 import flame from './sets/flame';
 import lightning from './sets/lightning';
 import glitchCosmic from './sets/glitch-cosmic';
+import deltaAura from './sets/delta-aura';
+import deltaFrost from './sets/delta-frost';
+import deltaGlitch from './sets/delta-glitch';
 
 /**
  * FIRME D'ARCHIVIO — every character's own flourish on top of its archetype entrance
@@ -28,6 +31,9 @@ export const SIGNATURES: Readonly<SignatureSet> = Object.freeze({
   ...flame,
   ...lightning,
   ...glitchCosmic,
+  ...deltaAura,
+  ...deltaFrost,
+  ...deltaGlitch,
 });
 
 export function hasSignature(id: string): boolean {
