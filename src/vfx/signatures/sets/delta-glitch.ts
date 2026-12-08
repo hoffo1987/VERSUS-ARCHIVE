@@ -494,14 +494,14 @@ const SET: SignatureSet = {
     });
     sfx(s, 0.58, 'stat_tick', 0.4, 1.6);
     s.drop(brain.obj, 0.6, 0.04);
-    word(s, 'NON CHIAMARMI CHRISTINA!', { t: 0.64, w: 1.55, where: 'below', fill: '#EDE6DA', stroke: '#B84A35', skew: -0.1, hold: 0.42 });
+    word(s, 'NON CHIAMARMI CHRISTINA!', { t: 0.64, w: 1.55, where: 'below', fill: '#FFFFFF', stroke: '#3A1A12', halo: '#B84A35', skew: -0.1, hold: 0.42 });
   },
 
   // Herobrine — fog thickens off to one side, two white eyes open in it, blink... and are gone. The changelog insists he was removed.
   herobrine: (s) => {
     const at = s.p(-1.15, 0.45, -0.35);
     smoke(s, at, { color: ['#2A2E33', '#3A4046'], count: 12, spread: 0.35, size: [0.3, 0.5], rise: [0.05, 0.2], opacity: [0.35, 0.5], life: [0.9, 1.2] });
-    const eyes = sprite(s, { w: 0.4, aspect: 0.32, at: s.p(-1.15, 0.5, -0.1), blend: 'add', opacity: 0, draw: drawEyes });
+    const eyes = sprite(s, { w: 0.6, aspect: 0.32, at: s.p(-1.15, 0.5, -0.1), blend: 'add', opacity: 0, draw: drawEyes });
     s.tl.to(eyes.mat, { opacity: 1, duration: 0.14, ease: 'power2.in' }, 0.12);
     // one blink
     s.tl.to(eyes.mesh.scale, { y: 0.08, duration: 0.04, yoyo: true, repeat: 1, ease: STEPS(2) }, 0.44);
@@ -513,7 +513,7 @@ const SET: SignatureSet = {
       motes(s, s.p(-1.15, 0.5, -0.1), { color: ['#FFFFFF', '#2FA7A0'], count: 8, spread: 0.12, shape: 'square', speed: [0.2, 0.6], life: [0.3, 0.5] });
     });
     s.drop(eyes.obj, 0.7, 0.02);
-    emblem(s, drawChangelog, { t: 0.7, w: 1.25, aspect: 0.14, px: 512, at: s.p(-0.55, -1.02, 0.25), blend: 'alpha', pop: 0.06, hold: 0.4, ease: STEPS(3) });
+    emblem(s, drawChangelog, { t: 0.7, w: 1.7, aspect: 0.14, px: 512, at: s.p(-0.55, -1.02, 0.25), blend: 'alpha', pop: 0.06, hold: 0.4, ease: STEPS(3) });
     sfx(s, 0.7, 'ui_click', 0.35, 1.4);
   },
 
@@ -544,7 +544,7 @@ const SET: SignatureSet = {
         s.fx.light(muzzle, { color: col, intensity: 12, duration: 0.25, distance: 2 });
         sparks(s, to, { color: [col, '#FFFFFF'], count: 10, speed: [1, 2.5] });
       });
-      const p = sprite(s, { w: 0.55, aspect: onFloor ? 0.5 : 1.6, at: to, blend: 'add', opacity: 0, floor: onFloor, billboard: !onFloor, draw: drawPortal(col) });
+      const p = sprite(s, { w: onFloor ? 0.8 : 0.6, aspect: onFloor ? 0.5 : 1.6, at: to, blend: 'add', opacity: 0, floor: onFloor, billboard: !onFloor, draw: drawPortal(col) });
       s.tl.to(p.mat, { opacity: 1, duration: 0.04 }, t + 0.1);
       s.tl.fromTo(p.obj.scale, { x: 0.1, y: 0.1, z: 0.1 }, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'back.out(2.2)', immediateRender: false }, t + 0.1);
       s.drop(p.obj, 0.95, 0.2);
@@ -561,7 +561,7 @@ const SET: SignatureSet = {
   // Two-Face — the scarred silver dollar: flipped high, it spins, and lands on the disc. The face decides.
   'due-facce': (s) => {
     const coin = s.fx.add(new THREE.Group());
-    const R = 0.15;
+    const R = 0.22;
     prop(s, new THREE.CylinderGeometry(R, R, 0.022, 36), solidMat(s, '#C9CCD2', { metal: 0.95, rough: 0.18 }), undefined, coin);
     const face = (scarred: boolean, y: number, flip: boolean) => {
       const tex = sprite(s, { w: R * 2, draw: drawCoinFace(scarred), blend: 'alpha', billboard: false }).mesh;
@@ -600,12 +600,12 @@ const SET: SignatureSet = {
 
   // Handsome Jack — the Hyperion "H" digistructs behind him, then Butt Stallion, his diamond pony, prances across the stone throwing glints.
   'handsome-jack': (s) => {
-    const logo = sprite(s, { w: 1.5, at: s.p(0, 0.55, -0.55), blend: 'add', opacity: 0, draw: drawHyperion });
+    const logo = sprite(s, { w: 1.0, at: s.p(0, 1.25, -0.3), blend: 'add', opacity: 0, draw: drawHyperion });
     // digistruct: builds up bottom to top in quantised slices
     s.tl.to(logo.mat, { opacity: 0.85, duration: 0.1 }, 0);
     s.tl.fromTo(logo.obj.scale, { x: 1, y: 0.05, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.24, ease: STEPS(6), immediateRender: false }, 0);
     s.at(0, () => {
-      burst(s, { count: 26, at: s.p(0, 0.55, -0.5), spread: [0.7, 0.7, 0.05], velocity: { dir: [0, 1, 0], cone: 0.2, speed: [0.1, 0.4] }, life: [0.3, 0.6], size: [0.02, 0.035], color: ['#7FD8FF', '#F2B705'], shape: 'square', intensity: [1.6, 2.4] });
+      burst(s, { count: 26, at: s.p(0, 1.25, -0.3), spread: [0.7, 0.7, 0.05], velocity: { dir: [0, 1, 0], cone: 0.2, speed: [0.1, 0.4] }, life: [0.3, 0.6], size: [0.02, 0.035], color: ['#7FD8FF', '#F2B705'], shape: 'square', intensity: [1.6, 2.4] });
       s.fx.light(s.p(0, 0.6, -0.3), { color: '#F2B705', intensity: 14, duration: 0.6, distance: 3 });
     });
     sfx(s, 0, 'vfx_mech', 0.3, 1.4);
@@ -658,7 +658,7 @@ const SET: SignatureSet = {
     const chrome = solidMat(s, '#D6DCE2', { metal: 1, rough: 0.08, emissive: '#2A3038', emissiveIntensity: 0.4 });
     const pool = floorAt(s, 0.85, 0.45, 0.004);
     const drops: THREE.Mesh[] = [];
-    const dropGeo = new THREE.SphereGeometry(0.035, 12, 8);
+    const dropGeo = new THREE.SphereGeometry(0.055, 12, 8);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU + s.rng();
       const r = 0.45 + s.rng() * 0.3;
@@ -671,7 +671,7 @@ const SET: SignatureSet = {
       drops.push(d);
     }
     drops.forEach((d) => s.drop(d, 0.34, 0.03));
-    const puddle = prop(s, new THREE.SphereGeometry(0.2, 24, 12), chrome, pool);
+    const puddle = prop(s, new THREE.SphereGeometry(0.3, 24, 12), chrome, pool);
     puddle.scale.set(0.01, 0.01, 0.01);
     s.tl.to(puddle.scale, { x: 1, y: 0.1, z: 1, duration: 0.14, ease: 'back.out(2)' }, 0.28);
     s.at(0.3, () => glint(s, pool.clone().setY(pool.y + 0.05), { color: '#FFFFFF', size: 0.26 }));
@@ -681,7 +681,8 @@ const SET: SignatureSet = {
     const blade = prop(s, shapeGeo(BLADE, 0.03, 0.006), chrome, undefined, bladeG);
     blade.geometry.translate(0, 0.36, 0);
     bladeG.scale.set(1, 0.01, 1);
-    s.tl.to(bladeG.scale, { y: 1.15, duration: 0.1, ease: 'power4.out' }, 0.42);
+    bladeG.scale.set(1.7, 0.01, 1.7);
+    s.tl.to(bladeG.scale, { y: 1.8, duration: 0.1, ease: 'power4.out' }, 0.42);
     s.at(0.5, () => {
       sparks(s, pool.clone().setY(pool.y + 0.8), { color: ['#FFFFFF', '#C0C7CF'], count: 12, speed: [1.5, 3.5] });
       s.fx.shake(0.1);
@@ -691,7 +692,7 @@ const SET: SignatureSet = {
     s.tl.to(puddle.scale, { x: 0.01, z: 0.01, duration: 0.16, ease: 'power2.in' }, 0.86);
     s.drop(bladeG, 0.9, 0.04);
     s.drop(puddle, 1.02, 0.06);
-    const fing = sprite(s, { w: 0.32, aspect: 1.4, at: s.p(-0.85, 0.2, 0.3), blend: 'alpha', opacity: 0, draw: drawFinger });
+    const fing = sprite(s, { w: 0.45, aspect: 1.4, at: s.p(-0.85, 0.2, 0.3), blend: 'alpha', opacity: 0, draw: drawFinger });
     fing.mesh.geometry.translate(0, 0.2, 0);
     s.tl.to(fing.mat, { opacity: 1, duration: 0.06 }, 0.5);
     s.tl.fromTo(fing.mesh.rotation, { z: -0.3 }, { z: 0.3, duration: 0.09, yoyo: true, repeat: 4, ease: 'sine.inOut', immediateRender: false }, 0.52);
@@ -703,7 +704,7 @@ const SET: SignatureSet = {
   // Shigaraki — five fingers press the stone: Decay. The disc cracks out from the handprint, the stone turns to dust that climbs into the air, GAME OVER.
   'tomura-shigaraki': (s) => {
     const at = floorAt(s, -0.62, 0.42, 0.016);
-    const hand = sprite(s, { w: 0.8, at, floor: true, blend: 'alpha', opacity: 0, draw: drawDecayHand });
+    const hand = sprite(s, { w: 1.1, at, floor: true, blend: 'alpha', opacity: 0, draw: drawDecayHand });
     hand.mesh.rotation.z = -0.5;
     s.tl.to(hand.mat, { opacity: 1, duration: 0.08 }, 0);
     s.tl.fromTo(hand.obj.scale, { x: 1.25, y: 1.25, z: 1.25 }, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'power3.in', immediateRender: false }, 0);
@@ -834,10 +835,10 @@ const SET: SignatureSet = {
     for (let i = 0; i < N; i++) {
       const x = -1.5 + (i / (N - 1)) * 3.0 + (s.rng() - 0.5) * 0.12;
       const z = -0.5 - s.rng() * 0.35;
-      const y0 = 1.9 + s.rng() * 0.8;
-      const r = sprite(s, { w: 0.18, aspect: 6, px: 64, at: s.p(x, y0, z), blend: 'add', opacity: 0, draw: drawRain(s.rng) });
+      const y0 = 1.2 + s.rng() * 0.6;
+      const r = sprite(s, { w: 0.3, aspect: 6, px: 96, at: s.p(x, y0, z), blend: 'add', opacity: 0, draw: drawRain(s.rng) });
       const t = s.rng() * 0.18;
-      s.tl.to(r.mat, { opacity: 0.9, duration: 0.04 }, t);
+      s.tl.to(r.mat, { opacity: 1, duration: 0.04 }, t);
       const y1 = s.p(x, -1.2, z);
       s.tl.to(r.obj.position, { x: y1.x, y: y1.y, z: y1.z, duration: 0.8 + s.rng() * 0.3, ease: STEPS(14) }, t);
       s.drop(r.obj, 0.92, 0.2);
@@ -847,16 +848,16 @@ const SET: SignatureSet = {
     sfx(s, 0, 'vfx_glitch', 0.3, 0.75);
     // the copies multiply
     const shadesGeo = shapeGeo(SMITH_SHADES, 0.012, 0.003);
-    const black = solidMat(s, '#0A0A0A', { metal: 0.6, rough: 0.12, emissive: '#002A12', emissiveIntensity: 0.6 });
+    const black = solidMat(s, '#101412', { metal: 0.9, rough: 0.08, emissive: '#00B85E', emissiveIntensity: 0.12 });
     const spots: [number, number, number][] = [
       [0, 0.38, 0.12], [-0.95, 0.55, 0.0], [0.95, 0.5, 0.0], [-0.65, -0.35, 0.2], [0.7, -0.3, 0.2], [-1.35, 0.05, -0.1], [1.35, 0.1, -0.1],
     ];
     spots.forEach(([x, y, z], i) => {
       const g = rig(s, s.p(x, y, z));
       prop(s, shadesGeo, black, undefined, g);
-      g.scale.setScalar(i === 0 ? 1.3 : 1.6);
+      g.scale.setScalar(i === 0 ? 1.5 : 2.2);
       const t = 0.16 + i * 0.07;
-      popIn(s, g, t, 0.06, i === 0 ? 1.3 : 1.6, STEPS(2));
+      popIn(s, g, t, 0.06, i === 0 ? 1.5 : 2.2, STEPS(2));
       s.at(t, () => glint(s, s.p(x + 0.18, y + 0.03, z + 0.05), { color: '#B9FFD6', size: i === 0 ? 0.3 : 0.2 }));
       if (i % 2 === 1) sfx(s, t, 'stat_tick', 0.3, 0.8 + i * 0.05);
       s.drop(g, 0.92 + i * 0.015, 0.14);
