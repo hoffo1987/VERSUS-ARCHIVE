@@ -7,7 +7,10 @@ import {
   uv,
   abs,
   dot,
+  exp,
   length,
+  luminance,
+  max,
   smoothstep,
   step,
   atan,
@@ -16,6 +19,7 @@ import {
   sin,
   mix,
   hash,
+  instanceIndex,
   texture,
   select,
   positionLocal,
@@ -29,34 +33,64 @@ import type { FxScope } from '../VFXManager';
 import type { Voice } from '../../engine/AudioManager';
 import type { CameraPose } from '../../engine/CameraRig';
 import { reveal, enterFrom, settle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el } from '../cutscene';
 
 /**
- * DODICI RINTOCCHI — Ainz Ooal Gown (Overlord). Super-tier: «The Goal of All Life Is Death».
- * ~2.62 s (+0.45 s director prelude, +~0.05 s of hit-stop).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  DODICI RINTOCCHI — Ainz Ooal Gown (Overlord)                           ~5.85 s
+ *  Super-tier magic: «The Goal of All Life Is Death», instant-cast with a cash-shop hourglass under Time Stop.
+ * ─────────────────────────────────────────────────────────────────────────────
  *
- * 0.00  The gag. After the prelude's apocalyptic alarm… *ka-ching*: a tiny cash-shop hourglass pops
- *       over the pedestal on a pastel gacha shine, with a paper price tag ("CASH SHOP ×1"). Close-up.
- * 0.24  An invisible bony grip: the glass squeezes and cracks.
- * 0.34  CRUNCH — crushed. Glass shards, gold sand sparkles, the tag flips away.
- * 0.41  Instant cast: a whole super-tier magic circle (gold runes, violet hexagram) snaps onto the
- *       table in a single frame — the casting time the hourglass just paid to skip.
- * 0.55  TIME STOP (the character SFX: click … click at +1.0 s). Colour drains, the room goes dark,
- *       the sand, the shards and the tag hang in mid-air, the magic circle stops turning, the
- *       camera's breath dies. Only Ainz's magic moves: the lens pulls back and down…
- * 0.60  …revealing a giant ornate clock (black face, gold arcade, Roman numerals) irising open behind
- *       the pedestal, and above it a huge hooded reaper rising from behind the table, skeletal hand
- *       on the clock's rim, scythe raised over its hood. 0.90: two crimson eyes ignite.
- * 0.84  Twelve ticks, accelerating. Each one snaps the hand, sends a dark ring through the room and
- *       turns the struck numeral crimson while a crimson wedge eats the dial. The reaper looms.
- * 1.40  Wind-up: the scythe draws back, the eyes flare.
- * 1.55  XII — on the time-stop's own second click. A death knell. Time resumes, colour floods back
- *       and the scythe sweeps: a giant dark-violet crescent reaps across the whole table, every
- *       slab on it flinching as the blade passes, purple-black miasma in its wake (the price tag
- *       gets reaped too). 1.63: the cut — hit-stop and one hairline slit across the frame.
- * 1.60  Clock, reaper and scythe burn away into violet embers and miasma; the miasma pours into
- *       the pedestal while the camera returns to the reveal.
- * 1.86  The slab rises out of the miasma. 2.06: two crimson glints in Ainz's eye sockets.
- * 2.40  Settle (portrait clean from ~2.25).
+ *  The grammar of Ainz: the Sorcerer King never hurries. The world freezes and only his magic moves — long,
+ *  locked-off, symmetrical frames, a countdown you can hear, and one single stroke of Death. The joke underneath
+ *  (Suzuki Satoru, ex-salaryman and gacha whale, burning a paid item) opens it, deadpan, before the dread.
+ *
+ *  I · PRESAGIO
+ *  S1 0.00–0.78  CLOSE, slow push-in · THE CASH-SHOP ITEM. *ka-ching*: a tiny cash-shop hourglass pops over the
+ *                pedestal on a pastel gacha shine, with its paper price tag; 課金 (kakin, "paid") pops in pink.
+ *                Satoru's inner voice in the caption: «(Oggetto del cash shop… pagato con la tredicesima.)»
+ *                0.46 an invisible bony grip squeezes, the glass cracks; 0.60 CRUNCH — glass, gold sand, the tag
+ *                flips away. SFX mythic_coin → clash_crack → mythic_glass.
+ *  S2 0.78–1.48  HIGH CRANE, three-quarter, slow turn · INSTANT CAST. The casting time the hourglass just paid to skip: the
+ *                whole super-tier circle (gold runes, violet hexagram) slams onto the table in ONE frame, and
+ *                three drums of runes rise around the pedestal, counter-rotating. 1.28 — TIME STOP (sfxKey
+ *                mythic_timestop): colour drains, the drums stop dead, the gold sand hangs in the air, the
+ *                camera's breath dies; 時間停止 fades on the frame.
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 1.48–2.62  LOW WIDE, frontal, symmetrical, creeping in · THE OVERLORD. In the grey frozen vault only Ainz's
+ *                magic moves: a giant ornate clock (black face, gold gothic arcade, Roman numerals) irises open
+ *                high behind the pedestal and AINZ HIMSELF rises out of the table's far edge in front of it, the
+ *                portrait's own pose — both skeletal arms raised, claws on the clock's rim, holding up the hour.
+ *                (Custom alpha-aware projection of the portrait: the exact silhouette, duotone night-violet /
+ *                bone-gold, a violet aura bleeding off its outline, burning-gold dissolve.) 2.02: the crimson
+ *                lights ignite in his sockets with an anamorphic flare. Caption: «Il fine di ogni vita è la
+ *                morte.» From 1.92 the TWELVE TICKS start, accelerating: the hand snaps, a dark ring runs
+ *                through the dial, each struck numeral turns crimson as a crimson wedge eats the face.
+ *                2.20 CUT-IN (slant +7, from the left, high band): the skull's eyes, 超位魔法 «chōi mahō».
+ *  S4 2.62–3.18  WORM'S EYE, from P2's side, dutch · DEATH ANSWERS. Under the dial (I… XI turning crimson), Ainz
+ *                still holding up the hour, and behind him THANATOS — the hooded reaper the spell summons — rises
+ *                over the clock, skeletal hand on its rim, crimson eyes igniting, scythe drawn back.
+ *  S5 3.18–3.98  WIDE, slightly off-axis, dutch · XII. The knell. Time resumes, colour floods back, Ainz's eye-lights
+ *                blaze and the scythe reaps: a giant dark-violet crescent sweeps the whole table — SPEED RAMP 0.3×
+ *                as it passes — every slab flinches under the blade and out of each one a handful of SOULS tear
+ *                loose (instanced spectral wisps, TSL), the tag is reaped too; XII slammed in crimson; hit-stop +
+ *                one hairline slit. Ainz, the clock, the reaper and the scythe burn away into violet embers.
+ *
+ *  III · HERO FRAME
+ *  S6 3.98–5.82  LOW HERO ANGLE → mythic pose · THE HARVEST. The souls of everything on the table spiral into the
+ *                empty pedestal into a cold violet core (the Katze Plains sacrifice in miniature); the slab condenses out of it.
+ *                HERO FRAME + title at 4.62, crimson glints in Ainz's sockets on the slab at 4.95, settle by 5.82.
+ *
+ *  Source nods: the cash-shop hourglass that instant-casts super-tier magic (vs Shalltear) and Momonga's paid-
+ *  gacha past (課金) · the super-tier circle · Time Stop (時間停止) · «The Goal of All Life Is Death»: the giant
+ *  clock, the 12-second countdown and the reaper Thanatos · the crimson eye-lights · the arms-raised overlord
+ *  pose · souls harvested for a sacrifice (Katze Plains, Dark Young).
+ *
+ *  Sound (sparse: the theme plays under it): mythic_coin · clash_crack · mythic_glass · rarity_epic + vfx_mech ·
+ *  mythic_timestop (signature) · vfx_shadow + mythic_rumble · ui_hover (eyes) · ticks (stat_tick / ui_click) ·
+ *  clash_standoff (cut-in) · vfx_stealth + card_whoosh (Death rises) · mythic_sword_draw · XII: heavy tick +
+ *  rarity_rare knell + vfx_slash + whooshes + mythic_void · vfx_shadow (harvest) · clash_hit (hero) · card_place.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -71,44 +105,53 @@ const INK = '#06040A';
 const GLASS = '#DCE8F4';
 const SAND = '#D9B25A';
 const PINK = '#FF9EC8';
+const SOUL = '#EEE8FF';
 const PAPER_BITS = ['#F2EDE4', '#E4DCCB', '#CFC7B8'] as const;
 const MIASMA = ['#150C1F', '#24163A', '#0D0814'] as const;
 
 /* beats (timeline seconds; the director's 0.45 s prelude comes before 0) */
-const T_USE = 0.24;
-const T_CRUSH = 0.34;
-const T_CAST = 0.41;
-const T_STOP = 0.55;
-const T_CLOCK = 0.6;
-const T_EYES = 0.9;
-const T_WIND = 1.4;
-/** XII: the time-stop SFX's built-in second click lands exactly 1.0 s after the first. */
-const T_XII = T_STOP + 1.0;
-const T_CUT = 1.63;
-const T_FADE = 1.6;
-const T_GATHER = 1.68;
-const T_CAM = 1.72;
-const T_REVEAL = 1.86;
-const T_GLINT = 2.06;
-const T_LOCK = 2.34;
-const T_SETTLE = 2.4;
+const T_USE = 0.46;
+const T_CRUSH = 0.6;
+const T_CAST = 0.78;
+const T_STOP = 1.28;
+const T_S3 = 1.48;
+const T_CLOCK = 1.5;
+const T_TICK0 = 1.92;
+const T_EYES = 2.02;
+const T_CUTIN = 2.2;
+const T_S4 = 2.62;
+const T_DEATH = 2.76;
+const T_S5 = 3.18;
+const T_WIND = 3.18;
+const T_XII = 3.3;
+const T_CUT = 3.4;
+const T_FADE = 3.52;
+const T_S6 = 3.98;
+const T_GATHER = 3.96;
+const T_REVEAL = 4.28;
+const T_HERO = 4.62;
+const T_GLINT = 4.95;
+const T_LOCK = 5.56;
+const T_SETTLE = 5.62;
 
-/** Twelve ticks, accelerating (intervals 85 → 45 ms), the last one on XII. */
+/** Twelve ticks, accelerating (≈170 → 80 ms), the last one on XII. */
 const TICKS: readonly number[] = (() => {
   const out: number[] = [];
-  let t = 0.835;
+  const a = 0.17;
+  const b = (11 * a - (T_XII - T_TICK0)) / 55;
+  let t = T_TICK0;
   for (let k = 0; k < 12; k++) {
     out.push(k === 11 ? T_XII : t);
-    t += 0.085 - 0.004 * k;
+    t += a - b * k;
   }
   return out;
 })();
 
 /* staging (world units; x/z relative to the pedestal) */
-const CLOCK_Y = 1.95;
+const CLOCK_Y = 3.2;
 const CLOCK_R = 1.75;
 const RING_R = 3.3;
-/** Reaper plane: x ∈ [−3.6, 3.6], y ∈ [−1.6, 6.4] (y measured from the table top). */
+/** Reaper plane (canvas units): x ∈ [−3.6, 3.6], y ∈ [−1.6, 6.4]. */
 const REAPER_W = 7.2;
 const REAPER_H = 8.0;
 const REAPER_TOP = 6.4;
@@ -116,21 +159,36 @@ const REAPER_EYES: readonly (readonly [number, number])[] = [
   [-0.165, 4.63],
   [0.165, 4.63],
 ];
-/**
- * Where reaperRoot settles (table-top units). Lowered so that, from the LOOM pose, the hood and the
- * crimson eyes read below the HUD title band (eyes ~⅓ from the top, peering over the clock's rim).
- */
-const REAPER_ROOT_Y = -0.75;
+/** The reaper stands a touch smaller than its canvas, eyes just over the dial, the hand on the clock's rim. */
+const REAPER_SCALE = 0.9;
+const REAPER_ROOT_Y = 1.0;
 /** The reaper's right hand (screen left): the scythe pivots on it. */
 const GRIP = [-2.75, 2.75] as const;
 const SCY_REST = 0.3;
 const SCY_WIND = 0.62;
 const SCY_END = -2.2;
-/** Ainz's eye sockets on the slab face (slab-local units, measured on his portrait). */
-const SLAB_EYES: readonly (readonly [number, number])[] = [
-  [-0.018, 0.258],
-  [0.018, 0.258],
+
+/** Ainz's portrait (640 × 768, transparent background): eye sockets, the skull, as fractions from top-left. */
+const IMG_EYES: readonly (readonly [number, number])[] = [
+  [299 / 640, 141 / 768],
+  [329 / 640, 141 / 768],
 ];
+const IMG_EYE_MID: readonly [number, number] = [314 / 640, 141 / 768];
+/**
+ * The same sockets on the slab face (slab-local units), through the slab's cover-fit of a 640×768 portrait:
+ * window 0.88 × 1.03 centred at y −0.085, uv shrunk by 1.08, crop biased to the top (offset 0.88·(1 − ry)),
+ * nudged down ~0.012 for the portrait layer's view parallax (calibrated on a capture).
+ */
+const SLAB_EYES: readonly (readonly [number, number])[] = [
+  [-0.031, 0.252],
+  [0.013, 0.252],
+];
+/** Just over the glass (depthTest off): close to the portrait plane so low angles don't slide it off the sockets. */
+const SLAB_EYE_Z = 0.074;
+
+/* the giant figure: height, and where its skull sits under the clock (the claws reach the clock's rim) */
+const FIG_H = 5.6;
+const FIG_SKULL_Y = CLOCK_Y - 0.5;
 
 /* the reaping crescent (in its own tilted plane) */
 const CR_OUT = 6.0;
@@ -141,6 +199,11 @@ const HEAD_END = Math.PI + 0.05;
 const HEAD_DUR = 0.24;
 /** Seconds after XII for the (power3.out) crescent head to reach arc parameter s. */
 const headAt = (s: number): number => HEAD_DUR * (1 - Math.cbrt(1 - Math.min(1, Math.max(0, s / HEAD_END))));
+
+/* the harvested souls */
+const SOULS_PER_SLAB = 6;
+const SOULS_MAX = 120;
+const SOUL_SPAN = T_REVEAL + 0.3 - T_XII;
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'] as const;
 
@@ -839,7 +902,7 @@ function makeClock(
   const keep = smoothstep(dissolve, dissolve.add(0.03), n);
   const burn = smoothstep(dissolve.add(0.09), dissolve, n).mul(keep).mul(step(0.0, dissolve));
   mat.colorNode = col.add(c.goldHot.mul(front.mul(3.0))).add(c.violet.mul(burn.mul(4.0)));
-  mat.opacityNode = disc.mul(iris).mul(keep);
+  mat.opacityNode = disc.mul(iris).mul(keep).mul(float(1).sub(dissolve.max(0.0).mul(0.7)));
   const mesh = prep(new THREE.Mesh(new THREE.PlaneGeometry(CLOCK_R * 2, CLOCK_R * 2), mat), 20);
   return { mesh, form, draw, hand, cur, flash, doom, dissolve };
 }
@@ -883,7 +946,7 @@ function makeSilhouette(fx: FxScope, tex: THREE.Texture, violet: CU): Silhouette
   const keep = smoothstep(dissolve, dissolve.add(0.035), n);
   const burn = smoothstep(dissolve.add(0.1), dissolve, n).mul(keep).mul(step(0.0, dissolve));
   material.colorNode = px.rgb.mul(bright).add(violet.mul(burn.mul(5.0)));
-  material.opacityNode = px.a.mul(keep).mul(op);
+  material.opacityNode = px.a.mul(keep).mul(op).mul(float(1).sub(dissolve.max(0.0).mul(0.75)));
   return { material, op, bright, dissolve };
 }
 
@@ -957,6 +1020,140 @@ function makeCrescent(fx: FxScope, c: { ink: CU; violet: CU; violetHot: CU }): C
   return { group, head, tail, inten };
 }
 
+
+interface RuneDrum {
+  mesh: THREE.Mesh;
+  rise: FU;
+  inten: FU;
+}
+
+/**
+ * A drum of super-tier runes: an open cylinder whose band of hashed glyphs (same alphabet as the table circle)
+ * runs between two gold rails. `rise` draws it from the bottom up with a violet leading edge; the glyphs flicker
+ * on the particle clock, so they freeze with Time Stop.
+ */
+function makeRuneDrum(fx: FxScope, radius: number, height: number, seed: number, gold: CU, violet: CU): RuneDrum {
+  const rise = uniform(0);
+  const inten = uniform(0);
+  const mat = basic(fx);
+  const u = uv().x;
+  const v = uv().y;
+  const N = Math.round(radius * 26);
+  const cell = floor(u.mul(N));
+  const cu0 = fract(u.mul(N));
+  const h1 = hash(cell.add(seed));
+  const h2 = hash(cell.add(seed + 13.0));
+  const h3 = hash(cell.add(seed + 29.0));
+  const gv = v.sub(0.24).div(0.52);
+  const box = step(0.08, gv).mul(step(gv, 0.92)).mul(step(0.18, cu0)).mul(step(cu0, 0.82));
+  const stem = smoothstep(0.11, 0.05, abs(cu0.sub(0.5))).mul(step(0.3, h1));
+  const bar = smoothstep(0.08, 0.035, abs(gv.sub(h2.mul(0.6).add(0.2))));
+  const diag = smoothstep(0.09, 0.045, abs(cu0.sub(0.5).sub(gv.sub(0.5).mul(h3.mul(2.0).sub(1.0).mul(0.9))))).mul(step(0.5, h3));
+  const ring = smoothstep(0.06, 0.0, abs(gv.sub(h1.mul(0.4).add(0.3)))).mul(smoothstep(0.32, 0.22, abs(cu0.sub(0.5)))).mul(step(0.8, h2));
+  const glyph = stem.max(bar).max(diag).max(ring).mul(box);
+  const flick = step(0.86, hash(cell.add(floor(fx.vfx.simTime.mul(9.0)).mul(3.1)))).mul(1.6).add(1.0);
+  const rails = smoothstep(0.045, 0.0, abs(v.sub(0.1))).add(smoothstep(0.045, 0.0, abs(v.sub(0.9)))).add(smoothstep(0.02, 0.0, abs(v.sub(0.16))).mul(0.5));
+  const dots = smoothstep(0.12, 0.0, length(vec2(fract(u.mul(N * 2)).sub(0.5), v.sub(0.05).mul(12.0)))).mul(0.6);
+  const shown = step(v, rise);
+  const lead = smoothstep(0.1, 0.0, abs(v.sub(rise))).mul(step(rise, 0.999)).mul(step(0.001, rise));
+  mat.colorNode = gold.mul(rails.add(glyph.mul(flick)).add(dots)).mul(inten).add(violet.mul(lead.mul(3.0)));
+  mat.opacityNode = rails.add(glyph).add(dots).mul(shown).add(lead).min(1.0).mul(inten.min(1.0));
+  const mesh = prep(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 96, 1, true), mat), 17);
+  return { mesh, rise, inten };
+}
+
+interface Figure {
+  mesh: THREE.Mesh;
+  reveal: FU;
+  burn: FU;
+  op: FU;
+  width: number;
+}
+
+/**
+ * THE OVERLORD: a giant projection of the portrait that respects its transparency (the kit's apparition reads
+ * luminance only, and this portrait's transparent pixels hide white/black noise). The exact silhouette, graded
+ * night-violet → bone-gold with part of the art's own colour kept (gold trim, the red orbs), a violet aura bled
+ * off the alpha outline, rising out of the haze with a gold burning edge and burning away into violet light.
+ */
+function makeFigure(fx: FxScope, tex: THREE.Texture, c: { shadow: CU; bone: CU; aura: CU; gold: CU; violet: CU }, rt: FU): Figure {
+  const reveal = uniform(0);
+  const burn = uniform(-0.12);
+  const op = uniform(1);
+  const img = tex.image as { width?: number; height?: number } | undefined;
+  const aspect = img?.width && img?.height ? img.width / img.height : 640 / 768;
+  const width = FIG_H * aspect;
+  const mat = basic(fx, { add: false });
+  const q = uv();
+  const px = texture(tex, q);
+  const a = px.a;
+  // aura: alpha blurred on a ring of 8 taps (outline glow outside the silhouette)
+  let halo: THREE.Node<'float'> = float(0);
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * TAU;
+    halo = halo.add(texture(tex, q.add(vec2(Math.cos(ang) * 0.016, Math.sin(ang) * 0.0133))).a);
+  }
+  halo = halo.div(8.0);
+  const lum = luminance(px.rgb);
+  const tone = mix(c.shadow, c.bone, smoothstep(0.07, 0.86, lum));
+  const keep = smoothstep(0.25, 0.6, max(px.r, max(px.g, px.b)).sub(lum).mul(2.2)).mul(0.7).add(0.18);
+  const body = mix(tone, px.rgb.mul(1.15), keep);
+  // rising from the haze: dissolve from the bottom up, burning gold at the front
+  const n = mx_noise_float(vec3(q.x.mul(6.0), q.y.mul(8.0), rt.mul(0.35))).mul(0.5).add(0.5);
+  const field = q.y.mul(0.72).add(n.mul(0.28));
+  const front = reveal.mul(1.3).sub(0.15);
+  const dv = front.sub(field);
+  const vis = smoothstep(0.0, 0.03, dv);
+  const edge = smoothstep(0.035, 0.0, abs(dv.sub(0.015))).mul(step(reveal, 0.999)).mul(step(0.001, reveal));
+  // burning away: blotches eaten from the noise with a violet ember edge
+  const n2 = mx_noise_float(vec3(q.x.mul(9.0), q.y.mul(11.0), 5.3)).mul(0.5).add(0.5);
+  const keepB = smoothstep(burn, burn.add(0.04), n2);
+  const burnEdge = smoothstep(burn.add(0.11), burn, n2).mul(keepB).mul(step(0.0, burn));
+  const foot = smoothstep(0.0, 0.16, q.y);
+  const shimmer = sin(q.y.mul(40.0).sub(rt.mul(5.0))).mul(0.5).add(0.5).mul(0.25).add(0.75);
+  const auraOp = halo.mul(float(1).sub(a)).mul(0.85).mul(shimmer);
+  mat.colorNode = mix(c.aura.mul(2.2), body, a).add(c.gold.mul(edge.mul(1.5))).add(c.violet.mul(burnEdge.mul(3.2)));
+  mat.opacityNode = max(a, auraOp).max(edge.mul(halo.max(a))).mul(vis.max(edge)).mul(keepB.max(burnEdge)).mul(foot).mul(op).mul(float(1).sub(burn.max(0.0).mul(0.6))).min(1.0);
+  const mesh = prep(new THREE.Mesh(new THREE.PlaneGeometry(width, FIG_H), mat), 22.5);
+  return { mesh, reveal, burn, op, width };
+}
+
+interface Souls {
+  mesh: THREE.InstancedMesh;
+  amp: FU;
+}
+
+/**
+ * Spectral wisps (one instanced draw): a hot pale head at uv.x ≈ 0.8 and a tapering, rippling tail towards
+ * uv.x = 0, so an instance rotated to its screen-space velocity streams like a soul being torn loose.
+ */
+function makeSouls(fx: FxScope, c: { pale: CU; violet: CU; crimson: CU }): Souls {
+  const amp = uniform(1);
+  const mat = basic(fx, { depthTest: false });
+  const x = uv().x;
+  const id = float(instanceIndex);
+  const sd = hash(id.mul(7.13).add(0.37));
+  const t = fx.vfx.simTime;
+  const wav = sin(x.mul(11.0).sub(t.mul(15.0)).add(sd.mul(40.0))).mul(0.07).mul(float(1).sub(x));
+  const y = uv().y.sub(0.5).sub(wav);
+  const w = mix(float(0.015), float(0.2), x.pow(1.6));
+  const body = smoothstep(w, w.mul(0.15), abs(y)).mul(smoothstep(0.0, 0.55, x)).mul(smoothstep(1.0, 0.86, x));
+  const dx = x.sub(0.79);
+  const core = exp(dx.mul(dx).mul(-80.0).sub(y.mul(y).mul(170.0)));
+  const glow = exp(dx.mul(dx).mul(-14.0).sub(y.mul(y).mul(40.0))).mul(0.35);
+  const hot = core.add(body.mul(0.25)).min(1.0);
+  const tint = mix(c.violet, c.crimson, step(0.86, sd).mul(0.6));
+  mat.colorNode = mix(tint.mul(1.7), c.pale.mul(2.6), hot);
+  mat.opacityNode = body.mul(0.6).add(core).add(glow).min(1.0).mul(amp);
+  const mesh = fx.track(fx.add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, SOULS_MAX)));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 31;
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < SOULS_MAX; i++) mesh.setMatrixAt(i, zero);
+  mesh.instanceMatrix.needsUpdate = true;
+  return { mesh, amp };
+}
+
 /* ── the cinematic ──────────────────────────────────────────────────────────────────────── */
 
 const goalOfAllLife: CinematicDef = {
@@ -964,8 +1161,10 @@ const goalOfAllLife: CinematicDef = {
   title: 'DODICI RINTOCCHI',
   subtitle: 'Ainz Ooal Gown — Il fine di ogni vita è la morte',
   owner: 'ainz-ooal-gown',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, vfx, slab, rest, colors, character, pedestalTop, tableSlabs } = ctx;
+    const c = cutscene(ctx, tl);
     const rig = vfx.sm.rig;
     const gold = mixHex(GOLD_REF, colors.secondary, 0.4);
     const goldHot = mixHex(gold, '#FFFFFF', 0.45);
@@ -987,6 +1186,10 @@ const goalOfAllLife: CinematicDef = {
       pink: cu(PINK),
       glass: cu(GLASS),
       sand: cu(SAND),
+      shadow: cu(mixHex('#07040C', colors.primary, 0.3)),
+      bone: cu(mixHex('#EFE6D2', gold, 0.18)),
+      aura: cu(mixHex(violet, '#B48CFF', 0.4)),
+      pale: cu(SOUL),
     };
 
     const cx = pedestalTop.x;
@@ -999,16 +1202,19 @@ const goalOfAllLife: CinematicDef = {
     const behindSlab = rest.position.clone().setZ(rest.position.z - 0.2);
     const stopKey = character.vfx.sfxKey || 'mythic_timestop';
 
-    const CLOSE: CameraPose = {
-      position: [hgPos.x + 0.55, hgPos.y + 0.24, hgPos.z + 2.65],
-      target: [hgPos.x, hgPos.y, hgPos.z],
-      fov: 30,
-    };
-    const LOOM: CameraPose = {
-      position: [cx, 1.1, pedestalTop.z + 6.45],
-      target: [cx, 2.3, pedestalTop.z - 0.45],
-      fov: 46,
-    };
+    /* camera framings */
+    const CLOSE_A: CameraPose = { position: [hgPos.x + 0.62, hgPos.y + 0.28, hgPos.z + 2.9], target: [hgPos.x, hgPos.y, hgPos.z], fov: 30 };
+    const CLOSE_B: CameraPose = { position: [hgPos.x + 0.4, hgPos.y + 0.18, hgPos.z + 2.2], target: [hgPos.x, hgPos.y + 0.01, hgPos.z], fov: 30 };
+    const CRANE_A = SHOT.crane({ yaw: -34, pitch: 54, dist: 6.6, fov: 46, target: [0, 0.55, -0.55] });
+    const CRANE_B = SHOT.crane({ yaw: -14, pitch: 60, dist: 6.0, fov: 46, target: [0, 0.55, -0.55] });
+    const LOOM_A: CameraPose = { position: [cx, 1.25, pedestalTop.z + 8.4], target: [cx, 2.5, clockZ], fov: 50 };
+    const LOOM_B: CameraPose = { position: [cx, 1.3, pedestalTop.z + 7.0], target: [cx, 2.6, clockZ], fov: 48 };
+    const WORM_A = orbit({ target: [cx, 3.85, clockZ], yaw: 30, pitch: -17, dist: 6.6, fov: 52 });
+    const WORM_B = orbit({ target: [cx, 3.95, clockZ], yaw: 22, pitch: -19, dist: 6.0, fov: 52 });
+    const WIDE_A: CameraPose = { position: [cx + 1.0, 1.75, pedestalTop.z + 9.2], target: [cx, 3.25, clockZ - 0.2], fov: 52 };
+    const WIDE_B: CameraPose = { position: [cx + 0.55, 1.65, pedestalTop.z + 8.6], target: [cx, 3.15, clockZ - 0.2], fov: 52 };
+    const HERO_A = SHOT.hero({ yaw: -9, pitch: -9, dist: 4.2, fov: 46 });
+    const HERO_B = SHOT.hero({ yaw: -3, pitch: -6, dist: 3.6, fov: 44 });
 
     const preStop: (Voice | null)[] = [];
     let frozen = false;
@@ -1016,8 +1222,6 @@ const goalOfAllLife: CinematicDef = {
       if (!frozen) return;
       frozen = false;
       vfx.timeScale = 1;
-      rig.breathing = 1;
-      rig.parallax = 1;
     });
 
     /* ── build everything up front (programs compile during the prelude) ── */
@@ -1040,19 +1244,43 @@ const goalOfAllLife: CinematicDef = {
     tag.scale.setScalar(0.001);
     const tagSt = { live: false, vx: 0, vy: 0, vz: 0, wz: 0, wx: 0 };
 
-    // super-tier magic circle on the table
+    // super-tier magic circle on the table + three drums of runes around the pedestal
     const circle = makeTableCircle(fx, 3.4, U.gold, U.violet);
     fx.add(circle.group);
     circle.group.position.set(tableC.x, 0.06, tableC.z);
+    const drums = [
+      { d: makeRuneDrum(fx, 2.15, 0.34, 3, U.gold, U.violet), y: 0.24, spin: 0.55 },
+      { d: makeRuneDrum(fx, 1.45, 0.3, 11, U.gold, U.violet), y: 0.62, spin: -0.8 },
+      { d: makeRuneDrum(fx, 0.95, 0.24, 23, U.gold, U.violet), y: 1.02, spin: 1.15 },
+    ];
+    for (const { d, y } of drums) {
+      fx.add(d.mesh);
+      d.mesh.position.set(tableC.x, y, tableC.z);
+    }
 
-    // backdrop haze, reaper (+ scythe, eyes), clock (+ hand, rings)
+    // backdrop haze, Ainz himself, the reaper (+ scythe, eyes), the clock (+ hand, rings)
     const rt = uniform(0);
     const backdrop = makeBackdrop(fx, U.violet, U.crimson, rt);
     fx.add(backdrop.mesh);
-    backdrop.mesh.position.set(cx, 2.9, reaperZ - 0.7);
+    backdrop.mesh.position.set(cx, 3.6, reaperZ - 0.7);
+
+    const fig = makeFigure(fx, c.portrait.texture, U, rt);
+    const figY = FIG_SKULL_Y - FIG_H * (0.5 - IMG_EYE_MID[1]);
+    fx.add(fig.mesh);
+    fig.mesh.position.set(cx, figY - 0.5, clockZ + 0.3);
+    fig.mesh.visible = false;
+    const figEye = makeEye(fx, U.crimson, U.crimsonHot, false);
+    const figEyeGeo = new THREE.PlaneGeometry(0.62, 0.62);
+    for (const [ex, ey] of IMG_EYES) {
+      const e = prep(new THREE.Mesh(figEyeGeo, figEye.material), 25);
+      e.position.set((ex - 0.5) * fig.width, (0.5 - ey) * FIG_H, 0.012);
+      fig.mesh.add(e);
+    }
 
     const reaperRoot = fx.add(new THREE.Group());
-    reaperRoot.position.set(cx, REAPER_ROOT_Y - 3.4, reaperZ);
+    reaperRoot.position.set(cx, REAPER_ROOT_Y - 3.6, reaperZ);
+    reaperRoot.scale.setScalar(REAPER_SCALE);
+    reaperRoot.visible = false;
     const reaperSil = makeSilhouette(fx, wrap(fx, (reaperCanvas ??= drawReaper()), true), U.violet);
     const reaperY = REAPER_TOP - REAPER_H / 2;
     const reaperMesh = prep(new THREE.Mesh(new THREE.PlaneGeometry(REAPER_W, REAPER_H), reaperSil.material), 19);
@@ -1067,7 +1295,7 @@ const goalOfAllLife: CinematicDef = {
     scythe.add(prep(new THREE.Mesh(scyGeo, scySil.material), 23));
     reaperRoot.add(scythe);
     const reaperEye = makeEye(fx, U.crimson, U.crimsonHot, true);
-    const eyeGeo = new THREE.PlaneGeometry(0.85, 0.85);
+    const eyeGeo = new THREE.PlaneGeometry(1.15, 1.15);
     for (const [ex, ey] of REAPER_EYES) {
       const e = prep(new THREE.Mesh(eyeGeo, reaperEye.material), 24);
       e.position.set(ex, ey, 0.05);
@@ -1122,8 +1350,8 @@ const goalOfAllLife: CinematicDef = {
     const gem = prep(new THREE.Mesh(new THREE.CircleGeometry(0.052, 20), hubMat.material), 22);
     gem.position.z = 0.04;
     clockGroup.add(handPivot, hub, gem);
-    clockGroup.scale.setScalar(0.86);
-    clockGroup.rotation.z = 0.3;
+    clockGroup.scale.setScalar(0.82);
+    clockGroup.rotation.z = 0.35;
     handMat.opacity.value = 0;
     hubMat.opacity.value = 0;
 
@@ -1135,16 +1363,118 @@ const goalOfAllLife: CinematicDef = {
     cres.group.updateMatrixWorld(true);
     const arcPoint = (s: number, rr: number, out = new THREE.Vector3()): THREE.Vector3 =>
       cres.group.localToWorld(out.set(-rr * Math.cos(s), -rr * Math.sin(s), 0));
+    /** Arc parameter the blade passes over at table x. */
+    const arcAt = (x: number): number => Math.acos(Math.min(1, Math.max(-1, -(x - cx) / (CR_OUT - CR_WID * 0.5))));
+
+    // the souls: born from every slab on the table when the blade passes, harvested into the pedestal
+    const souls = makeSouls(fx, U);
+    const sO: THREE.Vector3[] = [];
+    const sBorn: number[] = [];
+    const sGather: number[] = [];
+    const sGDur: number[] = [];
+    const sSize: number[] = [];
+    const sPh: number[] = [];
+    const sSpin: number[] = [];
+    {
+      const rand = (a: number, b: number): number => a + Math.random() * (b - a);
+      const add = (x: number, y: number, z: number, born: number): void => {
+        if (sO.length >= SOULS_MAX) return;
+        sO.push(new THREE.Vector3(x, y, z));
+        sBorn.push(born);
+        sGather.push(T_GATHER - T_XII + rand(-0.04, 0.16));
+        sGDur.push(rand(0.3, 0.44));
+        sSize.push(rand(0.7, 1.25));
+        sPh.push(rand(0, TAU));
+        sSpin.push(rand(2.2, 3.6) * (Math.random() < 0.5 ? -1 : 1));
+      };
+      for (const s of tableSlabs) {
+        const p = s.group.position;
+        const b = headAt(arcAt(p.x)) + 0.03;
+        for (let k = 0; k < SOULS_PER_SLAB; k++) add(p.x + rand(-0.35, 0.35), p.y + rand(0.0, 0.5), p.z + rand(-0.5, 0.5), b + rand(0, 0.12));
+      }
+      // the vault itself gives up its dead too (and an empty table still has souls to reap)
+      while (sO.length < SOULS_MAX) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const x = side * rand(1.4, 7.4);
+        add(x, rand(0.1, 0.5), rand(-2.4, 2.6), headAt(arcAt(x)) + rand(0.02, 0.2));
+      }
+    }
+    const soulT = { t: -1 };
+    const soulC = rest.position.clone();
+    const sm4 = new THREE.Matrix4();
+    const sq = new THREE.Quaternion();
+    const sqz = new THREE.Quaternion();
+    const sP = new THREE.Vector3();
+    const sP0 = new THREE.Vector3();
+    const sG = new THREE.Vector3();
+    const sScale = new THREE.Vector3();
+    const camR = new THREE.Vector3();
+    const camU = new THREE.Vector3();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    /** Soul i rising off its slab, tt seconds after birth (no closures: this runs per soul per frame). */
+    const riseAt = (i: number, tt: number, v: THREE.Vector3): THREE.Vector3 => {
+      const o = sO[i]!;
+      const ph = sPh[i]!;
+      return v.set(o.x + Math.sin(tt * 3.1 + ph) * 0.14, o.y + 1.15 * (1 - Math.exp(-2.4 * tt)) + 0.3 * tt, o.z + Math.cos(tt * 2.3 + ph) * 0.1);
+    };
+    /** Soul i at soul-clock t: position into `out`, returns its size factor (0 = not there). */
+    const evalSoul = (i: number, t: number, out: THREE.Vector3): number => {
+      const tau = t - sBorn[i]!;
+      if (tau < 0) return 0;
+      const g = sGather[i]!;
+      let k = Math.min(1, tau / 0.12);
+      if (t < g) {
+        riseAt(i, tau, out);
+        return k;
+      }
+      riseAt(i, Math.max(0, g - sBorn[i]!), sG);
+      const u = Math.min(1, (t - g) / sGDur[i]!);
+      if (u >= 1) return 0;
+      const e = Math.pow(u, 1.7);
+      const dx = sG.x - soulC.x;
+      const dz = sG.z - soulC.z;
+      const r0 = Math.hypot(dx, dz);
+      const a = Math.atan2(dz, dx) + sSpin[i]! * e;
+      const r = r0 * (1 - e);
+      out.set(soulC.x + Math.cos(a) * r, soulC.y + (sG.y - soulC.y) * (1 - e) + Math.sin(e * Math.PI) * 0.4, soulC.z + Math.sin(a) * r);
+      k *= 1 - Math.max(0, (u - 0.8) / 0.2);
+      return k;
+    };
+    const updateSouls = (): void => {
+      const t = soulT.t;
+      if (t < 0 || t > SOUL_SPAN + 0.05) return;
+      const cam = fx.camera;
+      camR.set(1, 0, 0).applyQuaternion(cam.quaternion);
+      camU.set(0, 1, 0).applyQuaternion(cam.quaternion);
+      for (let i = 0; i < sO.length; i++) {
+        const k = evalSoul(i, t, sP);
+        if (k <= 0.001) {
+          sm4.makeScale(0, 0, 0);
+          souls.mesh.setMatrixAt(i, sm4);
+          continue;
+        }
+        evalSoul(i, t - 0.03, sP0);
+        sP0.subVectors(sP, sP0);
+        const ang = sP0.lengthSq() > 1e-8 ? Math.atan2(sP0.dot(camU), sP0.dot(camR)) : Math.PI / 2;
+        sq.copy(cam.quaternion).multiply(sqz.setFromAxisAngle(zAxis, ang));
+        const s = sSize[i]! * k;
+        sScale.set(0.62 * s, 0.24 * s, 1);
+        sm4.compose(sP, sq, sScale);
+        souls.mesh.setMatrixAt(i, sm4);
+      }
+      souls.mesh.instanceMatrix.needsUpdate = true;
+    };
 
     // Ainz's own eye-glints, riding on the slab
     const slabEye = makeEye(fx, U.crimson, U.crimsonHot, false);
     const glintGeo = new THREE.PlaneGeometry(0.17, 0.17);
     for (const [ex, ey] of SLAB_EYES) {
       const e = prep(fx.add(new THREE.Mesh(glintGeo, slabEye.material), slab.body), 40);
-      e.position.set(ex, ey, 0.1);
+      e.position.set(ex, ey, SLAB_EYE_Z);
     }
 
-    // per-frame: scaled clock (freezes with time) for the tag, the rays and the circle; real clock for the magic
+    // per-frame: scaled clock (freezes with Time Stop) for the tag, the rays, the circle and the drums;
+    // real clock for Ainz's own magic (the clock face, the figure, the reaper's breath)
     let realPrev = -1;
     fx.onUpdate((dt, t) => {
       const rdt = realPrev < 0 ? 0 : Math.min(0.05, Math.max(0, t - realPrev));
@@ -1152,6 +1482,7 @@ const goalOfAllLife: CinematicDef = {
       rt.value += rdt;
       hg.raysSpin.value += dt * 1.3;
       circle.group.rotation.y += dt * 0.9;
+      for (const { d, spin } of drums) d.mesh.rotation.y += dt * spin;
       reaperMesh.position.y = reaperY + Math.sin(rt.value * 1.7) * 0.03;
       if (tagSt.live) {
         tagSt.vy -= 5.2 * dt;
@@ -1161,21 +1492,33 @@ const goalOfAllLife: CinematicDef = {
         tag.rotation.z += tagSt.wz * dt;
         tag.rotation.x += tagSt.wx * dt;
       }
+      updateSouls();
     });
 
-    /* ── 0.00 — *ka-ching*: the cash-shop item ── */
+    /* ═════════ I · PRESAGIO ═════════════════════════════════════════════════════════════ */
+    c.begin();
+
+    // S1 — CLOSE: the cash-shop item, *ka-ching*
+    c.shot(0, CLOSE_A, { to: CLOSE_B, hold: T_CAST, ease: 'sine.out', roll: 0.03, rollTo: -0.01 });
+    c.stamp(0.06, { text: '課金', font: 'cjk', x: 0.24, y: 0.3, size: 0.13, rotate: -8, color: '#FFB8D8', enter: 'pop', hold: 0.42, out: 0.14 });
+    c.caption(0.1, {
+      speaker: 'Suzuki Satoru (tra sé)',
+      line: '(Oggetto del cash shop… pagato con la tredicesima.)',
+      original: '課金アイテム',
+      cps: 56,
+      hold: 0.32,
+    });
     tl.call(() => {
       preStop.push(fx.sfx('mythic_coin', { volume: 0.62, rate: 1.05 }));
-      void fx.cameraTo(CLOSE, { duration: 0.34, ease: 'power3.out' });
       fx.key({ color: '#FFE6BE', intensity: 1.25, angle: 0.12, duration: 0.18, aim: hgPos });
       fx.pedestalGlow(gold, 1.2, 0.2);
-      fx.light([hgPos.x + 0.3, hgPos.y + 0.3, hgPos.z + 0.6], { color: goldHot, intensity: 6, attack: 0.08, duration: 0.4, distance: 3 });
+      fx.light([hgPos.x + 0.3, hgPos.y + 0.3, hgPos.z + 0.6], { color: goldHot, intensity: 6, attack: 0.08, duration: 0.5, distance: 3 });
       fx.burst({
         count: 7,
         at: hgPos,
         spread: [0.42, 0.34, 0.1],
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.05, 0.2] },
-        life: [0.28, 0.4],
+        life: [0.32, 0.5],
         size: [0.05, 0.11],
         endScale: 0.2,
         color: [goldHot, '#FFFFFF', PINK],
@@ -1185,14 +1528,14 @@ const goalOfAllLife: CinematicDef = {
       });
       fx.burst({ count: 1, at: hgPos, life: 0.32, size: 0.22, endScale: 2.6, color: goldHot, shape: 'ring', intensity: 1.8 });
     }, [], 0);
-    tl.to(hg.root.scale, { x: 1, y: 1, z: 1, duration: 0.18, ease: 'back.out(2.4)' }, 0);
-    tl.fromTo(hg.body.rotation, { y: -0.7 }, { y: 0.45, duration: T_CRUSH, ease: 'power1.out', immediateRender: false }, 0);
+    tl.to(hg.root.scale, { x: 1, y: 1, z: 1, duration: 0.2, ease: 'back.out(2.4)' }, 0);
+    tl.fromTo(hg.body.rotation, { y: -0.7 }, { y: 0.5, duration: T_CRUSH, ease: 'power1.out', immediateRender: false }, 0);
     tl.to(hg.raysOp, { value: 1, duration: 0.12, ease: 'power2.out' }, 0);
-    tl.to(tag.scale, { x: 1, y: 1, z: 1, duration: 0.16, ease: 'back.out(2.2)' }, 0.05);
-    tl.to(hg.sandTop.scale, { x: 0.82, y: 0.82, z: 0.82, duration: T_CRUSH, ease: 'none' }, 0);
-    tl.to(hg.sandBot.scale, { x: 0.8, y: 0.62, z: 0.8, duration: T_CRUSH, ease: 'none' }, 0);
+    tl.to(tag.scale, { x: 1, y: 1, z: 1, duration: 0.16, ease: 'back.out(2.2)' }, 0.06);
+    tl.to(hg.sandTop.scale, { x: 0.8, y: 0.8, z: 0.8, duration: T_CRUSH, ease: 'none' }, 0);
+    tl.to(hg.sandBot.scale, { x: 0.82, y: 0.66, z: 0.82, duration: T_CRUSH, ease: 'none' }, 0);
 
-    /* ── 0.24 — the grip: squeeze + cracks ── */
+    // 0.46 — the invisible bony grip: squeeze + cracks
     tl.call(() => {
       preStop.push(fx.sfx('clash_crack', { volume: 0.55, rate: 1.35 }));
       fx.light(hgPos, { color: violet, intensity: 5, duration: 0.2, distance: 2.5 });
@@ -1202,7 +1545,7 @@ const goalOfAllLife: CinematicDef = {
     tl.to(hg.crack, { value: 1, duration: 0.06, ease: 'power2.out' }, T_USE);
     tl.to(hg.raysOp, { value: 0.45, duration: 0.08 }, T_USE);
 
-    /* ── 0.34 — CRUNCH ── */
+    // 0.60 — CRUNCH
     tl.to(hg.body.scale, { x: 1.35, y: 0.08, z: 1.35, duration: 0.035, ease: 'power4.in' }, T_CRUSH);
     tl.to(hg.raysOp, { value: 0, duration: 0.05 }, T_CRUSH);
     tl.set(hg.root, { visible: false }, T_CRUSH + 0.04);
@@ -1210,7 +1553,6 @@ const goalOfAllLife: CinematicDef = {
       preStop.push(fx.sfx('mythic_glass', { volume: 0.72, rate: 1.3 }));
       fx.flash(goldHot, 0.08, 0.15);
       fx.light(hgPos, { color: gold, intensity: 10, duration: 0.3, distance: 3.5 });
-      // glass shards
       fx.burst({
         count: 26,
         at: hgPos,
@@ -1226,17 +1568,17 @@ const goalOfAllLife: CinematicDef = {
         blend: 'alpha',
         intensity: 0.9,
       });
-      // gold sand sparkles: these are what hangs in the air once time stops
+      // gold sand: this is what hangs in the air once time stops (long lives: they outlast the freeze)
       fx.burst({
-        count: 80,
+        count: 90,
         at: hgPos,
         spread: 0.06,
-        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [1.2, 3.2] },
-        life: [0.55, 0.85],
+        velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [1.2, 3.4] },
+        life: [1.1, 1.5],
         size: [0.012, 0.028],
         color: [gold, goldHot, '#FFF4E0'],
-        gravity: 1.2,
-        drag: 2.4,
+        gravity: 0.6,
+        drag: 2.6,
         shape: 'dot',
         hot: 0.6,
         intensity: 3,
@@ -1246,7 +1588,7 @@ const goalOfAllLife: CinematicDef = {
         at: hgPos,
         spread: 0.06,
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.9, 2.2] },
-        life: [0.55, 0.8],
+        life: [1.0, 1.3],
         size: [0.05, 0.09],
         endScale: 0.3,
         color: [goldHot, PINK],
@@ -1269,44 +1611,56 @@ const goalOfAllLife: CinematicDef = {
         blend: 'alpha',
         intensity: 0.5,
       });
-      // fine dust all around: depth for the frozen frame
       fx.burst({
-        count: 40,
+        count: 50,
         at: hgPos,
-        spread: 1.2,
+        spread: 1.4,
         velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.05, 0.25] },
-        life: [0.6, 0.85],
+        life: [1.1, 1.5],
         size: [0.008, 0.02],
         color: [gold, violetHot, '#FFF4E0'],
         shape: 'dot',
         intensity: 1.6,
       });
       tagSt.live = true;
-      tagSt.vx = 1.1;
-      tagSt.vy = 1.9;
-      tagSt.vz = 0.5;
-      tagSt.wz = -8;
+      tagSt.vx = 0.9;
+      tagSt.vy = 1.7;
+      tagSt.vz = 0.4;
+      tagSt.wz = -7;
       tagSt.wx = 3;
     }, [], T_CRUSH);
 
-    /* ── 0.41 — instant cast: the whole super-tier circle in one frame ── */
+    // S2 — CRANE: instant cast, the whole super-tier circle in one frame, the drums of runes rise
+    c.shot(T_CAST, CRANE_A, { to: CRANE_B, hold: T_S3 - T_CAST, ease: 'sine.out', roll: 0.05, rollTo: 0.0 });
     tl.call(() => {
       preStop.push(fx.sfx('rarity_epic', { volume: 0.5, rate: 0.9 }));
+      preStop.push(fx.sfx('vfx_mech', { volume: 0.35, rate: 0.7, delay: 0.06 }));
       fx.shockwave(tableC, { color: gold, radius: 3.8, duration: 0.45, facing: 'y', intensity: 2.6, thickness: 0.04 });
+      fx.shockwave(tableC, { color: violetHot, radius: 7.5, duration: 0.7, facing: 'y', intensity: 1.2, thickness: 0.02, delay: 0.05 });
       fx.pedestalGlow(violet, 2.6, 0.08);
       fx.pedestalKick(6, 0.8);
-      fx.key({ color: mixHex(violet, '#FFE6BE', 0.4), intensity: 0.9, angle: 0.2, duration: 0.1 });
+      fx.ambience(0.22, 0.2);
+      fx.key({ color: mixHex(violet, '#FFE6BE', 0.4), intensity: 0.9, angle: 0.24, duration: 0.1, aim: rest.position });
       fx.haze(gold, 0.6, 0.8);
-      fx.light(tableC, { color: gold, intensity: 9, duration: 0.4, distance: 6 });
+      fx.light(tableC, { color: gold, intensity: 9, duration: 0.5, distance: 6 });
+      fx.flash(goldHot, 0.1, 0.18);
+      fx.shake(0.12);
     }, [], T_CAST);
-    tl.to(circle.draw, { value: 1, duration: 0.07, ease: 'none' }, T_CAST);
-    tl.fromTo(circle.inten, { value: 2.4 }, { value: 1.15, duration: 0.2, ease: 'power2.out', immediateRender: false }, T_CAST);
+    tl.to(circle.draw, { value: 1, duration: 0.05, ease: 'none' }, T_CAST);
+    tl.fromTo(circle.inten, { value: 2.6 }, { value: 1.15, duration: 0.25, ease: 'power2.out', immediateRender: false }, T_CAST);
+    drums.forEach(({ d }, i) => {
+      const t0 = T_CAST + 0.04 + i * 0.07;
+      tl.fromTo(d.inten, { value: 0 }, { value: 1.25, duration: 0.08, ease: 'power2.out', immediateRender: false }, t0);
+      tl.fromTo(d.rise, { value: 0 }, { value: 1, duration: 0.26, ease: 'power3.out', immediateRender: false }, t0);
+      tl.fromTo(d.mesh.scale, { x: 0.9, y: 0.2, z: 0.9 }, { x: 1, y: 1, z: 1, duration: 0.3, ease: 'back.out(1.8)', immediateRender: false }, t0);
+    });
 
-    /* ── 0.55 — TIME STOP ── */
+    // 1.28 — TIME STOP
+    c.stamp(T_STOP + 0.04, { text: '時間停止', font: 'cjk', x: 0.79, y: 0.24, size: 0.085, color: '#D9D2E6', enter: 'fade', hold: 0.08, out: 0.08, letterSpacing: '0.18em' });
     tl.call(() => {
       for (const v of preStop) v?.stop(0.03);
       preStop.length = 0;
-      fx.sfx(stopKey, { volume: 1, pitchJitter: 0 }); // click … (second click at +1.0 s = XII)
+      fx.sfx(stopKey, { volume: 1, pitchJitter: 0 });
       frozen = true;
       vfx.timeScale = 0;
       rig.breathing = 0;
@@ -1320,40 +1674,104 @@ const goalOfAllLife: CinematicDef = {
       fx.flash('#BFB8C8', 0.12, 0.25);
       fx.fov(-4);
       fx.shock(hgPos, { strength: 0.026, duration: 0.55, radius: 1.1 });
-      fx.shockwave(hgPos, { color: '#CFC6DE', radius: 4.2, duration: 0.55, facing: 'camera', intensity: 1.4, thickness: 0.04 });
+      fx.shockwave(tableC, { color: '#CFC6DE', radius: 5.2, duration: 0.5, facing: 'y', intensity: 1.4, thickness: 0.03 });
       fx.edgeGlow(violet, 0.22, 0.2);
-      // only Ainz's magic moves: the lens pulls back and down to the looming shot (fast-out, so the
-      // reaper's hood is framed below the title by the time its eyes ignite at T_EYES)
-      void fx.cameraTo(LOOM, { duration: 1.0, ease: 'power4.out' });
     }, [], T_STOP);
+    tl.to(circle.inten, { value: 0.7, duration: 0.12 }, T_STOP);
+    for (const { d } of drums) tl.to(d.inten, { value: 0.75, duration: 0.12 }, T_STOP);
 
-    /* ── 0.60 — the clock irises open, the reaper rises ── */
+    /* ═════════ II · MANIFESTAZIONE ══════════════════════════════════════════════════════ */
+    // S3 — LOW WIDE: the clock irises open, AINZ rises in front of it, arms raised, holding up the hour
+    c.shot(T_S3, LOOM_A, { to: LOOM_B, hold: T_S4 - T_S3 + 0.1, ease: 'sine.inOut' });
+    c.caption(T_S3 + 0.14, {
+      speaker: 'Ainz Ooal Gown',
+      line: 'Il fine di ogni vita è la morte.',
+      original: 'The Goal of All Life Is Death',
+      cps: 30,
+      hold: 0.9,
+    });
     tl.call(() => {
       fx.sfx('vfx_shadow', { volume: 0.85, rate: 0.72 });
-      fx.sfx('mythic_rumble', { volume: 0.35, rate: 0.85, duration: 1.0 });
+      fx.sfx('mythic_rumble', { volume: 0.35, rate: 0.85, duration: 1.4 });
       fx.post('chroma', 0.0015, 0.3);
-      rig.dutch(0.05, 0.9, 'sine.inOut');
+      fx.post('saturation', 0.55, 0.4, 'power1.inOut');
+      fx.post('exposure', 0.92, 0.3);
     }, [], T_CLOCK);
-    tl.to(clock.form, { value: 1, duration: 0.3, ease: 'power3.out' }, T_CLOCK);
-    tl.to(clock.draw, { value: 1, duration: 0.28, ease: 'power2.inOut' }, T_CLOCK + 0.02);
-    tl.to(clockGroup.scale, { x: 1, y: 1, z: 1, duration: 0.4, ease: 'power3.out' }, T_CLOCK);
-    tl.to(clockGroup.rotation, { z: 0, duration: 0.4, ease: 'power3.out' }, T_CLOCK);
-    tl.to([handMat.opacity, hubMat.opacity], { value: 1, duration: 0.12 }, T_CLOCK + 0.16);
-    tl.to(backdrop.glow, { value: 1, duration: 0.35, ease: 'power2.out' }, T_CLOCK);
-    tl.to(reaperRoot.position, { y: REAPER_ROOT_Y, duration: 0.42, ease: 'power3.out' }, T_CLOCK);
-    tl.to([reaperSil.op, scySil.op], { value: 1, duration: 0.2, ease: 'power1.out' }, T_CLOCK);
-    // only the magic regains colour (the room stays drained and dark)
-    tl.call(() => fx.post('saturation', 0.6, 0.3, 'power1.inOut'), [], T_CLOCK + 0.06);
-    tl.call(() => fx.post('exposure', 0.92, 0.3), [], T_CLOCK + 0.06);
+    tl.to(clock.form, { value: 1, duration: 0.34, ease: 'power3.out' }, T_CLOCK);
+    tl.to(clock.draw, { value: 1, duration: 0.3, ease: 'power2.inOut' }, T_CLOCK + 0.02);
+    tl.to(clockGroup.scale, { x: 1, y: 1, z: 1, duration: 0.45, ease: 'power3.out' }, T_CLOCK);
+    tl.to(clockGroup.rotation, { z: 0, duration: 0.45, ease: 'power3.out' }, T_CLOCK);
+    tl.to([handMat.opacity, hubMat.opacity], { value: 1, duration: 0.12 }, T_CLOCK + 0.18);
+    tl.to(backdrop.glow, { value: 1, duration: 0.4, ease: 'power2.out' }, T_CLOCK);
+    // the Overlord rises out of the far edge of the table
+    tl.set(fig.mesh, { visible: true }, T_CLOCK + 0.04);
+    tl.fromTo(fig.reveal, { value: 0 }, { value: 1, duration: 0.6, ease: 'power2.out', immediateRender: false }, T_CLOCK + 0.04);
+    tl.to(fig.mesh.position, { y: figY, duration: 0.7, ease: 'power3.out' }, T_CLOCK + 0.04);
+    tl.fromTo(fig.mesh.scale, { x: 0.94, y: 0.94 }, { x: 1.02, y: 1.02, duration: T_S4 - T_CLOCK, ease: 'sine.out', immediateRender: false }, T_CLOCK + 0.04);
 
-    /* ── 0.90 — the eyes ignite ── */
-    tl.call(() => fx.sfx('ui_hover', { volume: 0.9, rate: 0.45, pitchJitter: 0 }), [], T_EYES);
-    tl.to(reaperEye.inten, { value: 4.2, duration: 0.05, ease: 'power2.out' }, T_EYES);
-    tl.to(reaperEye.inten, { value: 2.3, duration: 0.22, ease: 'power2.out' }, T_EYES + 0.06);
-    // the reaper looms closer as the count runs out
-    tl.to(reaperRoot.scale, { x: 1.06, y: 1.06, z: 1.06, duration: T_XII - TICKS[0]!, ease: 'power1.in' }, TICKS[0]!);
+    // 2.02 — the crimson lights ignite in his sockets
+    const figEyeMid = new THREE.Vector3(cx + (IMG_EYE_MID[0] - 0.5) * fig.width, FIG_SKULL_Y, clockZ + 0.4);
+    tl.call(() => {
+      fx.sfx('ui_hover', { volume: 0.9, rate: 0.45, pitchJitter: 0 });
+      fx.sfx('vfx_shadow', { volume: 0.4, rate: 1.3 });
+      fx.edgeGlow(CRIMSON, 0.3, 0.06);
+    }, [], T_EYES);
+    tl.to(figEye.inten, { value: 4.6, duration: 0.05, ease: 'power2.out' }, T_EYES);
+    tl.to(figEye.inten, { value: 2.4, duration: 0.25, ease: 'power2.out' }, T_EYES + 0.06);
+    c.flare(T_EYES, figEyeMid, { color: '#FF4050', width: 6, height: 0.5, intensity: 2.2, in: 0.05, out: 0.55, peak: 0.85 });
 
-    /* ── twelve ticks ── */
+    // the fighting-game cut-in on the skull: the eye-lights, 超位魔法
+    const band = c.cutIn(T_CUTIN, {
+      focus: IMG_EYE_MID,
+      zoom: 0.13,
+      from: 'left',
+      y: 0.3,
+      height: 0.23,
+      slant: 7,
+      window: 0.34,
+      label: '超位魔法',
+      labelFont: 'cjk',
+      sublabel: 'chōi mahō · magia di grado super',
+      colorA: '#140A22',
+      colorB: gold,
+      in: 0.12,
+      hold: 0.42,
+      out: 0.12,
+      seed: 7,
+    });
+    {
+      // crimson eye-lights composited on the exact sockets of the art (they ride its zoom)
+      const glows: HTMLDivElement[] = [];
+      for (const [ex, ey] of IMG_EYES) {
+        const p = band.toWindow(ex, ey);
+        const r = Math.max(6, band.geom.imgH * 0.012);
+        glows.push(
+          el(
+            'div',
+            {
+              position: 'absolute',
+              left: `${p.x - r}px`,
+              top: `${p.y - r}px`,
+              width: `${r * 2}px`,
+              height: `${r * 2}px`,
+              borderRadius: '50%',
+              background: 'radial-gradient(circle, #FFF2F2 0%, #FF2A3C 35%, rgba(224,24,44,0.35) 60%, rgba(224,24,44,0) 72%)',
+              mixBlendMode: 'screen',
+              opacity: '0',
+            },
+            band.art,
+          ),
+        );
+      }
+      tl.fromTo(glows, { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1.25, duration: 0.1, ease: 'power3.out', immediateRender: false }, T_CUTIN + 0.14);
+      tl.to(glows, { scale: 0.95, duration: 0.3, ease: 'sine.inOut' }, T_CUTIN + 0.24);
+    }
+    tl.call(() => {
+      fx.sfx('clash_standoff', { volume: 0.5, rate: 0.92 });
+      fx.sfx('card_whoosh', { volume: 0.35, rate: 0.8 });
+    }, [], T_CUTIN);
+
+    /* ── the twelve ticks ── */
     TICKS.forEach((t, i) => {
       const k = i + 1;
       const next = TICKS[i + 1];
@@ -1364,7 +1782,7 @@ const goalOfAllLife: CinematicDef = {
       tl.fromTo(clock.flash, { value: 1 }, { value: 0, duration: 0.16, ease: 'power2.out', immediateRender: false }, t);
       const ring = rings[i % rings.length]!;
       const later = TICKS[i + rings.length];
-      const rdur = later !== undefined ? Math.min(0.4, (later - t) * 0.96) : 0.4;
+      const rdur = later !== undefined ? Math.min(0.42, (later - t) * 0.96) : 0.42;
       tl.fromTo(ring.prog, { value: 0.1 }, { value: 1, duration: rdur, ease: 'power2.out', immediateRender: false }, t);
       tl.fromTo(ring.inten, { value: 1 }, { value: 0, duration: rdur, ease: 'power1.in', immediateRender: false }, t);
       tl.fromTo(backdrop.glow, { value: 1.3 }, { value: 1, duration: Math.max(0.04, gap * 0.9), ease: 'power2.out', immediateRender: false }, t);
@@ -1372,25 +1790,43 @@ const goalOfAllLife: CinematicDef = {
       tl.call(() => {
         if (k % 2 === 1) fx.sfx('stat_tick', { volume: 1.5, rate: 0.58 + k * 0.012, pitchJitter: 0 });
         else fx.sfx('ui_click', { volume: 1.05, rate: 0.7 + k * 0.012, pitchJitter: 0 });
-        fx.edgeGlow(violet, 0.3 + k * 0.018, 0.02);
+        fx.edgeGlow(violet, 0.26 + k * 0.018, 0.02);
         if (k % 3 === 0) {
-          fx.shake(0.06);
+          fx.shake(0.05);
           fx.pedestalKick(4, 0.5);
         }
       }, [], t);
       tl.call(() => fx.post('edgeGlow', 0.12, Math.max(0.04, gap * 0.9)), [], t + 0.025);
-      if (k >= 2 && t < T_WIND) {
-        tl.fromTo(reaperEye.inten, { value: 3.4 }, { value: 2.3, duration: 0.1, ease: 'power2.out', immediateRender: false }, t);
+      if (k >= 2 && t < T_XII) {
+        tl.fromTo(figEye.inten, { value: 3.4 }, { value: 2.4, duration: 0.1, ease: 'power2.out', immediateRender: false }, t);
       }
     });
 
-    /* ── 1.40 — wind-up ── */
-    tl.call(() => fx.sfx('mythic_sword_draw', { volume: 0.5, rate: 0.72 }), [], T_WIND - 0.04);
-    tl.to(scythe.rotation, { z: SCY_WIND, duration: 0.14, ease: 'power2.out' }, T_WIND);
-    tl.to(reaperEye.inten, { value: 4.8, duration: 0.1, ease: 'power2.in' }, T_WIND);
-    tl.to(reaperSil.bright, { value: 1.25, duration: 0.14 }, T_WIND);
+    // S4 — WORM'S EYE under the dial: Death answers the summons and rises behind its master
+    c.shot(T_S4, WORM_A, { to: WORM_B, hold: T_S5 - T_S4 + 0.05, ease: 'sine.out', roll: -0.1, rollTo: -0.05 });
+    tl.call(() => {
+      fx.sfx('vfx_stealth', { volume: 0.55, rate: 0.7 });
+      fx.sfx('card_whoosh', { volume: 0.45, rate: 0.55, delay: 0.08 });
+      fx.haze(violet, 0.9, 0.9);
+    }, [], T_DEATH);
+    tl.set(reaperRoot, { visible: true }, T_DEATH);
+    tl.to(reaperRoot.position, { y: REAPER_ROOT_Y, duration: 0.42, ease: 'power3.out' }, T_DEATH);
+    tl.fromTo([reaperSil.op, scySil.op], { value: 0 }, { value: 1, duration: 0.22, ease: 'power1.out', immediateRender: false }, T_DEATH);
+    tl.call(() => fx.sfx('ui_hover', { volume: 0.9, rate: 0.4, pitchJitter: 0 }), [], T_DEATH + 0.2);
+    tl.to(reaperEye.inten, { value: 4.2, duration: 0.05, ease: 'power2.out' }, T_DEATH + 0.2);
+    tl.to(reaperEye.inten, { value: 2.6, duration: 0.2, ease: 'power2.out' }, T_DEATH + 0.26);
+    tl.to(reaperRoot.scale, { x: REAPER_SCALE * 1.05, y: REAPER_SCALE * 1.05, z: 1, duration: T_XII - T_DEATH, ease: 'power1.in' }, T_DEATH);
 
-    /* ── 1.55 — XII: time resumes, the scythe reaps ── */
+    // wind-up
+    tl.call(() => fx.sfx('mythic_sword_draw', { volume: 0.5, rate: 0.72 }), [], T_WIND - 0.04);
+    tl.to(scythe.rotation, { z: SCY_WIND, duration: 0.12, ease: 'power2.out' }, T_WIND);
+    tl.to(reaperEye.inten, { value: 4.8, duration: 0.1, ease: 'power2.in' }, T_WIND);
+    tl.to(reaperSil.bright, { value: 1.25, duration: 0.12 }, T_WIND);
+
+    // S5 — WIDE: XII. Time resumes, the scythe reaps the whole table
+    c.shot(T_S5, WIDE_A, { to: WIDE_B, hold: T_S6 - T_S5, ease: 'sine.out', roll: -0.06, rollTo: 0.02 });
+    c.ramp(T_XII + 0.05, 0.3, { in: 0.06, hold: 0.3, out: 0.25 });
+    c.stamp(T_XII + 0.02, { text: 'XII', font: 'serif', x: 0.5, y: 0.44, size: 0.36, color: '#FF3446', enter: 'slam', hold: 0.16, out: 0.14, blend: 'screen' });
     tl.call(() => {
       fx.sfx('stat_tick', { volume: 1.8, rate: 0.5, pitchJitter: 0 });
       fx.sfx('rarity_rare', { volume: 0.75, rate: 0.5, pitchJitter: 0 }); // the knell
@@ -1405,15 +1841,14 @@ const goalOfAllLife: CinematicDef = {
           frozen = false;
         },
       });
-      rig.breathing = 1;
-      rig.parallax = 1;
-      rig.dutch(-0.03, 0.2, 'power3.out');
+      rig.breathing = 0.35;
+      rig.parallax = 0.15;
       fx.post('saturation', 1.2, 0.06);
-      fx.post('exposure', 1.06, 0.08);
+      fx.post('exposure', 1.04, 0.08);
       fx.post('chroma', 0.006, 0.05);
       fx.edgeGlow(CRIMSON, 0.55, 0.04);
       fx.flash(CRIMSON, 0.12, 0.22);
-      fx.shake(0.42);
+      fx.shake(0.4);
       fx.fov(6);
       fx.ambience(0.1, 0.2);
       fx.key({ color: CRIMSON, intensity: 1.3, angle: 0.4, duration: 0.05 });
@@ -1462,8 +1897,7 @@ const goalOfAllLife: CinematicDef = {
         });
       }
       for (const s of tableSlabs) {
-        const sa = Math.acos(Math.min(1, Math.max(-1, -(s.group.position.x - cx) / (CR_OUT - CR_WID * 0.5))));
-        fx.jolt(s.group, { height: 0.16 + Math.random() * 0.06, tilt: 0.14, duration: 0.5, delay: headAt(sa) + 0.02 });
+        fx.jolt(s.group, { height: 0.16 + Math.random() * 0.06, tilt: 0.14, duration: 0.5, delay: headAt(arcAt(s.group.position.x)) + 0.02 });
       }
       // the price tag gets reaped too
       tagSt.live = false;
@@ -1486,17 +1920,25 @@ const goalOfAllLife: CinematicDef = {
       });
     }, [], T_XII);
     tl.set(clock.hand, { value: 1 }, T_XII);
+    tl.fromTo(figEye.inten, { value: 6 }, { value: 2.6, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_XII);
     tl.fromTo(clock.doom, { value: 1 }, { value: 0.4, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_XII);
     tl.to(circle.inten, { value: 0, duration: 0.18, ease: 'power2.in' }, T_XII);
     tl.to(circle.group.scale, { x: 1.25, y: 1, z: 1.25, duration: 0.18, ease: 'power2.out' }, T_XII);
+    drums.forEach(({ d }, i) => {
+      tl.to(d.mesh.scale, { x: 1.5 + i * 0.2, y: 0.4, z: 1.5 + i * 0.2, duration: 0.22, ease: 'power2.out' }, T_XII + 0.02);
+      tl.to(d.inten, { value: 0, duration: 0.2, ease: 'power2.in' }, T_XII + 0.02);
+    });
     tl.to(scythe.rotation, { z: SCY_END, duration: 0.2, ease: 'power3.out' }, T_XII);
     tl.set(cres.inten, { value: 1 }, T_XII);
     tl.fromTo(cres.head, { value: 0 }, { value: HEAD_END, duration: HEAD_DUR, ease: 'power3.out', immediateRender: false }, T_XII);
     tl.fromTo(cres.tail, { value: 0 }, { value: HEAD_END, duration: 0.4, ease: 'power2.in', immediateRender: false }, T_XII + 0.05);
-    tl.to(cres.inten, { value: 0, duration: 0.16, ease: 'power1.in' }, 1.8);
+    tl.to(cres.inten, { value: 0, duration: 0.16, ease: 'power1.in' }, T_XII + 0.25);
     tl.call(() => fx.post('saturation', 1.0, 0.3), [], T_XII + 0.08);
+    // the souls tear loose (the soul clock is the cutscene's own clock: it slows with the ramp)
+    tl.fromTo(soulT, { t: 0 }, { t: SOUL_SPAN, duration: SOUL_SPAN, ease: 'none', immediateRender: false }, T_XII);
+    tl.call(() => fx.sfx('mythic_wings', { volume: 0.35, rate: 0.6 }), [], T_XII + 0.12);
 
-    /* ── 1.63 — the cut ── */
+    // the cut
     tl.call(() => {
       fx.hitStop(0.06, 0.1);
       fx.sfx('mythic_void', { volume: 0.5, rate: 1.1, duration: 1.0 });
@@ -1504,15 +1946,18 @@ const goalOfAllLife: CinematicDef = {
       fx.post('chroma', 0, 0.3);
     }, [], T_CUT);
 
-    /* ── 1.60 — clock, reaper and scythe burn away into miasma ── */
-    tl.to(clock.dissolve, { value: 1.05, duration: 0.35, ease: 'power1.in' }, T_FADE);
+    // clock, reaper and scythe burn away into miasma
+    tl.to(clock.dissolve, { value: 1.05, duration: 0.3, ease: 'power1.in' }, T_FADE);
+    tl.to(fig.burn, { value: 1.05, duration: 0.34, ease: 'power1.in' }, T_FADE - 0.04);
+    tl.to(figEye.inten, { value: 0, duration: 0.16, ease: 'power2.in' }, T_FADE + 0.06);
+    tl.set(fig.mesh, { visible: false }, T_FADE + 0.32);
     tl.to([handMat.opacity, hubMat.opacity], { value: 0, duration: 0.2 }, T_FADE + 0.08);
-    tl.to(reaperSil.dissolve, { value: 1.05, duration: 0.4, ease: 'power1.in' }, T_FADE + 0.06);
+    tl.to(reaperSil.dissolve, { value: 1.05, duration: 0.32, ease: 'power1.in' }, T_FADE + 0.06);
     tl.to(scySil.dissolve, { value: 1.05, duration: 0.32, ease: 'power1.in' }, T_FADE + 0.1);
-    tl.to(backdrop.glow, { value: 0, duration: 0.4, ease: 'power2.in' }, T_FADE + 0.1);
-    tl.to(reaperEye.inten, { value: 0, duration: 0.12, ease: 'power2.in' }, 1.8);
+    tl.to(backdrop.glow, { value: 0.35, duration: 0.4, ease: 'power2.in' }, T_FADE + 0.1);
+    tl.to(reaperEye.inten, { value: 0, duration: 0.12, ease: 'power2.in' }, T_FADE + 0.2);
     tl.call(() => {
-      fx.sfx('vfx_stealth', { volume: 0.6, rate: 0.8 });
+      fx.sfx('vfx_stealth', { volume: 0.5, rate: 0.8 });
       fx.burst({
         count: 34,
         at: [cx, 3.6 + REAPER_ROOT_Y, reaperZ],
@@ -1529,7 +1974,7 @@ const goalOfAllLife: CinematicDef = {
         intensity: 0.55,
       });
       fx.burst({
-        count: 50,
+        count: 60,
         at: [cx, 3.0 + REAPER_ROOT_Y, reaperZ + 0.05],
         spread: [2.4, 2.2, 0.2],
         velocity: { dir: [0, 1, 0], cone: 0.6, speed: [0.5, 1.6] },
@@ -1542,57 +1987,47 @@ const goalOfAllLife: CinematicDef = {
         intensity: 2.6,
       });
     }, [], T_FADE + 0.06);
+    tl.set([reaperRoot, clockGroup], { visible: false }, T_FADE + 0.5);
 
-    /* ── 1.68 — the miasma pours into the pedestal ── */
+    /* ═════════ III · HERO FRAME ═════════════════════════════════════════════════════════ */
+    // S6 — LOW HERO ANGLE: the harvest spirals into the empty pedestal, the slab condenses out of it
+    c.shot(T_S6, HERO_A, { to: HERO_B, hold: T_HERO - T_S6 + 0.1, ease: 'power2.out', roll: 0.05, rollTo: 0 });
+    c.move(T_HERO + 0.14, SHOT.mythic(), T_SETTLE - T_HERO - 0.1, 'power2.inOut');
     tl.call(() => {
+      fx.sfx('vfx_shadow', { volume: 0.6, rate: 1.1 });
+      fx.sfx('mythic_charge', { volume: 0.3, rate: 0.8, duration: 0.6 });
+      fx.pedestalGlow(violet, 2.4, 0.2);
+      fx.key({ color: mixHex('#FFE9CF', violet, 0.35), intensity: 0.8, angle: 0.24, duration: 0.3, aim: rest.position });
+      fx.light(behindSlab, { color: violetHot, intensity: 12, duration: 0.5, attack: 0.3, distance: 5 });
+      // the vortex the harvest pours into: a cold violet core swelling where the slab will form
+      fx.sphere(rest.position, { mode: 'energy', radius: 0.32, color: violet, intensity: 2.6, duration: 0.44, grow: 0.3 });
+      fx.sphere(rest.position, { mode: 'energy', radius: 0.12, color: SOUL, intensity: 4, duration: 0.42, grow: 0.3 });
       fx.stream({
-        rate: 150,
-        duration: 0.16,
+        rate: 120,
+        duration: 0.3,
         count: 0,
         at: behindSlab,
-        ring: { radius: [1.0, 1.7], axis: 'z' },
-        velocity: { radial: [-4, -2.8] },
-        life: [0.28, 0.38],
+        ring: { radius: [1.0, 1.6], axis: 'y' },
+        velocity: { radial: [-3.6, -2.4], swirl: [1.5, 2.6] },
+        life: [0.3, 0.4],
         size: [0.25, 0.5],
         endScale: 0.4,
         color: MIASMA,
         drag: 0.5,
         shape: 'smoke',
         blend: 'alpha',
-        intensity: 0.75,
+        intensity: 0.7,
       });
-      fx.stream({
-        rate: 120,
-        duration: 0.16,
-        count: 0,
-        at: behindSlab,
-        ring: { radius: [0.8, 1.4], axis: 'z' },
-        velocity: { radial: [-3.5, -2.5], swirl: [1, 2] },
-        life: [0.25, 0.35],
-        size: [0.02, 0.045],
-        color: [violet, violetHot, CRIMSON],
-        shape: 'spark',
-        stretch: 0.05,
-        intensity: 3,
-      });
-      fx.pedestalGlow(violet, 2.2, 0.2);
-      fx.key({ color: mixHex('#FFE9CF', violet, 0.35), intensity: 0.8, angle: 0.24, duration: 0.3, aim: rest.position });
     }, [], T_GATHER);
-    tl.call(() => {
-      void fx.cameraTo('mythic', { duration: 0.5, ease: 'power3.inOut' });
-      rig.dutch(0, 0.45, 'power2.inOut');
-    }, [], T_CAM);
 
-    /* ── 1.86 — the slab rises out of the miasma ── */
+    // the slab rises out of the harvest
     reveal(ctx, tl, T_REVEAL);
-    enterFrom(ctx, tl, T_REVEAL, { offset: [0, -0.32, -0.3], rot: [0.32, 0, 0], scale: 0.84, duration: 0.5, ease: 'power3.out' });
+    enterFrom(ctx, tl, T_REVEAL, { offset: [0, -0.36, -0.2], rot: [0.3, 0.5, 0], scale: 0.6, duration: 0.42, ease: 'power3.out', rotEase: 'expo.out' });
+    c.lightsUp(T_REVEAL, { ambience: 0.3, exposure: 1, key: 1.1, duration: 0.4 });
     tl.call(() => {
-      fx.sfx('vfx_shadow', { volume: 0.55, rate: 1.15 });
-      fx.sfx('card_whoosh', { volume: 0.4, rate: 0.7 });
+      fx.sfx('card_whoosh', { volume: 0.45, rate: 0.7 });
       fx.post('saturation', 1.04, 0.3);
-      fx.post('exposure', 1, 0.3);
       fx.post('edgeGlow', 0.12, 0.3);
-      fx.ambience(0.3, 0.4);
       fx.shockwave(discTop, { color: violet, radius: 3, duration: 0.6, facing: 'y', intensity: 2.4, thickness: 0.05 });
       fx.light([rest.position.x, rest.position.y, rest.position.z + 0.6], { color: CRIMSON, intensity: 14, duration: 0.6, distance: 5 });
       fx.burst({
@@ -1610,32 +2045,40 @@ const goalOfAllLife: CinematicDef = {
         intensity: 0.7,
       });
       fx.burst({
-        count: 30,
+        count: 40,
         at: behindSlab,
         ring: { radius: [0.6, 0.8], axis: 'z' },
         velocity: { radial: [2, 4.5], dir: [0, 1, 0], cone: 0.6, speed: [0.2, 0.6] },
         life: [0.25, 0.45],
         size: [0.018, 0.04],
-        color: [violet, violetHot, CRIMSON],
+        color: [violet, violetHot, SOUL],
         drag: 2.5,
         shape: 'spark',
         stretch: 0.05,
         intensity: 3,
       });
     }, [], T_REVEAL);
+
+    // the hero frame: the streak along the plaque's top edge, a crimson-gold edge pulse
+    c.heroFrame(T_HERO, { color: gold });
+    tl.call(() => {
+      fx.sfx('clash_hit', { volume: 0.4, rate: 0.75 });
+      fx.sfx('rarity_rare', { volume: 0.35, rate: 0.7 });
+      fx.shake(0.2);
+      fx.post('chroma', 0, 0.3);
+    }, [], T_HERO);
     tl.call(() => {
       slab.sweep(0.55, 2);
       slab.pulse(3, 0.6);
-    }, [], 2.0);
+    }, [], T_HERO + 0.05);
 
-    /* ── 2.06 — two crimson glints in the sockets ── */
+    // two crimson glints in the sockets
     tl.call(() => fx.sfx('ui_hover', { volume: 1, rate: 0.5, pitchJitter: 0 }), [], T_GLINT);
     tl.to(slabEye.inten, { value: 6, duration: 0.04, ease: 'power2.out' }, T_GLINT);
-    tl.to(slabEye.inten, { value: 0, duration: 0.16, ease: 'power2.in' }, T_GLINT + 0.12);
+    tl.to(slabEye.inten, { value: 0, duration: 0.2, ease: 'power2.in' }, T_GLINT + 0.14);
 
     tl.call(() => fx.sfx('card_place', { volume: 0.42, rate: 0.85 }), [], T_LOCK);
-    settle(ctx, tl, T_SETTLE, 0.18);
-    tl.to({}, { duration: 0.04 }, '>');
+    settle(ctx, tl, T_SETTLE, 0.2);
   },
 };
 

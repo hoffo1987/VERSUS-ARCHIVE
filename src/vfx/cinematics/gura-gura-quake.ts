@@ -7,19 +7,22 @@ import {
   uniform,
   abs,
   atan,
+  clamp,
   cos,
-  sin,
   dot,
+  exp,
   floor,
   fract,
   hash,
   length,
+  luminance,
   max,
   min,
   mix,
   mod,
   smoothstep,
   step,
+  texture,
   attribute,
   instanceIndex,
   instancedBufferAttribute,
@@ -30,42 +33,68 @@ import {
   positionWorld,
   mx_noise_float,
   mx_worley_noise_vec2,
+  sin,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { TABLE } from '../../engine/layout';
 import { reveal, enterFrom, settle, squash, rattle, mixHex } from '../choreo';
+import { cutscene, orbit } from '../cutscene';
 
 /**
- * GURA GURA // MAREMOTO — Barbabianca (One Piece), the Tremor-Tremor Fruit. ~2.62 s (+0.45 s director prelude).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  GURA GURA // MAREMOTO — Barbabianca, Edward Newgate (One Piece)       ~6.1 s
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Grammar: the old giant is MASS and the SEA. Slow, heavy build; long lenses and low angles; the camera rolls
+ * like the deck of the Moby Dick every time he hits; two punches that escalate (the air cracks… then breaks);
+ * the hero frame is his flag. No manga focus lines here: the world itself tilts instead.
  *
- * 0.00  BONACCIA. The vault sinks into a sea-dark hush; a low, grazing "deck" shot across the table. In front of the
- *       pedestal a quake bubble swells — the white, crackling sphere that wraps Whitebeard's fist — buzzing, while
- *       the air (and every slab on the table) is drawn towards it.
- * 0.40  PUGNO #1 — he punches the AIR, and the air breaks like a pane of glass: a huge spiderweb fracture
- *       (spokes + staggered chords, warm-white crushed core) blooms on an invisible vertical pane above the
- *       pedestal. Hit-stop, flash, refraction ring, the quake's own rumble.
- * 0.44  IL MARE SI INCLINA — the world tilts: the camera rolls like a ship's deck (+, −, +, level), the key lamp
- *       swings like a lantern, every slab on the table rocks onto its edge with a lag that travels outwards.
- * 0.52  MAREMOTO — a ring of churning white foam over sea-blue water bursts out from under the pedestal and rolls
- *       across the whole table (a real displaced crest), throwing spray; each slab is heaved up as it passes.
- * 0.95  The air-glass creaks: the web keeps spreading, more rings snap in.
- * 1.12  A second bubble buzzes in the very centre of the fracture…
- * 1.28  PUGNO #2 — the pane SHATTERS: 84 glass shards blow at the lens and rain down glinting, and the slab
- *       punches through from behind; crash-in camera, the whole table kicks.
- * 1.50  MURAKUMOGIRI — a pale sun rises behind the slab and the bisento's silhouette (ink-black, rim-lit gold)
- *       sweeps a 230° arc across it, trailing a white crescent; the slab sways in its wind.
- * 1.88  The Jolly Roger homage: the white crescent moustache is brushed from its centre out to both horns,
- *       framing the slab, haloed in pale gold.
- * 1.98  GU-RA-RA-RA — four staccato micro-tremors (his laugh is the quake's own onomatopoeia): the table hops.
- * 2.22  Warm light returns, the emblem and the sun fade behind the portrait. Settle by 2.60.
- * (Real time runs ~0.2 s longer than the timeline because of the two hit-stops.)
+ *  I · PRESAGIO
+ *  S1 0.00–1.15  DETAIL, high-angle, long lens · THE SAKAZUKI. A red-lacquer sake dish sits on the basalt
+ *                in the dark, the Whitebeard crescent painted in gold at the bottom, under the sake. *Thump* —
+ *                concentric ripples cross the sake and the gold mark wobbles through them (Jurassic-Park water
+ *                glass); *thump*, the dish hops; *THUMP*, a crown of sake leaps out. Something enormous walks.
+ *                Caption (his last words at Marineford, the line that started a new era):
+ *                «Il One Piece… esiste!»  (ワンピースは実在する!!).          SFX: mythic_rumble ×3 (low), clink.
+ *  S2 1.15–2.05  LOW FRONT, TILT-UP · THE GIANT. From the dish on the table the camera tilts up the vault: the
+ *                old man RISES OUT OF THE SEA behind the pedestal, enormous — custom apparition: the portrait with
+ *                its sky keyed out, sea-navy shadows / bone highlights, moonlit gold rim on his silhouette, a
+ *                foaming waterline climbing his body; the crescent moustache blazes white. In front of the empty
+ *                pedestal the QUAKE BUBBLE swells (the white crackling sphere around his fist), every slab on the
+ *                table trembles towards it.                                  SFX: sea wind, mythic_charge.
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 2.05–2.76  FRONTAL MEDIUM, pushing in · GURA GURA. Fighting-game cut-in (low band, from the left): his
+ *                face, the moustache and the grin — «GURA GURA». PUNCH #1: he punches the AIR and the air breaks
+ *                like glass — a spiderweb fracture blooms on an invisible pane over the pedestal; the giant lurches
+ *                forward with the blow; hit-stop, flash. Then «the sea tilts»: the camera rolls like a deck.
+ *  S4 2.76–3.55  HIGH CRANE over the table, rolling · KAISHIN (seaquake). A ring of churning foam over sea-blue
+ *                water bursts out from under the pedestal and rolls across the whole table, every slab rocking
+ *                on its edge and heaved up as the crest passes — SPEED RAMP 0.4 on the crest.
+ *  S5 3.55–4.28  LOW 3/4, crash-in · PUNCH #2. The air-glass creaks, a second bubble buzzes in the centre of the
+ *                fracture… the pane SHATTERS: 96 glass shards blow at the lens (SPEED RAMP 0.3, the glass hangs
+ *                in the air), the slab punches through from behind, the whole table kicks — 「ドン!!」 (Oda's own
+ *                sound effect for an entrance).
+ *  S6 4.28–4.80  LOW FRONT, looking up · MURAKUMOGIRI. A pale sun rises behind the slab as the giant sinks back
+ *                into the haze; the bisento's ink silhouette, rim-lit gold, sweeps a 230° arc across it, trailing a
+ *                white crescent; the slab sways in its wind.
+ *
+ *  III · HERO FRAME
+ *  S7 4.80–6.10  FRONT, high → near the mythic pose · THE FLAG. The white crescent moustache of his Jolly Roger is
+ *                brushed behind the slab, horn to horn; HERO FRAME + title at 4.90. Then his laugh is the quake
+ *                itself — GU-RA-RA-RA: four staccato tremors, the table hops in rhythm, 「グラララ!」. Warm light
+ *                returns, settle by 6.08.
+ *
+ *  Source nods: the Gura Gura no Mi cracking the air like glass · the quake bubble around the fist · tilting the
+ *  sea at Marineford (the rolling deck) · the kaishin tsunami · the bisento Murakumogiri · the crescent-moustache
+ *  Jolly Roger · the sakazuki of father and sons · «Gurararara!» · «ワンピースは実在する!!» · Oda's 「ドン!!」.
+ *  (Real time ≈ +0.7 s for the hit-stops and the two speed ramps.)
  */
 
 type FU = THREE.UniformNode<'float', number>;
 
-/* palette: bone white, pale gold, sea blue */
+/* palette: bone white, pale gold, sea blue, lacquer red */
 const BONE = '#E8E2D0';
 const GOLD = '#C9A33A';
 const PALE_GOLD = '#F1D98A';
@@ -73,32 +102,59 @@ const WHITE_HOT = '#FFF7EA';
 const SEA = '#2F79B5';
 const SEA_PALE = '#A9CBE6';
 const SEA_DEEP = '#0F3352';
+const ABYSS = '#061522';
 const FOAM = '#F4F2EC';
 const SPRAY = '#DCEAF4';
 const INK = '#06080B';
 const WARM_KEY = '#FFF0DA';
+const LACQUER = '#7A0E12';
+const SAKE = '#F4E9D8';
 
-/* camera — the final pose looks down on the slab by > 15° so the tilted glass mirrors the dark table */
-const DECK: CameraPose = { position: [2.5, 1.3, 6.5], target: [-0.25, 1.1, -0.6], fov: 46 };
-const SHATTER: CameraPose = { position: [0.15, 2.65, 3.75], target: [0, 1.42, -0.55], fov: 40 };
-const SWEEP: CameraPose = { position: [0, 2.35, 6.4], target: [0, 1.7, -1.2], fov: 47 };
-const FINAL: CameraPose = { position: [0, 3.0, 5.05], target: [0, 1.4, -0.7], fov: 38 };
+/* camera */
+const SAKE_A: CameraPose = { position: [1.48, 0.74, 3.02], target: [0.55, 0.1, 1.82], fov: 30 };
+const SAKE_B: CameraPose = { position: [1.27, 0.64, 2.8], target: [0.57, 0.1, 1.83], fov: 27 };
+const RISE_A: CameraPose = { position: [1.25, 0.62, 4.25], target: [0.35, 0.45, 0.6], fov: 50 };
+const RISE_B: CameraPose = { position: [1.0, 0.7, 4.3], target: [-0.05, 3.7, -3.2], fov: 56 };
+const FRONT_A: CameraPose = { position: [0.35, 1.2, 4.9], target: [0, 1.62, -0.45], fov: 52 };
+const FRONT_B: CameraPose = { position: [0.2, 1.12, 4.05], target: [0, 2.2, -0.45], fov: 54 };
+const CRANE_A: CameraPose = { position: [0.7, 8.0, 4.3], target: [0, -0.2, -0.4], fov: 52 };
+const CRANE_B: CameraPose = { position: [-0.45, 7.6, 3.9], target: [0, -0.2, -0.45], fov: 52 };
+const LOW_A = orbit({ yaw: -18, pitch: -5, dist: 4.9, target: [0, 1.75, -0.45], fov: 48 });
+const LOW_B = orbit({ yaw: -14, pitch: -3, dist: 3.4, target: [0, 1.6, -0.45], fov: 46 });
+const SWEEP_A: CameraPose = { position: [0, 1.45, 5.9], target: [0, 1.95, -1.4], fov: 48 };
+const SWEEP_B: CameraPose = { position: [0, 1.6, 5.5], target: [0, 1.85, -1.3], fov: 47 };
+const HERO_A: CameraPose = { position: [0, 2.55, 5.9], target: [0, 1.55, -0.7], fov: 40 };
+const HERO_B: CameraPose = { position: [0, 2.0, 4.6], target: [0, 1.5, -0.55], fov: 43 };
 
-/* beats (timeline seconds; the director adds its prelude before 0) */
-const T_P1 = 0.4;
-const T_TILT = 0.44;
-const T_WAVE = 0.52;
-const T_CREAK = 0.95;
-const T_CHARGE2 = 1.12;
-const T_P2 = 1.28;
-const T_SWEEP = 1.5;
+/* beats (timeline seconds; the director adds its 0.45 s prelude before 0) */
+const T_THUMPS = [0.24, 0.6, 0.93] as const;
+const T_S2 = 1.15;
+const T_RISE = 1.17;
+const T_BUBBLE = 1.5;
+const T_S3 = 2.05;
+const T_CUTIN = 1.84;
+const T_P1 = 2.42;
+const T_TILT = 2.46;
+const T_WAVE = 2.74;
+const T_S4 = 2.76;
+const T_RAMP1 = 2.84;
+const T_S5 = 3.55;
+const T_CREAK = 3.57;
+const T_CHARGE2 = 3.68;
+const T_P2 = 3.86;
+const T_RAMP2 = 3.9;
+const T_GIANT_OUT = 4.2;
+const T_S6 = 4.28;
+const T_SWEEP = 4.36;
 const SWEEP_DUR = 0.36;
-const T_EMBLEM = 1.88;
-const T_LAUGH = [1.98, 2.05, 2.12, 2.19] as const;
-const T_WARM = 2.22;
-const T_DECK_END = 2.34;
-const T_SETTLE = 2.42;
-const T_END = 2.62;
+const T_S7 = 4.8;
+const T_EMBLEM = 4.82;
+const T_HERO = 4.9;
+const T_LAUGH = [5.2, 5.27, 5.34, 5.41] as const;
+const T_WARM = 5.52;
+const T_DECK_END = 5.62;
+const T_SETTLE = 5.88;
+const T_END = 6.1;
 
 /* the sea-quake ring: radius law shared by the mesh, the spray and the slab heaves */
 const WAVE_R0 = 1.25;
@@ -122,6 +178,16 @@ const BUTT = -0.85;
 const COLLAR = 1.4;
 const SWEEP_FROM = -0.45;
 const SWEEP_TO = Math.PI + 0.45;
+
+/** The sake dish on the table, in front of the pedestal (base on the table top). */
+const CUP_AT = [0.58, 0.0, 1.82] as const;
+const CUP_LIQUID_Y = 0.1;
+const CUP_LIQUID_R = 0.272;
+/** The giant: centre and height of the figure in the haze behind the pedestal. */
+const GIANT_AT = [0.0, 1.1, -4.7] as const;
+const GIANT_H = 8.4;
+/** Cut-in focus on the portrait: between the eyes, over the crescent moustache (calibrated on whitebeard.webp). */
+const FACE_FOCUS = [0.492, 0.078] as const;
 
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
@@ -484,6 +550,44 @@ function makeCrescent(fx: FxScope, w: number, h: number): Crescent {
   return { mesh, draw, inten };
 }
 
+/* ── the cross behind the skull of his Jolly Roger, brushed out from its centre along both bars ── */
+interface Cross {
+  mesh: THREE.Mesh;
+  draw: FU;
+  inten: FU;
+}
+
+function makeCross(fx: FxScope, size: number, cy: number): Cross {
+  const draw = uniform(0);
+  const inten = uniform(0);
+  const gold = uniform(new THREE.Color(PALE_GOLD));
+  const white = uniform(new THREE.Color(WHITE_HOT));
+  const mat = additiveMat(fx);
+  const q = uv().sub(0.5).mul(size);
+  const reach = draw.mul(size * 0.46);
+  // straight bars flaring a touch at the ends (a ship's cross), brushed out to `reach`
+  const vA = abs(q.y.sub(cy));
+  const vX = abs(q.x);
+  const hA = abs(q.x);
+  const hX = abs(q.y.sub(cy));
+  const vW = smoothstep(size * 0.3, size * 0.44, vA).mul(0.07).add(0.11);
+  const hW = smoothstep(size * 0.3, size * 0.44, hA).mul(0.07).add(0.11);
+  const vBody = smoothstep(vW.add(0.02), vW.sub(0.02), vX).mul(smoothstep(reach, reach.sub(0.06), vA));
+  const hBody = smoothstep(hW.add(0.02), hW.sub(0.02), hX).mul(smoothstep(reach, reach.sub(0.06), hA));
+  const vEdge = smoothstep(0.05, 0.0, abs(vX.sub(vW))).mul(step(vA, reach));
+  const hEdge = smoothstep(0.05, 0.0, abs(hX.sub(hW))).mul(step(hA, reach));
+  const fill = max(vBody, hBody);
+  const edge = max(vEdge.mul(float(1).sub(hBody)), hEdge.mul(float(1).sub(vBody)));
+  const grain = mx_noise_float(q.mul(9.0)).mul(0.2).add(0.8);
+  mat.colorNode = gold.mul(fill.mul(0.55).mul(grain)).add(white.mul(edge.mul(0.9))).mul(inten);
+  mat.opacityNode = clamp(fill.mul(0.6).add(edge), 0, 1);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+  mesh.renderOrder = 19;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  return { mesh, draw, inten };
+}
+
 /* ── Murakumogiri: the bisento, an ink silhouette with an additive gold rim behind it ─────── */
 interface Bisento {
   pivot: THREE.Group;
@@ -554,14 +658,191 @@ interface Rider {
   s: { roll: number; heave: number };
 }
 
+
+/* ── the sakazuki: a red-lacquer sake dish, the crescent of the crew painted in gold under the sake ─────
+   Three ring waves (age / amplitude uniforms driven by the timeline) ripple the surface: the gold mark is
+   refracted through them, and their slopes catch the lamp.                                             */
+interface Sakazuki {
+  group: THREE.Group;
+  waves: { age: FU; amp: FU }[];
+  shine: FU;
+}
+
+function makeSakazuki(fx: FxScope): Sakazuki {
+  const group = fx.add(new THREE.Group());
+  const prof = [
+    [0, 0.0],
+    [0.122, 0.0],
+    [0.13, 0.006],
+    [0.129, 0.028],
+    [0.118, 0.036],
+    [0.16, 0.046],
+    [0.24, 0.068],
+    [0.31, 0.096],
+    [0.341, 0.112],
+    [0.346, 0.119],
+    [0.338, 0.121],
+    [0.3, 0.107],
+    [0.22, 0.089],
+    [0.12, 0.079],
+    [0.0, 0.076],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const lacquer = fx.track(
+    new THREE.MeshPhysicalNodeMaterial({ color: LACQUER, roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
+  );
+  lacquer.emissiveNode = vec3(0.07, 0.006, 0.008);
+  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 72), lacquer);
+  const gold = fx.track(new THREE.MeshStandardNodeMaterial({ color: '#D9B25E', metalness: 1, roughness: 0.26 }));
+  gold.emissiveNode = vec3(0.09, 0.06, 0.02);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.343, 0.0065, 8, 96), gold);
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.119;
+  const foot = new THREE.Mesh(new THREE.TorusGeometry(0.127, 0.004, 6, 64), gold);
+  foot.rotation.x = -Math.PI / 2;
+  foot.position.y = 0.02;
+
+  // the sake
+  const waves = [0, 1, 2].map(() => ({ age: uniform(0), amp: uniform(0) }));
+  const shine = uniform(1);
+  const liq = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
+  const p = uv().sub(0.5).mul(2.0);
+  const r = length(p);
+  const ring = (w: { age: FU; amp: FU }) => {
+    const d = r.sub(w.age.mul(1.7));
+    const env = exp(d.mul(d).mul(-30.0)).mul(w.amp);
+    return { h: sin(d.mul(42.0)).mul(env), s: cos(d.mul(42.0)).mul(env) };
+  };
+  const w0 = ring(waves[0]!);
+  const w1 = ring(waves[1]!);
+  const w2 = ring(waves[2]!);
+  const h = w0.h.add(w1.h).add(w2.h);
+  const slope = w0.s.add(w1.s).add(w2.s);
+  // refraction: the painted crescent wobbles as the rings pass
+  const q = p.mul(float(1).add(slope.mul(0.09))).mul(3.1);
+  const dA = length(q.sub(vec2(0, 0.95))).sub(1.75);
+  const dB = length(q.sub(vec2(0, 1.45))).sub(1.85);
+  const sdf = max(dA, dB.negate());
+  const mark = smoothstep(0.05, -0.04, sdf);
+  const lacq = mix(vec3(0.17, 0.018, 0.02), vec3(0.3, 0.04, 0.04), smoothstep(0.2, 1.0, r));
+  const goldC = vec3(0.86, 0.66, 0.3);
+  // the lamp, reflected (distorted by the slope) + bright crests where the slope faces it
+  const lamp = smoothstep(0.12, 0.0, length(p.add(vec2(slope.mul(0.25), slope.mul(0.12))).sub(vec2(0.28, 0.36))));
+  const crest = max(slope, 0.0).pow(2.0).mul(2.6).add(max(h, 0.0).mul(0.6));
+  const fres = smoothstep(0.75, 1.0, r).mul(0.22);
+  const sheen = vec3(1.0, 0.93, 0.82);
+  liq.colorNode = lacq
+    .add(goldC.mul(mark).mul(0.72))
+    .add(sheen.mul(crest.add(lamp.mul(1.6)).add(fres)).mul(shine));
+  const liquid = new THREE.Mesh(new THREE.CircleGeometry(CUP_LIQUID_R, 64), liq);
+  liquid.rotation.x = -Math.PI / 2;
+  liquid.position.y = CUP_LIQUID_Y;
+  for (const m of [body, rim, foot, liquid]) {
+    m.frustumCulled = false;
+    group.add(m);
+  }
+  group.position.set(CUP_AT[0], CUP_AT[1], CUP_AT[2]);
+  group.rotation.y = -0.35;
+  return { group, waves, shine };
+}
+
+/* ── THE GIANT: Whitebeard rising out of the sea behind the pedestal ──────────────────────────────────
+   A custom apparition for this portrait (whose background is a blue sky over the Moby Dick's mast): the sky
+   and the clouds touching it are keyed out, the figure is toned sea-navy → bone, its silhouette catches a
+   moonlit gold rim (from the key's own edge), the crescent moustache blazes, and a foaming waterline climbs
+   the body as `rise` goes 0 → 1. Cylindrical billboard: it stays upright in the world, so it tilts with
+   the deck when the camera rolls.                                                                       */
+interface Giant {
+  mesh: THREE.Mesh;
+  rise: FU;
+  opacity: FU;
+  warp: FU;
+  rim: FU;
+  flash: FU;
+}
+
+function makeGiant(fx: FxScope, tex: THREE.Texture, clock: FU, height: number): Giant {
+  const img = tex.image as { width?: number; height?: number } | undefined;
+  const aspect = img?.width && img?.height ? img.width / img.height : 0.833;
+  const width = height * aspect;
+  const rise = uniform(0);
+  const opacity = uniform(1);
+  const warp = uniform(0);
+  const rimAmt = uniform(1);
+  const flash = uniform(0);
+  const shadowC = uniform(new THREE.Color(ABYSS));
+  const lightC = uniform(new THREE.Color(BONE));
+  const rimC = uniform(new THREE.Color(PALE_GOLD));
+  const foamC = uniform(new THREE.Color(FOAM));
+  const seaC = uniform(new THREE.Color(SEA));
+  const m = fx.track(
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+  );
+  const q = uv();
+  const ripple = vec2(sin(q.y.mul(26.0).add(clock.mul(7.0))).mul(0.01), sin(q.x.mul(19.0).sub(clock.mul(5.0))).mul(0.006)).mul(warp);
+  const s = q.add(ripple);
+  const px = texture(tex, s);
+  const skyOf = (c: typeof px) =>
+    smoothstep(0.02, 0.12, c.b.sub(c.r))
+      .mul(smoothstep(0.28, 0.42, luminance(c.rgb)))
+      .mul(smoothstep(0.16, 0.28, max(c.r, max(c.g, c.b)).sub(min(c.r, min(c.g, c.b)))));
+  const o = 0.009;
+  const n1 = texture(tex, s.add(vec2(o, 0)));
+  const n2 = texture(tex, s.sub(vec2(o, 0)));
+  const n3 = texture(tex, s.add(vec2(0, o * 0.83)));
+  const n4 = texture(tex, s.sub(vec2(0, o * 0.83)));
+  const sky0 = skyOf(px);
+  const skyN = max(max(skyOf(n1), skyOf(n2)), max(skyOf(n3), skyOf(n4)));
+  const lum = luminance(px.rgb);
+  const sat = max(px.r, max(px.g, px.b)).sub(min(px.r, min(px.g, px.b)));
+  const pale = smoothstep(0.7, 0.86, lum).mul(smoothstep(0.15, 0.05, sat));
+  // clouds: pale pixels that touch the sky (the moustache is framed by the mast and the face: it stays)
+  const bg = max(sky0, pale.mul(skyN));
+  const edge = clamp(skyN.sub(bg), 0, 1);
+  const side = smoothstep(0.5, 0.33, abs(q.x.sub(0.5)));
+  const top = smoothstep(1.0, 0.968, q.y);
+  const foot = smoothstep(0.02, 0.3, q.y);
+  const frame = side.mul(top).mul(foot);
+  const figure = float(1).sub(bg).mul(frame);
+  // the sea line climbing the body
+  const sea = sin(q.x.mul(15.0).add(clock.mul(2.6))).mul(0.011).add(mx_noise_float(vec3(q.x.mul(6.0), clock.mul(0.9), 1.7)).mul(0.03));
+  const line = rise.mul(1.32).sub(0.16).add(sea);
+  const below = smoothstep(line.add(0.012), line.sub(0.02), q.y);
+  const foamLine = smoothstep(0.045, 0.0, abs(q.y.sub(line)))
+    .mul(step(0.001, rise))
+    .mul(step(rise, 0.995))
+    .mul(mx_noise_float(vec3(q.x.mul(22.0), q.y.mul(30.0), clock.mul(2.0))).mul(0.4).add(0.75));
+  // three tones: abyss shadows, sea-blue mid-tones, bone highlights; the white of the moustache blazes
+  const k = smoothstep(0.08, 0.9, lum);
+  const white = pale.mul(float(1).sub(skyN));
+  const mid = mix(shadowC.mul(0.3), seaC.mul(0.62), smoothstep(0.0, 0.5, k));
+  const tone = mix(mid, lightC, smoothstep(0.42, 1.0, k)).add(lightC.mul(white).mul(0.7));
+  m.colorNode = tone
+    .add(rimC.mul(edge).mul(rimAmt).mul(1.5))
+    .add(foamC.mul(foamLine).mul(1.1))
+    .add(vec3(1, 0.97, 0.9).mul(flash).mul(figure));
+  m.opacityNode = clamp(
+    figure.mul(below).add(edge.mul(frame).mul(below).mul(rimAmt).mul(0.6)).add(foamLine.mul(frame).mul(float(1).sub(sky0.mul(0.85))).mul(0.85)),
+    0,
+    1,
+  ).mul(opacity);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), m);
+  mesh.name = 'whitebeard-giant';
+  mesh.renderOrder = -2;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  return { mesh, rise, opacity, warp, rim: rimAmt, flash };
+}
+
 const guraGuraQuake: CinematicDef = {
   id: 'gura-gura-quake',
   title: 'GURA GURA // MAREMOTO',
   subtitle: 'Barbabianca — Gurararara! Un pugno, e il mondo si incrina.',
   owner: 'whitebeard',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, pedestalTop, tableSlabs } = ctx;
     const rig = ctx.sm.rig;
+    const c = cutscene(ctx, tl);
     const quakeKey = character.vfx.sfxKey || 'mythic_rumble';
     const clock = uniform(0);
     const tmp = new THREE.Vector3();
@@ -571,31 +852,45 @@ const guraGuraQuake: CinematicDef = {
     const emb = new THREE.Vector3(rest.position.x, rest.position.y - 0.07, rest.position.z - 1.55);
     const sunAt = emb.clone().add(new THREE.Vector3(0, 0.3, -0.08));
     const pivotAt = sunAt.clone().add(new THREE.Vector3(0, -0.05, 0.26));
+    const cupTop = new THREE.Vector3(CUP_AT[0], CUP_AT[1] + CUP_LIQUID_Y + 0.01, CUP_AT[2]);
 
     /* ── build everything up front (kept in the scene at zero intensity so pipelines compile now) ── */
+    const cup = makeSakazuki(fx);
+    const giant = makeGiant(fx, c.portrait.texture, clock, GIANT_H);
+    giant.mesh.position.set(GIANT_AT[0], GIANT_AT[1], GIANT_AT[2]);
     const bubble = makeBubble(fx, clock);
     bubble.mesh.position.copy(cc);
     const pane = makeAirCrack(fx, PANE);
     pane.mesh.position.copy(cc);
-    const shards = new GlassShards(fx, 84);
+    const shards = new GlassShards(fx, 96);
     const foam = makeFoamRing(fx, clock, WAVE_R1 + 0.4);
     foam.mesh.position.set(pedestalTop.x, 0.015, pedestalTop.z);
     const sun = makeSun(fx, 6.2);
     sun.mesh.position.copy(sunAt);
     const crescent = makeCrescent(fx, 4.2, 2.6);
     crescent.mesh.position.copy(emb);
+    const cross = makeCross(fx, 3.6, 0.0);
+    cross.mesh.position.copy(emb).add(new THREE.Vector3(0, 0.36, -0.04));
     const bis = makeBisento(fx);
     bis.pivot.position.copy(pivotAt);
     bis.pivot.rotation.z = SWEEP_FROM;
+    bis.pivot.scale.setScalar(1.2);
 
     const bub = { s: 0.001, buzz: 0 };
+    const cam = fx.camera;
+    const gBase = { z: GIANT_AT[2], s: 1 };
     const unAnim = fx.onUpdate((dt) => {
       clock.value += dt;
-      const c = clock.value;
-      const j = 1 + (Math.sin(c * 97) * 0.045 + Math.sin(c * 61 + 1.3) * 0.03) * bub.buzz;
+      const t = clock.value;
+      const j = 1 + (Math.sin(t * 97) * 0.045 + Math.sin(t * 61 + 1.3) * 0.03) * bub.buzz;
       bubble.mesh.scale.setScalar(Math.max(0.001, bub.s * j));
       bubble.mesh.rotation.y += dt * 1.6;
       shards.update(dt);
+      // the giant: upright, turned towards the camera around the vertical axis only
+      const g = giant.mesh;
+      g.position.z = gBase.z;
+      g.scale.setScalar(gBase.s);
+      g.rotation.set(0, Math.atan2(cam.position.x - g.position.x, cam.position.z - g.position.z), 0);
     });
 
     /* ── the table slabs ride the quake (exact poses restored at the end and on skip) ── */
@@ -617,20 +912,22 @@ const guraGuraQuake: CinematicDef = {
       }
     };
     fx.onDispose(restoreRiders);
-    const deck = { kick: 0, laugh: 0, buzz: 0 };
+    const deck = { kick: 0, laugh: 0, buzz: 0, pull: 0 };
     const qRoll = new THREE.Quaternion();
     let unRide: (() => void) | null = null;
     if (riders.length > 0)
       unRide = fx.onUpdate(() => {
-        const c = clock.value;
+        const t = clock.value;
         for (let i = 0; i < riders.length; i++) {
           const r = riders[i]!;
           const roll = r.s.roll;
           qRoll.setFromAxisAngle(Z_AXIS, roll);
           r.g.quaternion.copy(r.q0).premultiply(qRoll);
-          const tremble = Math.sin(c * 83 + i * 1.7) * 0.012 * deck.buzz;
+          const tremble = Math.sin(t * 83 + i * 1.7) * 0.012 * deck.buzz;
+          // drawn a hair towards the pedestal while the bubble breathes in
+          const pull = -Math.sign(r.p0.x - pedestalTop.x) * deck.pull * 0.06;
           r.g.position.set(
-            r.p0.x,
+            r.p0.x + pull,
             r.p0.y + HALF_W * Math.abs(Math.sin(roll)) + r.s.heave + deck.kick + deck.laugh + tremble,
             r.p0.z,
           );
@@ -712,60 +1009,182 @@ const guraGuraQuake: CinematicDef = {
       });
     };
 
-    /* ── BEAT 1 · bonaccia: the bubble swells ─────────────────────────────── */
+    /* ════ ACT I · PRESAGIO ═══════════════════════════════════════════════════════════════════ */
 
+    c.begin();
+    c.blackout(0, { ambience: 0.05, exposure: 0.74, key: 0.18, duration: 0.35 });
     tl.call(() => {
-      void fx.cameraTo(DECK, { duration: 0.55, ease: 'power2.inOut' });
-      fx.ambience(0.1, 0.35);
-      fx.key({ color: SEA_PALE, intensity: 0.5, angle: 0.2, duration: 0.35 });
-      fx.pedestalGlow(SEA, 2.2, 0.35);
-      fx.edgeGlow(SEA, 0.28, 0.4);
-      fx.post('saturation', 0.78, 0.4);
-      fx.haze(SEA, 0.55, 1.2);
-      fx.sfx('mythic_charge', { volume: 0.55, rate: 0.72 });
-      fx.light(cc, { color: SEA_PALE, intensity: 14, attack: 0.36, duration: 0.15, distance: 6 });
-      // the air is drawn into the fist
+      rig.breathing = 0.15;
+      fx.key({ color: SEA_PALE, angle: 0.2, duration: 0.3 });
+      fx.pedestalGlow(SEA_DEEP, 0.8, 0.3);
+      fx.post('saturation', 0.82, 0.4);
+      fx.edgeGlow(SEA_DEEP, 0.22, 0.4);
+      // a low warm lamp over the dish, nothing else lit
+      fx.light([CUP_AT[0] + 0.25, 0.85, CUP_AT[2] + 0.45], { color: '#FFE2BE', intensity: 2.4, attack: 0.25, duration: 2.0, distance: 2.2, ease: 'expo.in' });
+    }, [], 0);
+
+    /* S1 · the sakazuki: something enormous is walking */
+    c.shot(0, SAKE_A, { to: SAKE_B, hold: T_S2, ease: 'sine.inOut' });
+    // typed 0.22–0.92, held, gone by ~1.80: the band is clear before the cut-in slides in at 1.84
+    c.caption(0.22, {
+      speaker: 'Edward Newgate',
+      line: 'Il One Piece… esiste!',
+      original: 'ワンピースは実在する!!',
+      cps: 30,
+      hold: 0.66,
+    });
+    const THUMP_AMP = [0.35, 0.6, 1.0] as const;
+    T_THUMPS.forEach((t, i) => {
+      const w = cup.waves[i]!;
+      const a = THUMP_AMP[i]!;
+      tl.fromTo(w.age, { value: 0 }, { value: 1.4, duration: 1.4, ease: 'none', immediateRender: false }, t);
+      tl.fromTo(w.amp, { value: a }, { value: 0, duration: 1.2, ease: 'power1.out', immediateRender: false }, t);
+      // the dish hops on the basalt
+      tl.to(cup.group.position, { y: CUP_AT[1] + 0.012 + 0.02 * a, duration: 0.05, ease: 'power2.out' }, t);
+      tl.to(cup.group.position, { y: CUP_AT[1], duration: 0.12, ease: 'bounce.out' }, t + 0.05);
+      tl.to(cup.group.rotation, { z: (i % 2 ? -1 : 1) * 0.03 * a, duration: 0.05, ease: 'power2.out' }, t);
+      tl.to(cup.group.rotation, { z: 0, duration: 0.18, ease: 'elastic.out(1, 0.45)' }, t + 0.05);
+      tl.call(() => {
+        fx.sfx('mythic_rumble', { volume: 0.26 + a * 0.3, rate: 0.55 + i * 0.04 });
+        if (i > 0) fx.sfx('stat_tick', { volume: 0.1 + a * 0.08, rate: 0.5 + i * 0.05 });
+        fx.shake(0.05 + a * 0.1);
+        fx.haze(SEA, 0.25 + a * 0.3, 0.7);
+        fx.pedestalKick(4 + a * 6, 0.5);
+      }, [], t);
+    });
+    tl.to(deck, { buzz: 0.6, duration: 0.05 }, T_THUMPS[2]);
+    tl.to(deck, { buzz: 0, duration: 0.25 }, T_THUMPS[2] + 0.05);
+    // the third step throws a crown of sake out of the dish
+    tl.call(() => {
       fx.burst({
-        count: 46,
+        count: 26,
+        at: cupTop,
+        ring: { radius: [0.03, 0.09] },
+        velocity: { radial: [0.2, 0.6], dir: [0, 1, 0], cone: 0.3, speed: [1.1, 2.0] },
+        life: [0.45, 0.7],
+        size: [0.01, 0.022],
+        color: [SAKE, '#FFF6E6'],
+        gravity: 9,
+        drag: 0.4,
+        shape: 'dot',
+        stretch: 0.02,
+        blend: 'alpha',
+        intensity: 1.3,
+      });
+    }, [], T_THUMPS[2] + 0.02);
+
+    /* S2 · the giant rises out of the sea; the quake bubble swells in front of the empty pedestal */
+    c.shot(T_S2, RISE_A, { to: RISE_B, hold: T_S3 - T_S2, ease: 'power2.inOut' });
+    c.blackout(T_S2, { ambience: 0.08, exposure: 0.8, key: 0.35, duration: 0.25 });
+    tl.call(() => {
+      fx.sfx('vfx_stealth', { volume: 0.4, rate: 0.55 });
+      fx.sfx('card_whoosh', { volume: 0.25, rate: 0.5, delay: 0.1 });
+      fx.haze(SEA, 0.8, 1.4);
+      fx.edgeGlow(SEA, 0.3, 0.5);
+      fx.key({ color: SEA_PALE, intensity: 0.45, duration: 0.4 });
+      // sea mist rolling at the foot of the giant
+      fx.burst({
+        count: 14,
+        at: [GIANT_AT[0], 0.6, GIANT_AT[2] + 0.6],
+        spread: [3.2, 0.3, 0.4],
+        velocity: { dir: [0, 1, 0.2], cone: 0.5, speed: [0.3, 0.8] },
+        life: [0.9, 1.3],
+        size: [0.8, 1.5],
+        endScale: 1.8,
+        color: [SEA_PALE, FOAM, '#5D7E99'],
+        drag: 1.4,
+        shape: 'smoke',
+        blend: 'alpha',
+        intensity: 0.3,
+      });
+    }, [], T_S2);
+    tl.set(giant.opacity, { value: 0.95 }, T_RISE);
+    tl.fromTo(giant.rise, { value: 0 }, { value: 1, duration: 0.9, ease: 'power2.out', immediateRender: false }, T_RISE);
+    tl.fromTo(giant.rim, { value: 0.3 }, { value: 1, duration: 0.9, ease: 'power1.in', immediateRender: false }, T_RISE);
+    tl.call(() => {
+      fx.light([GIANT_AT[0], 4.2, GIANT_AT[2] + 1.2], { color: SEA_PALE, intensity: 10, attack: 0.5, duration: 1.6, distance: 9, ease: 'power1.in' });
+    }, [], T_RISE + 0.1);
+    // the quake bubble: a white crackling sphere of pressure, the air drawn into it
+    tl.call(() => {
+      fx.sfx('mythic_charge', { volume: 0.5, rate: 0.7 });
+      fx.light(cc, { color: SEA_PALE, intensity: 12, attack: 0.8, duration: 0.15, distance: 6 });
+      fx.stream({
+        rate: 90,
+        duration: 0.8,
+        count: 0,
         at: cc,
-        ring: { radius: [1.1, 1.8], axis: 'z' },
-        velocity: { radial: [-4.2, -2.6] },
-        life: [0.32, 0.4],
-        size: [0.018, 0.04],
+        ring: { radius: [1.1, 1.9], axis: 'z' },
+        velocity: { radial: [-3.6, -2.2] },
+        life: [0.36, 0.46],
+        size: [0.016, 0.036],
         color: [WHITE_HOT, SEA_PALE, PALE_GOLD],
-        drag: 0.6,
+        drag: 0.5,
         shape: 'spark',
         stretch: 0.05,
         intensity: 2.2,
-        delay: [0, 0.12],
       });
-    }, [], 0);
-    tl.call(() => fx.shake(0.12), [], 0.22);
-    tl.to(bub, { s: 0.42, duration: 0.32, ease: 'power2.in' }, 0.02);
-    tl.to(bub, { buzz: 1, duration: 0.3, ease: 'none' }, 0.02);
-    tl.to(deck, { buzz: 1, duration: 0.33, ease: 'power1.in' }, 0.05);
-    tl.fromTo(bubble.inten, { value: 0 }, { value: 2.4, duration: 0.3, ease: 'power1.in', immediateRender: false }, 0.04);
+    }, [], T_BUBBLE);
+    tl.to(bub, { s: 0.46, duration: T_P1 - T_BUBBLE - 0.05, ease: 'power2.in' }, T_BUBBLE);
+    tl.to(bub, { buzz: 1, duration: 0.6, ease: 'none' }, T_BUBBLE);
+    tl.to(deck, { buzz: 1, duration: 0.7, ease: 'power1.in' }, T_BUBBLE + 0.1);
+    tl.to(deck, { pull: 1, duration: T_P1 - T_BUBBLE, ease: 'power2.in' }, T_BUBBLE);
+    tl.fromTo(bubble.inten, { value: 0 }, { value: 2.4, duration: 0.7, ease: 'power1.in', immediateRender: false }, T_BUBBLE);
+    tl.set(cup.group, { visible: false }, T_S3);
+    tl.set(cup.shine, { value: 0 }, T_S3);
 
-    /* ── BEAT 2 · first punch: the air cracks ─────────────────────────────── */
+    /* ════ ACT II · MANIFESTAZIONE ═══════════════════════════════════════════════════════════ */
 
+    /* S3 · GURA GURA — the face in the cut-in, then he punches the air */
+    c.shot(T_S3, FRONT_A, { to: FRONT_B, hold: T_S4 - T_S3, ease: 'power1.inOut' });
+    tl.call(() => fx.key({ color: WHITE_HOT, intensity: 0.5, angle: 0.22, duration: 0.2 }), [], T_S3);
+    tl.call(() => {
+      fx.sfx('card_whoosh', { volume: 0.45, rate: 0.78 });
+      fx.sfx('clash_standoff', { volume: 0.35, rate: 0.8 });
+    }, [], T_CUTIN);
+    c.cutIn(T_CUTIN, {
+      focus: FACE_FOCUS,
+      zoom: 0.125,
+      from: 'left',
+      y: 0.755,
+      height: 0.22,
+      slant: 5,
+      window: 0.36,
+      windowX: 0.36,
+      label: 'GURA\nGURA',
+      sublabel: 'gura gura no mi · frutto tremor-tremor',
+      labelFont: 'display',
+      colorA: SEA_DEEP,
+      colorB: BONE,
+      in: 0.13,
+      hold: 0.32,
+      out: 0.12,
+      seed: 11,
+    });
+    // the moustache flashes white as he grins
+    tl.to(giant.flash, { value: 0.25, duration: 0.08 }, T_CUTIN + 0.1);
+    tl.to(giant.flash, { value: 0, duration: 0.3 }, T_CUTIN + 0.18);
+
+    // PUNCH #1 — the air cracks like glass; the giant throws his weight into it
     tl.to(bub, { s: 0.26, duration: 0.05, ease: 'power3.in' }, T_P1 - 0.05);
+    tl.to(gBase, { z: GIANT_AT[2] - 0.5, s: 0.97, duration: 0.12, ease: 'power2.out' }, T_P1 - 0.14);
+    tl.to(gBase, { z: GIANT_AT[2] + 1.1, s: 1.07, duration: 0.05, ease: 'power4.out' }, T_P1 - 0.02);
+    tl.to(gBase, { z: GIANT_AT[2], s: 1, duration: 0.6, ease: 'power2.inOut' }, T_P1 + 0.12);
     tl.call(() => {
       fx.sfx('mythic_punch', { volume: 0.9, rate: 0.82 });
       fx.sfx('mythic_glass', { volume: 0.85, rate: 0.86 });
       fx.sfx(quakeKey, { volume: 1 });
       fx.hitStop(0.09, 0.05);
-      fx.flash(WHITE_HOT, 0.5, 0.26);
+      fx.flash(WHITE_HOT, 0.04, 0.14);
       fx.shock(cc, { strength: 0.045, radius: 0.95, duration: 0.6 });
       fx.shake(0.6);
       fx.fov(-4);
       fx.post('chroma', 0.014, 0.02);
-      fx.light(cc, { color: WHITE_HOT, intensity: 55, duration: 0.65, distance: 11 });
-      fx.key({ color: WHITE_HOT, intensity: 1.5, angle: 0.3, duration: 0.04 });
-      fx.ambience(0.34, 0.04);
+      fx.light(cc, { color: WHITE_HOT, intensity: 16, duration: 0.6, distance: 11 });
+      fx.key({ color: WHITE_HOT, intensity: 0.9, angle: 0.3, duration: 0.04 });
+      fx.ambience(0.2, 0.04);
       fx.pedestalKick(30, 1.6);
-      fx.haze(BONE, 1.0, 0.9);
-      fx.sphere(cc, { mode: 'shell', radius: 1.5, duration: 0.32, color: WHITE_HOT, intensity: 0.8 });
-      fx.shockwave(cc, { color: BONE, radius: 2.6, duration: 0.5, facing: 'z', intensity: 3, thickness: 0.05 });
+      fx.haze(SEA_PALE, 0.1, 0.6);
+      fx.shockwave(cc, { color: BONE, radius: 2.6, duration: 0.5, facing: 'z', intensity: 1.2, thickness: 0.05 });
       // splinters of air flung out along the pane, sparks at the lens
       fx.burst({
         count: 36,
@@ -796,54 +1215,60 @@ const guraGuraQuake: CinematicDef = {
         intensity: 3.2,
       });
     }, [], T_P1);
+    c.flare(T_P1, cc, { color: '#E9F3FF', width: 9, height: 0.7, in: 0.03, out: 0.55, peak: 0.6 });
     tl.set(bub, { buzz: 0 }, T_P1);
-    tl.set(deck, { buzz: 0 }, T_P1);
-    tl.to(bub, { s: 0.001, duration: 0.06, ease: 'power2.in' }, T_P1 + 0.002);
-    tl.to(bubble.inten, { value: 0, duration: 0.06 }, T_P1 + 0.002);
+    tl.set(deck, { buzz: 0, pull: 0 }, T_P1);
+    // the bubble pops into the crack on the frame of impact (a tween here would hang through the hit-stop)
+    tl.set(bub, { s: 0.001 }, T_P1 + 0.002);
+    tl.set(bubble.inten, { value: 0 }, T_P1 + 0.002);
+    tl.to(giant.flash, { value: 0.06, duration: 0.02 }, T_P1);
+    tl.to(giant.flash, { value: 0, duration: 0.4, ease: 'power2.out' }, T_P1 + 0.03);
+    tl.to(giant.warp, { value: 0.8, duration: 0.05 }, T_P1);
+    tl.to(giant.warp, { value: 0.15, duration: 0.8, ease: 'power2.out' }, T_P1 + 0.06);
     // the web races outwards from the impact point
-    tl.set(pane.inten, { value: 2.6 }, T_P1);
-    tl.set(pane.core, { value: 1.6 }, T_P1);
+    tl.set(pane.inten, { value: 1.3 }, T_P1);
+    tl.set(pane.core, { value: 0.7 }, T_P1);
     tl.fromTo(pane.grow, { value: 0.04 }, { value: 0.82, duration: 0.14, ease: 'expo.out', immediateRender: false }, T_P1);
-    tl.to(pane.inten, { value: 1.35, duration: 0.3, ease: 'power2.out' }, T_P1 + 0.06);
-    tl.to(pane.core, { value: 0.75, duration: 0.4, ease: 'power2.out' }, T_P1 + 0.06);
-    tl.fromTo(pane.sheen, { value: -1.6 }, { value: 1.6, duration: 0.5, ease: 'power1.inOut', immediateRender: false }, 0.62);
+    tl.to(pane.inten, { value: 1.0, duration: 0.3, ease: 'power2.out' }, T_P1 + 0.06);
+    tl.to(pane.core, { value: 0.55, duration: 0.4, ease: 'power2.out' }, T_P1 + 0.06);
+    tl.fromTo(pane.sheen, { value: -1.6 }, { value: 1.6, duration: 0.5, ease: 'power1.inOut', immediateRender: false }, T_P1 + 0.2);
     tl.call(() => {
       fx.post('chroma', 0, 0.35);
       fx.ambience(0.16, 0.4);
       fx.key({ color: SEA_PALE, intensity: 0.75, angle: 0.24, duration: 0.4 });
     }, [], T_P1 + 0.04);
 
-    /* ── BEAT 3 · the world tilts like a ship's deck ───────────────────────── */
-
+    // «the sea tilts»: the world rolls like a ship's deck, the key lamp swings like a lantern
     tl.call(() => {
       rig.dutch(0.17, 0.26, 'power2.out');
       fx.key({ aim: [-2.4, 0, -0.4] });
+      fx.sfx('vfx_stealth', { volume: 0.4, rate: 0.5 });
     }, [], T_TILT);
     tl.call(() => {
-      rig.dutch(-0.11, 0.3, 'sine.inOut');
+      rig.dutch(-0.12, 0.34, 'sine.inOut');
       fx.key({ aim: [2.0, 0, -0.7] });
     }, [], T_TILT + 0.28);
     tl.call(() => {
-      rig.dutch(0.05, 0.22, 'sine.inOut');
+      rig.dutch(0.07, 0.3, 'sine.inOut');
       fx.key({ aim: [-0.8, 0.2, -0.5] });
-    }, [], T_TILT + 0.58);
+    }, [], T_TILT + 0.64);
     tl.call(() => {
-      rig.dutch(0, 0.2, 'power2.out');
+      rig.dutch(-0.03, 0.26, 'sine.inOut');
       fx.key({ aim: pedestalTop });
-    }, [], T_TILT + 0.8);
+    }, [], T_TILT + 0.96);
     for (const r of riders) {
       const lag = r.d * 0.022;
       tl.to(r.s, { roll: -ROLL_A, duration: 0.26, ease: 'power2.out' }, T_TILT + lag);
-      tl.to(r.s, { roll: ROLL_A * 0.7, duration: 0.3, ease: 'sine.inOut' }, T_TILT + 0.28 + lag);
-      tl.to(r.s, { roll: -ROLL_A * 0.35, duration: 0.22, ease: 'sine.inOut' }, T_TILT + 0.58 + lag);
-      tl.to(r.s, { roll: 0, duration: 0.2, ease: 'power2.out' }, T_TILT + 0.8 + lag);
+      tl.to(r.s, { roll: ROLL_A * 0.75, duration: 0.34, ease: 'sine.inOut' }, T_TILT + 0.28 + lag);
+      tl.to(r.s, { roll: -ROLL_A * 0.4, duration: 0.3, ease: 'sine.inOut' }, T_TILT + 0.64 + lag);
+      tl.to(r.s, { roll: 0, duration: 0.26, ease: 'power2.out' }, T_TILT + 0.96 + lag);
     }
 
-    /* ── BEAT 4 · maremoto: the foam ring rolls across the table ──────────── */
-
+    /* S4 · KAISHIN — the foam ring rolls across the whole table (high crane, the deck rolling under it) */
+    c.shot(T_S4, CRANE_A, { to: CRANE_B, hold: T_S5 - T_S4, ease: 'sine.out' });
     tl.call(() => {
-      fx.sfx('vfx_stealth', { volume: 0.55, rate: 0.62 });
-      fx.sfx('card_whoosh', { volume: 0.5, rate: 0.55, delay: 0.05 });
+      fx.sfx('card_whoosh', { volume: 0.5, rate: 0.55 });
+      fx.sfx(quakeKey, { volume: 0.5, rate: 0.72, delay: 0.05 });
       fx.light([pedestalTop.x, 0.45, pedestalTop.z + 0.4], { color: SEA, intensity: 26, duration: 0.9, distance: 12 });
       fx.shockwave([pedestalTop.x, 0.05, pedestalTop.z], {
         color: SEA_PALE,
@@ -855,7 +1280,7 @@ const guraGuraQuake: CinematicDef = {
       });
       // the sea bursts out from under the pedestal
       fx.burst({
-        count: 26,
+        count: 30,
         at: [pedestalTop.x, 0.12, pedestalTop.z],
         ring: { radius: [1.3, 1.45] },
         velocity: { radial: [1.5, 3], dir: [0, 1, 0], cone: 0.4, speed: [1.2, 2.6] },
@@ -870,16 +1295,16 @@ const guraGuraQuake: CinematicDef = {
         intensity: 0.75,
       });
     }, [], T_WAVE);
+    tl.to(pane.inten, { value: 0.3, duration: 0.1 }, T_S4);
     tl.set(foam.alive, { value: 1 }, T_WAVE);
     tl.fromTo(foam.front, { value: WAVE_R0 }, { value: WAVE_R1, duration: WAVE_DUR, ease: 'power1.out', immediateRender: false }, T_WAVE);
-    tl.fromTo(foam.amp, { value: 0 }, { value: 0.46, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_WAVE);
+    tl.fromTo(foam.amp, { value: 0 }, { value: 0.5, duration: 0.12, ease: 'power2.out', immediateRender: false }, T_WAVE);
     tl.to(foam.amp, { value: 0.16, duration: WAVE_DUR - 0.12, ease: 'power1.in' }, T_WAVE + 0.12);
     tl.to(foam.alive, { value: 0, duration: 0.32, ease: 'power1.in' }, T_WAVE + WAVE_DUR - 0.2);
     for (const radius of SPRAY_RADII) tl.call(() => spray(radius), [], T_WAVE + waveArrival(radius));
-    // each slab is heaved as the crest passes under it
     for (const r of riders) {
       const a = T_WAVE + waveArrival(r.d);
-      tl.to(r.s, { heave: 0.26, duration: 0.11, ease: 'power2.out' }, a);
+      tl.to(r.s, { heave: 0.28, duration: 0.11, ease: 'power2.out' }, a);
       tl.to(r.s, { heave: 0, duration: 0.42, ease: 'bounce.out' }, a + 0.11);
       tl.call(() => splash(r), [], a);
     }
@@ -888,9 +1313,11 @@ const guraGuraQuake: CinematicDef = {
       .sort((x, y) => x - y)
       .slice(0, 3)
       .forEach((t, i) => tl.call(() => fx.sfx('card_place', { volume: 0.42 - i * 0.08, rate: 0.82 + i * 0.1 }), [], t));
+    // slow motion on the crest as it runs under the first slabs
+    c.ramp(T_RAMP1, 0.4, { in: 0.08, hold: 0.32, out: 0.25 });
 
-    /* ── BEAT 5 · the air-glass creaks, a second bubble buzzes ────────────── */
-
+    /* S5 · PUNCH #2 — the pane shatters and the slab breaks through it */
+    c.shot(T_S5, LOW_A, { to: LOW_B, hold: T_P2 - T_S5, ease: 'power2.in', roll: -0.05, rollTo: 0.02 });
     tl.call(() => {
       fx.sfx('clash_crack', { volume: 0.55, rate: 0.78 });
       fx.light(cc, { color: WHITE_HOT, intensity: 18, duration: 0.3, distance: 7 });
@@ -931,37 +1358,37 @@ const guraGuraQuake: CinematicDef = {
         intensity: 2.4,
       });
     }, [], T_CHARGE2);
-    tl.to(bub, { s: 0.3, duration: 0.12, ease: 'power2.in' }, T_CHARGE2);
-    tl.to(bub, { buzz: 1.4, duration: 0.12, ease: 'none' }, T_CHARGE2);
-    tl.to(deck, { buzz: 1.3, duration: 0.14, ease: 'power1.in' }, T_CHARGE2);
-    tl.to(bubble.inten, { value: 2.6, duration: 0.12, ease: 'power1.in' }, T_CHARGE2);
-    tl.to(pane.inten, { value: 2.2, duration: 0.15, ease: 'power2.in' }, T_CHARGE2);
-
-    /* ── BEAT 6 · second punch: the pane shatters, the slab breaks through ── */
+    tl.to(bub, { s: 0.3, duration: 0.14, ease: 'power2.in' }, T_CHARGE2);
+    tl.to(bub, { buzz: 1.4, duration: 0.14, ease: 'none' }, T_CHARGE2);
+    tl.to(deck, { buzz: 1.3, duration: 0.16, ease: 'power1.in' }, T_CHARGE2);
+    tl.to(bubble.inten, { value: 2.6, duration: 0.14, ease: 'power1.in' }, T_CHARGE2);
+    tl.to(pane.inten, { value: 2.2, duration: 0.17, ease: 'power2.in' }, T_CHARGE2);
+    tl.to(gBase, { z: GIANT_AT[2] - 0.6, s: 0.96, duration: 0.16, ease: 'power2.out' }, T_P2 - 0.18);
+    tl.to(gBase, { z: GIANT_AT[2] + 1.3, s: 1.09, duration: 0.05, ease: 'power4.out' }, T_P2 - 0.02);
+    tl.to(gBase, { z: GIANT_AT[2] + 0.4, s: 1.03, duration: 0.4, ease: 'power2.out' }, T_P2 + 0.06);
 
     tl.to(bub, { s: 0.2, duration: 0.04, ease: 'power3.in' }, T_P2 - 0.04);
     tl.call(() => {
       fx.sfx('mythic_punch', { volume: 1 });
       fx.sfx('mythic_glass', { volume: 1, rate: 1.04 });
       fx.sfx('mythic_explosion', { volume: 0.45, rate: 0.78 });
-      fx.sfx(quakeKey, { volume: 0.6, rate: 0.84, delay: 0.04 });
+      fx.sfx(quakeKey, { volume: 0.7, rate: 0.84, delay: 0.04 });
       fx.hitStop(0.11, 0.04);
-      fx.flash(WHITE_HOT, 0.75, 0.32);
-      fx.shock(cc, { strength: 0.06, radius: 1.1, duration: 0.65 });
+      fx.flash(WHITE_HOT, 0.05, 0.16);
+      fx.shock(cc, { strength: 0.035, radius: 1.1, duration: 0.6 });
       fx.shake(0.9);
       fx.fov(-5);
-      fx.post('chroma', 0.018, 0.02);
+      fx.post('chroma', 0.009, 0.02);
       fx.post('saturation', 1.05, 0.3);
-      fx.light(cc, { color: WHITE_HOT, intensity: 85, duration: 0.8, distance: 13 });
-      fx.light([pedestalTop.x, 0.6, pedestalTop.z + 0.6], { color: PALE_GOLD, intensity: 40, duration: 1.0, distance: 14 });
-      fx.ambience(0.62, 0.04);
-      fx.key({ color: mixHex(WHITE_HOT, PALE_GOLD, 0.35), intensity: 1.8, angle: 0.34, duration: 0.05 });
-      fx.pedestalGlow(PALE_GOLD, 6, 0.04);
+      fx.light(cc, { color: WHITE_HOT, intensity: 20, duration: 0.7, distance: 13 });
+      fx.light([pedestalTop.x, 0.6, pedestalTop.z + 0.6], { color: PALE_GOLD, intensity: 24, duration: 1.0, distance: 14 });
+      fx.ambience(0.2, 0.04);
+      fx.key({ color: mixHex(WHITE_HOT, PALE_GOLD, 0.35), intensity: 1.25, angle: 0.34, duration: 0.05 });
+      fx.pedestalGlow(PALE_GOLD, 4, 0.04);
       fx.pedestalKick(45, 2);
-      fx.haze(PALE_GOLD, 1.3, 1.0);
+      fx.haze(PALE_GOLD, 0.1, 0.7);
       rig.kick(0, -0.05, -0.12);
-      fx.sphere(cc, { mode: 'shell', radius: 2.4, duration: 0.36, color: BONE, intensity: 0.7 });
-      fx.shockwave(cc, { color: WHITE_HOT, radius: 3.4, duration: 0.55, facing: 'z', intensity: 3.4, thickness: 0.04 });
+      fx.shockwave(cc, { color: WHITE_HOT, radius: 3.4, duration: 0.55, facing: 'z', intensity: 1.3, thickness: 0.04 });
       fx.shockwave([pedestalTop.x, 0.04, pedestalTop.z], {
         color: SEA_PALE,
         radius: 6.5,
@@ -1000,45 +1427,51 @@ const guraGuraQuake: CinematicDef = {
         hot: 1,
         intensity: 3.4,
       });
-      slab.pulse(4, 0.6);
+      slab.pulse(2.2, 0.6);
       slab.sweep(0.4, 2.2);
     }, [], T_P2);
     tl.set(bub, { buzz: 0 }, T_P2);
     tl.set(deck, { buzz: 0 }, T_P2);
-    tl.to(bub, { s: 0.001, duration: 0.04 }, T_P2 + 0.002);
-    tl.to(bubble.inten, { value: 0, duration: 0.04 }, T_P2 + 0.002);
+    tl.set(bub, { s: 0.001 }, T_P2 + 0.002);
+    tl.set(bubble.inten, { value: 0 }, T_P2 + 0.002);
     tl.set(pane.inten, { value: 0 }, T_P2);
     tl.set(pane.core, { value: 0 }, T_P2);
-    tl.set(shards.opacity, { value: 1.6 }, T_P2);
-    tl.to(shards.opacity, { value: 0.9, duration: 0.4 }, T_P2 + 0.05);
-    tl.to(shards.opacity, { value: 0, duration: 0.35, ease: 'power1.in' }, 1.85);
+    tl.set(shards.opacity, { value: 0.85 }, T_P2);
+    tl.to(shards.opacity, { value: 0.75, duration: 0.4 }, T_P2 + 0.05);
+    tl.to(shards.opacity, { value: 0, duration: 0.3, ease: 'power1.in' }, T_S6 - 0.05);
+    tl.to(giant.flash, { value: 0.08, duration: 0.02 }, T_P2);
+    tl.to(giant.flash, { value: 0, duration: 0.45, ease: 'power2.out' }, T_P2 + 0.03);
+    tl.to(giant.warp, { value: 1, duration: 0.05 }, T_P2);
     // the whole table kicks
-    tl.to(deck, { kick: 0.16, duration: 0.07, ease: 'power2.out' }, T_P2 + 0.002);
+    tl.to(deck, { kick: 0.18, duration: 0.07, ease: 'power2.out' }, T_P2 + 0.002);
     tl.to(deck, { kick: 0, duration: 0.34, ease: 'bounce.out' }, T_P2 + 0.072);
     // crash in through the falling glass
-    tl.call(() => void fx.cameraTo(SHATTER, { duration: 0.24, ease: 'expo.out' }), [], T_P2 + 0.003);
+    c.move(T_P2 + 0.02, orbit({ yaw: -10, pitch: 1, dist: 2.75, target: [0, 1.5, -0.5], fov: 44 }), 0.3, 'expo.out');
     tl.call(() => {
       fx.post('chroma', 0, 0.4);
       fx.ambience(0.24, 0.5);
     }, [], T_P2 + 0.06);
+    c.ramp(T_RAMP2, 0.3, { in: 0.05, hold: 0.24, out: 0.3 });
+    c.stamp(T_P2 + 0.03, { text: 'ドン!!', font: 'cjk', x: 0.8, y: 0.34, size: 0.22, rotate: -9, color: '#E0262E', enter: 'slam', hold: 0.27, out: 0.12 });
     // the slab punches through the pane from behind
     reveal(ctx, tl, T_P2);
     enterFrom(ctx, tl, T_P2, { offset: [0, -0.05, -1.1], rot: [0.32, 0, 0.06], scale: 0.82, duration: 0.34, ease: 'expo.out' });
     squash(ctx, tl, T_P2 + 0.05, 0.08, 0.3);
     rattle(ctx, tl, T_P2 + 0.36, 0.022, 0.24, 6);
 
-    /* ── BEAT 7 · Murakumogiri: the bisento sweeps across a pale sun ──────── */
-
+    /* S6 · MURAKUMOGIRI — the giant sinks into the haze, a pale sun rises, the bisento sweeps across it */
+    tl.to(giant.rise, { value: 0.25, duration: 0.3, ease: 'power2.in' }, T_GIANT_OUT);
+    tl.to(giant.opacity, { value: 0, duration: 0.3, ease: 'power1.in' }, T_GIANT_OUT + 0.05);
+    tl.set(giant.mesh, { visible: false }, T_GIANT_OUT + 0.36);
+    c.shot(T_S6, SWEEP_A, { to: SWEEP_B, hold: T_S7 - T_S6, ease: 'sine.inOut', roll: 0.04, rollTo: -0.02 });
     tl.call(() => {
-      void fx.cameraTo(SWEEP, { duration: 0.42, ease: 'power2.inOut' });
       fx.ambience(0.14, 0.3);
-      fx.key({ color: mixHex(BONE, PALE_GOLD, 0.3), intensity: 1.0, angle: 0.26, duration: 0.3 });
-      fx.edgeGlow(PALE_GOLD, 0.22, 0.4);
+      fx.key({ color: mixHex(BONE, PALE_GOLD, 0.3), intensity: 1.0, angle: 0.26, duration: 0.3, aim: pedestalTop });
+      fx.edgeGlow(PALE_GOLD, 0.14, 0.4);
       fx.light(sunAt, { color: PALE_GOLD, intensity: 16, attack: 0.18, duration: 0.6, distance: 8 });
-    }, [], T_SWEEP - 0.08);
-    tl.fromTo(sun.inten, { value: 0 }, { value: 1.5, duration: 0.2, ease: 'power2.out', immediateRender: false }, T_SWEEP - 0.08);
-    tl.to(sun.inten, { value: 0.75, duration: 0.3, ease: 'power1.inOut' }, T_EMBLEM);
-    tl.to(sun.inten, { value: 0, duration: 0.34, ease: 'power1.in' }, T_WARM);
+    }, [], T_S6);
+    tl.fromTo(sun.inten, { value: 0 }, { value: 0.75, duration: 0.2, ease: 'power2.out', immediateRender: false }, T_S6);
+    tl.to(sun.inten, { value: 0, duration: 0.16, ease: 'power1.in' }, T_S7);
     tl.fromTo(bis.ink, { value: 0 }, { value: 0.94, duration: 0.05, immediateRender: false }, T_SWEEP);
     tl.fromTo(bis.rim, { value: 0 }, { value: 2.6, duration: 0.05, immediateRender: false }, T_SWEEP);
     tl.fromTo(
@@ -1083,18 +1516,24 @@ const guraGuraQuake: CinematicDef = {
     tl.to(slab.body.rotation, { y: 0.11, z: -0.035, duration: 0.16, ease: 'power2.out' }, T_SWEEP + 0.12);
     tl.to(slab.body.rotation, { y: 0, z: 0, duration: 0.42, ease: 'elastic.out(1, 0.5)' }, T_SWEEP + 0.28);
 
-    /* ── BEAT 8 · the crescent emblem, then the laugh ─────────────────────── */
+    /* ════ ACT III · HERO FRAME ══════════════════════════════════════════════════════════════ */
 
+    /* S7 · the flag: the crescent is brushed behind the slab, the hero frame, then the laugh */
+    c.shot(T_S7, HERO_A, { to: HERO_B, hold: T_SETTLE - T_S7 + 0.15, ease: 'power2.inOut', roll: 0, rollTo: 0 });
+    c.lightsUp(T_S7, { ambience: 0.3, exposure: 0.92, key: 1.0, duration: 0.2 });
     tl.call(() => {
-      void fx.cameraTo(FINAL, { duration: 0.7, ease: 'power2.inOut' });
       fx.sfx('rarity_epic', { volume: 0.5, rate: 0.8 });
-      fx.light(emb, { color: PALE_GOLD, intensity: 18, attack: 0.1, duration: 0.6, distance: 8 });
+      fx.light(emb, { color: PALE_GOLD, intensity: 10, attack: 0.1, duration: 0.6, distance: 8 });
       fx.pedestalGlow(GOLD, 3.2, 0.3);
     }, [], T_EMBLEM);
-    tl.set(crescent.inten, { value: 2.3 }, T_EMBLEM);
-    tl.fromTo(crescent.draw, { value: 0 }, { value: 1, duration: 0.24, ease: 'power2.out', immediateRender: false }, T_EMBLEM);
-    tl.to(crescent.inten, { value: 1.3, duration: 0.1, ease: 'power1.out' }, T_EMBLEM + 0.24);
+    tl.set(crescent.inten, { value: 1.8 }, T_EMBLEM);
+    tl.fromTo(crescent.draw, { value: 0 }, { value: 1, duration: 0.26, ease: 'power2.out', immediateRender: false }, T_EMBLEM);
+    tl.to(crescent.inten, { value: 1.3, duration: 0.1, ease: 'power1.out' }, T_EMBLEM + 0.26);
     tl.to(crescent.inten, { value: 0, duration: 0.34, ease: 'power1.in' }, T_WARM + 0.02);
+    tl.set(cross.inten, { value: 1.6 }, T_EMBLEM + 0.08);
+    tl.fromTo(cross.draw, { value: 0 }, { value: 1, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_EMBLEM + 0.08);
+    tl.to(cross.inten, { value: 0.85, duration: 0.2, ease: 'power1.out' }, T_EMBLEM + 0.38);
+    tl.to(cross.inten, { value: 0, duration: 0.34, ease: 'power1.in' }, T_WARM);
     tl.call(() => {
       for (const sx of [-1, 1] as const) {
         tmp.set(emb.x + sx * 1.7, emb.y + 0.8, emb.z + 0.05);
@@ -1112,9 +1551,14 @@ const guraGuraQuake: CinematicDef = {
           intensity: 2.2,
         });
       }
-    }, [], T_EMBLEM + 0.24);
+    }, [], T_EMBLEM + 0.26);
+    c.heroFrame(T_HERO, { color: '#E6B84C', flareColor: '#FFE7B8' });
+    // the kit's hero flash (0.22) is held by its freeze and, over the gold flag, milks out the slab: soften it
+    // (same timeline position, queued after the heroFrame call, so it overrides the kit's value)
+    tl.call(() => fx.flash('#FFF4E0', 0.08, 0.3), [], T_HERO);
 
     // GU-RA-RA-RA: four staccato tremors, the table hops in rhythm
+    c.stamp(T_LAUGH[0] - 0.02, { text: 'グララララ!', font: 'cjk', x: 0.8, y: 0.6, size: 0.085, rotate: 7, color: PALE_GOLD, enter: 'pop', hold: 0.42, out: 0.16 });
     T_LAUGH.forEach((t, i) => {
       tl.call(() => {
         fx.shake(0.1);
@@ -1127,8 +1571,7 @@ const guraGuraQuake: CinematicDef = {
       tl.to(slab.body.position, { y: 0, duration: 0.04, ease: 'power2.in' }, t + 0.03);
     });
 
-    /* ── BEAT 9 · calm sea: warm light, settle ────────────────────────────── */
-
+    /* calm sea: warm light, settle */
     tl.call(() => {
       fx.ambience(0.42, 0.35);
       fx.key({ color: WARM_KEY, intensity: 1.15, angle: 0.28, duration: 0.35 });
@@ -1142,10 +1585,11 @@ const guraGuraQuake: CinematicDef = {
       restoreRiders();
     }, [], T_DECK_END);
 
-    settle(ctx, tl, T_SETTLE, 0.18);
+    settle(ctx, tl, T_SETTLE, 0.2);
     tl.call(() => {
       unAnim();
-      for (const m of [bubble.mesh, pane.mesh, shards.mesh, foam.mesh, sun.mesh, crescent.mesh, bis.pivot]) fx.remove(m);
+      for (const m of [cup.group, giant.mesh, bubble.mesh, pane.mesh, shards.mesh, foam.mesh, sun.mesh, crescent.mesh, cross.mesh, bis.pivot])
+        fx.remove(m);
     }, [], T_END - 0.01);
     tl.to({}, { duration: 0.01 }, T_END - 0.01);
   },
