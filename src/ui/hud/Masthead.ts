@@ -1,7 +1,7 @@
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { RoundResult } from '../../game/types';
-import { flag, h, setText, setVar } from './dom';
+import { flag, h, setText, setVar, hudOffset } from './dom';
 import { icon, modIcon } from './glyphs';
 import { dismiss, flipDigit as flipTo, isCalm, present, pulseNum } from './motion';
 import { MOD_WORDS } from './vocab';
@@ -156,7 +156,7 @@ export class Masthead {
   private syncLayout(): void {
     if (this.el.classList.contains('va-hidden')) return;
     const r = this.el.getBoundingClientRect();
-    if (r.height > 0) setVar(this.hudRoot, '--va-top-h', `${Math.round(r.bottom)}px`);
+    if (r.height > 0) setVar(this.hudRoot, '--va-top-h', `${Math.round(r.bottom - hudOffset(this.hudRoot).y)}px`);
   }
 
   update(gs: GameState, localSeat: PlayerId | null, rounds: (RoundResult | null)[], activeRound: number | null = null): void {

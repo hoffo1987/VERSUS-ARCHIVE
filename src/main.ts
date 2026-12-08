@@ -22,6 +22,8 @@ import { HUDController } from './ui/HUDController';
 import { MatchDirector } from './game/MatchDirector';
 import { OnlineSession } from './net/OnlineSession';
 import { installFormFactor } from './engine/formFactor';
+import { installFullscreen } from './engine/fullscreen';
+import { DEVICE } from './engine/device';
 import { ShaderGate } from './engine/ShaderGate';
 
 /**
@@ -36,6 +38,8 @@ import { ShaderGate } from './engine/ShaderGate';
  *                       ULTRA is otherwise the player's switch in the sound popover / pause sheet, remembered)
  *   ?room=K7Q2M         online invite link: opens the lobby with the room code filled in
  *   ?netbot             online test bot: the CPU plays this screen's seat (with &speed / &skip)
+ *   ?device=phone|desktop  pin the device profile (render budget, 60 fps cap, caches: engine/device.ts)
+ *   ?uncapped           handhelds: no 60 fps cap
  */
 
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {
@@ -111,7 +115,8 @@ async function boot(): Promise<void> {
 
   // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high;
   // a boot in ULTRA always gets the full surfaces
-  setSurfaceDetail(!rm.ultra && (rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
+  // handhelds too: the procedural grain of the big stone surfaces is fill rate a phone screen cannot show
+  setSurfaceDetail(!rm.ultra && (rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2' || DEVICE.handheld) ? 'lite' : 'full');
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
@@ -147,7 +152,7 @@ async function boot(): Promise<void> {
   // larger shadow maps and the finely tessellated slab set (the render graph itself lives in the RendererManager)
   rm.onQuality((q) => {
     sm.setQuality(q);
-    vfx.density = q === 'low' ? 0.6 : 1;
+    vfx.density = q === 'low' ? 0.6 : DEVICE.phone && q === 'high' ? 0.8 : 1;
     setSlabTessellation(q === 'ultra' ? 'fine' : 'standard');
   });
   // ?gfxdiag=a,b — diagnostics for faults seen on one GPU only, each switch turns one suspect subsystem off:
@@ -204,7 +209,17 @@ async function boot(): Promise<void> {
   let last = performance.now();
   let t = 0;
   let framesDrawn = 0;
+  // handhelds: at most 60 frames a second. A 90 / 120 Hz phone would otherwise draw every frame twice as often for
+  // a difference nobody sees on a table game, and throttle itself (heat) within minutes. The slack absorbs the
+  // jitter of a 60 Hz vsync, so a 60 Hz panel never drops frames to the cap; a 90 Hz panel draws two vsyncs in three.
+  const capped = DEVICE.handheld && !new URLSearchParams(location.search).has('uncapped');
+  const FRAME_MS = 1000 / 60;
+  let due = 0;
   rm.setAnimationLoop((now) => {
+    if (capped) {
+      if (now < due - 2.5) return;
+      due = now - due > 50 ? now + FRAME_MS : due + FRAME_MS;
+    }
     // the frame clock follows gsap's global time scale (autoplay demo speed)
     const raw = now - last;
     const dt = Math.min(0.05, Math.max(0, raw / 1000)) * gsap.globalTimeline.timeScale();
@@ -255,6 +270,8 @@ async function boot(): Promise<void> {
 
 // phones: `data-form` on <html> before the first HUD paint (docs/UI-DESIGN.md «Telefono»)
 installFormFactor();
+// handhelds: full screen on the first tap, the switch on the title and in the pause sheet (engine/fullscreen.ts)
+installFullscreen();
 const entry = new URLSearchParams(location.search).has('lab') ? import('./dev/fxLab').then((m) => m.runLab()) : boot();
 entry.catch((err) => {
   console.error(err);

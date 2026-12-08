@@ -85,3 +85,26 @@ export function renderRichText(target: HTMLElement, htmlLike: string): void {
   walk(tpl.content, frag);
   target.replaceChildren(frag);
 }
+
+/**
+ * Where the HUD root sits in the window: `.va-hud` keeps to the safe area (notch, rounded corners, home bar on the
+ * sides), so positions measured in window coordinates (3D projections, bounding rects) are shifted by this before
+ * they become CSS. Cached; refreshed on resize / orientation change.
+ */
+let offsetCache: { x: number; y: number } | null = null;
+let offsetWatch = false;
+export function hudOffset(root: Element): { x: number; y: number } {
+  if (!offsetWatch && typeof window !== 'undefined') {
+    offsetWatch = true;
+    const drop = (): void => {
+      offsetCache = null;
+    };
+    window.addEventListener('resize', drop, { passive: true });
+    window.addEventListener('orientationchange', drop, { passive: true });
+  }
+  if (!offsetCache) {
+    const r = root.getBoundingClientRect();
+    offsetCache = { x: r.left, y: r.top };
+  }
+  return offsetCache;
+}

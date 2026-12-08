@@ -24,6 +24,17 @@
 
 /* ══ shared phone rules ═══════════════════════════════════════ */
 :root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-hud {
+  /* now playing: the title shows for a few seconds, then only the bars stay (the table needs the room) */
+  .va-nowplaying {
+    max-width: min(220px, 52vw);
+    transition: padding var(--dur-state) var(--ease-out);
+  }
+  .va-nowplaying.is-compact {
+    padding: 8px 10px;
+  }
+  .va-nowplaying.is-compact .va-np__text {
+    display: none;
+  }
   .va-key--icon {
     width: 44px;
     min-height: 44px;
@@ -48,6 +59,10 @@
   }
   .va-toast {
     font-size: 13px;
+  }
+  /* pause: ULTRA and full screen side by side (ULTRA keeps the whole row where full screen is not offered) */
+  .va-card__keys:not(:has(.va-card__fs.va-hidden)) > [data-gfx] {
+    grid-column: auto;
   }
   .va-howto__steps {
     grid-template-columns: 1fr;
@@ -181,7 +196,8 @@
     position: relative;
     min-width: 0;
     gap: 5px;
-    padding: 7px 9px 8px;
+    /* room on the right for the rule chip pinned on the corner */
+    padding: 7px 15px 8px 9px;
     border-radius: 10px;
   }
   .va-top__phase {
@@ -211,7 +227,7 @@
   }
   .va-net {
     top: calc(var(--va-top-h) + 30px);
-    max-width: calc(100vw - 2 * var(--edge));
+    max-width: calc(var(--hud-w) - 2 * var(--edge));
   }
 
   /* slates */
@@ -226,7 +242,7 @@
   .va-plate {
     top: calc(var(--va-top-h) + 26px);
     min-width: 0;
-    width: calc(100vw - 2 * var(--edge) - 16px);
+    width: calc(var(--hud-w) - 2 * var(--edge) - 16px);
     padding: 12px 18px 15px 12px;
     gap: 12px;
   }
@@ -235,7 +251,7 @@
     font-size: 26px;
   }
   .va-mythic {
-    width: calc(100vw - 2 * var(--edge));
+    width: calc(var(--hud-w) - 2 * var(--edge));
     padding: 16px 16px 14px 12px;
     gap: 12px;
   }
@@ -367,8 +383,8 @@
   /* team sheet */
   .va-team {
     top: calc(var(--va-top-h) + 26px);
-    width: calc(100vw - 2 * var(--edge));
-    max-height: calc(100vh - var(--va-top-h) - 34px);
+    width: calc(var(--hud-w) - 2 * var(--edge));
+    max-height: calc(var(--hud-h) - var(--va-top-h) - 34px);
     padding: 12px 10px 10px;
   }
   .va-team__row {
@@ -644,12 +660,12 @@
 
   /* dock: one row */
   .va-dossier {
-    width: calc(100vw - 2 * var(--edge));
+    width: calc(var(--hud-w) - 2 * var(--edge));
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
   }
   .va-dossier[data-mode='reveal'] {
     min-width: 0;
-    max-width: min(560px, calc(100vw - 2 * var(--edge)));
+    max-width: min(560px, calc(var(--hud-w) - 2 * var(--edge)));
     padding: 10px 18px 8px;
   }
   .va-dock__rev-name {
@@ -711,12 +727,12 @@
     padding-top: 6px;
   }
   .va-tile {
-    min-height: 64px;
-    padding: 6px 2px 4px;
+    min-height: 56px;
+    padding: 5px 2px 3px;
     gap: 1px;
   }
   .va-tile__val {
-    font-size: 20px;
+    font-size: 19px;
   }
   .va-tile__foot {
     min-height: 16px;
@@ -738,7 +754,7 @@
 
   .va-team {
     top: calc(var(--va-top-h) + 20px);
-    max-height: calc(100vh - var(--va-top-h) - 28px);
+    max-height: calc(var(--hud-h) - var(--va-top-h) - 28px);
     padding: 8px 12px;
   }
   .va-team__row {
@@ -798,6 +814,48 @@
     margin-top: 12px;
     gap: 8px;
   }
+  /* pause: wider and paired, so the whole sheet fits a phone held sideways without scrolling */
+  .va-card:has(.va-card__keys:not(.va-hidden)) {
+    width: min(620px, 100%);
+  }
+  .va-card__keys {
+    grid-template-areas:
+      'no no'
+      'audio music'
+      'vol mvol'
+      'gfx fs'
+      'help yes';
+    > * {
+      grid-column: auto;
+    }
+    > [data-no] {
+      grid-area: no;
+    }
+    > .va-card__audio {
+      grid-area: audio;
+    }
+    > .va-card__music {
+      grid-area: music;
+    }
+    > .va-card__vol:not(.va-card__mvol) {
+      grid-area: vol;
+    }
+    > .va-card__mvol {
+      grid-area: mvol;
+    }
+    > [data-gfx] {
+      grid-area: gfx;
+    }
+    > .va-card__fs {
+      grid-area: fs;
+    }
+    > [data-help] {
+      grid-area: help;
+    }
+    > [data-yes] {
+      grid-area: yes;
+    }
+  }
 
   .va-gallery {
     top: 8px;
@@ -827,7 +885,7 @@
   }
 }
 :root[data-form='phone-landscape'] .va-hud[data-gallery='1'] .va-mythic {
-  left: calc((100vw - (min(420px, 50vw) + 8px)) / 2);
+  left: calc((var(--hud-w) - (min(420px, 50vw) + 8px)) / 2);
 }
 :root[data-form='phone-portrait'] .va-hud[data-gallery='1'] .va-mythic {
   left: 50%;

@@ -104,6 +104,17 @@
   --va-duel-y: 560px;
 }
 
+/* the HUD's own box: the safe area of the dynamic viewport (browser bars shown or not, notch, status bar) */
+:root {
+  --hud-w: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  --hud-h: calc(100dvh - env(safe-area-inset-top, 0px));
+}
+@supports not (height: 100dvh) {
+  :root {
+    --hud-h: calc(100vh - env(safe-area-inset-top, 0px));
+  }
+}
+
 @media (pointer: coarse) {
   :root {
     --hit: 44px;

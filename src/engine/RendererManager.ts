@@ -40,6 +40,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import { DEVICE } from './device';
 
 export type BackendKind = 'webgpu' | 'webgl2';
 /**
@@ -94,8 +95,14 @@ type ResizeListener = (width: number, height: number) => void;
 
 /** Full-screen flash gain; prefers-reduced-motion players get a much softer flash (photosensitivity). */
 const FLASH_GAIN = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.1 : 3.0;
-/** Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain (≈ 2560×1600 device pixels). */
-const MAX_RENDER_PIXELS = 2560 * 1600;
+/**
+ * Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain: ≈ 2560×1600 device pixels on a computer.
+ * Handhelds draw a 3× DPR panel with a fraction of the bandwidth and heat up within minutes: a phone gets
+ * ≈ 1.15 MP (a 390×844 screen at ≈ 1.85×), a tablet ≈ 2.3 MP; the sharpener recovers most of the bite.
+ */
+const MAX_RENDER_PIXELS = DEVICE.phone ? 1_150_000 : DEVICE.handheld ? 2_300_000 : 2560 * 1600;
+/** Device pixel ratio ceiling (phones: above ≈ 1.85 the difference does not show at arm's length). */
+const MAX_DPR = DEVICE.phone ? 1.85 : 2;
 /** Supersampling budget: a 1080p, DPR-1 panel may render at ~1.3× when the GPU proves it can hold the frame rate. */
 const SUPERSAMPLE_PIXELS = 2496 * 1404;
 /**
@@ -173,7 +180,8 @@ export class RendererManager {
   quality: QualityTier = 'high';
   private qualityPinned = false;
   private readonly qualityListeners = new Set<(q: QualityTier) => void>();
-  private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: false };
+  // handhelds never probe supersampling: the budget, not the GPU, is the limit there
+  private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: DEVICE.handheld };
   /** Index into SCALE_LADDER. */
   private rung: number = START_RUNG;
   /** Close-up focus: render scale pinned high, ladder sampling paused (see `setFocus`). */
@@ -249,7 +257,7 @@ export class RendererManager {
 
   async init(): Promise<BackendKind> {
     const r = this.renderer;
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 0.95;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -759,7 +767,8 @@ export class RendererManager {
       return;
     }
     f.acc += ms;
-    if (++f.frames < 120) return;
+    // a window is 120 frames or 2 s, whichever comes first: a phone at 20 fps steps down in seconds, not in half a minute
+    if (++f.frames < 120 && f.acc < 2000) return;
     const avg = f.acc / f.frames;
     f.acc = 0;
     f.frames = 0;
@@ -810,7 +819,7 @@ export class RendererManager {
 
   private focusDpr(): number {
     const dpr = window.devicePixelRatio || 1;
-    const want = Math.min(2, dpr < 1.5 ? dpr * 1.35 : dpr);
+    const want = Math.min(MAX_DPR, dpr < 1.5 ? dpr * 1.35 : dpr);
     return Math.max(this.baseDpr(), Math.min(want, Math.sqrt(FOCUS_PIXELS / (this.width * this.height))));
   }
 
@@ -830,7 +839,7 @@ export class RendererManager {
 
   /** Device pixel ratio of the starting rung: the panel's own, inside the fill-rate budget. */
   private baseDpr(): number {
-    return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_RENDER_PIXELS / (this.width * this.height)));
+    return Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.sqrt(MAX_RENDER_PIXELS / (this.width * this.height)));
   }
 
   /** Device pixel ratio of the supersampled rung (never above 2, never past the supersampling budget). */

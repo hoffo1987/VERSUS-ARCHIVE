@@ -244,9 +244,13 @@ export class AudioManager {
         if (ctx.state === 'running') fireUnlock();
       });
     };
+    // iOS Safari resumes a context only from the end of a touch (touchend / click), Chrome from pointerdown: listen
+    // to both ends, for good (a call or the lock screen suspends the context again later)
     target.addEventListener('pointerdown', unlock);
     target.addEventListener('keydown', unlock);
-    target.addEventListener('touchstart', unlock);
+    target.addEventListener('touchstart', unlock, { passive: true });
+    target.addEventListener('touchend', unlock, { passive: true });
+    target.addEventListener('click', unlock);
   }
 
   onUnlock(cb: () => void): () => void {
