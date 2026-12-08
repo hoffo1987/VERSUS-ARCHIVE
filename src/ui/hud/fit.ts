@@ -137,8 +137,7 @@ function sameSpec(a: FitSpec, b: FitSpec): boolean {
 }
 
 function contentWidth(el: HTMLElement): number {
-  const cs = getComputedStyle(el);
-  return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  return innerWidth(el, getComputedStyle(el));
 }
 
 function watch(el: HTMLElement): void {
@@ -232,7 +231,7 @@ function choose(
   loose: { best: Layout | null },
 ): Layout | null {
   const spec = it.st.spec;
-  const A = Math.max(1, it.avail - 1); // 1 px of air: sub-pixel rounding never clips a glyph
+  const A = Math.max(1, it.avail - 0.75); // a hair of air: sub-pixel rounding never clips a glyph
   const floor = (spec.minPx ?? 9) / it.base;
   const min1 = Math.min(1, Math.max(spec.min ?? 0.8, floor));
   const squeeze = spec.squeeze ?? 0.88;
@@ -284,10 +283,10 @@ function run(els: HTMLElement[]): void {
     }
     const cs = getComputedStyle(el);
     it.pads = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-    it.avail = el.clientWidth - it.pads;
+    it.avail = innerWidth(el, cs);
     it.base = parseFloat(cs.fontSize) || 12;
     st.out = st.src;
-    // scrollWidth is rounded: only a clear margin counts as a fit, a near tie goes to the (sub-pixel) probe
+    // scrollWidth and clientWidth are rounded: a clear margin is a fit, a tie goes to the (sub-pixel) probe
     if (el.scrollWidth < el.clientWidth) {
       st.w = it.avail;
       continue; // fits as designed
@@ -327,6 +326,12 @@ function run(els: HTMLElement[]): void {
       return k >= 0 ? it.widths[k]! : 0;
     };
     const loose = { best: null as Layout | null };
+    if (width(it.st.src) <= it.avail + 0.01) {
+      // a shrink-to-fit box exactly as wide as its text: nothing to do
+      it.layout = null;
+      it.st.w = it.avail;
+      continue;
+    }
     let lay = choose(it.st.src, width, it, loose);
     const short = it.st.spec.short;
     if (!lay && short && short !== it.st.src) lay = choose(short, width, it, loose);
@@ -335,7 +340,8 @@ function run(els: HTMLElement[]): void {
   }
   // E. verify with real layout (letter-spacing in px, rounding): one corrective step where needed
   const fix: Item[] = [];
-  for (const it of over) {
+  const done = over.filter((it) => it.layout);
+  for (const it of done) {
     const { el, layout } = it;
     if (!layout || layout.sx < 1) continue;
     const sw = el.scrollWidth - it.pads;
@@ -353,7 +359,21 @@ function run(els: HTMLElement[]): void {
     else layout.sx = Math.max(0.5, k);
     apply(it.el, it.st, layout, it.base);
   }
-  for (const it of over) it.st.w = it.el.clientWidth - it.pads;
+  for (const it of done) it.st.w = innerWidth(it.el, getComputedStyle(it.el));
+}
+
+/** the used content width, fractional and unaffected by transforms (clientWidth is rounded) */
+function innerWidth(el: HTMLElement, cs: CSSStyleDeclaration): number {
+  const w = parseFloat(cs.width);
+  if (!Number.isFinite(w)) return el.clientWidth;
+  if (cs.boxSizing !== 'border-box') return w;
+  return (
+    w -
+    (parseFloat(cs.paddingLeft) || 0) -
+    (parseFloat(cs.paddingRight) || 0) -
+    (parseFloat(cs.borderLeftWidth) || 0) -
+    (parseFloat(cs.borderRightWidth) || 0)
+  );
 }
 
 function apply(el: HTMLElement, st: FitState, lay: Layout, base: number): void {
