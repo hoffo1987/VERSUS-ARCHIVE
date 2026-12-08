@@ -40,7 +40,7 @@ Forza fisica, output distruttivo, impatto bruto. Conta **quanto distrugge**, non
 
 | valore | significato | àncore |
 |---|---|---|
-| **100** | distruzione senza limite apparente: universi, pianeti a mani nude, il pugno che chiude la storia | Saitama, Galactus, Alien X (98) |
+| **100** | distruzione senza limite apparente: universi, pianeti a mani nude, il pugno che chiude la storia | Saitama, Galactus, Alien X (99) |
 | **90** | scala planetaria/stellare, o la forza bruta "più forte che esista" nel suo universo | Goku (98), Superman (98), Hulk (97), Thor (94) |
 | **75** | città, montagne, mostri giganti: devastazione su larga scala | Eren Yeager (forma Titano, 82), Kenpachi (88), Senator Armstrong (82) |
 | **50** | sovrumano locale: sfonda muri, ribalta auto, abbatte un edificio | Spider-Man (65), Denji (62), Edward Elric (52) |
@@ -57,7 +57,7 @@ Movimento, blitz, riflessi, chi colpisce per primo.
 | **75** | supersonico o riflessi sovrumani, schiva proiettili | Spider-Man (82), Levi (90), Raiden MGR (92) |
 | **50** | atleta d'élite o poco sopra | Captain America (60), Arthur Morgan (50), Guts (70) |
 | **25** | persona comune, sedentario | Light Yagami (25), Lelouch (20), Phoenix Wright (25) |
-| **10** | immobile o lentissimo per natura | GLaDOS (8), Alien X (4), Pyramid Head (15) |
+| **10** | immobile o lentissimo per natura | GLaDOS (8), Pyramid Head (15) |
 
 ## HAX — Poteri concettuali / Abilità
 Manipolazione di realtà, tempo, spazio, mente, regole. Non conta la potenza grezza ma quanto il potere
@@ -107,7 +107,7 @@ Tecnica marziale, controllo delle armi, precisione, mira. Non conta la forza ma 
 | **75** | combattente esperto e affidabile | Spider-Man (80), Ezio (85), Ichigo (80) |
 | **50** | competente, usa bene ciò che ha | Joseph Joestar (55), Booster Gold (45), Light Yagami (40) |
 | **25** | dilettante | Denji (40), Dan Hibiki (25), Senator Armstrong (35) |
-| **10** | nessuna tecnica | Anya (10), King (25 solo al videogioco), Alien X (15) |
+| **10** | nessuna tecnica | Anya (10), King (25 solo al videogioco) |
 
 ## CAP — Capitano
 Aura, leadership, carisma, fattore clutch. Include anche l'**aura meme**: certi personaggi non vincono
@@ -119,7 +119,7 @@ mai, ma quando li metti capitano la squadra ci crede.
 | **90** | leader carismatico, re o comandante | Doctor Doom (98), Lelouch (96), Big Boss (99), Doom Slayer (90) |
 | **75** | figura rispettata, punto di riferimento | Iron Man (86), Saber (82), Jotaro (82) |
 | **50** | gregario affidabile, carisma normale | Spike Spiegel (60), Wolverine (65), Geralt (45) |
-| **25** | lupo solitario, antisociale | Dr. Manhattan (15), Sentry (30), Thorfinn (40) |
+| **25** | lupo solitario, antisociale | Dr. Manhattan (15), Thorfinn (40) |
 | **10** | nessun seguito, o fa scappare la squadra | Dr. Manhattan (15), Hisoka (20), Xenomorfo (20): nessun capitano vero sta sotto 15 |
 
 ---
@@ -127,7 +127,7 @@ mai, ma quando li metti capitano la squadra ci crede.
 ## Archetipi di draft (come leggere un profilo)
 
 - **Glass cannon**: PWR/SPD/HAX alti, DUR ≤ 40 (Gojo senza Infinito, Sans, Killua).
-- **Tank immortale**: DUR ≥ 95, SPD/BIQ bassi (Hulk, Alien X, Swamp Thing, Pyramid Head).
+- **Tank immortale**: DUR ≥ 95, SPD/BIQ bassi (Hulk, Swamp Thing, Pyramid Head).
 - **Genio puro**: BIQ ≥ 95, PWR ≤ 20 (Light, Lelouch, Senku, L).
 - **Maestro d'arme**: SKL ≥ 95, HAX ≤ 20 (Musashi, Levi, Samurai Jack, Yoriichi).
 - **Capitano carismatico**: CAP ≥ 95 con resto modesto (Mumen Rider, Dan Hibiki, Captain America).
@@ -141,3 +141,5 @@ questa stat, e avrebbe ragione?"*. Le correzioni tipiche:
 - debolezze inventate per rispettare il validatore → sostituite con quella vera del personaggio;
 - incoerenze fra personaggi della stessa serie (Vegeta non può superare Goku in PWR,
   Kakashi non può battere Naruto in PWR, Zenitsu batte Tanjiro in SPD) → riallineate.
+
+> **Delta 2026-12-08 — promozioni a mythic.** Alien X e Sentry sono stati promossi a `mythic` dal documento di bilanciamento: per rientrare nella fascia 535–655 le loro stat "deboli" (SPD/SKL/BIQ/CAP di Alien X, CAP di Sentry) sono state rialzate e quindi non fanno più da àncora per i valori bassi. Alien X ora rappresenta il consiglio dei Celestialsapien che, una volta d'accordo, riscrive la realtà (BIQ/CAP alti); Sentry resta l'esempio di potenza totale con aura fragile (CAP 45).

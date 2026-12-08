@@ -239,7 +239,7 @@
     "rarity": "rare",
     "tagline": "Ci ha messo venticinque anni a diventare Campione del Mondo. Ne ha ancora dieci.",
     "stats": {
-      "pwr": 22,
+      "pwr": 45,
       "spd": 45,
       "hax": 50,
       "dur": 85,
@@ -1714,12 +1714,12 @@
     "rarity": "epic",
     "tagline": "Lelouch vi Britannia ti ordina: perdi. Poi fa due scale e sviene.",
     "stats": {
-      "pwr": 40,
-      "spd": 22,
-      "hax": 95,
+      "pwr": 30,
+      "spd": 24,
+      "hax": 97,
       "dur": 35,
       "biq": 100,
-      "skl": 55,
+      "skl": 60,
       "cap": 100
     },
     "tags": [
@@ -10127,11 +10127,11 @@
     "tagline": "Una katana a una sparatoria e un cormorano in spalla. Il Drago Rosso? Preso col golpe.",
     "stats": {
       "pwr": 32,
-      "spd": 45,
+      "spd": 36,
       "hax": 3,
       "dur": 48,
-      "biq": 75,
-      "skl": 92,
+      "biq": 80,
+      "skl": 90,
       "cap": 75
     },
     "tags": [
@@ -10411,12 +10411,12 @@
     "rarity": "mythic",
     "tagline": "Kakarot... KAKAROT! Più a lungo combatte, più diventa forte. Il vocabolario, invece, no.",
     "stats": {
-      "pwr": 100,
+      "pwr": 97,
       "spd": 94,
       "hax": 45,
       "dur": 99,
       "biq": 38,
-      "skl": 76,
+      "skl": 79,
       "cap": 84
     },
     "tags": [
@@ -10677,7 +10677,7 @@
       "hax": 78,
       "dur": 52,
       "biq": 78,
-      "skl": 86,
+      "skl": 82,
       "cap": 50
     },
     "tags": [
@@ -10706,7 +10706,7 @@
       "hax": 72,
       "dur": 58,
       "biq": 55,
-      "skl": 84,
+      "skl": 88,
       "cap": 55
     },
     "tags": [
@@ -10961,10 +10961,10 @@
     "stats": {
       "pwr": 45,
       "spd": 40,
-      "hax": 56,
-      "dur": 68,
+      "hax": 52,
+      "dur": 65,
       "biq": 64,
-      "skl": 68,
+      "skl": 75,
       "cap": 44
     },
     "tags": [
@@ -11872,7 +11872,7 @@
     "stats": {
       "pwr": 88,
       "spd": 58,
-      "hax": 94,
+      "hax": 85,
       "dur": 55,
       "biq": 85,
       "skl": 70,
@@ -12728,7 +12728,7 @@
     "rarity": "epic",
     "tagline": "Ha barattato l'umanità per non invecchiare. Al 100% gli occhiali restano dove sono.",
     "stats": {
-      "pwr": 88,
+      "pwr": 80,
       "spd": 74,
       "hax": 30,
       "dur": 82,
@@ -12787,13 +12787,13 @@
     "rarity": "epic",
     "tagline": "Unica battuta: \"...\". In cima al Monte Argento ti aspetta un Pikachu al Lv. 88.",
     "stats": {
-      "pwr": 72,
-      "spd": 66,
+      "pwr": 50,
+      "spd": 58,
       "hax": 55,
-      "dur": 72,
-      "biq": 82,
-      "skl": 92,
-      "cap": 80
+      "dur": 62,
+      "biq": 84,
+      "skl": 96,
+      "cap": 84
     },
     "tags": [
       "RPG-Hero"
@@ -12986,13 +12986,13 @@
     "rarity": "rare",
     "tagline": "Rivale storica di Cereza: Witch Time e pistole ai tacchi. Nel 3 fa pure la spia, in 2D.",
     "stats": {
-      "pwr": 70,
-      "spd": 82,
-      "hax": 60,
-      "dur": 55,
+      "pwr": 66,
+      "spd": 80,
+      "hax": 72,
+      "dur": 52,
       "biq": 62,
       "skl": 88,
-      "cap": 55
+      "cap": 52
     },
     "tags": [
       "Time-Bender",
@@ -15489,7 +15489,7 @@
     "rarity": "rare",
     "tagline": "Prodigio del fuoco blu e dei fulmini. Quasi perfetta, ma 'quasi' non le basta mai.",
     "stats": {
-      "pwr": 68,
+      "pwr": 62,
       "spd": 70,
       "hax": 60,
       "dur": 50,
@@ -15518,13 +15518,13 @@
     "rarity": "common",
     "tagline": "Il Drago dell'Ovest devia i fulmini e guida il Loto Bianco. Ma prima, una tazza di tè.",
     "stats": {
-      "pwr": 45,
-      "spd": 20,
-      "hax": 52,
-      "dur": 35,
-      "biq": 78,
-      "skl": 80,
-      "cap": 74
+      "pwr": 64,
+      "spd": 18,
+      "hax": 55,
+      "dur": 30,
+      "biq": 75,
+      "skl": 73,
+      "cap": 70
     },
     "tags": [
       "Meme-Legend",
@@ -16059,9 +16059,9 @@
     "rarity": "epic",
     "tagline": "Il più grande Lanterna di sempre, parola sua. Poi ha capito che la paura obbedisce meglio.",
     "stats": {
-      "pwr": 80,
+      "pwr": 76,
       "spd": 78,
-      "hax": 85,
+      "hax": 78,
       "dur": 52,
       "biq": 85,
       "skl": 82,
@@ -16797,12 +16797,12 @@
     "tagline": "Titans, GO! Niente superpoteri: solo un bo staff e un'ossessione malsana per Slade.",
     "stats": {
       "pwr": 30,
-      "spd": 42,
+      "spd": 40,
       "hax": 22,
       "dur": 50,
-      "biq": 78,
+      "biq": 72,
       "skl": 88,
-      "cap": 84
+      "cap": 78
     },
     "tags": [
       "DC",
@@ -16852,13 +16852,13 @@
     "rarity": "rare",
     "tagline": "Quarant'anni da cavia dei russi, zero rimorsi. Un raggio dal petto e addio Composto V.",
     "stats": {
-      "pwr": 80,
-      "spd": 55,
+      "pwr": 78,
+      "spd": 52,
       "hax": 60,
       "dur": 85,
       "biq": 50,
       "skl": 72,
-      "cap": 60
+      "cap": 55
     },
     "tags": [
       "Anti-Hero",
