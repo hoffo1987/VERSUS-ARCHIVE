@@ -14,6 +14,7 @@ import { SlabFactory, setSlabTessellation } from './engine/SlabFactory';
 import { AudioManager } from './engine/AudioManager';
 import { MusicManager } from './engine/MusicManager';
 import { ensureFonts } from './engine/textures';
+import { fitText, refit, refitAll } from './ui/hud/fit';
 import { setSurfaceDetail } from './engine/materials';
 import { SFX_MANIFEST } from './config/sfxManifest';
 import { VFXManager } from './vfx/VFXManager';
@@ -265,7 +266,7 @@ async function boot(): Promise<void> {
   }
   probe.ready = true;
 
-  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, music, director, entrance, hud, THREE, gsap, backend };
+  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, music, director, entrance, hud, THREE, gsap, backend, fit: { fitText, refit, refitAll } };
 }
 
 // phones: `data-form` on <html> before the first HUD paint (docs/UI-DESIGN.md «Telefono»)

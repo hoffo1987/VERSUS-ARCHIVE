@@ -187,7 +187,8 @@ function probe(): HTMLDivElement {
 /** reset the element to its natural state: the full text on one line, at the CSS size */
 function reset(el: HTMLElement, text: string): void {
   el.style.removeProperty('font-size');
-  el.style.removeProperty('white-space');
+  // measured on one line whatever the CSS says: wrapping is the fitter's call, at word boundaries only
+  el.style.whiteSpace = 'nowrap';
   el.style.removeProperty('text-overflow');
   el.classList.remove('is-fit2', 'is-fitsx');
   if (el.firstChild && el.firstChild === el.lastChild && el.firstChild.nodeType === Node.TEXT_NODE) {
@@ -286,7 +287,8 @@ function run(els: HTMLElement[]): void {
     it.avail = el.clientWidth - it.pads;
     it.base = parseFloat(cs.fontSize) || 12;
     st.out = st.src;
-    if (el.scrollWidth <= el.clientWidth) {
+    // scrollWidth is rounded: only a clear margin counts as a fit, a near tie goes to the (sub-pixel) probe
+    if (el.scrollWidth < el.clientWidth) {
       st.w = it.avail;
       continue; // fits as designed
     }
@@ -362,7 +364,7 @@ function apply(el: HTMLElement, st: FitState, lay: Layout, base: number): void {
   else el.style.removeProperty('font-size');
   const two = lay.lines.length > 1;
   el.classList.toggle('is-fit2', two);
-  if (two) el.style.whiteSpace = 'pre';
+  el.style.whiteSpace = two ? 'pre' : 'nowrap';
   if (lay.sx < 1) {
     el.classList.add('is-fitsx');
     el.style.textOverflow = 'clip';
