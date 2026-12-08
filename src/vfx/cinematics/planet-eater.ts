@@ -1,14 +1,14 @@
 import type { CinematicDef } from '../types';
-import placeholder from './hakai';
+import borrowed from './world-devourer';
 
 /**
- * PLACEHOLDER — unicron: the dedicated cutscene is being written (docs/CUTSCENES.md).
- * Until then the sequence borrows a generic one so the roster stays playable.
+ * PLACEHOLDER — unicron: the dedicated cutscene is still to be written (docs/CUTSCENES.md).
+ * Until then it borrows «world-devourer», the closest sequence in theme. The owner stays the original one, so
+ * cinematicCard() puts this character's own name and tagline on the title card.
  */
 const def: CinematicDef = {
-  ...placeholder,
+  ...borrowed,
   id: 'planet-eater',
-  owner: null,
   lineFits: undefined,
 };
 
