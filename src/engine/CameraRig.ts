@@ -313,6 +313,11 @@ export class CameraRig {
     return arrived;
   }
 
+  /** The pose move in flight (goTo), if any: cutscenes register it with the hit-stop / speed-ramp clock. */
+  get moveTween(): gsap.core.Tween | null {
+    return this.tween;
+  }
+
   /** Jump instantly. */
   snap(pose: PoseName | CameraPose): void {
     if (typeof pose === 'string') this.current = pose;

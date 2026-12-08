@@ -1072,6 +1072,14 @@ Il nome accessibile è «SFX» e lo stato sta in `aria-checked`, quindi la regol
 
 **Orizzontale.** Testata compatta (44 px), Scheda su una riga (7 tessere + Cambia), titolo con le sole voci, archivio a destra largo al massimo metà schermo.
 
+**Schermo intero** (`engine/fullscreen.ts`): sui dispositivi touch il primo tocco chiede il Fullscreen API (`navigationUI: 'hide'`), e ogni tasto premuto dopo lo richiede di nuovo se il giocatore ne è uscito con un gesto di sistema. L'interruttore sta accanto al tasto audio sul titolo (solo touch) e nella pausa; spegnerlo è una scelta ricordata (`va.fullscreen`). Su iPhone Safari non espone l'API: il tasto spiega «Aggiungi alla schermata Home», e la web app installata (`manifest.webmanifest`, `display: fullscreen`, `apple-mobile-web-app-capable`) si apre senza barre. Installata, l'interruttore non c'è.
+
+**Area sicura.** `viewport-fit=cover`: il tavolo 3D va da bordo a bordo, `.va-hud` rientra di `env(safe-area-inset-*)` (notch, angoli, barra di stato dell'app installata; il fondo lo gestiscono i pannelli che vi poggiano). Le misure in coordinate di finestra (zone, duello, testata) passano per `hudOffset()`; `--hud-w` / `--hud-h` (dvh) sostituiscono 100vw / 100vh.
+
+**Tocco.** Niente zoom, rimbalzo o pull-to-refresh sulla pagina (`touch-action`, `overscroll-behavior`); **tieni premuto** su una lastra per ispezionarla (anche su iPhone, dove il menu contestuale non arriva).
+
+**Prestazioni** (`engine/device.ts`, profilo letto una volta): telefono ≈ 1,15 MP di rendering (DPR ≤ 1,85), tablet ≈ 2,3 MP, niente supersampling; al massimo 60 fps (`?uncapped` per toglierlo); superfici «lite», ombre a metà risoluzione, particelle all'80 %; le finestre della scala di qualità durano 120 frame o 2 s, così un telefono lento scala in pochi secondi; cache più piccole (ritratti 26, temi musicali decodificati 6).
+
 **«Ruota il telefono»** (`hud/RotateHint.ts`, `hud/css/rotate.css`): pillola d'avorio con il contorno di un telefono che ruota, «Ruota il telefono / per giocare in orizzontale». Solo in verticale: nel titolo e una volta per sessione all'inizio della partita; un tocco la chiude per la sessione; ferma con `prefers-reduced-motion`.
 
 ## Note di revisione

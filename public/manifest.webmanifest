@@ -1,0 +1,19 @@
+{
+  "name": "VERSUS // ARCHIVE",
+  "short_name": "VERSUS",
+  "description": "Draft comparativo multiversale 3D: 2 giocatori in locale, contro la CPU o online.",
+  "lang": "it",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0E0F12",
+  "theme_color": "#0E0F12",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

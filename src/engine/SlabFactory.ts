@@ -1,3 +1,4 @@
+import { DEVICE } from './device';
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import {
@@ -1052,7 +1053,7 @@ export class SlabFactory {
    * `keep`. Call when no live slab needs the dropped ones (match start); if one still does, three simply
    * re-uploads it from its image on next use.
    */
-  trim(keep: Iterable<string>, max = 40): number {
+  trim(keep: Iterable<string>, max = DEVICE.handheld ? 26 : 40): number {
     const keepSet = new Set(keep);
     let excess = this.resolved.size - max;
     let evicted = 0;

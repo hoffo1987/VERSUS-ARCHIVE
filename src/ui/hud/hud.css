@@ -9,7 +9,9 @@
 /* ══ base ══════════════════════════════════════════════════════ */
 .va-hud {
   position: fixed;
-  inset: 0;
+  /* the safe area (notch, rounded corners in landscape, status bar of an installed app); the bottom inset is left
+     to the panels that sit on the bottom edge (they pad themselves by env(safe-area-inset-bottom)) */
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
   z-index: 20;
   pointer-events: none;
   font-family: var(--ff);
@@ -865,6 +867,25 @@
   right: var(--edge);
   z-index: 6;
 }
+/* beside the sound key (the title column owns the top-left corner) */
+.va-fs {
+  position: absolute;
+  top: var(--edge);
+  right: calc(var(--edge) + var(--hit) + 14px);
+  z-index: 6;
+}
+.va-fs__off,
+.va-fs.is-on .va-fs__on,
+.va-card__fs.is-on .va-fs__on {
+  display: none;
+}
+.va-fs.is-on .va-fs__off,
+.va-card__fs.is-on .va-fs__off {
+  display: block;
+}
+.va-card__fs.is-on {
+  box-shadow: inset 0 0 0 1.5px var(--brass);
+}
 .va-hud[data-gallery='1'] .va-audio {
   right: auto;
   left: var(--edge);
@@ -1425,7 +1446,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  max-width: min(520px, calc(100vw - 2 * var(--edge)));
+  max-width: min(520px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: 8px 15px 8px 11px;
   border-radius: 999px;
   background: var(--surf-enamel);
@@ -1532,7 +1553,7 @@
   align-items: center;
   gap: 16px;
   min-width: 300px;
-  max-width: min(660px, calc(100vw - 2 * var(--edge)));
+  max-width: min(660px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: 14px 28px 18px 16px;
   overflow: hidden;
 }
@@ -1593,7 +1614,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 18px;
-  max-width: min(780px, calc(100vw - 2 * var(--edge)));
+  max-width: min(780px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: 20px 30px 18px 18px;
   overflow: hidden;
 }
@@ -1605,7 +1626,7 @@
   background: linear-gradient(90deg, #B8862C, var(--gold), #F6D88A, var(--gold), #B8862C);
 }
 .va-hud[data-gallery='1'] .va-mythic {
-  left: calc((100vw - (clamp(360px, 34vw, 560px) + 16px)) / 2);
+  left: calc((var(--hud-w) - (clamp(360px, 34vw, 560px) + 16px)) / 2);
 }
 .va-mythic__seal {
   display: grid;
@@ -1656,7 +1677,7 @@
   bottom: var(--edge);
   translate: -50% 0;
   z-index: 4;
-  width: min(1260px, calc(100vw - 2 * var(--edge)));
+  width: min(1260px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: clamp(10px, calc(1.4 * var(--u)), 16px);
 }
 .va-dossier::before {
@@ -1671,8 +1692,8 @@
 /* reveal: a centred card; taps pass through to the table (tap = skip) */
 .va-dossier[data-mode='reveal'] {
   width: auto;
-  min-width: min(420px, calc(100vw - 2 * var(--edge)));
-  max-width: min(700px, calc(100vw - 2 * var(--edge)));
+  min-width: min(420px, calc(var(--hud-w) - 2 * var(--edge)));
+  max-width: min(700px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: clamp(14px, calc(1.9 * var(--u)), 22px) clamp(20px, calc(3 * var(--u)), 34px) clamp(12px, calc(1.6 * var(--u)), 18px);
   pointer-events: none;
 }
@@ -2127,8 +2148,8 @@
   left: 50%;
   translate: -50% 0;
   z-index: 7;
-  width: min(840px, calc(100vw - 2 * var(--edge)));
-  max-height: calc(100vh - var(--va-top-h) - 28px);
+  width: min(840px, calc(var(--hud-w) - 2 * var(--edge)));
+  max-height: calc(var(--hud-h) - var(--va-top-h) - 28px);
   overflow: auto;
   padding: 14px 16px 12px;
 }

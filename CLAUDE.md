@@ -235,7 +235,7 @@ Ogni personaggio che appare nel draft esegue una micro-animazione 3D fluida (~0.
 Ogni archetipo muove la lastra, cambia il faretto centrale, emette particelle/mesh procedurali e riproduce il proprio SFX reale.
 
 ### Livello 2 — 18+ Sequenze Cinematiche Esclusive MYTHIC / OP
-Quando esce un personaggio `mythic`, le luci del tavolo si abbassano, la camera si avvicina e parte una **sequenza 3D multi-fase (~2.2–2.8s, skippabile con click)** prima che la lastra si stabilizzi.
+Quando esce un personaggio `mythic`, le luci del tavolo si abbassano e parte una **mini-cutscene dedicata al personaggio (~4.6–6.6 s, skippabile con click)**: più inquadrature con tagli netti, bande cinemascope, ralenti, apparizione gigante del personaggio nella foschia, cut-in da picchiaduro, battuta iconica nei sottotitoli e hero frame finale con la targa del titolo, prima che la lastra si stabilizzi. Regia, kit (`src/vfx/cutscene/`) e contratto: **`docs/CUTSCENES.md`**.
 Implementa almeno **18 sequenze esclusive** tematizzate (puoi arricchirle o aggiungerne altre a tua discrezione):
 1. **Gojo Satoru (`domain-void`)**: Sfera oscura in espansione, inversione cyan/bianco, detriti a gravità zero.
 2. **Vergil (`judgment-cut`)**: Freeze breve, 8 piani di taglio blu-ciano che squarciano lo spazio attorno al piedistallo + frammenti.

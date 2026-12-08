@@ -1,34 +1,76 @@
 import * as THREE from 'three/webgpu';
-import { float, vec3, uv, uniform, color, abs, floor, fract, hash, length, smoothstep, step, mix, sin, positionLocal } from 'three/tsl';
+import {
+  float,
+  vec3,
+  uv,
+  uniform,
+  color,
+  abs,
+  cos,
+  floor,
+  fract,
+  hash,
+  length,
+  max,
+  smoothstep,
+  step,
+  mix,
+  sin,
+  positionLocal,
+  mx_noise_float,
+} from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, squash, slabPoint, mixHex } from '../choreo';
+import { _internal } from '../meshFx';
+import { cutscene, orbit } from '../cutscene';
 
 /**
- * UN PUGNO. BASTA. — Saitama (One-Punch Man). ~2.66 s (+0.45 s director prelude).
+ * PUGNO SERIO — Saitama (One-Punch Man). Mini-cutscene, ~5.7 s of timeline (+0.45 s director prelude;
+ * real time ≈ +0.6 s for the hit-stops and the slow-motion of the table quake).
  *
- * The director's prelude promises an apocalypse (mythic alarm, the vault goes dark)… and then:
- * 0.00  *click*. Somebody just switches the lights on — a fluorescent stutter, plain white light,
- *       a locked-off static camera. The slab drops 3 cm onto the pedestal like a parcel, its white
- *       hero cape unfurling behind it and flopping down on landing: one tiny dust puff, a polite
- *       card_place. Nothing else.
- * 0.60  A lone breeze stirs the cape in the silence (the faintest whoosh). Hold. (Awkward.)
- * 1.06  Serious mode: the air goes dead still, the room snaps dark, a crash zoom onto the portrait,
- *       faint manga focus lines converge on the red glove, the slab leans back a hair, a red-gold
- *       knuckle glint.
- * 1.30  ONE PUNCH. The cape whips back taut (frozen mid-snap in the impact frame: a few frames of B&W
- *       negative ripped by speed lines, then a gold-white flash) inside a 0.13 s hit-stop under a
- *       violent shake; speed lines and stretched sparks blast straight at the lens. Then the camera is
- *       blown back to a wide shot as a single gigantic red-gold ring sweeps the whole table: every slab
- *       on it bounces in the order the wave reaches it (clatter), dust and grit are blown off the
- *       travertine, embers rain down, the cape flaps in the gale.
- * 1.52  The room quietly returns to plain office lighting; the gale dies, the cape sinks back.
- * 1.94  Hard cut back to the slab, which has barely moved, cape hanging limp. Deadpan.
- * 2.03  A manga balloon pops out of it: «OK.» (meanwhile the cape rolls away behind the slab).
- * 2.28  *ting* — the bald-head shine (a crisp four-point sparkle) as the balloon vanishes.
- *       Settle by 2.62: from 2.31 on, nothing but the slab (and that sparkle on the head).
- * (Real time runs ~0.13 s longer than the timeline because of the hit-stop.)
+ * The joke of One-Punch Man is the shape of the whole thing: a build-up worthy of the end of the world, a hero
+ * who could not care less, ONE punch that splits the sky, and «OK.». The cutscene is built on that rhythm.
+ *
+ *  ACT I · PRESAGIO
+ *  S1  0.00–1.10  CLOSE, side, level · THE LEAF. The vault is dark and dead silent after the mythic alarm. A single
+ *                 dry autumn leaf (TSL leaf: pointed blade, midrib, veins, curled) rocks down through the key cone
+ *                 like a pendulum, the camera tilting down with it (the anime's trademark "silence + one leaf"
+ *                 before a fight). Only a faint breath of wind.
+ *                 Caption: «Sono solo uno che fa l'eroe per hobby.» (趣味でヒーローをやっている者だ).
+ *  S2  1.10–2.05  MEDIUM, locked-off, from above · THE PARCEL. *click* — somebody just switches the lights on, a
+ *                 fluorescent stutter, plain office light. The slab drops 30 cm onto the pedestal like a parcel,
+ *                 its white hero cape unfurling and flopping down: one dust puff, a polite card_place. The leaf
+ *                 lands softly on its top edge. Awkward hold… a lone breeze stirs the cape and blows the leaf away.
+ *
+ *  ACT II · MANIFESTAZIONE
+ *  S3  2.05–2.62  WORM'S EYE, dutch · SERIOUS MODE. Snap to dark, red-gold key. Saitama towers in the haze behind
+ *                 the pedestal (giant duotone apparition, red ink on gold), the cape whipping up in a rising
+ *                 wind, manga focus lines. Double fighting-game cut-in: the EYES (serious face) from the right,
+ *                 «SERIE SERIA», then the red GLOVE from the left, «マジ殴り — pugno serio».
+ *  S4  2.62–3.10  CRASH ZOOM, frontal, high · WIND-UP. Focus-line cone converging on the glove, the slab leaning
+ *                 back, the air dead still, a red-gold knuckle glint.
+ *      3.10       ONE PUNCH. The cape whips taut, a B&W negative impact frame (the apparition flips to negative
+ *                 too) inside a 0.13 s hit-stop, then gold-white flash; speed lines and sparks blast at the lens.
+ *  S5  3.10–3.75  (continuous) BLOWN BACK to a wide shot · THE TABLE. A single colossal red-gold ring sweeps the
+ *                 whole table — SPEED RAMP 0.3× as it passes: every slab on the table is flung up and hangs in the
+ *                 air (the jolts ride the cutscene timeline, so they slow down too), dust and grit are blown off
+ *                 the travertine, embers rain, the giant Saitama tears apart (glitch + ripple) in the blast.
+ *  S6  3.75–4.40  LOOKING STRAIGHT UP, dutch · THE SKY. The Serious Punch vs Boros blew away the clouds of the
+ *                 whole planet: a deck of storm clouds hangs over the vault (TSL fbm, polar tear streaks), the
+ *                 blast column punches through it and a ragged hole rips open in seconds, a gold-burning rim
+ *                 racing outwards, clean blue daylight pouring in.
+ *
+ *  ACT III · HERO FRAME
+ *  S7  4.40–5.70  MEDIUM → mythic pose · THE HERO. Daylight falls from the torn sky in a soft shaft behind the slab;
+ *                 heroFrame (hot narrow key, flare, kintsugi ring) and the title card at 4.46. The cape flutters
+ *                 in the breeze — the classic hero-in-the-wind shot… then a manga balloon pops out of the slab:
+ *                 «OK.» (deadpan), and *ting* — the bald-head shine. The cape rolls away, settle by 5.66.
+ *
+ * Sound (sparse on purpose, the character's theme plays underneath): wind breath · ui_click (the light switch) ·
+ * card_place · breeze · clash_standoff (serious mode) · mythic_charge + whooshes under the cut-ins · stat_tick glint ·
+ * mythic_punch (the signature) · mythic_rumble + clatter · mythic_thunder (the sky) · ui_click «OK.» · mythic_coin ting.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -45,32 +87,11 @@ const GLINT = mixHex(RED, GOLD, 0.55);
 const CAPE = '#F3EFE6';
 const PAPER = '#F7F3EA';
 const INK = '#16171A';
-
-/* camera — every pose that frames the slab looks down on it by >= 15°: the tilted-back glass
-   then mirrors the dark table instead of the bright room, so the white portrait stays readable. */
-const PLAIN: CameraPose = { position: [0, 3.15, 5.5], target: [0, 1.22, -0.55], fov: 35 };
-const CRASH: CameraPose = { position: [0, 2.65, 2.83], target: [-0.04, 1.28, -0.55], fov: 34 };
-const BLOWN: CameraPose = { position: [0, 4.5, 9.0], target: [0, 0.65, -0.45], fov: 50 };
-const DEADPAN: CameraPose = { position: [0, 2.85, 4.3], target: [0, 1.3, -0.55], fov: 35 };
-const CRASH_POS = new THREE.Vector3(...CRASH.position);
-
-/* beats (timeline seconds; the director adds its prelude before 0) */
-const T_DROP = 0.22;
-const T_LAND = 0.42;
-/** The lone breeze of the awkward silence. */
-const T_BREEZE = 0.6;
-const T_WIND = 1.06;
-const T_GLINT = 1.16;
-const T_PUNCH = 1.3;
-/** First instant after the hit-stop (the master timeline crawls at 3 % during the freeze). */
-const T_AFTER = 1.302;
-const T_PLAIN = 1.52;
-const T_CUT = 1.94;
-const T_OK = 2.03;
-const T_CAPE_OFF = 2.1;
-const T_OK_OUT = 2.25;
-const T_TING = 2.28;
-const T_SETTLE = 2.46;
+const CLOUD_DARK = '#1E1C1B';
+const CLOUD_MID = '#3B3734';
+const SKY = '#7FB4E6';
+const SKY_CORE = '#FFF2D2';
+const SUN = '#FFE7B8';
 
 /* Saitama's portrait, slab-local coordinates (x, y on the face) */
 const FIST = [-0.2, -0.2] as const;
@@ -88,10 +109,6 @@ const KEY_PLAIN = 0.5;
 const AMB_PLAIN = 0.5;
 
 const UP = new THREE.Vector3(0, 1, 0);
-/** Orientation of the DEADPAN camera: the «OK.» balloon faces it exactly, whatever shake is left. */
-const DEADPAN_Q = new THREE.Quaternion().setFromRotationMatrix(
-  new THREE.Matrix4().lookAt(new THREE.Vector3(...DEADPAN.position), new THREE.Vector3(...DEADPAN.target), UP),
-);
 
 /* ── manga speed lines: an open cone of streaks, apex on the fist, mouth at the lens ─────────
    Each angular cell may hold one line spanning v ∈ [tail, head] (v = 0 apex, 1 mouth), jittered
@@ -461,17 +478,211 @@ function makeBalloon(fx: FxScope): Balloon {
   return { anchor, pop };
 }
 
+/* ── the dry leaf of the silence: a curled autumn leaf drawn in TSL (blade, midrib, veins, stem) ── */
+const LEAF_W = 0.26;
+const LEAF_H = 0.36;
+
+function makeLeaf(fx: FxScope): THREE.Mesh {
+  const mat = fx.track(
+    new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.82, metalness: 0, transparent: true, depthWrite: false }),
+  );
+  // leaf space: x ∈ [-1, 1] across, y ∈ [-1.25, 1] along the blade (the stem sticks out below -1)
+  const x = uv().x.sub(0.5).mul(2.0);
+  const y = uv().y.mul(2.25).sub(1.25);
+  const ax = abs(x);
+  const t = y.add(1.0).mul(0.5).clamp(0.0, 1.0); // 0 base … 1 tip
+  const w = sin(t.mul(Math.PI)).pow(0.8).mul(float(0.95).sub(t.mul(0.28))).mul(sin(y.mul(24.0)).mul(0.045).add(1.0));
+  const blade = smoothstep(w, w.sub(0.07), ax).mul(step(-1.0, y));
+  const stem = smoothstep(0.06, 0.025, ax).mul(step(y, -0.9)).mul(step(-1.22, y));
+  const midrib = smoothstep(0.04, 0.0, ax);
+  const veins = smoothstep(0.09, 0.0, abs(fract(y.sub(ax.mul(0.9)).mul(4.5)).sub(0.5)))
+    .mul(smoothstep(0.06, 0.16, ax))
+    .mul(0.7);
+  const n = mx_noise_float(vec3(x.mul(2.6), y.mul(2.6), 1.7)).mul(0.5).add(0.5);
+  const rim = smoothstep(w.mul(0.45), w, ax);
+  const base = mix(color('#DCA243'), color('#A9501C'), n.mul(0.8).add(rim.mul(0.45)).clamp(0.0, 1.0));
+  const leafCol = base.mul(float(1).sub(midrib.mul(0.28)).sub(veins.mul(0.22)).sub(rim.mul(0.3)));
+  const col = mix(leafCol, color('#5E3215'), stem);
+  mat.colorNode = col;
+  // lift: a crisp dry leaf even in the dark vault
+  mat.emissiveNode = col.mul(0.42);
+  mat.opacityNode = blade.max(stem);
+  // curl: the blade cups along both axes
+  const px = positionLocal.x;
+  const py = positionLocal.y;
+  mat.positionNode = vec3(px, py, px.mul(px).mul(2.6).add(py.mul(py).mul(0.7)));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(LEAF_W, LEAF_H, 6, 8), mat);
+  mesh.renderOrder = 6;
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  fx.add(mesh);
+  return mesh;
+}
+
+/* ── the storm-cloud deck the Serious Punch blows open ─────────────────────────────────────
+   One big horizontal plane over the vault. fbm clouds (shoved outwards as the hole grows), a ragged
+   hole whose edge is roughened by the cloud noise and by polar tear streaks, a gold-burning rim, the
+   clouds next to it lit gold from below, clean blue daylight inside. `op` 0 = not there at all
+   (drawn anyway, so its pipeline compiles during the prelude).                                    */
+interface CloudDeck {
+  mesh: THREE.Mesh;
+  hole: FU;
+  burn: FU;
+  op: FU;
+}
+
+function makeCloudDeck(fx: FxScope, radius: number): CloudDeck {
+  const hole = uniform(0);
+  const burn = uniform(0);
+  const op = uniform(0);
+  const time = fx.vfx.simTime;
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+  );
+  const p = uv().sub(0.5).mul(2.0);
+  const r = length(p);
+  const d = p.div(r.max(0.0001));
+  const q = p.mul(3.4).sub(d.mul(hole.mul(1.5)));
+  const n1 = mx_noise_float(vec3(q.x, q.y, time.mul(0.12)));
+  const n2 = mx_noise_float(vec3(q.x.mul(2.6).add(3.1), q.y.mul(2.6).sub(1.7), time.mul(0.2)));
+  const n = n1.mul(0.65).add(n2.mul(0.35)).mul(0.5).add(0.5);
+  // tear streaks: noise sampled on the circle of directions (no seam) and stretched radially
+  const tear = mx_noise_float(vec3(d.mul(13.0), r.mul(2.5).sub(hole.mul(4.0)))).mul(0.5).add(0.5);
+  const on = step(0.001, hole);
+  const rr = r.add(n.sub(0.5).mul(0.06)).add(tear.sub(0.5).mul(0.07));
+  const inside = smoothstep(hole.add(0.012), hole.sub(0.03), rr).mul(on);
+  const dr = rr.sub(hole);
+  const rim = smoothstep(0.045, 0.0, abs(dr)).mul(on);
+  const lit = smoothstep(0.13, 0.0, dr).mul(step(0.0, dr)).mul(on);
+  const density = smoothstep(0.26, 0.66, n.add(tear.sub(0.5).mul(lit).mul(0.6)));
+  const cloud = mix(color(CLOUD_DARK), color(CLOUD_MID), n.mul(n))
+    .add(color(GOLD).mul(lit.pow(2.0).mul(0.9)))
+    .add(color(RED).mul(lit.mul(0.18)));
+  const rays = mx_noise_float(vec3(d.mul(10.0), time.mul(0.4))).mul(0.5).add(0.5);
+  const skyK = smoothstep(0.0, hole.max(0.02), r);
+  const sky = mix(color(SKY_CORE), color(SKY), skyK.pow(0.4)).mul(rays.mul(0.3).add(0.8));
+  mat.colorNode = mix(cloud, sky, inside).add(color(HOT).mul(rim.mul(burn).mul(2.2)));
+  const edge = smoothstep(1.0, 0.72, r);
+  mat.opacityNode = max(inside, density.mul(0.97)).max(rim.mul(burn)).mul(edge).mul(op).min(1.0);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 2;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  return { mesh, hole, burn, op };
+}
+
+/* ── daylight through the torn sky: a soft half-shaft standing BEHIND the slab (never over the portrait) ── */
+interface SunShaft {
+  mesh: THREE.Mesh;
+  inten: FU;
+}
+
+function makeSunShaft(fx: FxScope): SunShaft {
+  const inten = uniform(0);
+  const time = fx.vfx.simTime;
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  const v = uv().y;
+  const a = uv().x.mul(Math.PI);
+  const n = mx_noise_float(vec3(cos(a).mul(2.2), sin(a).mul(2.2), v.mul(2.4).sub(time.mul(0.3)))).mul(0.5).add(0.5);
+  const vert = smoothstep(0.0, 0.3, v).mul(smoothstep(1.0, 0.7, v));
+  mat.colorNode = color(SUN).mul(inten).mul(1.5);
+  mat.opacityNode = _internal.facing().pow(1.8).mul(vert).mul(n.mul(0.55).add(0.45)).mul(inten).min(1.0);
+  const h = 6.4;
+  const geo = new THREE.CylinderGeometry(1.7, 1.0, h, 40, 1, true, Math.PI / 2, Math.PI);
+  geo.translate(0, h / 2, 0);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 3;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  return { mesh, inten };
+}
+
+/**
+ * Jolt a table slab ON THE CUTSCENE TIMELINE (fx.jolt runs on its own clock, so the speed ramp would not slow
+ * it): lift + tilt, bounce down. The original transform is captured now and restored on dispose (skip).
+ */
+function tlJolt(fx: FxScope, tl: gsap.core.Timeline, obj: THREE.Object3D, t: number, o: { height: number; tilt: number; duration: number }): void {
+  const p0 = obj.position.clone();
+  const r0 = obj.rotation.clone();
+  const d = o.duration;
+  const rx = (Math.random() - 0.5) * o.tilt;
+  const rz = (Math.random() - 0.5) * o.tilt;
+  tl.to(obj.position, { y: p0.y + o.height, duration: d * 0.24, ease: 'power2.out' }, t);
+  tl.to(obj.rotation, { x: r0.x + rx, z: r0.z + rz, duration: d * 0.24, ease: 'power2.out' }, t);
+  tl.to(obj.position, { x: p0.x, y: p0.y, z: p0.z, duration: d * 0.5, ease: 'bounce.out' }, t + d * 0.24);
+  tl.to(obj.rotation, { x: r0.x, y: r0.y, z: r0.z, duration: d * 0.5, ease: 'elastic.out(1, 0.4)' }, t + d * 0.24);
+  fx.onDispose(() => {
+    obj.position.copy(p0);
+    obj.rotation.copy(r0);
+  });
+}
+
+/* camera — the frames that hold on the slab look down on it: the tilted-back glass then mirrors the dark table
+   instead of the bright room, so the white portrait stays readable. */
+const LEAF_A: CameraPose = { position: [-0.75, 5.35, 1.25], target: [0.1, 4.15, -0.55], fov: 34 };
+const LEAF_B: CameraPose = { position: [-0.6, 4.6, 1.35], target: [0.1, 3.15, -0.55], fov: 34 };
+const PLAIN: CameraPose = { position: [0, 2.95, 4.7], target: [0, 1.5, -0.55], fov: 34 };
+const WORM_A = orbit({ yaw: 16, pitch: -20, dist: 2.75, target: [0, 2.3, -0.55], fov: 60 });
+const WORM_B = orbit({ yaw: 10, pitch: -25, dist: 2.35, target: [0, 2.45, -0.55], fov: 58 });
+const CRASH_A: CameraPose = { position: [0, 3.05, 4.3], target: [-0.04, 1.28, -0.55], fov: 36 };
+const CRASH: CameraPose = { position: [0, 2.65, 2.83], target: [-0.04, 1.28, -0.55], fov: 34 };
+const BLOWN: CameraPose = { position: [0, 4.5, 9.0], target: [0, 0.65, -0.45], fov: 50 };
+const SKY_A: CameraPose = { position: [0.35, 1.05, 3.15], target: [0, 5.6, -0.5], fov: 64 };
+const SKY_B: CameraPose = { position: [0.2, 0.95, 3.05], target: [0, 6.0, -0.6], fov: 60 };
+const HERO_A: CameraPose = { position: [0, 2.35, 5.7], target: [0, 1.5, -0.55], fov: 38 };
+const HERO_B: CameraPose = { position: [0, 1.92, 4.5], target: [0, 1.52, -0.55], fov: 42 };
+const CRASH_POS = new THREE.Vector3(...CRASH.position);
+
+/* beats (timeline seconds; the director adds its prelude before 0) */
+const T_S2 = 1.1;
+const T_DROP = 1.22;
+const T_LAND = 1.42;
+const T_LEAF_LAND = 1.74;
+const T_BREEZE = 1.84;
+const T_S3 = 2.05;
+const T_CUTIN_A = 2.3;
+const T_CUTIN_B = 2.4;
+const T_S4 = 2.62;
+const T_GLINT = 2.88;
+const T_PUNCH = 3.1;
+/** First instant after the hit-stop (the master timeline crawls at 3 % during the freeze). */
+const T_AFTER = 3.102;
+const T_RAMP = 3.2;
+const T_S6 = 3.75;
+const T_HOLE = 3.79;
+const T_S7 = 4.4;
+const T_HERO = 4.46;
+const T_OK = 4.86;
+const T_CAPE_OFF = 5.16;
+const T_OK_OUT = 5.2;
+const T_TING = 5.24;
+const T_SETTLE = 5.46;
+
+/* the leaf's fall: from high in the key cone to the slab's top edge */
+const LEAF_Y0 = 4.35;
+const LEAF_ON_SLAB = [0.16, 0.9] as const;
+
 const _right = new THREE.Vector3();
-const _fwd = new THREE.Vector3();
 
 const onePunch: CinematicDef = {
   id: 'one-punch',
-  title: 'UN PUGNO. BASTA.',
-  subtitle: 'Saitama — Pugno Normale. Niente di speciale.',
+  title: 'PUGNO SERIO',
+  subtitle: 'Saitama — Un pugno. Basta.',
   owner: 'saitama',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
-    const { fx, slab, character, pedestalTop, tableSlabs } = ctx;
+    const { fx, slab, character, pedestalTop, tableSlabs, rest } = ctx;
     const rig = ctx.sm.rig;
+    const c = cutscene(ctx, tl);
     const punchKey = character.vfx.sfxKey || 'mythic_punch';
     const fist = new THREE.Vector3();
     const tmp = new THREE.Vector3();
@@ -484,8 +695,13 @@ const onePunch: CinematicDef = {
     const glint = makeGlint(fx);
     const cape = makeCape(fx);
     const ok = makeBalloon(fx);
+    const leaf = makeLeaf(fx);
+    const deck = makeCloudDeck(fx, 15);
+    const shaft = makeSunShaft(fx);
     ring.mesh.position.copy(tableC);
     ok.anchor.position.copy(pedestalTop);
+    deck.mesh.position.set(pedestalTop.x, 6.1, pedestalTop.z);
+    shaft.mesh.position.copy(pedestalTop);
 
     // the cape rides slab.body (zero allocations: one scratch matrix)
     const capeInv = new THREE.Matrix4();
@@ -497,27 +713,79 @@ const onePunch: CinematicDef = {
       cape.mesh.matrixWorldNeedsUpdate = true;
     };
     followCape();
+
+    // the leaf: a pendulum fall onto the slab's top edge (slab at rest: the build happens with it there), then
+    // the breeze carries it off
+    const leafLand = slabPoint(ctx, LEAF_ON_SLAB[0], LEAF_ON_SLAB[1], 0.03, new THREE.Vector3());
+    const leafFall = { p: 0 };
+    const leafBlow = { b: 0 };
+    const LAND_RX = rest.rotation.x - Math.PI / 2 + 0.42;
+    const placeLeaf = (): void => {
+      if (!leaf.visible) return;
+      const p = leafFall.p;
+      const b = leafBlow.b;
+      const k = 1 - p;
+      const sw = Math.sin(p * Math.PI * 3.4);
+      const s = p < 0.84 ? 0 : (p - 0.84) / 0.16;
+      const land = s * s * (3 - 2 * s);
+      leaf.position.set(
+        leafLand.x + 0.34 * sw * Math.pow(k, 0.7) + b * 2.3 + Math.sin(b * 7) * 0.12 * b,
+        LEAF_Y0 + (leafLand.y - LEAF_Y0) * p + 0.06 * k * sw * sw + b * 1.0 + b * b * 0.6,
+        leafLand.z + 0.22 * k * Math.cos(p * Math.PI * 1.7) + b * 0.55,
+      );
+      // mostly face-up (the camera looks down on it), rocking like a pendulum, slowly turning
+      const fx0 = -1.05 + 0.25 * sw;
+      const fz0 = 0.7 * sw * Math.pow(k, 0.5);
+      const fy0 = -0.4 + p * 1.6;
+      leaf.rotation.set(
+        fx0 + (LAND_RX - fx0) * land - b * 7.5,
+        fy0 + (0 - fy0) * land + b * 9.0,
+        fz0 + (0.5 - fz0) * land + b * 3.0,
+      );
+    };
     fx.onUpdate((dt) => {
       cape.time.value += dt;
       followCape();
+      placeLeaf();
     });
 
-    /* ── BEAT 1 · anticlimax ─────────────────────────────────────────────── */
+    /* ════ ACT I · PRESAGIO ═══════════════════════════════════════════════════════════════════ */
 
-    // *click* — the lights just come on, fluorescent-tube style
+    c.begin();
+    c.blackout(0, { ambience: 0.05, exposure: 0.8, key: 0.9, duration: 0.3 });
+    tl.call(() => {
+      rig.breathing = 0.2;
+      fx.key({ color: '#E9E3D6', angle: 0.17, duration: 0.3 });
+      fx.pedestalGlow(DULL, 0.4, 0.3);
+      fx.sfx('card_whoosh', { volume: 0.13, rate: 0.5 });
+    }, [], 0);
+
+    /* S1 · the leaf */
+    c.shot(0, LEAF_A, { to: LEAF_B, hold: T_S2, ease: 'sine.inOut' });
+    tl.set(leaf, { visible: true }, 0);
+    tl.fromTo(leafFall, { p: 0 }, { p: 1, duration: T_LEAF_LAND, ease: 'none', immediateRender: false }, 0);
+    c.caption(0.18, {
+      speaker: 'Saitama',
+      line: "Sono solo uno che fa l'eroe per hobby.",
+      original: '趣味でヒーローをやっている者だ',
+      hold: 0.95,
+    });
+
+    /* S2 · the parcel — *click*, the lights just come on, fluorescent-tube style */
+    c.shot(T_S2, PLAIN);
     tl.call(() => {
       rig.breathing = 0;
       rig.parallax = 0;
       fx.sfx('ui_click', { volume: 0.6, rate: 0.9 });
       fx.ambience(AMB_PLAIN, 0.04);
+      fx.post('exposure', 0.95, 0.05);
       fx.key({ color: PLAIN_LIGHT, intensity: KEY_PLAIN, angle: 0.3, duration: 0.05 });
       fx.post('vignette', 0.7, 0.06);
       fx.post('saturation', 1.0, 0.06);
       fx.pedestalGlow(DULL, 0.5, 0.15);
-      void fx.cameraTo(PLAIN, { duration: 0.6, ease: 'power2.out' });
-    }, [], 0);
-    tl.call(() => fx.ambience(0.2, 0.02), [], 0.07);
-    tl.call(() => fx.ambience(AMB_PLAIN, 0.03), [], 0.11);
+    }, [], T_S2);
+    tl.call(() => fx.ambience(0.2, 0.02), [], T_S2 + 0.07);
+    tl.call(() => fx.ambience(AMB_PLAIN, 0.03), [], T_S2 + 0.11);
 
     // the slab just… arrives
     reveal(ctx, tl, T_DROP);
@@ -549,40 +817,113 @@ const onePunch: CinematicDef = {
     tl.to(cape.blow, { value: 0, duration: 0.34, ease: 'back.out(2.2)' }, T_LAND);
     tl.to(cape.wind, { value: 0.12, duration: 0.3, ease: 'power2.out' }, T_LAND);
 
-    // …and in the awkward silence, a lone breeze stirs it (classic hero-in-the-wind shot, minus the hero part)
-    tl.call(() => fx.sfx('card_whoosh', { volume: 0.16, rate: 0.5 }), [], T_BREEZE);
+    // the leaf settles on the slab's top edge (a faint tick)… and in the awkward silence a lone breeze stirs the
+    // cape and blows the leaf away (classic hero-in-the-wind shot, minus the hero part)
+    tl.call(() => fx.sfx('stat_tick', { volume: 0.12, rate: 0.55 }), [], T_LEAF_LAND);
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.18, rate: 0.5 }), [], T_BREEZE);
     tl.to(cape.wind, { value: 0.85, duration: 0.24, ease: 'sine.inOut' }, T_BREEZE);
-    tl.to(cape.wind, { value: 0.25, duration: 0.22, ease: 'sine.inOut' }, T_BREEZE + 0.24);
+    tl.fromTo(leafBlow, { b: 0 }, { b: 1, duration: T_S3 - T_BREEZE + 0.1, ease: 'power1.in', immediateRender: false }, T_BREEZE + 0.03);
+    tl.set(leaf, { visible: false }, T_S3);
 
-    /* ── BEAT 2 · serious mode ───────────────────────────────────────────── */
+    /* ════ ACT II · MANIFESTAZIONE ═══════════════════════════════════════════════════════════ */
 
+    /* S3 · serious mode: snap to dark, Saitama towers in the haze */
+    c.shot(T_S3, WORM_A, { to: WORM_B, hold: T_S4 - T_S3 + 0.05, roll: -0.09, rollTo: -0.03 });
+    c.blackout(T_S3, { ambience: 0.05, exposure: 0.82, key: 1.1, duration: 0.06 });
+    tl.call(() => {
+      rig.breathing = 0.35;
+      fx.key({ color: mixHex(GOLD, RED, 0.35), angle: 0.2, duration: 0.06 });
+      fx.pedestalGlow(RED, 3, 0.1);
+      fx.edgeGlow(RED, 0.32, 0.12);
+      fx.haze(RED, 0.5, 0.7);
+      fx.post('saturation', 1.08, 0.1);
+      fx.sfx('clash_standoff', { volume: 0.55 });
+      fx.sfx('card_whoosh', { volume: 0.3, rate: 0.65 });
+    }, [], T_S3);
+    const giant = c.apparition(T_S3, {
+      look: 'duotone',
+      colorA: '#3A0709',
+      colorB: GOLD,
+      at: [-0.6, 3.7, -3.9],
+      height: 5.8,
+      from: 'up',
+      in: 0.4,
+      hold: 0.95,
+      out: 0.38,
+      rise: 0.35,
+      scaleFrom: 0.9,
+      opacity: 0.92,
+      intensity: 0.85,
+    });
+    // the wind rises: the cape whips up
+    tl.to(cape.blow, { value: 0.55, duration: 0.2, ease: 'power2.out' }, T_S3);
+    tl.to(cape.wind, { value: 0.95, duration: 0.2, ease: 'power2.out' }, T_S3);
+    c.focusLines(T_S3 + 0.07, { color: '#FFE3A0', inner: 0.42, opacity: 0.45, in: 0.06, hold: 0.42, out: 0.12 });
+
+    // the double super-art cut-in: the eyes, then the glove
+    c.cutIn(T_CUTIN_A, {
+      focus: [0.59, 0.305],
+      zoom: 0.13,
+      from: 'right',
+      y: 0.33,
+      height: 0.24,
+      label: 'SERIE\nSERIA',
+      sublabel: 'majime shirīzu',
+      labelFont: 'display',
+      colorA: RED,
+      colorB: GOLD,
+      in: 0.12,
+      hold: 0.4,
+      out: 0.12,
+      seed: 4,
+    });
+    c.cutIn(T_CUTIN_B, {
+      focus: [0.27, 0.6],
+      zoom: 0.34,
+      from: 'left',
+      y: 0.67,
+      height: 0.24,
+      label: 'マジ殴り',
+      sublabel: 'pugno serio',
+      labelFont: 'cjk',
+      colorA: '#1A1512',
+      colorB: RED,
+      in: 0.12,
+      hold: 0.36,
+      out: 0.12,
+      seed: 9,
+    });
+    tl.call(() => {
+      fx.sfx('mythic_charge', { volume: 0.45, rate: 1.1 });
+      fx.sfx('card_whoosh', { volume: 0.4, rate: 1.3 });
+    }, [], T_CUTIN_A);
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.35, rate: 1.15 }), [], T_CUTIN_B);
+
+    /* S4 · crash zoom on the glove: the air goes dead still, wind-up */
+    c.shot(T_S4, CRASH_A, { to: CRASH, hold: 0.26, ease: 'expo.out' });
     tl.call(() => {
       fx.ambience(0.16, 0.14);
       fx.post('vignette', 1.0, 0.14);
       fx.key({ color: mixHex(GOLD, PLAIN_LIGHT, 0.5), intensity: 0.8, angle: 0.2, duration: 0.14 });
-      void fx.cameraTo(CRASH, { duration: 0.2, ease: 'expo.out' });
-      fx.sfx('card_whoosh', { volume: 0.35, rate: 0.75 });
       slabPoint(ctx, FIST[0], FIST[1], 0.1, fist);
       aimCone(focus, fist, CRASH_POS);
-    }, [], T_WIND);
-    tl.fromTo(focus.tail, { value: 1.2 }, { value: 0.36, duration: 0.2, ease: 'power3.out', immediateRender: false }, T_WIND);
-    tl.fromTo(focus.inten, { value: 0 }, { value: 1.7, duration: 0.08, ease: 'none', immediateRender: false }, T_WIND);
+    }, [], T_S4);
+    tl.fromTo(focus.tail, { value: 1.2 }, { value: 0.36, duration: 0.24, ease: 'power3.out', immediateRender: false }, T_S4);
+    tl.fromTo(focus.inten, { value: 0 }, { value: 1.7, duration: 0.08, ease: 'none', immediateRender: false }, T_S4);
     tl.to(focus.inten, { value: 0, duration: 0.05, ease: 'none' }, T_PUNCH - 0.05);
-    // serious mode: the air goes dead still
-    tl.to(cape.wind, { value: 0.03, duration: 0.12, ease: 'power2.out' }, T_WIND);
+    tl.to(cape.blow, { value: 0, duration: 0.14, ease: 'power2.out' }, T_S4);
+    tl.to(cape.wind, { value: 0.03, duration: 0.14, ease: 'power2.out' }, T_S4);
     // wind-up: the slab leans back a hair, the glove side twisting away
-    tl.to(slab.body.rotation, { x: -0.03, y: -0.07, duration: 0.2, ease: 'power2.out' }, T_WIND);
-    tl.to(slab.body.position, { z: -0.08, duration: 0.2, ease: 'power2.out' }, T_WIND);
+    tl.to(slab.body.rotation, { x: -0.03, y: -0.07, duration: 0.24, ease: 'power2.out' }, T_S4);
+    tl.to(slab.body.position, { z: -0.08, duration: 0.24, ease: 'power2.out' }, T_S4);
     // knuckle glint
     tl.call(() => {
       slabPoint(ctx, KNUCKLE[0], KNUCKLE[1], 0.1, tmp);
       fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.22, endScale: 0.2, color: GLINT, shape: 'star', intensity: 2.4, spin: 3 });
-      fx.sfx('ui_hover', { volume: 0.9, rate: 0.6 });
+      fx.sfx('stat_tick', { volume: 0.7, rate: 0.6 });
     }, [], T_GLINT);
 
-    /* ── BEAT 3 · ONE PUNCH ──────────────────────────────────────────────── */
-
-    // the jab — the slab itself barely moves; its own wind whips the cape back (frozen by the hit-stop at ~98 %)
+    /* ONE PUNCH — the jab: the slab itself barely moves; its own wind whips the cape back (frozen in the hit-stop) */
     tl.to(cape.blow, { value: 1, duration: 0.05, ease: 'expo.out' }, T_PUNCH - 0.03);
     tl.set(cape.wind, { value: 0.6 }, T_PUNCH - 0.03);
     tl.to(slab.body.rotation, { x: 0.05, y: 0.04, duration: 0.035, ease: 'power4.out' }, T_PUNCH - 0.035);
@@ -591,14 +932,16 @@ const onePunch: CinematicDef = {
     tl.call(() => {
       fx.sfx(punchKey, { volume: 1 });
       fx.hitStop(0.13, 0.03);
-      // impact frame: B&W negative for two frames, then a gold-white flash (real time, not slowed)
+      // impact frame: B&W negative for two frames (the giant too), then a gold-white flash (real time, not slowed)
       fx.post('invert', 1, 0.001, 'none');
       fx.post('saturation', 0, 0.001, 'none');
+      giant.negative.value = 1;
       const rt = fx.timeline();
       rt.call(() => {
         fx.post('invert', 0, 0.001, 'none');
         fx.post('saturation', 1.1, 0.25);
         fx.flash(HOT, 0.22, 0.1);
+        giant.negative.value = 0;
         blast.inten.value = 1.5;
       }, [], 0.055);
       fx.shake(1);
@@ -657,21 +1000,19 @@ const onePunch: CinematicDef = {
     tl.to(blast.tail, { value: 1.45, duration: 0.26, ease: 'power2.in' }, T_AFTER);
     tl.to(blast.inten, { value: 0, duration: 0.1, ease: 'power1.in' }, T_AFTER + 0.12);
 
-    // after the freeze: blown back, the ring sweeps the table, everything on it bounces
+    /* S5 · blown back: the ring sweeps the table, every slab on it is flung up — and hangs there in slow motion */
+    c.move(T_AFTER, BLOWN, 0.65, 'expo.out');
     tl.call(() => {
-      void fx.cameraTo(BLOWN, { duration: 0.65, ease: 'expo.out' });
       fx.fov(12);
       fx.post('chroma', 0, 0.5);
+      fx.shock(fist, { strength: 0.03, duration: 0.5, radius: 0.9 });
       fx.sphere(fist, { mode: 'shell', radius: 3.0, duration: 0.3, color: GOLD, intensity: 0.55 });
       fx.sfx('mythic_rumble', { volume: 0.55 });
-      fx.sfx('card_place', { volume: 0.45, rate: 0.9, delay: 0.4 });
-      fx.sfx('card_place', { volume: 0.4, rate: 1.05, delay: 0.55 });
-
+      fx.sfx('card_place', { volume: 0.45, rate: 0.9, delay: 0.5 });
+      fx.sfx('card_place', { volume: 0.4, rate: 1.05, delay: 0.7 });
       for (const s of tableSlabs) {
         const p = s.group.position;
-        const d = Math.hypot(p.x - tableC.x, p.z - tableC.z);
-        const delay = ringArrival(d);
-        fx.jolt(s.group, { height: 0.95 + Math.random() * 0.35, tilt: 0.6, duration: 0.7, delay });
+        const delay = ringArrival(Math.hypot(p.x - tableC.x, p.z - tableC.z));
         fx.burst({
           count: 10,
           at: [p.x, 0.05, p.z],
@@ -705,35 +1046,118 @@ const onePunch: CinematicDef = {
         intensity: 3,
       });
     }, [], T_AFTER);
+    for (const s of tableSlabs) {
+      const p = s.group.position;
+      const d = Math.hypot(p.x - tableC.x, p.z - tableC.z);
+      tlJolt(fx, tl, s.group, T_AFTER + ringArrival(d), { height: 1.0 + Math.random() * 0.4, tilt: 0.7, duration: 0.72 });
+    }
     tl.set(ring.inten, { value: 3.2 }, T_AFTER);
     tl.fromTo(ring.prog, { value: 0 }, { value: 1, duration: RING_DUR, ease: RING_EASE, immediateRender: false }, T_AFTER);
-    tl.to(ring.inten, { value: 0, duration: 0.3, ease: 'power1.in' }, T_CUT - 0.3);
+    tl.to(ring.inten, { value: 0, duration: 0.2, ease: 'power1.in' }, T_S6 - 0.2);
     tl.to(slab.body.rotation, { x: 0, y: 0, duration: 0.45, ease: 'elastic.out(1, 0.5)' }, T_AFTER + 0.01);
     tl.to(slab.body.position, { z: 0, duration: 0.4, ease: 'power3.out' }, T_AFTER + 0.01);
+    c.ramp(T_RAMP, 0.3, { in: 0.08, hold: 0.42, out: 0.3 });
+    // the giant tears apart in the blast
+    tl.to(giant.glitch, { value: 0.9, duration: 0.25, ease: 'power2.out' }, T_AFTER);
+    tl.to(giant.warp, { value: 1, duration: 0.3, ease: 'power2.out' }, T_AFTER);
+    // the gale streams the cape, then dies down
+    tl.to(cape.blow, { value: 0.35, duration: 0.5, ease: 'power2.inOut' }, T_AFTER + 0.2);
+    tl.to(cape.wind, { value: 0.5, duration: 0.5, ease: 'power1.out' }, T_AFTER + 0.2);
 
-    // the room goes back to plain office lighting, as if nothing happened
+    /* S6 · the sky: the blast column punches through the cloud deck and blows it open */
+    c.shot(T_S6, SKY_A, { to: SKY_B, hold: T_S7 - T_S6, ease: 'sine.out', roll: 0.07, rollTo: 0.0 });
+    tl.set(deck.op, { value: 1 }, T_S6);
+    tl.set(deck.burn, { value: 1 }, T_S6);
+    tl.fromTo(deck.hole, { value: 0 }, { value: 0.24, duration: 0.42, ease: 'expo.out', immediateRender: false }, T_HOLE);
+    tl.to(deck.hole, { value: 0.3, duration: 0.25, ease: 'sine.out' }, T_HOLE + 0.42);
+    tl.to(deck.burn, { value: 0.25, duration: 0.5, ease: 'power2.out' }, T_HOLE + 0.1);
+    tl.set(deck.op, { value: 0 }, T_S7);
     tl.call(() => {
-      fx.ambience(AMB_PLAIN, 0.9);
-      fx.key({ color: PLAIN_LIGHT, intensity: KEY_PLAIN, angle: 0.3, duration: 0.9 });
-      fx.pedestalGlow(DULL, 0.6, 0.9);
-      fx.post('saturation', 1.0, 0.8);
-      fx.post('vignette', 0.75, 0.8);
-    }, [], T_PLAIN);
-    // the gale dies, the cape sinks back and hangs limp by the cut
-    tl.to(cape.blow, { value: 0, duration: 0.42, ease: 'power2.inOut' }, T_PLAIN);
-    tl.to(cape.wind, { value: 0.05, duration: 0.42, ease: 'power1.out' }, T_PLAIN);
+      fx.ambience(0.25, 0.1);
+      fx.post('saturation', 1.05, 0.2);
+      fx.edgeGlow(GOLD, 0.08, 0.1);
+    }, [], T_S6);
+    tl.call(() => {
+      const top: [number, number, number] = [pedestalTop.x, 6.0, pedestalTop.z];
+      fx.shockwave(top, { color: HOT, radius: 7.5, duration: 0.75, facing: 'y', intensity: 1.1, thickness: 0.04 });
+      fx.shake(0.45);
+      fx.sfx('mythic_thunder', { volume: 0.5, rate: 0.85 });
+      fx.sfx('vfx_stealth', { volume: 0.35, rate: 0.6 });
+      // torn cloud puffs flung outwards under the deck, gold sparks of the burning rim
+      fx.burst({
+        count: 70,
+        at: [pedestalTop.x, 5.75, pedestalTop.z],
+        ring: { radius: [0.8, 2.6], axis: 'y' },
+        velocity: { radial: [4, 10], dir: [0, -0.1, 0], cone: 0.2, speed: [0.1, 0.4] },
+        life: [0.5, 0.9],
+        size: [0.6, 1.3],
+        endScale: 2.0,
+        color: [CLOUD_MID, '#6E655D', '#2E2A27'],
+        drag: 2.2,
+        shape: 'smoke',
+        blend: 'alpha',
+        intensity: 0.75,
+      });
+      fx.burst({
+        count: 90,
+        at: [pedestalTop.x, 5.85, pedestalTop.z],
+        ring: { radius: [1.0, 2.0], axis: 'y' },
+        velocity: { radial: [6, 14], dir: [0, -0.2, 0], cone: 0.3, speed: [0.5, 2] },
+        life: [0.3, 0.6],
+        size: [0.03, 0.06],
+        color: [GOLD, HOT],
+        drag: 1.5,
+        gravity: 2,
+        shape: 'spark',
+        stretch: 0.07,
+        hot: 1,
+        intensity: 3,
+      });
+    }, [], T_HOLE);
 
-    /* ── BEAT 4 · deadpan ────────────────────────────────────────────────── */
+    /* ════ ACT III · HERO FRAME ══════════════════════════════════════════════════════════════ */
 
-    tl.call(() => void fx.cameraTo(DEADPAN, { duration: 0.01, ease: 'none' }), [], T_CUT);
+    /* S7 · daylight through the torn sky, the cape in the wind… «OK.» */
+    c.shot(T_S7, HERO_A, { to: HERO_B, hold: T_SETTLE - T_S7 + 0.2, ease: 'sine.inOut' });
+    c.lightsUp(T_S7, { ambience: 0.42, exposure: 0.95, key: 1.0, duration: 0.05 });
+    tl.call(() => {
+      rig.breathing = 0.25;
+      fx.post('saturation', 1.0, 0.2);
+      fx.post('vignette', 0.85, 0.2);
+      fx.edgeGlow(GOLD, 0.06, 0.3);
+      fx.pedestalGlow(GOLD, 1.4, 0.2);
+      // motes floating in the daylight
+      fx.burst({
+        count: 46,
+        at: [pedestalTop.x, 2.9, pedestalTop.z - 0.4],
+        spread: [1.0, 1.5, 0.5],
+        velocity: { dir: [0, -1, 0], cone: 1.2, speed: [0.03, 0.12] },
+        life: [1.0, 1.5],
+        size: [0.014, 0.03],
+        color: [SUN, HOT],
+        drag: 0.5,
+        shape: 'dot',
+        intensity: 1.3,
+      });
+    }, [], T_S7);
+    tl.fromTo(shaft.inten, { value: 0 }, { value: 0.5, duration: 0.25, ease: 'power2.out', immediateRender: false }, T_S7);
+    tl.to(shaft.inten, { value: 0, duration: 0.35, ease: 'power1.in' }, T_SETTLE - 0.3);
+    c.heroFrame(T_HERO, { color: GOLD, flare: false });
+    // the anamorphic flare catches the plaque's top edge, where the daylight lands (not across the portrait)
+    c.flare(T_HERO, slabPoint(ctx, 0, 0.84, 0.12, new THREE.Vector3()), { color: '#FFE2B0', width: 6.5, height: 0.42, in: 0.05, out: 0.8, peak: 0.85 });
+    // the hero-in-the-wind shot
+    tl.to(cape.blow, { value: 0.2, duration: 0.3, ease: 'power2.out' }, T_S7);
+    tl.to(cape.wind, { value: 0.75, duration: 0.3, ease: 'power2.out' }, T_S7);
+    tl.to(cape.wind, { value: 0.2, duration: 0.3, ease: 'sine.inOut' }, T_OK);
+    tl.to(cape.blow, { value: 0, duration: 0.3, ease: 'sine.inOut' }, T_OK);
 
     // «OK.» — the balloon pops out of the slab's edge, tail first, with the same click that lit the room
     tl.call(() => {
+      const q = fx.camera.quaternion;
       slabPoint(ctx, HEAD[0], HEAD[1], 0.1, tmp);
-      _right.set(1, 0, 0).applyQuaternion(DEADPAN_Q);
-      _fwd.set(0, 0, -1).applyQuaternion(DEADPAN_Q);
-      ok.anchor.position.copy(tmp).addScaledVector(_right, OK_TIP_RIGHT).addScaledVector(_fwd, -0.12);
-      ok.anchor.quaternion.copy(DEADPAN_Q);
+      _right.set(1, 0, 0).applyQuaternion(q);
+      ok.anchor.position.copy(tmp).addScaledVector(_right, OK_TIP_RIGHT);
+      ok.anchor.quaternion.copy(q);
       fx.sfx('ui_click', { volume: 0.5, rate: 1.2 });
     }, [], T_OK);
     tl.fromTo(ok.pop.scale, { x: 0.001, y: 0.001 }, { x: 1, y: 1, duration: 0.12, ease: 'back.out(2.6)', immediateRender: false }, T_OK);
@@ -741,13 +1165,14 @@ const onePunch: CinematicDef = {
     tl.to(ok.pop.scale, { x: 0.001, y: 0.001, duration: 0.06, ease: 'power2.in' }, T_OK_OUT);
     // the cape rolls away behind the slab while everyone reads the balloon
     tl.to(cape.len, { value: 0, duration: 0.16, ease: 'power2.in' }, T_CAPE_OFF);
+    // *ting* — the bald-head shine
     tl.call(() => {
       slabPoint(ctx, HEAD[0], HEAD[1], 0.12, tmp);
       glint.group.position.copy(tmp);
       glint.group.quaternion.copy(fx.camera.quaternion);
       fx.burst({ count: 1, at: tmp, life: 0.32, size: 0.3, endScale: 0.4, color: '#FFF1C8', shape: 'dot', intensity: 1.6 });
       fx.burst({ count: 1, at: tmp, life: 0.28, size: 0.16, endScale: 2.2, color: '#FFF1C8', shape: 'ring', intensity: 2.2 });
-      fx.sfx('rarity_rare', { volume: 0.4, rate: 1.6 });
+      fx.sfx('mythic_coin', { volume: 0.3, rate: 1.45 });
     }, [], T_TING);
     tl.set(glint.inten, { value: 4.4 }, T_TING);
     tl.fromTo(glint.mesh.scale, { x: 0.01, y: 0.01 }, { x: 0.95, y: 0.95, duration: 0.08, ease: 'power3.out', immediateRender: false }, T_TING);
@@ -755,7 +1180,7 @@ const onePunch: CinematicDef = {
     tl.fromTo(glint.mesh.rotation, { z: 0 }, { z: 0.7, duration: 0.36, ease: 'power1.out', immediateRender: false }, T_TING);
     tl.to(glint.inten, { value: 0, duration: 0.08, ease: 'none' }, T_TING + 0.28);
 
-    settle(ctx, tl, T_SETTLE, 0.16);
+    settle(ctx, tl, T_SETTLE, 0.2);
     tl.to({}, { duration: 0.04 }, '>');
   },
 };

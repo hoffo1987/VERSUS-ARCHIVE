@@ -40,6 +40,7 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
+import { DEVICE } from './device';
 
 /**
  * Ceiling for scene radiance entering the post chain. Legit highlights (kintsugi, flashes, lamp lens) stay far below.
@@ -97,6 +98,11 @@ export interface PostUniforms {
   edgeColor: THREE.UniformNode<'color', THREE.Color>;
   /** Dip to black 0..1 (attract-mode cuts). Driven by the camera rig, not by effects. */
   curtain: THREE.UniformNode<'float', number>;
+  /**
+   * Cinemascope bars 0..1 (mythic cutscenes): at 1 a black bar covers `LETTERBOX_BAR` of the frame height at the
+   * top and at the bottom (≈ 2.39:1 on a 16:9 screen), with a hairline of `edgeColor` on the inner edge.
+   */
+  letterbox: THREE.UniformNode<'float', number>;
   /** Filmic contrast around middle grey (1 = linear): deeper blacks, livelier highlights. */
   contrast: THREE.UniformNode<'float', number>;
   /** Clamped unsharp-mask gain (set by the render scale: more when upscaling, less when supersampling). */
@@ -107,10 +113,18 @@ export interface PostUniforms {
 
 type ResizeListener = (width: number, height: number) => void;
 
+/** Height of one cinemascope bar (fraction of the frame) at `letterbox` = 1: ≈ 2.39:1 inside a 16:9 frame. */
+const LETTERBOX_BAR = 0.128;
 /** Full-screen flash gain; prefers-reduced-motion players get a much softer flash (photosensitivity). */
 const FLASH_GAIN = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.1 : 3.0;
-/** Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain (≈ 2560×1600 device pixels). */
-const MAX_RENDER_PIXELS = 2560 * 1600;
+/**
+ * Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain: ≈ 2560×1600 device pixels on a computer.
+ * Handhelds draw a 3× DPR panel with a fraction of the bandwidth and heat up within minutes: a phone gets
+ * ≈ 1.15 MP (a 390×844 screen at ≈ 1.85×), a tablet ≈ 2.3 MP; the sharpener recovers most of the bite.
+ */
+const MAX_RENDER_PIXELS = DEVICE.phone ? 1_150_000 : DEVICE.handheld ? 2_300_000 : 2560 * 1600;
+/** Device pixel ratio ceiling (phones: above ≈ 1.85 the difference does not show at arm's length). */
+const MAX_DPR = DEVICE.phone ? 1.85 : 2;
 /** Supersampling budget: a 1080p, DPR-1 panel may render at ~1.3× when the GPU proves it can hold the frame rate. */
 const SUPERSAMPLE_PIXELS = 2496 * 1404;
 /**
@@ -188,7 +202,8 @@ export class RendererManager {
   quality: QualityTier = 'high';
   private qualityPinned = false;
   private readonly qualityListeners = new Set<(q: QualityTier) => void>();
-  private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: false };
+  // handhelds never probe supersampling: the budget, not the GPU, is the limit there
+  private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: DEVICE.handheld };
   /** Index into SCALE_LADDER. */
   private rung: number = START_RUNG;
   /** Close-up focus: render scale pinned high, ladder sampling paused (see `setFocus`). */
@@ -248,6 +263,7 @@ export class RendererManager {
       edgeGlow: uniform(0),
       edgeColor: uniform(new THREE.Color('#E6B84C')),
       curtain: uniform(0),
+      letterbox: uniform(0),
       contrast: uniform(1.07),
       sharpen: uniform(0.3),
       texel: uniform(new THREE.Vector2(1 / 1920, 1 / 1080)),
@@ -264,7 +280,7 @@ export class RendererManager {
 
   async init(): Promise<BackendKind> {
     const r = this.renderer;
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 0.95;
     r.outputColorSpace = THREE.SRGBColorSpace;
@@ -496,6 +512,13 @@ export class RendererManager {
       base.addAssign(vec3(g, g, g));
       // dip to black
       base.mulAssign(float(1.0).sub(p.curtain));
+      // cinemascope bars: the frame closes from both edges, a kintsugi hairline rides the inner edge
+      const bar = p.letterbox.mul(LETTERBOX_BAR);
+      const edgeDist = min(screenUV.y, float(1.0).sub(screenUV.y));
+      const inBar = smoothstep(bar.add(0.0015), bar.sub(0.0015), edgeDist);
+      const hair = smoothstep(0.0022, 0.0, abs(edgeDist.sub(bar).sub(0.0024))).mul(smoothstep(0.0, 0.2, p.letterbox)).mul(0.55);
+      base.assign(mix(base, vec3(0.0), inBar));
+      base.addAssign(p.edgeColor.mul(hair));
       return vec4(finiteColor(base), 1.0);
     })();
     return graded;
@@ -774,7 +797,8 @@ export class RendererManager {
       return;
     }
     f.acc += ms;
-    if (++f.frames < 120) return;
+    // a window is 120 frames or 2 s, whichever comes first: a phone at 20 fps steps down in seconds, not in half a minute
+    if (++f.frames < 120 && f.acc < 2000) return;
     const avg = f.acc / f.frames;
     f.acc = 0;
     f.frames = 0;
@@ -825,7 +849,7 @@ export class RendererManager {
 
   private focusDpr(): number {
     const dpr = window.devicePixelRatio || 1;
-    const want = Math.min(2, dpr < 1.5 ? dpr * 1.35 : dpr);
+    const want = Math.min(MAX_DPR, dpr < 1.5 ? dpr * 1.35 : dpr);
     return Math.max(this.baseDpr(), Math.min(want, Math.sqrt(FOCUS_PIXELS / (this.width * this.height))));
   }
 
@@ -845,7 +869,7 @@ export class RendererManager {
 
   /** Device pixel ratio of the starting rung: the panel's own, inside the fill-rate budget. */
   private baseDpr(): number {
-    return Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_RENDER_PIXELS / (this.width * this.height)));
+    return Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.sqrt(MAX_RENDER_PIXELS / (this.width * this.height)));
   }
 
   /** Device pixel ratio of the supersampled rung (never above 2, never past the supersampling budget). */

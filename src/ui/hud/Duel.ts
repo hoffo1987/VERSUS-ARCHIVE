@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import type { AudioManager } from '../../engine/AudioManager';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { RoundResult, SuddenDeathResult } from '../../game/types';
-import { flag, h, setText, setVar } from './dom';
+import { flag, h, hudOffset, setText, setVar } from './dom';
 import { playerGlyph } from './glyphs';
 import { formFactor } from '../../engine/formFactor';
 import { MotionScope, dismiss, isCalm, present, pulseNum } from './motion';
@@ -74,8 +74,9 @@ export class Duel {
     const edge = w / 2 + (vw < 600 ? 8 : 24);
     const x0 = Math.max(edge, Math.min(half - w / 2 - gap / 2, xs[0]));
     const x1 = Math.min(vw - edge, Math.max(half + w / 2 + gap / 2, xs[1]));
-    setVar(this.cards[0].root, '--dx', `${x0.toFixed(1)}px`);
-    setVar(this.cards[1].root, '--dx', `${x1.toFixed(1)}px`);
+    const ox = hudOffset(this.hudRoot).x;
+    setVar(this.cards[0].root, '--dx', `${(x0 - ox).toFixed(1)}px`);
+    setVar(this.cards[1].root, '--dx', `${(x1 - ox).toFixed(1)}px`);
   }
 
   frame(camera: THREE.PerspectiveCamera): void {

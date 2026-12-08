@@ -10,15 +10,21 @@ import {
   atan,
   clamp,
   dot,
+  exp,
   floor,
   fract,
   hash,
+  instancedBufferAttribute,
   length,
+  luminance,
   max,
   min,
   mix,
+  sin,
   smoothstep,
+  sqrt,
   step,
+  texture,
   time,
   mx_noise_float,
   mx_worley_noise_vec2,
@@ -30,41 +36,72 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope, LightOptions } from '../VFXManager';
 import type { BurstOptions } from '../particles';
-import { reveal, settle, rattle, mixHex } from '../choreo';
+import { reveal, settle, rattle, slabPoint, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el } from '../cutscene';
 
 /**
- * STRAPPA E LACERA — Doom Slayer (DOOM). ~2.59 s (+0.45 s director prelude).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  STRAPPA E LACERA — Doom Slayer (DOOM, id Software)                    ~5.95 s
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  (+0.45 s director prelude; real time ≈ +0.5 s for the two speed ramps and the hit-stops)
  *
- * 0.00  HELL ARRIVES. The vault drops into darkness, the key spot narrows to a blood-red cone and
- *       the quake rumble starts. Hell's heartbeat (lub · dub · DUB) throbs through the room: red
- *       haze, a red under-glow washing over the travertine, dust sifting down from the ceiling,
- *       embers floating up off the basalt. A pentagram sigil burns itself into the pedestal, ring
- *       by ring, its band filling with demonic runes, and spins up: a target designator.
- *       Something is coming HERE.
- * 0.28  "What's that?" — the camera tilts up towards the haze. On the big DUB (0.50) a glint
- *       blooms high on the right of the frame…
- * 0.58  …and ignites: the slab falls out of the dark like a meteor (power3.in), wrapped in a
- *       ragged, flickering shell of re-entry fire, a streaming flame plume and a burning wake of
- *       fire puffs, molten sparks and smoke behind it, its own orange light sweeping the room.
- * 0.90  The camera drops with it (whip-tilt down into a low shot).
- * 1.00  THE HUSH: rumble cut, room lights out, only the incoming fireball and its whoosh.
- * 1.12  IMPACT — hero landing. A clean cut: the streak is gone, a sub-0.1 s white-orange flash,
- *       then a hit-stop freeze-frame on the slab crouched on the pedestal under a violent shake
- *       and FOV punch, backlit by the blast. The sigil flares white-hot and burns out as a lava
- *       crack rips across the pedestal and on through the stone of the table (charred edges,
- *       kinked fissures), hellfire licks up around the slab, debris (travertine, basalt, brass),
- *       molten slag and sparks fly, a blast ring sweeps the whole table and every slab already on
- *       it jumps and coughs dust as the wave reaches it.
- * 1.46  The slab rises from the crouch (it stands up) while the camera cranes up. The crack
- *       pulses three times like a heartbeat, under-lighting it; heat embers and smoke rise.
- * 1.52  THE CRUCIBLE. Standing up, the Slayer draws it: a crimson energy blade ignites out of its
- *       hilt at the slab's right flank (sword-draw shing, red rim light on the case), hums, winds
- *       back, and on the second lava heartbeat (1.76) whips over the top of the slab in one
- *       155° cut — a crimson crescent smear behind the case, the point striking sparks off the
- *       pedestal on the far side — then the blade snaps back into the hilt (1.96).
- * 2.04  It locks at rest: an armour-green aura echo peels off the case (the only green note).
- * 2.34  Settle on a clean slab: the late embers rise behind the case, never across the portrait.
- *       The key light stays red; the crack cools after the end.
+ *  The grammar of DOOM: Hell is a horde staring at you from the dark — until HE drops in. No talking, no
+ *  posing: an orbital hero landing, a crater, a sword. The whole thing is the opening narration of DOOM
+ *  Eternal staged in the vault: «They are rage, brutal, without mercy. But you… you will be worse. Rip and
+ *  tear, until it is done.»
+ *
+ *  I · PRESAGIO
+ *  S1 0.00–0.62  TOP-DOWN CRANE on the pedestal, slowly turning · THE SIGIL. The vault drops into darkness, the
+ *                key spot narrows to a blood-red cone and the quake rumble starts (sfxKey mythic_rumble). A hell
+ *                pentagram burns itself into the pedestal ring by ring, its band filling with demonic runes,
+ *                and spins up like a target designator; embers well up off the basalt. Lub — the first beat
+ *                of Hell's heartbeat. Caption (the DOOM Eternal narration, about the demons):
+ *                «Sono rabbia. Brutali. Senza pietà.»  (They are rage, brutal, without mercy.)
+ *  S2 0.62–1.32  WIDE, LOW, into the dark behind the table · THE HORDE. Pairs of slanted demon eyes open in the
+ *                black of the vault — dozens of them (instanced TSL swarm: angry almond eyes with a hot core and
+ *                a slit pupil, blinking), peeking round the pillars, over the back edge of the table, and one
+ *                colossal pair high in the back wall (the Icon of Sin). DUB — the haze pulses red, dust sifts off
+ *                the ceiling, every slab on the table shivers. SFX: vfx_shadow hiss, a sub thump.
+ *  S3 1.32–1.98  LOW, TILTED UP into the haze · "WHAT'S THAT?" A star blooms high on the right of the frame…
+ *                and every demon eye snaps wide, then shuts — staggered, in a panic: the only thing they fear is
+ *                coming. 1.60 it ignites: the slab falls out of the sky like a meteor (power3.in), wrapped in a
+ *                ragged re-entry fire shell, a streaming flame plume, a burning wake of fire, sparks and smoke.
+ *
+ *  II · MANIFESTAZIONE
+ *  S4 1.98–2.52  LOW FRONTAL, looking up-right, then whip-tilting down onto the pedestal · THE DROP. The
+ *                fireball comes in; 2.20 THE HUSH: rumble cut, room lights out, only the fire and its whoosh;
+ *                SPEED RAMP 0.25× on the last metres — the fireball crawls in…
+ *         2.36   IMPACT — the hero landing (the Slayer's signature crouch-landing of DOOM 2016 / Eternal). A clean
+ *                cut of the streak, a white-orange flash, a hit-stop freeze-frame on the crouched slab under a
+ *                violent shake and FOV punch. The sigil flares white-hot and burns out as a charred lava crack
+ *                rips across the pedestal and on through the stone of the table; hellfire licks up, debris
+ *                (travertine, basalt, brass), slag and sparks fly. SFX: vfx_impact + mythic_explosion + rumble.
+ *  S5 2.52–3.12  WIDE, LOW OVER P2's ROW · THE CRATER. The blast ring sweeps the whole table: every slab on it is
+ *                flung up as the wave reaches it and coughs dust; smoke billows on the flanks of the crouched
+ *                slab, the crack throbs like a heart under it.
+ *  S6 3.12–4.52  LOW HERO WIDE, pushing in · THE SLAYER. It stands up out of the crouch in the lava light — and
+ *                behind it, rising out of the lava and smoke, the Doom Slayer himself, colossal (a bespoke alpha-aware
+ *                portrait statue: hell-graded armour that still shows its green, under-lit by the lava, a fire rim
+ *                traced on the silhouette, heat shimmer). His visor lights up (anamorphic glint on the giant's visor). Caption: «Ma tu… tu sarai peggio. Strappa e lacera.»
+ *                (But you… you will be worse. Rip and tear, until it is done.)
+ *         3.62   CUT-IN on the visor of the Praetor helmet — «CRUCIBLE» — a light sweep crosses the visor.
+ *         4.00   THE CRUCIBLE (DOOM Eternal): a crimson argent-energy blade ignites out of its hilt at the slab's
+ *                right flank, hums, winds back and on 4.20 — SPEED RAMP 0.28× — whips over the top of the slab in
+ *                one 155° cut, a crimson crescent smear, the point biting the pedestal in a spray of sparks; the
+ *                cut tears the giant apart (glitch + dissolve). The blade snaps back into the hilt.
+ *
+ *  III · HERO FRAME
+ *  S7 4.52–5.95  LOW HERO ANGLE → mythic pose · RIP AND TEAR. Locked at rest: the armour-green aura echo peels off
+ *                the case (the only green note of the piece, the Praetor Suit), heroFrame + title card at 4.62,
+ *                the crack breathes one last time, late embers rise behind the case. A green-white glint runs
+ *                across the visor of the portrait. settle 5.74 → 5.95; the crack cools after the end.
+ *
+ *  Source nods: «Rip and tear, until it is done» and the DOOM Eternal narration · the demons' terror of the
+ *  Slayer ("the only thing they fear is you") staged as a horde of eyes shutting in panic · the hell pentagram &
+ *  runes · the orbital drop / hero landing crouch · the Crucible blade · the Praetor Suit green and the visor.
+ *  Sound (sparse, the theme plays underneath): mythic_rumble · clash_hit (heartbeat) · vfx_shadow · mythic_star ·
+ *  vfx_flame · card_whoosh · vfx_impact + mythic_explosion · card_place clatter · mythic_charge · mythic_sword_draw ·
+ *  vfx_slash · clash_hit (hero) · mythic_glass (visor glint).
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -84,12 +121,7 @@ const KEY_RED = '#FF3A1A';
 const CRUCIBLE = '#FF1C06';
 const ARMOUR = '#4E6B2F';
 const ARMOUR_GLOW = mixHex(ARMOUR, '#E4FFB0', 0.42);
-/**
- * Smoke, under-lit by the lava. After the impact the red haze and the strong bloom fill in anything
- * darker than the backdrop (dark smoke simply vanishes), and a mid warm grey matches the haze's
- * luminance: so the aftermath smoke is a pale, desaturated warm grey that reads as billows against the
- * saturated red and lifts off the dark basalt. The meteor's wake crosses the darkened vault.
- */
+/** Smoke, under-lit by the lava: a pale, desaturated warm grey that reads as billows against the red haze. */
 const SMOKE = ['#9A7C66', '#866A56', '#A88C74'] as const;
 const SMOKE_LIT = ['#7A5E4C', '#8A6450', '#6A5040'] as const;
 const DEBRIS = ['#CFC7B8', '#8E8778', '#2A2B30', '#A68B5B'] as const;
@@ -99,40 +131,66 @@ const TABLE_TOP = 0.03;
 /** Top of the raised travertine inlays: the table fissure rides just above it so it rips through them too. */
 const INLAY_TOP = 0.045;
 
-/* camera */
-/** Beat 1: the pedestal and its sigil, table slabs on both sides. */
-const DREAD_A: CameraPose = { position: [0, 2.45, 6.2], target: [0, 1.15, -0.55], fov: 46 };
-/** "What's that?" — tilted up into the haze: the sigil sits low in frame, the glint high on the right. */
-const LOOK_UP: CameraPose = { position: [-0.5, 2.1, 6.8], target: [0.4, 2.7, -0.55], fov: 50 };
-const SLAM: CameraPose = { position: [0, 1.3, 3.95], target: [0, 0.98, -0.55], fov: 46 };
-/** Looks down on the slab by > 15°: the tilted-back glass then mirrors the dark table, not the red-lit room. */
-const STAND: CameraPose = { position: [0, 2.78, 4.55], target: [0, 1.3, -0.55], fov: 39 };
+/* the portrait (640×768, full-body Slayer on black): the visor of the Praetor helmet */
+const VISOR_IMG = [0.49, 0.183] as const;
+/** The same point on the slab face (slab-local, through the portrait window's cover fit). */
+const VISOR_SLAB = [-0.01, 0.245] as const;
 
-/* beats (timeline seconds) */
-const T_DUB = 0.24;
-const T_LOOK_UP = 0.28;
-const LOOK_UP_DUR = 0.3;
-/** The big DUB and the glint: the camera is ~85 % into LOOK_UP. */
-const T_DUB2 = 0.5;
-const T_GLINT = 0.5;
-const T_DROP = 0.58;
-const T_CAM_DROP = 0.9;
-const T_WHOOSH = 0.9;
-const T_HUSH = 1.0;
-const T_IMPACT = 1.12;
+/* ── shots ─────────────────────────────────────────────────────────────────────────────────────── */
+/** S1: top-down crane on the sigil, turning slowly. */
+const CRANE_A = orbit({ yaw: -8, pitch: 82, dist: 3.5, fov: 44, target: [0, 0.3, -0.55] });
+const CRANE_B = orbit({ yaw: 16, pitch: 78, dist: 3.0, fov: 44, target: [0, 0.3, -0.55] });
+/** S2: wide and low, the pedestal small in the middle, the black of the vault above it. */
+const HORDE_A = orbit({ yaw: 0, pitch: 10, dist: 10.6, fov: 46, target: [0, 1.85, -3.5] });
+const HORDE_B = orbit({ yaw: 3, pitch: 9, dist: 9.7, fov: 46, target: [0, 1.85, -3.5] });
+/** S3: "what's that?" — tilted up into the haze: the sigil low in frame, the glint high on the right. */
+const LOOK_UP_A: CameraPose = { position: [-0.55, 2.0, 7.0], target: [0.3, 2.55, -0.55], fov: 50 };
+const LOOK_UP_B: CameraPose = { position: [-0.5, 2.1, 6.8], target: [0.45, 2.8, -0.55], fov: 50 };
+/** S4: low by the table edge, looking up-right where the fireball comes from… */
+const DROP: CameraPose = { position: [-1.1, 0.85, 4.6], target: [0.9, 2.4, -1.2], fov: 54 };
+/** …whip-tilting down onto the pedestal for the landing. */
+const SLAM: CameraPose = { position: [0, 1.3, 3.95], target: [0, 0.98, -0.55], fov: 46 };
+/** S5: wide, low over P2's row: the table slabs in the foreground, the crater in the back. */
+const CRATER_A = SHOT.overTable(1, { yaw: 50, pitch: 11, dist: 7.8, fov: 40, target: [0, 0.95, -0.6] });
+const CRATER_B = SHOT.overTable(1, { yaw: 44, pitch: 10, dist: 7.0, fov: 40, target: [0, 1.05, -0.6] });
+/** S6: low hero wide under the giant, pushing in to a medium on the slab's right flank (the Crucible). */
+const GIANT_A: CameraPose = { position: [0, 0.78, 6.6], target: [0, 2.45, -1.6], fov: 50 };
+const GIANT_B: CameraPose = { position: [0.5, 2.05, 4.45], target: [0.1, 1.64, -0.8], fov: 46 };
+/** S7: low hero angle, then up to the mythic pose. */
+const HERO_A = SHOT.hero({ yaw: -11, pitch: -8, dist: 3.9, fov: 44 });
+
+/* ── beats (timeline seconds) ──────────────────────────────────────────────────────────────────── */
+const T_S2 = 0.62;
+const T_S3 = 1.32;
+const T_S4 = 1.98;
+const T_LUB = 0.3;
+const T_DUB = 0.86;
+const T_EYES = 0.62;
+const T_GLINT = 1.5;
+const T_DROP = 1.6;
+const T_TILT = 2.1;
+const T_HUSH = 2.2;
+const T_RAMP_FALL = 2.24;
+const T_IMPACT = 2.36;
 /** First instant after the hit-stop (the master timeline crawls at 3 % during the 0.1 s freeze). */
-const T_BLAST = 1.124;
-const T_RISE = 1.46;
-const T_STAND = 2.04;
-const T_FADE = 2.34;
-const T_SETTLE = 2.34;
-const T_END = T_SETTLE + 0.25;
-const LAVA_BEATS = [1.34, 1.74, 2.14];
-/** The Crucible: ignite, the cut (on the second lava heartbeat), the blade snapping back into the hilt. */
-const T_CRUCIBLE = 1.52;
-const T_SWING = 1.76;
+const T_BLAST = T_IMPACT + 0.004;
+const T_S5 = 2.52;
+const T_S6 = 3.12;
+const T_RISE = 3.14;
+const T_VISOR = 3.5;
+const T_CUTIN = 3.62;
+/** The Crucible: ignite, the cut, the blade snapping back into the hilt. */
+const T_CRUCIBLE = 4.0;
+const T_SWING = 4.2;
 const SWING_DUR = 0.15;
-const T_RETRACT = 1.96;
+const T_RETRACT = 4.4;
+const T_S7 = 4.52;
+const T_HERO = 4.62;
+const T_VISOR_GLINT = 5.08;
+const T_FADE = 5.3;
+const T_SETTLE = 5.74;
+const T_END = T_SETTLE + 0.21;
+const LAVA_BEATS = [T_IMPACT + 0.24, T_IMPACT + 0.66, T_IMPACT + 1.08, T_HERO + 0.36];
 
 const FALL = T_IMPACT - T_DROP;
 /** Where the meteor starts, relative to the rest pose: high on the right, deep behind the table (in the LOOK_UP frame). */
@@ -175,6 +233,12 @@ const SMEAR_IN = 0.75;
 const SMEAR_WAKE = 1.5;
 /** Sigil rune band: glyph cells around the circle. */
 const RUNES = 28;
+
+/* the horde: demon eyes in the dark of the vault */
+/** Height / width of one eye-pair quad. */
+const EYE_ASPECT = 0.42;
+/** Reference viewpoint the eyes face and are sized for (the HORDE shot). */
+const EYE_VIEW = new THREE.Vector3(0, 3.5, 7.0);
 
 function additiveMat(fx: FxScope): THREE.MeshBasicNodeMaterial {
   return fx.track(
@@ -537,13 +601,213 @@ function makeCrucible(fx: FxScope): Crucible {
   return { rig, arm, ext, on, flare, head, smear };
 }
 
+/* ── the horde: instanced pairs of demon eyes staring out of the dark ───────────────────────────── */
+/** Deterministic PRNG (mulberry32): every run (and every capture) places the horde the same way. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+interface EyeSpot {
+  p: THREE.Vector3;
+  /** Quad width (world). */
+  w: number;
+  /** Opens at this point of the `open` sweep (0..0.85), panics at this point of the `fear` sweep. */
+  open: number;
+  fear: number;
+}
+
+function hordeSpots(): EyeSpot[] {
+  const r = rng(666);
+  const out: EyeSpot[] = [];
+  const free = (p: THREE.Vector3, gap: number): boolean => out.every((s) => s.p.distanceTo(p) > gap);
+  const add = (p: THREE.Vector3, w = 0, open = r() * 0.8, fear = r() * 0.78): void => {
+    out.push({ p, w: w || 0.32 + 0.04 * p.distanceTo(EYE_VIEW), open, fear });
+  };
+  // the deep dark behind the table (the column right above the pedestal stays clear: the meteor, the giant)
+  for (let i = 0, tries = 0; i < 24 && tries < 600; tries++) {
+    const p = new THREE.Vector3((r() * 2 - 1) * 10.5, -0.1 + r() * 5.3, -5.4 - r() * 9.4);
+    if (Math.abs(p.x) < 1.6 && p.y > 0.5) continue;
+    if (!free(p, 1.7)) continue;
+    add(p);
+    i++;
+  }
+  // peeking round the pillars (x ±8.5, z −11.5, 1.5 wide)
+  for (const sx of [-1, 1])
+    for (let k = 0; k < 4; k++) add(new THREE.Vector3(sx * 8.5 + (k % 2 ? 1 : -1) * 0.98, 0.3 + k * 1.2 + r() * 0.4, -10.9));
+  // low over the back edge of the table, on both flanks
+  for (const sx of [-1, 1])
+    for (let k = 0; k < 3; k++) add(new THREE.Vector3(sx * (5.0 + k * 1.1 + r() * 0.4), -0.15 + r() * 0.45, -4.2 - r() * 0.7));
+  // one colossal pair high in the back wall, the last to open and the last to flinch: the Icon of Sin
+  add(new THREE.Vector3(0, 4.6, -15.4), 3.4, 0.86, 0.8);
+  return out;
+}
+
+interface Horde {
+  mesh: THREE.InstancedMesh;
+  /** 0 → 1: the eyes open, staggered. */
+  open: FU;
+  /** 0 → 1: they shut in a panic, staggered. */
+  fear: FU;
+  /** Momentary widening (the moment they see it coming). */
+  startle: FU;
+}
+
+function makeHorde(fx: FxScope): Horde {
+  const spots = hordeSpots();
+  const N = spots.length;
+  const data = new Float32Array(N * 4);
+  const r = rng(13);
+  spots.forEach((s, i) => {
+    data[i * 4] = s.open;
+    data[i * 4 + 1] = s.fear;
+    data[i * 4 + 2] = r();
+    data[i * 4 + 3] = 0.75 + r() * 0.5;
+  });
+  const I = instancedBufferAttribute<'vec4'>(new THREE.InstancedBufferAttribute(data, 4), 'vec4');
+  const open = uniform(0);
+  const fear = uniform(0);
+  const startle = uniform(0);
+  const t = fx.vfx.simTime;
+
+  const mat = additiveMat(fx);
+  // quad space: X ∈ [−0.5, 0.5], Y ∈ [−A/2, A/2]; the two eyes sit at X = ±0.25
+  const X = uv().x.sub(0.5);
+  const Y = uv().y.sub(0.5).mul(EYE_ASPECT);
+  const EW = 0.17;
+  const EH = 0.075;
+  const u = abs(X).sub(0.25); // < 0 towards the nose
+  // lids: open (staggered) × not-yet-panicked × the odd blink, widened by the startle
+  const lidOpen = clamp(open.sub(I.x).mul(7.0), 0.0, 1.0).mul(float(1).sub(clamp(fear.sub(I.y).mul(9.0), 0.0, 1.0)));
+  const bl = fract(t.mul(0.37).add(I.z));
+  const blink = smoothstep(0.006, 0.026, abs(bl.sub(0.5)));
+  const lid = lidOpen.mul(blink).mul(startle.add(1.0));
+  // angry slant: the inner corners drop, the upper lid is a flat, low brow line
+  const yy = Y.sub(u.mul(0.55));
+  const q = u.div(EW);
+  const prof = sqrt(max(float(1).sub(q.mul(q)), 0.0));
+  const hBase = prof.mul(EH).mul(lid);
+  const h = mix(hBase, hBase.mul(0.5), step(0.0, yy));
+  const d = abs(yy).div(max(h, 0.0015));
+  const inX = step(abs(u), EW);
+  const core = smoothstep(1.0, 0.45, d).mul(inX);
+  const rr = length(vec2(q, yy.div(EH)));
+  const halo = exp(rr.mul(-2.3)).mul(lid.min(1.0)).mul(0.5);
+  // a dark slit pupil, a white-hot heart, a slow smoulder
+  const slit = smoothstep(0.022, 0.006, abs(u)).mul(core);
+  const hot = smoothstep(0.85, 0.1, d).mul(smoothstep(1.0, 0.25, abs(q))).mul(core);
+  const smoulder = sin(t.mul(9.0).add(I.z.mul(40.0))).mul(0.12).add(0.9);
+  const col = mix(vec3(1.0, 0.08, 0.012), vec3(1.0, 0.6, 0.16), hot).mul(float(1).sub(slit.mul(0.88)));
+  mat.colorNode = col.mul(I.w).mul(smoulder).mul(2.8);
+  mat.opacityNode = core.add(halo).min(1.0);
+
+  const mesh = fx.track(fx.add(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, EYE_ASPECT), mat, N)));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 4;
+  const dummy = new THREE.Object3D();
+  spots.forEach((s, i) => {
+    dummy.position.copy(s.p);
+    dummy.lookAt(EYE_VIEW);
+    dummy.scale.set(s.w, s.w, 1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  return { mesh, open, fear, startle };
+}
+
+/* ── the giant: the Slayer himself, colossal in the smoke, a statue lit from below by the lava ────── */
+interface Giant {
+  mesh: THREE.Mesh;
+  /** 0 → 1: rises out of the lava (burning dissolve from the bottom up). */
+  reveal: FU;
+  opacity: FU;
+  /** Band tearing (the Crucible's cut). */
+  glitch: FU;
+  /** Heat shimmer. */
+  warp: FU;
+  /** The visor lights up. */
+  visor: FU;
+  intensity: FU;
+  width: number;
+  height: number;
+}
+
+/**
+ * Portrait-driven, alpha-aware (the portrait is a cut-out on transparency, whose hidden RGB carries WebP block
+ * garbage: the kit's apparition reads luminance only, so it would show it). Graded hell-orange with a share of the
+ * real colours (the green Praetor armour still reads), under-lit by the lava, a fire rim traced on the alpha edge.
+ */
+function makeGiant(fx: FxScope, tex: THREE.Texture, height: number): Giant {
+  const img = tex.image as { width?: number; height?: number } | undefined;
+  const aspect = img?.width && img?.height ? img.width / img.height : 0.833;
+  const width = height * aspect;
+  const reveal = uniform(0);
+  const opacity = uniform(1);
+  const glitch = uniform(0);
+  const warp = uniform(0);
+  const visor = uniform(0);
+  const intensity = uniform(1);
+  const t = fx.vfx.simTime;
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.NormalBlending }),
+  );
+  const q = uv();
+  const band = floor(q.y.mul(30.0)).add(floor(t.mul(16.0)).mul(7.13));
+  const h1 = fract(sin(band.mul(91.7)).mul(43758.55));
+  const tear = step(0.6, h1).mul(h1.sub(0.5)).mul(glitch).mul(0.2);
+  const shimmer = vec2(sin(q.y.mul(38.0).add(t.mul(8.0))).mul(0.006), sin(q.x.mul(27.0).sub(t.mul(6.0))).mul(0.004)).mul(warp);
+  const sUv = q.add(vec2(tear, 0)).add(shimmer);
+  const px = texture(tex, sUv);
+  const e = 0.006;
+  const aL = texture(tex, sUv.sub(vec2(e, 0))).a;
+  const aR = texture(tex, sUv.add(vec2(e, 0))).a;
+  const aD = texture(tex, sUv.sub(vec2(0, e * aspect))).a;
+  const aU = texture(tex, sUv.add(vec2(0, e * aspect))).a;
+  const edge = clamp(abs(aR.sub(aL)).add(abs(aU.sub(aD))).mul(1.4), 0.0, 1.0);
+  const lum = luminance(px.rgb);
+  const under = smoothstep(0.9, 0.0, q.y);
+  const duo = mix(vec3(0.07, 0.012, 0.006), vec3(1.0, 0.42, 0.12), smoothstep(0.03, 0.55, lum));
+  const graded = mix(duo, px.rgb.mul(vec3(1.05, 0.9, 0.66)), 0.4).mul(under.mul(0.7).add(0.72)).mul(intensity);
+  const rim = vec3(1.0, 0.4, 0.07).mul(edge).mul(under.mul(0.9).add(0.55)).mul(1.35).mul(intensity);
+  // rising out of the lava: the dissolve front climbs from the feet, ragged, with a burning lip
+  const n = mx_noise_float(vec3(q.x.mul(7.0), q.y.mul(9.0), 3.1)).mul(0.5).add(0.5);
+  const field = q.y.mul(0.72).add(n.mul(0.28));
+  const dv = reveal.mul(1.3).sub(0.15).sub(field);
+  const vis = smoothstep(0.0, 0.03, dv);
+  const lip = smoothstep(0.07, 0.0, abs(dv.sub(0.02))).mul(step(reveal, 0.999)).mul(step(0.001, reveal));
+  // the visor: a horizontal slot of green-white light across the helmet
+  const vd = length(q.sub(vec2(VISOR_IMG[0], 1 - VISOR_IMG[1])).mul(vec2(aspect * 1.25, 2.6)));
+  const vglow = smoothstep(0.075, 0.0, vd).mul(visor);
+  const foot = smoothstep(0.0, 0.17, q.y);
+  const body = px.a.mul(vis);
+  mat.colorNode = graded.add(rim).add(vec3(1.0, 0.55, 0.16).mul(lip).mul(3.2)).add(vec3(0.8, 1.0, 0.86).mul(vglow).mul(3.5));
+  mat.opacityNode = clamp(body.add(lip.mul(clamp(px.a.add(edge), 0.0, 1.0))).add(vglow.mul(vis)), 0.0, 1.0).mul(foot).mul(opacity);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+  mesh.renderOrder = -2;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  const cam = fx.camera;
+  mesh.quaternion.copy(cam.quaternion);
+  fx.onUpdate(() => mesh.quaternion.copy(cam.quaternion));
+  return { mesh, reveal, opacity, glitch, warp, visor, intensity, width, height };
+}
+
 const ripAndTear: CinematicDef = {
   id: 'rip-and-tear',
   title: 'STRAPPA E LACERA',
   subtitle: "Doom Slayer — l'inferno ha bussato",
   owner: 'doom-slayer',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, pedestalTop, tableSlabs } = ctx;
+    const c = cutscene(ctx, tl);
     const sfxKey = character.vfx.sfxKey || 'mythic_rumble';
 
     const start = rest.position.clone().add(START_OFF);
@@ -579,6 +843,7 @@ const ripAndTear: CinematicDef = {
     });
 
     /* ── persistent custom meshes (built now so their pipelines compile before the show) ── */
+    const horde = makeHorde(fx);
     const sigil = makeSigil(fx, disc.clone().setY(disc.y + 0.001), 0.88);
     const heat = uniform(0);
     const pulse = uniform(0);
@@ -753,18 +1018,19 @@ const ripAndTear: CinematicDef = {
     let stopEmbers: (() => void) | null = null;
     let rumble: ReturnType<typeof fx.sfx> = null;
 
-    /* ═════ BEAT 1 — hell arrives ═════ */
+    /* ════ ACT I · PRESAGIO ═══════════════════════════════════════════════════════════════════ */
+
+    c.begin();
+    c.blackout(0, { ambience: 0.06, exposure: 0.82, key: 0.34, duration: 0.3 });
     tl.call(() => {
-      rumble = fx.sfx(sfxKey, { volume: 0.95 });
-      fx.ambience(0.06, 0.5);
+      rumble = fx.sfx(sfxKey, { volume: 0.9 });
       fx.key({ color: BLOOD, intensity: 0.34, angle: 0.16, duration: 0.5 });
       fx.haze(BLOOD, 0.6, 0.55);
       fx.post('saturation', 1.05, 0.5);
       fx.pedestalGlow('#B3200C', 1.6, 0.5);
-      void fx.cameraTo(DREAD_A, { duration: 0.32, ease: 'power2.out' });
       stopEmbers = fx.stream({
-        rate: 46,
-        duration: 1.05,
+        rate: 40,
+        duration: T_HUSH,
         count: 0,
         at: [pedestalTop.x, TABLE_TOP + 0.2, pedestalTop.z + 0.3],
         spread: [3.4, 0.12, 2.0],
@@ -780,15 +1046,17 @@ const ripAndTear: CinematicDef = {
       });
     }, [], 0);
 
-    // the sigil burns itself in and spins up like a target lock
+    /* S1 · the sigil, from straight above: it burns itself in and spins up like a target lock */
+    c.shot(0, CRANE_A, { to: CRANE_B, hold: T_S2 + 0.05, ease: 'sine.out' });
+    c.caption(0.12, { line: 'Sono rabbia. Brutali. Senza pietà.', original: 'They are rage, brutal, without mercy.', hold: 0.72 });
     sigil.heat.value = 0.5;
-    tl.to(sigil.draw, { value: 1, duration: 0.4, ease: 'power1.inOut' }, 0.04);
+    tl.to(sigil.draw, { value: 1, duration: 0.46, ease: 'power1.inOut' }, 0.04);
     tl.to(sigil.inten, { value: 3, duration: 0.28, ease: 'power2.out' }, 0.04);
-    tl.to(sigil.inten, { value: 3.6, duration: 0.6, ease: 'power2.in' }, 0.5);
-    tl.to(sigil.heat, { value: 1.0, duration: 1.0, ease: 'power1.in' }, 0.08);
-    tl.to(sigil.mesh.rotation, { z: 2.6, duration: 1.04, ease: 'power2.in' }, 0.08);
+    tl.to(sigil.inten, { value: 3.6, duration: T_IMPACT - 0.6, ease: 'power2.in' }, 0.6);
+    tl.to(sigil.heat, { value: 1.0, duration: 1.8, ease: 'power1.in' }, 0.08);
+    tl.to(sigil.mesh.rotation, { z: 4.4, duration: T_IMPACT - 0.08, ease: 'power2.in' }, 0.08);
 
-    // heartbeat: lub · dub · DUB — haze, key, red under-glow on the stone, a little shake, dust off the ceiling
+    // heartbeat: lub (over the sigil) · DUB (on the horde) — haze, key, red under-glow on the stone
     const dust = (count: number): void =>
       fx.burst({
         count,
@@ -807,28 +1075,34 @@ const ripAndTear: CinematicDef = {
     tl.call(() => {
       fx.haze(BLOOD, 0.85, 0.6);
       fx.key({ intensity: 0.56, duration: 0.06 });
-      fx.shake(0.12);
+      fx.shake(0.08);
       fx.pedestalGlow(HELL, 2.4, 0.08);
       light(hellLight, { color: '#FF2A08', intensity: 20, attack: 0.07, duration: 0.45, distance: 9 });
-      dust(36);
-    }, [], T_DUB);
+      fx.sfx('clash_hit', { volume: 0.22, rate: 0.45 });
+    }, [], T_LUB);
     tl.call(() => {
       fx.key({ intensity: 0.38, duration: 0.25 });
       fx.pedestalGlow('#B3200C', 1.6, 0.25);
-    }, [], T_DUB + 0.1);
+    }, [], T_LUB + 0.1);
+
+    /* S2 · the horde: eyes open in the dark of the vault */
+    c.shot(T_S2, HORDE_A, { to: HORDE_B, hold: T_S3 - T_S2 + 0.05, ease: 'sine.inOut' });
+    tl.call(() => fx.sfx('vfx_shadow', { volume: 0.42, rate: 0.6 }), [], T_EYES);
+    tl.fromTo(horde.open, { value: 0 }, { value: 1, duration: 0.56, ease: 'power1.in', immediateRender: false }, T_EYES);
     tl.call(() => {
       fx.haze('#D8200E', 0.95, 0.8);
       fx.key({ intensity: 0.56, duration: 0.06 });
-      fx.shake(0.18);
+      fx.shake(0.16);
       fx.pedestalGlow(HELL, 3, 0.08);
       light(hellLight, { color: '#FF2A08', intensity: 32, attack: 0.06, duration: 0.5, distance: 10 });
       dust(48);
-    }, [], T_DUB2);
-    tl.call(() => fx.key({ intensity: 0.42, duration: 0.2 }), [], T_DUB2 + 0.1);
+      fx.sfx('clash_hit', { volume: 0.42, rate: 0.4 });
+    }, [], T_DUB);
+    tl.call(() => fx.key({ intensity: 0.42, duration: 0.2 }), [], T_DUB + 0.1);
+    c.tableQuake(T_DUB, { height: 0.05, tilt: 0.04, duration: 0.34, stagger: 0.008 });
 
-    /* ═════ BEAT 2 — the meteor ═════ */
-    tl.call(() => void fx.cameraTo(LOOK_UP, { duration: LOOK_UP_DUR, ease: 'power2.inOut' }), [], T_LOOK_UP);
-    // "what's that?" — a star blooms in the haze, then ignites into the meteor
+    /* S3 · "what's that?" — a star in the haze; the horde sees it coming and shuts its eyes */
+    c.shot(T_S3, LOOK_UP_A, { to: LOOK_UP_B, hold: T_S4 - T_S3 + 0.05, ease: 'sine.inOut' });
     tl.to(glint.opacity, { value: 1, duration: 0.05, ease: 'power2.out' }, T_GLINT);
     tl.fromTo(glint.mesh.scale, { x: 0.3, y: 0.3, z: 1 }, { x: 2.9, y: 2.9, z: 1, duration: 0.12, ease: 'power3.out', immediateRender: false }, T_GLINT);
     tl.to(glint.mesh.scale, { x: 1.6, y: 1.6, z: 1, duration: 0.1, ease: 'power2.in' }, T_GLINT + 0.12);
@@ -837,6 +1111,7 @@ const ripAndTear: CinematicDef = {
     tl.to(glint.mesh.scale, { x: 3.2, y: 3.2, z: 1, duration: 0.06, ease: 'power2.out' }, T_DROP);
     tl.to(glint.opacity, { value: 0, duration: 0.14, ease: 'power2.in' }, T_DROP + 0.02);
     tl.call(() => {
+      fx.sfx('mythic_star', { volume: 0.32, rate: 0.72 });
       fx.burst({
         count: 14,
         at: start,
@@ -852,7 +1127,12 @@ const ripAndTear: CinematicDef = {
         intensity: 3,
       });
     }, [], T_GLINT);
+    // the only thing they fear: every eye snaps wide… and shuts, in a panic
+    tl.to(horde.startle, { value: 0.55, duration: 0.05, ease: 'power2.out' }, T_GLINT + 0.02);
+    tl.fromTo(horde.fear, { value: 0 }, { value: 1, duration: 0.34, ease: 'power1.in', immediateRender: false }, T_GLINT + 0.09);
+    tl.set(horde.mesh, { visible: false }, T_S4 + 0.1);
 
+    // the meteor: out of the star, a fireball
     tl.set(slab.group.position, { x: start.x, y: start.y, z: start.z }, T_DROP - 0.01);
     tl.set(
       slab.group.rotation,
@@ -865,6 +1145,7 @@ const ripAndTear: CinematicDef = {
       speed = 0;
       syncMeteor(0, false);
       followLight = light(meteorPos, { color: FLAME, intensity: 30, attack: FALL - 0.03, duration: 0.25, distance: 10 });
+      fx.sfx('vfx_flame', { volume: 0.5, rate: 0.85 });
       fx.burst({ count: 1, at: meteorPos, life: 0.25, size: 1.4, endScale: 1.8, color: GOLD_FIRE, shape: 'dot', intensity: 2.4 });
       // streaks start behind the case (local -z), so their hot heads never paint over the portrait
       stopTrailA = fx.trail(slab.group, { color: FLAME, width: 0.35, length: 16, intensity: 1.6, offset: [0, 0, -0.15] });
@@ -895,21 +1176,24 @@ const ripAndTear: CinematicDef = {
       T_DROP,
     );
 
-    // the camera drops with it; the whoosh comes in
-    tl.call(() => void fx.cameraTo(SLAM, { duration: T_IMPACT - T_CAM_DROP, ease: 'power2.in' }), [], T_CAM_DROP);
-    tl.call(() => fx.sfx('card_whoosh', { volume: 0.85, rate: 0.6 }), [], T_WHOOSH);
+    /* ════ ACT II · MANIFESTAZIONE ═══════════════════════════════════════════════════════════ */
 
-    // the hush: everything goes quiet and dark except the fireball
+    /* S4 · the drop: low by the table edge, then a whip-tilt down onto the pedestal */
+    c.shot(T_S4, DROP);
+    c.move(T_TILT, SLAM, T_IMPACT - T_TILT, 'power2.in');
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.85, rate: 0.6 }), [], T_S4 + 0.06);
+    // the hush: everything goes quiet and dark except the fireball… which crawls in, in slow motion
     tl.call(() => {
       rumble?.stop(0.08);
       rumble = null;
       fx.ambience(0, 0.08);
       fx.key({ intensity: 0.05, duration: 0.08 });
-      fx.post('exposure', 0.82, 0.08);
+      fx.post('exposure', 0.8, 0.08);
       stopEmbers?.();
     }, [], T_HUSH);
+    c.ramp(T_RAMP_FALL, 0.25, { in: 0.04, hold: 0.14, out: 0.05 });
 
-    /* ═════ BEAT 3 — impact ═════ */
+    /* IMPACT — the hero landing */
     tl.call(() => {
       following = false;
       // the meteor light is still at its peak: park it behind the slab so it backlights instead of burning the face
@@ -1031,8 +1315,7 @@ const ripAndTear: CinematicDef = {
         intensity: 0.6,
         spin: [-1, 1],
       });
-      // smoke: a few big, slow puffs billowing up on both flanks of the slab and behind it (never in front of
-      // the portrait); they read against the red haze
+      // smoke: big, slow puffs billowing up on both flanks of the slab and behind it (never in front of the portrait)
       for (const side of [-1, 1]) {
         fx.burst({
           count: 6,
@@ -1073,7 +1356,7 @@ const ripAndTear: CinematicDef = {
         const d = Math.hypot(sp.x - pedestalTop.x, sp.z - pedestalTop.z);
         const k = Math.max(0, 1 - d / 10);
         const delay = ringArrival(d);
-        fx.jolt(s.group, { height: 0.12 + 0.22 * k, tilt: 0.16, duration: 0.55, delay });
+        fx.jolt(s.group, { height: 0.16 + 0.26 * k, tilt: 0.2, duration: 0.6, delay });
         fx.burst({
           count: 10,
           at: [sp.x, TABLE_TOP + 0.1, sp.z],
@@ -1109,8 +1392,8 @@ const ripAndTear: CinematicDef = {
       // heat embers + slow smoke for the aftermath: the embers well up from the crack BEHIND the case (the
       // slab occludes them), so they rise past its edges and over its top but never drift across the portrait
       fx.stream({
-        rate: 80,
-        duration: 1.25,
+        rate: 70,
+        duration: 2.1,
         count: 0,
         at: emberBack,
         spread: [0.95, 0.03, 0.24],
@@ -1127,7 +1410,7 @@ const ripAndTear: CinematicDef = {
       for (const side of [-1, 1])
         fx.stream({
           rate: 4,
-          duration: 1.1,
+          duration: 1.7,
           count: 0,
           at: [pedestalTop.x + side * 1.05, pedestalTop.y + 0.05, pedestalTop.z - 0.6],
           spread: [0.3, 0.05, 0.4],
@@ -1162,18 +1445,17 @@ const ripAndTear: CinematicDef = {
     tl.to(slab.body.scale, { x: 1, y: 1, z: 1, duration: 0.3, ease: 'power2.out' }, T_IMPACT + 0.06);
     rattle(ctx, tl, T_IMPACT + 0.06, 0.035, 0.3, 9);
 
-    /* ═════ BEAT 4 — it stands up in the lava light ═════ */
+    /* S5 · the crater: wide over P2's row, the blast ring flings every slab on the table */
+    c.shot(T_S5, CRATER_A, { to: CRATER_B, hold: T_S6 - T_S5 + 0.05, ease: 'power2.out' });
     tl.call(() => {
-      fx.key({ intensity: 0.72, duration: 0.8 });
-      fx.ambience(0.14, 0.9);
-      void fx.cameraTo(STAND, { duration: 1.05, ease: 'power2.inOut' });
-    }, [], T_RISE - 0.1);
-    tl.to(slab.group.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: 0.58, ease: 'power3.inOut' }, T_RISE);
-    tl.to(slab.group.rotation, { x: rest.rotation.x, y: rest.rotation.y, z: rest.rotation.z, duration: 0.58, ease: 'power3.inOut' }, T_RISE);
+      fx.sfx('card_place', { volume: 0.4, rate: 0.85, delay: 0.12 });
+      fx.sfx('card_place', { volume: 0.32, rate: 1.05, delay: 0.3 });
+    }, [], T_S5);
 
-    // the crack breathes: three heartbeats of lava light
+    // the crack breathes: heartbeats of lava light
     LAVA_BEATS.forEach((t, i) => {
-      const k = 1 - i * 0.18;
+      const k = 1 - Math.min(i, 2) * 0.16;
+      const last = i === LAVA_BEATS.length - 1;
       tl.to(pulse, { value: 0.75 * k, duration: 0.12, ease: 'power2.out' }, t);
       tl.to(pulse, { value: 0, duration: 0.28, ease: 'power2.in' }, t + 0.12);
       tl.call(() => {
@@ -1185,8 +1467,7 @@ const ripAndTear: CinematicDef = {
           at: disc,
           ring: { radius: [0.1, 0.8] },
           velocity: { dir: [0, 1, 0], cone: 0.3, speed: [1.2, 2.6] },
-          // the second beat's embers burn out before the final read of the portrait
-          life: i === 1 ? [0.3, 0.5] : [0.4, 0.8],
+          life: [0.4, 0.8],
           size: [0.025, 0.05],
           color: [MOLTEN, WHITE_HOT],
           gravity: -0.6,
@@ -1195,15 +1476,91 @@ const ripAndTear: CinematicDef = {
           hot: 0.8,
           intensity: 3,
         };
-        // the last heartbeat lands in the final read: its embers well up behind the case, along its flanks
-        if (i === 2)
+        // the slab is standing from the second beat on: its embers well up behind the case, along its flanks
+        if (i >= 1)
           fx.burst({ ...lavaEmbers, at: emberBack, ring: undefined, spread: [0.9, 0.03, 0.2], velocity: { dir: [0, 1, 0], cone: 0.2, speed: [1.2, 2.6] } });
         else fx.burst(lavaEmbers);
       }, [], t);
-      tl.call(() => fx.pedestalGlow('#B3200C', 2, 0.28), [], t + 0.12);
+      tl.call(() => fx.pedestalGlow('#B3200C', last ? 1.4 : 2, 0.28), [], t + 0.12);
     });
 
-    /* ═════ BEAT 4b — the Crucible: drawn while standing, one cut over the top, snapped back ═════ */
+    /* S6 · it stands up in the lava light — and the Slayer rises behind it, colossal */
+    c.shot(T_S6, GIANT_A, { to: GIANT_B, hold: T_S7 - T_S6 + 0.06, ease: 'sine.inOut' });
+    tl.call(() => {
+      fx.key({ intensity: 0.72, duration: 0.8 });
+      fx.ambience(0.14, 0.9);
+      fx.sfx('mythic_charge', { volume: 0.38, rate: 0.7 });
+      fx.sfx('vfx_flame', { volume: 0.4, rate: 0.6 });
+    }, [], T_S6);
+    tl.to(slab.group.position, { x: rest.position.x, y: rest.position.y, z: rest.position.z, duration: 0.58, ease: 'power3.inOut' }, T_RISE);
+    tl.to(slab.group.rotation, { x: rest.rotation.x, y: rest.rotation.y, z: rest.rotation.z, duration: 0.58, ease: 'power3.inOut' }, T_RISE);
+
+    const GIANT_AT = new THREE.Vector3(0, 3.3, -4.6);
+    const giant = makeGiant(fx, c.portrait.texture, 5.8);
+    giant.mesh.position.copy(GIANT_AT);
+    giant.warp.value = 0.35;
+    giant.mesh.visible = false;
+    tl.set(giant.mesh, { visible: true }, T_S6 + 0.02);
+    tl.fromTo(giant.reveal, { value: 0 }, { value: 1, duration: 0.5, ease: 'power2.out', immediateRender: false }, T_S6 + 0.02);
+    tl.fromTo(giant.mesh.position, { y: GIANT_AT.y - 0.3 }, { y: GIANT_AT.y + 0.15, duration: T_SWING - T_S6, ease: 'sine.out', immediateRender: false }, T_S6 + 0.02);
+    tl.fromTo(giant.mesh.scale, { x: 0.92, y: 0.92 }, { x: 1, y: 1, duration: T_SWING - T_S6, ease: 'power2.out', immediateRender: false }, T_S6 + 0.02);
+    tl.to(giant.visor, { value: 1, duration: 0.08, ease: 'power2.out' }, T_VISOR - 0.04);
+    tl.to(giant.visor, { value: 0.45, duration: 0.4, ease: 'power2.in' }, T_VISOR + 0.1);
+    // the Crucible's red light takes over: the giant sinks back into the smoke, then the cut tears it away
+    tl.to(giant.intensity, { value: 0.58, duration: 0.22, ease: 'power2.out' }, T_CRUCIBLE);
+    tl.to(giant.reveal, { value: 0, duration: 0.26, ease: 'power2.in' }, T_SWING + 0.03);
+    tl.set(giant.mesh, { visible: false }, T_SWING + 0.36);
+    // the giant's visor catches the light
+    const visorFlare = c.flare(T_VISOR, [0, 5.8, -4.5], { color: '#DFFFE6', width: 3.4, height: 0.32, intensity: 2.6, in: 0.05, out: 0.55, peak: 1 });
+    tl.call(() => {
+      giant.mesh.updateWorldMatrix(true, false);
+      visorFlare.mesh.position.set((VISOR_IMG[0] - 0.5) * giant.width, (0.5 - VISOR_IMG[1]) * giant.height, 0.05);
+      giant.mesh.localToWorld(visorFlare.mesh.position);
+    }, [], T_VISOR - 0.02);
+    c.caption(T_S6 + 0.08, {
+      line: 'Ma tu… tu sarai peggio. Strappa e lacera.',
+      original: 'But you… you will be worse. Rip and tear, until it is done.',
+      hold: 0.4,
+    });
+
+    // the super-art cut-in: the visor of the Praetor helmet, a light sweep crossing it
+    const band = c.cutIn(T_CUTIN, {
+      focus: VISOR_IMG,
+      zoom: 0.21,
+      from: 'left',
+      y: 0.3,
+      height: 0.24,
+      slant: 7,
+      colorA: '#2A0704',
+      colorB: HELL,
+      label: 'CRUCIBLE',
+      sublabel: 'lama del crogiolo',
+      labelFont: 'display',
+      in: 0.12,
+      hold: 0.3,
+      out: 0.12,
+      seed: 13,
+    });
+    {
+      const g = band.geom;
+      const vp = band.toWindow(VISOR_IMG[0], VISOR_IMG[1]);
+      const vw = g.imgW * 0.24;
+      const vh = g.imgH * 0.075;
+      const visor = el(
+        'div',
+        { position: 'absolute', left: `${vp.x - vw / 2}px`, top: `${vp.y - vh / 2}px`, width: `${vw}px`, height: `${vh}px`, overflow: 'hidden', borderRadius: '45%', mixBlendMode: 'screen' },
+        band.art,
+      );
+      const bar = el(
+        'div',
+        { position: 'absolute', top: '0', bottom: '0', width: '42%', left: '-50%', background: 'linear-gradient(100deg, rgba(0,0,0,0), rgba(214,255,226,0.95), rgba(0,0,0,0))' },
+        visor,
+      );
+      tl.fromTo(bar, { left: '-50%' }, { left: '110%', duration: 0.24, ease: 'power2.inOut', immediateRender: false }, T_CUTIN + 0.12);
+    }
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.4, rate: 1.2 }), [], T_CUTIN);
+
+    /* the Crucible: drawn standing, one cut over the top (in slow motion), snapped back */
     tl.call(() => {
       placeCrucible();
       fx.sfx('mythic_sword_draw', { volume: 0.8, rate: 0.72 });
@@ -1227,16 +1584,20 @@ const ripAndTear: CinematicDef = {
     tl.fromTo(crucible.ext, { value: 0 }, { value: 1, duration: 0.12, ease: 'power3.out', immediateRender: false }, T_CRUCIBLE);
     tl.fromTo(crucible.flare, { value: 2.2 }, { value: 1, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_CRUCIBLE);
     // wind back, then the cut: a whip over the top of the case (it passes behind it), right to left
-    tl.to(swing, { a: A_WIND, duration: 0.12, ease: 'power2.inOut' }, T_SWING - 0.12);
+    tl.to(swing, { a: A_WIND, duration: 0.1, ease: 'power2.inOut' }, T_SWING - 0.1);
     tl.set(crucible.smear, { value: 1 }, T_SWING);
     tl.to(swing, { a: A_CUT, duration: SWING_DUR, ease: 'power3.out' }, T_SWING);
     tl.to(crucible.flare, { value: 1.7, duration: 0.05, ease: 'power2.out' }, T_SWING);
     tl.to(crucible.flare, { value: 1, duration: 0.2, ease: 'power2.in' }, T_SWING + 0.06);
     tl.to(crucible.smear, { value: 0, duration: 0.22, ease: 'power2.in' }, T_SWING + SWING_DUR * 0.6);
+    c.ramp(T_SWING - 0.01, 0.28, { in: 0.04, hold: 0.2, out: 0.16 });
     tl.call(() => {
       fx.sfx('vfx_slash', { volume: 0.85, rate: 0.78 });
       fx.shake(0.1);
     }, [], T_SWING);
+    // the cut tears the giant apart
+    tl.to(giant.glitch, { value: 0.85, duration: 0.06, ease: 'power2.out' }, T_SWING + 0.04);
+    tl.to(giant.opacity, { value: 0.7, duration: 0.06, ease: 'power2.out' }, T_SWING + 0.04);
     // the point bites the pedestal on the far side: a spray of crimson and molten sparks
     tl.call(() => {
       placeCrucible();
@@ -1281,14 +1642,36 @@ const ripAndTear: CinematicDef = {
       });
     }, [], T_RETRACT + 0.1);
 
-    // locked at rest: the armour-green aura peels off the case (gone before the final read)
+    /* ════ ACT III · HERO FRAME ══════════════════════════════════════════════════════════════ */
+
+    /* S7 · locked at rest: the Praetor-green aura peels off the case, title */
+    c.shot(T_S7, HERO_A, { roll: 0.05, rollTo: 0, hold: 0.3 });
+    c.move(T_HERO + 0.06, SHOT.mythic(), T_SETTLE - T_HERO + 0.1, 'power2.inOut');
+    c.lightsUp(T_S7, { ambience: 0.2, exposure: 0.95, key: 1.0, duration: 0.2 });
     tl.call(() => {
-      ctx.slab.pulse(3.6, 0.8);
-      const g = fx.ghost(slab, { color: ARMOUR_GLOW, opacity: 0.85, intensity: 2.2, portrait: 0, duration: 0.4 });
-      fx.tween(g.object.scale, { x: 1.2, y: 1.13, z: 1, duration: 0.34, ease: 'power2.out' });
-      fx.tween(g.opacity, { value: 0, duration: 0.3, ease: 'power2.in' });
+      fx.sfx('clash_hit', { volume: 0.45, rate: 0.72 });
+      const g = fx.ghost(slab, { color: ARMOUR_GLOW, opacity: 0.85, intensity: 2.2, portrait: 0, duration: 0.42 });
+      fx.tween(g.object.scale, { x: 1.2, y: 1.13, z: 1, duration: 0.36, ease: 'power2.out' });
+      fx.tween(g.opacity, { value: 0, duration: 0.32, ease: 'power2.in' });
       fx.shockwave(disc.clone().setY(disc.y + 0.01), { color: ARMOUR_GLOW, radius: 1.5, duration: 0.4, facing: 'y', intensity: 1.6, thickness: 0.06 });
-    }, [], T_STAND);
+    }, [], T_HERO);
+    c.heroFrame(T_HERO);
+    // the red-hazed vault blooms hard: a softer flash and key than the kit's default
+    tl.call(() => {
+      fx.flash('#FFE6C8', 0.07, 0.25);
+      fx.key({ color: '#FFD6B0', intensity: 1.2, duration: 0.15 });
+      fx.edgeGlow('#E6B84C', 0.26, 0.06);
+      fx.post('bloomStrength', 0.78, 0.1);
+    }, [], T_HERO);
+    tl.call(() => fx.post('edgeGlow', 0.08, 0.7), [], T_HERO + 0.14);
+
+    // a green-white glint runs across the visor on the portrait
+    tl.call(() => {
+      const p = slabPoint(ctx, VISOR_SLAB[0], VISOR_SLAB[1], 0.1, new THREE.Vector3());
+      fx.burst({ count: 1, at: p, life: 0.34, size: 0.24, endScale: 0.3, color: '#E4FFE8', shape: 'star', intensity: 2.2, spin: 3 });
+      fx.burst({ count: 1, at: p, life: 0.26, size: 0.1, endScale: 2.0, color: '#C8FFD8', shape: 'ring', intensity: 1.6 });
+      fx.sfx('mythic_glass', { volume: 0.14, rate: 1.5 });
+    }, [], T_VISOR_GLINT);
 
     // the lava cools after the cut (the director disposes the scope 1.6 s after the end)
     tl.call(() => {
@@ -1296,7 +1679,7 @@ const ripAndTear: CinematicDef = {
       fx.tween(scorchAmt, { value: 0, duration: 1.2, ease: 'power2.in' });
     }, [], T_FADE);
 
-    settle(ctx, tl, T_SETTLE, 0.2);
+    settle(ctx, tl, T_SETTLE, 0.21);
     tl.call(() => {
       ended = true;
     }, [], T_END);

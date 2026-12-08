@@ -23,6 +23,7 @@ import {
   vertexStage,
   mx_noise_float,
   texture,
+  cameraPosition,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
@@ -30,43 +31,62 @@ import type { Slab } from '../../engine/SlabFactory';
 import type { FxScope } from '../VFXManager';
 import { PEDESTAL } from '../../engine/layout';
 import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, overlayRoot, el, BAR, OVERLAY_FONTS } from '../cutscene';
 
 /**
- * CROCE DI ASHINA — Isshin, il Santo della Spada (Sekiro: Shadows Die Twice).
- * ~2.63 s timeline (+0.45 s director prelude, + ~0.18 s of hit-stop).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  CROCE DI ASHINA — Isshin, il Santo della Spada (Sekiro: Shadows Die Twice)     ~5.9 s
+ * ─────────────────────────────────────────────────────────────────────────────
  *
- * The vault becomes the susuki field below Ashina Castle at dusk: a low sun behind the pedestal, a sky of
- * amber, crimson and indigo, and ~2 000 instanced pampas blades (tussocks of arching leaves + feathery plumes
- * that catch the backlight) grown out of the basalt in a wave from the pedestal. Isshin is a dark silhouette
- * standing waist-deep in the grass until the very end.
+ * The vault becomes the susuki field below Ashina Castle at dusk — the arena of the final duel: a low sun, a sky
+ * of amber, crimson and indigo, ~2 000 instanced pampas blades (arching tussocks + feathery plumes that catch the
+ * backlight) grown out of the basalt. The old master is a dark silhouette until the lightning lights him.
+ * Grammar: a samurai film — long silences, telephoto, one cut per idea, violence that lands a beat late.
  *
- *  0.00  DUSK. The sky fades in, the field grows outward, a gust runs across it left to right (bending band),
- *        pampas fluff and sun motes drift downwind. Low camera in the grass. The slab stands up out of it,
- *        dimmed to a silhouette against the setting sun.
- *  0.30  Koiguchi: a thumb pushes the tsuba (click + glint at the hip). The wind dies. Silence.
- *  0.44  The draw (Isshin's sword-draw SFX) — the camera creeps in to chest height.
- *  0.50  BEAT 1 · ASHINA CROSS. Two instantaneous cuts, 60 ms apart, write a huge calligraphic X of red-white
- *        light (dry-brush strokes: pressed at the start, frayed at the flick), sparks spat sideways, dutch snaps,
- *        a micro hit-stop. The X hangs, cooling from white to blood red; the field holds perfectly still.
- *  0.76  The cut lands late: the X flares and blows apart into a pressure wave that runs through the grass to
- *        the edges of the table (blades whip outward as the front passes, fluff and straw are torn off band by
- *        band, the placed slabs tick as it reaches them).
- *  0.92  危 — Sekiro's perilous-attack kanji flashes red over his head (edge glow, ominous chime).
- *  1.04  BEAT 2 · Jumonji spear sweep: a 250° crescent of steel and amber skims the field at hip height around
- *        the pedestal, the grass is combed tangentially and mown (straw, plumes, sparks along the arc), the
- *        silhouette whirls once with it; whip-pan to a lateral wide.
- *  1.31  Three matchlock shots (right into the grass, one whizzing past the lens, left into the grass): muzzle
- *        stars, sparks, tracer streaks, smoke puffs hanging in the dusk light, the grass flaring around the
- *        muzzle, impact sprays of straw and dust, recoil on every shot.
- *  1.54  BEAT 3 · The storm: the sky turns violet-black, rain, the wind rises the other way. Low heroic angle.
- *  1.61  The blade is raised overhead; violet arcs start crawling on it.
- *  1.78  Lightning strikes the blade (double bolt from the sky, sky + field flicker violet, hit-stop, thunder).
- *  1.93  The charged blade is swung down (red-violet arc): the strike hits the ground and the grass flattens in an
- *        expanding ring, violet fissures on the pedestal, ground lightning runs out through the field, crane up
- *        to a high reveal — and the slab is finally lit, crackling with red-violet lightning around its frame.
- *  2.08  The storm passes: lights return, a last glimpse of dusk, the wind comes back.
- *  2.16  The field sinks back into the basalt, the sky fades; the portrait reads clean from 2.28.
- *  2.42  Settle at rest (timeline ends at 2.63).
+ *  I · PRESAGIO
+ *  S1 0.00–1.04  LOW 3/4 IN THE GRASS (P1 side), slow creep · «THE HUSK». Sky and field grow out of the basalt, a
+ *                gust runs across. A figure kneels slumped on the pedestal — Genichiro, dead — when a blade BURSTS
+ *                OUT OF HIS BACK (0.34: steel streak, blood-red spray, the body jerks). The husk crumbles into
+ *                black smoke and out of it the old man rises, unhurried (0.50 → 1.1). Sekiro's boss HUD fades in
+ *                top-left: «Isshin, il Santo della Spada», the vitality bar filling, three red deathblow markers.
+ *                Caption — Isshin's teaching, the game's own motto: «L'esitazione è sconfitta.» (迷えば、敗れる).
+ *                SFX: wind (vfx_stealth), thrust (vfx_slash + clash_crack low), husk (vfx_shadow).
+ *  S2 1.04–1.74  TELEPHOTO, long lens from far down the field · «THE SUN». The silhouette stands dead centre in
+ *                a huge setting sun (disc moved behind him, heat shimmer), plumes in the foreground. Koiguchi
+ *                (1.28): the thumb pushes the tsuba — *click*, glint at the hip — and the wind DIES; the field
+ *                freezes. 1.56: the draw (his own mythic_sword_draw).
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 1.74–2.50  FRONTAL MEDIUM, chest height, creeping in · «ASHINA CROSS». Two instantaneous iai cuts 60 ms
+ *                apart write a huge calligraphic X of red-white dry-brush light (pressed at the start, frayed at
+ *                the flick), dutch snaps, micro hit-stop, 葦名十字 brushed at the side. The X hangs, cooling to
+ *                blood red… and the cut lands LATE (2.08): SPEED RAMP 0.3× as the X blows apart into a pressure
+ *                wave that whips through the grass to the edge of the table, straw and fluff torn off band by
+ *                band, the placed slabs ticking as the front reaches them.
+ *  S4 2.50–3.36  WIDE, HIGH 3/4 from P2's side · «KENSEI». Isshin towers in the dusk sky behind the castle
+ *                field (giant duotone apparition, blood-black shadows / amber light) while the fighting-game
+ *                CUT-IN crosses on his eyes under the kabuto: 剣聖 · il santo della spada. 危 — Sekiro's
+ *                perilous-attack kanji — flashes red over his head (2.84), and the JŪMONJI SPEAR sweep follows
+ *                (2.94): a 250° crescent of steel and amber mows the field around the pedestal, the silhouette
+ *                whirls once with it.
+ *  S5 3.36–3.84  DOWN THE BARREL · «THE MATCHLOCK». Yes, Isshin uses a gun: three shots — into the grass, one
+ *                whizzing past the lens, into the grass — muzzle stars, tracers, smoke hanging in the dusk light,
+ *                recoil on every shot.
+ *  S6 3.84–4.23  LOW HEROIC, dutch · «THE STORM». The sky turns violet-black, rain, the wind turns. The blade
+ *                is raised, violet arcs crawl on it — LIGHTNING STRIKES THE BLADE (4.08: double bolt, hit-stop,
+ *                mythic_thunder, sky and field flicker) — the charged cut comes down…
+ *
+ *  III · HERO FRAME
+ *  S7 4.23–5.91  CRANE, top-down, on the impact: the field is laid flat in an expanding ring, violet fissures on
+ *                the pedestal, ground lightning runs out through the grass, every slab on the table jumps — and the
+ *                camera swoops down to the slab, finally LIT, red-violet lightning crawling on its frame. The storm
+ *                passes, dusk returns: HERO FRAME + title at 4.90; the field sinks back into the basalt as the camera
+ *                settles on the mythic pose. settle 5.66 → 5.88.
+ *
+ *  Source nods: Isshin emerging from Genichiro's body (the blade out of his back) · the pampas field under the
+ *  setting sun · «Hesitation is defeat» · the Ashina Cross iai · the 危 perilous kanji and the jūmonji spear sweep
+ *  you must jump · the matchlock («Isshin used a gun») · the phase-3 storm and the lightning he channels through
+ *  his blade · the boss HUD with deathblow markers · 剣聖 Kensei.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -82,6 +102,7 @@ const DUSK_RED = '#8C2A1E';
 const DUSK_HAZE = '#5C2C22';
 const BLOOD = '#B5121E';
 const BLOOD_HOT = '#FF4B3E';
+const BLOOD_DARK = '#4A0608';
 const CROSS_HOT = '#FFF1E6';
 const PERIL_RED = '#E0141E';
 const VIOLET = '#8C58FF';
@@ -92,43 +113,72 @@ const STRAW_DARK = '#6E5A3A';
 const FLUFF = '#EADBC0';
 const FLUFF_DIM = '#C7B08C';
 const SMOKE = '#6E655B';
+const HUSK = '#17110F';
 const DUST = '#8C8173';
 const RAIN = '#B8AEDC';
 const RAIN_DIM = '#857CA8';
 
-/* ── camera ──────────────────────────────────────────────────────────────── */
-/** Lying in the grass, the slab against the low sun. */
-const FIELD: CameraPose = { position: [-1.35, 0.9, 4.35], target: [0.05, 1.15, -0.55], fov: 40 };
-/** Creeping in for the draw, chest height. */
+/* ── camera (shots) ──────────────────────────────────────────────────────── */
+/** S1 · low in the grass, 3/4 from P1's side, creeping in. */
+const HUSK_A = orbit({ target: [0, 0.98, -0.55], yaw: -34, pitch: 1, dist: 4.7, fov: 40 });
+const HUSK_B = orbit({ target: [0, 1.14, -0.55], yaw: -25, pitch: 2, dist: 4.05, fov: 38 });
+/** S2 · telephoto from far down the field: the silhouette in the setting sun. */
+const SUN_A: CameraPose = { position: [0.32, 0.96, 7.6], target: [0, 1.44, -0.55], fov: 18.6 };
+const SUN_B: CameraPose = { position: [0.24, 0.99, 7.15], target: [0, 1.46, -0.55], fov: 17.8 };
+/** Where the sun sits for S2: on the line from SUN_A through the head of the slab, on the sky plane. */
+const SUN_AIM: readonly [number, number, number] = [0, 1.5, -0.55];
+const SUN_TELE_R = 1.95;
+/** S3 · frontal medium, chest height (the X faces this point). */
 const DRAW: CameraPose = { position: [-0.3, 1.22, 3.5], target: [0, 1.4, -0.55], fov: 38 };
-/** Lateral wide for the spear sweep. */
-const SPEAR: CameraPose = { position: [2.8, 1.6, 3.45], target: [-0.15, 1.0, -0.55], fov: 46 };
-/** Down the barrel (looking down a little so the impacts in the grass stay in frame). */
-const GUNS: CameraPose = { position: [0.55, 1.75, 3.9], target: [0.2, 1.12, -0.55], fov: 42 };
-/** Low heroic angle on the raised blade and the storm. */
-const STORM: CameraPose = { position: [-0.25, 0.95, 4.0], target: [0.05, 2.15, -0.55], fov: 48 };
-/** High reveal: looks down on the slab by ~16°, so the glass mirrors the dark table and the portrait reads. */
-const REVEAL: CameraPose = { position: [0, 2.7, 4.35], target: [0, 1.32, -0.55], fov: 37 };
+const DRAW_B: CameraPose = { position: [-0.16, 1.27, 3.1], target: [0, 1.42, -0.55], fov: 37 };
 const DRAW_POS = new THREE.Vector3(...DRAW.position);
+/** S4 · wide and high from P2's side: the field, the giant in the sky, the spear sweep. */
+const WIDE_A = orbit({ target: [0, 2.75, -1.8], yaw: 26, pitch: 1, dist: 9.2, fov: 48 });
+const WIDE_B = orbit({ target: [0, 2.85, -1.8], yaw: 18, pitch: 2, dist: 8.3, fov: 48 });
+/** S5 · down the barrel (looking down a little so the impacts in the grass stay in frame). */
+const GUNS: CameraPose = { position: [0.55, 1.75, 3.9], target: [0.2, 1.12, -0.55], fov: 42 };
+const GUNS_B: CameraPose = { position: [0.5, 1.72, 3.6], target: [0.18, 1.14, -0.55], fov: 41 };
+/** S6 · low heroic angle on the raised blade and the storm. */
+const STORM: CameraPose = { position: [-0.25, 0.95, 4.0], target: [0.05, 2.15, -0.55], fov: 48 };
+const STORM_B: CameraPose = { position: [-0.15, 1.0, 3.55], target: [0.05, 2.25, -0.55], fov: 47 };
+/** S7 · top-down on the impact, then the swoop to the slab and the mythic pose. */
+const CRANE = SHOT.crane({ yaw: 8, pitch: 64, dist: 7.8 });
+const LAND = orbit({ yaw: -6, pitch: 4, dist: 3.95, fov: 40 });
 
 /* ── beats (timeline seconds; the director's prelude comes before 0) ─────── */
-const T_STAND = 0.06;
-const T_KOI = 0.3;
-const T_DRAW = 0.44;
-const T_CUT1 = 0.5;
-const T_CUT2 = 0.56;
-const T_WAVE = 0.76;
-const T_PERIL = 0.92;
-const T_SPEAR = 1.04;
+const T_STAND = 0.04;
+const T_THRUST = 0.34;
+const T_RISE = 0.5;
+const RISE_DUR = 0.62;
+const T_BOSS = 0.9;
+const T_S2 = 1.04;
+const T_KOI = 1.28;
+const T_DRAW = 1.56;
+const T_S3 = 1.74;
+const T_CUT1 = 1.84;
+const T_CUT2 = 1.9;
+const T_WAVE = 2.08;
+const T_S4 = 2.5;
+const T_CUTIN = 2.53;
+const T_PERIL = 2.9;
+const T_SPEAR = 3.0;
 const SPEAR_DUR = 0.24;
-const T_STORM = 1.54;
-const T_RAISE = 1.61;
-const T_STRIKE = 1.78;
-const T_SWING = 1.93;
-const T_CALM = 2.08;
-const T_SINK = 2.16;
-const T_CLEAN = 2.56;
-const T_SETTLE = 2.42;
+const T_S5 = 3.36;
+const T_STORM = 3.84;
+const T_RAISE = 3.91;
+const T_STRIKE = 4.08;
+const T_SWING = 4.23;
+const T_SWOOP = 4.46;
+const T_CALM = 4.78;
+const T_HERO = 4.9;
+const T_FINAL = 5.02;
+const T_SINK = 5.2;
+const T_CLEAN = 5.66;
+const T_SETTLE = 5.66;
+
+/** Slumped pose of the husk (offset from rest): kneeling, bowed forward, turned a little. */
+const SLUMP_OFF: readonly [number, number, number] = [0, -0.62, 0.12];
+const SLUMP_ROT: readonly [number, number, number] = [0.95, -0.25, 0.06];
 
 /* ── the delayed slash wave (expansion law shared by the grass, the ring, the torn fluff and the jolts) ── */
 const WAVE_R0 = 1.5;
@@ -161,6 +211,9 @@ const CY = Math.sin(CROSS_ANG);
 /* ── the raised blade ── */
 const BLADE_LEN = 1.6;
 
+/* ── the cut-in: between the eyes under the kabuto's brim (portrait 640 × 768: eyes at ≈ 370, 172 px) ── */
+const EYES_FOCUS: readonly [number, number] = [0.578, 0.226];
+
 /* ── matchlock ── */
 const MUZZLE = [0.6, 0.1] as const;
 const TRACER_SPEED = 38;
@@ -171,21 +224,22 @@ interface ShotSpec {
   rate: number;
 }
 const SHOTS: readonly ShotSpec[] = [
-  { t: 1.31, ground: [1.6, 0.06, 0.55], rate: 1.9 },
-  { t: 1.41, ground: null, rate: 1.78 },
-  { t: 1.51, ground: [-1.35, 0.06, 0.35], rate: 1.86 },
+  { t: 3.42, ground: [1.6, 0.06, 0.55], rate: 1.9 },
+  { t: 3.53, ground: null, rate: 1.78 },
+  { t: 3.64, ground: [-1.35, 0.06, 0.35], rate: 1.86 },
 ];
 
 /** Sky + field flicker after the strike: [dt, level]. */
 const FLICKER: readonly (readonly [number, number])[] = [
-  [0, 1.6],
+  [0, 0.9],
   [0.04, 0.35],
   [0.07, 1.2],
   [0.11, 0.25],
   [0.16, 0.6],
   [0.24, 0],
 ];
-const SPARK_T = [1.96, 2.02, 2.08, 2.15, 2.22, 2.3] as const;
+/** Red-violet lightning crawling on his frame after the strike (relative to the swing). */
+const SPARK_DT = [0.03, 0.09, 0.16, 0.24, 0.32, 0.42, 0.56, 0.7] as const;
 
 function additiveMat(fx: FxScope): THREE.MeshBasicNodeMaterial {
   return fx.track(
@@ -365,7 +419,7 @@ function makeGrass(fx: FxScope, tableSlabs: readonly Slab[]) {
   const flatR = uniform(0);
   const flatAmt = uniform(0);
   const light = uniform(0.55);
-  const rim = uniform(0.75);
+  const rim = uniform(0.62);
   const flash = uniform(0);
   const hotAmt = uniform(0);
   const hotPos = uniform(new THREE.Vector3(0, -50, 0));
@@ -456,12 +510,14 @@ function makeGrass(fx: FxScope, tableSlabs: readonly Slab[]) {
   const hd = length(wpv.sub(hotPos));
   const hot = exp(hd.mul(hd).mul(-1.1)).mul(hotAmt);
   const haze = smoothstep(-0.8, -3.4, wpv.z).mul(0.5);
+  // blades right in front of the lens read as dark foreground silhouettes, not flat bright cut-outs
+  const near = smoothstep(1.3, 3.6, length(wpv.sub(cameraPosition))).mul(0.62).add(0.38);
   const lit = baseCol
     .mul(light)
     .add(rimC.mul(rim).mul(rimTerm))
     .add(flashC.mul(flash).mul(sv.mul(0.75).add(0.25)))
     .add(hotC.mul(hot).mul(sv.mul(0.8).add(0.3)));
-  mat.colorNode = mix(lit, hazeC, haze);
+  mat.colorNode = mix(lit.mul(near), hazeC, haze);
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
@@ -478,8 +534,12 @@ const SKY_W = 44;
 const SKY_H = 20;
 const SKY_Y = 3.5;
 const HORIZON_V = (0 - (SKY_Y - SKY_H / 2)) / SKY_H;
-const SUN_U = (3.4 + SKY_W / 2) / SKY_W;
-const SUN_V = (0.85 - (SKY_Y - SKY_H / 2)) / SKY_H;
+/** World point on the sky plane → its uv (the sun is placed in world units on the backdrop). */
+const skyU = (x: number): number => (x + SKY_W / 2) / SKY_W;
+const skyV = (y: number): number => (y - (SKY_Y - SKY_H / 2)) / SKY_H;
+const SUN_X = 3.4;
+const SUN_Y = 0.85;
+const SUN_R = 0.95;
 
 function makeSky(fx: FxScope, clock: FU) {
   const opacity = uniform(0);
@@ -489,20 +549,26 @@ function makeSky(fx: FxScope, clock: FU) {
   const midC = uniform(new THREE.Color('#8E2A1C'));
   const topC = uniform(new THREE.Color('#1C1330'));
   const sunC = uniform(new THREE.Color('#FFD7A0'));
-  const stormC = uniform(new THREE.Color('#120D1F'));
+  const stormC = uniform(new THREE.Color('#1A1330'));
   const boltC = uniform(new THREE.Color(VIOLET_HOT));
   const landC = uniform(new THREE.Color('#0A0809'));
+  // the sun can be moved (and grown) per shot: behind the silhouette for the telephoto frame
+  const sunUv = uniform(new THREE.Vector2(skyU(SUN_X), skyV(SUN_Y)));
+  const sunR = uniform(SUN_R);
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }));
   const q = uv();
   const hy = q.y.sub(HORIZON_V);
   const grad = mix(mix(horizonC, midC, smoothstep(0.0, 0.09, hy)), topC, smoothstep(0.05, 0.36, hy));
-  const sr = length(q.sub(vec2(SUN_U, SUN_V)).mul(vec2(SKY_W, SKY_H)));
-  const disc = smoothstep(0.95, 0.86, sr);
-  const glow = exp(sr.mul(-0.42)).mul(0.85);
+  const sr = length(q.sub(sunUv).mul(vec2(SKY_W, SKY_H)));
+  const disc = smoothstep(sunR, sunR.mul(0.9), sr);
+  const glow = exp(sr.div(sunR).mul(-0.4)).mul(0.85);
+  // heat shimmer bands across the big disc (the low sun seen through the dusk air)
+  const shimmer = sin(q.y.mul(SKY_H * 7.0).add(clock.mul(3.0))).mul(0.5).add(0.5).mul(disc).mul(0.18);
   const n = mx_noise_float(vec3(q.x.mul(5.5).add(clock.mul(0.05)), q.y.mul(24.0), 2.7)).mul(0.5).add(0.5);
   const cloud = smoothstep(0.5, 0.8, n).mul(smoothstep(0.015, 0.08, hy)).mul(smoothstep(0.4, 0.14, hy));
-  const dusk = grad.add(sunC.mul(disc.mul(2.4).add(glow))).mul(float(1).sub(cloud.mul(0.7)));
-  const stormy = stormC.mul(1.0).add(boltC.mul(flash).mul(n.mul(0.9).add(0.3)));
+  const dusk = grad.add(sunC.mul(disc.mul(2.4).sub(shimmer).add(glow))).mul(float(1).sub(cloud.mul(0.7)));
+  // storm: a low ceiling of churning cloud banks, lit from inside by the lightning
+  const stormy = stormC.mul(n.mul(1.3).add(0.45)).add(boltC.mul(flash).mul(n.mul(0.9).add(0.3)));
   mat.colorNode = mix(mix(dusk, stormy, storm), landC, smoothstep(0.0, -0.035, hy));
   const edge = smoothstep(0.0, 0.12, q.x).mul(smoothstep(1.0, 0.88, q.x)).mul(smoothstep(1.0, 0.8, q.y));
   mat.opacityNode = opacity.mul(edge);
@@ -511,7 +577,7 @@ function makeSky(fx: FxScope, clock: FU) {
   mesh.renderOrder = 1;
   mesh.frustumCulled = false;
   fx.add(mesh);
-  return { mesh, opacity, storm, flash };
+  return { mesh, opacity, storm, flash, sunUv, sunR, sunC };
 }
 
 /* ── ASHINA CROSS: two calligraphic dry-brush strokes of red-white light in one shader ─────── */
@@ -734,19 +800,105 @@ function tearBand(fx: FxScope, r: number, n: number, delay: number): void {
   }
 }
 
+/**
+ * Sekiro's boss HUD, top-left under the letterbox: deathblow markers, the name in a plain serif, a thin vitality
+ * bar that fills as the boss arrives. DOM on the cutscene overlay (removed with the scope); animated on `tl`.
+ */
+function bossHud(fx: FxScope, tl: gsap.core.Timeline, t: number, hold: number, name: string): void {
+  const root = overlayRoot(fx);
+  const box = el(
+    'div',
+    {
+      position: 'absolute',
+      left: '5.5vw',
+      top: `calc(${BAR * 100}vh + 3vh)`,
+      width: '34vw',
+      opacity: '0',
+      fontFamily: OVERLAY_FONTS.serif,
+    },
+    root,
+  );
+  const row = el('div', { display: 'flex', alignItems: 'center', gap: '0.55vw', marginBottom: '0.8vh' }, box);
+  const dots: HTMLDivElement[] = [];
+  // Isshin's bar after Genichiro's: three deathblows left (the fight is four in all)
+  for (let i = 0; i < 3; i++) {
+    dots.push(
+      el(
+        'div',
+        {
+          width: '0.95vw',
+          height: '0.95vw',
+          minWidth: '7px',
+          minHeight: '7px',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle at 40% 35%, #FF7A64 0%, #C8161E 52%, #3A0508 100%)',
+          boxShadow: '0 0 0.7vw rgba(255,40,30,0.7)',
+          transform: 'scale(0)',
+        },
+        row,
+      ),
+    );
+  }
+  const nm = el(
+    'div',
+    {
+      marginLeft: '0.35vw',
+      color: '#EFE6D4',
+      fontSize: 'clamp(11px, 1.4vw, 20px)',
+      letterSpacing: '0.03em',
+      textShadow: '0 1px 3px rgba(0,0,0,0.95)',
+      whiteSpace: 'nowrap',
+    },
+    row,
+  );
+  nm.textContent = name;
+  const track = el(
+    'div',
+    {
+      position: 'relative',
+      height: '0.8vh',
+      minHeight: '4px',
+      background: 'rgba(8,6,6,0.62)',
+      border: '1px solid rgba(239,230,212,0.3)',
+      boxShadow: '0 1px 4px rgba(0,0,0,0.8)',
+    },
+    box,
+  );
+  const fill = el(
+    'div',
+    {
+      position: 'absolute',
+      left: '0',
+      top: '0',
+      bottom: '0',
+      width: '0%',
+      background: 'linear-gradient(180deg, #F0806E 0%, #D23A2E 35%, #8E1A16 100%)',
+      boxShadow: '0 0 6px rgba(255,70,50,0.55)',
+    },
+    track,
+  );
+  tl.fromTo(box, { opacity: 0, x: -12 }, { opacity: 1, x: 0, duration: 0.16, ease: 'power2.out', immediateRender: false }, t);
+  tl.fromTo(fill, { width: '0%' }, { width: '100%', duration: 0.55, ease: 'power2.out', immediateRender: false }, t + 0.06);
+  dots.forEach((d, i) => tl.fromTo(d, { scale: 0 }, { scale: 1, duration: 0.2, ease: 'back.out(3)', immediateRender: false }, t + 0.14 + i * 0.09));
+  tl.to(box, { opacity: 0, duration: 0.24, ease: 'power1.in' }, t + hold);
+}
+
 const ashinaCross: CinematicDef = {
   id: 'ashina-cross',
   title: 'CROCE DI ASHINA',
   subtitle: 'Isshin, il Santo della Spada — L’esitazione è sconfitta.',
   owner: 'isshin-sword-saint',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, slab, rest, character, colors, pedestalTop, tableSlabs } = ctx;
+    const c = cutscene(ctx, tl);
     const rig = ctx.sm.rig;
     const cam = fx.camera;
     const PALE = colors.secondaryHex; // #E3F2FD
     const STEEL = colors.primaryHex; // #455A64
     const drawKey = character.vfx.sfxKey || 'mythic_sword_draw';
     const C = rest.position.clone();
+    const R0 = rest.rotation;
     const dim0 = slab.dim.value;
 
     /* ── build everything up-front (pipelines compile during the prelude) ── */
@@ -755,24 +907,34 @@ const ashinaCross: CinematicDef = {
     const cross = makeCross(fx);
     const sweep = makeSweep(fx, PALE);
     const blade = makeBlade(fx, PALE);
+    const thrust = makeBlade(fx, PALE);
     const peril = makePeril(fx);
     cross.mesh.position.set(C.x, C.y + 0.02, C.z + 0.42);
     cross.mesh.lookAt(DRAW_POS);
-    // over the head in the portrait, below the HUD title band (above the slab top it hid behind the title)
-    peril.mesh.position.set(C.x, C.y + 0.36, C.z + 0.3);
-    peril.mesh.lookAt(DRAW_POS);
+    // high over his head, as in the game (read from the wide shot: scaled up)
+    peril.mesh.position.set(C.x, C.y + 1.12, C.z + 0.1);
+    peril.mesh.scale.setScalar(2.2);
     blade.pivot.position.set(C.x + 0.2, C.y + 0.78, C.z + 0.04);
+    thrust.mesh.rotation.z = 0.3;
     const crossRight = new THREE.Vector3(1, 0, 0).applyQuaternion(cross.mesh.quaternion);
     const crossUp = new THREE.Vector3(0, 1, 0).applyQuaternion(cross.mesh.quaternion);
     const crossFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(cross.mesh.quaternion);
     const amberLin = new THREE.Color(AMBER);
     const violetLin = new THREE.Color(VIOLET);
     const stormHazeLin = new THREE.Color(STORM_HAZE);
+    // the telephoto sun: on the line from the S2 camera through his head, on the sky plane
+    const sunK = (SKY_Z - SUN_A.position[2]) / (SUN_AIM[2] - SUN_A.position[2]);
+    const sunTeleX = SUN_A.position[0] + (SUN_AIM[0] - SUN_A.position[0]) * sunK;
+    const sunTeleY = SUN_A.position[1] + (SUN_AIM[1] - SUN_A.position[1]) * sunK;
 
+    const billboards = [blade.pivot, thrust.pivot] as const;
     const unHook = fx.onUpdate((dt) => {
       grass.clock.value += dt;
-      const bp = blade.pivot.position;
-      blade.pivot.rotation.y = Math.atan2(cam.position.x - bp.x, cam.position.z - bp.z);
+      for (let i = 0; i < billboards.length; i++) {
+        const pv = billboards[i]!;
+        pv.rotation.y = Math.atan2(cam.position.x - pv.position.x, cam.position.z - pv.position.z);
+      }
+      peril.mesh.quaternion.copy(cam.quaternion);
     });
 
     // the slab silhouette: dimmed until the lightning lights it (restored on skip)
@@ -799,20 +961,30 @@ const ashinaCross: CinematicDef = {
     const skyAt = new THREE.Vector3();
     let stopFluff: (() => void) | null = null;
 
-    /* ── 0.00 DUSK: the field grows, the sun sets behind him ──────────────── */
+    /* ═════════ I · PRESAGIO ═════════════════════════════════════════════════════════════ */
+    c.begin();
+    c.caption(0.18, {
+      speaker: 'Isshin Ashina',
+      line: "L'esitazione è sconfitta.",
+      original: 'Hesitation is defeat. · 迷えば、敗れる',
+      cps: 30,
+      hold: 1.05,
+    });
+
+    /* S1 · THE HUSK — dusk falls on the field; a blade bursts out of Genichiro's back; the old man rises */
+    c.shot(0, HUSK_A, { to: HUSK_B, hold: T_S2, ease: 'sine.inOut', roll: -0.03, rollTo: 0 });
     tl.call(() => {
       fx.ambience(0.1, 0.5);
-      fx.key({ color: mixHex(AMBER, '#FFE9CF', 0.3), intensity: 0.55, angle: 0.36, duration: 0.5 });
-      fx.pedestalGlow(AMBER, 0.7, 0.5);
+      fx.key({ color: mixHex(AMBER, '#FFE9CF', 0.3), intensity: 0.5, angle: 0.36, duration: 0.5 });
+      fx.pedestalGlow(AMBER, 0.6, 0.5);
       fx.haze(AMBER, 0.7, 1.6);
       fx.post('saturation', 1.1, 0.5);
       fx.edgeGlow(DUSK_RED, 0.18, 0.5);
-      void fx.cameraTo(FIELD, { duration: 0.85, ease: 'power2.inOut' });
       fx.sfx('vfx_stealth', { volume: 0.5, rate: 0.62 });
       stopFluff = fx.stream({
         count: 0,
-        rate: 26,
-        duration: 1.45,
+        rate: 24,
+        duration: 3.8,
         at: [0.4, 0.95, -0.4],
         spread: [5.6, 0.45, 2.8],
         velocity: { dir: [WIND_X, 0.22, WIND_Z], cone: 0.5, speed: [0.3, 0.8] },
@@ -843,34 +1015,149 @@ const ashinaCross: CinematicDef = {
     tl.fromTo(sky.opacity, { value: 0 }, { value: 1, duration: 0.42, ease: 'power2.out', immediateRender: false }, 0);
     tl.fromTo(grass.grow, { value: 0.8 }, { value: 11, duration: 0.6, ease: 'power1.out', immediateRender: false }, 0);
     // a gust runs across the field, left to right
-    tl.fromTo(grass.gustX, { value: -11 }, { value: 11, duration: 1.0, ease: 'none', immediateRender: false }, 0.02);
-    tl.fromTo(grass.gustAmp, { value: 0.55 }, { value: 0, duration: 0.6, ease: 'power1.in', immediateRender: false }, 0.3);
+    tl.fromTo(grass.gustX, { value: -11 }, { value: 11, duration: 1.1, ease: 'none', immediateRender: false }, 0.02);
+    tl.fromTo(grass.gustAmp, { value: 0.55 }, { value: 0.12, duration: 0.7, ease: 'power1.in', immediateRender: false }, 0.3);
 
-    // he stands up out of the grass, a dark silhouette
+    // the husk: kneeling, bowed, a dark shape on the pedestal
     tl.set(slab.dim, { value: 1 }, 0);
+    tl.set(slab.group.position, { x: C.x + SLUMP_OFF[0], y: C.y + SLUMP_OFF[1], z: C.z + SLUMP_OFF[2] }, 0);
+    tl.set(slab.group.rotation, { x: R0.x + SLUMP_ROT[0], y: R0.y + SLUMP_ROT[1], z: R0.z + SLUMP_ROT[2] }, 0);
     reveal(ctx, tl, T_STAND);
-    enterFrom(ctx, tl, T_STAND, { offset: [0, -0.55, 0.05], rot: [0.08, 0.3, 0], duration: 0.6, ease: 'power2.out' });
 
-    /* ── 0.30 koiguchi: the thumb frees the blade, the wind dies ──────────── */
+    // 0.34 — the blade bursts out of his back
+    tl.call(() => {
+      slabPoint(ctx, 0.05, 0.14, -0.08, tmp);
+      thrust.pivot.position.copy(tmp);
+      fx.sfx('vfx_slash', { volume: 0.7, rate: 0.68 });
+      fx.sfx('clash_crack', { volume: 0.35, rate: 0.55 });
+      fx.sfx('clash_hit', { volume: 0.3, rate: 0.5, delay: 0.02 });
+      fx.shake(0.28);
+      fx.fov(-1.5);
+      fx.flash(BLOOD_HOT, 0.12, 0.14);
+      fx.edgeGlow(BLOOD, 0.4, 0.05);
+      fx.light(tmp, { color: BLOOD_HOT, intensity: 14, duration: 0.3, distance: 5 });
+      // the exit spray: hot sparks along the blade, dark blood thrown up and back
+      vel.set(-0.3, 1, -0.35);
+      fx.burst({
+        count: 26,
+        at: tmp,
+        spread: 0.05,
+        velocity: { dir: vel, cone: 0.45, speed: [2, 5.5] },
+        life: [0.18, 0.4],
+        size: [0.018, 0.04],
+        color: [BLOOD_HOT, CROSS_HOT, BLOOD],
+        drag: 3,
+        gravity: 3,
+        shape: 'spark',
+        stretch: 0.06,
+        hot: 1,
+        intensity: 3,
+      });
+      fx.burst({
+        count: 34,
+        at: tmp,
+        spread: 0.06,
+        velocity: { dir: vel, cone: 0.7, speed: [1.2, 3.6] },
+        life: [0.5, 0.9],
+        size: [0.04, 0.085],
+        color: [BLOOD, BLOOD_DARK, '#7A0C10'],
+        drag: 1.4,
+        gravity: 6,
+        shape: 'dot',
+        blend: 'alpha',
+        intensity: 0.95,
+      });
+      fx.burst({ count: 1, at: tmp, life: 0.16, size: 0.42, endScale: 0.3, color: CROSS_HOT, shape: 'star', intensity: 3.4, spin: 4 });
+    }, [], T_THRUST);
+    tl.set(thrust.inten, { value: 1.25 }, T_THRUST);
+    tl.fromTo(thrust.mesh.scale, { y: 0.02 }, { y: 0.62, duration: 0.05, ease: 'power4.out', immediateRender: false }, T_THRUST);
+    rattle(ctx, tl, T_THRUST, 0.03, 0.14, 4);
+    tl.call(() => fx.edgeGlow(DUSK_RED, 0.18, 0.4), [], T_THRUST + 0.12);
+    // the old man draws his sword out of the husk… and rises from it
+    tl.to(thrust.mesh.scale, { y: 0, duration: 0.18, ease: 'power2.in' }, T_RISE + 0.04);
+    tl.to(thrust.inten, { value: 0, duration: 0.1 }, T_RISE + 0.14);
+    enterFrom(ctx, tl, T_RISE, { offset: SLUMP_OFF, rot: SLUMP_ROT, duration: RISE_DUR, ease: 'power2.inOut' });
+    tl.call(() => {
+      fx.sfx('vfx_shadow', { volume: 0.5, rate: 0.7 });
+      // Genichiro's husk crumbles into black smoke around his feet
+      fx.burst({
+        count: 18,
+        at: [pedestalTop.x, pedestalTop.y + 0.35, pedestalTop.z + 0.1],
+        spread: [0.45, 0.25, 0.3],
+        velocity: { dir: [0, 1, 0], cone: 0.9, speed: [0.3, 0.9] },
+        life: [0.9, 1.4],
+        size: [0.22, 0.42],
+        endScale: 2.6,
+        color: [HUSK, '#2A1E1A', '#3A2A24'],
+        drag: 1.6,
+        gravity: -0.2,
+        shape: 'smoke',
+        blend: 'alpha',
+        intensity: [0.6, 0.85],
+        spin: [-0.8, 0.8],
+      });
+      fx.burst({
+        count: 24,
+        at: [pedestalTop.x, pedestalTop.y + 0.5, pedestalTop.z + 0.1],
+        spread: [0.5, 0.4, 0.3],
+        velocity: { dir: [WIND_X, 0.6, WIND_Z], cone: 0.7, speed: [0.4, 1.4] },
+        life: [0.8, 1.3],
+        size: [0.03, 0.06],
+        color: [HUSK, '#3A1A14'],
+        drag: 1.2,
+        gravity: -0.3,
+        shape: 'feather',
+        blend: 'alpha',
+        spin: [-4, 4],
+        intensity: 0.85,
+      });
+    }, [], T_RISE + 0.02);
+    bossHud(fx, tl, T_BOSS, 1.02, character.name);
+
+    /* S2 · THE SUN — telephoto: the silhouette dead centre in the setting sun */
+    c.shot(T_S2, SUN_A, { to: SUN_B, hold: T_S3 - T_S2 + 0.05, ease: 'sine.inOut' });
+    tl.call(() => {
+      sky.sunUv.value.set(skyU(sunTeleX), skyV(sunTeleY));
+      sky.sunR.value = SUN_TELE_R;
+      sky.sunC.value.set('#FF9450');
+      fx.post('vignette', 1.15, 0.1);
+      fx.post('exposure', 0.9, 0.1);
+      fx.haze(AMBER, 0.2, 0.1);
+      fx.key({ intensity: 0.25, duration: 0.1 });
+    }, [], T_S2);
+    tl.set(grass.rim, { value: 0.95 }, T_S2);
+
+    /* 1.28 · koiguchi: the thumb frees the blade, the wind dies */
     tl.call(() => {
       slabPoint(ctx, -0.36, -0.12, 0.1, tmp);
-      fx.burst({ count: 1, at: tmp, life: 0.22, size: 0.2, endScale: 0.3, color: PALE, shape: 'star', intensity: 2.6, spin: 3 });
+      fx.burst({ count: 1, at: tmp, life: 0.24, size: 0.34, endScale: 0.3, color: PALE, shape: 'star', intensity: 2.8, spin: 3 });
       fx.sfx('ui_click', { volume: 0.85, rate: 0.72, pitchJitter: 0 });
-      fx.post('vignette', 1.15, 0.3);
+      fx.post('vignette', 1.2, 0.3);
     }, [], T_KOI);
-    tl.to(grass.wind, { value: 0.025, duration: 0.18, ease: 'power2.out' }, T_KOI);
+    tl.to(grass.wind, { value: 0.02, duration: 0.16, ease: 'power2.out' }, T_KOI);
+    tl.to(grass.gustAmp, { value: 0, duration: 0.16, ease: 'power2.out' }, T_KOI);
     tl.to(slab.body.rotation, { y: -0.12, duration: 0.14, ease: 'power2.out' }, T_KOI);
 
-    /* ── 0.44 the draw ─────────────────────────────────────────────────────── */
+    /* 1.56 · the draw */
     tl.call(() => {
       fx.sfx(drawKey, { volume: 1 });
-      void fx.cameraTo(DRAW, { duration: 0.42, ease: 'power3.inOut' });
       fx.key({ intensity: 0.3, duration: 0.12 });
       slabPoint(ctx, 0.1, -0.12, 0.12, tmp);
-      fx.burst({ count: 1, at: tmp, life: 0.14, size: 0.36, endScale: 0.2, color: CROSS_HOT, shape: 'star', intensity: 3.2, spin: 5 });
+      fx.burst({ count: 1, at: tmp, life: 0.16, size: 0.6, endScale: 0.2, color: CROSS_HOT, shape: 'star', intensity: 3.4, spin: 5 });
     }, [], T_DRAW);
 
-    /* ── 0.50 BEAT 1 · ASHINA CROSS ────────────────────────────────────────── */
+    /* ═════════ II · MANIFESTAZIONE ══════════════════════════════════════════════════════ */
+    /* S3 · ASHINA CROSS */
+    c.shot(T_S3, DRAW, { to: DRAW_B, hold: T_S4 - T_S3, ease: 'sine.out' });
+    tl.call(() => {
+      sky.sunUv.value.set(skyU(SUN_X), skyV(SUN_Y));
+      sky.sunR.value = SUN_R;
+      sky.sunC.value.set('#FFD7A0');
+      fx.post('vignette', 1.05, 0.2);
+      fx.post('exposure', 1.0, 0.1);
+      fx.haze(AMBER, 0.6, 0.3);
+    }, [], T_S3);
+    tl.set(grass.rim, { value: 0.62 }, T_S3);
     const cutAt = (i: number): void => {
       const sx = i === 0 ? CX : -CX;
       const sy = -CY;
@@ -904,14 +1191,14 @@ const ashinaCross: CinematicDef = {
       }
       // a hairline flick on top of the brush stroke
       fx.slash(cross.mesh.position, { angle: i === 0 ? -CROSS_ANG : -(Math.PI - CROSS_ANG), length: 4.3, width: 0.02, color: CROSS_HOT, intensity: 2.4, duration: 0.18 });
-      fx.flash(i === 0 ? CROSS_HOT : BLOOD_HOT, 0.22, 0.12);
+      fx.flash(i === 0 ? CROSS_HOT : BLOOD_HOT, 0.13, 0.1);
       fx.shake(0.3);
       fx.fov(i === 0 ? -2 : 1.5);
       fx.post('chroma', 0.014, 0.02, 'none');
       fx.light(cross.mesh.position, { color: BLOOD_HOT, intensity: 16, duration: 0.22 });
       fx.sfx('vfx_slash', { volume: 0.8, rate: i === 0 ? 1.15 : 0.92, pan: i === 0 ? -0.2 : 0.2 });
       rig.dutch(i === 0 ? 0.06 : -0.045, 0.05);
-      if (i === 0) fx.key({ color: CROSS_HOT, intensity: 1.4, angle: 0.3, duration: 0.03 });
+      if (i === 0) fx.key({ color: CROSS_HOT, intensity: 0.95, angle: 0.3, duration: 0.03 });
     };
     tl.call(() => cutAt(0), [], T_CUT1);
     tl.call(() => cutAt(1), [], T_CUT2);
@@ -922,6 +1209,7 @@ const ashinaCross: CinematicDef = {
     // the X hangs, cooling from white to blood red
     tl.to(cross.heat, { value: 0.3, duration: 0.2, ease: 'power2.out' }, T_CUT2 + 0.08);
     tl.to(cross.inten, { value: 1.5, duration: 0.18, ease: 'power2.out' }, T_CUT2 + 0.08);
+    c.stamp(T_CUT2 + 0.05, { text: '葦名十字', font: 'cjk', x: 0.79, y: 0.33, size: 0.075, color: '#FFE3D6', enter: 'wipe', hold: 0.24, out: 0.12, letterSpacing: '0.12em' });
     // the body follows the draw: a snap one way, then the other
     tl.to(slab.body.rotation, { y: 0.17, z: -0.04, duration: 0.05, ease: 'power4.out' }, T_CUT1);
     tl.to(slab.body.position, { x: 0.06, duration: 0.05, ease: 'power4.out' }, T_CUT1);
@@ -930,13 +1218,13 @@ const ashinaCross: CinematicDef = {
     tl.to(slab.body.rotation, { y: 0, z: 0, duration: 0.32, ease: 'power2.inOut' }, T_CUT2 + 0.12);
     tl.call(() => {
       rig.dutch(0.02, 0.3);
-      rig.push(0.05, 0.3);
       fx.post('chroma', 0.003, 0.15);
       fx.post('saturation', 0.85, 0.15);
       fx.key({ color: BLOOD, intensity: 0.4, angle: 0.3, duration: 0.15 });
-    }, [], 0.62);
+    }, [], T_CUT2 + 0.06);
 
-    /* ── 0.76 the cut lands late: the wave runs through the field ─────────── */
+    /* 2.08 · the cut lands late: SPEED RAMP as the wave runs through the field */
+    c.ramp(T_WAVE, 0.3, { in: 0.05, hold: 0.42, out: 0.28 });
     tl.call(() => {
       fx.sfx('vfx_impact', { volume: 0.6, rate: 0.78 });
       fx.sfx('card_whoosh', { volume: 0.55, rate: 0.58 });
@@ -945,7 +1233,6 @@ const ashinaCross: CinematicDef = {
       fx.shake(0.35);
       fx.fov(5);
       rig.dutch(0, 0.4);
-      rig.push(0, 0.5);
       fx.post('saturation', 1.1, 0.3);
       fx.post('chroma', 0, 0.3);
       fx.shock(cross.mesh.position, { strength: 0.028, duration: 0.5, radius: 0.9 });
@@ -980,22 +1267,83 @@ const ashinaCross: CinematicDef = {
     tl.fromTo(grass.waveR, { value: WAVE_R0 }, { value: WAVE_R1, duration: WAVE_DUR, ease: 'power2.out', immediateRender: false }, T_WAVE);
     tl.set(grass.waveAmp, { value: 1.3 }, T_WAVE);
     tl.to(grass.waveAmp, { value: 0, duration: 0.75, ease: 'power1.in' }, T_WAVE + 0.15);
+    tl.to(grass.wind, { value: 0.12, duration: 0.4 }, T_WAVE + 0.2);
     rattle(ctx, tl, T_WAVE, 0.016, 0.16, 5);
 
-    /* ── 0.92 危 — perilous attack ─────────────────────────────────────────── */
+    /* S4 · KENSEI — wide and high: the giant in the dusk sky, the cut-in, 危, the spear */
+    c.shot(T_S4, WIDE_A, { to: WIDE_B, hold: T_S5 - T_S4, ease: 'sine.inOut', roll: -0.035, rollTo: 0.01 });
+    // a dark underlay (the figure blots out the sunset) under the light of the spectral one
+    c.apparition(T_S4, {
+      look: 'duotone',
+      colorA: '#140403',
+      colorB: '#5A2414',
+      at: [-1.1, 3.75, -6.0],
+      height: 7.0,
+      from: 'up',
+      in: 0.42,
+      hold: 0.62,
+      out: 0.42,
+      rise: 0.4,
+      scaleFrom: 0.93,
+      opacity: 0.62,
+      feather: 1,
+      renderOrder: 1.4,
+    });
+    const giant = c.apparition(T_S4, {
+      look: 'spectral',
+      colorA: '#E0662A',
+      colorB: '#FFD9A0',
+      at: [-1.1, 3.75, -6.0],
+      height: 7.0,
+      from: 'up',
+      in: 0.42,
+      hold: 0.62,
+      out: 0.42,
+      rise: 0.4,
+      scaleFrom: 0.93,
+      opacity: 1,
+      intensity: 1.9,
+      feather: 1,
+      renderOrder: 1.5,
+    });
+    tl.call(() => {
+      fx.sfx('clash_standoff', { volume: 0.5, rate: 0.9 });
+      fx.haze(DUSK_RED, 0.9, 0.8);
+      fx.light([-0.7, 3.2, -4.2], { color: AMBER, intensity: 8, distance: 9, duration: 1.0, attack: 0.3 });
+    }, [], T_S4);
+    c.cutIn(T_CUTIN, {
+      focus: EYES_FOCUS,
+      zoom: 0.15,
+      from: 'right',
+      y: 0.75,
+      height: 0.22,
+      slant: -5,
+      label: '剣聖',
+      labelFont: 'cjk',
+      sublabel: 'kensei · il santo della spada',
+      colorA: '#140B09',
+      colorB: AMBER,
+      in: 0.1,
+      hold: 0.27,
+      out: 0.1,
+      seed: 7,
+    });
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.4, rate: 1.25 }), [], T_CUTIN);
+
+    /* 2.84 · 危 — perilous attack */
     tl.call(() => {
       fx.sfx('rarity_rare', { volume: 0.55, rate: 0.6, pitchJitter: 0 });
       fx.edgeGlow(PERIL_RED, 0.5, 0.05);
-      fx.burst({ count: 1, at: peril.mesh.position, life: 0.22, size: 0.9, endScale: 1.7, color: PERIL_RED, shape: 'ring', intensity: 2 });
+      fx.burst({ count: 1, at: peril.mesh.position, life: 0.22, size: 2.0, endScale: 1.7, color: PERIL_RED, shape: 'ring', intensity: 2 });
       fx.key({ color: PERIL_RED, intensity: 0.7, duration: 0.05 });
     }, [], T_PERIL);
     tl.set(peril.inten, { value: 3.2 }, T_PERIL);
-    tl.fromTo(peril.mesh.scale, { x: 1.45, y: 1.45 }, { x: 1, y: 1, duration: 0.09, ease: 'power3.out', immediateRender: false }, T_PERIL);
+    tl.fromTo(peril.mesh.scale, { x: 3.2, y: 3.2 }, { x: 2.2, y: 2.2, duration: 0.09, ease: 'power3.out', immediateRender: false }, T_PERIL);
     tl.to(peril.inten, { value: 2.2, duration: 0.1 }, T_PERIL + 0.09);
-    tl.to(peril.inten, { value: 0, duration: 0.08, ease: 'power2.in' }, T_SPEAR + 0.02);
-    tl.call(() => fx.edgeGlow(DUSK_RED, 0.18, 0.25), [], T_SPEAR + 0.05);
+    tl.to(peril.inten, { value: 0, duration: 0.08, ease: 'power2.in' }, T_SPEAR + 0.04);
+    tl.call(() => fx.edgeGlow(DUSK_RED, 0.18, 0.25), [], T_SPEAR + 0.06);
 
-    /* ── 1.04 BEAT 2 · the spear sweep ─────────────────────────────────────── */
+    /* 2.94 · the jūmonji spear sweep */
     const spearStep = (phi: number, i: number): void => {
       tmp.set(PX + Math.cos(phi) * ARC_R, ARC_Y, PZ - Math.sin(phi) * ARC_R);
       vel.set(-Math.sin(phi), 0.15, -Math.cos(phi));
@@ -1050,7 +1398,6 @@ const ashinaCross: CinematicDef = {
       if (i === 4) fx.light(tmp, { color: AMBER, intensity: 10, duration: 0.2 });
     };
     tl.call(() => {
-      void fx.cameraTo(SPEAR, { duration: 0.32, ease: 'power3.out' });
       fx.sfx('card_whoosh', { volume: 0.75, rate: 0.7 });
       fx.sfx('vfx_slash', { volume: 0.5, rate: 0.62, delay: 0.06 });
       fx.shake(0.18);
@@ -1065,13 +1412,17 @@ const ashinaCross: CinematicDef = {
       const k = i / 8;
       tl.call(() => spearStep(PHI0 + (PHI1 - PHI0) * quadInOut(k), i), [], T_SPEAR + k * SPEAR_DUR);
     }
+    // the giant shivers in the air the spear moves
+    tl.to(giant.warp, { value: 0.55, duration: 0.08 }, T_SPEAR + 0.06);
+    tl.to(giant.warp, { value: 0, duration: 0.35, ease: 'power2.in' }, T_SPEAR + 0.16);
     // the silhouette whirls once with the spear
     tl.fromTo(slab.body.rotation, { y: 0 }, { y: TAU, duration: SPEAR_DUR, ease: 'power2.inOut', immediateRender: false }, T_SPEAR);
     tl.set(slab.body.rotation, { y: 0 }, T_SPEAR + SPEAR_DUR + 0.005);
     tl.to(slab.body.position, { y: 0.07, duration: SPEAR_DUR * 0.5, ease: 'power2.out' }, T_SPEAR);
     tl.to(slab.body.position, { y: 0, duration: SPEAR_DUR * 0.5, ease: 'power2.in' }, T_SPEAR + SPEAR_DUR * 0.5);
 
-    /* ── 1.31 three matchlock shots ────────────────────────────────────────── */
+    /* S5 · THE MATCHLOCK — three shots */
+    c.shot(T_S5, GUNS, { to: GUNS_B, hold: T_STORM - T_S5, ease: 'sine.out' });
     const shoot = (sh: ShotSpec): void => {
       slabPoint(ctx, MUZZLE[0], MUZZLE[1], 0.16, muzzle);
       let reach = 1;
@@ -1185,7 +1536,6 @@ const ashinaCross: CinematicDef = {
         });
       }
     };
-    tl.call(() => void fx.cameraTo(GUNS, { duration: 0.22, ease: 'expo.out' }), [], 1.2);
     for (const sh of SHOTS) {
       tl.call(() => shoot(sh), [], sh.t);
       // recoil
@@ -1195,7 +1545,8 @@ const ashinaCross: CinematicDef = {
       tl.to(slab.body.rotation, { x: 0, duration: 0.07, ease: 'power2.out' }, sh.t + 0.025);
     }
 
-    /* ── 1.54 BEAT 3 · the storm ───────────────────────────────────────────── */
+    /* S6 · THE STORM */
+    c.shot(T_STORM, STORM, { to: STORM_B, hold: T_SWING - T_STORM, ease: 'sine.inOut', roll: 0.05, rollTo: -0.01 });
     tl.call(() => {
       stopFluff?.();
       fx.sfx('mythic_rumble', { volume: 0.5, rate: 0.8 });
@@ -1206,7 +1557,6 @@ const ashinaCross: CinematicDef = {
       fx.post('exposure', 0.88, 0.3);
       fx.edgeGlow(VIOLET, 0.22, 0.3);
       fx.haze(VIOLET, 0.6, 1.2);
-      void fx.cameraTo(STORM, { duration: 0.36, ease: 'power2.inOut' });
       fx.stream({
         count: 0,
         rate: 420,
@@ -1222,17 +1572,17 @@ const ashinaCross: CinematicDef = {
         intensity: [0.45, 0.8],
       });
     }, [], T_STORM);
-    tl.to(sky.storm, { value: 1, duration: 0.3, ease: 'power2.inOut' }, T_STORM);
-    tl.to(grass.light, { value: 0.22, duration: 0.3 }, T_STORM);
-    tl.to(grass.rim, { value: 0.4, duration: 0.3 }, T_STORM);
-    tl.to(grass.rimC.value, { r: violetLin.r, g: violetLin.g, b: violetLin.b, duration: 0.3 }, T_STORM);
-    tl.to(grass.hazeC.value, { r: stormHazeLin.r, g: stormHazeLin.g, b: stormHazeLin.b, duration: 0.3 }, T_STORM);
+    tl.to(sky.storm, { value: 1, duration: 0.24, ease: 'power2.inOut' }, T_STORM);
+    tl.to(grass.light, { value: 0.22, duration: 0.24 }, T_STORM);
+    tl.to(grass.rim, { value: 0.4, duration: 0.24 }, T_STORM);
+    tl.to(grass.rimC.value, { r: violetLin.r, g: violetLin.g, b: violetLin.b, duration: 0.24 }, T_STORM);
+    tl.to(grass.hazeC.value, { r: stormHazeLin.r, g: stormHazeLin.g, b: stormHazeLin.b, duration: 0.24 }, T_STORM);
     // the wind rises the other way
     tl.to(grass.wind, { value: 0.22, duration: 0.3 }, T_STORM);
     tl.fromTo(grass.gustX, { value: 11 }, { value: -11, duration: 0.8, ease: 'none', immediateRender: false }, T_STORM);
     tl.fromTo(grass.gustAmp, { value: 0 }, { value: 0.4, duration: 0.2, immediateRender: false }, T_STORM);
 
-    /* ── 1.61 the blade is raised; arcs start crawling on it ──────────────── */
+    /* the blade is raised; arcs start crawling on it */
     const bladePt = (k: number, out: THREE.Vector3): THREE.Vector3 => {
       out.copy(blade.pivot.position);
       out.y += k * BLADE_LEN * blade.mesh.scale.y;
@@ -1247,15 +1597,15 @@ const ashinaCross: CinematicDef = {
       fx.burst({ count: 1, at: bladePt(1, tmp), life: 0.2, size: 0.3, endScale: 0.3, color: PALE, shape: 'star', intensity: 3, spin: 4 });
     }, [], T_RAISE + 0.03);
     for (const [t, a, b] of [
-      [1.67, 0.2, 0.65],
-      [1.72, 0.45, 0.95],
+      [T_RAISE + 0.06, 0.2, 0.65],
+      [T_RAISE + 0.11, 0.45, 0.95],
     ] as const) {
       tl.call(() => {
         fx.bolt(bladePt(a, p1), bladePt(b, p2), { color: VIOLET, width: 0.008, segments: 7, jitter: 0.25, branches: 1, duration: 0.1, intensity: 5 });
       }, [], t);
     }
 
-    /* ── 1.78 lightning strikes the blade ─────────────────────────────────── */
+    /* 4.08 · lightning strikes the blade */
     tl.call(() => {
       bladePt(1, tip);
       skyAt.set(tip.x + 0.9, 8.6, tip.z - 1.4);
@@ -1263,15 +1613,15 @@ const ashinaCross: CinematicDef = {
       fx.bolt(skyAt, tip, { color: VIOLET, width: 0.032, segments: 14, jitter: 0.12, branches: 2, duration: 0.26, intensity: 6, delay: 0.06 });
       fx.sfx('mythic_thunder', { volume: 1 });
       fx.sfx('vfx_lightning', { volume: 0.6, rate: 1.05 });
-      fx.flash(VIOLET_HOT, 0.5, 0.22);
-      fx.hitStop(0.07, 0.04);
+      fx.flash(VIOLET_HOT, 0.18, 0.2);
+      fx.hitStop(0.08, 0.04);
       fx.shake(0.55);
       fx.fov(-3);
       fx.post('chroma', 0.012, 0.02, 'none');
       fx.light(tip, { color: VIOLET, intensity: 45, duration: 0.45, distance: 14 });
       fx.key({ color: VIOLET_HOT, intensity: 2.2, angle: 0.34, duration: 0.03 });
       fx.pedestalGlow(VIOLET, 4.5, 0.05);
-      fx.haze(VIOLET_HOT, 1.5, 1.0);
+      fx.haze(VIOLET, 0.8, 0.6);
       grass.hotPos.value.set(tip.x, 0.6, tip.z);
       grass.hotC.value.set(VIOLET_HOT);
       grass.hotAmt.value = 2.2;
@@ -1299,11 +1649,16 @@ const ashinaCross: CinematicDef = {
     tl.to(blade.charge, { value: 1, duration: 0.03 }, T_STRIKE);
     tl.to(blade.inten, { value: 2.6, duration: 0.03 }, T_STRIKE);
     rattle(ctx, tl, T_STRIKE, 0.018, 0.12, 4);
-    tl.call(() => fx.key({ color: VIOLET, intensity: 0.5, duration: 0.25 }), [], T_STRIKE + 0.06);
+    tl.call(() => {
+      fx.key({ color: VIOLET, intensity: 0.5, duration: 0.25 });
+      // the strike's RGB split is a kick, not a filter: it must not smear the crane shot that follows
+      fx.post('chroma', 0.002, 0.12);
+    }, [], T_STRIKE + 0.06);
 
-    /* ── 1.93 the charged blade comes down: the field is laid flat, he is lit ── */
+    /* ═════════ III · HERO FRAME ═════════════════════════════════════════════════════════ */
+    /* 4.23 · the charged blade comes down: CRANE on the impact, the field laid flat, then the swoop */
     tl.to(blade.mesh.rotation, { z: -2.7, duration: 0.1, ease: 'power3.in' }, T_SWING - 0.07);
-    tl.to(blade.inten, { value: 0, duration: 0.08, ease: 'power2.in' }, T_SWING + 0.02);
+    tl.to(blade.inten, { value: 0, duration: 0.06, ease: 'power2.in' }, T_SWING);
     tl.to(slab.body.rotation, { x: 0.12, duration: 0.07, ease: 'power4.out' }, T_SWING - 0.05);
     tl.to(slab.body.rotation, { x: 0, duration: 0.45, ease: 'elastic.out(1, 0.5)' }, T_SWING + 0.03);
     tl.to(slab.body.position, { y: -0.05, duration: 0.06, ease: 'power3.out' }, T_SWING + 0.01);
@@ -1314,14 +1669,16 @@ const ashinaCross: CinematicDef = {
       fx.slash(tmp, { angle: -1.05, length: 4.0, width: 0.05, curve: 0.45, color: BLOOD_HOT, intensity: 3.6, duration: 0.28 });
       fx.sfx('vfx_slash', { volume: 0.85, rate: 0.74 });
     }, [], T_SWING - 0.04);
+    c.shot(T_SWING, CRANE, { to: SHOT.crane({ yaw: 4, pitch: 66, dist: 7.2 }), hold: T_SWOOP - T_SWING, ease: 'power2.out', roll: 0.04, rollTo: 0 });
+    c.move(T_SWOOP, LAND, T_HERO - T_SWOOP + 0.02, 'expo.inOut');
+    c.move(T_FINAL, SHOT.mythic(), T_SETTLE - T_FINAL + 0.1, 'power2.inOut');
     tl.call(() => {
-      void fx.cameraTo(REVEAL, { duration: 0.55, ease: 'expo.out' });
-      fx.fov(7);
+      fx.fov(6);
       fx.shake(0.7);
       fx.hitStop(0.05, 0.06);
       fx.sfx('mythic_explosion', { volume: 0.5, rate: 0.82 });
       fx.sfx('vfx_lightning', { volume: 0.5, rate: 1.2 });
-      fx.flash(VIOLET_HOT, 0.35, 0.25);
+      fx.flash(VIOLET_HOT, 0.22, 0.25);
       fx.shock(pedestalTop, { strength: 0.03, duration: 0.6, radius: 1.0 });
       fx.shockwave([PX, 0.07, PZ], { color: VIOLET, radius: 9.5, duration: FLAT_DUR, facing: 'y', intensity: 2.2, thickness: 0.02 });
       fx.shockwave([PX, 0.08, PZ], { color: BLOOD, radius: 6, duration: 0.5, facing: 'y', intensity: 1.6, thickness: 0.03, delay: 0.05 });
@@ -1330,6 +1687,7 @@ const ashinaCross: CinematicDef = {
       fx.key({ color: mixHex(VIOLET_HOT, '#FFE9CF', 0.5), intensity: 1.4, angle: 0.32, duration: 0.05 });
       fx.post('saturation', 1.05, 0.2);
       fx.post('exposure', 1.04, 0.15);
+      fx.post('chroma', 0.008, 0.02, 'none');
       fx.ambience(0.3, 0.2);
       grass.hotPos.value.set(PX, 0.4, PZ);
       grass.hotAmt.value = 1.8;
@@ -1360,9 +1718,10 @@ const ashinaCross: CinematicDef = {
       });
       for (const s of tableSlabs) {
         const p = s.group.position;
-        fx.jolt(s.group, { height: 0.08 + Math.random() * 0.05, tilt: 0.07, duration: 0.5, delay: flatArrival(Math.hypot(p.x - PX, p.z - PZ)) });
+        fx.jolt(s.group, { height: 0.1 + Math.random() * 0.06, tilt: 0.08, duration: 0.5, delay: flatArrival(Math.hypot(p.x - PX, p.z - PZ)) });
       }
     }, [], T_SWING);
+    tl.call(() => fx.post('chroma', 0.0015, 0.25), [], T_SWING + 0.1);
     tl.set(grass.flatAmt, { value: 1 }, T_SWING);
     tl.fromTo(grass.flatR, { value: FLAT_R0 }, { value: FLAT_R1, duration: FLAT_DUR, ease: 'expo.out', immediateRender: false }, T_SWING);
     // the slab is lit at last
@@ -1384,7 +1743,7 @@ const ashinaCross: CinematicDef = {
       const y = sIdx === 0 ? 0.8 : sIdx === 1 ? 0.8 - f * 1.6 : sIdx === 2 ? -0.8 : -0.8 + f * 1.6;
       return slabPoint(ctx, x * 1.04, y * 1.03, 0.09, out);
     };
-    SPARK_T.forEach((t, i) => {
+    SPARK_DT.forEach((dt, i) => {
       tl.call(() => {
         const u = Math.random() * 4;
         perim(u, p1);
@@ -1408,19 +1767,19 @@ const ashinaCross: CinematicDef = {
             intensity: 3,
           });
         }
-        if (i === 2 || i === 4) fx.sfx('vfx_lightning', { volume: 0.22, rate: 1.6 });
-      }, [], t);
+        if (i === 2 || i === 5) fx.sfx('vfx_lightning', { volume: 0.2, rate: 1.6 });
+      }, [], T_SWING + dt);
     });
 
-    /* ── 2.08 the storm passes: lights return, a last glimpse of dusk ─────── */
+    /* 4.78 · the storm passes: lights return, a last glimpse of dusk */
     tl.call(() => {
       fx.ambience(0.45, 0.5);
-      fx.key({ color: '#FFE4C8', intensity: 1.0, angle: 0.3, duration: 0.45 });
       fx.pedestalGlow(mixHex(VIOLET, AMBER, 0.5), 1.6, 0.4);
       fx.post('saturation', 1.0, 0.45);
       fx.post('exposure', 1.0, 0.4);
       fx.post('chroma', 0, 0.3);
       fx.edgeGlow(mixHex(AMBER, STEEL, 0.3), 0.08, 0.5);
+      fx.haze(DUSK_RED, 0.3, 0.35);
       fx.sfx('vfx_stealth', { volume: 0.22, rate: 0.58 });
       // embers and lightning motes drift up off the scorched ring
       fx.burst({
@@ -1437,14 +1796,19 @@ const ashinaCross: CinematicDef = {
         intensity: [1.6, 2.6],
       });
     }, [], T_CALM);
-    tl.to(sky.storm, { value: 0.25, duration: 0.3 }, T_CALM - 0.1);
-    tl.to(grass.light, { value: 0.45, duration: 0.3 }, T_CALM);
+    tl.to(sky.storm, { value: 0.42, duration: 0.3 }, T_CALM - 0.1);
+    tl.to(grass.light, { value: 0.38, duration: 0.3 }, T_CALM);
     tl.to(grass.rimC.value, { r: amberLin.r, g: amberLin.g, b: amberLin.b, duration: 0.3 }, T_CALM);
     tl.to(grass.wind, { value: 0.1, duration: 0.3 }, T_CALM);
     tl.to(grass.gustAmp, { value: 0, duration: 0.3 }, T_CALM);
+
+    /* 4.90 · HERO FRAME */
+    c.heroFrame(T_HERO, { flareColor: '#FFD7A0' });
+    tl.call(() => fx.sfx('vfx_slash', { volume: 0.3, rate: 1.4 }), [], T_HERO + 0.02);
+
     // the field sinks back into the basalt, the sky fades
     tl.to(sky.opacity, { value: 0, duration: 0.4, ease: 'power2.in' }, T_SINK - 0.04);
-    tl.to(grass.sink, { value: 1, duration: 0.34, ease: 'power2.in' }, T_SINK);
+    tl.to(grass.sink, { value: 1, duration: 0.36, ease: 'power2.in' }, T_SINK);
     tl.call(() => {
       unHook();
       fx.remove(grass.mesh);
@@ -1452,10 +1816,11 @@ const ashinaCross: CinematicDef = {
       fx.remove(cross.mesh);
       fx.remove(sweep.mesh);
       fx.remove(blade.pivot);
+      fx.remove(thrust.pivot);
       fx.remove(peril.mesh);
     }, [], T_CLEAN);
 
-    settle(ctx, tl, T_SETTLE, 0.18);
+    settle(ctx, tl, T_SETTLE, 0.22);
     tl.to({}, { duration: 0.03 }, '>');
   },
 };

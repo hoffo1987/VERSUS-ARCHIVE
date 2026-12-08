@@ -3,6 +3,8 @@ import type { MusicManager, NowPlaying } from '../../engine/MusicManager';
 import { flag, h, renderRichText, setText, setVar } from './dom';
 import { icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
+import { DEVICE } from '../../engine/device';
+import { fullscreenMode, isFullscreen, onFullscreenChange, toggleFullscreen } from '../../engine/fullscreen';
 
 /**
  * Online link status (`.va-net`): one small enamel pill under the sound key, a coloured dot and a short line.
@@ -112,6 +114,70 @@ export class SystemCorner {
   showVisible(on: boolean, immediate = false): void {
     if (on) present(this.el, 'fade-lift', { duration: 240 });
     else void dismiss(this.el, 'fade', { immediate, duration: 150 });
+  }
+}
+
+/**
+ * «Schermo intero»: one state, any number of switches (the corner key on the title of a handheld, the pause sheet).
+ * With the Fullscreen API the switch toggles it (and remembers the choice); on the iPhone, where Safari keeps its
+ * bars for pages, it explains the home-screen route instead (`onHomescreen`). Installed, it is never shown.
+ */
+export class FullscreenControl {
+  private readonly switches: { btn: HTMLButtonElement; word: HTMLElement | null }[] = [];
+  /** The corner key (`.va-fs`), top left on the title of a handheld. */
+  readonly corner: HTMLDivElement;
+
+  constructor(
+    private readonly onClickSfx: () => void,
+    private readonly onHomescreen: () => void,
+  ) {
+    const key = h(
+      'button',
+      'va-key va-key--enamel va-key--icon',
+      { type: 'button', 'aria-label': 'Schermo intero', title: 'Schermo intero' },
+      icon('expand', 'va-ico va-fs__on'),
+      icon('collapse', 'va-ico va-fs__off'),
+    );
+    this.corner = h('div', 'va-fs va-hidden', { 'data-interactive': '' }, key);
+    this.bind(key);
+    onFullscreenChange(() => this.sync());
+  }
+
+  /** There is something to switch here (not installed, and either the API or the iPhone route). */
+  get available(): boolean {
+    return fullscreenMode() !== 'none';
+  }
+
+  /** Wires a switch (`role="switch"`); `word`, if given, spells the state out. */
+  bind(btn: HTMLButtonElement, word: HTMLElement | null = null): void {
+    btn.dataset.fs = '';
+    btn.setAttribute('role', 'switch');
+    this.switches.push({ btn, word });
+    btn.addEventListener('click', () => {
+      btn.blur();
+      this.onClickSfx();
+      if (fullscreenMode() === 'homescreen') this.onHomescreen();
+      else void toggleFullscreen().then(() => this.sync());
+    });
+    this.sync();
+  }
+
+  /** The corner key: on the title only, on handhelds only. */
+  showCorner(on: boolean): void {
+    if (on && DEVICE.handheld && this.available) present(this.corner, 'fade-lift', { duration: 220 });
+    else void dismiss(this.corner, 'fade', { immediate: !on, duration: 150 });
+  }
+
+  private sync(): void {
+    const on = isFullscreen();
+    for (const { btn, word } of this.switches) {
+      btn.setAttribute('aria-checked', String(on));
+      flag(btn, 'is-on', on);
+      // the pause sheet only offers the real switch (the iPhone explanation is a sheet of its own)
+      if (btn.closest('.va-card')) flag(btn, 'va-hidden', fullscreenMode() !== 'api');
+      if (word) setText(word, on ? 'Schermo intero attivo' : 'Schermo intero');
+    }
+    flag(this.corner, 'is-on', on);
   }
 }
 
@@ -369,6 +435,7 @@ export class NowPlayingBadge {
   private readonly artistEl: HTMLSpanElement;
   private track: NowPlaying | null = null;
   private muted = false;
+  private compactTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(audio: AudioManager, music?: MusicManager) {
     const bars = h(
@@ -401,6 +468,12 @@ export class NowPlayingBadge {
     if (!t) {
       void dismiss(this.el, 'fade', { duration: 180 });
       return;
+    }
+    if (this.titleEl.textContent !== t.title) {
+      // a new track: spelled out for a moment, then (phones, through CSS) folded down to the bars
+      flag(this.el, 'is-compact', false);
+      if (this.compactTimer) clearTimeout(this.compactTimer);
+      this.compactTimer = setTimeout(() => flag(this.el, 'is-compact', true), 4000);
     }
     setText(this.titleEl, t.title);
     setText(this.artistEl, t.artist);

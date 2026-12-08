@@ -14,6 +14,8 @@ import {
   fract,
   mod,
   hash,
+  log,
+  step,
   smoothstep,
   mix,
   texture,
@@ -26,34 +28,61 @@ import type { Voice } from '../../engine/AudioManager';
 import type { FxScope } from '../VFXManager';
 import { reveal, settle, mixHex } from '../choreo';
 import { SLAB, PEDESTAL } from '../../engine/layout';
+import { cutscene, orbit, el, overlayRoot, OVERLAY_FONTS } from '../cutscene';
 
 /**
- * INFERNO IN UN ISTANTE — Akuma (Street Fighter), Shun Goku Satsu. ~2.56 s (+0.45 s director prelude).
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  INFERNO IN UN ISTANTE // SHUN GOKU SATSU — Akuma (Street Fighter)      ~5.8 s
+ * ─────────────────────────────────────────────────────────────────────────────
+ *  (+0.45 s director prelude; real time runs ~0.5 s longer: hit-stops + the slow-motion grab)
  *
- * 0.00  Satsui no Hado: the vault sinks into a violet dusk, a low rumble rolls under the table.
- * 0.10  ASHURA SENKU. The slab shimmers in at the far left and glides to the pedestal like a ghost:
- *       rigid, leaning into the motion, never touching the ground. Violet mist boils off the basalt
- *       under it, embers peel away behind it and dark-purple afterimages are left hanging in the air
- *       every few frames. Halfway it blinks out and reappears further on (the teleport), leaving a
- *       bright echo behind. A violet carry light travels with it; the camera tracks it low.
- * 0.72  THE GRAB. Hard cut to a close-up, the slab lunges at the lens (the viewer is the opponent),
- *       the room's edges flush blood red, the darkness inhales.
- * 0.80  CUT TO BLACK. Room, key lamp and pedestal to zero, exposure crushed, every sound cut.
- * 0.90  The beating: 13 hits in an accelerating machine-gun rhythm, each one a jagged white or red
- *       hit-spark at a random spot around the slab, a strobe of light that catches the slab in a
- *       different pose every time, a spray of sparks, a crack of sound (punches, impacts, glass), a
- *       one-frame hit-stop, a screen strobe and a punch of the camera itself.
- * 1.62  The 14th, the KO (Akuma's own SFX): a huge white-to-blood star, a 0.1 s freeze, a white then
- *       red flash, a refraction ring, the camera knocked back. Then black and silence.
- * 1.78  HEAVEN. In the dark the kanji 天 is written stroke by stroke in molten red-white brush ink,
- *       huge behind the slab, sparks spraying from the brush tip; the same kanji burns on the back of
- *       the slab, which now stands with its back to us (Akuma's pose). A blood-red rim light rises
- *       behind it, the dust of the beating hangs in the air and settles, the two nearest slabs on
- *       the table collapse with a puff of dust (the victims).
- * 1.86  The Satsui no Hado aura ignites: dark violet-red flames lick up around the slab's outline.
- * 1.98  The slab turns to face us while the camera cranes up; the room's light returns in deep red,
- *       the portrait reads under a warm key with 天 still glowing behind it. Settle by 2.48.
- * (Real time runs ~0.27 s longer than the timeline because of the hit-stops.)
+ *  Akuma's grammar is the Raging Demon itself: an unhurried, menacing build-up, the super-art flash with its
+ *  input, a gliding dash nobody can block, the grab… and then the screen goes BLACK and you only hear and
+ *  glimpse the beating. When the light comes back there is a single kanji: 天 — Heaven — and his back.
+ *  No focus lines, no bombast in the build-up: silence, ink and red.
+ *
+ *  I · PRESAGIO
+ *  S1 0.00–1.20  WIDE, low, frontal, slow push · THE INK. The vault sinks into a violet-black dusk, a rumble
+ *                rolls under the table. Behind the pedestal a huge sumi-e ink vortex is brushed open in one
+ *                circular stroke (the ink whirl of his SF6 key art, red droplets flicked off the brush), and in
+ *                it AKUMA rises out of the floor haze, a giant blood-red spectre (spectral apparition: the white
+ *                mane and the prayer beads burn, the rest is red smoke). Red embers drift up off the basalt.
+ *                Caption: «Io sono colui che ha portato il pugno al suo apice.» (我こそ拳を極めし者).
+ *                SFX: mythic_rumble, vfx_shadow (the darkness inhales).
+ *  S2 1.20–1.95  WORM'S EYE, dutch, under the giant · SUPER FREEZE. The Satsui no Hado flares: the key cone snaps
+ *                blood red, the giant flips to its negative for two frames (the fighting-game super flash), a ring
+ *                of red light runs across the pedestal. CUT-IN from the left on the face, his EYES glowing red
+ *                (glows composited on the exact eyes of the art), «瞬獄殺» and the command input on the sublabel
+ *                (LP LP → LK HP). SFX: mythic_charge, clash_standoff, whoosh.
+ *
+ *  II · MANIFESTAZIONE
+ *  S3 1.95–2.55  LOW TRACKING SHOT from the front-left · ASHURA SENKU. The slab shimmers in at the far left and
+ *                glides to the pedestal like a ghost — rigid, leaning in, never touching the ground — violet mist
+ *                boiling off the basalt under it, embers peeling away, dark afterimages left hanging; halfway it
+ *                blinks out and reappears further on (the teleport). The giant dissolves, tearing, into it.
+ *  S4 2.55–2.72  CLOSE-UP · THE GRAB, in slow motion (SPEED RAMP 0.28×): the slab lunges at the lens (the
+ *                viewer is the opponent), the frame's edges flush blood red, «滅殺» (MESSATSU) slams on screen.
+ *  S5 2.72–3.66  BLACK · THE BEATING. Room, key, pedestal to zero, silence. 13 hits in an accelerating machine-gun
+ *                rhythm — jagged hit-sparks, strobes that catch the slab in a different pose every time, cracks of
+ *                sound, one-frame hit-stops — and a fighting-game combo counter ticking up in the corner
+ *                (1 HIT … 13 HITS). The 14th is the KO (Akuma's own SFX): a huge white-to-blood star, a freeze,
+ *                «14 HITS» slammed in red. Then black and silence. «滅殺» still smouldering into the dark.
+ *
+ *  III · HERO FRAME
+ *  S6 3.66–4.30  WIDE, LOW, frontal push · 天. In the dark the kanji of Heaven is written stroke by stroke in
+ *                molten red-white brush ink, huge behind the slab, sparks spraying from the brush tip; the same
+ *                kanji burns on the back of the slab, which stands with its BACK TO US (the iconic KO pose).
+ *                The dust of the beating hangs and settles, the two nearest slabs on the table collapse (the
+ *                victims), the Satsui no Hado aura ignites around the slab's outline.
+ *  S7 4.30–5.80  LOW 3/4 from P2's side → mythic pose · THE TURN. Hard cut closer: the back-turned slab, 天 on its
+ *                back, slowly turns to face us; the camera rises frontal while Heaven sinks behind it. HERO FRAME
+ *                + title at 4.70, the room's light back in deep red and warm key. The kanji and the aura burn out
+ *                after the settle (5.50 → 5.70).
+ *
+ *  Source nods: the whole Shun Goku Satsu (super flash + input LP LP → LK HP, Ashura Senku dash with
+ *  afterimages and teleport, the grab, the black screen of hits, 天 on his back) · 我こそ拳を極めし者 (his SF2
+ *  win quote) · 滅殺 «Messatsu» · the Satsui no Hado (dark violet-red aura) · his glowing red eyes · the sumi-e
+ *  ink whirl of his Street Fighter 6 art · the prayer-bead necklace glowing in the spectre.
  */
 
 type FU = THREE.UniformNode<'float', number>;
@@ -69,38 +98,55 @@ const EMBER = '#FF4A2E';
 const DUST = '#8A7D72';
 const DUST_DARK = '#4E4540';
 const WARM_KEY = '#FFE9CF';
+const COMBO = '#FFCF3A';
 
 /* ── timeline anchors (seconds, from the end of the director prelude) ── */
-const T_GLIDE = 0.1;
+const T_APP = 0.12;
+const T_DRAW = 0.18;
+const T_S2 = 1.2;
+const T_CUTIN = 1.3;
+const T_S3 = 1.95;
+const T_GLIDE = T_S3;
 const GLIDE_DUR = 0.6;
-const T_BLINK = 0.4;
-const T_GRAB = 0.72;
-const T_BLACK = 0.8;
-const HIT0 = 0.9;
-const HIT_END = 1.52;
+const T_BLINK = T_S3 + 0.3;
+const T_GRAB = 2.55;
+const T_BLACK = 2.72;
+const HIT0 = 2.84;
+const HIT_END = 3.46;
 const N_HITS = 13;
-const T_KO = 1.62;
-const T_SWAP = 1.7;
-const T_HEAVEN = 1.78;
+const T_KO = 3.58;
+const T_SWAP = 3.66;
+const T_HEAVEN = 3.74;
 const WRITE_DUR = 0.3;
-const T_AURA = 1.86;
-const T_TURN = 1.98;
+const T_AURA = 3.82;
+const T_S7 = 4.3;
+const T_TURN = 4.38;
 const TURN_DUR = 0.32;
-const T_SETTLE = 2.32;
+const T_HERO = T_TURN + TURN_DUR;
+const T_SETTLE = 5.5;
 
 /** Exposure of the blackout: the hit-sparks are HDR enough to read through it, the room is not. */
 const DARK = 0.1;
 
 /* ── camera ── */
-/** Low tracking shot from the front-left, picking the slab up as it glides in. */
+/** S1: wide and low from the players' side, the giant and the ink whirl over the table. */
+const WIDE_A = orbit({ target: [0, 3.05, -2.1], yaw: -4, pitch: 3, dist: 8.6, fov: 44 });
+const WIDE_B = orbit({ target: [0, 3.1, -2.1], yaw: 1, pitch: 2, dist: 7.3, fov: 44 });
+/** S2: worm's eye under the giant (its face high in frame, the empty pedestal at the bottom). */
+const LOOM_A: CameraPose = { position: [0.62, 0.92, 2.35], target: [-0.08, 4.35, -4.1], fov: 48 };
+const LOOM_B: CameraPose = { position: [0.4, 1.0, 1.95], target: [-0.1, 4.55, -4.1], fov: 46 };
+/** S3: low tracking shot from the front-left, picking the slab up as it glides in… */
 const GLIDE: CameraPose = { position: [-2.5, 1.34, 3.95], target: [-1.35, 1.22, -0.5], fov: 40 };
 /** …panning with it to the pedestal. */
 const TRACK: CameraPose = { position: [-0.55, 1.5, 3.85], target: [0, 1.36, -0.55], fov: 38 };
-/** Hard cut: the grab. */
+/** S4: hard cut, the grab. */
 const GRAB: CameraPose = { position: [0, 1.56, 3.05], target: [0, 1.44, -0.55], fov: 40 };
-/** Low and wide: the back-turned slab against Heaven. */
+/** S6: low and wide, the back-turned slab against Heaven. */
 const HEAVEN: CameraPose = { position: [0, 1.32, 5.0], target: [0, 1.75, -0.55], fov: 44 };
-const HEAVEN_PUSH: CameraPose = { position: [0, 1.38, 4.62], target: [0, 1.74, -0.55], fov: 43 };
+const HEAVEN_PUSH: CameraPose = { position: [0, 1.38, 4.55], target: [0, 1.74, -0.55], fov: 43 };
+/** S7: closer, low, three-quarters from P2's side — the back, the kanji on it, Heaven beyond. */
+const TURN_A = orbit({ target: [0, 1.55, -0.55], yaw: 30, pitch: -3, dist: 4.1, fov: 42 });
+const TURN_B = orbit({ target: [0, 1.55, -0.55], yaw: 22, pitch: -2, dist: 3.8, fov: 42 });
 /** The turn ends here: looking down ~11° on the slab so the glass mirrors the dark table. */
 const FINAL: CameraPose = { position: [0, 2.42, 4.5], target: [0, 1.48, -0.55], fov: 41 };
 
@@ -112,6 +158,18 @@ const KZ = PEDESTAL.z - 2.45;
  *  just above the slab, under the HUD title band, instead of climbing behind the title. */
 const KS_FINAL = 3.6;
 const KY_FINAL = PEDESTAL.slabY - 0.22;
+
+/* ── the giant and its ink whirl ── */
+const APP_AT: [number, number, number] = [0, 3.45, -4.2];
+const APP_H = 5.6;
+const VORTEX_AT: [number, number, number] = [0, 3.75, -4.6];
+const VORTEX_SIZE = 7.6;
+/** Akuma's eyes on the portrait (fractions from the top-left): calibrated on akuma.webp (640×768). */
+const EYES: readonly (readonly [number, number])[] = [
+  [0.461, 0.265],
+  [0.494, 0.266],
+];
+const FACE_FOCUS = [0.478, 0.268] as const;
 
 /* ── deterministic choreography RNG (curated layout; particles stay random) ── */
 function mulberry32(seed: number): () => number {
@@ -573,14 +631,133 @@ function buildHits(c: THREE.Vector3): Hit[] {
   return out;
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   墨 — the ink whirl (Street Fighter 6 key art): a sumi-e vortex brushed open in one circular stroke behind
+   the giant. Polar field: a log spiral carries bristle streaks (noise stretched along the spiral), three
+   ragged arms, a rough annulus, a few red droplets flicked off the brush. `draw` runs the brush around the
+   circle (0 → 1), the whole whirl turns slowly on the shared clock. Alpha blended: the black ink darkens the
+   haze behind it, only the wet sheen of the strokes catches the light.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+interface Vortex {
+  mesh: THREE.Mesh;
+  draw: FU;
+  op: FU;
+  /** Brightness of the sheen and the droplets. */
+  inten: FU;
+}
+
+function makeVortex(fx: FxScope, clock: FU, blood: string): Vortex {
+  const draw = uniform(0);
+  const op = uniform(0);
+  const inten = uniform(1);
+  const cBlood = uniform(new THREE.Color(blood));
+  const mat = fx.track(
+    new THREE.MeshBasicNodeMaterial({
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  const q = uv().sub(0.5).mul(2.0);
+  const r = length(q);
+  // 0..1 around the circle, turning slowly
+  const turn = fract(atan(q.y, q.x).div(Math.PI * 2).add(0.5).add(clock.mul(0.07)));
+  // log-spiral coordinate: constant along a spiral arm
+  const sp = turn.add(log(max(r, 0.03)).mul(0.46));
+  const blot = mx_noise_float(vec3(q.mul(2.6), 7.7)).mul(0.5).add(0.5);
+  // bristles: high frequency across the arms, low along them
+  const bristle = mx_noise_float(vec3(sp.mul(21.0), r.mul(2.4), 3.1)).mul(0.5).add(0.5);
+  const fine = mx_noise_float(vec3(sp.mul(63.0), r.mul(6.0), 9.4)).mul(0.5).add(0.5);
+  const arms = fract(sp.mul(3.0).add(blot.mul(0.25)));
+  const arm = smoothstep(0.0, 0.14, arms).mul(smoothstep(1.0, 0.3, arms));
+  const ring = smoothstep(0.2, 0.46, r.add(blot.mul(0.12))).mul(smoothstep(1.0, 0.66, r.add(blot.mul(0.26))));
+  // the brush travels counter-clockwise from the bottom; the front is ragged
+  const rel = fract(turn.sub(0.75).add(1.0));
+  const drawn = smoothstep(draw.mul(1.08), draw.mul(1.08).sub(0.07), rel.add(blot.mul(0.05)));
+  const body = arm.mul(0.62).add(bristle.mul(0.7)).add(fine.mul(0.18)).sub(0.42);
+  const inkA = smoothstep(0.08, 0.46, body.mul(ring)).mul(drawn);
+  // the wet sheen: bright streaks along the arms
+  const sheen = smoothstep(0.5, 0.9, bristle.mul(0.75).add(fine.mul(0.3))).mul(ring).mul(drawn);
+  // a blood-red rim where the ink thins out (the red light of the room catching the wet edge)
+  const rim = inkA.mul(float(1).sub(inkA)).mul(4.0).pow(4.0);
+  // droplets flicked off the brush (polar-free grid of cells, sparse, out on the rim)
+  const g = uv().mul(30.0);
+  const cell = floor(g);
+  const h = hash(cell.x.add(cell.y.mul(61.0)));
+  const h2 = hash(cell.x.mul(13.0).add(cell.y.mul(7.0)).add(5.0));
+  const off = vec2(h2.sub(0.5).mul(0.36), fract(h.mul(7.0)).sub(0.5).mul(0.36));
+  const dr = h2.mul(0.1).add(0.06);
+  const drop = smoothstep(dr, dr.mul(0.45), length(fract(g).sub(0.5).sub(off)))
+    .mul(step(0.9, h))
+    .mul(smoothstep(0.55, 0.75, r))
+    .mul(smoothstep(1.12, 0.98, r))
+    .mul(drawn);
+  const inkCol = vec3(0.035, 0.022, 0.028);
+  const sheenCol = vec3(0.86, 0.8, 0.78);
+  mat.colorNode = mix(inkCol, sheenCol.mul(inten), sheen.mul(0.8))
+    .add(cBlood.mul(rim.mul(inten).mul(0.8)))
+    .add(cBlood.mul(drop.mul(inten).mul(2.6)));
+  mat.opacityNode = max(inkA.mul(0.9), max(sheen.mul(0.75), max(drop, rim.mul(0.6)))).min(1.0).mul(op);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(VORTEX_SIZE, VORTEX_SIZE), mat);
+  mesh.renderOrder = -3;
+  mesh.frustumCulled = false;
+  fx.add(mesh);
+  return { mesh, draw, op, inten };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Combo counter: the fighting-game HUD in the corner of the black screen, 1 HIT … 14 HITS.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+interface Combo {
+  box: HTMLDivElement;
+  num: HTMLDivElement;
+  word: HTMLDivElement;
+}
+
+function makeCombo(fx: FxScope): Combo {
+  const box = el(
+    'div',
+    {
+      position: 'absolute',
+      left: '6.5vw',
+      top: '18vh',
+      display: 'flex',
+      alignItems: 'baseline',
+      gap: '0.5vw',
+      opacity: '0',
+      fontFamily: OVERLAY_FONTS.display,
+      fontStyle: 'italic',
+      fontWeight: '700',
+      color: COMBO,
+      textShadow: `0.35vh 0.35vh 0 #6A0A10, 0 0 2.2vh rgba(255, 70, 30, 0.55)`,
+      transformOrigin: '0% 100%',
+    },
+    overlayRoot(fx),
+  );
+  const num = el('div', { fontSize: '11vh', lineHeight: '1', letterSpacing: '-0.02em', transformOrigin: '100% 85%' }, box);
+  const word = el('div', { fontSize: '4.4vh', lineHeight: '1', letterSpacing: '0.06em' }, box);
+  num.textContent = '1';
+  word.textContent = 'HIT';
+  return { box, num, word };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE CUTSCENE
+   ══════════════════════════════════════════════════════════════════════════ */
+
 const ragingDemon: CinematicDef = {
   id: 'raging-demon',
   title: 'INFERNO IN UN ISTANTE',
   subtitle: 'Akuma — Quattordici colpi al buio. Il Cielo firma.',
   owner: 'akuma',
+  titleAt: T_HERO,
   fn: (ctx, tl) => {
     const { fx, slab, rest, colors, character, pedestalTop, tableSlabs } = ctx;
     const rig = ctx.sm.rig;
+    const c = cutscene(ctx, tl);
     const signatureKey = character.vfx.sfxKey || 'mythic_punch';
     const blood = mixHex(BLOOD, colors.primary, 0.25);
     const crimson = mixHex(colors.secondary, BLOOD, 0.3);
@@ -594,13 +771,13 @@ const ragingDemon: CinematicDef = {
       voices.length = 0;
     };
 
-    // shared shader clock on the scaled dt: flames and molten ink freeze with the hit-stops
+    // shared shader clock on the scaled dt: flames, ink and molten kanji freeze with the hit-stops
     const clock = uniform(0);
     fx.onUpdate((dt) => {
       clock.value += dt;
     });
 
-    // built now (invisible) so their programs compile during the prelude, not in the blackout
+    /* ── built now (invisible) so every program compiles during the prelude, not in the blackout ── */
     const stars = Array.from({ length: 6 }, () => makeStar(fx));
     const koStar = makeStar(fx);
     const kt = kanjiTexture(fx);
@@ -628,6 +805,9 @@ const ragingDemon: CinematicDef = {
     backMesh.frustumCulled = false;
     fx.add(backMesh, slab.body);
     const aura = makeAura(fx, slab.body, clock, { hot: '#FF7A5A', red: mixHex(blood, crimson, 0.4), violet: '#6A1FA8' });
+    const vortex = makeVortex(fx, clock, mixHex(BLOOD, EMBER, 0.25));
+    vortex.mesh.position.set(VORTEX_AT[0], VORTEX_AT[1], VORTEX_AT[2]);
+    const combo = makeCombo(fx);
     const hits = buildHits(center);
 
     const sx = center.x - 3.8;
@@ -638,24 +818,188 @@ const ragingDemon: CinematicDef = {
     let stopMist: (() => void) | null = null;
     let stopTrail: (() => void) | null = null;
     let stopEmbers: (() => void) | null = null;
+    let stopDusk: (() => void) | null = null;
     let unTrack: (() => void) | null = null;
     let unTip: (() => void) | null = null;
 
-    /* ── 0.00 — Satsui no Hado: the vault sinks into a violet dusk ── */
-    tl.call(() => {
-      fx.ambience(0.05, 0.3);
-      fx.post('exposure', 0.8, 0.3);
-      fx.post('saturation', 0.92, 0.3);
-      fx.post('vignette', 1.15, 0.3);
-      fx.key({ color: mixHex(VIOLET, blood, 0.45), intensity: 0.4, angle: 0.24, duration: 0.3 });
-      fx.pedestalGlow(VIOLET, 1.4, 0.3);
-      fx.edgeGlow(VIOLET_DEEP, 0.3, 0.4);
-      fx.haze(VIOLET, 0.5, 1.4);
-      say(fx.sfx('mythic_rumble', { volume: 0.4, rate: 0.78 }));
-      void fx.cameraTo(GLIDE, { duration: 0.22, ease: 'power2.out' });
-    }, [], 0);
+    /* ═════════ I · PRESAGIO ═════════════════════════════════════════════════════════════ */
+    c.begin();
+    c.blackout(0, { ambience: 0.04, exposure: 0.78, key: 0.25, duration: 0.35 });
 
-    /* ── 0.10 — ASHURA SENKU ── */
+    /* S1 — THE INK: the whirl is brushed open, the giant rises in it */
+    c.shot(0, WIDE_A, { to: WIDE_B, hold: T_S2 + 0.05, ease: 'sine.inOut' });
+    tl.call(() => {
+      rig.breathing = 0.2;
+      fx.post('saturation', 0.9, 0.35);
+      fx.post('vignette', 1.2, 0.35);
+      fx.key({ color: mixHex(VIOLET, blood, 0.5), angle: 0.2, duration: 0.35 });
+      fx.pedestalGlow(VIOLET, 1.2, 0.35);
+      fx.edgeGlow(VIOLET_DEEP, 0.28, 0.5);
+      fx.haze(blood, 0.6, 1.6);
+      say(fx.sfx('mythic_rumble', { volume: 0.42, rate: 0.74 }));
+      // a red backlight behind the giant: the pillars bleed out of the dark
+      fx.light([0, 3.2, -3.4], { color: blood, intensity: 12, distance: 9, attack: 0.5, duration: 2.1 });
+      // Satsui no Hado: embers drift up off the basalt, violet mist creeps round the pedestal
+      stopDusk = fx.stream({
+        rate: 34,
+        count: 0,
+        at: [pedestalTop.x, 0.12, pedestalTop.z + 0.4],
+        spread: [3.6, 0.05, 1.6],
+        velocity: { dir: [0, 1, 0], cone: 0.35, speed: [0.25, 0.8] },
+        life: [1.0, 1.6],
+        size: [0.012, 0.028],
+        color: [blood, EMBER, VIOLET],
+        drag: 0.6,
+        gravity: -0.25,
+        shape: 'ember',
+        intensity: [1.4, 2.4],
+      });
+      fx.burst({
+        count: 16,
+        at: [pedestalTop.x, pedestalTop.y + 0.04, pedestalTop.z],
+        ring: { radius: [0.9, 1.5] },
+        velocity: { radial: [0.1, 0.35], dir: [0, 1, 0], cone: 0.3, speed: [0.02, 0.1] },
+        life: [1.4, 2.0],
+        size: [0.4, 0.7],
+        endScale: 1.8,
+        color: [VIOLET_DEEP, PLUM],
+        drag: 1.2,
+        shape: 'smoke',
+        spin: [-0.3, 0.3],
+        intensity: [0.3, 0.45],
+      });
+    }, [], 0);
+    c.caption(0.25, {
+      speaker: 'Akuma',
+      line: 'Io sono colui che ha portato il pugno al suo apice.',
+      original: '我こそ拳を極めし者',
+      cps: 40,
+      hold: 0.7,
+    });
+
+    // the whirl: one circular stroke, then it keeps turning
+    tl.set(vortex.op, { value: 1 }, T_DRAW);
+    tl.fromTo(vortex.draw, { value: 0 }, { value: 1, duration: 0.75, ease: 'power2.inOut', immediateRender: false }, T_DRAW);
+    tl.fromTo(vortex.mesh.scale, { x: 0.86, y: 0.86 }, { x: 1.04, y: 1.04, duration: 2.2, ease: 'sine.out', immediateRender: false }, T_DRAW);
+    tl.call(() => fx.sfx('vfx_stealth', { volume: 0.38, rate: 0.55 }), [], T_DRAW);
+    tl.to(vortex.op, { value: 0, duration: 0.35, ease: 'power1.in' }, T_S3);
+
+    // the giant
+    const giant = c.apparition(T_APP, {
+      look: 'spectral',
+      at: APP_AT,
+      height: APP_H,
+      colorA: mixHex(BLOOD, EMBER, 0.2),
+      colorB: '#FF6A3D',
+      from: 'up',
+      in: 0.6,
+      hold: 1.28,
+      out: 0.4,
+      rise: 0.3,
+      scaleFrom: 0.94,
+      intensity: 1.55,
+      feather: 1,
+    });
+    tl.call(() => say(fx.sfx('vfx_shadow', { volume: 0.6, rate: 0.62 })), [], T_APP + 0.05);
+
+    /* S2 — SUPER FREEZE: worm's eye under the giant, the super flash and the cut-in */
+    c.shot(T_S2, LOOM_A, { to: LOOM_B, hold: T_S3 - T_S2, roll: 0.09, rollTo: 0.04, ease: 'sine.out' });
+    tl.call(() => {
+      fx.key({ color: blood, intensity: 1.15, angle: 0.15, duration: 0.05 });
+      fx.pedestalGlow(blood, 4, 0.06);
+      fx.pedestalKick(24, 1.2);
+      fx.edgeGlow(blood, 0.32, 0.06);
+      fx.flash(crimson, 0.28, 0.2);
+      fx.shake(0.22);
+      fx.shockwave([pedestalTop.x, pedestalTop.y + 0.02, pedestalTop.z], { color: blood, radius: 3.2, duration: 0.55, facing: 'y', intensity: 2.4, thickness: 0.05 });
+      say(fx.sfx('mythic_charge', { volume: 0.42, rate: 0.82 }));
+      fx.sfx('clash_standoff', { volume: 0.5, rate: 0.9 });
+    }, [], T_S2);
+    // the super flash: the giant flips to its negative for two frames
+    tl.set(giant.negative, { value: 1 }, T_S2);
+    tl.set(giant.negative, { value: 0 }, T_S2 + 0.07);
+    tl.fromTo(giant.intensity, { value: 2.6 }, { value: 1.55, duration: 0.3, ease: 'power2.out', immediateRender: false }, T_S2);
+
+    const ci = c.cutIn(T_CUTIN, {
+      focus: FACE_FOCUS,
+      zoom: 0.17,
+      from: 'left',
+      y: 0.62,
+      height: 0.27,
+      slant: 5,
+      window: 0.4,
+      label: '瞬獄殺',
+      labelFont: 'cjk',
+      sublabel: 'shun goku satsu · LP LP → LK HP',
+      colorA: '#170407',
+      colorB: '#E2262E',
+      in: 0.12,
+      hold: 0.44,
+      out: 0.12,
+      seed: 11,
+    });
+    tl.call(() => fx.sfx('card_whoosh', { volume: 0.4, rate: 0.8 }), [], T_CUTIN);
+    // his eyes ignite on the art: two red glows and a thin glint across them
+    {
+      // the face is in shadow on the art: lift it a touch so the glowing eyes sit in a readable face
+      ci.art.style.filter = 'contrast(1.2) saturate(1.1) brightness(1.22)';
+      const s = ci.geom.imgH * 0.013;
+      const glows = EYES.map(([ex, ey]) => {
+        const p = ci.toWindow(ex, ey);
+        return el(
+          'div',
+          {
+            position: 'absolute',
+            left: `${p.x - s}px`,
+            top: `${p.y - s * 0.62}px`,
+            width: `${s * 2}px`,
+            height: `${s * 1.24}px`,
+            borderRadius: '50%',
+            background: 'radial-gradient(closest-side, #FFF6EE 0%, #FF5A3A 34%, rgba(226, 20, 30, 0.6) 62%, rgba(140, 0, 10, 0) 100%)',
+            mixBlendMode: 'screen',
+            opacity: '0',
+          },
+          ci.art,
+        );
+      });
+      const mid = ci.toWindow((EYES[0]![0] + EYES[1]![0]) / 2, (EYES[0]![1] + EYES[1]![1]) / 2);
+      const gw = ci.geom.imgH * 0.2;
+      const glint = el(
+        'div',
+        {
+          position: 'absolute',
+          left: `${mid.x - gw / 2}px`,
+          top: `${mid.y - 1}px`,
+          width: `${gw}px`,
+          height: '2px',
+          background: 'linear-gradient(90deg, rgba(255,60,40,0), #FFD9CC 50%, rgba(255,60,40,0))',
+          mixBlendMode: 'screen',
+          opacity: '0',
+        },
+        ci.art,
+      );
+      tl.fromTo(glows, { opacity: 0, scale: 0.3 }, { opacity: 1, scale: 1, duration: 0.07, ease: 'power2.out', immediateRender: false }, T_CUTIN + 0.12);
+      tl.to(glows, { opacity: 0.85, duration: 0.035, yoyo: true, repeat: 5, ease: 'none' }, T_CUTIN + 0.22);
+      tl.fromTo(glint, { opacity: 0, scaleX: 0.2 }, { opacity: 1, scaleX: 1, duration: 0.08, ease: 'power3.out', immediateRender: false }, T_CUTIN + 0.14);
+      tl.to(glint, { opacity: 0, duration: 0.12, ease: 'power1.in' }, T_CUTIN + 0.3);
+      tl.call(() => fx.sfx('stat_tick', { volume: 0.4, rate: 0.55 }), [], T_CUTIN + 0.13);
+    }
+
+    /* ═════════ II · MANIFESTAZIONE ══════════════════════════════════════════════════════ */
+
+    /* S3 — ASHURA SENKU */
+    c.shot(T_S3, GLIDE, { to: TRACK, hold: GLIDE_DUR, ease: 'power1.inOut' });
+    tl.call(() => {
+      stopDusk?.();
+      fx.key({ color: mixHex(VIOLET, blood, 0.45), intensity: 0.4, angle: 0.24, duration: 0.15 });
+      fx.pedestalGlow(VIOLET, 1.4, 0.2);
+      fx.edgeGlow(VIOLET_DEEP, 0.3, 0.2);
+      fx.haze(VIOLET, 0.5, 1.2);
+    }, [], T_S3);
+    // the giant tears apart and pours into the slab
+    tl.to(giant.glitch, { value: 0.7, duration: 0.2, ease: 'power2.out' }, T_S3 + 0.1);
+    tl.to(giant.warp, { value: 0.8, duration: 0.3, ease: 'power2.out' }, T_S3 + 0.1);
+
     reveal(ctx, tl, T_GLIDE);
     // it shimmers in rather than appearing
     tl.set(slab.group, { visible: false }, T_GLIDE + 0.025);
@@ -719,13 +1063,12 @@ const ragingDemon: CinematicDef = {
         intensity: [1.6, 2.6],
       });
     }, [], T_GLIDE);
-    tl.call(() => void fx.cameraTo(TRACK, { duration: GLIDE_DUR - 0.05, ease: 'power1.inOut' }), [], T_GLIDE + 0.05);
 
     // afterimages left hanging every few frames (the one at the blink burns brighter)
-    const echoes = [0.15, 0.21, 0.27, 0.33, T_BLINK - 0.005, 0.47, 0.53, 0.59, 0.65];
-    echoes.forEach((t, i) => {
+    const echoes = [0.05, 0.11, 0.17, 0.23, T_BLINK - T_GLIDE - 0.005, 0.36, 0.42];
+    echoes.forEach((dt, i) => {
       tl.call(() => {
-        const strong = Math.abs(t - T_BLINK) < 0.01;
+        const strong = Math.abs(T_GLIDE + dt - T_BLINK) < 0.01;
         const g = fx.ghost(slab, {
           color: i > 5 ? mixHex(VIOLET, blood, 0.5) : VIOLET,
           opacity: strong ? 0.75 : 0.45,
@@ -735,7 +1078,7 @@ const ragingDemon: CinematicDef = {
         });
         fx.tween(g.opacity, { value: 0, duration: 0.4, ease: 'power2.in' });
         fx.tween(g.object.position, { x: g.object.position.x - 0.12, duration: 0.4, ease: 'power1.out' });
-      }, [], t);
+      }, [], T_GLIDE + dt);
     });
 
     tl.call(() => {
@@ -756,28 +1099,44 @@ const ragingDemon: CinematicDef = {
       });
     }, [], T_BLINK);
 
-    /* ── 0.72 — THE GRAB: it lunges at the lens ── */
+    /* S4 — THE GRAB: it lunges at the lens, in slow motion */
+    c.shot(T_GRAB, GRAB);
     tl.call(() => {
       unTrack?.();
       stopMist?.();
       stopTrail?.();
-      void fx.cameraTo(GRAB, { duration: 0.01, ease: 'none' });
+      rig.breathing = 0;
       fx.key({ color: blood, intensity: 0.9, angle: 0.2, duration: 0.05 });
-      fx.edgeGlow(blood, 0.45, 0.06);
+      fx.edgeGlow(blood, 0.55, 0.08);
+      fx.post('saturation', 1.12, 0.08);
       say(fx.sfx('vfx_shadow', { volume: 0.8, rate: 1.1 }));
     }, [], T_GRAB);
-    tl.to(slab.body.position, { z: 0.55, duration: 0.07, ease: 'expo.out' }, T_GRAB + 0.01);
-    tl.to(slab.body.rotation, { x: 0.12, z: -0.04, duration: 0.07, ease: 'expo.out' }, T_GRAB + 0.01);
+    c.ramp(T_GRAB + 0.005, 0.28, { in: 0.03, hold: 0.24, out: 0.06 });
+    tl.to(slab.body.position, { z: 0.62, duration: 0.13, ease: 'power3.out' }, T_GRAB + 0.01);
+    tl.to(slab.body.rotation, { x: 0.12, z: -0.04, duration: 0.13, ease: 'power3.out' }, T_GRAB + 0.01);
     tl.call(() => {
       rig.kick(0, 0, 0.08);
       fx.fov(-3);
       fx.shake(0.2);
-    }, [], T_GRAB + 0.05);
+    }, [], T_GRAB + 0.06);
+    // the slam (power4.in, invisible until it lands) starts on the last frames of the glide so it LANDS on the
+    // slowed grab, then smoulders into the black over the first hit
+    c.stamp(T_GRAB - 0.05, {
+      text: '滅殺',
+      font: 'cjk',
+      x: 0.73,
+      y: 0.45,
+      size: 0.3,
+      rotate: -5,
+      color: '#E8202A',
+      enter: 'slam',
+      hold: 0.22,
+      out: 0.08,
+    });
 
-    /* ── 0.80 — CUT TO BLACK ── */
+    /* S5 — CUT TO BLACK: the beating */
     tl.call(() => {
       hush(0.04);
-      rig.breathing = 0;
       fx.ambience(0, 0.02);
       fx.key({ intensity: 0, duration: 0.02 });
       fx.pedestalGlow('#000000', 0, 0.02);
@@ -789,7 +1148,6 @@ const ragingDemon: CinematicDef = {
     tl.set(slab.body.position, { z: 0.2 }, T_BLACK);
     tl.set(slab.body.rotation, { x: 0, z: 0 }, T_BLACK);
 
-    /* ── 0.90–1.52 — the beating: 13 hits, faster and faster ── */
     const fireHit = (h: Hit, star: Star): void => {
       star.mesh.position.copy(h.at);
       star.mesh.quaternion.copy(fx.camera.quaternion);
@@ -819,6 +1177,7 @@ const ragingDemon: CinematicDef = {
       fx.post('chroma', 0.006 + 0.008 * h.p, 0.01);
       fx.hitStop(0.014, 0.1);
     };
+    tl.set(combo.box, { opacity: 1 }, HIT0);
     hits.forEach((h, i) => {
       const star = stars[i % stars.length]!;
       tl.call(() => fireHit(h, star), [], h.t);
@@ -828,9 +1187,19 @@ const ragingDemon: CinematicDef = {
       // strobe glimpse: every time the light comes, the slab is caught somewhere else
       tl.set(slab.body.position, { x: h.pose[0], y: h.pose[1], z: h.pose[2] }, h.t);
       tl.set(slab.body.rotation, { x: h.pose[3], y: h.pose[4], z: h.pose[5] }, h.t);
+      // the combo counter ticks
+      tl.call(
+        () => {
+          combo.num.textContent = String(i + 1);
+          combo.word.textContent = i === 0 ? 'HIT' : 'HITS';
+        },
+        [],
+        h.t,
+      );
+      tl.fromTo(combo.num, { scale: 1.45 }, { scale: 1, duration: 0.05, ease: 'power2.out', immediateRender: false }, h.t);
     });
 
-    /* ── 1.62 — the 14th: KO (signature) ── */
+    /* the 14th: KO (signature) */
     const koAt = center.clone().add(new THREE.Vector3(0.05, 0.1, 0.55));
     const toLens = new THREE.Vector3();
     tl.call(() => {
@@ -839,12 +1208,17 @@ const ragingDemon: CinematicDef = {
       koStar.rot.value = 0.3;
       koStar.seed.value = 7;
       koStar.tint.value.set(crimson);
+      combo.num.textContent = '14';
+      combo.word.textContent = 'HITS';
+      combo.box.style.color = '#FF3B2F';
       fx.sfx(signatureKey, { volume: 1, rate: 0.9 });
       fx.sfx('clash_crack', { volume: 0.75, rate: 0.82 });
       fx.sfx('vfx_impact', { volume: 0.6, rate: 0.7 });
-      fx.flash('#FFFFFF', 0.6, 0.12);
+      // white enough to hit, not a white-out (the post flash has a ×3 gain): the KO star must read through it
+      // during the freeze
+      fx.flash('#FFFFFF', 0.2, 0.12);
       // white, then blood (real time, not slowed by the freeze)
-      fx.timeline().call(() => fx.flash(crimson, 0.32, 0.35), [], 0.07);
+      fx.timeline().call(() => fx.flash(crimson, 0.24, 0.35), [], 0.07);
       fx.hitStop(0.1, 0.03);
       fx.shake(0.75);
       fx.fov(-5);
@@ -883,24 +1257,26 @@ const ragingDemon: CinematicDef = {
         intensity: 9,
       });
     }, [], T_KO);
+    tl.fromTo(combo.box, { scale: 1.7 }, { scale: 1, duration: 0.12, ease: 'power3.out', immediateRender: false }, T_KO);
+    tl.to(combo.box, { opacity: 0, duration: 0.25, ease: 'power1.in' }, T_HEAVEN + 0.2);
     tl.set(slab.body.position, { x: 0.04, y: -0.03, z: 0.35 }, T_KO);
     tl.set(slab.body.rotation, { x: 0.1, y: -0.22, z: 0.2 }, T_KO);
     // starts big: the hit-stop freezes it at full size
     tl.fromTo(koStar.mesh.scale, { x: 2.6, y: 2.6 }, { x: 3.4, y: 3.4, duration: 0.08, ease: 'expo.out', immediateRender: false }, T_KO);
-    tl.fromTo(koStar.inten, { value: 22 }, { value: 0, duration: 0.22, ease: 'power2.in', immediateRender: false }, T_KO);
+    tl.fromTo(koStar.inten, { value: 14 }, { value: 0, duration: 0.22, ease: 'power2.in', immediateRender: false }, T_KO);
     tl.fromTo(koStar.ring, { value: 0.1 }, { value: 1.0, duration: 0.22, ease: 'power2.out', immediateRender: false }, T_KO);
 
-    /* ── 1.70 — still black: the slab is already standing with its back to us ── */
+    /* ═════════ III · HERO FRAME ═════════════════════════════════════════════════════════ */
+
+    /* still black: the slab is already standing with its back to us */
     tl.set(slab.body.position, { x: 0, y: 0, z: 0 }, T_SWAP);
     tl.set(slab.body.rotation, { x: 0, y: 0, z: 0 }, T_SWAP);
     tl.set(slab.group.position, { x: center.x, y: center.y, z: center.z }, T_SWAP);
     tl.set(slab.group.rotation, { x: rest.rotation.x, y: rest.rotation.y + Math.PI, z: rest.rotation.z }, T_SWAP);
-    tl.call(() => {
-      void fx.cameraTo(HEAVEN, { duration: 0.01, ease: 'none' });
-      fx.post('chroma', 0, 0.05);
-    }, [], T_SWAP);
+    c.shot(T_SWAP, HEAVEN, { to: HEAVEN_PUSH, hold: T_S7 - T_SWAP + 0.1, ease: 'sine.out' });
+    tl.call(() => fx.post('chroma', 0, 0.05), [], T_SWAP);
 
-    /* ── 1.78 — HEAVEN: 天 is written in molten ink ── */
+    /* S6 — HEAVEN: 天 is written in molten ink */
     tl.call(() => {
       fx.sfx('vfx_flame', { volume: 0.85, rate: 0.72 });
       fx.sfx('mythic_explosion', { volume: 0.4, rate: 0.6 });
@@ -914,8 +1290,7 @@ const ragingDemon: CinematicDef = {
       fx.edgeGlow(blood, 0.32, 0.35);
       fx.haze(blood, 0.9, 1.6);
       // Heaven backlights the slab
-      fx.light([center.x, KY - 0.1, KZ + 0.7], { color: crimson, intensity: 38, distance: 8, attack: 0.2, duration: 1.4 });
-      void fx.cameraTo(HEAVEN_PUSH, { duration: 0.6, ease: 'sine.out' });
+      fx.light([center.x, KY - 0.1, KZ + 0.7], { color: crimson, intensity: 38, distance: 8, attack: 0.2, duration: 1.7 });
       // sparks spray from the brush tip as it writes
       unTip = fx.onUpdate(() => {
         const i = tipIndex(kt.gs, ink.write.value);
@@ -988,8 +1363,10 @@ const ragingDemon: CinematicDef = {
     tl.fromTo(sky.inten, { value: 0 }, { value: 3.6, duration: 0.06, ease: 'none', immediateRender: false }, T_HEAVEN);
     tl.fromTo(back.inten, { value: 0 }, { value: 2.6, duration: 0.06, ease: 'none', immediateRender: false }, T_HEAVEN);
     tl.fromTo(ink.write, { value: 0 }, { value: 1.04, duration: WRITE_DUR, ease: 'none', immediateRender: false }, T_HEAVEN);
-    tl.to(ink.heat, { value: 0.35, duration: 0.4, ease: 'power1.out' }, T_HEAVEN + WRITE_DUR);
+    tl.to(ink.heat, { value: 0.35, duration: 0.5, ease: 'power1.out' }, T_HEAVEN + WRITE_DUR);
     tl.call(() => unTip?.(), [], T_HEAVEN + WRITE_DUR + 0.02);
+    // the last stroke lands: a flare along the long horizontal of 天
+    c.flare(T_HEAVEN + WRITE_DUR * 0.55, [center.x, KY + (0.5 - 0.455) * KS, KZ + 0.1], { color: '#FF6A4A', width: 7.5, height: 0.5, in: 0.05, out: 0.55, peak: 0.7 });
 
     // the victims: the two nearest slabs on the table collapse
     const victims = [...tableSlabs]
@@ -1032,10 +1409,10 @@ const ragingDemon: CinematicDef = {
           intensity: [1.6, 2.4],
         });
         fx.sfx('card_place', { volume: 0.35, rate: 0.85 + 0.1 * i, pan: THREE.MathUtils.clamp(p.x / 6, -0.8, 0.8), delay: 0.1 });
-      }, [], T_HEAVEN + 0.08 + i * 0.11);
+      }, [], T_HEAVEN + 0.12 + i * 0.13);
     });
 
-    /* ── 1.86 — the Satsui no Hado ignites ── */
+    /* the Satsui no Hado ignites */
     tl.call(() => {
       say(fx.sfx('vfx_aura', { volume: 0.6, rate: 0.8 }));
       stopEmbers = fx.stream({
@@ -1056,7 +1433,10 @@ const ragingDemon: CinematicDef = {
     tl.fromTo(aura.op, { value: 0 }, { value: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, T_AURA);
     tl.fromTo(aura.reach, { value: 0 }, { value: 0.3, duration: 0.45, ease: 'power2.out', immediateRender: false }, T_AURA);
 
-    /* ── 1.98 — it turns to face us ── */
+    /* S7 — THE TURN: closer, low, from P2's side; it turns to face us and the camera rises */
+    // Heaven cools down before the cut, so the back of the slab and its burning 天 carry the shot
+    tl.to(sky.inten, { value: 1.9, duration: 0.3, ease: 'power1.inOut' }, T_S7 - 0.2);
+    c.shot(T_S7, TURN_A, { to: TURN_B, hold: T_TURN - T_S7 + 0.2, roll: -0.05, rollTo: -0.02, ease: 'sine.out' });
     tl.fromTo(
       slab.group.rotation,
       { y: rest.rotation.y + Math.PI },
@@ -1067,7 +1447,6 @@ const ragingDemon: CinematicDef = {
     tl.to(slab.group.position, { y: center.y, duration: TURN_DUR * 0.5, ease: 'power2.in' }, T_TURN + TURN_DUR * 0.5);
     tl.call(() => {
       say(fx.sfx('card_whoosh', { volume: 0.35, rate: 0.72 }));
-      void fx.cameraTo(FINAL, { duration: 0.5, ease: 'power2.inOut' });
       fx.burst({
         count: 26,
         at: [center.x, center.y - 0.5, center.z],
@@ -1083,27 +1462,38 @@ const ragingDemon: CinematicDef = {
       });
     }, [], T_TURN);
     tl.to(back.op, { value: 0, duration: 0.2, ease: 'power1.in' }, T_TURN + 0.1);
-    // Heaven steps back so the portrait reads
-    tl.to(sky.inten, { value: 2.2, duration: 0.4, ease: 'power1.inOut' }, T_TURN);
-    // …and sinks with the camera rise (same 0.5 s move), so 天 stays whole below the HUD title
-    tl.to(skyMesh.position, { y: KY_FINAL, duration: 0.5, ease: 'power2.inOut' }, T_TURN);
-    tl.to(skyMesh.scale, { x: KS_FINAL / KS, y: KS_FINAL / KS, duration: 0.5, ease: 'power2.inOut' }, T_TURN);
+    c.move(T_TURN + 0.2, FINAL, 0.62, 'power2.inOut');
+    c.roll(T_TURN + 0.2, 0, 0.5, 'sine.inOut');
+    // Heaven steps back so the portrait reads (and ducks under the hero frame's flash, see below)…
+    tl.to(sky.inten, { value: 0.55, duration: T_HERO - (T_TURN + 0.2), ease: 'power1.in' }, T_TURN + 0.2);
+    // …and sinks with the camera rise (same move), so 天 stays whole below the HUD title
+    tl.to(skyMesh.position, { y: KY_FINAL, duration: 0.62, ease: 'power2.inOut' }, T_TURN + 0.2);
+    tl.to(skyMesh.scale, { x: KS_FINAL / KS, y: KS_FINAL / KS, duration: 0.62, ease: 'power2.inOut' }, T_TURN + 0.2);
     tl.call(() => {
       fx.post('exposure', 1.0, 0.3);
       fx.post('vignette', 1.05, 0.4);
       fx.post('saturation', 1.05, 0.4);
       fx.ambience(0.14, 0.35);
-      fx.key({ color: mixHex(WARM_KEY, blood, 0.3), intensity: 0.95, angle: 0.27, duration: 0.3 });
       fx.edgeGlow(blood, 0.18, 0.4);
-    }, [], T_TURN + 0.14);
+    }, [], T_HERO - 0.04);
+    // the hero frame's flash + bloom kick would add to the bloom of the huge additive 天 and the aura and veil
+    // the whole frame: both duck for the flash, then come back up as it decays
+    tl.to(sky.inten, { value: 1.2, duration: 0.6, ease: 'power1.inOut' }, T_HERO + 0.12);
+    tl.to(aura.op, { value: 0.45, duration: 0.05, ease: 'power2.out' }, T_HERO - 0.05);
+    tl.to(aura.op, { value: 0.85, duration: 0.6, ease: 'power1.inOut' }, T_HERO + 0.12);
+    c.heroFrame(T_HERO, { color: '#FF6A3D', flareColor: '#FFD2B8', freeze: 0.08 });
+    // …and the kit's full-screen flash (×3 post gain, held by the freeze) must stay a blink under the additive 天:
+    // same instant, called after it, so this warmer, slightly softer one replaces the kit's
+    tl.call(() => fx.flash('#FFE2C8', 0.08, 0.3), [], T_HERO);
+    tl.call(() => fx.key({ color: mixHex(WARM_KEY, blood, 0.3), intensity: 1.0, angle: 0.25, duration: 0.6 }), [], T_HERO + 0.3);
 
-    /* ── settle; the kanji and the aura burn out after the cut ── */
+    /* settle; the kanji and the aura burn out after the cut */
     tl.call(() => {
       fx.tween(sky.op, { value: 0, duration: 1.2, delay: 0.25, ease: 'power1.in' });
       fx.tween(aura.op, { value: 0, duration: 1.1, delay: 0.35, ease: 'power1.in' });
     }, [], T_SETTLE);
     tl.call(() => stopEmbers?.(), [], T_SETTLE + 0.12);
-    settle(ctx, tl, T_SETTLE, 0.16);
+    settle(ctx, tl, T_SETTLE, 0.2);
     tl.to({}, { duration: 0.08 }, '>');
   },
 };
