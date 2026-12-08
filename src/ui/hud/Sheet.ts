@@ -1,6 +1,6 @@
 import type { AudioManager } from '../../engine/AudioManager';
 import type { ModifierDef } from '../../game/types';
-import type { AudioControl, GraphicsControl } from './Chrome';
+import type { AudioControl, FullscreenControl, GraphicsControl } from './Chrome';
 import { bindMusicRange, bindRange } from './Chrome';
 import { flag, h, setText, setVar } from './dom';
 import { icon, modIcon } from './glyphs';
@@ -62,6 +62,7 @@ export class Sheet {
     audioControl: AudioControl,
     audio: AudioManager,
     graphics: GraphicsControl,
+    fullscreen?: FullscreenControl,
   ) {
     this.seal = h('span', 'va-card__seal');
     this.titleEl = h('h2', 'va-card__title');
@@ -119,6 +120,18 @@ export class Sheet {
     );
     graphics.bind(gfxBtn, gfxWord);
 
+    const fsWord = h('span', '', { text: 'Schermo intero' });
+    const fsBtn = h(
+      'button',
+      'va-key va-key--tall va-card__fs',
+      { type: 'button', 'aria-checked': 'false' },
+      icon('expand', 'va-ico va-fs__on'),
+      icon('collapse', 'va-ico va-fs__off'),
+      fsWord,
+    );
+    if (fullscreen) fullscreen.bind(fsBtn, fsWord);
+    else fsBtn.classList.add('va-hidden');
+
     this.yesBtn = h(
       'button',
       'va-key va-key--danger va-key--tall',
@@ -128,7 +141,7 @@ export class Sheet {
     );
     this.okBtn = h('button', 'va-key va-key--brass va-key--wide va-hidden', { type: 'button', 'data-ok': '', text: 'Ok' });
 
-    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.audioBtn, this.musicBtn, this.volRow, this.musicVolRow, gfxBtn, this.helpBtn, this.yesBtn);
+    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.audioBtn, this.musicBtn, this.volRow, this.musicVolRow, gfxBtn, fsBtn, this.helpBtn, this.yesBtn);
 
     this.noBtn.addEventListener('click', () => {
       this.onClickSfx();

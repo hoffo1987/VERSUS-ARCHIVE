@@ -12,7 +12,7 @@ import {
   type PlayerId,
 } from '../../engine/layout';
 import { poseProjection, type CameraRig, type PoseName } from '../../engine/CameraRig';
-import { setVar } from './dom';
+import { hudOffset, setVar } from './dom';
 
 export interface ZoneSnapshot {
   pose: PoseName;
@@ -83,7 +83,8 @@ export class ZoneSolver {
     this.root.dataset.pose = snap.pose;
     setVar(this.root, '--z-top-max', `${snap.topMaxY}px`);
     setVar(this.root, '--z-bot-max', `${snap.botMinY}px`);
-    setVar(this.root, '--va-duel-y', `${snap.duelY}px`);
+    // zone values are window coordinates; the HUD root keeps to the safe area
+    setVar(this.root, '--va-duel-y', `${snap.duelY - hudOffset(this.root).y}px`);
     return snap;
   }
 

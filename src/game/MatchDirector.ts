@@ -252,7 +252,47 @@ export class MatchDirector {
       this.ndc.set(-10, -10);
       this.pointerActive = false;
     });
-    canvas.addEventListener('click', () => this.onCanvasClick());
+    // touch: a long press holds the slab under the finger up to the camera (iOS Safari has no long-press
+    // contextmenu; on Android this lands first and the contextmenu below finds the slab already held)
+    let press: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
+    let swallowClick = false;
+    const cancelPress = (): void => {
+      if (press) clearTimeout(press.timer);
+      press = null;
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+      cancelPress();
+      swallowClick = false;
+      if (e.pointerType !== 'touch' || !e.isPrimary || this.inspect.active) return;
+      const start = e;
+      press = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        timer: setTimeout(() => {
+          press = null;
+          if (this.inspect.active || !this.canInspect()) return;
+          aim(start);
+          this.tryInspect(true);
+          if (this.inspect.active) {
+            swallowClick = true;
+            navigator.vibrate?.(12);
+          }
+        }, 430),
+      };
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (press && e.pointerId === press.id && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) cancelPress();
+    });
+    canvas.addEventListener('pointerup', cancelPress);
+    canvas.addEventListener('pointercancel', cancelPress);
+    canvas.addEventListener('click', () => {
+      if (swallowClick) {
+        swallowClick = false;
+        return;
+      }
+      this.onCanvasClick();
+    });
     // right-click on a slab: hold it up to the camera (while held, the controller owns the right button: pan)
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();

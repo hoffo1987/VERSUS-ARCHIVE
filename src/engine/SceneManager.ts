@@ -1,3 +1,4 @@
+import { DEVICE } from './device';
 import type { QualityTier } from './RendererManager';
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
@@ -1640,10 +1641,12 @@ export class SceneManager implements DiegeticTable {
     this.atmosphere.setQuality(low);
     if (this.dust) this.dust.count = low ? 260 : 520;
     const key = this.key.spot.shadow;
-    key.mapSize.setScalar(ultra ? 4096 : 2048);
-    key.radius = ultra ? 7 : 4;
+    // handhelds: half-size maps (fill rate and memory; on a phone screen the softer edge does not show)
+    const small = DEVICE.handheld && !ultra;
+    key.mapSize.setScalar(ultra ? 4096 : small ? 1024 : 2048);
+    key.radius = ultra ? 7 : small ? 3 : 4;
     for (const side of this.sideLights) {
-      side.shadow.mapSize.setScalar(ultra ? 2048 : 1024);
+      side.shadow.mapSize.setScalar(ultra ? 2048 : small ? 512 : 1024);
       side.shadow.radius = ultra ? 5.5 : 3;
       side.shadow.needsUpdate = true;
     }

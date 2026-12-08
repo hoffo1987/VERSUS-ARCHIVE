@@ -1,3 +1,4 @@
+import { DEVICE } from './device';
 import type { AudioManager } from './AudioManager';
 import { computeTrackNormalizeGain } from './audioLoudness';
 import { FALLBACK_MOODS, PHASE_BEDS, getCharacterTheme, type MoodId, type PhaseBedId } from '../config/musicManifest';
@@ -33,7 +34,8 @@ interface ActiveVoice {
 type TrackListener = (track: NowPlaying | null) => void;
 
 const CUSTOM_MANIFEST_URL = '/assets/themes/custom/manifest.json';
-const LRU_LIMIT = 28;
+/** Decoded themes kept (≈10 MB of PCM each): phones keep few, iOS kills tabs that hoard memory. */
+const LRU_LIMIT = DEVICE.handheld ? 6 : 28;
 const CHAR_PLAY_VOLUME = 0.72;
 
 /**

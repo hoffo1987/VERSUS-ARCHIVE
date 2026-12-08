@@ -117,7 +117,7 @@
   top: 38%;
 }
 :root[data-form^='phone'] .va-ink {
-  max-width: calc(100vw - 72px);
+  max-width: calc(var(--hud-w) - 72px);
 }
 :root[data-form^='phone'] .va-slip .va-ink__word {
   font-size: 21px;
@@ -408,6 +408,10 @@
 .va-title__menu .va-plaque-btn.is-primary::after {
   color: var(--brass-ink);
 }
+/* a phone held sideways: the plaques are one line high, the number would sit on the chevron */
+:root[data-form='phone-landscape'] .va-title__menu .va-plaque-btn::after {
+  content: none;
+}
 
 /* ══ density (desktop and laptop; phones keep phone.css) ═══════ */
 :root:not([data-form^='phone']) .va-title__logo {
@@ -462,7 +466,7 @@
 
 /* the dock: narrower, shorter, one column when there is no character to show */
 :root:not([data-form^='phone']) .va-dossier:not([data-mode='reveal']) {
-  width: min(1080px, calc(100vw - 2 * var(--edge)));
+  width: min(1080px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: clamp(8px, calc(1.1 * var(--u)), 12px);
 }
 :root:not([data-form^='phone']) .va-dock__panel {

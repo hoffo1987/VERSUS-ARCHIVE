@@ -29,7 +29,7 @@ import { TeamSheet } from './hud/TeamSheet';
 import { Duel } from './hud/Duel';
 import { VictoryBoard } from './hud/VictoryBoard';
 import { Sheet } from './hud/Sheet';
-import { AudioControl, GraphicsControl, NetLine, NowPlayingBadge, SystemCorner, Ticker, type GraphicsHost } from './hud/Chrome';
+import { AudioControl, FullscreenControl, GraphicsControl, NetLine, NowPlayingBadge, SystemCorner, Ticker, type GraphicsHost } from './hud/Chrome';
 import { TitleMenu } from './hud/TitleMenu';
 import { Gallery } from './hud/Gallery';
 import { RotateHint } from './hud/RotateHint';
@@ -38,6 +38,8 @@ import { CAT_ICONS } from './hud/glyphs';
 import { CAT_WORDS, catalogNo, sentence } from './hud/vocab';
 import { stampOver } from './hud/stamps';
 import { InspectOverlay } from './hud/Inspect';
+import { autoFullscreen } from '../engine/fullscreen';
+import { inputModality } from './hud/input';
 
 export interface HudHandlers {
   start(mode: MatchMode): void;
@@ -107,6 +109,7 @@ export class HUDController {
   private readonly sysCorner: SystemCorner;
   private readonly audioControl: AudioControl;
   private readonly graphics: GraphicsControl;
+  private readonly fullscreen: FullscreenControl;
   private readonly nowPlayingBadge: NowPlayingBadge;
   private readonly titleMenu: TitleMenu;
   private readonly gallery: Gallery;
@@ -181,7 +184,17 @@ export class HUDController {
     });
     this.graphics = new GraphicsControl(() => this.click());
     this.audioControl = new AudioControl(this.audio, this.graphics);
-    this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio, this.graphics);
+    this.fullscreen = new FullscreenControl(
+      () => this.click(),
+      () =>
+        this.notice(
+          'SCHERMO INTERO',
+          'Su iPhone Safari tiene sempre le sue barre. Tocca Condividi, poi «Aggiungi alla schermata Home», e apri VERSUS dall\'icona: si gioca a tutto schermo, senza barre.',
+          'Ho capito',
+          noop,
+        ),
+    );
+    this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio, this.graphics, this.fullscreen);
     this.nowPlayingBadge = new NowPlayingBadge(this.audio, music);
 
     this.titleMenu = new TitleMenu(
@@ -222,12 +235,24 @@ export class HUDController {
       this.titleMenu.howtoEl,
       this.gallery.el,
       this.sysCorner.el,
+      this.fullscreen.corner,
       this.audioControl.el,
       this.nowPlayingBadge.el,
       this.sheet.el,
       this.live.el,
     );
     this.inspectUi = new InspectOverlay(this.root);
+
+    // handhelds: every key pressed (start, rematch, resume…) is a gesture the browser accepts for full screen, so a
+    // player who left it by a system gesture gets it back on the next key, unless they switched it off themselves
+    this.root.addEventListener(
+      'click',
+      (e) => {
+        const b = (e.target as HTMLElement | null)?.closest('button');
+        if (b && !b.hasAttribute('data-fs')) autoFullscreen();
+      },
+      true,
+    );
 
     this.root.addEventListener('mouseover', (e) => {
       const b = (e.target as HTMLElement | null)?.closest('button') as HTMLButtonElement | null;
@@ -316,10 +341,12 @@ export class HUDController {
     this.hideMatch();
     this.lobby.close();
     this.titleMenu.show();
+    this.fullscreen.showCorner(true);
     this.rotateHint.onTitle(this.titleMenu.el, this.titleMenu.menuEl);
   }
 
   hideTitle(): void {
+    this.fullscreen.showCorner(false);
     this.rotateHint.off();
     this.titleMenu.hide();
   }
@@ -349,7 +376,12 @@ export class HUDController {
   inspectTip(): void {
     if (this.inspectTipShown || !this.hints.showTips) return;
     this.inspectTipShown = true;
-    this.ticker.push('ISPEZIONE · tasto destro o <b>I</b> su una lastra per guardarla da vicino', '#D4B77C');
+    this.ticker.push(
+      inputModality() === 'touch'
+        ? 'ISPEZIONE · <b>tieni premuto</b> su una lastra per guardarla da vicino'
+        : 'ISPEZIONE · tasto destro o <b>I</b> su una lastra per guardarla da vicino',
+      '#D4B77C',
+    );
   }
 
   inspectClose(): void {
@@ -381,6 +413,7 @@ export class HUDController {
     this.victoryBoard.hide(true);
     this.ticker.clear();
     this.sysCorner.showVisible(false, true);
+    this.fullscreen.showCorner(false);
     for (const st of this.root.querySelectorAll('.va-stamp')) st.remove();
   }
 
