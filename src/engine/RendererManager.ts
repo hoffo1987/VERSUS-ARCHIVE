@@ -131,6 +131,13 @@ function storedUltra(): boolean {
 }
 
 /** What the ULTRA graph needs to stay addressable after it is built. */
+/** WebGPURenderer internals that compileAsync() applies while it compiles (three r187). */
+interface PrecompileInternals {
+  _precompilationState: unknown;
+  _callDepth: number;
+  _currentRenderContext: unknown;
+}
+
 interface UltraGraph {
   pass: ReturnType<typeof pass>;
   prePass: ReturnType<typeof pass>;
@@ -180,8 +187,6 @@ export class RendererManager {
   private ultraGraph: UltraGraph | null = null;
   /** The renderer's own context node (the standard graph renders with it; the ULTRA scene pass extends it). */
   private homeContext: THREE.WebGPURenderer['contextNode'] | null = null;
-  /** Set while a compile for the ULTRA scene pass is in flight (see `compileFor`, `render`). */
-  private graphCompile: THREE.WebGPURenderer['contextNode'] | null = null;
   /** Index into ULTRA_SCALES. */
   private ultraStep = 0;
   private switching = false;
@@ -543,7 +548,7 @@ export class RendererManager {
    */
   private compileFor(g: UltraGraph | null, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
     const r = this.renderer;
-    if (!g) return r.compileAsync(object, camera, scene);
+    if (!g) return r.compileAsync(object, camera, scene).catch((err: unknown) => this.compileFailed(err));
     const home = this.homeContext ?? r.contextNode;
     const db = r.getDrawingBufferSize(new THREE.Vector2());
     g.pass.renderTarget.samples = r.samples;
@@ -553,17 +558,32 @@ export class RendererManager {
     r.setRenderTarget(g.pass.renderTarget);
     r.setMRT(g.mrt);
     r.contextNode = context;
-    this.graphCompile = context;
     const done = (): void => {
-      this.graphCompile = null;
       r.setRenderTarget(null);
       r.setMRT(null);
       r.contextNode = home;
     };
     return r.compileAsync(object, camera, scene).then(done, (err: unknown) => {
       done();
-      throw err;
+      return this.compileFailed(err);
     });
+  }
+
+  /**
+   * A compileAsync() that throws mid-item never runs three's `_finishPreCompile()`: its render target, MRT, render
+   * context and call depth stay applied. Compiles are serialized (see `precompile`), so none is in flight now:
+   * put the renderer back to its idle state, then report the failure to the caller.
+   */
+  private compileFailed(err: unknown): never {
+    const r = this.renderer;
+    const raw = r as unknown as PrecompileInternals;
+    raw._precompilationState = null;
+    raw._callDepth = -1;
+    raw._currentRenderContext = null;
+    r.setRenderTarget(null);
+    r.setMRT(null);
+    if (this.homeContext) r.contextNode = this.homeContext;
+    throw err;
   }
 
   /**
@@ -598,18 +618,44 @@ export class RendererManager {
       r.render(scene, camera);
       return;
     }
-    const compiling = this.graphCompile;
-    if (!compiling || !this.homeContext) {
+    // A background compileAsync (entrance warm-ups, the ShaderGate, the ULTRA switch) can leave the renderer's
+    // pre-compile state applied when a frame comes due: three only lifts it around its own time slices, so an
+    // await that escapes them, or a compile that throws, hands the frame the compiler's render target, MRT,
+    // render context and call depth, and ShadowNode skips every shadow map while it is set. On WebGPU such a
+    // frame lands in the wrong attachments: a black flash. Draw every frame with a clean state, then hand the
+    // compile its own state back.
+    const raw = r as unknown as PrecompileInternals;
+    const leaked = raw._precompilationState !== null || raw._callDepth !== -1 || r.getRenderTarget() !== null || r.getMRT() !== null;
+    if (!leaked) {
       this.pipeline.render();
       return;
     }
-    // a compile for the ULTRA scene pass is between two time slices: draw this frame with a clean renderer
-    // state, then hand the compile its context back (it re-applies its own target and MRT)
+    const saved = {
+      state: raw._precompilationState,
+      depth: raw._callDepth,
+      context: raw._currentRenderContext,
+      target: r.getRenderTarget(),
+      face: r.getActiveCubeFace(),
+      mip: r.getActiveMipmapLevel(),
+      mrt: r.getMRT(),
+      node: r.contextNode,
+    };
+    raw._precompilationState = null;
+    raw._callDepth = -1;
+    raw._currentRenderContext = null;
     r.setRenderTarget(null);
     r.setMRT(null);
-    r.contextNode = this.homeContext;
-    this.pipeline.render();
-    r.contextNode = compiling;
+    if (this.homeContext) r.contextNode = this.homeContext;
+    try {
+      this.pipeline.render();
+    } finally {
+      raw._precompilationState = saved.state;
+      raw._callDepth = saved.depth;
+      raw._currentRenderContext = saved.context;
+      r.setRenderTarget(saved.target, saved.face, saved.mip);
+      r.setMRT(saved.mrt);
+      r.contextNode = saved.node;
+    }
   }
 
   setAnimationLoop(fn: ((time: number) => void) | null): void {
