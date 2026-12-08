@@ -154,7 +154,7 @@ export class MatchDirector {
       if (slab) {
         this.preInspectCharId = d.music?.currentCharacterId ?? null;
         d.music?.playCharacter(slab.spec.id);
-        d.hud.inspectOpen({ name: slab.spec.name, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
+        d.hud.inspectOpen({ name: slab.spec.name, short: slab.spec.short, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
       } else {
         d.hud.inspectClose();
         if (this.gs.phase === 'DRAFT_PLACE' && this.pedestalSlab) {

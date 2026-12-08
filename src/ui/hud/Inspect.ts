@@ -1,11 +1,14 @@
 import { RARITY, type Rarity } from '../../config/rarity';
 import { h, setText, show } from './dom';
+import { FIT, fitText } from './fit';
 
 export interface InspectInfo {
   name: string;
   series: string;
   rarity: Rarity;
   serial?: number;
+  /** roster short form: printed only if the full name cannot fit */
+  short?: string;
 }
 
 export type InspectAction = 'close' | 'flip' | 'reset';
@@ -77,14 +80,13 @@ export class InspectOverlay {
 
   open(info: InspectInfo): void {
     const r = RARITY[info.rarity];
-    setText(this.nameEl, info.name);
-    this.nameEl.classList.toggle('is-long', info.name.length > 16);
     setText(this.seriesEl, info.series);
     setText(this.sealEl, `${r.label} · ${r.grade}`);
     setText(this.serialEl, info.serial !== undefined ? `№ ${String(info.serial).padStart(4, '0')}` : 'ARCHIVIO');
     this.el.dataset.rarity = info.rarity;
     this.hudRoot.dataset.inspect = '1';
     show(this.el, true);
+    fitText(this.nameEl, info.name, { ...FIT.display, short: info.short });
   }
 
   close(): void {

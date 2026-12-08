@@ -4,6 +4,7 @@ import type { AudioManager } from '../../engine/AudioManager';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { RoundResult, SuddenDeathResult } from '../../game/types';
 import { flag, h, hudOffset, setText, setVar } from './dom';
+import { FIT, fitText } from './fit';
 import { playerGlyph } from './glyphs';
 import { formFactor } from '../../engine/formFactor';
 import { MotionScope, dismiss, isCalm, present, pulseNum } from './motion';
@@ -149,6 +150,8 @@ export class Duel {
     const el = h('div', `va-stamp va-stamp--${kind}`, { style: `--ink:${accent};--tilt:${tilt}deg` }, inkBody(text, sub));
     this.stampEl = el;
     this.hudRoot.appendChild(el);
+    const word = el.querySelector<HTMLElement>('.va-ink__word');
+    if (word) fitText(word, text, FIT.display);
     const a = slam(el, tilt);
     if (a) this.scope.trackAnim(a);
   }
@@ -165,7 +168,7 @@ export class Duel {
       const card = this.cards[p];
       flag(card.root, 'is-win', false);
       flag(card.root, 'is-lose', false);
-      setText(card.name, c.short ?? c.name);
+      fitText(card.name, c.short ?? c.name, FIT.heading);
       setText(card.num, '0');
       card.parts.replaceChildren();
       present(card.root, 'dock-up', { duration: 380, delay: p * 60, force: true, scope: this.scope });
@@ -282,7 +285,7 @@ export class Duel {
       const card = this.cards[p];
       flag(card.root, 'is-win', false);
       flag(card.root, 'is-lose', false);
-      setText(card.name, c.short ?? c.name);
+      fitText(card.name, c.short ?? c.name, FIT.heading);
       setText(card.num, '0.0');
       card.parts.replaceChildren(h('span', 'va-duel__chip is-captain', { text: 'Capitano' }));
       present(card.root, 'dock-up', { duration: 380, delay: p * 60, force: true, scope: this.scope });

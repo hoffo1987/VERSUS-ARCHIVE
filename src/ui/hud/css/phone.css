@@ -171,8 +171,7 @@
   .va-seat__main {
     gap: 5px;
   }
-  .va-seat__name,
-  .va-seat__name.is-long {
+  .va-seat__name {
     font-size: 14px;
     font-stretch: 105%;
   }
@@ -282,9 +281,6 @@
   .va-dock__rev-name {
     font-size: 30px;
   }
-  .va-dock__rev-name.is-long {
-    font-size: 24px;
-  }
   .va-dock__panel {
     grid-template-columns: 1fr;
     gap: 8px;
@@ -307,13 +303,9 @@
     align-items: center;
     gap: 4px 8px;
   }
-  .va-dock__name,
-  .va-dock__name.is-long {
+  .va-dock__name {
     font-size: 18px;
     font-stretch: 112%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .va-dock__meta {
     grid-row: 1 / 3;
@@ -539,6 +531,12 @@
   .va-gbar__val {
     font-size: 13px;
   }
+
+  /* inspect: the slab's name takes the whole width (every other panel has stepped aside) */
+  .va-inspect__head {
+    right: var(--edge);
+    max-width: none;
+  }
 }
 
 /* ══ phone landscape ══════════════════════════════════════════ */
@@ -600,8 +598,7 @@
   .va-seat__main {
     gap: 4px;
   }
-  .va-seat__name,
-  .va-seat__name.is-long {
+  .va-seat__name {
     font-size: 15px;
   }
   .va-pip {
@@ -671,9 +668,6 @@
   .va-dock__rev-name {
     font-size: 26px;
   }
-  .va-dock__rev-name.is-long {
-    font-size: 21px;
-  }
   .va-dock__rev-line {
     display: none;
   }
@@ -689,8 +683,7 @@
   .va-dock__thumb {
     width: 40px;
   }
-  .va-dock__name,
-  .va-dock__name.is-long {
+  .va-dock__name {
     font-size: 15px;
     font-stretch: 108%;
   }

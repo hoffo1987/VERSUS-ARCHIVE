@@ -119,6 +119,10 @@
 :root[data-form^='phone'] .va-ink {
   max-width: calc(var(--hud-w) - 72px);
 }
+/* the verdict stamp: the ink stays on its paper slip (the slip is the narrower box on phones) */
+:root[data-form^='phone'] .va-stamp .va-ink {
+  max-width: 100%;
+}
 :root[data-form^='phone'] .va-slip .va-ink__word {
   font-size: 21px;
 }
@@ -501,9 +505,6 @@
 :root:not([data-form^='phone']) .va-dock__rev-name {
   font-size: clamp(28px, calc(4.2 * var(--u)), 50px);
 }
-:root:not([data-form^='phone']) .va-dock__rev-name.is-long {
-  font-size: clamp(22px, calc(3 * var(--u)), 36px);
-}
 
 /* victory: a smaller card, the table visible around it */
 :root:not([data-form^='phone']) .va-victory__card {
@@ -519,13 +520,8 @@
   width: clamp(320px, 28vw, 460px);
 }
 
-/* a narrower id column: names break between words, never inside one */
+/* a narrower id column: the name shrinks, then breaks between words (fit.ts), never inside one */
 :root:not([data-form^='phone']) .va-dock__name {
   font-size: calc(var(--t-h3) * 0.88);
   font-stretch: 112%;
-  overflow-wrap: break-word;
-}
-:root:not([data-form^='phone']) .va-dock__name.is-long {
-  font-size: calc(var(--t-h3) * 0.74);
-  font-stretch: 100%;
 }

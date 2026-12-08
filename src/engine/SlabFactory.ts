@@ -60,6 +60,8 @@ export interface SlabSpec {
   vfx: { primaryColor: string; secondaryColor: string };
   imagePath: string;
   serial?: number;
+  /** roster short form of the name: the plaque prints it only when the full name cannot fit legibly */
+  short?: string;
 }
 
 /* ── rarity frame materials (with 3D Mikkelsen bump relief) ─────────────── */
@@ -823,6 +825,7 @@ export class Slab {
       rarity: spec.rarity,
       serial: spec.serial ?? serialFromId(spec.id),
       medium: spec.medium,
+      short: spec.short,
     };
   }
 

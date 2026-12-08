@@ -2,6 +2,7 @@ import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { RoundResult } from '../../game/types';
 import { flag, h, setText, setVar, hudOffset } from './dom';
+import { FIT, fitText } from './fit';
 import { icon, modIcon } from './glyphs';
 import { dismiss, flipDigit as flipTo, isCalm, present, pulseNum } from './motion';
 import { MOD_WORDS } from './vocab';
@@ -167,8 +168,7 @@ export class Masthead {
     ([0, 1] as PlayerId[]).forEach((p) => {
       const s = this.seats[p];
       const pl = gs.player(p);
-      setText(s.name, pl.name);
-      flag(s.name, 'is-long', pl.name.length > 9);
+      fitText(s.name, pl.name, FIT.line);
       s.box.setAttribute('aria-label', `Squadra di ${pl.name}`);
 
       pl.team.forEach((c, i) => flag(s.pips[i]!, 'is-on', !!c));

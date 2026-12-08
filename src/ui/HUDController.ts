@@ -368,7 +368,7 @@ export class HUDController {
   }
 
   /** A slab is held up to the camera: every other panel steps aside. */
-  inspectOpen(c: Pick<CharacterEntry, 'name' | 'series' | 'rarity'> & { serial?: number }): void {
+  inspectOpen(c: Pick<CharacterEntry, 'name' | 'series' | 'rarity' | 'short'> & { serial?: number }): void {
     this.inspectUi.open(c);
   }
 

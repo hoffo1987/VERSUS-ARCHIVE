@@ -2,6 +2,7 @@ import { PLAYER_COLORS } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { Accolade, MatchSummary } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
+import { FIT, fitPending, fitText } from './fit';
 import { catIcon, icon, playerGlyph } from './glyphs';
 import { countUp, dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
 import { CAT_WORDS } from './vocab';
@@ -117,7 +118,7 @@ export class VictoryBoard {
     flag(this.el, 'is-p2', s.winner === 1);
 
     this.bandGlyph.replaceChildren(playerGlyph(s.winner));
-    setText(this.bandName, `Vince ${w.name}`);
+    fitText(this.bandName, `Vince ${w.name}`, FIT.line);
     const note = s.suddenDeath ? (s.suddenDeath.coin ? 'Decisa dalla moneta' : 'Decisa allo spareggio') : '';
     setText(this.bandNote, note);
     flag(this.bandNote, 'va-hidden', !note);
@@ -172,6 +173,11 @@ export class VictoryBoard {
     flag(this.rematchLine, 'va-hidden', true);
 
     present(this.el, 'fade', { duration: 220, force: true });
+    for (const [i, a] of [s.mvp, s.clutch].filter((x): x is Accolade => !!x).entries()) {
+      const el = awards[i]?.querySelector<HTMLElement>('.va-award__name');
+      if (el) fitText(el, a.character.name, { ...FIT.heading, short: a.character.short });
+    }
+    fitPending(this.el);
     if (document.activeElement && this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
 
     if (!isCalm()) {

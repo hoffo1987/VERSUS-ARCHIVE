@@ -25,7 +25,10 @@ export function ensureFonts(): Promise<void> {
     "400 32px 'JetBrains Mono'",
     "700 32px 'JetBrains Mono'",
   ];
-  fontsReady = Promise.all(specs.map((s) => document.fonts.load(s).catch(() => [])))
+  // the sample text pulls in the Latin-extended subsets too (Ō, Ł, Ş…): `load(spec)` alone fetches only the basic
+  // Latin one, and a canvas never waits for a subset, it draws the missing glyph in a fallback face
+  const sample = 'AÉŌĀŁŞŽ';
+  fontsReady = Promise.all(specs.map((s) => document.fonts.load(s, sample).catch(() => [])))
     .then(() => document.fonts.ready)
     .then(() => undefined);
   return fontsReady;
@@ -70,6 +73,98 @@ export function fitFont(
   }
   ctx.font = `${weight} ${size}px ${family}`;
   return size;
+}
+
+export interface FitLinesOpts {
+  weight: string;
+  family: string;
+  /** largest size, one line */
+  max: number;
+  /** smallest size kept on one line before trying two */
+  min1: number;
+  /** largest size for two lines (vertical room) */
+  max2: number;
+  /** smallest size for any layout */
+  min: number;
+  maxWidth: number;
+  /** strongest horizontal compression before falling back to `short` (default 0.88) */
+  squeeze?: number;
+  /** a shorter form of the text: last resort */
+  short?: string | null;
+}
+
+export interface FittedLines {
+  lines: string[];
+  size: number;
+  /** horizontal compression, 1 = none: draw each line with `maxWidth = natural width × sx` */
+  sx: number;
+}
+
+/** the ways a name may go to two lines: between words, or right after a hyphen */
+function lineBreaks(text: string): [string, string][] {
+  const out: [string, string][] = [];
+  for (let i = 1; i < text.length - 1; i++) {
+    const ch = text[i]!;
+    if (ch === ' ') {
+      const a = text.slice(0, i).trimEnd();
+      const b = text.slice(i + 1).trimStart();
+      if (a && b) out.push([a, b]);
+    } else if (ch === '-' && text[i - 1] !== ' ' && text[i + 1] !== ' ') {
+      out.push([text.slice(0, i + 1), text.slice(i + 1)]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Fit a name into `maxWidth`, keeping it whole and legible. In order: one line shrunk down to `min1`; two balanced
+ * lines (word breaks only) at the largest size up to `max2`, down to `min`; a light horizontal compression of the
+ * smallest layout (≥ `squeeze`); the short form through the same steps; and only for strings beyond the roster
+ * limits, the tightest layout compressed as needed. Leaves `ctx.font` set to the chosen size.
+ */
+export function fitLines(ctx: CanvasRenderingContext2D, text: string, o: FitLinesOpts): FittedLines {
+  const squeeze = o.squeeze ?? 0.88;
+  const w = (t: string, size: number): number => {
+    ctx.font = `${o.weight} ${size}px ${o.family}`;
+    return ctx.measureText(t).width;
+  };
+  let loose: FittedLines | null = null;
+  const attempt = (t: string): FittedLines | null => {
+    // 1. one line
+    for (let size = o.max; size >= o.min1; size -= 2) if (w(t, size) <= o.maxWidth) return { lines: [t], size, sx: 1 };
+    // 2. two balanced lines (the break that minimises the longer line)
+    let pair: string[] | null = null;
+    let longest = Infinity;
+    for (const [a, b] of lineBreaks(t)) {
+      const m = Math.max(w(a, 100), w(b, 100));
+      if (m < longest) {
+        longest = m;
+        pair = [a, b];
+      }
+    }
+    if (pair) {
+      for (let size = o.max2; size >= o.min; size -= 2) {
+        if (Math.max(w(pair[0]!, size), w(pair[1]!, size)) <= o.maxWidth) return { lines: pair, size, sx: 1 };
+      }
+    }
+    // 3. compression of the smallest layout (the one that needs the least)
+    const one: FittedLines = { lines: [t], size: o.min, sx: o.maxWidth / w(t, o.min) };
+    const two: FittedLines | null = pair
+      ? { lines: pair, size: o.min, sx: o.maxWidth / Math.max(w(pair[0]!, o.min), w(pair[1]!, o.min)) }
+      : null;
+    const best = two && two.sx > one.sx ? two : one;
+    if (!loose || best.sx > loose.sx) loose = best;
+    return best.sx >= squeeze ? best : null;
+  };
+  const fit = attempt(text) ?? (o.short && o.short !== text ? attempt(o.short) : null) ?? loose!;
+  ctx.font = `${o.weight} ${fit.size}px ${o.family}`;
+  return fit;
+}
+
+/** Draw one fitted line at (x, y): compressed to `sx` of its natural width when the fit asked for it. */
+export function drawFitted(ctx: CanvasRenderingContext2D, line: string, x: number, y: number, sx: number): void {
+  if (sx >= 1) ctx.fillText(line, x, y);
+  else ctx.fillText(line, x, y, ctx.measureText(line).width * sx);
 }
 
 /** Canvas drawn in a fixed design space (`w`×`h` units) at `s` device pixels per unit. */
@@ -242,6 +337,8 @@ export interface PlaqueSpec {
   rarity: Rarity;
   serial: number;
   medium?: string;
+  /** the short form of the name (roster `short`): printed only if the full name cannot fit legibly */
+  short?: string;
 }
 
 const PLAQUE_W = 1024;
@@ -350,11 +447,29 @@ export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture 
   ctx.lineTo(rightColX - 26, 70);
   ctx.stroke();
 
-  // name (with a hair of letter-spacing optical correction from the fit)
+  // name: one line as large as it fits (88 → 44), else two balanced lines (64 → 32) centred in the band between
+  // the header rule (y 70) and the «SERIE / ORIGINE» caption (y ≈ 207), else a light compression, else the short
   ctx.fillStyle = ink;
   const name = spec.name.toUpperCase();
-  const size = fitFont(ctx, name, '800', FONT_DISPLAY, 88, 32, rightColX - 84);
-  ctx.fillText(name, 44, Math.min(178, 92 + size * 0.86), rightColX - 84);
+  const fit = fitLines(ctx, name, {
+    weight: '800',
+    family: FONT_DISPLAY,
+    max: 88,
+    min1: 44,
+    max2: 64,
+    min: 32,
+    maxWidth: rightColX - 84,
+    short: spec.short?.toUpperCase(),
+  });
+  if (fit.lines.length === 1) {
+    drawFitted(ctx, fit.lines[0]!, 44, Math.min(178, 92 + fit.size * 0.86), fit.sx);
+  } else {
+    const cap = fit.size * 0.7;
+    const pitch = fit.size * 0.98;
+    const b1 = 141 - (cap + pitch) / 2 + cap;
+    drawFitted(ctx, fit.lines[0]!, 44, b1, fit.sx);
+    drawFitted(ctx, fit.lines[1]!, 44, b1 + pitch, fit.sx);
+  }
 
   // series + data matrix on the bottom line
   const dm = 50;
@@ -616,6 +731,8 @@ export interface BackplateCert {
   rarity: Rarity;
   serial: number;
   medium?: string;
+  /** the short form of the name, as on the plaque */
+  short?: string;
   /** `null` while the stats are still sealed. */
   overall: number | null;
 }
@@ -818,12 +935,31 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
     ctx.fillStyle = goldDim;
     ctx.fillRect(x0 + 26, top + 54, x1 - x0 - 52, 1);
 
+    // name: one line (46 → 30), else two lines (34 → 24) with the series line moved down under them
     ctx.fillStyle = 'rgba(242,237,228,0.92)';
-    fitFont(ctx, cert.name.toUpperCase(), '800', FONT_DISPLAY, 46, 24, x1 - x0 - 52);
-    ctx.fillText(cert.name.toUpperCase(), x0 + 26, top + 112, x1 - x0 - 52);
+    const fit = fitLines(ctx, cert.name.toUpperCase(), {
+      weight: '800',
+      family: FONT_DISPLAY,
+      max: 46,
+      min1: 30,
+      max2: 34,
+      min: 24,
+      maxWidth: x1 - x0 - 52,
+      short: cert.short?.toUpperCase(),
+    });
+    let seriesY = top + 144;
+    if (fit.lines.length === 1) {
+      drawFitted(ctx, fit.lines[0]!, x0 + 26, top + 112, fit.sx);
+    } else {
+      const b1 = top + 64 + fit.size * 0.7;
+      const b2 = b1 + fit.size * 0.98;
+      drawFitted(ctx, fit.lines[0]!, x0 + 26, b1, fit.sx);
+      drawFitted(ctx, fit.lines[1]!, x0 + 26, b2, fit.sx);
+      seriesY = Math.max(seriesY, b2 + 30);
+    }
     ctx.fillStyle = 'rgba(242,237,228,0.6)';
     fitFont(ctx, cert.series.toUpperCase(), '400', FONT_MONO, 18, 12, x1 - x0 - 52);
-    ctx.fillText(cert.series.toUpperCase(), x0 + 26, top + 144, x1 - x0 - 52);
+    ctx.fillText(cert.series.toUpperCase(), x0 + 26, seriesY, x1 - x0 - 52);
 
     const rows: [string, string][] = [
       ['CLASSE', meta.label],

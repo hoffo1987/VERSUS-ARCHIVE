@@ -302,9 +302,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
+  min-height: 26px;
   max-width: 100%;
-  padding: 0 10px 0 7px;
+  padding: 3px 10px 3px 7px;
   border-radius: 999px;
   background: rgb(166 139 91 / 0.16);
   color: var(--brass-ink);
@@ -315,8 +315,12 @@
   box-shadow: inset 0 0 0 1px rgb(166 139 91 / 0.55);
 }
 .va-tag > span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.va-tag .va-ico {
+  flex: none;
 }
 .va-tag .va-ico {
   width: 15px;
@@ -1215,10 +1219,6 @@
   line-height: 1;
   letter-spacing: -0.005em;
 }
-.va-seat__name.is-long {
-  font-stretch: 108%;
-  font-size: clamp(16px, calc(2.2 * var(--u)), 24px);
-}
 .va-seat__pips {
   display: flex;
   gap: 4px;
@@ -1724,9 +1724,6 @@
   line-height: 0.95;
   letter-spacing: -0.012em;
 }
-.va-dock__rev-name.is-long {
-  font-size: var(--t-h2);
-}
 .va-dossier[data-rarity='mythic'] .va-dock__rev-name {
   font-size: calc(var(--t-h1) * 1.08);
 }
@@ -1790,17 +1787,15 @@
   gap: 7px;
   min-width: 0;
 }
+/* fitted by fit.ts: smaller, then two lines broken between words, never inside one */
 .va-dock__name {
+  overflow: hidden;
   font-size: var(--t-h3);
   font-weight: 870;
   font-stretch: 122%;
   line-height: 1.02;
   letter-spacing: -0.005em;
-  overflow-wrap: anywhere;
-}
-.va-dock__name.is-long {
-  font-size: calc(var(--t-h3) * 0.84);
-  font-stretch: 110%;
+  white-space: nowrap;
 }
 .va-dock__meta {
   display: flex;
@@ -1978,7 +1973,9 @@
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
+  align-self: stretch;
   gap: 3px 4px;
+  min-width: 0;
   min-height: 20px;
 }
 .va-tile__vs {
@@ -3020,12 +3017,22 @@
   line-height: 1.05;
 }
 .va-gallery__series {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
   max-width: 100%;
+  font-size: var(--t-small);
+  color: var(--ink-3);
+}
+.va-gallery__series .va-code {
+  flex: none;
+}
+.va-gallery__series-name {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--t-small);
-  color: var(--ink-3);
 }
 .va-gallery__bars {
   display: grid;
@@ -3176,12 +3183,7 @@
   text-transform: uppercase;
   color: var(--paper);
   max-width: 100%;
-  overflow-wrap: break-word;
-  hyphens: auto;
-}
-.va-inspect__name.is-long {
-  font-size: calc(var(--t-h2) * 0.78);
-  letter-spacing: 0;
+  white-space: nowrap;
 }
 .va-inspect__series {
   font-size: var(--t-small);
@@ -3268,10 +3270,12 @@
 }
 .va-tile__vs.is-rival {
   display: block;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: center;
   color: var(--ink-2);
 }
 .va-seal.is-sealed {
@@ -3394,4 +3398,17 @@
   .va-bioseal {
     transition: none;
   }
+}
+
+/* ── name fitting (fit.ts): every printed name stays whole and inside its box. The fitter shrinks it, then sets
+   it on two balanced lines (white-space: pre, broken between words only), then compresses it lightly (≤ 12 %)
+   with the wrapper below, then falls back to the short form. ── */
+.va-fit.is-fit2 {
+  line-height: 1.06;
+}
+.va-fit__sx {
+  display: block;
+  width: calc(100% / var(--sx, 1));
+  transform: scaleX(var(--sx, 1));
+  transform-origin: 0 50%;
 }
