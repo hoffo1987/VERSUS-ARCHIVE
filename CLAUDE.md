@@ -15,7 +15,7 @@ Rispetta queste regole per tutta la durata dello sviluppo:
    - **Effetti Sonori (SFX)**: reperiti da internet tramite **Firecrawl** (fonti royalty-free/CC0) e salvati localmente in `public/assets/sfx/`.
    - **Niente Audio Procedurale**: NON usare sintetizzatori Web Audio API per generare suoni finti. Usa audio reale scaricato e riprodotto tramite Web Audio API (`AudioBufferSourceNode` con pitch/gain variation) o `<audio>`/Howler-style manager.
    - **Solo SFX, Zero Musiche**: NON scaricare né inserire colonne sonore, loop musicali o canzoni (verranno aggiunte in seguito dal creatore). Prevedi solo un volume master SFX e un pulsante Mute.
-5. **Tutto il Resto è In-Engine**: Tavolo, teche/lastre 3D, shader, illuminazione dinamica, particelle, distorsioni, tagli spaziali, crepe, fumo, scintille e UI sono interamente costruiti in Three.js / WebGPU / CSS.
+5. **Tutto il Resto è In-Engine**: Tavolo, teche/lastre 3D, shader, illuminazione dinamica, particelle, distorsioni, tagli spaziali, crepe, fumo, scintille e UI sono interamente costruiti in Three.js / WebGPU / CSS. Unica eccezione: le **mappe PBR locali del tavolo** fornite dal creatore (Master Pack CAVEAU 07, `public/assets/textures/table/`), sempre zero hotlink.
 6. **Codice Pulito e Modulare**: Mantieni responsabilità ben separate (engine, dati, vfx, audio, stato di gioco, UI).
 
 ---
@@ -64,7 +64,7 @@ Ogni giocatore riempie **7 slot** sul proprio lato del tavolo, uno per ciascuna 
 Immagina un **caveau collezionistico brutalista** ispirato all'architettura di Tadao Ando, al design industriale di Dieter Rams e alla grafica editoriale svizzera/giapponese. Un luogo solenne, tattile e pesante, che però **esplode di energia cinetica e colore** ogni volta che un personaggio viene evocato.
 
 ### L'Ambiente 3D (The Monolith Table)
-- **La Plancia**: Un grande tavolo scultoreo in **basalto scuro opaco** (`#16171A`, roughness alta con micro-grana procedurale) con lastre intarsiate in **travertino caldo** (`#CFC7B8`) e binari/incisioni in **ottone spazzolato** (`#A68B5B`).
+- **La Plancia** (*Master Pack CAVEAU 07*, `docs/art-pack/`): una consolle scultorea "Industrial Precision Vault" con scocca in **gunmetal spazzolato** (`#2B3036`, MAT_01), deck in **composito crema opaco** (`#D8D2C5`, MAT_02), alloggiamenti in **vetro fumé con circuiti emissivi** (vermiglio P1 / cobalto P2, MAT_04/05), quadrante centrale in **acciaio tornito** (MAT_06), targa in **ottone inciso** (MAT_03), fascia frontale con **grip zigrinati e barra LED a 32 segmenti** (MAT_07), retro lastre in **cartoncino antracite e foil oro** (MAT_08), binari/incisioni in **ottone spazzolato** (`#A68B5B`). Le mappe PBR del pack vivono in `public/assets/textures/table/` (generate da `scripts/build-table-textures.mjs`, caricate da `src/engine/tableTextures.ts`); il materiale e i suoi parametri sono in `src/engine/materials.ts`.
 - **Layout Fisico**:
   - 7 alloggiamenti incassati sul lato sinistro (**P1 — Vermiglio Tipografico `#E83828`**).
   - 7 alloggiamenti incassati sul lato destro (**P2 — Cobalto Elettrico `#1D5BFF`**).

@@ -1,0 +1,18 @@
+[PROMPT PRONTO DA INCOLLARE ALL'AI ESTERNA INSIEME ALLA CARTELLA DEGLI ASSET]
+
+Devi ricreare / implementare in altissima fedeltà il tavolo da gioco "VERSUS // ARCHIVE — CAVEAU 07 (Draft Comparativo Multiversale)" usando i file forniti in questo pacchetto.
+
+LEGGI IN ORDINE QUESTI FILE PRIMA DI INIZIARE:
+1. `references/00_TABLE_ZONE_AND_MATERIAL_MAP.png` -> Mappa visuale annotata con le posizioni esatte di ogni materiale (MAT_01..MAT_08) e tutti i 14 slot.
+2. `references/01_console_table_master_no_card.png` -> Render master di riferimento per estetica, proporzioni, materiali e illuminazione.
+3. `AI_MASTER_SPEC.md` -> Specifiche complete di geometria, gerarchia mesh, valori PBR, illuminazione e post-processing.
+4. `specs/material_spec.json` e `specs/table_layout_coordinates.json` -> Coordinate esatte normalizzate/metriche e parametri PBR machine-readable.
+
+VINCOLI CRITICI DA RISPETTARE ASSOLUTAMENTE:
+- Mantieni fedelmente lo stile "Industrial Precision Vault" (metallo gunmetal spazzolato, composito crema opaco, ottone inciso patinato, acciaio radiale tornito, vetro fumé con circuiti PCB emissivi). Non aggiungere elementi sci-fi estranei.
+- Rispetta la SIMMETRIA SPECULARE tra i due giocatori:
+  * P1 VERMIGLIO (Sinistra, rosso #FF2E24): Fila alta Sx->Dx = 1 PWR, 2 SPD, 3 HAX, 4 DUR | Fila bassa Sx->Dx = 5 BIQ, 6 SKL, 7 CAP.
+  * P2 COBALTO (Destra, blu #2E8BFF): Fila alta Sx->Dx = 4 DUR, 3 HAX, 2 SPD, 1 PWR | Fila bassa Sx->Dx = 7 CAP, 6 SKL, 5 BIQ.
+- Applica le texture SEAMLESS (MAT_01, MAT_02, MAT_07A) in tiling UV e le texture UNIQUE (MAT_03, MAT_04, MAT_05, MAT_06, MAT_07B, MAT_08) mappate 1:1 (UV 0..1) rispettando i loro aspect ratio.
+- Usa ACES Filmic Tone Mapping, Clearcoat 1.0 sui vetri degli slot (MAT_04/05), e Bloom selettivo sulle parti emissive.
+- Le Normal Map sono in formato OpenGL (+Y Up): se il motore usa DirectX/Unreal Engine, inverti il canale verde (Flip Green Channel).

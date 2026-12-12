@@ -6,6 +6,7 @@ import {
   float,
   vec2,
   vec3,
+  vec4,
   uv,
   uniform,
   time,
@@ -33,8 +34,14 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
-  basaltMaterial,
-  travertineMaterial,
+  gunmetalMaterial,
+  creamCompositeMaterial,
+  knurlMaterial,
+  brassPlaqueMaterial,
+  dialDiscMaterial,
+  circuitGlassMaterial,
+  slotSpillMaterial,
+  balanceMeterMaterial,
   brassMaterial,
   milledSteelMaterial,
   andoConcreteMaterial,
@@ -47,6 +54,8 @@ import {
   pixelFootprint,
   type EmissiveHandle,
   type GlowHandle,
+  type CircuitGlassHandle,
+  type MeterHandle,
 } from './materials';
 import {
   TABLE,
@@ -62,7 +71,8 @@ import {
 } from './layout';
 import {
   engravingTexture,
-  pedestalEmblemTexture,
+  dialLegendTexture,
+  plaqueOverlayTexture,
   sideDecalTexture,
   railLabel,
   ensureFonts,
@@ -81,15 +91,28 @@ import { ArchiveWall, applyUplightWash } from './archive';
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
 
 /**
- * True top height of the basalt table body (the extrusion's 0.03 bevelSize grows its profile by +0.03 in Y and ±0.03 in X/Z).
- * Every inlay, rail and well floor sits at or above BASALT_TOP so nothing is buried inside the stone bevel.
+ * True top height of the gunmetal table body (the extrusion's 0.03 bevelSize grows its profile by +0.03 in Y and ±0.03 in X/Z).
+ * Every inlay, rail and well floor sits at or above CHASSIS_TOP so nothing is buried inside the chassis bevel.
  */
-const BASALT_TOP = 0.03;
+const CHASSIS_TOP = 0.03;
 /**
- * Well floor + glow height. The basalt top really sits at y = 0.03 (see BASALT_TOP), so anything lower is buried
+ * Well floor + glow height. The chassis top really sits at y = 0.03 (see CHASSIS_TOP), so anything lower is buried
  * under it: slot glow and well engravings never showed.
  */
 const WELL_FLOOR_Y = 0.033;
+/**
+ * Smoked circuit glass on a well's floor (MAT_04 / MAT_05): a pane just above the chassis, its edge tucked under
+ * the steel throat. Stack inside a well, bottom up: chassis 0.030, glass, brass coil, legend decal, echo, glow ring.
+ */
+const WELL_GLASS = { W: SLOT_WELL.W - 0.03, H: SLOT_WELL.H - 0.03, y: CHASSIS_TOP + 0.0012 } as const;
+/** How far a well's circuit light spills on the cream deck around its brass lip. */
+const SPILL_MARGIN = 0.3;
+/** World z of the joint between a deck's upper plate (slots 1-4) and lower plate (slots 5-7). */
+const DECK_SEAM_Z = 0.04;
+/** Emissive level of a well's circuit by slot state (the pack: 1.6 idle, 4.2 on the active slot). */
+const CIRCUIT = { idle: 1.6, docked: 1.3, available: 2.3, hover: 4.2, locked: 0.5, win: 3.6, lose: 0.55, swapPick: 3.4 } as const;
+/** Resting light of the legend on the glass (key digit + category code), under the bloom threshold. */
+const LEGEND_GLOW = 0.8;
 /** Well-floor canvas (the floor plane's 1.08 × 1.68 aspect) and its layout: key digit, brass rule, category code. */
 const WELL_TEX_W = 256;
 const WELL_TEX_H = 400;
@@ -111,8 +134,8 @@ const WELL_ECHO_Y = WELL_DECAL.y + 0.0005;
  * Brass induction coil on a well floor (world units). It rings the key digit, centred on the digit's ink (`dz` from
  * the well centre, toward the back): `r0` clears the ink box of every figure (corners ≤ 0.38) and the ring ends
  * ≈ 0.04 short of the brass rule, so the rule and the category code stay outside it. Three cardinal ticks (back,
- * left, right; none toward the rule) stop short of the dashed frame. It sits just above the basalt, below the decal,
- * so the two never z-fight.
+ * left, right; none toward the rule) stop short of the corner marks. It lies on the circuit glass, below the decal,
+ * so the three never z-fight.
  */
 const COIL = {
   dz: ((WELL_DIGIT_INK_Y - WELL_TEX_H / 2) / WELL_TEX_H) * WELL_DECAL.H,
@@ -120,13 +143,13 @@ const COIL = {
   r1: 0.422,
   tick0: 0.436,
   tick1: 0.46,
-  y: BASALT_TOP + 0.0015,
+  y: CHASSIS_TOP + 0.0028,
 } as const;
 /** Pedestal room ambience baseline for the PBR environment (scaled by `setAmbience`). */
 const ENV_INTENSITY = 0.36;
 /** Resting emissive levels of the table's ambient accents (all follow `setAmbience`). */
-const ENAMEL_GLOW = 0.45;
-const TAG_GLOW = 0.16;
+const ENAMEL_GLOW = 1.5;
+const TAG_GLOW = 0.5;
 const UPLENS_GLOW = 3.5;
 const PLINTH_GLOW = 0.9;
 const TAU = Math.PI * 2;
@@ -192,6 +215,8 @@ function bakeStatic(parts: THREE.Group, into: THREE.Object3D, castShadow = false
 /** Per-well meshes (each well animates or textures its own): built once, shared by the 14 wells. */
 let SLOT_GEO: {
   lip: THREE.BufferGeometry;
+  glass: THREE.BufferGeometry;
+  spill: THREE.BufferGeometry;
   floor: THREE.BufferGeometry;
   glow: THREE.BufferGeometry;
   cap: THREE.BufferGeometry;
@@ -217,6 +242,13 @@ function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
   });
   lip.rotateX(-Math.PI / 2);
 
+  const glass = new THREE.PlaneGeometry(WELL_GLASS.W, WELL_GLASS.H);
+  glass.rotateX(-Math.PI / 2);
+
+  // the halo of the circuit light on the deck, starting at the outer edge of the brass lip
+  const spill = new THREE.PlaneGeometry(W + 0.08 + 2 * SPILL_MARGIN, H + 0.08 + 2 * SPILL_MARGIN);
+  spill.rotateX(-Math.PI / 2);
+
   const floor = new THREE.PlaneGeometry(WELL_DECAL.W, WELL_DECAL.H);
   floor.rotateX(-Math.PI / 2);
 
@@ -230,7 +262,7 @@ function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
   const ledDome = new THREE.SphereGeometry(0.031, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
   const hit = new THREE.BoxGeometry(W + 0.1, 0.5, H + 0.1);
 
-  SLOT_GEO = { lip, floor, glow, cap, ledDome, hit };
+  SLOT_GEO = { lip, glass, spill, floor, glow, cap, ledDome, hit };
   return SLOT_GEO;
 }
 
@@ -247,7 +279,7 @@ function slotHardwareGeometries(): SlotHardware {
   const W = SLOT_WELL.W;
   const H = SLOT_WELL.H;
 
-  // Dark milled steel throat lining the well wall, from the basalt floor up to the brass lip
+  // Dark milled steel throat lining the well wall, from the chassis up to the brass lip (it frames the circuit glass)
   const linerShape = roundedRectShape(W - 0.002, H - 0.002, 0.034);
   linerShape.holes.push(roundedRectPath(W - 0.038, H - 0.038, 0.024));
   const liner = new THREE.ExtrudeGeometry(linerShape, { depth: 0.021, bevelEnabled: false, curveSegments: 6 });
@@ -310,9 +342,9 @@ const WELL_ECHO =
 
 /** Lit brass of a category engraving (showdown round): the #A68B5B inlay, brighter and emissive. */
 const ENGRAVE_LIT = color('#E2C07C');
-/** Emissive gain of the lit caption ink on the travertine (it has to read brighter than the lit stone). */
+/** Emissive gain of the lit caption ink on the cream deck (it has to read brighter than the lit plate). */
 const CAPTION_LIT_GAIN = 1.8;
-/** Emissive gain of the lit well-floor engraving (its brass is drawn at ≈ 0.4 alpha, in the shade of the well). */
+/** Gain of the brass light added to the well-floor legend for its showdown round. */
 const FLOOR_LIT_GAIN = 2.6;
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 
@@ -344,6 +376,8 @@ export class SlotAnchor {
   readonly hit: THREE.Mesh;
   readonly led: EmissiveHandle;
   readonly glow: GlowHandle;
+  /** Circuit glass of the well floor: its level follows the slot state (see CIRCUIT). */
+  readonly circuit: CircuitGlassHandle;
   readonly lip: THREE.Mesh;
   state: SlotState = 'idle';
   occupied = false;
@@ -352,6 +386,9 @@ export class SlotAnchor {
   private ledBase = 0.6;
   /** Resting glow level of the current state (flares decay back to it). */
   private glowBase = 0;
+  /** Resting circuit level and pulse speed of the current state. */
+  private circuitBase: number = CIRCUIT.idle;
+  private circuitPulseBase = 0;
   /** Status LED position (x, z), in front of the well's lower-right corner. */
   private readonly ledX: number;
   private readonly ledZ: number;
@@ -360,13 +397,14 @@ export class SlotAnchor {
   private ledPulseBase = 0;
   /** Brass light in this slot's category engravings, 0..1 (the showdown round of its category). */
   private readonly engraveGlow = uniform(0);
-  private readonly floorMat: THREE.MeshStandardNodeMaterial;
+  private readonly floorMat: THREE.MeshBasicNodeMaterial;
   private echo: WellEcho | null = null;
   private echoText: string | null = null;
   /** Room accent level the echo's paper light follows (`setEchoLevel`, driven by `SceneManager.setAmbience`). */
   private echoLevel = 1;
 
-  constructor(player: PlayerId, index: number, lipMaterial: THREE.Material) {
+  /** `ambient` is the room accent level shared by all wells (the circuits and legends dim with it). */
+  constructor(player: PlayerId, index: number, lipMaterial: THREE.Material, ambient: THREE.UniformNode<'float', number>) {
     this.player = player;
     this.index = index;
     this.center = slotCenter(player, index);
@@ -386,18 +424,31 @@ export class SlotAnchor {
     this.lip.castShadow = false;
     this.group.add(this.lip);
 
-    // well-floor engraving: the key digit large ("3" = key [3]) inside the coil ring, the category code small below
+    // smoked circuit glass on the well floor, and its light bouncing on the cream deck around the lip
+    this.circuit = circuitGlassMaterial(player, { w: WELL_GLASS.W, h: WELL_GLASS.H }, ambient);
+    const glass = new THREE.Mesh(g.glass, this.circuit.material);
+    glass.position.set(this.center.x, WELL_GLASS.y, this.center.z);
+    glass.receiveShadow = true;
+    this.group.add(glass);
+    const spill = new THREE.Mesh(
+      g.spill,
+      slotSpillMaterial(player, { x: W / 2 + 0.04, z: H / 2 + 0.04 }, SPILL_MARGIN, this.circuit.level, ambient),
+    );
+    spill.position.set(this.center.x, PANEL_TOP + 0.0012, this.center.z);
+    spill.renderOrder = 1;
+    this.group.add(spill);
+
+    // legend floating on the glass: the key digit large ("3" = key [3]) inside the coil ring, the category code
+    // small below, lit from within in the deck's own hue (a display, not an engraving: unlit by the room)
     const cat = CATEGORIES[index]!;
-    const floorTex = wellFloorTexture(cat.code, String(index + 1));
-    const floorMat = new THREE.MeshStandardNodeMaterial({
-      map: floorTex,
-      transparent: true,
-      roughness: 0.55,
-      metalness: 0.45,
-      depthWrite: false,
-    });
-    // the brass inlay lights up for its showdown round (the alpha blend already masks it to the engraving)
-    floorMat.emissiveNode = ENGRAVE_LIT.mul(this.engraveGlow).mul(FLOOR_LIT_GAIN);
+    const floorTex = wellFloorTexture(cat.code, String(index + 1), player);
+    const floorMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    const legend = texture(floorTex);
+    // it turns brass for its showdown round (the alpha blend already masks the light to the glyphs)
+    floorMat.colorNode = vec4(
+      legend.rgb.mul(ambient.mul(LEGEND_GLOW)).add(ENGRAVE_LIT.mul(this.engraveGlow).mul(FLOOR_LIT_GAIN)),
+      legend.a,
+    );
     this.floorMat = floorMat;
     const floor = new THREE.Mesh(g.floor, floorMat);
     floor.position.set(this.center.x, WELL_DECAL.y, this.center.z);
@@ -411,10 +462,10 @@ export class SlotAnchor {
     glowMesh.renderOrder = 2;
     this.group.add(glowMesh);
 
-    // engraved caption on the travertine, below the well (toward camera)
+    // engraved caption on the cream deck, below the well (toward camera)
     const capTex = engravingTexture(String(index + 1).padStart(2, '0'), cat.code, cat.label);
     const capMat = new THREE.MeshStandardNodeMaterial({ map: capTex, transparent: true, roughness: 0.78, depthWrite: false });
-    // lit for its showdown round: only the dark incision glows (the pale lip under it stays stone)
+    // lit for its showdown round: only the dark incision glows (the pale lip under it stays plain)
     const capTexel = texture(capTex);
     const ink = float(1).sub(dot(capTexel.rgb, LUMA));
     capMat.emissiveNode = ENGRAVE_LIT.mul(ink).mul(this.engraveGlow).mul(CAPTION_LIT_GAIN);
@@ -439,7 +490,7 @@ export class SlotAnchor {
   /** Places this well's static hardware (steel throat, corner lugs, induction coil, LED cup + bezel) under `parts`. */
   addHardware(parts: THREE.Group, hw: SlotHardware, brass: THREE.Material, steel: THREE.Material): void {
     const { x, z } = this.center;
-    addMesh(parts, hw.liner, steel, x, BASALT_TOP, z);
+    addMesh(parts, hw.liner, steel, x, CHASSIS_TOP, z);
     addMesh(parts, hw.lugs, brass, x, PANEL_TOP + 0.005, z);
     addMesh(parts, hw.coil, brass, x, COIL.y, z + COIL.dz);
     addMesh(parts, hw.ledCup, steel, this.ledX, PANEL_TOP + 0.005, this.ledZ);
@@ -455,10 +506,13 @@ export class SlotAnchor {
     let ledColor = '#3A2E22';
     let ledIntensity = 0.6;
     let ledPulse = 0;
+    let circuit: number = CIRCUIT.idle;
+    let circuitPulse = 0;
     switch (state) {
       case 'idle':
         ledColor = this.occupied ? pc : '#3A2E22';
         ledIntensity = this.occupied ? 2.4 : 0.6;
+        circuit = this.occupied ? CIRCUIT.docked : CIRCUIT.idle;
         break;
       case 'available':
         glowTarget = 0.36;
@@ -466,28 +520,35 @@ export class SlotAnchor {
         ledColor = pc;
         ledIntensity = 2.2;
         ledPulse = 5;
+        circuit = CIRCUIT.available;
+        circuitPulse = 3.2;
         break;
       case 'hover':
         glowTarget = 1.45;
         ledColor = '#FFF1DC';
         ledIntensity = 4.2;
+        circuit = CIRCUIT.hover;
         break;
       case 'filled':
         ledColor = pc;
         ledIntensity = 2.6;
+        circuit = CIRCUIT.docked;
         break;
       case 'locked':
         ledColor = '#1A1612';
         ledIntensity = 0.2;
+        circuit = CIRCUIT.locked;
         break;
       case 'win':
         glowTarget = 0.92;
         ledColor = '#FFE7A8';
         ledIntensity = 5;
+        circuit = CIRCUIT.win;
         break;
       case 'lose':
         ledColor = '#2A1A14';
         ledIntensity = 0.3;
+        circuit = CIRCUIT.lose;
         break;
       case 'swapPick':
         glowTarget = 1.05;
@@ -495,12 +556,17 @@ export class SlotAnchor {
         ledColor = '#E6B84C';
         ledIntensity = 4.2;
         ledPulse = 8;
+        circuit = CIRCUIT.swapPick;
+        circuitPulse = 6;
         break;
     }
     this.glow.color.value.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
     this.glowPulseBase = pulse;
     this.ledPulseBase = ledPulse;
+    this.circuitBase = circuit;
+    this.circuitPulseBase = circuitPulse;
     this.applyMotionPreference();
+    gsap.to(this.circuit.level, { value: circuit, duration: 0.25, ease: 'power2.out', overwrite: true });
     this.glowBase = glowTarget;
     this.glowTween?.kill();
     if (entering && (state === 'hover' || state === 'swapPick')) {
@@ -529,6 +595,7 @@ export class SlotAnchor {
     const still = calm();
     this.glow.pulse.value = still ? 0 : this.glowPulseBase;
     this.led.pulse.value = still ? 0 : this.ledPulseBase;
+    this.circuit.pulse.value = still ? 0 : this.circuitPulseBase;
   }
 
   /** Showdown: this slot's category engravings (caption + well floor) light up in brass, or go back out. */
@@ -609,11 +676,14 @@ export class SlotAnchor {
     return { ctx, texture: tex, material, mesh, drawn: null };
   }
 
-  /** The brass-rimmed well flares (a slab lands, a winner is crowned) and decays back to the state's glow. */
+  /** The brass-rimmed well and its circuit flare (a slab lands, a winner is crowned) and decay back to the state's levels. */
   flare(peak = 1.8, duration = 0.6): void {
     this.glowTween?.kill();
     this.glow.opacity.value = Math.max(this.glow.opacity.value, peak);
     this.glowTween = gsap.to(this.glow.opacity, { value: this.glowBase, duration, ease: 'power2.out' });
+    // the circuit under the glass surges with it
+    this.circuit.level.value = Math.max(this.circuit.level.value, CIRCUIT.hover + peak);
+    gsap.to(this.circuit.level, { value: this.circuitBase, duration, ease: 'power2.out', overwrite: true });
   }
 
   /** Impact flash of the status LED, decaying back to the current state's level. */
@@ -627,10 +697,10 @@ export class SlotAnchor {
 /* ──────────────────────────────────────────────────────────────────────────
    Pedestal (Kinetic Horological Extraction Altar)
    ────────────────────────────────────────────────────────────────────────── */
-/** Teeth of the inner vernier ring: its gaps leak the channel light, and the spill on the basalt follows them. */
+/** Teeth of the inner vernier ring: its gaps leak the channel light, and the spill on the chassis follows them. */
 const VERNIER_TEETH = 48;
 const VERNIER_PITCH = TAU / VERNIER_TEETH;
-/** Top radius of the stepped basalt foundation ring (its foot is 0.06 wider). */
+/** Top radius of the stepped gunmetal foundation ring (its foot is 0.06 wider). */
 const STEP_R = PEDESTAL.baseR + 0.1;
 
 export class Pedestal {
@@ -639,25 +709,25 @@ export class Pedestal {
   readonly innerRing: THREE.Mesh;
   readonly channel: EmissiveHandle;
   readonly anchor = new THREE.Object3D();
-  /** Angle of the inner vernier ring modulo one tooth pitch (drives the light leaks in the basalt spill). */
+  /** Angle of the inner vernier ring modulo one tooth pitch (drives the light leaks in the spill around the base). */
   readonly vernierPhase = uniform(0);
   /** Rad/s of the milled ring. */
   spinSpeed = 0.12;
   private spinBoost = 0;
   private spinTween: ReturnType<typeof gsap.to> | null = null;
 
-  constructor(mats: { basalt: THREE.Material; brass: THREE.Material; steel: THREE.Material; travertine: THREE.Material }) {
+  constructor(mats: { chassis: THREE.Material; brass: THREE.Material; steel: THREE.Material }) {
     this.group.position.set(PEDESTAL.x, 0, PEDESTAL.z);
     this.group.name = 'pedestal';
-    // static parts, baked below into one draw per material: shadow casters (stone, drum, brass hardware) and flush trim
+    // static parts, baked below into one draw per material: shadow casters (base, drum, brass hardware) and flush trim
     const casters = new THREE.Group();
     const trim = new THREE.Group();
 
-    // Wide stepped basalt foundation ring sitting proud of BASALT_TOP, a brass bead running along its top edge
-    addMesh(casters, new THREE.CylinderGeometry(STEP_R, STEP_R + 0.06, 0.042, 96), mats.basalt, 0, BASALT_TOP + 0.021, 0);
-    addMesh(trim, new THREE.TorusGeometry(STEP_R, 0.01, 8, 160), mats.brass, 0, BASALT_TOP + 0.04, 0).rotation.x = -Math.PI / 2;
+    // Wide stepped gunmetal foundation ring sitting proud of CHASSIS_TOP, a brass bead running along its top edge
+    addMesh(casters, new THREE.CylinderGeometry(STEP_R, STEP_R + 0.06, 0.042, 96), mats.chassis, 0, CHASSIS_TOP + 0.021, 0);
+    addMesh(trim, new THREE.TorusGeometry(STEP_R, 0.01, 8, 160), mats.brass, 0, CHASSIS_TOP + 0.04, 0).rotation.x = -Math.PI / 2;
 
-    addMesh(casters, new THREE.CylinderGeometry(PEDESTAL.baseR, PEDESTAL.baseR + 0.06, 0.145, 96), mats.basalt, 0, 0.0725, 0);
+    addMesh(casters, new THREE.CylinderGeometry(PEDESTAL.baseR, PEDESTAL.baseR + 0.06, 0.145, 96), mats.chassis, 0, 0.0725, 0);
     addMesh(trim, new THREE.TorusGeometry(PEDESTAL.baseR + 0.005, 0.022, 12, 160), mats.brass, 0, 0.144, 0).rotation.x = -Math.PI / 2;
 
     // 8 radial brass anchor lugs + milled hex bolts clamping the pedestal into the monolith table
@@ -672,7 +742,7 @@ export class Pedestal {
     }
 
     // 4 fixed cardinal caliper pointers: an arm overhanging the gear teeth just clear of them (teeth top 0.235,
-    // tips at r 1.176), carried by a post standing on the basalt base outside the gear's sweep
+    // tips at r 1.176), carried by a post standing on the gunmetal base outside the gear's sweep
     const armGeo = new THREE.BoxGeometry(0.05, 0.016, 0.13);
     const postGeo = new THREE.BoxGeometry(0.036, 0.104, 0.036);
     for (let i = 0; i < 4; i++) {
@@ -738,42 +808,30 @@ export class Pedestal {
     channel.position.y = 0.222;
     this.group.add(channel);
 
-    // the channel light spills on the basalt around the base, leaking through the vernier teeth
+    // the channel light spills on the chassis around the base, leaking through the vernier teeth
     const spill = new THREE.Mesh(
       new THREE.PlaneGeometry(6.6, 6.6),
       pedestalSpillMaterial(this.channel.color, this.channel.intensity, this.vernierPhase, VERNIER_TEETH),
     );
     spill.rotation.x = -Math.PI / 2;
-    spill.position.y = BASALT_TOP + 0.006;
+    spill.position.y = CHASSIS_TOP + 0.006;
     spill.renderOrder = 1;
     this.group.add(spill);
 
-    // inner travertine altar drum + brass bezel
-    addMesh(casters, new THREE.CylinderGeometry(0.92, 0.92, PEDESTAL.discTopY, 96), mats.travertine, 0, PEDESTAL.discTopY / 2, 0);
+    // inner steel drum + brass bezel
+    addMesh(casters, new THREE.CylinderGeometry(0.92, 0.92, PEDESTAL.discTopY, 96), mats.steel, 0, PEDESTAL.discTopY / 2, 0);
     addMesh(trim, new THREE.TorusGeometry(0.92, 0.015, 12, 160), mats.brass, 0, PEDESTAL.discTopY, 0).rotation.x = -Math.PI / 2;
-
-    // Brass inlays on the travertine disc, laid on the emblem's own lines: the 372 px ring (r 0.647, inside the
-    // circular legend), the 38 px hub ring and the 4 cardinal crosshair bars
-    const inlayY = PEDESTAL.discTopY + 0.001;
-    addMesh(trim, new THREE.TorusGeometry(0.647, 0.0045, 8, 128), mats.brass, 0, inlayY, 0).rotation.x = -Math.PI / 2;
-    addMesh(trim, new THREE.TorusGeometry(0.066, 0.004, 8, 64), mats.brass, 0, inlayY, 0).rotation.x = -Math.PI / 2;
-    const barGeo = new THREE.BoxGeometry(0.008, 0.004, 0.36);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2;
-      addMesh(trim, barGeo, mats.brass, Math.sin(a) * 0.36, PEDESTAL.discTopY + 0.0015, Math.cos(a) * 0.36).rotation.y = -a;
-    }
 
     bakeStatic(casters, this.group, true, true);
     bakeStatic(trim, this.group);
 
-    const emblem = new THREE.Mesh(
-      new THREE.CircleGeometry(0.89, 96),
-      new THREE.MeshStandardNodeMaterial({ map: pedestalEmblemTexture(), transparent: true, roughness: 0.72, depthWrite: false }),
-    );
-    emblem.rotation.x = -Math.PI / 2;
-    emblem.position.y = PEDESTAL.discTopY + 0.0018;
-    emblem.receiveShadow = true;
-    this.group.add(emblem);
+    // Dial face (MAT_06): lathe-turned steel with its crosshair, graduations and the stand's slot from the pack's
+    // map, and the engine's engraved legend in the ring the map leaves blank
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.905, 96), dialDiscMaterial(dialLegendTexture()));
+    face.rotation.x = -Math.PI / 2;
+    face.position.y = PEDESTAL.discTopY + 0.0018;
+    face.receiveShadow = true;
+    this.group.add(face);
 
     this.anchor.position.set(0, PEDESTAL.slabY, 0);
     this.group.add(this.anchor);
@@ -1041,6 +1099,14 @@ const SIDE_TAG_W = 2.6;
 
 /** Front-chamfer turn bar length (world units): its half covers one player's half of the chamfer. */
 const TURN_BAR_W = 4.2;
+/** Light-guide segments of the turn bar (the pack's 32-segment LED bar). */
+const TURN_SEGMENTS = 32;
+/** Front fascia balance meter: length (world units), segments, and how many of them a point lights. */
+const METER_W = 4.6;
+const METER_SEGMENTS = 32;
+const METER_PER_POINT = METER_SEGMENTS / 8;
+/** Etched brass centre plaque: a 16:9 plate between the pedestal and the front rail. */
+const PLAQUE = { w: 2.44, d: (2.44 * 9) / 16, z: 1.9 } as const;
 const TURN_SLIDE = 0.6;
 
 /** scoreWave timing (s): a lap every WAVE_LAP, each flash decays over WAVE_FLASH, modules start WAVE_STAGGER apart. */
@@ -1064,6 +1130,10 @@ export class SceneManager implements DiegeticTable {
   readonly slits: EmissiveHandle[] = [];
   /** Pillar uplight wash level (follows the room ambience). */
   private readonly washLevel = uniform(1);
+  /** Accent level of the wells' circuit glass and legends (follows the room ambience). */
+  private readonly circuitAmbient = uniform(1);
+  /** Segmented LED meter on the front fascia: each player's points race from their end towards the centre. */
+  private meter!: MeterHandle;
   private archive!: ArchiveWall;
   /** Group that VFX and slabs can be parented to (world space). */
   readonly fxRoot = new THREE.Group();
@@ -1126,16 +1196,12 @@ export class SceneManager implements DiegeticTable {
 
     this.buildTable();
     this.buildPanels();
-    this.pedestal = new Pedestal({
-      basalt: this.mats.basalt,
-      brass: this.mats.brassRadial,
-      steel: this.mats.steel,
-      travertine: this.mats.travertine,
-    });
+    this.pedestal = new Pedestal({ chassis: this.mats.chassis, brass: this.mats.brassRadial, steel: this.mats.steel });
     scene.add(this.pedestal.group);
     const turnBar = this.buildFrontChamfer();
     this.turnBar = turnBar.handle;
     this.turnBarMesh = turnBar.mesh;
+    this.buildFascia();
     this.buildArchitecture();
     this.buildDust();
     this.atmosphere = new Atmosphere({ slitX: SLIT_X, wallZ: WALL_Z, floorY: TABLE.floorY });
@@ -1220,7 +1286,7 @@ export class SceneManager implements DiegeticTable {
     geo.rotateY(Math.PI / 2);
     geo.translate(TABLE.minX, 0, 0);
     geo.computeVertexNormals();
-    const body = new THREE.Mesh(geo, this.mats.basalt);
+    const body = new THREE.Mesh(geo, this.mats.chassis);
     body.receiveShadow = true;
     body.castShadow = true;
     body.name = 'table-body';
@@ -1236,7 +1302,7 @@ export class SceneManager implements DiegeticTable {
     const plinthW = len - 3.2;
     const plinthZ = -0.2;
     addMesh(trim, new THREE.BoxGeometry(plinthW, plinthH, plinthD), m.concreteDark, 0, (TABLE.bottomY + TABLE.floorY) / 2, plinthZ);
-    addMesh(trim, new THREE.BoxGeometry(len - 2.4, 0.18, 4.1), m.basalt, 0, TABLE.floorY + 0.09, plinthZ);
+    addMesh(trim, new THREE.BoxGeometry(len - 2.4, 0.18, 4.1), m.chassis, 0, TABLE.floorY + 0.09, plinthZ);
     const footTop = TABLE.floorY + 0.185 + 0.012;
     addMesh(trim, new THREE.BoxGeometry(len - 2.36, 0.024, 4.14), m.brass, 0, footTop - 0.012, plinthZ);
 
@@ -1271,40 +1337,63 @@ export class SceneManager implements DiegeticTable {
       for (const sx of [-1, 1]) addMesh(trim, sideGeo, m.brassZ, sx * (TABLE.maxX + mouldOut), mouldY, (z0 + z1) / 2);
     }
 
-    // Brass inlay rails running the full back edge + front chamfer ridge (proud of BASALT_TOP = 0.03)
+    // Brass inlay rails running the full back edge + front chamfer ridge (proud of CHASSIS_TOP = 0.03)
     const zBack = TABLE.minZ + 0.36;
     const zFront = TABLE.chamferZ - 0.04;
-    addMesh(trim, new RoundedBoxGeometry(len - 0.4, 0.012, 0.038, 2, 0.004), m.brass, 0, BASALT_TOP + 0.005, zBack);
-    addMesh(trim, new RoundedBoxGeometry(len - 0.24, 0.012, 0.038, 2, 0.004), m.brass, 0, BASALT_TOP + 0.005, zFront);
+    addMesh(trim, new RoundedBoxGeometry(len - 0.4, 0.012, 0.038, 2, 0.004), m.brass, 0, CHASSIS_TOP + 0.005, zBack);
+    addMesh(trim, new RoundedBoxGeometry(len - 0.24, 0.012, 0.038, 2, 0.004), m.brass, 0, CHASSIS_TOP + 0.005, zFront);
 
     // side rails + 4 machined brass corner caps framing the monolith top
     const sideRailGeo = new RoundedBoxGeometry(0.036, 0.012, zFront - zBack + 0.038, 2, 0.004);
     const capGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.016, 16);
     for (const sx of [-1, 1]) {
       const xEdge = sx * (TABLE.maxX - 0.22);
-      addMesh(trim, sideRailGeo, m.brassZ, xEdge, BASALT_TOP + 0.005, (zBack + zFront) / 2);
-      for (const zc of [zBack, zFront]) addMesh(trim, capGeo, m.brass, xEdge, BASALT_TOP + 0.007, zc);
+      addMesh(trim, sideRailGeo, m.brassZ, xEdge, CHASSIS_TOP + 0.005, (zBack + zFront) / 2);
+      for (const zc of [zBack, zFront]) addMesh(trim, capGeo, m.brass, xEdge, CHASSIS_TOP + 0.007, zc);
     }
 
-    // Centre plaque (travertine framed in a stepped brass bezel + 4 corner pins) with engraved logotype
-    addMesh(trim, new RoundedBoxGeometry(2.8, 0.022, 1.15, 3, 0.01), m.brass, 0, BASALT_TOP + 0.009, 1.95);
+    // Chassis hardware: hex cap bolts on brass washers inside the four corners of the perimeter rail, and two
+    // slatted vent grilles behind the decks
+    const boltGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.022, 6);
+    const washerGeo = new THREE.CylinderGeometry(0.076, 0.076, 0.008, 24);
+    const VENT = { w: 1.5, d: 0.34, x: 6.3, z: -2.86, slats: 15 };
+    const ventFrameGeo = new RoundedBoxGeometry(VENT.w + 0.1, 0.01, VENT.d + 0.1, 2, 0.004);
+    const ventPitGeo = new THREE.PlaneGeometry(VENT.w, VENT.d);
+    ventPitGeo.rotateX(-Math.PI / 2);
+    const slatGeo = new THREE.BoxGeometry(0.036, 0.012, VENT.d - 0.04);
+    for (const sx of [-1, 1]) {
+      for (const zc of [zBack + 0.3, zFront - 0.3]) {
+        addMesh(trim, washerGeo, m.brass, sx * (TABLE.maxX - 0.52), CHASSIS_TOP + 0.004, zc);
+        addMesh(trim, boltGeo, m.steel, sx * (TABLE.maxX - 0.52), CHASSIS_TOP + 0.013, zc);
+      }
+      addMesh(trim, ventFrameGeo, m.steel, sx * VENT.x, CHASSIS_TOP + 0.004, VENT.z);
+      addMesh(trim, ventPitGeo, m.pit, sx * VENT.x, CHASSIS_TOP + 0.0095, VENT.z);
+      for (let k = 0; k < VENT.slats; k++) {
+        addMesh(trim, slatGeo, m.chassis, sx * VENT.x - VENT.w / 2 + (k + 0.5) * (VENT.w / VENT.slats), CHASSIS_TOP + 0.013, VENT.z);
+      }
+    }
 
-    const plaque = addMesh(this.scene, new RoundedBoxGeometry(2.68, 0.034, 1.03, 3, 0.014), m.travertine, 0, BASALT_TOP + 0.02, 1.95);
+    // Centre plaque (MAT_03): a 16:9 etched brass plate on a raised gunmetal step, held by 4 hex cap screws
+    addMesh(trim, new RoundedBoxGeometry(PLAQUE.w + 0.2, 0.022, PLAQUE.d + 0.2, 3, 0.01), m.chassis, 0, CHASSIS_TOP + 0.009, PLAQUE.z);
+
+    const plaque = addMesh(this.scene, new RoundedBoxGeometry(PLAQUE.w + 0.06, 0.034, PLAQUE.d + 0.06, 3, 0.014), m.brass, 0, CHASSIS_TOP + 0.02, PLAQUE.z);
     plaque.receiveShadow = true;
     plaque.castShadow = true;
 
-    const pinGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.008, 12);
+    const screwGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.012, 6);
     for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) addMesh(trim, pinGeo, m.brass, sx * 1.24, BASALT_TOP + 0.038, 1.95 + sz * 0.42);
+      for (const sz of [-1, 1]) {
+        addMesh(trim, screwGeo, m.steel, sx * (PLAQUE.w / 2 - 0.13), CHASSIS_TOP + 0.043, PLAQUE.z + sz * (PLAQUE.d / 2 - 0.13));
+      }
     }
 
-    const logo = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.5, 0.94),
-      new THREE.MeshStandardNodeMaterial({ map: centerPlaqueTexture(), transparent: true, roughness: 0.78, depthWrite: false }),
-    );
-    logo.rotation.x = -Math.PI / 2;
-    logo.position.set(0, BASALT_TOP + 0.0385, 1.95);
-    this.scene.add(logo);
+    // the plate's face: the pack's etched "VERSUS // ARCHIVE" (enamel slashes, one per player) under the engine's
+    // own border, caption and archive reference
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(PLAQUE.w, PLAQUE.d), brassPlaqueMaterial(plaqueOverlayTexture()));
+    face.rotation.x = -Math.PI / 2;
+    face.position.set(0, CHASSIS_TOP + 0.038, PLAQUE.z);
+    face.receiveShadow = true;
+    this.scene.add(face);
 
     // Articulated brass "binari" conduits linking the pedestal base to both player inlay panels
     const mainRailGeo = new RoundedBoxGeometry(0.34, 0.01, 0.032, 2, 0.003);
@@ -1314,13 +1403,13 @@ export class SceneManager implements DiegeticTable {
     for (const sign of [-1, 1]) {
       for (const dz of [-0.46, 0, 0.46]) {
         const main = dz === 0;
-        addMesh(trim, main ? mainRailGeo : sideRailLinkGeo, m.brass, sign * 1.54, BASALT_TOP + 0.004, PEDESTAL.z + dz);
-        addMesh(trim, main ? mainNodeGeo : sideNodeGeo, m.brass, sign * 1.66, BASALT_TOP + 0.006, PEDESTAL.z + dz);
+        addMesh(trim, main ? mainRailGeo : sideRailLinkGeo, m.brass, sign * 1.54, CHASSIS_TOP + 0.004, PEDESTAL.z + dz);
+        addMesh(trim, main ? mainNodeGeo : sideNodeGeo, m.brass, sign * 1.66, CHASSIS_TOP + 0.006, PEDESTAL.z + dz);
       }
     }
     // Brass conduit linking pedestal south to the centre VERSUS // ARCHIVE plaque
-    const linkGeo = new RoundedBoxGeometry(0.02, 0.01, 0.56, 2, 0.003);
-    for (const dx of [-0.18, 0.18]) addMesh(trim, linkGeo, m.brassZ, dx, BASALT_TOP + 0.004, 1.12);
+    const linkGeo = new RoundedBoxGeometry(0.02, 0.01, 0.3, 2, 0.003);
+    for (const dx of [-0.18, 0.18]) addMesh(trim, linkGeo, m.brassZ, dx, CHASSIS_TOP + 0.004, 0.99);
 
     bakeStatic(trim, this.scene);
   }
@@ -1330,6 +1419,7 @@ export class SceneManager implements DiegeticTable {
     const trim = new THREE.Group();
     const hardware = new THREE.Group();
     const hw = slotHardwareGeometries();
+    const rivetGeo = new THREE.CylinderGeometry(0.034, 0.04, 0.01, 20);
     for (const player of [0, 1] as PlayerId[]) {
       const b = panelBounds(player);
       const w = b.x1 - b.x0;
@@ -1337,7 +1427,7 @@ export class SceneManager implements DiegeticTable {
       const cx = (b.x0 + b.x1) / 2;
       const cz = (b.z0 + b.z1) / 2;
 
-      // travertine slab with wells cut out
+      // cream composite deck (MAT_02) with wells cut out
       const shape = roundedRectShape(w, d, 0.06, cx, -cz);
       for (let i = 0; i < 7; i++) {
         const c = slotCenter(player, i);
@@ -1353,13 +1443,13 @@ export class SceneManager implements DiegeticTable {
       });
       geo.rotateX(-Math.PI / 2);
       geo.translate(0, -0.006, 0);
-      const panel = new THREE.Mesh(geo, this.mats.travertine);
+      const panel = new THREE.Mesh(geo, this.mats.cream);
       panel.receiveShadow = true;
       panel.castShadow = true;
       panel.name = `panel-${player}`;
       this.scene.add(panel);
 
-      // beveled brass border around the entire travertine inlay panel (proud of BASALT_TOP)
+      // beveled brass border around the entire deck (proud of CHASSIS_TOP)
       const border = roundedRectShape(w + 0.13, d + 0.13, 0.092, cx, -cz);
       border.holes.push(roundedRectPath(w + 0.026, d + 0.026, 0.064, cx, -cz));
       const bGeo = new THREE.ExtrudeGeometry(border, {
@@ -1371,17 +1461,22 @@ export class SceneManager implements DiegeticTable {
         curveSegments: 8,
       });
       bGeo.rotateX(-Math.PI / 2);
-      addMesh(trim, bGeo, this.mats.brass, 0, BASALT_TOP, 0);
+      addMesh(trim, bGeo, this.mats.brass, 0, CHASSIS_TOP, 0);
 
-      // Player colour enamel strip housed inside a brass bezel channel along the outer edge (a quiet inlay, not a tube)
+      // countersunk brass rivets at the deck's corners and at both ends of the joint between its two plates
+      for (const rx of [b.x0 + 0.16, b.x1 - 0.16]) {
+        for (const rz of [b.z0 + 0.16, DECK_SEAM_Z, b.z1 - 0.16]) addMesh(trim, rivetGeo, this.mats.brass, rx, PANEL_TOP + 0.003, rz);
+      }
+
+      // Player colour light strip housed inside a brass bezel channel along the deck's outer edge
       const outerX = player === 0 ? b.x0 - 0.17 : b.x1 + 0.17;
-      addMesh(trim, new RoundedBoxGeometry(0.058, 0.012, d - 0.16, 2, 0.004), this.mats.brassZ, outerX, BASALT_TOP + 0.005, cz);
+      addMesh(trim, new RoundedBoxGeometry(0.058, 0.012, d - 0.16, 2, 0.004), this.mats.brassZ, outerX, CHASSIS_TOP + 0.005, cz);
 
       const enamel = emissiveMaterial(PLAYER_COLORS[player], ENAMEL_GLOW);
-      addMesh(this.scene, new RoundedBoxGeometry(0.028, 0.014, d - 0.22, 2, 0.004), enamel.material, outerX, BASALT_TOP + 0.007, cz);
+      addMesh(this.scene, new RoundedBoxGeometry(0.028, 0.014, d - 0.22, 2, 0.004), enamel.material, outerX, CHASSIS_TOP + 0.007, cz);
       this.enamels.push(enamel);
 
-      // Player tag decal in front of the panel, raised above BASALT_TOP so it reads clearly on the basalt:
+      // Player tag decal in front of the panel, raised above CHASSIS_TOP so it reads clearly on the gunmetal:
       // "P1 · VERMIGLIO", "P1 · ALFA · TU" in a named match (setSideLabels redraws it)
       const seat = PLAYER_NAMES[player];
       const defaultTex = sideDecalTexture(seat, SIDE_DEFAULT_NAMES[player], '', PLAYER_COLORS[player]);
@@ -1395,7 +1490,7 @@ export class SceneManager implements DiegeticTable {
       });
       const tag = new THREE.Mesh(new THREE.PlaneGeometry(SIDE_TAG_W, SIDE_TAG_W / RAIL_ASPECT), tagMat);
       tag.rotation.x = -Math.PI / 2;
-      tag.position.set(cx, BASALT_TOP + 0.0025, b.z1 + 0.27);
+      tag.position.set(cx, CHASSIS_TOP + 0.0025, b.z1 + 0.27);
       this.scene.add(tag);
       this.tagMats.push(tagMat);
       const defaultText = railLabel(seat, SIDE_DEFAULT_NAMES[player]);
@@ -1410,7 +1505,7 @@ export class SceneManager implements DiegeticTable {
       };
 
       for (let i = 0; i < 7; i++) {
-        const slot = new SlotAnchor(player, i, this.mats.brass);
+        const slot = new SlotAnchor(player, i, this.mats.brass, this.circuitAmbient);
         slot.addHardware(hardware, hw, this.mats.brass, this.mats.steel);
         this.slots[player].push(slot);
         this.hitMeshes.push(slot.hit);
@@ -1469,7 +1564,7 @@ export class SceneManager implements DiegeticTable {
       }
     }
 
-    // turn bar: same recess, its lunette seated straight on the stone (no backing plate)
+    // turn bar: same recess, its lunette seated straight on the chassis (no backing plate)
     const mid = scoreLedPosition(0, 0).setX(0);
     put(frameGeometry(TURN_BAR_W + 0.22, 0.19, 0.03, 0.05), this.mats.brass, mid, 0);
     put(new RoundedBoxGeometry(TURN_BAR_W + 0.15, 0.012, 0.12, 2, 0.004), this.mats.steel, mid, 0.01);
@@ -1477,17 +1572,22 @@ export class SceneManager implements DiegeticTable {
     // idle half reads dark, never as the bare steel floor of the recess catching the key light, so the side cue
     // holds without colour (UI-DESIGN §4 D2). Its top (0.028) and depth stay inside the lit bar, which hides it.
     // Matte, without the lit lenses' clearcoat, which would mirror the key-light pool along it (idle half ≈ 1:10).
+    // 32 light-guide segments fixed in the console (world x; the bar spans a whole number of them either side of
+    // the centre): the lit half slides behind them. Resolved from the playing position up, a plain bar from afar.
+    const pitch = TURN_BAR_W / TURN_SEGMENTS;
+    const along = fract(positionWorld.x.div(pitch));
+    const lens = smoothstep(0.05, 0.13, along).mul(smoothstep(0.95, 0.87, along));
+    const segments = mix(float(1), lens.mul(0.92).add(0.08), detailFade(pixelFootprint(positionWorld), 1 / pitch));
+
     const offLens = emissiveMaterial('#2A2018', 0.5).material;
     offLens.clearcoat = 0;
     offLens.roughness = 0.6;
+    offLens.colorNode = (offLens.colorNode as THREE.Node<'vec3'>).mul(segments);
+    offLens.emissiveNode = (offLens.emissiveNode as THREE.Node<'vec3'>).mul(segments);
     put(new RoundedBoxGeometry(TURN_BAR_W - 0.01, 0.028, 0.084, 3, 0.01), offLens, mid, 0.014);
 
     const bar = emissiveMaterial('#F2EDE4', 0.55);
-    // light-guide louvers fixed in the console (world x): the lit half slides behind them. Resolved only in
-    // close-ups, a plain bar from the playing position.
-    const rib = sin(positionWorld.x.mul((Math.PI * 2) / 0.018)).mul(0.5).add(0.5);
-    const louver = mix(float(1), rib.mul(0.38).add(0.62), detailFade(pixelFootprint(positionWorld), 1 / 0.018));
-    bar.material.emissiveNode = (bar.material.emissiveNode as THREE.Node<'vec3'>).mul(louver);
+    bar.material.emissiveNode = (bar.material.emissiveNode as THREE.Node<'vec3'>).mul(segments);
     const barMesh = new THREE.Mesh(new RoundedBoxGeometry(TURN_BAR_W, 0.032, 0.086, 3, 0.012), bar.material);
     // seated on the chamfer by rotation + lift along its normal only: position.x stays free for setTurn's slide
     placeOnChamfer(barMesh, mid, 0.016);
@@ -1499,6 +1599,36 @@ export class SceneManager implements DiegeticTable {
 
     bakeStatic(parts, this.scene, false, false);
     return { handle: bar, mesh: barMesh };
+  }
+
+  /* ── front fascia + flanks (MAT_07): knurled grips and the segmented balance meter ── */
+  private buildFascia(): void {
+    const m = this.mats;
+    const parts = new THREE.Group();
+    // vertical faces of the body, its extrusion bevel included
+    const front = TABLE.maxZ + 0.03;
+    const flank = TABLE.maxX + 0.03;
+    const y = -0.56;
+
+    // meter: a smoked glass bar in a milled steel bezel, centred under the turn bar
+    addMesh(parts, new RoundedBoxGeometry(METER_W + 0.16, 0.2, 0.03, 2, 0.008), m.steel, 0, y, front + 0.006);
+    this.meter = balanceMeterMaterial(METER_SEGMENTS);
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(METER_W, 0.13), this.meter.material);
+    bar.position.set(0, y, front + 0.0225);
+    bar.name = 'balance-meter';
+    this.scene.add(bar);
+
+    // knurled grip strips either side of the meter and along both flanks, each seated in a dark steel frame
+    const gripW = 4.5;
+    const gripX = METER_W / 2 + 0.5 + gripW / 2;
+    const flankD = 4.2;
+    for (const sx of [-1, 1]) {
+      addMesh(parts, new RoundedBoxGeometry(gripW + 0.1, 0.2, 0.02, 2, 0.006), m.steel, sx * gripX, y, front + 0.004);
+      addMesh(parts, new RoundedBoxGeometry(gripW, 0.14, 0.03, 2, 0.006), m.knurl, sx * gripX, y, front + 0.008);
+      addMesh(parts, new RoundedBoxGeometry(0.02, 0.2, flankD + 0.1, 2, 0.006), m.steel, sx * (flank + 0.004), y, -0.2);
+      addMesh(parts, new RoundedBoxGeometry(0.03, 0.14, flankD, 2, 0.006), m.knurl, sx * (flank + 0.008), y, -0.2);
+    }
+    bakeStatic(parts, this.scene, false, true);
   }
 
   /* ── brutalist vault architecture ───────────────────────────── */
@@ -1663,8 +1793,14 @@ export class SceneManager implements DiegeticTable {
     return h ? (h.object.userData.slot as SlotAnchor) : null;
   }
 
-  /** Light `count` score modules for a player. */
+  /** Light `count` score modules for a player; the fascia meter advances from that player's end with them. */
   setScore(player: PlayerId, count: number): void {
+    gsap.to(player === 0 ? this.meter.p1 : this.meter.p2, {
+      value: Math.min(METER_SEGMENTS / 2, Math.max(0, count) * METER_PER_POINT),
+      duration: 0.5,
+      ease: 'power2.out',
+      overwrite: true,
+    });
     const leds = this.scoreLeds[player];
     leds.forEach((l, i) => {
       const on = i < count;
@@ -1880,7 +2016,7 @@ export class SceneManager implements DiegeticTable {
 
   /**
    * Room ambience 0..1 — dims hemi, side lights, uplights and their lenses, slits, fog, the PBR environment and the
-   * table's ambient accents (enamel inlays, player tags, plinth cove light, well echoes) for OP drops.
+   * table's ambient accents (deck light strips, player tags, plinth cove light, circuit glass, well echoes) for OP drops.
    * The key light is controlled separately via `key`.
    */
   get ambience(): number {
@@ -1900,6 +2036,7 @@ export class SceneManager implements DiegeticTable {
     gsap.to(this.atmosphere.level, { value: Math.max(0.1, level), duration, overwrite: true });
     gsap.to(this.plinthGlow.intensity, { value: PLINTH_GLOW * accent, duration, overwrite: true });
     for (const e of this.enamels) gsap.to(e.intensity, { value: ENAMEL_GLOW * accent, duration, overwrite: true });
+    gsap.to(this.circuitAmbient, { value: Math.max(0.25, level), duration, overwrite: true });
     for (const t of this.tagMats) gsap.to(t, { emissiveIntensity: TAG_GLOW * accent, duration, overwrite: true });
     if (WELL_ECHO) for (const row of this.slots) for (const s of row) s.setEchoLevel(accent, duration);
     for (const h of this.slits) gsap.to(h.intensity, { value: SLIT_GLOW * Math.max(0.15, level), duration, overwrite: true });
@@ -1944,8 +2081,11 @@ const SLIT_GLOW = 1.7;
 
 function createSceneMaterials() {
   return {
-    basalt: basaltMaterial(),
-    travertine: travertineMaterial(),
+    chassis: gunmetalMaterial(),
+    cream: creamCompositeMaterial(DECK_SEAM_Z),
+    knurl: knurlMaterial(),
+    /** Unlit depth behind the vent slats. */
+    pit: new THREE.MeshStandardNodeMaterial({ color: '#050506', roughness: 0.92, metalness: 0, name: 'vent-pit' }),
     brass: brassMaterial('x'),
     brassZ: brassMaterial('z'),
     brassRadial: brassMaterial('radial'),
@@ -2030,21 +2170,15 @@ function gearShape(outer: number, notch: number, inner: number, teeth: number): 
 }
 
 /**
- * Dashed brass frame and corner registration marks, shared by the well floor and its echo (the echo replaces only
- * the digit, so the frame never blinks when it fades in or out).
+ * Corner registration marks, shared by the well floor legend and its echo (the echo replaces only the digit, so the
+ * marks never blink when it fades in or out).
  */
 function wellFrame(ctx: CanvasRenderingContext2D): void {
   const { width: W, height: H } = ctx.canvas;
-  ctx.strokeStyle = 'rgba(166,139,91,0.35)';
-  ctx.lineWidth = 2;
-  ctx.setLineDash([6, 8]);
-  ctx.strokeRect(14, 14, W - 28, H - 28);
-  ctx.setLineDash([]);
-  // crisp corner crop marks, no brighter than the rule (they light up with the rest in a showdown round)
-  ctx.strokeStyle = 'rgba(166,139,91,0.46)';
+  ctx.strokeStyle = 'rgba(214,186,128,0.5)';
   ctx.lineWidth = 2.5;
-  const m = 10;
-  const L = 20;
+  const m = 26;
+  const L = 18;
   for (const [x0, sx] of [[m, 1], [W - m, -1]] as const) {
     for (const [y0, sy] of [[m, 1], [H - m, -1]] as const) {
       ctx.beginPath();
@@ -2056,12 +2190,15 @@ function wellFrame(ctx: CanvasRenderingContext2D): void {
   }
 }
 
+/** Legend ink on the circuit glass, per deck: the circuit's hue bleached towards white so the figures read. */
+const LEGEND_INK: Record<PlayerId, string> = { 0: '255,202,188', 1: '196,224,255' };
+
 /**
- * Faint brass engraving on the well floor (visible only when the slot is empty): the key digit large ("3" for
- * key [3], which also settles P2's mirrored order), a short rule, the category code small ("HAX"). The brass coil
- * on the basalt under it rings the digit (see COIL); the rule and the code sit below the ring.
+ * Legend on the glass floor of a well (visible only when the slot is empty): the key digit large ("3" for
+ * key [3], which also settles P2's mirrored order), a short rule, the category code small ("HAX"), in the deck's
+ * own light. The brass coil on the glass under it rings the digit (see COIL); the rule and the code sit below the ring.
  */
-function wellFloorTexture(code: string, digit: string): THREE.CanvasTexture {
+function wellFloorTexture(code: string, digit: string, player: PlayerId): THREE.CanvasTexture {
   const W = WELL_TEX_W;
   const H = WELL_TEX_H;
   const c = document.createElement('canvas');
@@ -2070,13 +2207,15 @@ function wellFloorTexture(code: string, digit: string): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, W, H);
   wellFrame(ctx);
+  const ink = LEGEND_INK[player];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(166,139,91,0.38)';
+  ctx.fillStyle = `rgba(${ink},0.96)`;
   ctx.font = `700 ${WELL_DIGIT_SIZE}px ${FONT_MONO}`;
   ctx.fillText(digit, W / 2, WELL_DIGIT_Y);
-  ctx.fillStyle = 'rgba(166,139,91,0.46)';
+  ctx.fillStyle = `rgba(${ink},0.8)`;
   ctx.fillRect(W / 2 - 18, WELL_RULE_Y - 1, 36, 2);
+  ctx.fillStyle = `rgba(${ink},0.96)`;
   ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
   ctx.fillText(code, W / 2, WELL_CODE_Y);
   return toTexture(c);
@@ -2102,38 +2241,6 @@ function drawWellEcho(ctx: CanvasRenderingContext2D, text: string, code: string)
   ctx.fillRect(W / 2 - 18, WELL_RULE_Y - 1, 36, 2);
   ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
   ctx.fillText(code, W / 2, WELL_CODE_Y);
-}
-
-function centerPlaqueTexture(): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 384;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, W, H);
-  const ink = 'rgba(42,34,24,0.92)';
-  const lip = 'rgba(255,250,240,0.55)';
-  const draw = (dy: number, col: string) => {
-    ctx.fillStyle = col;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 118px 'Syne', sans-serif`;
-    ctx.fillText('VERSUS', W / 2, 146 + dy);
-    ctx.font = `700 34px ${FONT_MONO}`;
-    ctx.fillText('//  A R C H I V E', W / 2, 246 + dy);
-    ctx.font = `400 21px ${FONT_MONO}`;
-    ctx.fillText('CAVEAU 07 · DRAFT COMPARATIVO MULTIVERSALE', W / 2, 316 + dy);
-  };
-  draw(2, lip);
-  draw(0, ink);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(18, 18, W - 36, H - 36);
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = 'rgba(42,34,24,0.45)';
-  ctx.strokeRect(28, 28, W - 56, H - 56);
-  return toTexture(c);
 }
 
 export { PALETTE };

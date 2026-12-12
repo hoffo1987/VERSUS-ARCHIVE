@@ -7,6 +7,7 @@ import { AudioManager } from '../engine/AudioManager';
 import { MusicManager } from '../engine/MusicManager';
 import { ensureFonts } from '../engine/textures';
 import { setSurfaceDetail } from '../engine/materials';
+import { preloadTableTextures } from '../engine/tableTextures';
 import { slotCenter, pedestalAnchor } from '../engine/layout';
 import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
@@ -109,6 +110,7 @@ export async function runLab(): Promise<void> {
   await rm.init();
   // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high
   setSurfaceDetail((rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
+  await preloadTableTextures();
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
   rm.setupPipeline(sm.scene, sm.rig.camera);
   rm.onResize((w, h) => sm.rig.setAspect(w / h));

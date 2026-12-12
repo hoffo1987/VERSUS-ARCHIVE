@@ -248,7 +248,7 @@ export class RendererManager {
 
     this.post = {
       bloomStrength: uniform(0.62),
-      bloomThreshold: uniform(0.92),
+      bloomThreshold: uniform(1.0),
       flash: uniform(0),
       flashColor: uniform(new THREE.Color('#fff4e0')),
       saturation: uniform(1.04),
@@ -281,8 +281,10 @@ export class RendererManager {
   async init(): Promise<BackendKind> {
     const r = this.renderer;
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
-    r.toneMapping = THREE.NeutralToneMapping;
-    r.toneMappingExposure = 0.95;
+    // ACES filmic (the table pack's grade): saturated LEDs roll off to a hot core instead of clipping, brass and
+    // gold keep their body. Its curve lifts the mid-tones over the neutral one, hence the lower exposure.
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 0.8;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -475,7 +477,7 @@ export class RendererManager {
       return vec3(mix(sharp.r, r, split), sharp.g, mix(sharp.b, b, split));
     })();
 
-    const bloomPass = bloom(vec4(finiteColor(sceneTex.rgb), 1.0), 0.62, 0.38, 0.92);
+    const bloomPass = bloom(vec4(finiteColor(sceneTex.rgb), 1.0), 0.62, 0.38, 1.0);
     bloomPass.strength = p.bloomStrength;
     bloomPass.threshold = p.bloomThreshold;
 

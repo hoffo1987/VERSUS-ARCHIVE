@@ -150,6 +150,26 @@ try {
   problems.push(`invalid custom/manifest.json: ${e.message}`);
 }
 
+// table PBR maps (CAVEAU 07 master pack → scripts/build-table-textures.mjs): every map the engine declares is local
+const tableSrc = readFileSync(resolve(root, 'src/engine/tableTextures.ts'), 'utf8');
+const tableFiles = [...tableSrc.slice(tableSrc.indexOf('const DEFS'), tableSrc.indexOf('} as const')).matchAll(/\['([a-z0-9_]+)'/g)].map((m) => m[1]);
+let tableOk = 0;
+for (const f of tableFiles) {
+  const p = resolve(root, 'public/assets/textures/table', `${f}.webp`);
+  if (!existsSync(p) || statSync(p).size < 2048) {
+    problems.push(`table texture missing or too small: ${f}.webp (run node scripts/build-table-textures.mjs <pack-dir>)`);
+    continue;
+  }
+  try {
+    const m = await sharp(p).metadata();
+    if (m.format !== 'webp' || !m.width || !m.height) throw new Error(`format ${m.format}`);
+    tableOk++;
+  } catch (e) {
+    problems.push(`table texture undecodable: ${f}.webp (${e.message})`);
+  }
+}
+if (!tableFiles.length) problems.push('no table textures declared in src/engine/tableTextures.ts');
+
 const pPct = Math.round((portraitsOk / roster.length) * 1000) / 10;
 const sPct = Math.round((sfxOk / allSfxFiles.length) * 1000) / 10;
 const mPct = Math.round((musicOk / musicSources.length) * 1000) / 10;
@@ -158,6 +178,7 @@ console.log(`PORTRAITS  ${portraitsOk}/${roster.length}  (${pPct}%)`);
 console.log(`SFX        ${sfxOk}/${allSfxFiles.length}  (${sPct}%) · ${sfxKeys.length} semantic keys${hasProbe ? '' : '  [ffprobe unavailable]'}`);
 console.log(`MUSIC      ${musicOk}/${musicSources.length}  (${mPct}%) · phase beds + fallback moods`);
 console.log(`THEMES     ${themesOk}/${roster.length}  (${tPct}%) · character OSTs & fallback moods`);
+console.log(`TABLE MAPS ${tableOk}/${tableFiles.length}  · PBR textures of the console table`);
 if (extraSfx.length) console.log(`note: unreferenced sfx files: ${extraSfx.join(', ')}`);
 if (extraPortraits.length) console.log(`note: portrait files not in the roster: ${extraPortraits.join(', ')}`);
 if (neverPlayed.length) console.log(`note: sfx loaded but never played by the code: ${neverPlayed.join(', ')}`);
@@ -166,4 +187,4 @@ if (problems.length) {
   for (const p of problems) console.error('✗', p);
   process.exit(1);
 }
-console.log('AUDIT OK — 100% local portraits, 100% local SFX, 100% local music beds/fallbacks, 100% character themes');
+console.log('AUDIT OK — 100% local portraits, 100% local SFX, 100% local music beds/fallbacks, 100% character themes, 100% table maps');

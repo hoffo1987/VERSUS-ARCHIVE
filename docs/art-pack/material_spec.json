@@ -1,0 +1,367 @@
+{
+  "schema_version": "2.0.0",
+  "project": "VERSUS ARCHIVE // CAVEAU 07 — Multiversal Draft Console Table",
+  "pbr_workflow": "Metallic/Roughness",
+  "normal_map_convention": {
+    "tangent_space": "OpenGL (+X Right, +Y Up, +Z Out)",
+    "directx_ue5_note": "Invert Green channel (Flip Green Channel = True) in Unreal Engine / DirectX / 3ds Max"
+  },
+  "color_space_rules": {
+    "albedo": "sRGB",
+    "emissive": "sRGB (multiply by emissive_intensity in linear shader)",
+    "normal": "Non-Color / Linear (Normal Map)",
+    "roughness": "Non-Color / Linear",
+    "metallic": "Non-Color / Linear",
+    "ao": "Non-Color / Linear",
+    "height": "Non-Color / Linear"
+  },
+  "materials": [
+    {
+      "material_id": "MAT_01",
+      "name": "Chassis_Brushed_Gunmetal",
+      "description": "Matte-satin dark anodized brushed gunmetal steel for the entire outer console housing, beveled perimeter frame, top vents, central recess backing, and structural trim.",
+      "uv_mode": "seamless_tile",
+      "aspect_ratio": "1:1",
+      "recommended_uv_tiling": [
+        4.0,
+        2.0
+      ],
+      "target_meshes": [
+        "SM_Table_Chassis_OuterFrame",
+        "SM_Table_Chassis_CenterDivider",
+        "SM_Table_TopVents_Housing",
+        "SM_Table_Underbody_Bezel"
+      ],
+      "pbr_parameters": {
+        "base_color_hex": "#2B3036",
+        "metallic": 0.88,
+        "roughness_range": [
+          0.34,
+          0.56
+        ],
+        "ior": 1.5,
+        "anisotropy": 0.35,
+        "normal_strength": 0.85,
+        "emissive": false
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/01_chassis_metal_brushed_gunmetal/albedo.png",
+        "normal": "textures_extracted_pbr/01_chassis_metal_brushed_gunmetal/normal.png",
+        "roughness": "textures_extracted_pbr/01_chassis_metal_brushed_gunmetal/roughness.png",
+        "metallic": "textures_extracted_pbr/01_chassis_metal_brushed_gunmetal/metallic.png",
+        "ao": "textures_extracted_pbr/01_chassis_metal_brushed_gunmetal/ao.png",
+        "height": "textures_extracted_pbr/01_chassis_metal_brushed_gunmetal/height.png"
+      },
+      "shader_notes": "Keep horizontal brushed grain aligned along table X-axis (left-to-right). Add subtle edge-wear curvature mask on outer chamfers (roughness 0.25, slight lighter gunmetal #484F58)."
+    },
+    {
+      "material_id": "MAT_02",
+      "name": "DeckPanel_WarmCream_Composite",
+      "description": "Architectural warm ivory-cream matte ceramic-polymer composite base plates supporting the 7 card slots on Player 1 (left) and Player 2 (right) decks.",
+      "uv_mode": "seamless_tile",
+      "aspect_ratio": "1:1",
+      "recommended_uv_tiling": [
+        2.0,
+        2.0
+      ],
+      "target_meshes": [
+        "SM_DeckPanel_P1_UpperPlate",
+        "SM_DeckPanel_P1_LowerPlate",
+        "SM_DeckPanel_P2_UpperPlate",
+        "SM_DeckPanel_P2_LowerPlate"
+      ],
+      "pbr_parameters": {
+        "base_color_hex": "#D8D2C5",
+        "metallic": 0.02,
+        "roughness_range": [
+          0.68,
+          0.82
+        ],
+        "ior": 1.48,
+        "normal_strength": 0.45,
+        "emissive": false
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/02_panel_base_warm_cream_composite/albedo.png",
+        "normal": "textures_extracted_pbr/02_panel_base_warm_cream_composite/normal.png",
+        "roughness": "textures_extracted_pbr/02_panel_base_warm_cream_composite/roughness.png",
+        "metallic": "textures_extracted_pbr/02_panel_base_warm_cream_composite/metallic.png",
+        "ao": "textures_extracted_pbr/02_panel_base_warm_cream_composite/ao.png",
+        "height": "textures_extracted_pbr/02_panel_base_warm_cream_composite/height.png"
+      },
+      "shader_notes": "Crucial contrast surface: catches soft red (P1) and cobalt-blue (P2) indirect bounce light from adjacent emissive card slots. Separate upper row (slots 1-4) and lower row (slots 5-7) with a crisp 2mm recessed horizontal seam line and small metallic brass/steel countersunk rivets at panel corners."
+    },
+    {
+      "material_id": "MAT_03",
+      "name": "Plaque_AgedEtched_Brass",
+      "description": "Lower-center rectangular engraved brass/bronze nameplate reading 'VERSUS // ARCHIVE — CAVEAU 07 - DRAFT COMPARATIVO MULTIVERSALE' with double inset border and 4 corner hex screws.",
+      "uv_mode": "unique_0_1",
+      "aspect_ratio": "16:9",
+      "recommended_uv_tiling": [
+        1.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_CentralPlaque_Brass",
+        "SM_Trim_BrassAccents_Optional"
+      ],
+      "pbr_parameters": {
+        "base_color_hex": "#9E8452",
+        "etched_recess_hex": "#231E17",
+        "metallic": 0.9,
+        "roughness_range": [
+          0.24,
+          0.68
+        ],
+        "ior": 1.5,
+        "normal_strength": 1.15,
+        "emissive": false
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/03_ornament_aged_etched_brass/albedo.png",
+        "normal": "textures_extracted_pbr/03_ornament_aged_etched_brass/normal.png",
+        "roughness": "textures_extracted_pbr/03_ornament_aged_etched_brass/roughness.png",
+        "metallic": "textures_extracted_pbr/03_ornament_aged_etched_brass/metallic.png",
+        "ao": "textures_extracted_pbr/03_ornament_aged_etched_brass/ao.png",
+        "height": "textures_extracted_pbr/03_ornament_aged_etched_brass/height.png"
+      },
+      "shader_notes": "Map 1:1 (UV 0..1) without stretching on a 16:9 rectangular plate (~0.36m x 0.20m) inset into the lower center divider beneath the circular dial. Engraved text recesses should have higher roughness (~0.70) and lower metallic (~0.45) to simulate dark oxidized patina."
+    },
+    {
+      "material_id": "MAT_04",
+      "name": "Slot_P1_Vermiglio_RedCircuitGlass",
+      "description": "Recessed dark crimson smoked glass card slot with glowing vermilion-red geometric PCB circuit traces and illuminated perimeter border for all 7 Player 1 slots.",
+      "uv_mode": "unique_0_1",
+      "aspect_ratio": "3:4",
+      "recommended_uv_tiling": [
+        1.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_CardSlot_P1_01_PWR",
+        "SM_CardSlot_P1_02_SPD",
+        "SM_CardSlot_P1_03_HAX",
+        "SM_CardSlot_P1_04_DUR",
+        "SM_CardSlot_P1_05_BIQ",
+        "SM_CardSlot_P1_06_SKL",
+        "SM_CardSlot_P1_07_CAP"
+      ],
+      "pbr_parameters": {
+        "base_color_hex": "#240808",
+        "emissive_color_hex": "#FF2E24",
+        "emissive_intensity_idle": 1.6,
+        "emissive_intensity_active_slot": 4.2,
+        "metallic": 0.08,
+        "roughness_range": [
+          0.1,
+          0.28
+        ],
+        "clearcoat": 1.0,
+        "clearcoat_roughness": 0.06,
+        "ior": 1.52,
+        "normal_strength": 0.65,
+        "emissive": true
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/albedo.png",
+        "normal": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/normal.png",
+        "roughness": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/roughness.png",
+        "metallic": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/metallic.png",
+        "emissive": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/emissive.png",
+        "ao": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/ao.png",
+        "height": "textures_extracted_pbr/04_p1_vermiglio_emissive_red_circuit/height.png"
+      },
+      "shader_notes": "Use Clearcoat = 1.0 over the circuit layer for a thick laminated smoked-glass look. Keep slot numbers ('1'..'7') and stat codes ('PWR'..'CAP') on a separate floating transparent UI/decal plane 0.5mm above the glass so slot states can animate independently. Active slot (e.g. Slot 1 PWR in concept) boosts border & circuit emissive to 4.0+ to trigger bloom."
+    },
+    {
+      "material_id": "MAT_05",
+      "name": "Slot_P2_Cobalto_BlueCircuitGlass",
+      "description": "Exact symmetrical counterpart of MAT_04 in deep navy smoked glass with glowing electric cobalt-blue PCB circuit traces for all 7 Player 2 slots.",
+      "uv_mode": "unique_0_1",
+      "aspect_ratio": "3:4",
+      "recommended_uv_tiling": [
+        1.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_CardSlot_P2_01_PWR",
+        "SM_CardSlot_P2_02_SPD",
+        "SM_CardSlot_P2_03_HAX",
+        "SM_CardSlot_P2_04_DUR",
+        "SM_CardSlot_P2_05_BIQ",
+        "SM_CardSlot_P2_06_SKL",
+        "SM_CardSlot_P2_07_CAP"
+      ],
+      "pbr_parameters": {
+        "base_color_hex": "#071426",
+        "emissive_color_hex": "#2E8BFF",
+        "emissive_intensity_idle": 1.6,
+        "emissive_intensity_active_slot": 4.2,
+        "metallic": 0.08,
+        "roughness_range": [
+          0.1,
+          0.28
+        ],
+        "clearcoat": 1.0,
+        "clearcoat_roughness": 0.06,
+        "ior": 1.52,
+        "normal_strength": 0.65,
+        "emissive": true
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/albedo.png",
+        "normal": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/normal.png",
+        "roughness": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/roughness.png",
+        "metallic": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/metallic.png",
+        "emissive": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/emissive.png",
+        "ao": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/ao.png",
+        "height": "textures_extracted_pbr/05_p2_cobalto_emissive_blue_circuit/height.png"
+      },
+      "shader_notes": "Identical laminated glass shader architecture to MAT_04, swapped to cobalt-blue spectrum (#2E8BFF). CRITICAL: P2 slot numbering is horizontally mirrored from P1 (Top row left-to-right: 4 DUR, 3 HAX, 2 SPD, 1 PWR; Bottom row left-to-right: 7 CAP, 6 SKL, 5 BIQ)."
+    },
+    {
+      "material_id": "MAT_06",
+      "name": "CentralDial_EngravedRadial_SteelBrass",
+      "description": "Upper-center circular precision horology / vault mechanism combining dark steel outer gear ring, calibrated aged brass degree ring, radially brushed silver-steel inner disc, crosshair lines, and engraved circular inscription.",
+      "uv_mode": "unique_0_1",
+      "aspect_ratio": "1:1",
+      "recommended_uv_tiling": [
+        1.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_CentralDial_Backing",
+        "SM_CentralDial_OuterGearRing",
+        "SM_CentralDial_BrassCalibratedRing",
+        "SM_CentralDial_InnerDisc"
+      ],
+      "pbr_parameters": {
+        "steel_color_hex": "#A9AEB3",
+        "brass_ring_hex": "#9C8354",
+        "metallic": 0.92,
+        "roughness_range": [
+          0.2,
+          0.55
+        ],
+        "radial_anisotropy": 0.65,
+        "normal_strength": 1.1,
+        "emissive": false
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/06_mechanism_engraved_radial_steel/albedo.png",
+        "normal": "textures_extracted_pbr/06_mechanism_engraved_radial_steel/normal.png",
+        "roughness": "textures_extracted_pbr/06_mechanism_engraved_radial_steel/roughness.png",
+        "metallic": "textures_extracted_pbr/06_mechanism_engraved_radial_steel/metallic.png",
+        "ao": "textures_extracted_pbr/06_mechanism_engraved_radial_steel/ao.png",
+        "height": "textures_extracted_pbr/06_mechanism_engraved_radial_steel/height.png"
+      },
+      "shader_notes": "For animated 3D scenes, split into 3 concentric cylindrical meshes sharing this UV layout (or separate rings) so the outer gear ring and brass ring can counter-rotate smoothly around the Y/Z vertical axis during draft reveals. Use radial anisotropic specular shading on the inner brushed steel disc."
+    },
+    {
+      "material_id": "MAT_07A",
+      "name": "FrontTrim_DiamondKnurled_DarkMetal",
+      "description": "Seamless dark oxidized diamond-cut knurled steel for recessed grip strips, tactile side trims, and mechanical accent recesses along the front lip.",
+      "uv_mode": "seamless_tile",
+      "aspect_ratio": "1:1",
+      "recommended_uv_tiling": [
+        6.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_FrontTrim_KnurledGripStrip",
+        "SM_SideTrim_GripRecess"
+      ],
+      "pbr_parameters": {
+        "base_color_hex": "#22262B",
+        "metallic": 0.86,
+        "roughness_range": [
+          0.32,
+          0.72
+        ],
+        "normal_strength": 1.4,
+        "emissive": false
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/albedo.png",
+        "normal": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/normal.png",
+        "roughness": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/roughness.png",
+        "metallic": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/metallic.png",
+        "ao": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/ao.png",
+        "height": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/height.png"
+      },
+      "shader_notes": "Strong normal + parallax/height detail creates realistic micro-specular sparkle on knurled diamond tips under grazing light."
+    },
+    {
+      "material_id": "MAT_07B",
+      "name": "FrontFascia_SegmentedLED_And_Buttons",
+      "description": "Front console vertical fascia strip containing the central recessed horizontal segmented LED status/balance meter (vermilion-red to warm amber on lit left side, dark smoked segments on unlit right side) flanked by 7 left + 7 right mechanical dark gunmetal push-buttons.",
+      "uv_mode": "unique_0_1",
+      "aspect_ratio": "21:9",
+      "recommended_uv_tiling": [
+        1.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_FrontFascia_Panel",
+        "SM_FrontFascia_LEDBar",
+        "SM_FrontFascia_Buttons_P1_Bank",
+        "SM_FrontFascia_Buttons_P2_Bank"
+      ],
+      "pbr_parameters": {
+        "housing_hex": "#292D33",
+        "led_left_hex": "#FF2E22",
+        "led_mid_hex": "#FFB838",
+        "led_unlit_hex": "#181514",
+        "emissive_intensity": 3.2,
+        "metallic": 0.85,
+        "roughness_range": [
+          0.15,
+          0.55
+        ],
+        "emissive": true
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/albedo.png",
+        "normal": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/normal.png",
+        "roughness": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/roughness.png",
+        "metallic": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/metallic.png",
+        "emissive": "textures_extracted_pbr/07_front_trim_knurled_dark_metal_led/emissive.png"
+      },
+      "shader_notes": "For interactive engines, drive the 32-segment LED bar via a shader uniform float `u_balance` (0.0..1.0) so segments light dynamically as P1 vs P2 score shifts, while keeping the smoked glass cover (roughness 0.12) in front."
+    },
+    {
+      "material_id": "MAT_08",
+      "name": "CardSubstrate_MatteCharcoal_GoldFoil",
+      "description": "Interactive card back/substrate surface: deep charcoal fibrous matte cardstock framed with ultra-crisp metallic antique gold-foil double geometric Art Deco borders.",
+      "uv_mode": "unique_0_1",
+      "aspect_ratio": "3:4",
+      "recommended_uv_tiling": [
+        1.0,
+        1.0
+      ],
+      "target_meshes": [
+        "SM_Card_BackFace",
+        "SM_Card_Template_Holder"
+      ],
+      "pbr_parameters": {
+        "cardstock_hex": "#1B1C1E",
+        "gold_foil_hex": "#C8A458",
+        "cardstock_metallic": 0.0,
+        "cardstock_roughness": 0.86,
+        "gold_foil_metallic": 0.94,
+        "gold_foil_roughness": 0.22,
+        "normal_strength": 0.75,
+        "emissive": false
+      },
+      "textures_extracted_baseline": {
+        "albedo": "textures_extracted_pbr/08_card_substrate_textured_matte_foil/albedo.png",
+        "normal": "textures_extracted_pbr/08_card_substrate_textured_matte_foil/normal.png",
+        "roughness": "textures_extracted_pbr/08_card_substrate_textured_matte_foil/roughness.png",
+        "metallic": "textures_extracted_pbr/08_card_substrate_textured_matte_foil/metallic.png",
+        "ao": "textures_extracted_pbr/08_card_substrate_textured_matte_foil/ao.png",
+        "height": "textures_extracted_pbr/08_card_substrate_textured_matte_foil/height.png"
+      },
+      "shader_notes": "Dual-response surface driven strictly by Metallic & Roughness maps: matte fibrous paper absorbs light (Rough 0.86, Met 0.0), while thin gold foil lines catch crisp specular glints (Rough 0.22, Met 0.94)."
+    }
+  ]
+}

@@ -26,20 +26,25 @@ import {
   Fn,
   If,
   time,
+  texture,
+  normalMap,
 } from 'three/tsl';
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
+import { tableTextures } from './tableTextures';
 
 /**
  * TSL material library for the "Archivio Cinetico" vault.
- * All surfaces are procedural (zero external texture maps): honed volcanic basalt,
- * porous Roman travertine, directional brushed brass, Tadao-Ando form-tie concrete,
- * CNC-milled steel, and joint-inlaid vault stone — all with real screen-space
- * Mikkelsen surface-gradient normal relief, band-limited to what the pixel grid can resolve.
+ *
+ * The console table follows the CAVEAU 07 master pack (docs/art-pack/): brushed gunmetal chassis, warm cream
+ * composite decks, smoked circuit glass in the wells, a lathe-turned steel dial, an etched brass plaque, knurled
+ * grips. Those surfaces read the pack's PBR maps (see tableTextures.ts). Everything else is procedural: directional
+ * brushed brass, CNC-milled steel, Tadao-Ando form-tie concrete, the joint-inlaid vault floor — with real
+ * screen-space Mikkelsen surface-gradient normal relief, band-limited to what the pixel grid can resolve.
  */
 
 export const PALETTE = {
-  basalt: '#16171A',
-  travertine: '#CFC7B8',
+  gunmetal: '#2B3036',
+  cream: '#D8D2C5',
   brass: '#A68B5B',
   paper: '#F2EDE4',
   graphite: '#0E0F12',
@@ -48,14 +53,19 @@ export const PALETTE = {
   kintsugi: '#E6B84C',
 } as const;
 
+/** Circuit light of the two decks' glass (the pack's emissive hues: a touch hotter than the UI player colours). */
+export const CIRCUIT_COLORS = ['#FF2E24', '#2E8BFF'] as const;
+
 type FloatNode = THREE.Node<'float'>;
+type Vec2Node = THREE.Node<'vec2'>;
 type Vec3Node = THREE.Node<'vec3'>;
+type Vec4Node = THREE.Node<'vec4'>;
 
 /* ── surface detail tier ─────────────────────────────────────────────────── */
 /**
  * Shader detail of the procedural surfaces. 'lite' drops the layers that cost the most per fragment
  * for the least on screen (worley micro-pits / micro-pores, the animated portrait wisps) and the
- * clearcoat lobe of the largest surfaces (travertine, floor). Pick it once at boot, before
+ * clearcoat lobe of the floor, and reads the table's tiled maps once instead of twice. Pick it once at boot, before
  * SceneManager / SlabFactory build their materials: the boot (main.ts, dev/fxLab.ts) picks 'lite' when the
  * tier is pinned `?q=low`, or on the WebGL2 backend unless pinned `?q=high`.
  * Every builder also takes an explicit `detail` argument that overrides this default.
@@ -190,7 +200,7 @@ export function buildVaultEnvironment(): { scene: THREE.Scene; dispose(): void }
   // Soft low front fill (kept dim so glass stays transparent, just enough for front bevels)
   panel(14, 1.8, '#F2ECE4', 0.75, [0, 2.0, 13.5], [0, 0.5, 0]);
 
-  // Stone bounce from below (basalt/travertine average, barely warm)
+  // Bounce from below (dark floor under a cream deck, barely warm)
   panel(22, 22, '#34322E', 0.85, [0, -8, 0], [0, 0, 0]);
 
   return {
@@ -201,97 +211,230 @@ export function buildVaultEnvironment(): { scene: THREE.Scene; dispose(): void }
   };
 }
 
+/* ── console table surfaces (CAVEAU 07 master pack) ──────────────────────── */
+/** World size of one repeat of the tiled maps (mirror-repeated, so a period is twice this). */
+const CHASSIS_TILE: readonly [number, number] = [2.6, 2.6];
+const CREAM_TILE: readonly [number, number] = [2.7, 2.7];
+/** The knurl crop is 1024 × 368 px: square diamonds, about 38 to the unit. */
+const KNURL_TILE: readonly [number, number] = [0.8, 0.2875];
 /**
- * Dark honed volcanic basalt with micro-grain, stone relief, and sparse mineral flecks.
- * Standard (no clearcoat): a 0.08 coat at roughness 0.62 was invisible but doubled the specular work
- * of the largest surface on screen.
+ * Lift on the gunmetal's albedo. The pack's base (#2B3036) is the colour the chassis shows in its render; as the
+ * reflectance of a 0.88 metal under this vault's dim environment it would read as black plastic.
  */
-export function basaltMaterial(
-  tint: string = PALETTE.basalt,
-  detail: SurfaceDetail = surfaceDetail,
-): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.82 });
+const CHASSIS_GAIN = 2.2;
+const KNURL_GAIN = 1.9;
+
+/**
+ * Reads a mirror-tiled map at `q` (world units), one repeat every `size` units. With 'full' detail a second, larger,
+ * offset read is blended in: it breaks the butterfly symmetry of the mirror and softens the scratches that repeat.
+ */
+function tiled(tex: THREE.Texture, q: Vec2Node, size: readonly [number, number], detail: SurfaceDetail): Vec4Node {
+  const a = texture(tex, q.div(vec2(size[0], size[1])));
+  if (detail !== 'full') return a as unknown as Vec4Node;
+  const b = texture(tex, q.div(vec2(size[0] * 1.63, size[1] * 1.63)).add(vec2(0.37, 0.19)));
+  return mix(a, b, 0.5) as unknown as Vec4Node;
+}
+
+/**
+ * MAT_01: matte-satin brushed gunmetal of the console chassis (table body, pedestal base, plinth foot). Mapped in
+ * world space, so the brushing runs along x on the top and the front, along z on the flanks.
+ */
+export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
+  const t = tableTextures();
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.88, roughness: 0.45 });
   const q = planarUV();
-  // baked noise (see noise.ts): one fetch per layer, mip-filtered, so distant grain settles instead of sparkling
-  const grain = fbm(q.mul(7.5));
-  const med = n1(shift(q, 0.37, 0.71).mul(28.0));
-  const micro = n2(q.mul(95.0));
-  const fleck = smoothstep(0.55, 0.72, n2(shift(q, 0.13, 0.29).mul(61.0)));
-  const pit: FloatNode = detail === 'full' ? smoothstep(0.1, 0.03, cells(q.mul(34.0))) : float(0);
-  const base = color(tint);
-  m.colorNode = base
-    .mul(float(1.0).add(grain.mul(0.15)).add(med.mul(0.05)).add(micro.mul(0.05)).sub(pit.mul(0.22)))
-    .add(vec3(fleck.mul(0.036), fleck.mul(0.032), fleck.mul(0.028)));
-  m.roughnessNode = float(0.82).add(micro.mul(0.06)).add(pit.mul(0.12)).sub(fleck.mul(0.44)).clamp(0.18, 0.96);
-  m.metalnessNode = fleck.mul(0.42);
-  const height = grain.mul(0.006).add(med.mul(0.0022)).add(micro.mul(0.0011)).sub(pit.mul(0.003)).add(fleck.mul(0.0007));
-  m.normalNode = proceduralBump(height, 1.0);
-  m.name = 'basalt';
+  const albedo = tiled(t.chassisAlbedo, q, CHASSIS_TILE, detail);
+  const ahr = tiled(t.chassisAhr, q, CHASSIS_TILE, detail);
+  m.colorNode = albedo.rgb.mul(ahr.r).mul(CHASSIS_GAIN);
+  m.roughnessNode = mix(float(0.34), float(0.56), ahr.b);
+  // a light relief: the brushing reads from the albedo, a deeper bump turns the sheet metal into leather up close
+  m.normalNode = proceduralBump(ahr.g, 0.0045);
+  m.name = 'gunmetal';
   return m;
 }
 
-/** Warm honed Roman travertine with sedimentary vein banding and 3D recessed elongated pores. */
-export function travertineMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
-  const full = detail === 'full';
-  const m = full
-    ? new THREE.MeshPhysicalNodeMaterial({
-        metalness: 0,
-        roughness: 0.58,
-        clearcoat: 0.14,
-        clearcoatRoughness: 0.48,
-      })
-    : new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.6 });
+/**
+ * MAT_02: warm cream matte composite of the two deck plates. `seamZ` is the world z of the recessed joint between
+ * the upper plate (slots 1-4) and the lower one (slots 5-7), cut into the top face only.
+ */
+export function creamCompositeMaterial(seamZ: number, detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
+  const t = tableTextures();
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.02, roughness: 0.75 });
   const p = positionWorld;
   const q = planarUV(p);
-  // two fBm reads at incommensurate scales: the vein warp never visibly repeats across a panel
-  const warp = fbm(q.mul(0.9)).mul(0.75).add(fbm(shift(q, 3.1, 1.7).mul(0.37)).mul(0.5));
-  const bands = sin(p.z.mul(5.2).add(p.x.mul(0.55)).add(warp.mul(3.6))).mul(0.5).add(0.5);
-  const fineBands = sin(p.z.mul(19.0).add(warp.mul(6.2))).mul(0.5).add(0.5);
-  const cA = color('#D2CABB');
-  const cB = color('#B1A48C');
-  const cC = color('#E2DBD0');
-  const c1 = mix(cA, cB, bands.pow(2.6).mul(0.58).add(fineBands.mul(0.1)));
-  const cloud = smoothstep(0.35, 1.0, n1(shift(q, 0.5, 0.2).mul(2.6)));
-  const c2 = mix(c1, cC, cloud.mul(0.42));
-  // Elongated pores (stretched along the bedding), domain-warped so the baked Worley cells never read as the
-  // square texels they are stored in, and clustered in the sedimentary layers (travertine is holed in bands, not
-  // evenly peppered). Band-limited: where a pore shrinks to a couple of pixels it melts into an average tone
-  // instead of a shimmering dot grid.
-  const fp = pixelFootprint(p);
-  const poreFade = detailFade(fp, 30.0);
-  const warpP = vec2(n2(q.mul(7.0)), n2(shift(q, 4.2, 1.3).mul(7.0))).mul(0.42);
-  const pore = cells(vec2(q.x.mul(14.0), q.y.mul(40.0)).add(warpP));
-  const layer = smoothstep(0.3, 0.78, bands.mul(0.7).add(n1(shift(q, 2.2, 0.4).mul(2.4)).mul(0.3)).add(0.15));
-  // pore size wanders across the slab (dense fields of pinholes, bare stretches, a few large voids): an even
-  // peppering is what made it read as printed speckle instead of stone
-  const sizeVar = n1(shift(q, 7.7, 3.1).mul(1.7)).mul(0.5).add(0.5);
-  const thr = mix(float(0.025), float(0.15), sizeVar.mul(layer));
-  const poreShape = smoothstep(thr, thr.mul(0.35), pore);
-  const big = cells(vec2(q.x.mul(4.2), q.y.mul(12.5)).add(warpP.mul(0.6)).add(vec2(3.3, 1.9)));
-  const bigShape = smoothstep(0.1, 0.03, big).mul(smoothstep(0.55, 0.85, sizeVar)).mul(detailFade(fp, 10.0));
-  const poreMask = max(poreShape.mul(poreFade), bigShape);
-  const microPore: FloatNode = full
-    ? smoothstep(0.12, 0.04, cells(shift(q, 0.31, 0.77).mul(vec2(42.0, 96.0)).add(warpP.mul(1.6))))
-        .mul(0.4)
-        .mul(layer.mul(0.6).add(0.4))
-        .mul(detailFade(fp, 80.0))
-    : float(0);
-  const allPores = max(poreMask, microPore);
-  const fine = n2(q.mul(125.0)).mul(0.028).mul(detailFade(fp, 125.0));
-  // pores are shadowed hollows lined with darker calcite, warm rather than black; far away only their average shows
-  const poreTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.62, 0.55, 0.46), allPores);
-  const farTone = float(1).sub(layer.mul(0.05).mul(float(1).sub(poreFade)));
-  m.colorNode = c2.mul(poreTint).mul(farTone).add(fine.mul(c2));
-  m.roughnessNode = float(0.54).add(allPores.mul(0.36)).add(fine).clamp(0.28, 0.95);
-  const height = bands
-    .mul(0.0025)
-    .add(fineBands.mul(0.0008))
-    .sub(poreMask.mul(0.0065))
-    .sub(microPore.mul(0.004))
-    .add(fine.mul(0.02));
-  m.normalNode = proceduralBump(height, 1.0);
-  m.name = 'travertine';
+  const albedo = tiled(t.creamAlbedo, q, CREAM_TILE, detail);
+  const ahr = tiled(t.creamAhr, q, CREAM_TILE, detail);
+  const seam = aaLine(abs(p.z.sub(seamZ)), 0.007).mul(step(0.5, normalWorld.y));
+  m.colorNode = albedo.rgb.mul(ahr.r).mul(float(1).sub(seam.mul(0.62)));
+  m.roughnessNode = mix(float(0.68), float(0.82), ahr.b).add(seam.mul(0.1));
+  m.normalNode = proceduralBump(ahr.g.mul(0.006).sub(seam.mul(0.004)), 1.0);
+  m.name = 'cream-composite';
   return m;
+}
+
+/** MAT_07A: dark diamond-knurled steel of the grip strips along the front and the flanks. */
+export function knurlMaterial(): THREE.MeshStandardNodeMaterial {
+  const t = tableTextures();
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.86, roughness: 0.5 });
+  const q = planarUV().div(vec2(KNURL_TILE[0], KNURL_TILE[1]));
+  const albedo = texture(t.knurlAlbedo, q);
+  const ahr = texture(t.knurlAhr, q);
+  m.colorNode = albedo.rgb.mul(ahr.r).mul(KNURL_GAIN);
+  m.roughnessNode = mix(float(0.32), float(0.72), ahr.b);
+  m.normalNode = proceduralBump(ahr.g, 0.02);
+  m.name = 'knurl';
+  return m;
+}
+
+/**
+ * MAT_03: aged etched brass of the centre plaque (a 16:9 plane, uv 0..1). `overlay` is a transparent canvas with the
+ * engine's own engraving (border, caption): its ink turns the brass dark, rough and less metallic, like the patina
+ * in the etched letters of the map.
+ */
+export function brassPlaqueMaterial(overlay: THREE.Texture): THREE.MeshPhysicalNodeMaterial {
+  const t = tableTextures();
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.9, roughness: 0.4, clearcoat: 0.18, clearcoatRoughness: 0.3 });
+  const albedo = texture(t.plaqueAlbedo);
+  const orm = texture(t.plaqueOrm);
+  const ink = texture(overlay);
+  m.colorNode = mix(albedo.rgb.mul(orm.r), ink.rgb, ink.a);
+  m.roughnessNode = mix(mix(float(0.24), float(0.68), orm.g), float(0.7), ink.a);
+  m.metalnessNode = mix(orm.b.mul(0.95), float(0.45), ink.a);
+  m.normalNode = normalMap(texture(t.plaqueNormal), vec2(1.15, 1.15));
+  m.name = 'brass-plaque';
+  return m;
+}
+
+/**
+ * MAT_06: lathe-turned steel face of the central dial (a disc, uv centred). The map's inner disc ends at
+ * `DIAL_DISC` of the uv radius; `legend` is the engine's engraved legend, drawn in the ring the map leaves blank.
+ */
+const DIAL_DISC = 0.4966 / 0.5;
+
+export function dialDiscMaterial(legend: THREE.Texture): THREE.MeshPhysicalNodeMaterial {
+  const t = tableTextures();
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.92, roughness: 0.35, clearcoat: 0.25, clearcoatRoughness: 0.2 });
+  const q = uv().sub(0.5).mul(DIAL_DISC).add(0.5);
+  const albedo = texture(t.dialAlbedo, q);
+  const orm = texture(t.dialOrm, q);
+  const ink = texture(legend);
+  m.colorNode = mix(albedo.rgb.mul(orm.r), ink.rgb, ink.a);
+  m.roughnessNode = mix(orm.g.clamp(0.2, 0.55), float(0.6), ink.a);
+  m.metalnessNode = mix(orm.b.mul(0.92), float(0.5), ink.a);
+  m.normalNode = normalMap(texture(t.dialNormal, q), vec2(1.1, 1.1));
+  m.name = 'dial-disc';
+  return m;
+}
+
+export interface CircuitGlassHandle {
+  material: THREE.MeshPhysicalNodeMaterial;
+  /** Emissive level of the circuit: 1.6 idle, 4.2 on the active slot (the pack's values). */
+  level: THREE.UniformNode<'float', number>;
+  /** Breathing speed (rad/s), 0 = steady. */
+  pulse: THREE.UniformNode<'float', number>;
+}
+
+/**
+ * MAT_04 / MAT_05: smoked glass floor of a card well, laminated over glowing PCB traces (vermilion for P1, cobalt
+ * for P2), with a lit hairline along its edge. `size` is the plane's world size: the square map keeps its aspect and
+ * is cropped at the sides, so the traces run in from the edges. `ambient` dims every well with the room.
+ * Saturated light does not reach the bloom threshold by itself: past level 2.2 the traces gain a white-hot core,
+ * so only an active slot blooms.
+ */
+export function circuitGlassMaterial(
+  player: 0 | 1,
+  size: { w: number; h: number },
+  ambient: THREE.UniformNode<'float', number>,
+): CircuitGlassHandle {
+  const t = tableTextures();
+  const maps =
+    player === 0
+      ? { albedo: t.glassP1Albedo, normal: t.glassP1Normal, orm: t.glassP1Orm, emissive: t.glassP1Emissive }
+      : { albedo: t.glassP2Albedo, normal: t.glassP2Normal, orm: t.glassP2Orm, emissive: t.glassP2Emissive };
+  const level = uniform(1.6);
+  const pulse = uniform(0);
+  const m = new THREE.MeshPhysicalNodeMaterial({
+    metalness: 0.08,
+    roughness: 0.2,
+    clearcoat: 1,
+    clearcoatRoughness: 0.06,
+    ior: 1.52,
+  });
+  const u = uv();
+  const q = vec2(u.x.sub(0.5).mul(size.w / size.h).add(0.5), u.y);
+  const albedo = texture(maps.albedo, q);
+  const orm = texture(maps.orm, q);
+  const traces = texture(maps.emissive, q);
+  // distance to the nearest edge of the pane, in world units
+  const e = abs(u.sub(0.5)).mul(2.0);
+  const toEdge = min(float(1).sub(e.x).mul(size.w / 2), float(1).sub(e.y).mul(size.h / 2));
+  const border = aaLine(abs(toEdge.sub(0.045)), 0.013);
+  const breath = mix(float(1.0), sin(time.mul(pulse)).mul(0.3).add(0.7), step(0.001, pulse));
+  const lvl = level.mul(breath);
+  const glow = traces.rgb.add(color(CIRCUIT_COLORS[player]).mul(border).mul(0.55));
+  const hot = vec3(1.0, 0.93, 0.86).mul(luminance(glow)).mul(lvl.sub(2.2).max(0.0).mul(0.45));
+  m.colorNode = albedo.rgb.mul(orm.r).mul(0.55);
+  m.roughnessNode = orm.g.clamp(0.1, 0.28);
+  m.emissiveNode = glow.mul(lvl).add(hot).mul(ambient);
+  m.normalNode = normalMap(texture(maps.normal, q), vec2(0.65, 0.65));
+  m.name = 'circuit-glass';
+  return { material: m, level, pulse };
+}
+
+/**
+ * The circuit light of a well bouncing on the cream deck around it: an additive halo outside the well's footprint
+ * (`half` its half-size, `margin` how far the plane reaches past it), following the well's own `level`.
+ */
+export function slotSpillMaterial(
+  player: 0 | 1,
+  half: { x: number; z: number },
+  margin: number,
+  level: THREE.UniformNode<'float', number>,
+  ambient: THREE.UniformNode<'float', number>,
+): THREE.MeshBasicNodeMaterial {
+  const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const p = uv().sub(0.5).mul(vec2((half.x + margin) * 2, (half.z + margin) * 2));
+  const d = abs(p).sub(vec2(half.x, half.z));
+  const outside = length(max(d, 0.0));
+  const inWell = step(max(d.x, d.y), 0.0);
+  const fall = smoothstep(margin, 0.0, outside).pow(2.2).mul(float(1).sub(inWell));
+  m.colorNode = color(CIRCUIT_COLORS[player]).mul(fall).mul(level).mul(ambient).mul(0.085);
+  m.name = 'slot-spill';
+  return m;
+}
+
+export interface MeterHandle {
+  material: THREE.MeshPhysicalNodeMaterial;
+  /** Segments lit from each player's outer end towards the centre (0..segments / 2, fractional while it fills). */
+  p1: THREE.UniformNode<'float', number>;
+  p2: THREE.UniformNode<'float', number>;
+  level: THREE.UniformNode<'float', number>;
+}
+
+/**
+ * MAT_07B: the front fascia's segmented LED meter under a smoked glass cover (a plane, uv.x along the bar). P1 fills
+ * it from the left in vermilion turning amber, P2 from the right in cobalt turning ice; the two meet in the middle.
+ */
+export function balanceMeterMaterial(segments = 32): MeterHandle {
+  const p1 = uniform(0);
+  const p2 = uniform(0);
+  const level = uniform(3.2);
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.1, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.12 });
+  const u = uv();
+  const x = u.x.mul(segments);
+  const i = x.floor();
+  const f = fract(x);
+  const half = segments / 2;
+  const lens = smoothstep(0.1, 0.18, f).mul(smoothstep(0.9, 0.82, f)).mul(smoothstep(0.12, 0.22, u.y)).mul(smoothstep(0.88, 0.78, u.y));
+  const fromRight = float(segments - 1).sub(i);
+  const lit1 = p1.sub(i).clamp(0.0, 1.0).mul(step(i, half - 0.5));
+  const lit2 = p2.sub(fromRight).clamp(0.0, 1.0).mul(step(half - 0.5, i));
+  const c1 = mix(color('#FF2E22'), color('#FFB838'), i.div(half - 1).clamp(0.0, 1.0).pow(1.3));
+  const c2 = mix(color('#2E8BFF'), color('#BFE6FF'), fromRight.div(half - 1).clamp(0.0, 1.0).pow(1.3));
+  m.colorNode = mix(color('#0B0C0E'), color('#181514'), lens);
+  m.emissiveNode = c1.mul(lit1).add(c2.mul(lit2)).mul(lens).mul(level);
+  m.name = 'balance-meter';
+  return { material: m, p1, p2, level };
 }
 
 /** Brushed horological brass. `axis` selects the brushing direction in world space. */
@@ -405,17 +548,17 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
   return m;
 }
 
-/** Honed dark vault floor with subtle architectural stone slabs, brass/graphite joints, and light-pool sheen. */
+/** Matte anthracite vault floor: architectural tiles, brass/graphite joints, a grazing sheen that catches the table's lights. */
 export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
   const m =
     detail === 'full'
       ? new THREE.MeshPhysicalNodeMaterial({
-          metalness: 0.08,
-          roughness: 0.34,
-          clearcoat: 0.22,
-          clearcoatRoughness: 0.36,
+          metalness: 0.06,
+          roughness: 0.46,
+          clearcoat: 0.16,
+          clearcoatRoughness: 0.4,
         })
-      : new THREE.MeshStandardNodeMaterial({ metalness: 0.08, roughness: 0.33 });
+      : new THREE.MeshStandardNodeMaterial({ metalness: 0.06, roughness: 0.45 });
   const p = positionWorld;
   const tile = fract(vec2(p.x.div(3.6), p.z.div(3.6)));
   const jx = min(tile.x, float(1.0).sub(tile.x));
@@ -427,9 +570,9 @@ export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.Mesh
   const q = vec2(p.x, p.z);
   const blotch = fbm(q.mul(0.35));
   const fine = n2(q.mul(42.0));
-  const stoneCol = color('#101114').mul(float(1.0).add(blotch.mul(0.1)).sub(joint.mul(0.35)));
+  const stoneCol = color('#0E0F11').mul(float(1.0).add(blotch.mul(0.1)).sub(joint.mul(0.35)));
   m.colorNode = mix(stoneCol, color('#6E5B3B'), brassInlay.mul(0.55));
-  m.roughnessNode = mix(float(0.31).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.65);
+  m.roughnessNode = mix(float(0.44).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.72);
   m.metalnessNode = mix(float(0.08), float(0.85), brassInlay.mul(0.6));
   const height = blotch.mul(0.01).add(fine.mul(0.0008)).sub(joint.mul(0.0025));
   m.normalNode = proceduralBump(height, 1.0);

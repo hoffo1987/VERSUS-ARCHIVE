@@ -42,11 +42,14 @@ import {
   atan,
   pow,
   normalize,
+  luminance,
+  normalMap,
 } from 'three/tsl';
 import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } from './materials';
 import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec } from './textures';
+import { tableTextures } from './tableTextures';
 import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
@@ -82,7 +85,7 @@ function edgeFade() {
 /**
  * Highlight shoulder for the printed face layers (portrait, plaque, stats strip): identity below
  * `knee`, asymptotic to `ceil`. A print can never out-shine its paper white, so the face stays under
- * the bloom threshold (0.92) even under the pedestal key spot and never blooms into a white veil.
+ * the bloom threshold (1.0) even under the pedestal key spot and never blooms into a white veil.
  */
 function printShoulder(knee = 0.6, ceil = 0.82) {
   const head = ceil - knee;
@@ -533,12 +536,22 @@ export class Slab {
     const bpTex = backplateTexture();
     const bpAccent = uniform(new THREE.Color(RARITY[rarity].accent));
     const bpGlow = uniform(rarity === 'mythic' ? 0.42 : rarity === 'epic' ? 0.24 : 0.14);
-    const backMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.48, metalness: 0.55 });
+    // Card back (MAT_08): charcoal fibrous cardstock in a gold-foil Art Deco frame, from the pack's maps; the
+    // backplate canvas is stamped on it as foil. Only its ink is kept (everything brighter than its dark ground),
+    // so the seal, the docking pads and the certificate catch the light like the frame does.
+    const card = tableTextures();
+    const stock = texture(card.cardbackAlbedo);
+    const stockOrm = texture(card.cardbackOrm);
+    const backMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0 });
     const bpt = texture(bpTex);
     this.backNode = bpt;
-    backMat.colorNode = bpt.rgb.mul(dimFactor);
+    const ink = smoothstep(0.012, 0.09, luminance(bpt.rgb));
+    backMat.colorNode = mix(stock.rgb.mul(stockOrm.r), bpt.rgb, ink).mul(dimFactor);
+    backMat.roughnessNode = mix(stockOrm.g, float(0.3), ink);
+    backMat.metalnessNode = max(stockOrm.b, ink.mul(0.85));
+    backMat.normalNode = normalMap(texture(card.cardbackNormal), vec2(0.75, 0.75));
     // pulse peaks (boost 3+) stay off the reverse: a slab spun in a cinematic must not bloom from its back
-    backMat.emissiveNode = bpt.rgb.mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).mul(dimFactor);
+    backMat.emissiveNode = bpt.rgb.mul(ink).mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).mul(dimFactor);
     const backMesh = new THREE.Mesh(sg.backplate, backMat);
     backMesh.position.z = -FACE_Z - 0.0012;
     this.body.add(backMesh);

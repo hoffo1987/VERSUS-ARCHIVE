@@ -737,10 +737,15 @@ export interface BackplateCert {
   overall: number | null;
 }
 
+/** Corner docking pads of the backplate: inside the chamfered corners of the card back's foil frame. */
+const PAD = 134;
+
 /**
- * Engraved backplate of every slab (1 shared texture, cached): a stepped border, a gilt astrolabe seal with
- * microprint rings, docking pads and inscriptions. With `cert` (inspect only) the lower field also carries the
- * card's own certificate of authenticity. Designed on 768×1280, drawn at `scale` device pixels per unit.
+ * Stamped backplate of every slab (1 shared texture, cached): a gilt astrolabe seal with microprint rings, docking
+ * pads and inscriptions, on a dark ground. The slab's back material (SlabFactory) keeps only the ink: the ground is
+ * replaced by the pack's charcoal cardstock and its gold-foil frame (MAT_08), so nothing is drawn where that frame
+ * runs (the outer 84 px). With `cert` (inspect only) the lower field also carries the card's own certificate of
+ * authenticity. Designed on 768×1280, drawn at `scale` device pixels per unit.
  */
 export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasTexture {
   if (!cert && scale === 1 && cachedBackplate) return cachedBackplate;
@@ -765,24 +770,10 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
   const goldDim = 'rgba(202,171,116,0.3)';
   const goldFaint = 'rgba(202,171,116,0.1)';
 
-  // stepped border + microprint band
-  ctx.strokeStyle = gold;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(26, 26, W - 52, H - 52);
-  ctx.strokeStyle = goldDim;
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(46, 46, W - 92, H - 92);
-  ctx.fillStyle = goldDim;
-  const micro = 'VERSUS // ARCHIVE · TECA MONOLITICA SIGILLATA · CAVEAU 07 · ';
-  microLine(ctx, micro, 40, 36, W - 80, 0, 7);
-  microLine(ctx, micro, 40, H - 36, W - 80, 0, 7);
-  microLine(ctx, micro, 36, 40, H - 80, Math.PI / 2, 7);
-  microLine(ctx, micro, W - 36, 40, H - 80, Math.PI / 2, 7);
-
   // diagonal knurl in the recessed field
   ctx.save();
   ctx.beginPath();
-  ctx.rect(50, 50, W - 100, H - 100);
+  ctx.rect(84, 84, W - 168, H - 168);
   ctx.clip();
   ctx.strokeStyle = goldFaint;
   ctx.lineWidth = 0.8;
@@ -796,10 +787,10 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
 
   // corner docking pads (concentric, with a slotted screw)
   for (const [px, py] of [
-    [96, 96],
-    [W - 96, 96],
-    [96, H - 96],
-    [W - 96, H - 96],
+    [PAD, PAD],
+    [W - PAD, PAD],
+    [PAD, H - PAD],
+    [W - PAD, H - PAD],
   ] as const) {
     ctx.fillStyle = '#121317';
     ctx.beginPath();
@@ -1026,7 +1017,7 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
   return tex;
 }
 
-/** Engraved travertine caption for a slot (dark incision + light lip). Transparent bg, 2× the 512×96 design grid. */
+/** Engraved caption for a slot on the cream deck (dark incision + light lip). Transparent bg, 2× the 512×96 design grid. */
 export function engravingTexture(index: string, code: string, label: string): THREE.CanvasTexture {
   const W = 512;
   const H = 96;
@@ -1135,6 +1126,79 @@ export function pedestalEmblemTexture(): THREE.CanvasTexture {
 
   drawPass(2, 'rgba(255,250,240,0.48)', 'rgba(255,250,240,0.28)');
   drawPass(0, 'rgba(38,32,24,0.92)', 'rgba(38,32,24,0.45)');
+  return toTexture(c);
+}
+
+/**
+ * Engraved legend of the central dial, for the blank ring of the pack's disc map (canvas radius 512 = the disc's
+ * edge; the ring spans 382..434 px). 1024² transparent: dark incision + light lip, like the map's own engraving.
+ */
+export function dialLegendTexture(): THREE.CanvasTexture {
+  const S = 1024;
+  const [c, ctx] = makeCanvas(S, S);
+  ctx.clearRect(0, 0, S, S);
+  const legend = 'VERSUS // ARCHIVE — DRAFT COMPARATIVO MULTIVERSALE — CAVEAU 07 — ';
+  const chars = legend.split('');
+  ctx.font = `700 31px ${FONT_MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const pass = (dy: number, col: string) => {
+    ctx.fillStyle = col;
+    for (let i = 0; i < chars.length; i++) {
+      const a = (i / chars.length) * Math.PI * 2 - Math.PI / 2;
+      ctx.save();
+      ctx.translate(S / 2 + Math.cos(a) * 408, S / 2 + dy + Math.sin(a) * 408);
+      ctx.rotate(a + Math.PI / 2);
+      ctx.fillText(chars[i]!, 0, 0);
+      ctx.restore();
+    }
+  };
+  pass(1.6, 'rgba(255,255,255,0.42)');
+  pass(0, 'rgba(22,23,26,0.92)');
+  return toTexture(c);
+}
+
+/**
+ * The engine's engraving on the brass centre plaque, over the pack's etched "VERSUS // ARCHIVE" (1024×576, the
+ * map's 16:9 band): double inset border with registration ticks, the vault caption and the archive reference.
+ */
+export function plaqueOverlayTexture(): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 576;
+  const [c, ctx] = makeCanvas(W, H);
+  ctx.clearRect(0, 0, W, H);
+  const pass = (dy: number, col: string, faint: string) => {
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(22, 22 + dy, W - 44, H - 44);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = faint;
+    ctx.strokeRect(36, 36 + dy, W - 72, H - 72);
+    // registration ticks on the inner border
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 36 + dy);
+    ctx.lineTo(W / 2, 56 + dy);
+    ctx.moveTo(W / 2, H - 36 + dy);
+    ctx.lineTo(W / 2, H - 56 + dy);
+    ctx.moveTo(36, H / 2 + dy);
+    ctx.lineTo(56, H / 2 + dy);
+    ctx.moveTo(W - 36, H / 2 + dy);
+    ctx.lineTo(W - 56, H / 2 + dy);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 33px ${FONT_MONO}`;
+    ctx.fillText('CAVEAU 07 — DRAFT COMPARATIVO MULTIVERSALE', W / 2, 458 + dy);
+    ctx.fillStyle = faint;
+    ctx.textAlign = 'left';
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.fillText('REF. VS-ARC-01 // TECHNICAL DIVISION', 96, H - 58 + dy);
+  };
+  pass(2, 'rgba(255,232,180,0.38)', 'rgba(255,232,180,0.22)');
+  pass(0, 'rgba(28,24,18,1)', 'rgba(28,24,18,0.8)');
   return toTexture(c);
 }
 

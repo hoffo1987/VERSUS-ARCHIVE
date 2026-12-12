@@ -1,0 +1,267 @@
+{
+  "coordinate_system": {
+    "units": "meters",
+    "origin": "table_top_center (0, 0, 0)",
+    "axes": "+X right (towards P2), +Y up (vertical), +Z front (towards viewer/front LED bar)",
+    "normalized_top_down_uv": "u in [0.0 left .. 1.0 right], v in [0.0 back/top .. 1.0 front/bottom]"
+  },
+  "overall_dimensions_meters": {
+    "width_x": 2.4,
+    "depth_z": 0.92,
+    "thickness_y": 0.14,
+    "chamfer_bevel": 0.012
+  },
+  "major_zones_normalized_topdown": {
+    "outer_chassis_frame": {
+      "u0": 0.0,
+      "v0": 0.0,
+      "u1": 1.0,
+      "v1": 1.0,
+      "material_id": "MAT_01"
+    },
+    "p1_side_emissive_strip": {
+      "u0": 0.032,
+      "v0": 0.13,
+      "u1": 0.038,
+      "v1": 0.85,
+      "color_hex": "#FF2A2A",
+      "emissive_intensity": 3.5
+    },
+    "p2_side_emissive_strip": {
+      "u0": 0.962,
+      "v0": 0.13,
+      "u1": 0.968,
+      "v1": 0.85,
+      "color_hex": "#2A8CFF",
+      "emissive_intensity": 3.5
+    },
+    "p1_deck_panel": {
+      "u0": 0.055,
+      "v0": 0.12,
+      "u1": 0.41,
+      "v1": 0.86,
+      "material_id": "MAT_02",
+      "horizontal_seam_v": 0.485
+    },
+    "p2_deck_panel": {
+      "u0": 0.59,
+      "v0": 0.12,
+      "u1": 0.945,
+      "v1": 0.86,
+      "material_id": "MAT_02",
+      "horizontal_seam_v": 0.485
+    },
+    "central_dial_mechanism": {
+      "center_u": 0.5,
+      "center_v": 0.37,
+      "diameter_u": 0.145,
+      "diameter_meters": 0.35,
+      "material_id": "MAT_06",
+      "card_stand_mount_center": true
+    },
+    "central_brass_plaque": {
+      "u0": 0.422,
+      "v0": 0.675,
+      "u1": 0.578,
+      "v1": 0.86,
+      "aspect": "16:9",
+      "material_id": "MAT_03"
+    },
+    "p1_player_label": {
+      "center_u": 0.22,
+      "center_v": 0.925,
+      "text": "P1 · VERMIGLIO",
+      "color_hex": "#E8453C",
+      "emissive_intensity": 1.8
+    },
+    "p2_player_label": {
+      "center_u": 0.78,
+      "center_v": 0.925,
+      "text": "P2 · COBALTO",
+      "color_hex": "#4CA6FF",
+      "emissive_intensity": 1.8
+    },
+    "front_vertical_fascia": {
+      "face": "front (+Z vertical face, height 0.11m)",
+      "material_ids": [
+        "MAT_07A",
+        "MAT_07B"
+      ],
+      "left_button_bank": {
+        "count": 7,
+        "u0": 0.04,
+        "u1": 0.31,
+        "note": "7 tactile dark gunmetal buttons corresponding to P1 slots 1..7"
+      },
+      "center_led_meter": {
+        "segments": 32,
+        "u0": 0.36,
+        "u1": 0.64,
+        "lit_gradient": [
+          "#FF2E22",
+          "#FF7A24",
+          "#FFB838"
+        ],
+        "unlit_hex": "#181514"
+      },
+      "right_button_bank": {
+        "count": 7,
+        "u0": 0.69,
+        "u1": 0.96,
+        "note": "7 tactile dark gunmetal buttons corresponding to P2 slots 1..7"
+      }
+    }
+  },
+  "card_slots": {
+    "slot_physical_size_meters": {
+      "width": 0.165,
+      "height": 0.22,
+      "recess_depth": 0.004,
+      "aspect_ratio": "3:4"
+    },
+    "p1_vermiglio_slots": [
+      {
+        "slot_id": "P1_01",
+        "number": "1",
+        "code": "PWR",
+        "italian_sublabel": "01  PWR / POTENZA",
+        "row": 1,
+        "col_left_to_right": 1,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P1_02",
+        "number": "2",
+        "code": "SPD",
+        "italian_sublabel": "02  SPD / VELOCITÀ",
+        "row": 1,
+        "col_left_to_right": 2,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P1_03",
+        "number": "3",
+        "code": "HAX",
+        "italian_sublabel": "03  HAX / ABILITÀ",
+        "row": 1,
+        "col_left_to_right": 3,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P1_04",
+        "number": "4",
+        "code": "DUR",
+        "italian_sublabel": "04  DUR / RESISTENZA",
+        "row": 1,
+        "col_left_to_right": 4,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P1_05",
+        "number": "5",
+        "code": "BIQ",
+        "italian_sublabel": "05  BIQ / INTELLIGENZA",
+        "row": 2,
+        "col_left_to_right": 1,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P1_06",
+        "number": "6",
+        "code": "SKL",
+        "italian_sublabel": "06  SKL / MAESTRIA",
+        "row": 2,
+        "col_left_to_right": 2,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P1_07",
+        "number": "7",
+        "code": "CAP",
+        "italian_sublabel": "07  CAP / CAPITANO",
+        "row": 2,
+        "col_left_to_right": 3,
+        "material_id": "MAT_04",
+        "led_dot_below_right": true
+      }
+    ],
+    "p2_cobalto_slots_mirrored": [
+      {
+        "slot_id": "P2_04",
+        "number": "4",
+        "code": "DUR",
+        "italian_sublabel": "04  DUR / RESISTENZA",
+        "row": 1,
+        "col_left_to_right": 1,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P2_03",
+        "number": "3",
+        "code": "HAX",
+        "italian_sublabel": "03  HAX / ABILITÀ",
+        "row": 1,
+        "col_left_to_right": 2,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P2_02",
+        "number": "2",
+        "code": "SPD",
+        "italian_sublabel": "02  SPD / VELOCITÀ",
+        "row": 1,
+        "col_left_to_right": 3,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P2_01",
+        "number": "1",
+        "code": "PWR",
+        "italian_sublabel": "01  PWR / POTENZA",
+        "row": 1,
+        "col_left_to_right": 4,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P2_07",
+        "number": "7",
+        "code": "CAP",
+        "italian_sublabel": "07  CAP / CAPITANO",
+        "row": 2,
+        "col_left_to_right": 1,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P2_06",
+        "number": "6",
+        "code": "SKL",
+        "italian_sublabel": "06  SKL / MAESTRIA",
+        "row": 2,
+        "col_left_to_right": 2,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      },
+      {
+        "slot_id": "P2_05",
+        "number": "5",
+        "code": "BIQ",
+        "italian_sublabel": "05  BIQ / INTELLIGENZA",
+        "row": 2,
+        "col_left_to_right": 3,
+        "material_id": "MAT_05",
+        "led_dot_below_right": true
+      }
+    ]
+  }
+}

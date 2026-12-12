@@ -16,6 +16,7 @@ import { MusicManager } from './engine/MusicManager';
 import { ensureFonts } from './engine/textures';
 import { fitText, refit, refitAll } from './ui/hud/fit';
 import { setSurfaceDetail } from './engine/materials';
+import { preloadTableTextures } from './engine/tableTextures';
 import { SFX_MANIFEST } from './config/sfxManifest';
 import { VFXManager } from './vfx/VFXManager';
 import { EntranceDirector } from './vfx/EntranceDirector';
@@ -118,6 +119,10 @@ async function boot(): Promise<void> {
   // a boot in ULTRA always gets the full surfaces
   // handhelds too: the procedural grain of the big stone surfaces is fill rate a phone screen cannot show
   setSurfaceDetail(!rm.ultra && (rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2' || DEVICE.handheld) ? 'lite' : 'full');
+
+  // the table's PBR maps are decoded before the scene builds its materials: no surface ever shows unmapped
+  curtain.set(0.3, 'materiali');
+  await preloadTableTextures();
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
