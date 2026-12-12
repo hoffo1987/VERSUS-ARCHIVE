@@ -82,6 +82,7 @@ import {
   fitFont,
   toTexture,
   FONT_MONO,
+  FONT_COND,
   RAIL_ASPECT,
 } from './textures';
 import { CATEGORIES } from '../config/categories';
@@ -105,7 +106,7 @@ const CHASSIS_TOP = 0.03;
 const WELL_FLOOR_Y = 0.033;
 /**
  * Smoked circuit glass on a well's floor (MAT_04 / MAT_05): a pane just above the chassis, its edge tucked under
- * the steel throat. Stack inside a well, bottom up: chassis 0.030, glass, brass coil, legend decal, echo, glow ring.
+ * the steel throat. Stack inside a well, bottom up: chassis 0.030, glass, legend decal, echo, glow ring.
  */
 const WELL_GLASS = { W: SLOT_WELL.W - 0.03, H: SLOT_WELL.H - 0.03, y: CHASSIS_TOP + 0.0012 } as const;
 /** How far a well's circuit light spills on the cream deck around its brass lip. */
@@ -113,40 +114,40 @@ const SPILL_MARGIN = 0.3;
 /** World z of the joint between a deck's upper plate (slots 1-4) and lower plate (slots 5-7). */
 const DECK_SEAM_Z = 0.04;
 /** Emissive level of a well's circuit by slot state (the pack: 1.6 idle, 4.2 on the active slot). */
-const CIRCUIT = { idle: 1.6, docked: 1.3, available: 2.3, hover: 4.2, locked: 0.5, win: 3.6, lose: 0.55, swapPick: 3.4 } as const;
+const CIRCUIT = { idle: 1.6, docked: 1.3, available: 2.2, hover: 4.2, locked: 0.5, win: 3.6, lose: 0.55, swapPick: 3.4 } as const;
 /** Resting light of the legend on the glass (key digit + category code), under the bloom threshold. */
 const LEGEND_GLOW = 0.8;
-/** Well-floor canvas (the floor plane's 1.08 × 1.68 aspect) and its layout: key digit, brass rule, category code. */
-const WELL_TEX_W = 256;
-const WELL_TEX_H = 400;
-const WELL_DIGIT_Y = 166;
-const WELL_DIGIT_SIZE = 200;
-const WELL_RULE_Y = 260;
-const WELL_CODE_Y = 296;
-const WELL_CODE_SIZE = 40;
 /**
- * Canvas y of the key digit's ink centre: JetBrains Mono 700 figures rise ≈ 0.46 em above the 'middle' line and
- * drop ≈ 0.28 em below it, so their ink (≈ 0.51 × 0.75 em) is centred ≈ 0.09 em above it.
+ * Well-floor legend canvas (the floor plane's 1.08 × 1.68 aspect, ≈ 474 px per unit) and its layout, one clear
+ * hierarchy: the key digit inside a dial ring, then the category code on its own plate. Nothing else is drawn on it.
  */
-const WELL_DIGIT_INK_Y = WELL_DIGIT_Y - 0.09 * WELL_DIGIT_SIZE;
-/** Engraved floor decal of a well (canvas WELL_TEX_W × WELL_TEX_H ≈ 237 px per unit on both axes). */
+const WELL_TEX_W = 512;
+const WELL_TEX_H = 800;
+/** Centre and radius of the dial ring; the digit's ink is centred on it. */
+const WELL_RING_Y = 318;
+const WELL_RING_R = 188;
+const WELL_DIGIT_Y = WELL_RING_Y;
+const WELL_DIGIT_SIZE = 322;
+/** Category code: a plate under the ring, the code centred in it. */
+const WELL_CODE_Y = 622;
+const WELL_CODE_SIZE = 76;
+const WELL_PLATE = { w: 296, h: 112 } as const;
+/** Legend decal of a well (canvas WELL_TEX_W × WELL_TEX_H on both axes). */
 const WELL_DECAL = { W: SLOT_WELL.W - 0.06, H: SLOT_WELL.H - 0.06, y: WELL_FLOOR_Y + 0.002 } as const;
-/** Well echo plane: just above the floor decal, under the glow ring (all blended, drawn in renderOrder). */
+/** Well echo plane: just above the legend decal, under the glow ring (all blended, drawn in renderOrder). */
 const WELL_ECHO_Y = WELL_DECAL.y + 0.0005;
 /**
- * Brass induction coil on a well floor (world units). It rings the key digit, centred on the digit's ink (`dz` from
- * the well centre, toward the back): `r0` clears the ink box of every figure (corners ≤ 0.38) and the ring ends
- * ≈ 0.04 short of the brass rule, so the rule and the category code stay outside it. Three cardinal ticks (back,
- * left, right; none toward the rule) stop short of the corner marks. It lies on the circuit glass, below the decal,
- * so the three never z-fight.
+ * The legend's "quiet zone" on the circuit glass, in the pane's world units from its centre (x, z; z < 0 is the
+ * back): the dial ring and the code plate. The circuit traces are dimmed to a whisper inside it, so nothing runs
+ * behind the figures (see circuitGlassMaterial).
  */
-const COIL = {
-  dz: ((WELL_DIGIT_INK_Y - WELL_TEX_H / 2) / WELL_TEX_H) * WELL_DECAL.H,
-  r0: 0.402,
-  r1: 0.422,
-  tick0: 0.436,
-  tick1: 0.46,
-  y: CHASSIS_TOP + 0.0028,
+const WELL_QUIET = {
+  ring: { z: ((WELL_RING_Y - WELL_TEX_H / 2) / WELL_TEX_H) * WELL_DECAL.H, r: (WELL_RING_R / WELL_TEX_W) * WELL_DECAL.W + 0.05 },
+  plate: {
+    z: ((WELL_CODE_Y - WELL_TEX_H / 2) / WELL_TEX_H) * WELL_DECAL.H,
+    hw: ((WELL_PLATE.w / 2) / WELL_TEX_W) * WELL_DECAL.W + 0.04,
+    hh: ((WELL_PLATE.h / 2) / WELL_TEX_H) * WELL_DECAL.H + 0.04,
+  },
 } as const;
 /** Pedestal room ambience baseline for the PBR environment (scaled by `setAmbience`). */
 const ENV_INTENSITY = 0.36;
@@ -274,7 +275,6 @@ function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
 interface SlotHardware {
   liner: THREE.BufferGeometry;
   lugs: THREE.BufferGeometry;
-  coil: THREE.BufferGeometry;
   ledCup: THREE.BufferGeometry;
   ledBezel: THREE.BufferGeometry;
 }
@@ -305,27 +305,11 @@ function slotHardwareGeometries(): SlotHardware {
   const lugs = mergeGeometries(lugParts, false)!;
   for (const p of lugParts) p.dispose();
 
-  // Magnetic induction coil ringing the key digit + 3 cardinal ticks (right, back, left: the front one would point
-  // at the brass rule), see COIL / wellFloorTexture
-  const coilParts: THREE.BufferGeometry[] = [new THREE.RingGeometry(COIL.r0, COIL.r1, 64)];
-  const tickLen = COIL.tick1 - COIL.tick0;
-  for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI) / 2;
-    const along = i % 2 === 0;
-    const tick = new THREE.PlaneGeometry(along ? tickLen : 0.012, along ? 0.012 : tickLen);
-    const r = (COIL.tick0 + COIL.tick1) / 2;
-    tick.translate(Math.cos(a) * r, Math.sin(a) * r, 0);
-    coilParts.push(tick);
-  }
-  const coil = mergeGeometries(coilParts, false)!;
-  coil.rotateX(-Math.PI / 2);
-  for (const p of coilParts) p.dispose();
-
   const ledCup = new THREE.CylinderGeometry(0.044, 0.044, 0.012, 24);
   const ledBezel = new THREE.TorusGeometry(0.04, 0.0085, 8, 28);
   ledBezel.rotateX(-Math.PI / 2);
 
-  return { liner, lugs, coil, ledCup, ledBezel };
+  return { liner, lugs, ledCup, ledBezel };
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -357,10 +341,10 @@ const ECHO_FADE = 0.16;
 const ECHO_GAIN = 0.9;
 /**
  * Widest echo line (canvas px). Legibility comes first (UI-DESIGN §4: projected caps ≥ 14 px at 720p), so a 3-figure
- * total keeps ≈ 113 px type (≈ 16 px caps in idle) and its ends may run over the coil ring: the echo plane lies above
- * the coil, and the ring is a hairline on screen.
+ * total keeps ≈ 226 px type (≈ 16 px caps in idle) and its ends may run over the dial ring, which is a hairline
+ * on screen.
  */
-const ECHO_MAX_W = WELL_TEX_W - 52;
+const ECHO_MAX_W = WELL_TEX_W - 104;
 
 /** Canvas, texture and plane of a well echo, built on first use and then only redrawn. */
 interface WellEcho {
@@ -429,7 +413,7 @@ export class SlotAnchor {
     this.group.add(this.lip);
 
     // smoked circuit glass on the well floor, and its light bouncing on the cream deck around the lip
-    this.circuit = circuitGlassMaterial(player, { w: WELL_GLASS.W, h: WELL_GLASS.H }, ambient);
+    this.circuit = circuitGlassMaterial(player, { w: WELL_GLASS.W, h: WELL_GLASS.H }, ambient, WELL_QUIET);
     const glass = new THREE.Mesh(g.glass, this.circuit.material);
     glass.position.set(this.center.x, WELL_GLASS.y, this.center.z);
     glass.receiveShadow = true;
@@ -442,8 +426,8 @@ export class SlotAnchor {
     spill.renderOrder = 1;
     this.group.add(spill);
 
-    // legend floating on the glass: the key digit large ("3" = key [3]) inside the coil ring, the category code
-    // small below, lit from within in the deck's own hue (a display, not an engraving: unlit by the room)
+    // legend floating on the glass: the key digit large ("3" = key [3]) inside its dial ring, the category code on
+    // a plate below, lit from within in the deck's own hue (a display, not an engraving: unlit by the room)
     const cat = CATEGORIES[index]!;
     const floorTex = wellFloorTexture(cat.code, String(index + 1), player);
     const floorMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
@@ -491,12 +475,11 @@ export class SlotAnchor {
     this.group.add(this.hit);
   }
 
-  /** Places this well's static hardware (steel throat, corner lugs, induction coil, LED cup + bezel) under `parts`. */
+  /** Places this well's static hardware (steel throat, corner lugs, LED cup + bezel) under `parts`. */
   addHardware(parts: THREE.Group, hw: SlotHardware, brass: THREE.Material, steel: THREE.Material): void {
     const { x, z } = this.center;
     addMesh(parts, hw.liner, steel, x, CHASSIS_TOP, z);
     addMesh(parts, hw.lugs, brass, x, PANEL_TOP + 0.005, z);
-    addMesh(parts, hw.coil, brass, x, COIL.y, z + COIL.dz);
     addMesh(parts, hw.ledCup, steel, this.ledX, PANEL_TOP + 0.005, this.ledZ);
     addMesh(parts, hw.ledBezel, brass, this.ledX, PANEL_TOP + 0.013, this.ledZ);
   }
@@ -639,7 +622,7 @@ export class SlotAnchor {
     }
     const echo = (this.echo ??= this.buildEcho());
     if (echo.drawn !== next) {
-      drawWellEcho(echo.ctx, next, CATEGORIES[this.index]!.code);
+      drawWellEcho(echo.ctx, next, CATEGORIES[this.index]!.code, this.player);
       echo.texture.needsUpdate = true;
       echo.drawn = next;
     }
@@ -2252,36 +2235,91 @@ function gearShape(outer: number, notch: number, inner: number, teeth: number): 
   return s;
 }
 
-/**
- * Corner registration marks, shared by the well floor legend and its echo (the echo replaces only the digit, so the
- * marks never blink when it fades in or out).
- */
-function wellFrame(ctx: CanvasRenderingContext2D): void {
-  const { width: W, height: H } = ctx.canvas;
-  ctx.strokeStyle = 'rgba(214,186,128,0.5)';
-  ctx.lineWidth = 2.5;
-  const m = 26;
-  const L = 18;
-  for (const [x0, sx] of [[m, 1], [W - m, -1]] as const) {
-    for (const [y0, sy] of [[m, 1], [H - m, -1]] as const) {
-      ctx.beginPath();
-      ctx.moveTo(x0, y0 + sy * L);
-      ctx.lineTo(x0, y0);
-      ctx.lineTo(x0 + sx * L, y0);
-      ctx.stroke();
-    }
-  }
-}
-
 /** Legend ink on the circuit glass, per deck: the circuit's hue bleached towards white so the figures read. */
-const LEGEND_INK: Record<PlayerId, string> = { 0: '255,214,202', 1: '208,230,255' };
-/** Halo around the legend's glyphs: the circuit's own hue, as of figures lit from inside the glass. */
-const LEGEND_HALO: Record<PlayerId, string> = { 0: '255,64,44', 1: '56,140,255' };
+const LEGEND_INK: Record<PlayerId, string> = { 0: '255,222,212', 1: '214,234,255' };
+/** Halo and line work of the legend: the circuit's own hue, as of figures lit from inside the glass. */
+const LEGEND_HUE: Record<PlayerId, string> = { 0: '255,72,50', 1: '64,146,255' };
+
+/**
+ * Dial ring and code plate, shared by the well floor legend and its echo (the echo replaces only the digit, so the
+ * rest never blinks when it fades in or out): a fine ring with four cardinal ticks and a faint inner graduation,
+ * and under it the category code in a hairline plate with clipped corners.
+ */
+function wellFrame(ctx: CanvasRenderingContext2D, code: string, ink: string, hue: string): void {
+  const W = ctx.canvas.width;
+  const cx = W / 2;
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.shadowColor = `rgba(${hue},0.9)`;
+  // dial ring
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = `rgba(${ink},0.92)`;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(cx, WELL_RING_Y, WELL_RING_R, 0, Math.PI * 2);
+  ctx.stroke();
+  // inner graduation: 60 minute marks, every fifth longer
+  ctx.shadowBlur = 0;
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const major = i % 5 === 0;
+    const r1 = WELL_RING_R - 9;
+    const r0 = r1 - (major ? 13 : 6);
+    ctx.strokeStyle = `rgba(${hue},${major ? 0.75 : 0.42})`;
+    ctx.lineWidth = major ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, WELL_RING_Y + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, WELL_RING_Y + Math.sin(a) * r1);
+    ctx.stroke();
+  }
+  // four cardinal ticks outside the ring
+  ctx.shadowBlur = 8;
+  ctx.strokeStyle = `rgba(${ink},0.92)`;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    ctx.moveTo(cx + Math.cos(a) * (WELL_RING_R + 10), WELL_RING_Y + Math.sin(a) * (WELL_RING_R + 10));
+    ctx.lineTo(cx + Math.cos(a) * (WELL_RING_R + 30), WELL_RING_Y + Math.sin(a) * (WELL_RING_R + 30));
+  }
+  ctx.stroke();
+
+  // code plate: clipped corners, a hairline in the deck's hue, the code in ink
+  const { w, h } = WELL_PLATE;
+  const x0 = cx - w / 2;
+  const y0 = WELL_CODE_Y - h / 2;
+  const c = 18;
+  ctx.beginPath();
+  ctx.moveTo(x0 + c, y0);
+  ctx.lineTo(x0 + w - c, y0);
+  ctx.lineTo(x0 + w, y0 + c);
+  ctx.lineTo(x0 + w, y0 + h - c);
+  ctx.lineTo(x0 + w - c, y0 + h);
+  ctx.lineTo(x0 + c, y0 + h);
+  ctx.lineTo(x0, y0 + h - c);
+  ctx.lineTo(x0, y0 + c);
+  ctx.closePath();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = `rgba(${hue},0.14)`;
+  ctx.fill();
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = `rgba(${hue},0.95)`;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
+  const m = ctx.measureText(code);
+  ctx.fillStyle = `rgba(${ink},0.98)`;
+  ctx.shadowBlur = 12;
+  ctx.fillText(code, cx, WELL_CODE_Y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  ctx.restore();
+}
 
 /**
  * Legend on the glass floor of a well (visible only when the slot is empty): the key digit large ("3" for
- * key [3], which also settles P2's mirrored order), a short rule, the category code small ("HAX"), in the deck's
- * own light. The brass coil on the glass under it rings the digit (see COIL); the rule and the code sit below the ring.
+ * key [3], which also settles P2's mirrored order) centred in its dial ring, the category code ("HAX") on its plate,
+ * in the deck's own light.
  */
 function wellFloorTexture(code: string, digit: string, player: PlayerId): THREE.CanvasTexture {
   const W = WELL_TEX_W;
@@ -2291,48 +2329,43 @@ function wellFloorTexture(code: string, digit: string, player: PlayerId): THREE.
   c.height = H;
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, W, H);
-  wellFrame(ctx);
   const ink = LEGEND_INK[player];
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.shadowColor = `rgba(${LEGEND_HALO[player]},0.95)`;
-  ctx.fillStyle = `rgba(${ink},0.98)`;
-  ctx.font = `700 ${WELL_DIGIT_SIZE}px ${FONT_MONO}`;
+  const hue = LEGEND_HUE[player];
+  wellFrame(ctx, code, ink, hue);
+  // the digit, centred on the ring by its own ink box (figures differ in width and overshoot)
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `600 ${WELL_DIGIT_SIZE}px ${FONT_COND}`;
+  const m = ctx.measureText(digit);
+  const x = W / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+  const y = WELL_DIGIT_Y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  ctx.shadowColor = `rgba(${hue},0.95)`;
+  ctx.fillStyle = `rgba(${ink},0.99)`;
   // drawn twice: a wide soft halo, then a tight one that keeps the stroke's edge bright
-  ctx.shadowBlur = 22;
-  ctx.fillText(digit, W / 2, WELL_DIGIT_Y);
-  ctx.shadowBlur = 7;
-  ctx.fillText(digit, W / 2, WELL_DIGIT_Y);
-  ctx.fillStyle = `rgba(${ink},0.85)`;
-  ctx.fillRect(W / 2 - 18, WELL_RULE_Y - 1, 36, 2);
-  ctx.fillStyle = `rgba(${ink},0.98)`;
-  ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
-  ctx.shadowBlur = 9;
-  ctx.fillText(code, W / 2, WELL_CODE_Y);
+  ctx.shadowBlur = 40;
+  ctx.fillText(digit, x, y);
+  ctx.shadowBlur = 12;
+  ctx.fillText(digit, x, y);
   ctx.shadowBlur = 0;
   return toTexture(c);
 }
 
 /**
- * Well echo, on the echo's own clear canvas: `text` as a backlit engraving where the key digit sits (paper light
- * inside a dark incision, never a neon sign), framed, ruled and coded like the floor it covers, in brass.
+ * Well echo, on the echo's own clear canvas: `text` where the key digit sits (paper light inside a dark incision,
+ * never a neon sign), with the same dial ring and code plate as the legend it covers.
  */
-function drawWellEcho(ctx: CanvasRenderingContext2D, text: string, code: string): void {
+function drawWellEcho(ctx: CanvasRenderingContext2D, text: string, code: string, player: PlayerId): void {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   ctx.clearRect(0, 0, W, H);
-  wellFrame(ctx);
+  wellFrame(ctx, code, LEGEND_INK[player], LEGEND_HUE[player]);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  fitFont(ctx, text, '700', FONT_MONO, Math.round(WELL_DIGIT_SIZE * 0.72), 48, ECHO_MAX_W);
+  fitFont(ctx, text, '700', FONT_MONO, Math.round(WELL_DIGIT_SIZE * 0.6), 96, ECHO_MAX_W - 2 * 56);
   ctx.fillStyle = 'rgba(8,7,6,0.6)';
-  ctx.fillText(text, W / 2, WELL_DIGIT_Y + 3);
+  ctx.fillText(text, W / 2, WELL_DIGIT_Y + 6);
   ctx.fillStyle = 'rgba(242,237,228,0.95)';
   ctx.fillText(text, W / 2, WELL_DIGIT_Y);
-  ctx.fillStyle = 'rgba(214,186,128,0.85)';
-  ctx.fillRect(W / 2 - 18, WELL_RULE_Y - 1, 36, 2);
-  ctx.font = `700 ${WELL_CODE_SIZE}px ${FONT_MONO}`;
-  ctx.fillText(code, W / 2, WELL_CODE_Y);
 }
 
 export { PALETTE };

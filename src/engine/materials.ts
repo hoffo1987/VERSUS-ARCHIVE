@@ -394,19 +394,32 @@ export interface CircuitGlassHandle {
   pulse: THREE.UniformNode<'float', number>;
 }
 
+/** Region of a well's pane kept clear for its legend, in world units from the pane's centre (z < 0 = back). */
+export interface GlassQuietZone {
+  /** The dial ring around the key digit. */
+  ring: { z: number; r: number };
+  /** The category code's plate (half width, half height). */
+  plate: { z: number; hw: number; hh: number };
+}
+
 /**
  * MAT_04 / MAT_05: smoked glass floor of a card well, laminated over glowing PCB traces (vermilion for P1, cobalt
- * for P2), with a lit hairline along its edge. `size` is the plane's world size: the square map keeps its aspect and
- * is cropped at the sides, so the traces run in from the edges. `ambient` dims every well with the room.
+ * for P2). `size` is the plane's world size: the square map keeps its aspect and is cropped at the sides, so the
+ * traces run in from the edges. `ambient` dims every well with the room.
+ *
+ * Read in three seconds: the traces are a frame, not a background. They glow in a band along the pane's edge and
+ * fall to a whisper towards the middle and inside `quiet` (the legend's dial ring and code plate), which sits on a
+ * calm, slightly darker field. A double hairline runs along the rim, brighter at the four corners.
  * The pane is edge-lit: the glass itself carries a little of the circuit's hue, gathering towards its rim, so it
  * reads as crimson / navy glass and never as a black screen.
- * Saturated light does not reach the bloom threshold by itself: past level 2.2 the traces gain a white-hot core,
+ * Saturated light does not reach the bloom threshold by itself: past level 2.2 the frame gains a white-hot core,
  * so only an active slot blooms.
  */
 export function circuitGlassMaterial(
   player: 0 | 1,
   size: { w: number; h: number },
   ambient: THREE.UniformNode<'float', number>,
+  quiet: GlassQuietZone,
 ): CircuitGlassHandle {
   const t = tableTextures();
   const maps =
@@ -428,19 +441,38 @@ export function circuitGlassMaterial(
   const orm = texture(maps.orm, q);
   const traces = texture(maps.emissive, q);
   const hue = color(CIRCUIT_COLORS[player]);
-  // distance to the nearest edge of the pane, in world units
+  // pane coordinates in world units from its centre: x to the right, z towards the front (uv.y runs to the back)
+  const px = u.x.sub(0.5).mul(size.w);
+  const pz = float(0.5).sub(u.y).mul(size.h);
   const e = abs(u.sub(0.5)).mul(2.0);
   const toEdge = min(float(1).sub(e.x).mul(size.w / 2), float(1).sub(e.y).mul(size.h / 2));
-  const border = aaLine(abs(toEdge.sub(0.045)), 0.013);
-  const body = exp(toEdge.mul(-9.0)).mul(0.2).add(0.04);
+  // the legend's quiet zone: a disc for the dial ring, a rounded box for the code plate
+  const ringD = length(vec2(px, pz.sub(quiet.ring.z))).sub(quiet.ring.r);
+  const plateQ = abs(vec2(px, pz.sub(quiet.plate.z))).sub(vec2(quiet.plate.hw, quiet.plate.hh));
+  const plateD = length(max(plateQ, 0.0)).add(min(max(plateQ.x, plateQ.y), 0.0));
+  const clear = smoothstep(0.0, 0.07, min(ringD, plateD));
+  // traces: full in a band along the rim, a whisper in the field, almost nothing behind the legend
+  const band = smoothstep(0.34, 0.1, toEdge);
+  const traceGain = band.mul(0.92).add(0.08).mul(clear.mul(0.98).add(0.02));
+  // double hairline along the rim, with the corners picked out
+  const outer = aaLine(abs(toEdge.sub(0.04)), 0.014);
+  const inner = aaLine(abs(toEdge.sub(0.085)), 0.006).mul(0.45);
+  const cornerX = smoothstep(0.26, 0.2, float(1).sub(e.x).mul(size.w / 2));
+  const cornerZ = smoothstep(0.26, 0.2, float(1).sub(e.y).mul(size.h / 2));
+  const corners = cornerX.mul(cornerZ);
+  const rim = outer.mul(corners.mul(0.9).add(0.55)).add(inner);
+  const body = exp(toEdge.mul(-9.0)).mul(0.2).add(0.035);
   const breath = mix(float(1.0), sin(time.mul(pulse)).mul(0.3).add(0.7), step(0.001, pulse));
   const lvl = level.mul(breath);
-  const glow = traces.rgb.add(hue.mul(border.mul(0.55).add(body)));
-  const hot = vec3(1.0, 0.93, 0.86).mul(luminance(traces.rgb)).mul(lvl.sub(2.2).max(0.0).mul(0.45));
-  m.colorNode = albedo.rgb.mul(orm.r).mul(0.9);
+  const frame = traces.rgb.mul(traceGain);
+  const glow = frame.add(hue.mul(rim.add(body)));
+  const hot = vec3(1.0, 0.93, 0.86).mul(luminance(frame).add(rim.mul(0.25))).mul(lvl.sub(2.2).max(0.0).mul(0.3));
+  // the field under the legend is a shade darker and calmer than the map (its baked streak would cross the digit)
+  const field = mix(float(0.55), float(0.9), clear.mul(band.mul(0.6).add(0.4)));
+  m.colorNode = albedo.rgb.mul(orm.r).mul(field);
   m.roughnessNode = orm.g.clamp(0.1, 0.28);
   m.emissiveNode = glow.mul(lvl).add(hot).mul(ambient);
-  m.normalNode = normalMap(texture(maps.normal, q), vec2(0.65, 0.65));
+  m.normalNode = normalMap(texture(maps.normal, q), vec2(0.5, 0.5));
   m.name = 'circuit-glass';
   return { material: m, level, pulse };
 }

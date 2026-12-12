@@ -10,8 +10,10 @@ import { SLAB } from './layout';
  * entrance VFX were authored against (they lay overlays 14–30 mm in front of the face); the depth comes from
  * sinking the printed field (portrait / plaque / stats) `FIELD_DEPTH` below the face, behind a chamfered web plate:
  *
- *   rim cap ........ FACE_Z + 0.0155   outer vault rim (stepped, chamfered)
+ *   bezel lip ...... FACE_Z + 0.0181   raised bead round the crystal's opening
+ *   rim cap ........ FACE_Z + 0.0155   outer vault rim (stepped, chamfered, graduated)
  *   glass .......... FACE_Z + 0.0095   beveled crystal pane (additive, see SlabFactory)
+ *   light pipe ..... FACE_Z + 0.0048   hairline of case light on the gasket's inner edge
  *   gasket ......... FACE_Z + 0.0045   dark rubber ledge the crystal rests on
  *   web plate ...... FACE_Z − 0.0015   chamfered bars between the three printed zones
  *   printed field .. Z_F + 0.0018      portrait, plaque, stats strip
@@ -233,6 +235,8 @@ export interface SlabGeometry {
   /** brass pin heads (4 front, 4 back) */
   fasteners: THREE.BufferGeometry;
   rimLine: THREE.BufferGeometry;
+  /** light pipe: a hairline ring on the gasket's inner edge, under the crystal (the case's own light) */
+  pipe: THREE.BufferGeometry;
   glass: THREE.BufferGeometry;
   /** y of the top of the highest ornament (bounding helpers) */
   crestTop: number;
@@ -303,6 +307,14 @@ function build(rarity: Rarity): SlabGeometry {
     const rimShape = shapeOf(outer, H - 0.012, inset(k, 0.006), crest);
     rimShape.holes.push(holeOfStyle(W - 0.098, H - 0.098, inset(k, 0.049)));
     casing.push(layer(rimShape, Z_F - prof.b, ringTop, 0.004, 0.004, 2, 0.6));
+  }
+
+  /* 2b · bezel lip: a raised bead round the crystal's opening, the last step down to the glass ---- */
+  {
+    const ringTop = rarityRimTop(rarity);
+    const lip = shapeOf(W - 0.086, H - 0.086, inset(k, 0.043));
+    lip.holes.push(holeOfStyle(W - 0.098, H - 0.098, inset(k, 0.049)));
+    casing.push(layer(lip, ringTop - 0.0012, ringTop + 0.0026, 0.0012, 0.0011, 2, 0.6));
   }
 
   /* 3 · web plate: chamfered bars between plaque, portrait and stats strip ---- */
@@ -464,13 +476,19 @@ function build(rarity: Rarity): SlabGeometry {
   const lineShape = shapeOf(W - 0.034, H - 0.034, inset(k, 0.017), crest);
   lineShape.holes.push(holeOfStyle(W - 0.05, H - 0.05, inset(k, 0.025), crest));
 
-  const glassShape = shapeOf(W - 0.1, H - 0.1, inset(k, 0.05));
+  const pipeShape = shapeOf(W - 0.127, H - 0.127, inset(k, 0.0635));
+  pipeShape.holes.push(holeOfStyle(W - 0.137, H - 0.137, inset(k, 0.0685)));
+
+  // crystal: a wide polished chamfer (a third of its thickness) for the edge to catch the light. Same footprint and
+  // same top height as ever: the outline is pulled in by what the deeper bevel adds
+  const GLASS_BEVEL = 0.0036;
+  const glassShape = shapeOf(W - 0.0952 - 2 * GLASS_BEVEL, H - 0.0952 - 2 * GLASS_BEVEL, inset(k, 0.0476 + GLASS_BEVEL));
   const glass = new THREE.ExtrudeGeometry(glassShape, {
-    depth: 0.004,
+    depth: 0.0064 - GLASS_BEVEL,
     bevelEnabled: true,
-    bevelThickness: 0.0024,
-    bevelSize: 0.0024,
-    bevelSegments: bevelSegs(2),
+    bevelThickness: GLASS_BEVEL,
+    bevelSize: GLASS_BEVEL,
+    bevelSegments: bevelSegs(3),
     curveSegments: seg(16, 36),
   });
 
@@ -491,6 +509,7 @@ function build(rarity: Rarity): SlabGeometry {
     gems: merged(gems),
     fasteners,
     rimLine: new THREE.ShapeGeometry(lineShape, seg(8, 24)),
+    pipe: new THREE.ShapeGeometry(pipeShape, seg(8, 24)),
     glass,
     crestTop,
   };
