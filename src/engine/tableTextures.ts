@@ -12,13 +12,16 @@ import * as THREE from 'three/webgpu';
  */
 const DIR = '/assets/textures/table/';
 
-type Wrap = 'mirror' | 'clamp';
+/** 'repeat' for the crops made seamless by the build script, 'mirror' for the knurl's regular pattern. */
+type Wrap = 'repeat' | 'mirror' | 'clamp';
 
 const DEFS = {
-  chassisAlbedo: ['chassis_albedo', true, 'mirror'],
-  chassisAhr: ['chassis_ahr', false, 'mirror'],
-  creamAlbedo: ['cream_albedo', true, 'mirror'],
-  creamAhr: ['cream_ahr', false, 'mirror'],
+  chassisAlbedo: ['chassis_albedo', true, 'repeat'],
+  chassisAhr: ['chassis_ahr', false, 'repeat'],
+  creamAlbedo: ['cream_albedo', true, 'repeat'],
+  creamAhr: ['cream_ahr', false, 'repeat'],
+  brassAlbedo: ['brass_albedo', true, 'repeat'],
+  brassAhr: ['brass_ahr', false, 'repeat'],
   knurlAlbedo: ['knurl_albedo', true, 'mirror'],
   knurlAhr: ['knurl_ahr', false, 'mirror'],
   plaqueAlbedo: ['plaque_albedo', true, 'clamp'],
@@ -63,8 +66,10 @@ function start(): void {
         });
         tex.name = `table:${file}`;
         tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        tex.wrapS = tex.wrapT = wrap === 'mirror' ? THREE.MirroredRepeatWrapping : THREE.ClampToEdgeWrapping;
-        tex.anisotropy = 8;
+        tex.wrapS = tex.wrapT =
+          wrap === 'repeat' ? THREE.RepeatWrapping : wrap === 'mirror' ? THREE.MirroredRepeatWrapping : THREE.ClampToEdgeWrapping;
+        // the table is seen at a grazing angle from every gameplay camera
+        tex.anisotropy = 16;
         tex.generateMipmaps = true;
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.magFilter = THREE.LinearFilter;

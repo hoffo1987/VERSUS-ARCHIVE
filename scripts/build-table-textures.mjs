@@ -4,12 +4,17 @@
  * `textures_extracted_pbr/`, `references/`, `specs/`). The pack's 1024² baselines are crops of a material sheet,
  * so each one is adapted to how the engine maps it:
  *
- *   chassis / cream / knurl  tileable crops (frame, screws, rivet and LED strips cut away), baked lighting
- *                            flattened, albedo re-centred on the spec's base colour. Mapped in world space.
- *   plaque                   16:9 band of the etched brass, the "//" filled with vermilion / cobalt enamel.
- *   glass_p1 / glass_p2      circuit glass, as is.
+ *   chassis / cream / brass  tileable crops (frame, screws, rivet and etched letters cut away), baked lighting
+ *                            flattened, made seamless (each crop cross-faded with itself half a tile away),
+ *                            albedo re-centred on the base colour. Mapped in world space, plain repeat.
+ *   knurl                    the diamond band between the LED strips; a regular pattern, so it is mirror-tiled.
+ *   plaque                   16:9 band of the etched brass, the "//" filled with vermilion / cobalt enamel; its
+ *                            normal map is smoothed (the baseline's grain reads as hammered leaf).
+ *   glass_p1 / glass_p2      circuit glass, as is (1024²).
  *   dial                     the inner disc of the mechanism; the legend ring (unreadable in the baseline) is
  *                            filled with the lathe-turned steel next to it, the engine engraves its own legend.
+ *                            The conic highlights painted in its albedo are evened out: the engine lights the
+ *                            disc with real radial anisotropy.
  *   cardback                 768×1280 card back: the foil frame kept at its own scale (only the straight middle
  *                            of the sides is stretched), over a mirror-tiled field of the cardstock.
  *
@@ -111,6 +116,33 @@ async function flatten(a, sigma, target = null) {
   return out;
 }
 
+/**
+ * Makes a crop tile with plain repeat: it is cross-faded with a copy of itself shifted by half a tile (whose own
+ * seams fall in the middle, where the original takes over). The blend is variance-preserving, so the transition
+ * bands keep the contrast of the rest instead of going soft.
+ */
+function seamless(a) {
+  const out = img(a.w, a.h, a.c);
+  const m = means(a);
+  const ramp = (t) => {
+    const v = Math.min(1, Math.max(0, t * 2.4 - 0.2));
+    return v * v * (3 - 2 * v);
+  };
+  for (let y = 0; y < a.h; y++) {
+    const wy = ramp(Math.min(y, a.h - 1 - y) / (a.h / 2));
+    const y2 = (y + (a.h >> 1)) % a.h;
+    for (let x = 0; x < a.w; x++) {
+      const wa = wy * ramp(Math.min(x, a.w - 1 - x) / (a.w / 2));
+      const wb = 1 - wa;
+      const norm = Math.hypot(wa, wb);
+      const i = (y * a.w + x) * a.c;
+      const j = (y2 * a.w + ((x + (a.w >> 1)) % a.w)) * a.c;
+      for (let k = 0; k < a.c; k++) out.data[i + k] = m[k] + ((a.data[i + k] - m[k]) * wa + (a.data[j + k] - m[k]) * wb) / norm;
+    }
+  }
+  return out;
+}
+
 /** Stretches a data map so its 1st..99th percentiles span 0..255 (the shader maps that onto the spec's range). */
 function normalizeRange(a) {
   const hist = new Uint32Array(256);
@@ -143,22 +175,25 @@ function pack3(r, g, b) {
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const report = [];
 
-async function save(a, name, quality = 88) {
+async function save(a, name, quality = 92) {
   const file = join(OUT, `${name}.webp`);
   await raw(a).webp({ quality, smartSubsample: true, effort: 5 }).toFile(file);
   report.push(`${name}.webp  ${a.w}×${a.h}  ${(statSync(file).size / 1024).toFixed(0)} KB  mean ${means(a).map((v) => v.toFixed(0)).join(',')}`);
 }
 
 /* ── tileable, world-mapped surfaces: albedo + AHR (R = AO, G = height, B = roughness) ───────────────── */
-// height rides the green channel: WebP keeps luma at full resolution and green carries most of it
-async function tileable(set, name, rect, base, sigma) {
+// height rides the green channel: WebP keeps luma at full resolution and green carries most of it.
+// `sigma` is the width of the baked lighting removed from the albedo; the relief keeps only what is finer than
+// `reliefSigma` (the baselines' heights carry soft blotches that read as dents in sheet metal).
+async function tileable(set, name, rect, base, { sigma, reliefSigma = sigma, wrap = true }) {
   const [x, y, w, h] = rect;
   const cut = async (map, ch) => crop(await load(set, map, ch), x, y, w, h);
-  await save(await flatten(await cut('albedo', 3), sigma, hex(base)), `${name}_albedo`);
-  const ao = await flatten(await cut('ao', 1), sigma, [235]);
-  const height = await flatten(await cut('height', 1), sigma, [128]);
-  const rough = normalizeRange(await flatten(await cut('roughness', 1), sigma));
-  await save(pack3(ao, height, rough), `${name}_ahr`, 90);
+  const finish = (a) => (wrap ? seamless(a) : a);
+  await save(finish(await flatten(await cut('albedo', 3), sigma, hex(base))), `${name}_albedo`);
+  const ao = finish(await flatten(await cut('ao', 1), sigma, [235]));
+  const height = finish(await flatten(await cut('height', 1), reliefSigma, [128]));
+  const rough = normalizeRange(finish(await flatten(await cut('roughness', 1), sigma)));
+  await save(pack3(ao, height, rough), `${name}_ahr`, 92);
 }
 
 /* ── UV-mapped surfaces: albedo + normal + ORM (R = AO, G = roughness, B = metallic) ─────────────────── */
@@ -167,9 +202,9 @@ async function uvSet(set, name, edit, withEmissive = false) {
   const normal = await edit(await load(set, 'normal', 3), 'normal');
   const orm = await edit(pack3(await load(set, 'ao', 1), await load(set, 'roughness', 1), await load(set, 'metallic', 1)), 'orm');
   await save(albedo, `${name}_albedo`);
-  await save(normal, `${name}_normal`, 92);
+  await save(normal, `${name}_normal`, 94);
   await save(orm, `${name}_orm`);
-  if (withEmissive) await save(await edit(await load(set, 'emissive', 3), 'emissive'), `${name}_emissive`, 90);
+  if (withEmissive) await save(await edit(await load(set, 'emissive', 3), 'emissive'), `${name}_emissive`, 94);
 }
 
 /* ── plaque: enamel "//" ───────────────────────────────────────────────── */
@@ -223,7 +258,8 @@ async function plaqueEdit(a, kind) {
       });
     }
   }
-  return crop(a, 0, PLAQUE_Y, a.w, PLAQUE_H);
+  const band = crop(a, 0, PLAQUE_Y, a.w, PLAQUE_H);
+  return kind === 'normal' ? blur(band, 0.9) : band;
 }
 
 /* ── dial: legend ring filled with the turned steel next to it ──────────── */
@@ -238,7 +274,62 @@ function sampleBilinear(a, x, y, k) {
   return (p(x0, y0) * (1 - fx) + p(x0 + 1, y0) * fx) * (1 - fy) + (p(x0, y0 + 1) * (1 - fx) + p(x0 + 1, y0 + 1) * fx) * fy;
 }
 
-async function dialEdit(a) {
+/**
+ * Evens out the conic highlights painted in the disc's albedo: each pixel is divided by the mean brightness of the
+ * clean steel along its own angle (`amount` of the way), so the engine's anisotropic highlight is the one that moves.
+ */
+function delightDial(a, amount) {
+  const { cx, cy } = DIAL;
+  const BINS = 360;
+  const sum = new Float64Array(BINS);
+  const cnt = new Float64Array(BINS);
+  const lum = (i) => 0.2126 * a.data[i] + 0.7152 * a.data[i + 1] + 0.0722 * a.data[i + 2];
+  for (let y = cy - 200; y <= cy + 200; y++) {
+    for (let x = cx - 200; x <= cx + 200; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      const r = Math.hypot(dx, dy);
+      // clean rings only, away from the crosshair and the stand's slot
+      if (!((r > 86 && r < 130) || (r > 150 && r < 198)) || Math.abs(dx) < 7 || Math.abs(dy - 5) < 16) continue;
+      const b = Math.floor(((Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1) * BINS) % BINS;
+      sum[b] += lum((y * a.w + x) * a.c);
+      cnt[b]++;
+    }
+  }
+  const raw = Array.from(sum, (v, i) => (cnt[i] ? v / cnt[i] : NaN));
+  const filled = raw.map((v, i) => {
+    if (!Number.isNaN(v)) return v;
+    for (let d = 1; d < BINS; d++) {
+      const l = raw[(i - d + BINS) % BINS];
+      const r = raw[(i + d) % BINS];
+      if (!Number.isNaN(l) || !Number.isNaN(r)) return Number.isNaN(l) ? r : Number.isNaN(r) ? l : (l + r) / 2;
+    }
+    return 128;
+  });
+  const smooth = filled.map((_, i) => {
+    let t = 0;
+    for (let d = -6; d <= 6; d++) t += filled[(i + d + BINS) % BINS];
+    return t / 13;
+  });
+  const mean = smooth.reduce((t, v) => t + v, 0) / BINS;
+  for (let y = cy - 300; y <= cy + 300; y++) {
+    for (let x = cx - 300; x <= cx + 300; x++) {
+      const dx = x - cx;
+      const dy = y - cy;
+      if (Math.hypot(dx, dy) > 300) continue;
+      const f = ((Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1) * BINS;
+      const b0 = Math.floor(f) % BINS;
+      const t = f - Math.floor(f);
+      const along = smooth[b0] * (1 - t) + smooth[(b0 + 1) % BINS] * t;
+      const gain = 1 + (mean / along - 1) * amount;
+      const i = (y * a.w + x) * a.c;
+      for (let k = 0; k < a.c; k++) a.data[i + k] = a.data[i + k] * gain;
+    }
+  }
+}
+
+async function dialEdit(a, kind) {
+  if (kind === 'albedo') delightDial(a, 0.7);
   const out = img(a.w, a.h, a.c, new Uint8ClampedArray(a.data));
   const { cx, cy, r0, r1, shift } = DIAL;
   for (let y = cy - r1 - 2; y <= cy + r1 + 2; y++) {
@@ -347,14 +438,16 @@ async function buildCardBack() {
 }
 
 /* ── run ───────────────────────────────────────────────────────────────── */
-// rect = [x, y, w, h] in the 1024² baseline: clear of the chassis frame + Torx screws, the cream rivet, the LED strips
-await tileable(SETS.chassis, 'chassis', [32, 128, 768, 768], '#2B3036', 64);
-await tileable(SETS.cream, 'cream', [40, 40, 768, 768], '#D8D2C5', 64);
-await tileable(SETS.front, 'knurl', [0, 326, 1024, 368], '#22262B', 48);
+// rect = [x, y, w, h] in the 1024² baseline: clear of the chassis frame + Torx screws, the cream rivet, the LED
+// strips, the brass plate's bevel and its etched letters (the band above them)
+await tileable(SETS.chassis, 'chassis', [32, 128, 768, 768], '#2B3036', { sigma: 28, reliefSigma: 5 });
+await tileable(SETS.cream, 'cream', [40, 40, 768, 768], '#D8D2C5', { sigma: 64, reliefSigma: 24 });
+await tileable(SETS.brass, 'brass', [16, 24, 992, 372], '#A68B5B', { sigma: 48, reliefSigma: 12 });
+await tileable(SETS.front, 'knurl', [0, 326, 1024, 368], '#22262B', { sigma: 48, wrap: false });
 await uvSet(SETS.brass, 'plaque', plaqueEdit);
-const glass = (a) => resize(a, 768, 768);
-await uvSet(SETS.glassP1, 'glass_p1', glass, true);
-await uvSet(SETS.glassP2, 'glass_p2', glass, true);
+const asIs = async (a) => a;
+await uvSet(SETS.glassP1, 'glass_p1', asIs, true);
+await uvSet(SETS.glassP2, 'glass_p2', asIs, true);
 await uvSet(SETS.dial, 'dial', dialEdit);
 await buildCardBack();
 

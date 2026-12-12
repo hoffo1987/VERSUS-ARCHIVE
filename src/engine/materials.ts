@@ -28,6 +28,8 @@ import {
   time,
   texture,
   normalMap,
+  fwidth,
+  exp,
 } from 'three/tsl';
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 import { tableTextures } from './tableTextures';
@@ -212,21 +214,43 @@ export function buildVaultEnvironment(): { scene: THREE.Scene; dispose(): void }
 }
 
 /* ── console table surfaces (CAVEAU 07 master pack) ──────────────────────── */
-/** World size of one repeat of the tiled maps (mirror-repeated, so a period is twice this). */
+/** World size of one repeat of the tiled maps. */
 const CHASSIS_TILE: readonly [number, number] = [2.6, 2.6];
 const CREAM_TILE: readonly [number, number] = [2.7, 2.7];
-/** The knurl crop is 1024 × 368 px: square diamonds, about 38 to the unit. */
+/** The brass crop is 992 × 372 px. */
+const BRASS_TILE: readonly [number, number] = [1.2, 0.45];
+/** The knurl crop is 1024 × 368 px (mirror-tiled): square diamonds, about 38 to the unit. */
 const KNURL_TILE: readonly [number, number] = [0.8, 0.2875];
 /**
  * Lift on the gunmetal's albedo. The pack's base (#2B3036) is the colour the chassis shows in its render; as the
  * reflectance of a 0.88 metal under this vault's dim environment it would read as black plastic.
  */
-const CHASSIS_GAIN = 2.2;
-const KNURL_GAIN = 1.9;
+const CHASSIS_GAIN = 3.4;
+const KNURL_GAIN = 2.0;
 
 /**
- * Reads a mirror-tiled map at `q` (world units), one repeat every `size` units. With 'full' detail a second, larger,
- * offset read is blended in: it breaks the butterfly symmetry of the mirror and softens the scratches that repeat.
+ * Light of the table's own fixtures that no scene light carries (set by SceneManager, dimmed with the room).
+ * `frontFill`: the cove strip under the front lip, washing the fascia below it.
+ */
+export const TABLE_LIGHT = { frontFill: uniform(1) };
+/** World y of the cove strip under the front lip (the fascia it lights hangs below it). */
+export const FRONT_COVE_Y = -0.44;
+
+/**
+ * The cove strip's wash on a surface of colour `albedo`: front-facing fragments only, brightest right under the
+ * strip and dying down the fascia. A painted light (emissive), so the vertical front reads without one more
+ * shadow-casting lamp in every fragment's lighting loop.
+ */
+function frontFill(albedo: Vec3Node, gain: number): Vec3Node {
+  const facing = smoothstep(0.55, 0.92, normalWorld.z);
+  const below = positionWorld.y.sub(FRONT_COVE_Y);
+  const fall = exp(below.mul(2.6)).min(1.0).mul(smoothstep(0.02, -0.03, below));
+  return albedo.mul(facing.mul(fall).mul(TABLE_LIGHT.frontFill).mul(gain)) as unknown as Vec3Node;
+}
+
+/**
+ * Reads a seamless map at `q` (world units), one repeat every `size` units. With 'full' detail a second, larger,
+ * offset read is blended in, so no scratch is seen repeating along the table.
  */
 function tiled(tex: THREE.Texture, q: Vec2Node, size: readonly [number, number], detail: SurfaceDetail): Vec4Node {
   const a = texture(tex, q.div(vec2(size[0], size[1])));
@@ -238,17 +262,29 @@ function tiled(tex: THREE.Texture, q: Vec2Node, size: readonly [number, number],
 /**
  * MAT_01: matte-satin brushed gunmetal of the console chassis (table body, pedestal base, plinth foot). Mapped in
  * world space, so the brushing runs along x on the top and the front, along z on the flanks.
+ *
+ * With 'full' detail it is anisotropic (the pack's 0.35): a lamp's highlight stretches across the brushing, which
+ * is what tells brushed metal from grey paint. The stretch follows the geometry's tangent turned a quarter (a
+ * tangent attribute along the brushing, as on the table body; otherwise the tangent of its uv).
+ * Every arris is worn a shade lighter and smoother.
  */
 export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
   const t = tableTextures();
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.88, roughness: 0.45 });
+  const m =
+    detail === 'full'
+      ? new THREE.MeshPhysicalNodeMaterial({ metalness: 0.88, roughness: 0.45, anisotropy: 0.35, anisotropyRotation: Math.PI / 2 })
+      : new THREE.MeshStandardNodeMaterial({ metalness: 0.88, roughness: 0.45 });
   const q = planarUV();
   const albedo = tiled(t.chassisAlbedo, q, CHASSIS_TILE, detail);
   const ahr = tiled(t.chassisAhr, q, CHASSIS_TILE, detail);
-  m.colorNode = albedo.rgb.mul(ahr.r).mul(CHASSIS_GAIN);
-  m.roughnessNode = mix(float(0.34), float(0.56), ahr.b);
-  // a light relief: the brushing reads from the albedo, a deeper bump turns the sheet metal into leather up close
-  m.normalNode = proceduralBump(ahr.g, 0.0045);
+  // edge wear: where the surface turns within a few pixels (bevels, chamfer ridges)
+  const wear = smoothstep(0.08, 0.4, length(fwidth(normalWorld)));
+  const col = albedo.rgb.mul(CHASSIS_GAIN).mul(wear.mul(0.9).add(1.0));
+  m.colorNode = col;
+  m.roughnessNode = mix(mix(float(0.34), float(0.56), ahr.b), float(0.25), wear);
+  // a light relief: the map keeps only the fine brushing (see build-table-textures.mjs)
+  m.normalNode = proceduralBump(ahr.g, 0.004);
+  m.emissiveNode = frontFill(col, 0.9);
   m.name = 'gunmetal';
   return m;
 }
@@ -279,10 +315,31 @@ export function knurlMaterial(): THREE.MeshStandardNodeMaterial {
   const q = planarUV().div(vec2(KNURL_TILE[0], KNURL_TILE[1]));
   const albedo = texture(t.knurlAlbedo, q);
   const ahr = texture(t.knurlAhr, q);
-  m.colorNode = albedo.rgb.mul(ahr.r).mul(KNURL_GAIN);
+  const col = albedo.rgb.mul(ahr.r).mul(KNURL_GAIN);
+  m.colorNode = col;
   m.roughnessNode = mix(float(0.32), float(0.72), ahr.b);
   m.normalNode = proceduralBump(ahr.g, 0.02);
+  // the diamond tips catch the cove strip: lit by height, so the knurl reads even where no lamp reaches
+  m.emissiveNode = frontFill(col.mul(ahr.g.mul(1.6).add(0.2)), 2.4);
   m.name = 'knurl';
+  return m;
+}
+
+/**
+ * Blackened, bead-blasted steel of the table's hardware: bolts, bezels, frames, the throats of the wells, the
+ * backing plates of the front console. No tool marks (the milled steel's lathe rings belong to the pedestal).
+ */
+export function darkSteelMaterial(): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 1, roughness: 0.42 });
+  const p = positionWorld;
+  const q = planarUV(p);
+  const grain = n2(q.mul(90.0)).mul(detailFade(pixelFootprint(p), 90.0));
+  const cloud = n1(q.mul(2.6));
+  const col = color('#565A62').mul(float(1.0).add(grain.mul(0.05)).add(cloud.mul(0.06)));
+  m.colorNode = col;
+  m.roughnessNode = float(0.42).add(grain.mul(0.05)).add(cloud.mul(0.05)).clamp(0.3, 0.6);
+  m.emissiveNode = frontFill(col, 0.7);
+  m.name = 'dark-steel';
   return m;
 }
 
@@ -300,7 +357,7 @@ export function brassPlaqueMaterial(overlay: THREE.Texture): THREE.MeshPhysicalN
   m.colorNode = mix(albedo.rgb.mul(orm.r), ink.rgb, ink.a);
   m.roughnessNode = mix(mix(float(0.24), float(0.68), orm.g), float(0.7), ink.a);
   m.metalnessNode = mix(orm.b.mul(0.95), float(0.45), ink.a);
-  m.normalNode = normalMap(texture(t.plaqueNormal), vec2(1.15, 1.15));
+  m.normalNode = normalMap(texture(t.plaqueNormal), vec2(0.7, 0.7));
   m.name = 'brass-plaque';
   return m;
 }
@@ -308,20 +365,23 @@ export function brassPlaqueMaterial(overlay: THREE.Texture): THREE.MeshPhysicalN
 /**
  * MAT_06: lathe-turned steel face of the central dial (a disc, uv centred). The map's inner disc ends at
  * `DIAL_DISC` of the uv radius; `legend` is the engine's engraved legend, drawn in the ring the map leaves blank.
+ * Anisotropic along the geometry's tangent (the pack's radial 0.65): on a disc whose tangents point outwards, a
+ * lamp draws the two bright sectors of turned steel, and they swing as the camera moves.
  */
 const DIAL_DISC = 0.4966 / 0.5;
 
 export function dialDiscMaterial(legend: THREE.Texture): THREE.MeshPhysicalNodeMaterial {
   const t = tableTextures();
-  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.92, roughness: 0.35, clearcoat: 0.25, clearcoatRoughness: 0.2 });
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.92, roughness: 0.32, anisotropy: 0.65 });
   const q = uv().sub(0.5).mul(DIAL_DISC).add(0.5);
   const albedo = texture(t.dialAlbedo, q);
   const orm = texture(t.dialOrm, q);
   const ink = texture(legend);
-  m.colorNode = mix(albedo.rgb.mul(orm.r), ink.rgb, ink.a);
-  m.roughnessNode = mix(orm.g.clamp(0.2, 0.55), float(0.6), ink.a);
+  // the key spot sits right above the disc: its albedo is held under paper white so the steel never clips
+  m.colorNode = mix(albedo.rgb.mul(orm.r).mul(0.7), ink.rgb, ink.a);
+  m.roughnessNode = mix(orm.g.clamp(0.22, 0.55), float(0.6), ink.a);
   m.metalnessNode = mix(orm.b.mul(0.92), float(0.5), ink.a);
-  m.normalNode = normalMap(texture(t.dialNormal, q), vec2(1.1, 1.1));
+  m.normalNode = normalMap(texture(t.dialNormal, q), vec2(0.9, 0.9));
   m.name = 'dial-disc';
   return m;
 }
@@ -338,6 +398,8 @@ export interface CircuitGlassHandle {
  * MAT_04 / MAT_05: smoked glass floor of a card well, laminated over glowing PCB traces (vermilion for P1, cobalt
  * for P2), with a lit hairline along its edge. `size` is the plane's world size: the square map keeps its aspect and
  * is cropped at the sides, so the traces run in from the edges. `ambient` dims every well with the room.
+ * The pane is edge-lit: the glass itself carries a little of the circuit's hue, gathering towards its rim, so it
+ * reads as crimson / navy glass and never as a black screen.
  * Saturated light does not reach the bloom threshold by itself: past level 2.2 the traces gain a white-hot core,
  * so only an active slot blooms.
  */
@@ -365,15 +427,17 @@ export function circuitGlassMaterial(
   const albedo = texture(maps.albedo, q);
   const orm = texture(maps.orm, q);
   const traces = texture(maps.emissive, q);
+  const hue = color(CIRCUIT_COLORS[player]);
   // distance to the nearest edge of the pane, in world units
   const e = abs(u.sub(0.5)).mul(2.0);
   const toEdge = min(float(1).sub(e.x).mul(size.w / 2), float(1).sub(e.y).mul(size.h / 2));
   const border = aaLine(abs(toEdge.sub(0.045)), 0.013);
+  const body = exp(toEdge.mul(-9.0)).mul(0.2).add(0.04);
   const breath = mix(float(1.0), sin(time.mul(pulse)).mul(0.3).add(0.7), step(0.001, pulse));
   const lvl = level.mul(breath);
-  const glow = traces.rgb.add(color(CIRCUIT_COLORS[player]).mul(border).mul(0.55));
-  const hot = vec3(1.0, 0.93, 0.86).mul(luminance(glow)).mul(lvl.sub(2.2).max(0.0).mul(0.45));
-  m.colorNode = albedo.rgb.mul(orm.r).mul(0.55);
+  const glow = traces.rgb.add(hue.mul(border.mul(0.55).add(body)));
+  const hot = vec3(1.0, 0.93, 0.86).mul(luminance(traces.rgb)).mul(lvl.sub(2.2).max(0.0).mul(0.45));
+  m.colorNode = albedo.rgb.mul(orm.r).mul(0.9);
   m.roughnessNode = orm.g.clamp(0.1, 0.28);
   m.emissiveNode = glow.mul(lvl).add(hot).mul(ambient);
   m.normalNode = normalMap(texture(maps.normal, q), vec2(0.65, 0.65));
@@ -414,6 +478,7 @@ export interface MeterHandle {
 /**
  * MAT_07B: the front fascia's segmented LED meter under a smoked glass cover (a plane, uv.x along the bar). P1 fills
  * it from the left in vermilion turning amber, P2 from the right in cobalt turning ice; the two meet in the middle.
+ * Unlit segments keep a faint standby ember, so the bar reads as an instrument before the first point.
  */
 export function balanceMeterMaterial(segments = 32): MeterHandle {
   const p1 = uniform(0);
@@ -427,21 +492,28 @@ export function balanceMeterMaterial(segments = 32): MeterHandle {
   const half = segments / 2;
   const lens = smoothstep(0.1, 0.18, f).mul(smoothstep(0.9, 0.82, f)).mul(smoothstep(0.12, 0.22, u.y)).mul(smoothstep(0.88, 0.78, u.y));
   const fromRight = float(segments - 1).sub(i);
-  const lit1 = p1.sub(i).clamp(0.0, 1.0).mul(step(i, half - 0.5));
-  const lit2 = p2.sub(fromRight).clamp(0.0, 1.0).mul(step(half - 0.5, i));
+  const left = step(i, half - 0.5);
+  const lit1 = p1.sub(i).clamp(0.0, 1.0).mul(left);
+  const lit2 = p2.sub(fromRight).clamp(0.0, 1.0).mul(float(1).sub(left));
   const c1 = mix(color('#FF2E22'), color('#FFB838'), i.div(half - 1).clamp(0.0, 1.0).pow(1.3));
   const c2 = mix(color('#2E8BFF'), color('#BFE6FF'), fromRight.div(half - 1).clamp(0.0, 1.0).pow(1.3));
+  const own = mix(c1, c2, float(1).sub(left));
+  const lit = lit1.add(lit2);
   m.colorNode = mix(color('#0B0C0E'), color('#181514'), lens);
-  m.emissiveNode = c1.mul(lit1).add(c2.mul(lit2)).mul(lens).mul(level);
+  m.emissiveNode = own.mul(lens).mul(lit.mul(level).add(float(1).sub(lit).mul(0.035).mul(TABLE_LIGHT.frontFill)));
   m.name = 'balance-meter';
   return { material: m, p1, p2, level };
 }
 
-/** Brushed horological brass. `axis` selects the brushing direction in world space. */
+/**
+ * Brushed horological brass. `axis` selects the brushing direction in world space. Over the procedural brushing
+ * it wears the pack's aged brass (MAT_03's plain field, tiled): real scratches, patina clouds and their relief.
+ */
 export function brassMaterial(
   axis: 'x' | 'z' | 'radial' = 'x',
   tint: string = PALETTE.brass,
 ): THREE.MeshPhysicalNodeMaterial {
+  const t = tableTextures();
   const m = new THREE.MeshPhysicalNodeMaterial({
     metalness: 1,
     roughness: 0.26,
@@ -449,26 +521,39 @@ export function brassMaterial(
     clearcoatRoughness: 0.24,
   });
   const p = positionWorld;
+  const fp = pixelFootprint(p);
   // brushing: slow along the stroke, fast across it (anisotropic filtering keeps the streaks clean at grazing angles)
   let streakCoord: THREE.Node<'vec2'>;
   if (axis === 'x') streakCoord = vec2(p.x.mul(1.4), p.y.add(p.z).mul(185.0));
   else if (axis === 'z') streakCoord = vec2(p.z.mul(1.4), p.y.add(p.x).mul(185.0));
   else streakCoord = vec2(length(vec2(p.x, p.z)).mul(230.0), p.y.mul(45.0));
-  const streak = n2(streakCoord);
-  const fineStreak = n2(shift(streakCoord, 0.41, 0.17).mul(2.3));
+  // band-limited: resolved, the strokes are hairlines; unresolved they would beat into coarse zebra bands
+  const streak = n2(streakCoord).mul(detailFade(fp, 185.0));
+  const fineStreak = n2(shift(streakCoord, 0.41, 0.17).mul(2.3)).mul(detailFade(fp, 420.0));
+  const q = planarUV(p).div(vec2(BRASS_TILE[0], BRASS_TILE[1]));
+  const aged = texture(t.brassAlbedo, q);
+  const agedAhr = texture(t.brassAhr, q);
   const patina = smoothstep(0.45, 0.92, n1(planarUV(p).mul(3.2))).mul(0.13);
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.2);
-  const baseCol = color(tint);
+  // the aged map is centred on the palette brass: divided by it, it is the wear alone, for any `tint`
+  const ref = new THREE.Color(PALETTE.brass);
+  const own = new THREE.Color(tint);
+  // at half strength: most brass parts are a few centimetres wide, where a full-depth scratch reads as a crack
+  const wearTone = mix(vec3(1.0, 1.0, 1.0), aged.rgb.mul(vec3(1 / ref.r, 1 / ref.g, 1 / ref.b)), 0.5);
+  const baseCol = wearTone.mul(vec3(own.r, own.g, own.b));
   const warmEdge = color('#DEC089').mul(fres.mul(0.16));
-  m.colorNode = baseCol.mul(float(1.04).add(streak.mul(0.075)).add(fineStreak.mul(0.03)).sub(patina)).add(warmEdge);
-  m.roughnessNode = float(0.25).add(streak.mul(0.07)).add(patina).clamp(0.12, 0.55);
-  m.normalNode = proceduralBump(streak.mul(0.75).add(fineStreak.mul(0.25)), 0.0011);
+  m.colorNode = baseCol.mul(float(1.04).add(streak.mul(0.04)).add(fineStreak.mul(0.02)).sub(patina)).add(warmEdge);
+  m.roughnessNode = float(0.2).add(agedAhr.b.mul(0.14)).add(streak.mul(0.03)).add(patina).clamp(0.12, 0.55);
+  m.normalNode = proceduralBump(streak.mul(0.0004).add(fineStreak.mul(0.00012)).add(agedAhr.g.mul(0.0014)), 1.0);
   m.name = 'brass';
   return m;
 }
 
-/** CNC-milled steel with concentric lathe tool marks and radial micro-grooves (pedestal gear ring). */
-export function milledSteelMaterial(): THREE.MeshPhysicalNodeMaterial {
+/**
+ * CNC-milled steel with concentric lathe tool marks and radial micro-grooves (pedestal gear ring). `center` is the
+ * world (x, z) the tool marks turn around.
+ */
+export function milledSteelMaterial(center: readonly [number, number] = [0, 0]): THREE.MeshPhysicalNodeMaterial {
   const m = new THREE.MeshPhysicalNodeMaterial({
     metalness: 1,
     roughness: 0.2,
@@ -477,7 +562,7 @@ export function milledSteelMaterial(): THREE.MeshPhysicalNodeMaterial {
   });
   const p = positionWorld;
   const fp = pixelFootprint(p);
-  const r = length(vec2(p.x, p.z));
+  const r = length(vec2(p.x.sub(center[0]), p.z.sub(center[1])));
   // lathe rings at 420 / 1100 rad per unit = 67 / 175 cycles per unit: resolved only in close-ups,
   // otherwise they settle to their mean (no moiré, no speckle) and widen the highlight a touch
   const ringFade = detailFade(fp, 67.0);

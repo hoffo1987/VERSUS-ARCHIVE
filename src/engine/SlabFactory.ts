@@ -546,12 +546,14 @@ export class Slab {
     const bpt = texture(bpTex);
     this.backNode = bpt;
     const ink = smoothstep(0.012, 0.09, luminance(bpt.rgb));
-    backMat.colorNode = mix(stock.rgb.mul(stockOrm.r), bpt.rgb, ink).mul(dimFactor);
+    backMat.colorNode = mix(stock.rgb.mul(stockOrm.r).mul(1.35), bpt.rgb, ink).mul(dimFactor);
     backMat.roughnessNode = mix(stockOrm.g, float(0.3), ink);
     backMat.metalnessNode = max(stockOrm.b, ink.mul(0.85));
     backMat.normalNode = normalMap(texture(card.cardbackNormal), vec2(0.75, 0.75));
     // pulse peaks (boost 3+) stay off the reverse: a slab spun in a cinematic must not bloom from its back
-    backMat.emissiveNode = bpt.rgb.mul(ink).mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).mul(dimFactor);
+    // the foil frame keeps a faint gilt gleam of its own: a slab turned away from every lamp still shows its back
+    const foilGleam = color('#C8A458').mul(stockOrm.b).mul(float(1).sub(ink)).mul(0.09);
+    backMat.emissiveNode = bpt.rgb.mul(ink).mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).add(foilGleam).mul(dimFactor);
     const backMesh = new THREE.Mesh(sg.backplate, backMat);
     backMesh.position.z = -FACE_Z - 0.0012;
     this.body.add(backMesh);
