@@ -3100,6 +3100,10 @@
   flex: 1 1 auto;
   width: auto;
 }
+/* previous / «Tutti i personaggi» / next: the «Lastra» state of a phone only (phone.css); here grid and card share the panel */
+.va-gallery__nav {
+  display: none;
+}
 
 /* ══ compact density (short screens: ≤ 780 px tall) ═══════════ */
 .va-hud[data-density='compact'] .va-dossier:not([data-mode='reveal']) {

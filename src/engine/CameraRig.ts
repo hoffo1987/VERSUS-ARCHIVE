@@ -140,7 +140,8 @@ export const PORTRAIT_POSES: Record<PoseName, CameraPose> = {
   reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 36 },
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.5, PEDESTAL.z], fov: 44 },
   showdown: { position: [0, 2.6, 10.6], target: [0, 1.3, 0.3], fov: 50 },
-  gallery: { position: [0, 2.6, 8.2], target: [0, 0.2, PEDESTAL.z], fov: 34 },
+  // the slab between the sound key and the archive's card along the bottom edge (≈ 200 px, phone.css)
+  gallery: { position: [0, 2.6, 8.2], target: [0, 0.9, PEDESTAL.z], fov: 31 },
   victory: { position: [-10.5, 31.8, 0], target: [-2.68, 0, 0], fov: 47 },
   // the swap sheet holds 4 + 3 columns with the short names: the table moves up and leaves it ≈ 300 px
   swap: { position: [-10.75, 31.3, 0], target: [-5.09, 0, 0], fov: 47 },
