@@ -186,12 +186,12 @@ export class VictoryBoard {
           { opacity: 0, transform: 'translateY(40px) scale(0.94)' },
           { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 460, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
+        { duration: 460, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
       this.band.animate([{ transform: 'scaleX(0.6)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], {
         duration: 420,
         delay: 120,
-        easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)',
+        easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)',
         fill: 'backwards',
       });
       countUp(this.scoreA, s.scores[0], { duration: 0.7, delay: 0.25 });

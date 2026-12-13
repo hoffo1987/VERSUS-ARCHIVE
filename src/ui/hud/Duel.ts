@@ -28,6 +28,9 @@ const PART_WORDS = { synergy: 'sinergia', captain: 'capitano', modifier: 'modifi
 export class Duel {
   readonly cards: [DuelCardRefs, DuelCardRefs];
   readonly elements: [HTMLDivElement, HTMLDivElement];
+  /** the two names as plain strings, and whether the readouts are up (for the 3D counters) */
+  readonly names: [string, string] = ['', ''];
+  live = false;
   private stampEl: HTMLDivElement | null = null;
   private anchors: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(), new THREE.Vector3()];
   private anchorsOn = false;
@@ -94,6 +97,7 @@ export class Duel {
   clear(animated = false): void {
     this.scope.clear();
     this.anchorsOn = false;
+    this.live = false;
     for (const p of [0, 1] as PlayerId[]) {
       const card = this.cards[p];
       if (!animated) {
@@ -169,6 +173,8 @@ export class Duel {
       flag(card.root, 'is-win', false);
       flag(card.root, 'is-lose', false);
       fitText(card.name, c.short ?? c.name, FIT.heading);
+      this.names[p] = c.short ?? c.name;
+      this.live = true;
       setText(card.num, '0');
       card.parts.replaceChildren();
       present(card.root, 'dock-up', { duration: 380, delay: p * 60, force: true, scope: this.scope });
@@ -223,7 +229,7 @@ export class Duel {
                   { opacity: 0, transform: 'translateY(10px) scale(0.6)' },
                   { opacity: 1, transform: 'translateY(0) scale(1)' },
                 ],
-                { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+                { duration: 320, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.12)' },
               );
             }
             pulseNum(this.cards[p].num, { scale: 1.16, y: -4, duration: 220, scope: this.scope });
@@ -286,6 +292,8 @@ export class Duel {
       flag(card.root, 'is-win', false);
       flag(card.root, 'is-lose', false);
       fitText(card.name, c.short ?? c.name, FIT.heading);
+      this.names[p] = c.short ?? c.name;
+      this.live = true;
       setText(card.num, '0.0');
       card.parts.replaceChildren(h('span', 'va-duel__chip is-captain', { text: 'Capitano' }));
       present(card.root, 'dock-up', { duration: 380, delay: p * 60, force: true, scope: this.scope });

@@ -309,7 +309,7 @@ export class Gallery {
     if (wasHidden && !isCalm()) {
       this.detBody.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], {
         duration: 320,
-        easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)',
+        easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)',
       });
     }
   }

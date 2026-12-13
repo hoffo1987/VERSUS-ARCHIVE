@@ -24,6 +24,7 @@ export function ensureFonts(): Promise<void> {
     "500 64px 'Oswald'",
     "400 32px 'JetBrains Mono'",
     "700 32px 'JetBrains Mono'",
+    "850 expanded 64px 'Archivo Variable'",
   ];
   // the sample text pulls in the Latin-extended subsets too (Ō, Ł, Ş…): `load(spec)` alone fetches only the basic
   // Latin one, and a canvas never waits for a subset, it draws the missing glyph in a fallback face

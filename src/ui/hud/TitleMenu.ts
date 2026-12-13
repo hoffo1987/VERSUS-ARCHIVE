@@ -1,7 +1,7 @@
 import { ROSTER } from '../../data/roster';
 import type { MatchMode } from '../../game/types';
 import { h } from './dom';
-import { icon, type IconName } from './glyphs';
+import { icon, inkIcon, type IconName } from './glyphs';
 import { buildHowTo } from './HowTo';
 import { dismiss, isCalm, present, staggerIn } from './motion';
 
@@ -23,15 +23,20 @@ function archiveSeal(): HTMLElement {
   return el;
 }
 
+/** What a menu entry points at: the table answers in 3D while the pointer (or the focus) is on it. */
+export type TitleCue = 'pvp' | 'cpu' | 'online' | 'gallery';
+
 export interface TitleCallbacks {
   onStart: (mode: MatchMode) => void;
   onOnline: () => void;
   onGallery: () => void;
+  onCue?: (cue: TitleCue | null) => void;
 }
 
 /**
  * Title (`.va-title`): the left third of the screen, the rest is the 3D attract camera.
- * Logo, one subtitle line, four ivory plaque buttons (title + sub-line + icon), a small «Come si gioca» text key.
+ * Logo, one subtitle line, four plaque buttons (icon, title, sub-line; the one under the pointer cues the table,
+ * `onCue`), a small «Come si gioca» key.
  */
 export class TitleMenu {
   readonly el: HTMLDivElement;
@@ -72,21 +77,32 @@ export class TitleMenu {
       sub: string,
       attrs: Record<string, string | boolean>,
       onClick: () => void,
+      cue: TitleCue,
       primary = false,
     ): HTMLButtonElement => {
       const btn = h(
         'button',
         `va-plaque-btn${primary ? ' is-primary' : ''}`,
         { type: 'button', ...attrs },
-        h('span', 'va-plaque-btn__seal', null, icon(ic)),
-        h('span', 'va-plaque-btn__text', null, h('span', 'va-plaque-btn__title', { text: title }), h('span', 'va-plaque-btn__sub', { text: sub })),
-        icon('chevron', 'va-ico va-plaque-btn__chev'),
+        // the print (on a computer screen it is laid on the menu's 3D plaque, see instruments/TitlePlaques)
+        h(
+          'span',
+          'va-plaque-btn__face',
+          null,
+          h('span', 'va-plaque-btn__seal', null, inkIcon(ic)),
+          h('span', 'va-plaque-btn__text', null, h('span', 'va-plaque-btn__title', { text: title }), h('span', 'va-plaque-btn__sub', { text: sub })),
+          inkIcon('chevron', 'va-ico va-plaque-btn__chev'),
+        ),
       );
       btn.addEventListener('click', () => {
         btn.blur();
         this.onClickSfx();
         onClick();
       });
+      btn.addEventListener('pointerenter', () => this.cb.onCue?.(cue));
+      btn.addEventListener('focus', () => this.cb.onCue?.(cue));
+      btn.addEventListener('pointerleave', () => this.cb.onCue?.(null));
+      btn.addEventListener('blur', () => this.cb.onCue?.(null));
       this.menuItems.push(btn);
       return btn;
     };
@@ -95,10 +111,10 @@ export class TitleMenu {
       'nav',
       'va-title__menu',
       { 'aria-label': 'Modalità di gioco' },
-      mkItem('duo', 'Gioca in due', 'Stesso schermo, a turno', { 'data-mode': 'pvp' }, () => this.cb.onStart('pvp'), true),
-      mkItem('chip', 'Contro la CPU', 'Una partita da solo', { 'data-mode': 'cpu' }, () => this.cb.onStart('cpu')),
-      mkItem('globe', 'Online con un amico', 'Stanza con codice', { 'data-online': true }, () => this.cb.onOnline()),
-      mkItem('archive', 'Archivio', 'Tutti i personaggi', { 'data-gallery': true }, () => this.cb.onGallery()),
+      mkItem('duo', 'Gioca in due', 'Stesso schermo, a turno', { 'data-mode': 'pvp' }, () => this.cb.onStart('pvp'), 'pvp', true),
+      mkItem('chip', 'Contro la CPU', 'Una partita da solo', { 'data-mode': 'cpu' }, () => this.cb.onStart('cpu'), 'cpu'),
+      mkItem('globe', 'Online con un amico', 'Stanza con codice', { 'data-online': true }, () => this.cb.onOnline(), 'online'),
+      mkItem('archive', 'Archivio', 'Tutti i personaggi', { 'data-gallery': true }, () => this.cb.onGallery(), 'gallery'),
     );
 
     const stepWords: [IconName, string][] = [
@@ -152,6 +168,11 @@ export class TitleMenu {
     );
   }
 
+  /** The index's buttons, in order (the 3D plaques sit where these are). */
+  get items(): readonly HTMLButtonElement[] {
+    return this.menuItems;
+  }
+
   openHowTo(): void {
     this.howtoOpen = true;
     present(this.howtoEl, 'fade', { duration: 180 });
@@ -162,7 +183,7 @@ export class TitleMenu {
           { opacity: 0, transform: 'translateY(24px) scale(0.97)' },
           { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 380, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
+        { duration: 380, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
       staggerIn(card.querySelectorAll<HTMLElement>('.va-howto__step'), { y: 12, step: 60, delay: 80 });
     }
@@ -184,9 +205,9 @@ export class TitleMenu {
           { opacity: 0, transform: 'translateY(-14px)' },
           { opacity: 1, transform: 'translateY(0)' },
         ],
-        { duration: 420, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
+        { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
-      staggerIn(this.menuItems, { x: -22, y: 0, scale: 1, duration: 360, step: 45, delay: 90 });
+      staggerIn(this.menuItems, { x: -28, y: 0, scale: 1, duration: 380, step: 55, delay: 110 });
       this.footEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 300, easing: 'ease-out', fill: 'backwards' });
     }
   }

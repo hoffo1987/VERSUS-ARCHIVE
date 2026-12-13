@@ -14,7 +14,7 @@ const RISE: Keyframe[] = [
   { opacity: 0, transform: 'translateY(22px) scale(0.96)' },
   { opacity: 1, transform: 'translateY(0) scale(1)' },
 ];
-const SPRING = 'cubic-bezier(0.34, 1.42, 0.64, 1)';
+const SPRING = 'cubic-bezier(0.2, 0.9, 0.25, 1.06)';
 
 /**
  * One centred ivory card (`.va-modal > .va-card[data-kind]`) for three mutually exclusive moments:

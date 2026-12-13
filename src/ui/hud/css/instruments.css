@@ -1,0 +1,1075 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   VERSUS // ARCHIVE — the print on the instruments (ui/instruments)
+   On a computer screen the HUD is hardware of the scene: the surfaces (caps, plates, light) are 3D, and what is
+   printed on them is this: DOM pinned to each surface by a `matrix3d` (`Pin`, kit.ts).
+
+   Each print is an artboard of a fixed size, in px; the screen shows it at about ½ (laptop) to ⅔ (1080p) of that.
+   So: 30 px here is 15–20 px on screen. Nothing that has to be read is set under 21 px.
+   Type is Archivo, wide and heavy for names and words; sentence case; no small capitals, no monospace.
+   ────────────────────────────────────────────────────────────────────────── */
+.va-hud:not([data-instruments='1']) :is(.va-prints, .vk, .vk-act) {
+  display: none !important;
+}
+.va-plaque-btn__face {
+  display: contents;
+}
+/* an icon as a mask in the current colour (glyphs.ts, `inkIcon`) */
+.va-inkico {
+  display: block;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: center / contain no-repeat;
+  mask: center / contain no-repeat;
+}
+
+.va-prints {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  width: 0;
+  height: 0;
+}
+.va-print {
+  --ink: #17181c;
+  --ink-2: #45464d;
+  --ink-3: #6d6a62;
+  --paper: #f6f1e7;
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+  will-change: transform;
+  opacity: 0;
+  pointer-events: none;
+  line-height: 1;
+  transition: opacity 110ms ease-out;
+}
+.va-print *,
+.vk *,
+.vk-act * {
+  box-sizing: border-box;
+}
+
+/* ══ the console becomes the deck: its wrappers dissolve, its buttons go to their caps ══ */
+.va-hud[data-instruments='1'] .va-dossier.va-dossier {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0 !important;
+  height: 0;
+  min-width: 0;
+  padding: 0 !important;
+  translate: none;
+  transform: none !important;
+  opacity: 1 !important;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.va-hud[data-instruments='1'] .va-dossier.va-dossier::before,
+.va-hud[data-instruments='1'] .va-dossier.va-dossier::after {
+  content: none !important;
+}
+.va-hud[data-instruments='1'] :is(.va-dock__panel:not(.va-hidden), .va-dock__main, .va-dock__row, .va-tiles, .va-dock__keys) {
+  display: contents !important;
+}
+.va-hud[data-instruments='1'] :is(.va-dock__id, .va-dock__intro, .va-dock__prompt, .va-dock__reveal) {
+  display: none !important;
+}
+.va-hud[data-instruments='1'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 232px;
+  height: 262px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 22px;
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  opacity: 0 !important;
+  overflow: visible;
+  text-align: left;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+  transition: opacity 110ms ease-out;
+}
+.va-hud[data-instruments='1'] .va-tile > :not(.vk),
+.va-hud[data-instruments='1'] :is(.va-dock__reroll, [data-confirm], [data-pass]) > :not(.vk-act) {
+  display: none !important;
+}
+/* the drawer is home: the print comes up, key after key */
+.va-hud[data-instruments='1'][data-deck='1'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]) {
+  opacity: 1 !important;
+  pointer-events: auto;
+  transition: opacity 180ms ease-out calc(var(--i, 7) * 20ms);
+}
+.va-hud[data-instruments='1'] .va-dock__reroll,
+.va-hud[data-instruments='1'] .va-dossier :is([data-confirm], [data-pass]) {
+  width: 288px !important;
+}
+.va-hud[data-instruments='1'] .va-dossier :is([data-confirm], [data-pass]) {
+  height: 124px !important;
+}
+/* «Cambia» stays on its cap through the draft, also when it is not yours to press */
+.va-hud[data-instruments='1'][data-deck-mode='draft'] .va-dock__reroll {
+  display: block !important;
+}
+.va-hud[data-instruments='1'][data-deck-mode='swap'] .va-dossier :is([data-confirm], [data-pass]) {
+  display: block !important;
+}
+.va-hud[data-instruments='1']:not([data-deck-mode='draft']) .va-dock__reroll,
+.va-hud[data-instruments='1']:not([data-deck-mode='swap']) .va-dossier :is([data-confirm], [data-pass]) {
+  display: none !important;
+}
+.va-hud[data-instruments='1'] .va-dossier button:focus-visible {
+  outline: 6px solid #ffd58a;
+  outline-offset: -8px;
+}
+
+/* ── a key ── */
+.vk {
+  --k-ink: #d8d3c8;
+  --k-soft: rgb(216 211 200 / 0.62);
+  position: absolute;
+  inset: 0;
+  color: var(--k-ink);
+  font-family: var(--ff);
+  line-height: 1;
+  transition: color 130ms ease-out;
+}
+.vk-on .vk {
+  --k-ink: #17181c;
+  --k-soft: rgb(23 24 28 / 0.66);
+}
+.vk-hot .vk,
+.vk-filled .vk {
+  --k-ink: #fff;
+  --k-soft: rgb(255 255 255 / 0.82);
+}
+.vk-picked .vk {
+  --k-ink: #fff;
+}
+.vk__ico {
+  position: absolute;
+  left: 18px;
+  top: 20px;
+  width: 82px;
+  height: 82px;
+  transform-origin: 30% 40%;
+  transition: transform 240ms cubic-bezier(0.2, 0.9, 0.25, 1.2);
+}
+.vk__ico .va-ico {
+  width: 100%;
+  height: 100%;
+}
+.vk-hot:not(.vk-filled) .vk__ico {
+  transform: scale(1.12);
+}
+.vk__n {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  font-size: 48px;
+  font-weight: 850;
+  font-stretch: 112%;
+  color: var(--k-soft);
+}
+.vk__word {
+  position: absolute;
+  left: 20px;
+  right: 4px;
+  top: 119px;
+  font-size: 36px;
+  font-weight: 800;
+  font-stretch: 96%;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+/* what the synergy would give */
+.vk__syn {
+  position: absolute;
+  right: 14px;
+  top: 73px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 13px 0 9px;
+  border-radius: 19px;
+  background: #17181c;
+  color: #ffd98c;
+  font-size: 25px;
+  white-space: nowrap;
+}
+.vk__syn .va-ico {
+  width: 23px;
+  height: 23px;
+}
+.vk__syn b {
+  font-weight: 850;
+  font-stretch: 108%;
+}
+.vk__syn.is-neg {
+  background: #a9220f;
+  color: #fff;
+}
+.vk:not(.vk-on *) .vk__syn {
+  background: rgb(255 217 140 / 0.16);
+}
+.vk-hot .vk__syn {
+  background: rgb(0 0 0 / 0.34);
+}
+/* who you would face there */
+.vk__foot {
+  position: absolute;
+  left: 18px;
+  right: 10px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 54px;
+}
+.vk__av {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 12%;
+  background: #24272d;
+  box-shadow: 0 0 0 4px var(--rival, #3d8bff);
+}
+.vk__vs {
+  flex: 1;
+  min-width: 0;
+  max-height: 56px;
+  font-size: 24px;
+  font-weight: 720;
+  font-stretch: 94%;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+}
+/* nobody there yet: the word comes down to the foot of the key, with what the category is about */
+.vk:has(> .vk__foot.is-empty) .vk__word {
+  top: 167px;
+}
+.vk-filled .vk .vk__word {
+  top: auto;
+}
+.vk__foot.is-empty {
+  left: 21px;
+  bottom: 22px;
+  height: 30px;
+}
+.vk__foot.is-empty .vk__av {
+  display: none;
+}
+.vk__foot.is-empty .vk__vs {
+  max-height: none;
+  font-size: 24px;
+  font-weight: 580;
+  font-stretch: 92%;
+  line-height: 1.14;
+  white-space: nowrap;
+  color: var(--k-soft);
+}
+
+/* a filled key is the portrait of who stands there */
+.vk__face {
+  display: none;
+}
+.vk-filled .vk {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 0 18px 22px 22px;
+}
+.vk-filled .vk__face {
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  display: block;
+  width: calc(100% - 18px);
+  height: calc(100% - 18px);
+  border-radius: 15px;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+/* the shade the name stands on (after the photo in the tree, so over it; under the print) */
+.vk-filled .vk::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  z-index: -1;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgb(8 9 11 / 0.36) 0%, rgb(8 9 11 / 0) 32%, rgb(8 9 11 / 0.12) 42%, rgb(8 9 11 / 0.86) 74%, rgb(8 9 11 / 0.94) 100%);
+}
+.vk-filled .vk__ico {
+  left: 20px;
+  top: 20px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: #f1eadc;
+  color: #17181c;
+}
+.vk-filled .vk__ico .va-ico {
+  width: 31px;
+  height: 31px;
+}
+.vk-filled .vk__n {
+  right: 24px;
+  top: 23px;
+  font-size: 38px;
+  color: #fff;
+  text-shadow: 0 2px 8px rgb(0 0 0 / 0.7);
+}
+.vk-filled .vk__word {
+  position: static;
+  font-size: 21px;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: #e9d9b4;
+}
+.vk__who {
+  display: none;
+}
+.vk-filled .vk__who {
+  display: block;
+  width: 100%;
+  font-size: 28px;
+  font-weight: 830;
+  font-stretch: 100%;
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+.vk-filled .vk__foot {
+  display: none;
+}
+/* …at rest during the draft, so the free ones lead */
+.vk-filled:not(.vk-swap) .vk__face {
+  filter: saturate(0.72) brightness(0.74);
+}
+/* final swap: portraits at full light, with the rival under the name */
+.vk-swap.vk-filled .vk__foot:not(.is-empty) {
+  position: static;
+  display: flex;
+  height: 34px;
+  margin-top: 3px;
+}
+.vk-swap.vk-filled .vk__av {
+  width: 30px;
+  height: 30px;
+  box-shadow: 0 0 0 3px var(--rival, #3d8bff);
+}
+.vk-swap.vk-filled .vk__vs {
+  max-height: 34px;
+  overflow: hidden;
+  font-size: 21px;
+  font-weight: 650;
+  color: rgb(255 255 255 / 0.88);
+}
+.vk-swap.vk-filled .vk__syn {
+  left: auto;
+  right: 18px;
+  top: 74px;
+  background: #17181c;
+}
+.vk__pick {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: #ffd58a;
+  color: #17181c;
+  font-size: 36px;
+  font-weight: 900;
+}
+.vk-picked .vk__n {
+  display: none;
+}
+
+/* ── the action keys (brass) ── */
+.vk-act {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #17130a;
+  font-family: var(--ff);
+  line-height: 1;
+}
+.vk-act > .va-ico {
+  width: 92px;
+  height: 92px;
+  transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1.1);
+}
+.va-dock__reroll:not(:disabled):hover .vk-act > .va-ico {
+  transform: rotate(150deg);
+}
+.vk-act__word {
+  font-size: 41px;
+  font-weight: 860;
+  font-stretch: 110%;
+  letter-spacing: -0.02em;
+}
+.vk-act__left {
+  font-size: 23px;
+  font-weight: 650;
+  color: rgb(23 19 10 / 0.78);
+}
+.vk-act.is-row {
+  flex-direction: row;
+  gap: 12px;
+}
+.vk-act.is-row > .va-ico {
+  width: 40px;
+  height: 40px;
+}
+.vk-act.is-row .vk-act__word {
+  font-size: 35px;
+}
+.vk-act.is-row kbd {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+  font-size: 19px;
+}
+.is-idle .vk-act {
+  color: rgb(216 211 200 / 0.46);
+}
+.va-hud[data-instruments='1'] .va-dossier .is-idle {
+  pointer-events: none !important;
+}
+.is-idle .vk-act__left {
+  color: inherit;
+}
+.vk-act kbd {
+  height: 34px;
+  min-width: 34px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 21px;
+}
+
+/* ── the dossier: who is on the pedestal, and the question ── */
+.vid {
+  width: 582px;
+  height: 262px;
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 10px;
+  color: var(--paper);
+  font-family: var(--ff);
+}
+.va-hud[data-deck='1'] .vid {
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+.vid__pic {
+  position: relative;
+  overflow: hidden;
+}
+.vid__photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%;
+  -webkit-mask-image: linear-gradient(90deg, #000 76%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 76%, transparent 100%);
+}
+.vid__pic::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 9px;
+  background: var(--rc, #b5b0a6);
+}
+.vid__col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 24px 22px 22px 18px;
+}
+.vid__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.vid__rarity,
+.vc__rarity {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 33px;
+  padding: 0 14px;
+  border-radius: 9px;
+  background: var(--rc, #b5b0a6);
+  color: #17130a;
+  font-size: 22px;
+  font-weight: 820;
+  font-stretch: 106%;
+}
+.vid__series {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 0;
+  font-size: 23px;
+  font-weight: 600;
+  font-stretch: 92%;
+  color: #cfc9bd;
+}
+.vid__name {
+  width: 100%;
+  margin-top: 13px;
+  font-size: 56px;
+  font-weight: 870;
+  font-stretch: 112%;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+.vid__tags {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+.vid__tag {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 33px;
+  padding: 0 13px 0 9px;
+  border-radius: 17px;
+  background: rgb(255 255 255 / 0.11);
+  font-size: 21px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.vid__tag > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vid__tag .va-ico {
+  flex: none;
+  width: 21px;
+  height: 21px;
+  color: var(--sc);
+}
+.vid__ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-right: 62px;
+  font-size: 31px;
+  font-weight: 820;
+  font-stretch: 106%;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+.vid__ask::before {
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pc, #ff3b2e);
+  animation: vid-ask 1.5s ease-in-out infinite;
+}
+@keyframes vid-ask {
+  50% {
+    transform: scale(0.62);
+    opacity: 0.6;
+  }
+}
+.vid.is-waiting .vid__ask {
+  font-size: 24px;
+  font-weight: 680;
+  font-stretch: 96%;
+  white-space: nowrap;
+  color: #d8d3c8;
+}
+.vid.is-waiting .vid__ask-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-block: 3px;
+}
+.vid .va-dots {
+  flex: none;
+  gap: 5px;
+}
+.vid .va-dots i {
+  width: 8px;
+  height: 8px;
+}
+.vid__file {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  color: #d8d3c8;
+  transition:
+    background-color 130ms ease-out,
+    color 130ms ease-out;
+}
+.va-hud[data-deck='1'] .vid__file {
+  pointer-events: auto;
+}
+.vid__file .va-ico {
+  width: 38px;
+  height: 38px;
+}
+.vid__file:hover,
+.vid__file:focus-visible {
+  background: #f1eadc;
+  color: #17181c;
+}
+.vid__title {
+  display: none;
+}
+.vid.is-swap {
+  grid-template-columns: minmax(0, 1fr);
+}
+.vid.is-swap :is(.vid__pic, .vid__meta, .vid__name, .vid__tags, .vid__file) {
+  display: none;
+}
+.vid.is-swap .vid__col {
+  padding: 30px 30px 28px 34px;
+}
+.vid.is-swap .vid__title {
+  display: block;
+  font-size: 61px;
+  font-weight: 880;
+  font-stretch: 112%;
+  line-height: 0.98;
+  letter-spacing: -0.025em;
+}
+.vid.is-swap .vid__ask {
+  padding-right: 0;
+  font-size: 27px;
+  line-height: 1.16;
+}
+
+/* ══ the counters of the duel ══════════════════════════════════ */
+.vd {
+  width: 528px;
+  height: 304px;
+  color: #fff;
+  font-family: var(--ff);
+  text-align: center;
+}
+.va-hud[data-counters='1'] .vd {
+  opacity: 1;
+  transition: opacity 160ms ease-out;
+}
+.vd__head {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 13px;
+}
+.vd__head .va-ico {
+  flex: none;
+  width: 27px;
+  height: 27px;
+}
+.vd__name {
+  min-width: 0;
+  max-width: 360px;
+  font-size: 40px;
+  font-weight: 780;
+  font-stretch: 106%;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.vd__num {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 64px;
+  font-size: 186px;
+  font-weight: 900;
+  font-stretch: 112%;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+}
+.vd__parts {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+.vd__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 12px;
+  border-radius: 22px;
+  background: rgb(0 0 0 / 0.3);
+  font-size: 25px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+.vd__chip b {
+  font-weight: 880;
+  color: #ffe2a3;
+}
+.vd__chip .va-ico {
+  width: 24px;
+  height: 24px;
+  color: #ffe2a3;
+}
+.vd__win {
+  position: absolute;
+  right: 24px;
+  top: 14px;
+  display: none;
+  color: #ffe2a3;
+}
+.vd__win .va-ico {
+  width: 54px;
+  height: 54px;
+}
+.vd.is-win .vd__win {
+  display: block;
+  animation: vd-crown 420ms cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards;
+}
+@keyframes vd-crown {
+  from {
+    opacity: 0;
+    transform: translateY(-34px) rotate(-18deg) scale(1.5);
+  }
+}
+.vd.is-lose {
+  color: rgb(246 241 231 / 0.5);
+}
+
+/* ══ the caption before the pedestal ═══════════════════════════ */
+.vc {
+  width: 980px;
+  height: 285px;
+  overflow: hidden;
+  padding: 32px 46px 28px 62px;
+  color: var(--ink);
+  font-family: var(--ff);
+}
+.va-hud[data-caption='1'] .vc {
+  opacity: 1;
+  transition: opacity 180ms ease-out;
+}
+.vc::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 24px;
+  background: var(--rc, #b5b0a6);
+}
+.vc__top {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.vc__rarity {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 11px;
+  font-size: 27px;
+}
+.vc__series {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 0;
+  font-size: 31px;
+  font-weight: 680;
+  color: var(--ink-2);
+}
+.vc__no {
+  flex: none;
+  margin-left: auto;
+  font-size: 27px;
+  font-weight: 650;
+  color: var(--ink-3);
+}
+.vc__name {
+  width: 100%;
+  margin-top: 13px;
+  font-size: 96px;
+  font-weight: 900;
+  font-stretch: 116%;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.vc__line {
+  margin-top: 10px;
+  font-size: 30px;
+  font-weight: 560;
+  line-height: 1.2;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+/* ══ the title's menu: the buttons' print goes on the plaques ══ */
+.va-title__word {
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+:root[data-form='phone-portrait'] .va-hud .va-title .va-title__logo {
+  font-size: min(42px, 10.5vw);
+}
+.va-hud[data-instruments='1'] .va-title .va-title__menu {
+  gap: clamp(12px, calc(1.9 * var(--u)), 20px);
+  width: clamp(350px, calc(49 * var(--u)), 540px);
+  max-width: none !important;
+}
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn {
+  min-height: clamp(62px, calc(8.4 * var(--u)), 94px);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  transform: none;
+}
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn::before,
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn::after {
+  content: none;
+}
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(12px, calc(1.9 * var(--u)), 20px);
+  width: 100%;
+  height: 100%;
+  padding: 0 clamp(14px, calc(2.2 * var(--u)), 24px) 0 clamp(11px, calc(1.5 * var(--u)), 17px);
+  color: #17181c;
+  text-align: left;
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__seal {
+  width: clamp(42px, calc(5.6 * var(--u)), 62px);
+  height: clamp(42px, calc(5.6 * var(--u)), 62px);
+}
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__title {
+  font-size: clamp(20px, calc(2.8 * var(--u)), 31px);
+  font-weight: 850;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  line-height: 1.05;
+}
+.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__sub {
+  font-size: clamp(13px, calc(1.75 * var(--u)), 19px);
+  font-weight: 580;
+  line-height: 1.2;
+  color: #45464d;
+}
+.va-hud[data-instruments='1'] .va-title__menu .is-primary .va-plaque-btn__sub {
+  color: #3a2f16;
+}
+.va-hud[data-instruments='1'] .va-title__foot {
+  margin-top: clamp(4px, calc(1 * var(--u)), 12px);
+}
+
+/* ══ the masthead is on the backboard: its seats stay as the buttons of their panels ══ */
+.va-hud[data-instruments='1'] .va-top {
+  inset: 0 auto auto 0;
+  display: block;
+  width: 0;
+  height: 0;
+  transform: none !important;
+  z-index: 3;
+}
+.va-hud[data-instruments='1'] .va-top.va-hidden,
+.va-hud[data-instruments='1'] .va-top__mid {
+  display: none !important;
+}
+.va-hud[data-instruments='1'] .va-top .va-seat {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 530px;
+  height: 186px;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 18px;
+  background: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  opacity: 1 !important;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.va-hud[data-instruments='1'] .va-top .va-seat > * {
+  display: none !important;
+}
+.va-hud[data-instruments='1'] .va-top .va-seat::before,
+.va-hud[data-instruments='1'] .va-top .va-seat::after {
+  content: none;
+}
+@media (hover: hover) {
+  .va-hud[data-instruments='1'] .va-top:not(.is-showdown) .va-seat:is(:hover, :focus-visible)::after {
+    content: 'Vedi la squadra';
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 12px);
+    translate: -50% 0;
+    padding: 9px 20px 10px;
+    border-radius: 22px;
+    background: #f1eadc;
+    color: #17181c;
+    font-size: 25px;
+    font-weight: 750;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .va-hud[data-instruments='1'] .va-top:not(.is-showdown) .va-seat:is(:hover, :focus-visible) {
+    outline: 4px solid #f1eadc;
+    outline-offset: -8px;
+  }
+}
+
+/* what the board, the caption, the counters and the light type now say */
+.va-hud[data-instruments='1'] :is(.va-banner, .va-plate, .va-duel, .va-toast.is-onboard) {
+  display: none !important;
+}
+/* the tips: over the table's back left corner, clear of the board and of the slab on the pedestal */
+.va-hud[data-instruments='1'] .va-toasts {
+  top: 20.5vh;
+  left: 26vw;
+}
+.va-hud[data-instruments='1'] .va-team {
+  top: 20vh;
+}
+/* now playing: beside the sound key it belongs to; after a few seconds only the bars stay */
+.va-hud[data-instruments='1']:not([data-gallery='1']) .va-nowplaying {
+  top: var(--edge);
+  right: calc(var(--edge) + var(--hit) + 14px);
+  min-height: calc(var(--hit) + 4px);
+  max-width: max(150px, 8.2vw);
+}
+.va-hud[data-instruments='1'] .va-nowplaying.is-compact .va-np__text {
+  display: none;
+}
+.va-hud[data-instruments='1']:has(.va-top:not(.va-hidden)) .va-net {
+  top: 20vh;
+}
+
+/* ══ victory: the record as one band, so the table and the board stay in view ══ */
+@media (min-width: 1040px) {
+  .va-hud[data-instruments='1'] .va-victory {
+    align-items: end;
+    padding-bottom: calc(var(--edge) * 1.4);
+    background: linear-gradient(180deg, transparent 50%, rgb(9 10 13 / 0.6) 100%);
+  }
+  .va-hud[data-instruments='1'] .va-victory__card.va-plaque {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'band strip actions'
+      'score awards actions'
+      'score vote actions';
+    align-items: center;
+    justify-items: stretch;
+    gap: clamp(8px, calc(1.2 * var(--u)), 14px) clamp(18px, calc(2.6 * var(--u)), 34px);
+    width: min(1240px, 100%);
+    padding: clamp(14px, calc(2 * var(--u)), 24px) clamp(18px, calc(2.6 * var(--u)), 32px);
+    overflow: visible;
+  }
+  .va-hud[data-instruments='1'] .va-victory__band {
+    grid-area: band;
+    align-self: center;
+    margin: 0;
+    padding: 10px 22px 11px 18px;
+    border-radius: 12px;
+  }
+  .va-hud[data-instruments='1'] .va-victory__name {
+    max-width: 22vw;
+  }
+  .va-hud[data-instruments='1'] .va-victory__score {
+    grid-area: score;
+    justify-self: start;
+    font-size: clamp(40px, calc(6 * var(--u)), 74px);
+  }
+  .va-hud[data-instruments='1'] .va-victory__strip {
+    grid-area: strip;
+    width: 100%;
+  }
+  .va-hud[data-instruments='1'] .va-awards {
+    grid-area: awards;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    padding: 0;
+  }
+  .va-hud[data-instruments='1'] .va-award__line {
+    white-space: normal;
+    text-overflow: clip;
+  }
+  .va-hud[data-instruments='1'] .va-victory__vote {
+    grid-area: vote;
+    justify-self: center;
+  }
+  .va-hud[data-instruments='1'] .va-victory__actions {
+    grid-area: actions;
+    flex-direction: column;
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vid__ask::before,
+  .vd.is-win .vd__win {
+    animation: none;
+  }
+}

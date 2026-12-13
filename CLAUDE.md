@@ -98,9 +98,16 @@ Ogni personaggio è una **lastra collezionistica spessa e fisica** (stile teca P
 - **Reveal Mythic / OP**: Stacco drammatico con abbassamento dell'angolo, FOV dinamico, camera shake calibrato sugli impatti e ritorno morbido.
 - **Showdown**: Inquadratura bassa laterale/frontale sui due contendenti al centro del tavolo.
 
-### UI Editoriale (Overlay Minimalista)
-- Tipografia: **Syne** o **Oswald** per i titoli imponenti + **JetBrains Mono** per statistiche, codici archivio e tag.
-- Linee nette `1px`, palette ad alto contrasto (`#F2EDE4` carta d'archivio su `#0E0F12` grafite), zero ingombro: il tavolo 3D deve occupare almeno l'80% dello schermo.
+### UI: strumentazione del caveau, stampa in DOM
+- **Regola**: *la scena fa le superfici, la pagina fa la stampa*. Su schermo da computer l'HUD è hardware 3D del caveau (`src/ui/instruments/`); ciò che ci è scritto sopra è DOM vero, fissato alla superficie con una `matrix3d` calcolata dalla proiezione della camera (`Pin` in `kit.ts`, piazzato da `HUDController.pin()` dopo il rig e prima del render). Testo nitido alla risoluzione dello schermo, e l'elemento stampato è il comando stesso (focus, tastiera, aree cliccabili).
+  - **Tabellone** (`Backboard`): dietro il tavolo. Sedi con le 7 categorie che si accendono, gettoni, contatore delle 14 pesche, parola del momento. È una texture (lastre ed effetti ci passano davanti): `displayMaterial` annulla tone mapping e vignettatura, così i colori disegnati sono quelli che si vedono.
+  - **Didascalia** (`Caption`): targa avorio che sale davanti al piedistallo durante l'entrata (rarità, nome, serie, motto).
+  - **Plancia** (`KeyDeck`): cassetto dalla fascia frontale. Scheda di chi è sul piedistallo, 7 tasti (avorio = liberi e tuoi, scuri = sta scegliendo l'altro, ritratto = occupati, colore della sede = sotto il puntatore), tasto d'ottone «Cambia» o «Scambia»/«Salta».
+  - **Contatori** (`DuelCounters`) nel colore della sede; **targhe** del menu (`TitlePlaques`).
+- **Stampa** (`css/instruments.css`): tavole a misura fissa in px, mostrate a circa ½–⅔: niente da leggere sotto i 21 px di tavola. **Archivo** largo e pesante per nomi e parole, in minuscolo; niente maiuscoletto mono. Superfici opache (`Enamel`): un riflesso sopra la stampa la cancella. Icone con `inkIcon` (maschera bitmap), non SVG a tratto, che in prospettiva Chrome a volte assottiglia.
+- **Pannelli 2D rimasti** (archivio, pausa, lobby, squadre, vittoria) e **HUD piatto su telefono**: stile «Placche d'Archivio», avorio e grafite (`tokens.css`, `hud.css`, `css/archivio.css`, `css/phone.css`).
+- In più: *tether* dal tasto al suo slot (`src/ui/spatial/Tether.ts`), categoria del round scritta in luce sopra il duello (`src/engine/LightType.ts`), il tavolo che risponde alle voci del menu.
+- Il tavolo 3D deve restare protagonista: almeno l'80% dello schermo.
 
 ---
 

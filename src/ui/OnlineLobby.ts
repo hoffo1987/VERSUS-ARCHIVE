@@ -236,7 +236,7 @@ export class OnlineLobby {
           { opacity: 0, transform: 'translateY(18px) scale(0.97)' },
           { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 360, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
+        { duration: 360, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
     }
   }

@@ -23,6 +23,47 @@ export interface SchedaCallbacks {
   onSwapPass: () => void;
 }
 
+/** One key of the console, as the 3D deck needs it (plain strings: the fitted DOM text may be split in lines). */
+export interface ConsoleKey {
+  free: boolean;
+  taken: boolean;
+  /** it can be pressed now */
+  enabled: boolean;
+  hover: boolean;
+  /** order of the pick in the final swap (0: not picked) */
+  pick: number;
+  /** who the opponent fields in this category (name and portrait) */
+  vs: string;
+  vsFace: string;
+  /** synergy: «+8», or the change a swap would bring */
+  chip: string;
+  neg: boolean;
+  /** who occupies the key (name and portrait) */
+  who: string;
+  face: string;
+}
+
+/** The console's state for its 3D twin (`instruments/KeyDeck`). */
+export interface ConsoleState {
+  mode: SchedaMode;
+  /** on screen (not hidden, not stepped aside for the team sheet) */
+  shown: boolean;
+  seat: PlayerId;
+  prompt: string;
+  character: { id: string; name: string; short: string; series: string; rarity: string; color: string; thumb: string } | null;
+  /** the character being revealed, while the entrance plays */
+  reveal: { id: string; name: string; short: string; series: string; line: string; rarity: string; color: string; no: string } | null;
+  tags: { text: string; color: string }[];
+  keys: ConsoleKey[];
+  /** the action keys are offered (the seat is local and choosing) */
+  actionsShown: boolean;
+  /** final swap: the action keys are «Scambia» and «Salta» */
+  swapKeys: boolean;
+  reroll: boolean;
+  rerolls: number;
+  confirm: boolean;
+}
+
 interface TileRefs {
   btn: HTMLButtonElement;
   flagEl: HTMLSpanElement;
@@ -37,7 +78,7 @@ interface TileRefs {
 }
 
 /**
- * The Scheda (`.va-dossier`), the bottom dock on ivory, the screen players look at most:
+ * The Scheda (`.va-dossier`), the console at the bottom of the screen, the one players look at most:
  * - `reveal`: a compact card (rarity pill, name, series, the tagline, «Tocca per saltare»);
  * - `place` / `watch` / `sending`: left the character (portrait, name, rarity pill, OVR seal, ≤ 2 synergy pills),
  *   right one prompt («Dove lo metti?») and 7 category keys (icon, word, value, vs marker, +N synergy, aura,
@@ -79,6 +120,18 @@ export class Scheda {
   private hoveredCol: number | null = null;
   private armedKeyCol: number | null = null;
   private lastCharId: string | null = null;
+  private seat: PlayerId = 0;
+  private rerolls = 0;
+  private rawTags: { text: string; color: string }[] = [];
+  private rawReveal: ConsoleState['reveal'] = null;
+  private readonly raw: { vs: string; vsFace: string; chip: string; neg: boolean; who: string; face: string }[] = Array.from({ length: 7 }, () => ({
+    vs: '',
+    vsFace: '',
+    chip: '',
+    neg: false,
+    who: '',
+    face: '',
+  }));
 
   constructor(private readonly cb: SchedaCallbacks) {
     /* ── reveal ── */
@@ -258,6 +311,59 @@ export class Scheda {
     return this.mode;
   }
 
+  /** The key of category `i` (the tether to its slot starts here). */
+  tileEl(i: number): HTMLElement | null {
+    return this.tiles[i]?.btn ?? null;
+  }
+
+  /** The controls the 3D deck lays over its caps. */
+  get controls(): { keys: HTMLElement[]; reroll: HTMLElement; confirm: HTMLElement; pass: HTMLElement } {
+    return { keys: this.tiles.map((t) => t.btn), reroll: this.rerollBtn, confirm: this.swapConfirmBtn, pass: this.swapPassBtn };
+  }
+
+  /** Who the console is about (its file opens from the seal). */
+  get current(): CharacterEntry | null {
+    return this.idChar;
+  }
+
+  /** What the console shows, for its 3D twin. */
+  snapshot(): ConsoleState {
+    const c = this.idChar;
+    const look = c ? RARITY_LOOK[c.rarity] : null;
+    const swap = this.mode === 'swap';
+    return {
+      mode: this.mode,
+      shown: this.mode !== 'hidden' && !this.suppressed,
+      seat: this.seat,
+      prompt: this.promptText.textContent ?? '',
+      character: c && look ? { id: c.id, name: c.name, short: c.short ?? c.name, series: c.series, rarity: look.label, color: look.color, thumb: c.imagePath } : null,
+      reveal: this.mode === 'reveal' ? this.rawReveal : null,
+      tags: this.rawTags,
+      keys: this.tiles.map((t, i) => {
+        const r = this.raw[i]!;
+        const picked = t.btn.classList.contains('is-picked');
+        return {
+          free: t.btn.classList.contains('is-free'),
+          taken: t.btn.classList.contains('is-taken'),
+          enabled: !t.btn.disabled,
+          hover: t.btn.classList.contains('is-hover'),
+          pick: picked ? Number(t.pick.textContent) || 1 : 0,
+          vs: r.vs,
+          vsFace: r.vsFace,
+          chip: r.chip,
+          neg: r.neg,
+          who: r.who,
+          face: r.face,
+        };
+      }),
+      actionsShown: !this.keysWrap.classList.contains('va-hidden'),
+      swapKeys: swap,
+      reroll: !this.rerollBtn.disabled,
+      rerolls: this.rerolls,
+      confirm: !this.swapConfirmBtn.disabled,
+    };
+  }
+
   private focusRelative(from: number, dir: 1 | -1): void {
     for (let step = 1; step <= 7; step++) {
       const idx = (from + dir * step + 7) % 7;
@@ -312,10 +418,21 @@ export class Scheda {
   /** The reveal card shown during the entrance. */
   showReveal(c: CharacterEntry, p: PlayerId, cineTitle: string | null): void {
     this.mode = 'reveal';
+    this.seat = p;
     this.hoveredCol = null;
     this.armedKeyCol = null;
     this.lastCharId = c.id;
     const look = RARITY_LOOK[c.rarity];
+    this.rawReveal = {
+      id: c.id,
+      name: c.name,
+      short: c.short ?? c.name,
+      series: c.series,
+      line: cineTitle ? `${sentence(cineTitle)} · ${c.tagline}` : c.tagline,
+      rarity: look.label,
+      color: look.color,
+      no: catalogNo(c.id),
+    };
     setVar(this.el, '--rc', look.color);
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = 'reveal';
@@ -345,11 +462,13 @@ export class Scheda {
     const prevMode = this.mode;
     const fresh = prevMode === 'hidden' || prevMode === 'reveal' || prevMode === 'swap' || this.lastCharId !== c.id;
     this.mode = mode;
+    this.seat = p;
     this.lastCharId = c.id;
     this.hoveredCol = null;
     this.armedKeyCol = null;
     const look = RARITY_LOOK[c.rarity];
     const pl = gs.player(p);
+    this.rerolls = pl.rerolls;
     const opp = gs.opponent(p);
     const interactive = mode === 'place';
 
@@ -381,6 +500,7 @@ export class Scheda {
       pills.push(h('span', 'va-tag is-on', { style: `--sc:${def.color}`, title: def.blurb }, icon('link'), h('span', '', { text: sentence(def.label) })));
     }
     this.idTags.replaceChildren(...pills);
+    this.rawTags = pills.map((pill) => ({ text: pill.lastElementChild?.textContent ?? '', color: pill.style.getPropertyValue('--sc') || '#C9A86A' }));
     flag(this.idTags, 'va-hidden', pills.length === 0);
     for (const pill of pills) {
       const label = pill.lastElementChild as HTMLElement;
@@ -431,6 +551,7 @@ export class Scheda {
         flag(t.aura, 'va-hidden', true);
         const rival = opp.team[i] ?? null;
         this.renderVs(t.vs, rival);
+        this.raw[i] = { vs: rival ? (rival.short ?? rival.name) : '', vsFace: rival?.imagePath ?? '', chip: syn > 0 ? `+${syn}` : '', neg: false, who: '', face: '' };
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}${rival ? `, contro ${rival.name}` : ''}${syn > 0 ? `, sinergia più ${syn}` : ''}`);
       } else {
         flag(t.val, 'va-hidden', true);
@@ -441,6 +562,7 @@ export class Scheda {
         flag(t.occ, 'va-hidden', false);
         if (t.face.getAttribute('src') !== taken.imagePath) t.face.setAttribute('src', taken.imagePath);
         fitText(t.who, taken.short ?? taken.name, FIT.cell);
+        this.raw[i] = { vs: '', vsFace: '', chip: '', neg: false, who: taken.short ?? taken.name, face: taken.imagePath };
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: occupato da ${taken.name}`);
       }
     }
@@ -470,6 +592,8 @@ export class Scheda {
   showSwap(p: PlayerId, picks: number[], gs: GameState, who: 'human' | 'cpu' | 'remote'): void {
     const fresh = this.mode !== 'swap' || this.el.classList.contains('va-hidden');
     this.mode = 'swap';
+    this.seat = p;
+    this.rawTags = [];
     this.lastCharId = null;
     this.idChar = null;
     closeBio();
@@ -529,7 +653,7 @@ export class Scheda {
     const dx = tb.getBoundingClientRect().left - ta.getBoundingClientRect().left;
     const dy = tb.getBoundingClientRect().top - ta.getBoundingClientRect().top;
     this.updateSwapTiles(p, [], gs, false);
-    const ease = 'cubic-bezier(0.34, 1.3, 0.64, 1)';
+    const ease = 'cubic-bezier(0.2, 0.9, 0.25, 1.06)';
     await Promise.all([
       ta.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, -10px)', offset: 0.6 }, { transform: 'translate(0, 0)' }], { duration: 420, easing: ease }).finished,
       tb.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: 'translate(0, -10px)', offset: 0.6 }, { transform: 'translate(0, 0)' }], { duration: 420, easing: ease }).finished,
@@ -577,6 +701,14 @@ export class Scheda {
       flag(t.chip, 'is-neg', diff < 0);
       setText(t.chip, `${diff > 0 ? '+' : ''}${diff}`);
       t.chip.title = 'Sinergia dopo lo scambio';
+      this.raw[i] = {
+        vs: rival ? (rival.short ?? rival.name) : '',
+        vsFace: rival?.imagePath ?? '',
+        chip: !pair || diff === 0 ? '' : `${diff > 0 ? '+' : ''}${diff}`,
+        neg: diff < 0,
+        who: shown.short ?? shown.name,
+        face: shown.imagePath,
+      };
       t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: ${shown.name}${rival ? `, contro ${rival.name}` : ''}${picked ? ', scelto' : ''}`);
     }
   }

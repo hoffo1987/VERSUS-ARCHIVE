@@ -48,10 +48,14 @@ export class Ticker {
     this.el.replaceChildren();
   }
 
+  /** every line pushed is offered here first: true if the backboard prints it (the toast is then for phones only) */
+  onPush: ((text: string, accent: string) => boolean) | null = null;
+
   push(html: string, accent: string): void {
+    const onBoard = this.onPush?.(html.replace(/<[^>]+>/g, ''), accent) ?? false;
     const body = h('span', 'va-toast__text');
     renderRichText(body, html);
-    const item = h('div', 'va-toast', { style: `--tc:${accent}` }, h('i', 'va-toast__dot'), body);
+    const item = h('div', onBoard ? 'va-toast is-onboard' : 'va-toast', { style: `--tc:${accent}` }, h('i', 'va-toast__dot'), body);
     this.el.appendChild(item);
     while (this.el.children.length > 3) this.el.firstElementChild?.remove();
 
@@ -61,7 +65,7 @@ export class Ticker {
           { opacity: 0, transform: 'translateY(-10px) scale(0.92)' },
           { opacity: 1, transform: 'translateY(0) scale(1)' },
         ],
-        { duration: 300, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' },
+        { duration: 300, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
     }
 

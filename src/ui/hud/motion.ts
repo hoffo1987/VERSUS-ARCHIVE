@@ -32,7 +32,7 @@ interface KeyframeSpec {
  * `translate` property, so these keyframes only ever animate `transform` (no −50% baked in).
  */
 const EASE_ENTER = 'cubic-bezier(0.16, 1, 0.3, 1)';
-const EASE_SPRING = 'cubic-bezier(0.34, 1.42, 0.64, 1)';
+const EASE_SPRING = 'cubic-bezier(0.2, 0.9, 0.25, 1.06)';
 const EASE_EXIT = 'cubic-bezier(0.5, 0, 0.75, 0.2)';
 const EASE_MOVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 

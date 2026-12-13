@@ -449,6 +449,9 @@ function build(rarity: Rarity): SlabGeometry {
 
   const pins: THREE.BufferGeometry[] = [];
   const pinR = 0.009;
+  // distance of the pin from both edges of its corner: on the middle of the rim band, which a cut corner (epic) and a
+  // stepped one (mythic) carry further in than a rounded one, or the pin would hang half off the silhouette
+  const pinInset = k.kind === 'cut' ? 0.067 : k.kind === 'step' ? 0.053 : 0.042;
   const pinProfile = [
     new THREE.Vector2(pinR, -0.003),
     new THREE.Vector2(pinR, 0.0004),
@@ -467,7 +470,7 @@ function build(rarity: Rarity): SlabGeometry {
         const uvs = pin.getAttribute('uv');
         for (let i = 0; i < pos.count; i++) uvs.setXY(i, pos.getX(i) / pinR, pos.getZ(i) / pinR);
         pin.rotateX((face * Math.PI) / 2);
-        pin.translate(sx * (W / 2 - 0.042), sy * (H / 2 - 0.042), capZ);
+        pin.translate(sx * (W / 2 - pinInset), sy * (H / 2 - pinInset), capZ);
         pins.push(pin);
       }
     }

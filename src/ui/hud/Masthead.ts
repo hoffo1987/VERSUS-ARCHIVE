@@ -204,7 +204,7 @@ export class Masthead {
             { opacity: 0, transform: 'translateY(-8px)' },
             { opacity: 1, transform: 'translateY(0)' },
           ],
-          { duration: 300, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)', delay: 60, fill: 'backwards' },
+          { duration: 300, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)', delay: 60, fill: 'backwards' },
         );
       }
     });
@@ -232,7 +232,7 @@ export class Masthead {
         const was = d.className;
         d.className = r ? (r.winner === 0 ? 'is-p1' : r.winner === 1 ? 'is-p2' : 'is-tie') : activeRound === i ? 'is-now' : '';
         if (r && was !== d.className && !isCalm() && d.animate) {
-          d.animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.34, 1.42, 0.64, 1)' });
+          d.animate([{ transform: 'scale(1.8)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' });
         }
       });
     }

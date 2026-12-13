@@ -135,6 +135,55 @@ export function icon(name: IconName, cls = 'va-ico'): SVGSVGElement {
   });
 }
 
+/** The same icon drawn on a canvas, `size` px square with its top-left corner at (x, y). */
+export function drawIcon(g: CanvasRenderingContext2D, name: IconName, x: number, y: number, size: number, color: string, weight = 2): void {
+  const def: IconDef = ICONS[name];
+  g.save();
+  g.translate(x, y);
+  g.scale(size / 24, size / 24);
+  g.fillStyle = color;
+  g.strokeStyle = color;
+  g.lineWidth = weight;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  for (const d of def.f ?? []) g.fill(new Path2D(d));
+  for (const d of def.s ?? []) g.stroke(new Path2D(d));
+  for (const [cx, cy, r] of def.fc ?? []) {
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (const [cx, cy, r] of def.c ?? []) {
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.restore();
+}
+
+const inkMasks = new Map<IconName, string>();
+/**
+ * The same icon as a bitmap mask filled with the current colour, for prints that live on a surface in perspective:
+ * Chrome's rasteriser now and then draws a joined SVG stroke as a hairline inside such a layer.
+ */
+export function inkIcon(name: IconName, cls = 'va-ico'): HTMLElement {
+  let url = inkMasks.get(name);
+  if (!url) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 192;
+    const g = c.getContext('2d');
+    if (g) drawIcon(g, name, 4, 4, 184, '#000', 2.25);
+    url = `url(${c.toDataURL()})`;
+    inkMasks.set(name, url);
+  }
+  const el = document.createElement('i');
+  el.className = `${cls} va-inkico`;
+  el.setAttribute('aria-hidden', 'true');
+  el.style.setProperty('mask-image', url);
+  el.style.setProperty('-webkit-mask-image', url);
+  return el;
+}
+
 /** Category icons in slot order: Potenza, Velocità, Abilità, Resistenza, Intelligenza, Maestria, Capitano. */
 export const CAT_ICONS: readonly IconName[] = ['fist', 'bolt', 'eye', 'shield', 'knight', 'blades', 'crown'];
 

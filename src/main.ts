@@ -237,6 +237,8 @@ async function boot(): Promise<void> {
     sm.update(dt, t);
     // after the camera rig: a held slab is placed relative to the lens of THIS frame
     director.inspect.update(dt);
+    // the HUD's prints are laid on their 3D surfaces with the camera of THIS frame
+    hud.pin(sm.rig.camera);
     // ULTRA depth of field: focus on the slab held up to the lens, else on what the camera pose looks at
     rm.setLens(director.inspect.active ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000));
     gate.scan();

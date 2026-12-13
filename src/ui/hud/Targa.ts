@@ -133,7 +133,7 @@ export class Targa {
               { transform: 'scale(0.4) rotate(-30deg)', opacity: 0 },
               { transform: 'scale(1) rotate(0)', opacity: 1 },
             ],
-            { duration: 420, delay: 60, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', fill: 'backwards' },
+            { duration: 420, delay: 60, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.12)', fill: 'backwards' },
           ),
         );
       }

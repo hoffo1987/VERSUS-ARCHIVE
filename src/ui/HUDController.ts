@@ -3,6 +3,8 @@ import gsap from 'gsap';
 import '@fontsource-variable/archivo/wdth.css';
 import './hud/tokens.css';
 import './hud/hud.css';
+import './hud/css/spatial.css';
+import './hud/css/instruments.css';
 import './hud/css/phone.css';
 import './hud/css/rotate.css';
 import './hud/css/archivio.css';
@@ -10,7 +12,12 @@ import type { AudioManager } from '../engine/AudioManager';
 import type { MusicManager } from '../engine/MusicManager';
 import type { CameraRig } from '../engine/CameraRig';
 import type { SceneManager } from '../engine/SceneManager';
-import { PLAYER_COLORS, type PlayerId } from '../engine/layout';
+import { PLAYER_COLORS, slotCenter, type PlayerId } from '../engine/layout';
+import { LightType } from '../engine/LightType';
+import { formFactor } from '../engine/formFactor';
+import { Instruments } from './instruments/Instruments';
+import type { BoardCell, BoardSeat, BoardTitle } from './instruments/Backboard';
+import { GOLD, SEAT_LIGHT } from './instruments/kit';
 import type { CharacterEntry } from '../data/roster';
 import { MYTHIC_CINEMATICS } from '../vfx/mythicCinematics';
 import type { GameState } from '../game/GameState';
@@ -30,12 +37,14 @@ import { Duel } from './hud/Duel';
 import { VictoryBoard } from './hud/VictoryBoard';
 import { Sheet } from './hud/Sheet';
 import { AudioControl, FullscreenControl, GraphicsControl, NetLine, NowPlayingBadge, SystemCorner, Ticker, type GraphicsHost } from './hud/Chrome';
-import { TitleMenu } from './hud/TitleMenu';
+import { TitleMenu, type TitleCue } from './hud/TitleMenu';
+import { Tether } from './spatial/Tether';
+import { isCalm } from './hud/motion';
 import { Gallery } from './hud/Gallery';
 import { RotateHint } from './hud/RotateHint';
 import { installInputModality } from './hud/input';
 import { CAT_ICONS } from './hud/glyphs';
-import { CAT_WORDS, catalogNo, sentence } from './hud/vocab';
+import { CAT_WORDS, MOD_WORDS, catalogNo, sentence } from './hud/vocab';
 import { stampOver } from './hud/stamps';
 import { InspectOverlay } from './hud/Inspect';
 import { autoFullscreen } from '../engine/fullscreen';
@@ -69,6 +78,14 @@ const esc = (s: string) =>
  * HUD coordinator, «Placche d'Archivio»: physical ivory plaques for what matters, enamelled graphite keys for the
  * chrome, one type family (Archivo). Owns the persistent components under `.va-hud`, follows the 3D zones and keeps
  * the public contract used by `MatchDirector` and `Showdown`.
+ *
+ * On a computer screen the HUD is hardware of the vault (`instruments/`): a backboard behind the table, a caption
+ * before the pedestal, a key deck out of the fascia, two counters for the duel, plaques for the title's menu. Their
+ * surfaces are 3D; what is printed on them is this page's DOM, pinned to them by projection. On a phone the flat
+ * HUD is what shows.
+ *
+ * Besides: tethers (a leader line from a key to its slot on the table, `spatial/Tether`), light type (the round's
+ * word written in light above the duel, `engine/LightType`) and cues (the table answers the title's index).
  */
 export class HUDController {
   handlers: HudHandlers = {
@@ -116,6 +133,15 @@ export class HUDController {
   private readonly rotateHint: RotateHint;
   /** frame shown while a slab is held up to the camera (see `MatchDirector.inspect`) */
   readonly inspectUi: InspectOverlay;
+  private readonly tether: Tether;
+  private lightType: LightType | null = null;
+  private instruments: Instruments | null = null;
+  /** the one big word on the backboard (a turn call, who is on the pedestal, a phase) */
+  private boardTitle: BoardTitle | null = null;
+  private boardTimer: gsap.core.Tween | null = null;
+  private boardEvent: { text: string; color: string } | null = null;
+  private tickerTimer: gsap.core.Tween | null = null;
+  private readonly tmpV = new THREE.Vector3();
 
   private table: SceneManager | null = null;
   private gs: GameState | null = null;
@@ -132,6 +158,8 @@ export class HUDController {
     installInputModality();
     this.root = h('div', 'va-hud');
     host.appendChild(this.root);
+    this.tether = new Tether(this.root);
+    this.root.appendChild(this.tether.el);
 
     this.zonesSolver = new ZoneSolver(this.root);
     this.live = new LiveAnnouncer();
@@ -148,6 +176,7 @@ export class HUDController {
       onSlotClick: (slot) => this.handlers.slotKey(slot),
       onSlotHover: (slot) => {
         this.table?.highlightCategory(slot);
+        this.tetherSlot(slot);
         this.handlers.slotHover(slot);
       },
       onReroll: () => {
@@ -178,6 +207,19 @@ export class HUDController {
 
     this.netLine = new NetLine();
     this.ticker = new Ticker();
+    // the backboard prints the ticker's latest line under its counter
+    this.ticker.onPush = (text, color) => {
+      // (the long ones, the tips, stay toasts)
+      if (text.length > 42) return false;
+      this.tickerTimer?.kill();
+      this.boardEvent = { text, color };
+      this.syncBoard();
+      this.tickerTimer = gsap.delayedCall(3.2, () => {
+        this.boardEvent = null;
+        this.syncBoard();
+      });
+      return true;
+    };
     this.sysCorner = new SystemCorner(() => {
       this.click();
       this.handlers.pause?.();
@@ -202,6 +244,7 @@ export class HUDController {
         onStart: (m) => this.handlers.start(m),
         onOnline: () => this.handlers.online(),
         onGallery: () => this.handlers.gallery(),
+        onCue: (cue) => this.titleCue(cue),
       },
       () => this.click(),
     );
@@ -217,6 +260,17 @@ export class HUDController {
     );
 
     this.rotateHint = new RotateHint(this.root, { click: () => this.click() });
+
+    // the deck's caps travel with the press of the controls laid over them
+    const ctl = this.scheda.controls;
+    const pressOf = (el: HTMLElement, which: number | 'act' | 'a' | 'b'): void => {
+      el.addEventListener('pointerdown', () => this.instruments?.deck.press(which, true));
+      for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'blur'] as const) el.addEventListener(ev, () => this.instruments?.deck.press(which, false));
+    };
+    ctl.keys.forEach((el, i) => pressOf(el, i));
+    pressOf(ctl.reroll, 'act');
+    pressOf(ctl.confirm, 'a');
+    pressOf(ctl.pass, 'b');
 
     // Append all top-level panels as flat siblings directly under `.va-hud`
     this.root.append(
@@ -303,6 +357,113 @@ export class HUDController {
     this.audio.play('ui_click', { volume: 0.75 });
   }
 
+  /**
+   * A tether from the key of category `i` to its slot on the table, for the seat that is choosing (pointer and
+   * keyboard only: a finger covers what it points at).
+   */
+  private tetherSlot(i: number | null): void {
+    const gs = this.gs;
+    const mode = this.scheda.currentMode;
+    const key = i === null ? null : this.scheda.tileEl(i);
+    // (with the deck in use, the line waits for the drawer to be home)
+    const unlaid = this.root.dataset.instruments === '1' && this.root.dataset.deck !== '1';
+    if (i === null || !key || !gs || unlaid || mode === 'hidden' || mode === 'reveal' || inputModality() === 'touch') {
+      this.tether.clear();
+      return;
+    }
+    const p = (gs.phase === 'FINAL_SWAP' ? gs.swapTurn : gs.turn) as PlayerId;
+    slotCenter(p, i, this.tmpV);
+    this.tmpV.y += 0.06;
+    this.tether.link(key, this.tmpV, PLAYER_COLORS[p]);
+  }
+
+  /* ──────────────────────────────────────────────────────────────
+     The backboard
+     ────────────────────────────────────────────────────────────── */
+  /** The big word on the backboard; `holdMs`: it goes back to the counter after that long. */
+  private setBoardTitle(title: BoardTitle | null, holdMs = 0): void {
+    this.boardTimer?.kill();
+    this.boardTimer = null;
+    this.boardTitle = title;
+    this.syncBoard();
+    if (title && holdMs > 0) {
+      this.boardTimer = gsap.delayedCall(holdMs / 1000, () => {
+        this.boardTimer = null;
+        if (this.boardTitle === title) {
+          this.boardTitle = null;
+          this.syncBoard();
+        }
+      });
+    }
+  }
+
+  private syncBoard(animate = true): void {
+    const inst = this.instruments;
+    if (!inst) return;
+    const gs = this.gs;
+    if (!gs || gs.phase === 'TITLE') {
+      const idle: BoardSeat = { name: '', active: false, winner: false, slots: [], rerolls: 0, swaps: 0, score: 0 };
+      inst.setBoard({ mode: 'attract', seats: [idle, idle], counter: '', cells: [], rule: null, title: this.boardTitle, event: null }, animate);
+      return;
+    }
+    const duel = gs.phase === 'SHOWDOWN' || gs.phase === 'SUDDEN_DEATH';
+    const final = gs.phase === 'VICTORY';
+    const active: PlayerId | null = gs.phase.startsWith('DRAFT') ? gs.turn : gs.phase === 'FINAL_SWAP' ? (gs.swapTurn as PlayerId) : null;
+    const seat = (p: PlayerId): BoardSeat => {
+      const pl = gs.player(p);
+      return {
+        name: pl.name,
+        active: active === p,
+        winner: final && gs.summary?.winner === p,
+        slots: pl.team.map((c) => !!c),
+        rerolls: pl.rerolls,
+        swaps: pl.swapDone ? 0 : 1,
+        score: pl.score,
+      };
+    };
+    let counter: string;
+    let cells: BoardCell[];
+    if (duel || final) {
+      const n = Math.min(7, this.activeRound !== null ? this.activeRound + 1 : Math.max(1, gs.rounds.length));
+      counter = final ? 'Fine partita' : gs.phase === 'SUDDEN_DEATH' ? 'Spareggio' : `Round ${n}`;
+      cells = [0, 1, 2, 3, 4, 5, 6].map((i): BoardCell => {
+        const r = this.roundResults[i] ?? null;
+        return r ? (r.winner === 0 ? 'p1' : r.winner === 1 ? 'p2' : 'tie') : this.activeRound === i ? 'now' : '';
+      });
+    } else {
+      const done = gs.phase === 'FINAL_SWAP' ? 14 : Math.min(14, gs.drawIndex);
+      counter = gs.phase === 'FINAL_SWAP' ? 'Scambio finale' : `Pesca ${Math.min(14, done + 1)} di 14`;
+      cells = Array.from({ length: 14 }, (_, i): BoardCell => (i < done ? ((gs.first + i) % 2 === 0 ? 'p1' : 'p2') : i === done ? 'now' : ''));
+    }
+    const def = gs.modifierDef;
+    inst.setBoard(
+      {
+        mode: duel ? 'duel' : final ? 'final' : 'draft',
+        seats: [seat(0), seat(1)],
+        counter,
+        cells,
+        rule: def.id === 'standard' ? null : { text: MOD_WORDS[def.id], color: def.color },
+        title: this.boardTitle,
+        event: this.boardEvent,
+      },
+      animate,
+    );
+  }
+
+  /** The table answers the title's index: the seats a mode would fill surge, the pedestal turns for the archive. */
+  private titleCue(cue: TitleCue | null): void {
+    const t = this.table;
+    if (!t || !cue || isCalm()) return;
+    if (cue === 'gallery') {
+      t.pedestal.kick(3.2, 1);
+      return;
+    }
+    const sides: PlayerId[] = cue === 'cpu' ? [1] : [0, 1];
+    for (const p of sides) {
+      t.slots[p].forEach((slot, i) => gsap.delayedCall(0.04 * i, () => slot.flare(cue === 'online' ? 1 : 1.5, 0.6)));
+    }
+  }
+
   private isLocal(p: PlayerId, gs: GameState): boolean {
     return !gs.player(p).isCpu && (this.localSeat === null || this.localSeat === p);
   }
@@ -326,6 +487,16 @@ export class HUDController {
   /** Attach engine rig & table hooks so ZoneSolver and diegetic table lights follow HUD state. */
   attach(deps: { rig: CameraRig; table: SceneManager; graphics?: GraphicsHost }): void {
     this.table = deps.table;
+    this.lightType ??= new LightType(deps.table.scene);
+    this.instruments ??= new Instruments({
+      scene: deps.table.scene,
+      camera: deps.rig.camera,
+      root: this.root,
+      scheda: this.scheda,
+      duel: this.duel,
+      seats: [this.masthead.seatEl(0), this.masthead.seatEl(1)],
+    });
+    this.syncBoard(false);
     this.zonesSolver.attach(deps.rig);
     if (deps.graphics) this.graphics.attach(deps.graphics);
   }
@@ -341,6 +512,7 @@ export class HUDController {
     this.hideMatch();
     this.lobby.close();
     this.titleMenu.show();
+    this.setBoardTitle(null);
     this.fullscreen.showCorner(true);
     this.rotateHint.onTitle(this.titleMenu.el, this.titleMenu.menuEl);
   }
@@ -360,6 +532,7 @@ export class HUDController {
   closeGallery(): void {
     delete this.root.dataset.gallery;
     this.gallery.close();
+    this.setBoardTitle(null);
     this.targa.showMythic(null);
   }
 
@@ -403,6 +576,15 @@ export class HUDController {
     this.activeRound = null;
     delete this.root.dataset.gallery;
     delete this.root.dataset.modal;
+    delete this.root.dataset.lighttype;
+    this.lightType?.hide(0);
+    this.tether.clear();
+    this.boardTimer?.kill();
+    this.boardTimer = null;
+    this.boardTitle = null;
+    this.tickerTimer?.kill();
+    this.boardEvent = null;
+    this.syncBoard(false);
     this.table?.highlightCategory(null);
     this.sheet.closeAll(false);
     this.targa.clear();
@@ -432,6 +614,7 @@ export class HUDController {
     this.gs = gs;
     this.masthead.update(gs, this.localSeat, this.roundResults, this.activeRound);
     this.table?.setSideLabels([gs.player(0).name, gs.player(1).name], this.localSeat);
+    this.syncBoard();
     if (this.teamSheet.isOpen) this.teamSheet.render(gs);
   }
 
@@ -455,16 +638,22 @@ export class HUDController {
     this.sysCorner.setMode('skip');
     const cine = c.rarity === 'mythic' && c.vfx.mythicCinematicId ? MYTHIC_CINEMATICS[c.vfx.mythicCinematicId] : null;
     this.scheda.showReveal(c, p, cine?.title ?? null);
+    this.tether.clear();
+    // who it is, is on the caption before the pedestal (instruments/Caption)
+    this.lightType?.hide(0);
     this.live.polite(`Estrazione ${gs.drawIndex + 1} di 14: ${c.name}, ${c.series}`);
   }
 
   mythicTitle(card: { title: string; subtitle: string; pending?: boolean } | null): void {
+    if (card) this.lightType?.hide(0);
+    if (card && !card.pending) this.setBoardTitle({ text: card.title, kicker: card.subtitle.split(' — ')[0], color: GOLD });
     this.targa.showMythic(card);
   }
 
   turn(p: PlayerId, gs: GameState): void {
     this.update(gs);
     const isMe = this.localSeat === p;
+    this.setBoardTitle({ text: isMe ? 'Tocca a te' : `Tocca a ${gs.player(p).name}`, kicker: `Pesca ${gs.drawIndex + 1} di 14`, color: SEAT_LIGHT[p] }, 2200);
     void this.targa.showTurnBanner(p, gs.drawIndex, gs.player(p).name, isMe, this.masthead.seatEl(p));
     this.live.polite(isMe ? 'Tocca a te' : `Turno di ${gs.player(p).name}`);
   }
@@ -484,6 +673,7 @@ export class HUDController {
       return;
     }
     this.sysCorner.setMode('menu');
+    this.lightType?.hide(0.45);
     const mode = this.isLocal(p, gs) ? 'place' : 'watch';
     this.scheda.showDraft(c, p, this.lastPreviews, gs, mode, this.hints.showTips);
   }
@@ -522,10 +712,14 @@ export class HUDController {
   previewSlot(i: number | null): void {
     this.scheda.setHoverCol(i);
     this.table?.highlightCategory(i);
+    this.tetherSlot(i);
   }
 
   rerolled(p: PlayerId, c: CharacterEntry): void {
     this.scheda.hide(true);
+    this.tether.clear();
+    this.lightType?.hide(0.2);
+    this.setBoardTitle(null);
     this.table?.highlightCategory(null);
     this.ticker.push(`Cambio · <b>${esc(c.name)}</b> scartato`, PLAYER_COLORS[p]);
     this.stamp('Scartato', `Nº ${catalogNo(c.id)} · ${c.short ?? c.name}`, p);
@@ -533,6 +727,9 @@ export class HUDController {
 
   placed(_p: PlayerId, _slot: number, _c: CharacterEntry, gs: GameState): void {
     this.scheda.hide(true);
+    this.tether.clear();
+    this.lightType?.hide(0.3);
+    this.setBoardTitle(null);
     this.table?.highlightCategory(null);
     this.update(gs);
   }
@@ -552,6 +749,7 @@ export class HUDController {
   async swapIntro(): Promise<void> {
     this.scheda.hide(true);
     this.closeTeamSheet();
+    this.setBoardTitle({ text: 'Scambio finale', kicker: 'Scambia due lastre della tua squadra, oppure salta', color: GOLD }, 2600);
     await this.targa.showSlate({
       title: 'Scambio finale',
       body: 'Scambia due personaggi della tua squadra, oppure salta',
@@ -600,6 +798,7 @@ export class HUDController {
   }
 
   async showdownIntro(): Promise<void> {
+    this.lightType?.show('showdown', { text: 'Resa dei conti', kicker: 'Sette round, una categoria alla volta', color: GOLD });
     await this.targa.showSlate({
       title: 'Resa dei conti',
       body: 'Sette round, una categoria alla volta',
@@ -614,8 +813,16 @@ export class HUDController {
   async roundPlate(index: number, _code: string, label: string): Promise<void> {
     this.activeRound = index;
     if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
+    this.syncBoard();
     this.table?.highlightCategory(index);
     this.audio.play('round_plate', { volume: 0.85 });
+    // the round's word is written in light above the duel; the slate keeps to a caption under the masthead
+    this.root.dataset.lighttype = '1';
+    this.lightType?.show('showdown', {
+      text: CAT_WORDS[index] ?? label,
+      numeral: String(index + 1).padStart(2, '0'),
+      kicker: `Round ${index + 1} di 7`,
+    });
     await this.targa.showSlate({
       title: CAT_WORDS[index] ?? sentence(label),
       body: `Round ${index + 1} di 7`,
@@ -638,6 +845,7 @@ export class HUDController {
   duelOutcome(r: RoundResult): void {
     this.roundResults[r.index] = r;
     if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
+    this.syncBoard();
     this.duel.duelOutcome(r);
     const word = CAT_WORDS[r.index] ?? `Round ${r.index + 1}`;
     if (r.winner === null) this.live.assertive(`${word}: pari`);
@@ -647,12 +855,16 @@ export class HUDController {
   clearDuel(): void {
     this.duel.clear(true);
     this.targa.hideSlate();
+    this.lightType?.hide(0.25);
+    delete this.root.dataset.lighttype;
     this.table?.highlightCategory(null);
     this.activeRound = null;
     if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, null);
+    this.syncBoard();
   }
 
   async suddenDeathIntro(): Promise<void> {
+    this.lightType?.show('showdown', { text: 'Spareggio', kicker: 'Decidono i capitani', color: '#E6B84C' });
     await this.targa.showSlate({
       title: 'Spareggio',
       body: 'Decidono i capitani',
@@ -677,9 +889,13 @@ export class HUDController {
     this.duel.clear();
     this.targa.clear();
     this.scheda.hide();
+    this.tether.clear();
+    this.lightType?.hide(0.3);
+    delete this.root.dataset.lighttype;
     this.closeTeamSheet();
     this.table?.highlightCategory(null);
     this.update(gs);
+    this.setBoardTitle({ text: `Vince ${gs.player(s.winner).name}`, kicker: s.suddenDeath ? 'Decisa allo spareggio' : 'Fine partita', color: SEAT_LIGHT[s.winner] });
     this.victoryBoard.present(s, gs);
     this.live.assertive(`Vince ${gs.player(s.winner).name}, ${s.scores[0]} a ${s.scores[1]}`);
   }
@@ -713,5 +929,31 @@ export class HUDController {
 
   frame(camera: THREE.PerspectiveCamera): void {
     this.duel.frame(camera);
+  }
+
+  /**
+   * Once a frame, after the rig has moved the camera and before the render: everything pinned to the scene (the
+   * instruments' prints, the tether) is placed for the very frame it is drawn with.
+   */
+  pin(camera: THREE.PerspectiveCamera): void {
+    const inst = this.instruments;
+    if (inst) {
+      // the instruments are the interface on a computer screen; a phone keeps the flat HUD
+      const active = formFactor() === 'desktop';
+      if (active) this.root.dataset.instruments = '1';
+      else delete this.root.dataset.instruments;
+      const t = this.titleMenu.el.classList;
+      inst.frame({
+        menu: this.titleMenu.items,
+        titleOn: !t.contains('va-hidden') && !t.contains('is-exiting') && !t.contains('va-title--lobby'),
+        active,
+        aside: this.root.dataset.inspect === '1' || this.root.dataset.cinema === '1' || this.root.dataset.gallery === '1',
+      });
+    }
+    if (this.tether.active) {
+      const mode = this.scheda.currentMode;
+      if (mode === 'hidden' || mode === 'reveal') this.tether.clear();
+      else this.tether.frame(camera);
+    }
   }
 }
