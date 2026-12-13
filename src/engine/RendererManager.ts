@@ -45,6 +45,7 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { DEVICE } from './device';
 import { Grade } from './grade/Grade';
 import { AGX_EXPOSURE } from './grade/looks';
+import { Shafts, type ShaftLights } from './Shafts';
 import { Shutter, TemporalAA, trail, velocityBlend, velocityOut } from './Temporal';
 
 /**
@@ -207,9 +208,13 @@ export class RendererManager {
   readonly grading = new Grade();
   /**
    * TRAA and motion blur in place of MSAA (`Temporal`): on computers; phones keep MSAA, whose cost does not grow
-   * with the frame's history and whose edges stay put on a small, dense screen. `?aa=msaa|traa` chooses.
+   * with the frame's history and whose edges stay put on a small, dense screen. A browser without WebGPU keeps it
+   * too: its passes take Direct3D's old shader compiler a quarter of a minute at boot. `?aa=msaa|traa` chooses.
    */
   readonly temporal: boolean;
+  /** The post chain draws the light in the air (`Shafts`): its dither needs TRAA. `?shafts=0` turns it off. */
+  readonly volumetric: boolean;
+  private readonly shafts: Shafts[] = [];
   /** The motion blur's shutter (its `strength` scales it, 0 turns it off; `?mblur=0`). */
   readonly shutter = new Shutter();
 
@@ -222,6 +227,8 @@ export class RendererManager {
   quality: QualityTier = 'high';
   private qualityPinned = false;
   private readonly qualityListeners = new Set<(q: QualityTier) => void>();
+  /** Duration of the last animation frame, ms: what the motion on screen took (`Shutter`). */
+  private frameMs = 1000 / 60;
   // handhelds never probe supersampling: the budget, not the GPU, is the limit there
   private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: DEVICE.handheld };
   /** Index into SCALE_LADDER. */
@@ -231,7 +238,8 @@ export class RendererManager {
 
   /* ── ULTRA ── */
   private scene: THREE.Scene | null = null;
-  private camera: THREE.Camera | null = null;
+  private camera: THREE.PerspectiveCamera | null = null;
+  private lights: ShaftLights | null = null;
   private standardGraph: SceneGraph | null = null;
   private ultraGraph: SceneGraph | null = null;
   /** The graph the pipeline draws. */
@@ -260,7 +268,8 @@ export class RendererManager {
     const params = new URLSearchParams(window.location.search);
     const forceWebGL = params.has('webgl') || !('gpu' in navigator);
     const aa = params.get('aa');
-    this.temporal = aa === 'msaa' ? false : aa === 'traa' ? true : !DEVICE.handheld;
+    this.temporal = aa === 'msaa' ? false : aa === 'traa' ? true : !DEVICE.handheld && !forceWebGL;
+    this.volumetric = this.temporal && params.get('shafts') !== '0';
     if (params.get('mblur') === '0') this.shutter.strength = 0;
 
     this.renderer = new THREE.WebGPURenderer({
@@ -336,10 +345,12 @@ export class RendererManager {
   /**
    * Builds the post chain. The standard graph is scene → chroma → bloom → grade; the ULTRA graph (built on demand,
    * see `buildUltra`) feeds the same grade from a scene pass with occlusion, reflections and depth of field.
+   * Under TRAA the chain also draws the light in the air, of `lights` (see `volumetric`).
    */
-  setupPipeline(scene: THREE.Scene, camera: THREE.Camera): void {
+  setupPipeline(scene: THREE.Scene, camera: THREE.PerspectiveCamera, lights: ShaftLights): void {
     this.scene = scene;
     this.camera = camera;
+    this.lights = lights;
     const pipeline = new THREE.RenderPipeline(this.renderer);
     // the chain ends in AgX, the grade's LUT and the sRGB encoding itself (`grade`)
     pipeline.outputColorTransform = false;
@@ -398,22 +409,30 @@ export class RendererManager {
   }
 
   /**
-   * TRAA, then the shutter, on the frame of a scene pass that writes velocities: the frame the grade starts from.
-   * Both read the pass's depth and velocity attachments.
+   * The light in the air, TRAA, then the shutter, on the frame of a scene pass that writes velocities: the frame
+   * the grade starts from. They read the pass's depth and velocity attachments.
    */
   private temporalChain(
     beauty: THREE.Node,
     scenePass: ReturnType<typeof pass>,
-    camera: THREE.Camera,
+    camera: THREE.PerspectiveCamera,
   ): { frame: THREE.TextureNode; taa: TemporalAA; targets: THREE.RenderTarget[]; views: Record<string, THREE.Node> } {
     const depth = scenePass.getTextureNode('depth');
     const motion = scenePass.getTextureNode('velocity');
-    const taa = new TemporalAA(beauty, depth, motion, camera);
+    const shafts = this.volumetric && this.lights ? new Shafts(depth, camera, this.lights) : null;
+    if (shafts) {
+      shafts.quality.value = this.quality === 'low' ? 0.5 : 1;
+      this.shafts.push(shafts);
+    }
+    const taa = new TemporalAA(shafts ? shafts.over(beauty) : beauty, depth, motion, camera);
     const resolved = taa.frame;
-    const views = { velocity: vec4(abs(motion.xy).mul(40), 0, 1), taa: resolved };
-    if (this.shutter.strength === 0) return { frame: resolved, taa, targets: [], views };
-    const blurred = convertToTexture(trail(resolved, motion, this.post.texel, this.shutter)) as THREE.TextureNode & { renderTarget: THREE.RenderTarget };
-    return { frame: blurred, taa, targets: [blurred.renderTarget], views: { ...views, trail: blurred } };
+    const views = { velocity: vec4(abs(motion.xy).mul(40), 0, 1), taa: resolved, ...(shafts && { shafts: shafts.over(vec4(0, 0, 0, 1)) }) };
+    const lit = (taa.beautyNode as THREE.TextureNode & { renderTarget?: THREE.RenderTarget }).renderTarget;
+    const targets = [...(lit ? [lit] : []), ...(shafts?.targets ?? [])];
+    if (this.shutter.strength === 0) return { frame: resolved, taa, targets, views };
+    const swept = trail(resolved, motion, depth, camera, this.shutter);
+    const blurred = convertToTexture(swept.frame) as THREE.TextureNode & { renderTarget: THREE.RenderTarget };
+    return { frame: blurred, taa, targets: [...targets, blurred.renderTarget, ...swept.targets], views: { ...views, trail: blurred } };
   }
 
   /**
@@ -762,8 +781,8 @@ export class RendererManager {
       r.render(scene, camera);
       return;
     }
-    // the shutter follows the real frame time; at a cut the trail is off and TRAA starts a new history
-    if (this.active?.taa && (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.shutter.frame(camera as THREE.PerspectiveCamera)) this.active.taa.restart();
+    // the shutter follows the time the frame covers; at a cut the trail is off and TRAA starts a new history
+    if (this.active?.taa && (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.shutter.frame(camera as THREE.PerspectiveCamera, this.frameMs)) this.active.taa.restart();
     // A background compileAsync (entrance warm-ups, the ShaderGate, the ULTRA switch) can leave the renderer's
     // pre-compile state applied when a frame comes due: three only lifts it around its own time slices, so an
     // await that escapes them, or a compile that throws, hands the frame the compiler's render target, MRT,
@@ -823,6 +842,7 @@ export class RendererManager {
   setQuality(q: QualityTier): void {
     if (q === this.quality) return;
     this.quality = q;
+    for (const s of this.shafts) s.quality.value = q === 'low' ? 0.5 : 1;
     this.applySize(true);
     for (const l of this.qualityListeners) l(q);
   }
@@ -890,6 +910,7 @@ export class RendererManager {
    *    on panels where it adds pixels; the first window that misses ~54 fps falls back and ends the probing.
    */
   sample(ms: number): void {
+    this.frameMs = ms;
     if (this.qualityPinned || this.focus || this.switching) return;
     const f = this.perf;
     if (ms > 250 || document.hidden) {

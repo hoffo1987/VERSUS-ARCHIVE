@@ -122,6 +122,27 @@ export class ShaderGate {
   }
 }
 
+/**
+ * Shows what `root` keeps hidden until its moment (the instruments, the category written in light, the echo of a
+ * slot), so that a boot compile covers it: compiles skip what is not visible. Returns what hides it again.
+ * Anything that holds a light stays hidden: every lit shader is built for the number of lights in the scene.
+ */
+export function unveil(root: THREE.Object3D): () => void {
+  const shown: THREE.Object3D[] = [];
+  root.traverse((o) => {
+    if (o.visible) return;
+    let lit = false;
+    o.traverse((c) => {
+      lit ||= (c as THREE.Light).isLight === true;
+    });
+    if (!lit) shown.push(o);
+  });
+  for (const o of shown) o.visible = true;
+  return () => {
+    for (const o of shown) o.visible = false;
+  };
+}
+
 /* ── shader-structure keys ─────────────────────────────────────────────── */
 
 const MAP_SLOTS = ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'envMap', 'bumpMap', 'lightMap'] as const;

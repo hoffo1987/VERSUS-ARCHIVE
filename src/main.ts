@@ -26,7 +26,7 @@ import { OnlineSession } from './net/OnlineSession';
 import { installFormFactor } from './engine/formFactor';
 import { installFullscreen } from './engine/fullscreen';
 import { DEVICE } from './engine/device';
-import { ShaderGate } from './engine/ShaderGate';
+import { ShaderGate, unveil } from './engine/ShaderGate';
 
 /**
  * VERSUS // ARCHIVE — boot.
@@ -126,7 +126,8 @@ async function boot(): Promise<void> {
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
-  rm.setupPipeline(sm.scene, sm.rig.camera);
+  rm.setupPipeline(sm.scene, sm.rig.camera, sm.shaftLights);
+  sm.setVolumetric(rm.volumetric);
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
   sm.rig.setAspect(rm.size.width / rm.size.height);
 
@@ -207,7 +208,9 @@ async function boot(): Promise<void> {
   curtain.set(0.93, 'shader');
   const fxWarm = vfx.warmup();
   sm.scene.add(fxWarm);
+  const veil = unveil(sm.scene);
   await rm.precompile(sm.scene, sm.scene, sm.rig.camera);
+  veil();
   const warmStage = await factory.warmup();
   // drawn only in the frames hidden by the curtain (warms the shadow-pass variants too), removed below
   if (warmStage) sm.scene.add(warmStage);

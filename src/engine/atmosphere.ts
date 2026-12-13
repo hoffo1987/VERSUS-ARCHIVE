@@ -35,7 +35,7 @@ export interface AtmosphereOptions {
 }
 
 /** Direction the light rakes into the room (xz, unit): slightly across the table, towards the camera. */
-const RAKE = new THREE.Vector2(-0.34, 0.94).normalize();
+export const RAKE = new THREE.Vector2(-0.34, 0.94).normalize();
 const SHAFT_LEN = 21;
 const SHAFT_H = 23;
 
@@ -59,10 +59,17 @@ export class Atmosphere {
   readonly pulseColor = uniform(new THREE.Color('#FFFFFF'));
   /** Second sheet of every shaft + upper mist: dropped on the low quality tier. */
   private readonly extras: THREE.Object3D[] = [];
+  /** The light shafts as sheets: what stands in for `Shafts` where the frame has no TRAA. */
+  private readonly sheets: THREE.Object3D[] = [];
+  /** The light that comes in through the fissures: room ambience and haze flashes. */
+  readonly light: THREE.Node<'vec3'>;
+  private low = false;
+  private volumetric = false;
 
   constructor(o: AtmosphereOptions) {
     this.group.name = 'atmosphere';
-    const lit = this.tint.mul(this.level).add(this.pulseColor.mul(this.pulse).mul(0.75));
+    const lit = this.tint.mul(this.level).add(this.pulseColor.mul(this.pulse).mul(0.75)) as THREE.Node<'vec3'>;
+    this.light = lit;
 
     // ── light shafts: vertical sheets leaving each fissure, with fine internal crepuscular ray striations
     const shaftMat = (gain: number, phase: number): THREE.MeshBasicNodeMaterial => {
@@ -119,6 +126,7 @@ export class Atmosphere {
         sheet.scale.set(centre ? 1 : 0.86, 1, 1);
         sheet.renderOrder = 9;
         this.group.add(sheet);
+        this.sheets.push(sheet);
         if (i === 1) this.extras.push(sheet);
       }
       const pool = new THREE.Mesh(poolGeo, poolMat);
@@ -151,7 +159,19 @@ export class Atmosphere {
   }
 
   setQuality(low: boolean): void {
-    for (const e of this.extras) e.visible = !low;
+    this.low = low;
+    this.show();
+  }
+
+  /** The post chain draws the shafts (`Shafts`): the sheets leave. */
+  setVolumetric(on: boolean): void {
+    this.volumetric = on;
+    this.show();
+  }
+
+  private show(): void {
+    for (const o of this.sheets) o.visible = !this.volumetric;
+    for (const o of this.extras) o.visible = !this.low && !(this.volumetric && this.sheets.includes(o));
   }
 }
 

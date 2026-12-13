@@ -3,6 +3,8 @@ import { BRASS, Enamel, IVORY, Pin, approach, metal, plate } from './kit';
 
 /** distance of the plaques from the lens, world units (nothing of the vault ever comes this close to it) */
 const DEPTH = 2.6;
+/** the lamp that travels with the plaques (the vault's lights are far away from the lens), in camera space */
+const LAMP = { at: new THREE.Vector3(0.3, 1.1, -1.2), color: '#FFF0DC', intensity: 7, distance: 7, decay: 1.6 };
 
 interface Plaque {
   root: THREE.Group;
@@ -32,15 +34,46 @@ export class TitlePlaques {
   private readonly hover = new Set<HTMLElement>();
   private readonly down = new Set<HTMLElement>();
 
-  constructor(camera: THREE.PerspectiveCamera, scene: THREE.Scene) {
+  /** the lamp as it was lent, given back when the plaques leave */
+  private lent: { color: THREE.Color; distance: number; decay: number } | null = null;
+
+  constructor(
+    camera: THREE.PerspectiveCamera,
+    scene: THREE.Scene,
+    private readonly lamp: THREE.PointLight,
+  ) {
     if (!camera.parent) scene.add(camera);
     this.group.name = 'TitlePlaques';
     this.group.visible = false;
+    // the plaques are built over their buttons when the title is laid out: a sample of their materials, never
+    // drawn, is there for the boot to compile (`unveil`)
+    const sample = new THREE.Group();
+    sample.visible = false;
+    for (const m of [this.steel, this.brass, new Enamel(IVORY, 0.74, 'z').material]) sample.add(new THREE.Mesh(plate(1, 0.2, 0.05, 0.018, 0.006), m));
+    this.group.add(sample);
     camera.add(this.group);
-    // a small lamp that travels with them: the vault's lights are far away from the lens
-    const lamp = new THREE.PointLight('#FFF0DC', 7, 7, 1.6);
-    lamp.position.set(0.3, 1.1, -1.2);
-    this.group.add(lamp);
+  }
+
+  /** Takes the lamp while the plaques are up, gives it back as it was when they leave. */
+  private light(camera: THREE.PerspectiveCamera, on: boolean): void {
+    const l = this.lamp;
+    if (on) {
+      if (!this.lent) {
+        this.lent = { color: l.color.clone(), distance: l.distance, decay: l.decay };
+        l.color.set(LAMP.color);
+        l.intensity = LAMP.intensity;
+        l.distance = LAMP.distance;
+        l.decay = LAMP.decay;
+      }
+      camera.updateWorldMatrix(true, false);
+      l.position.copy(LAMP.at).applyMatrix4(camera.matrixWorld);
+    } else if (this.lent) {
+      l.color.copy(this.lent.color);
+      l.intensity = 0;
+      l.distance = this.lent.distance;
+      l.decay = this.lent.decay;
+      this.lent = null;
+    }
   }
 
   private watch(el: HTMLElement): void {
@@ -85,6 +118,7 @@ export class TitlePlaques {
   /** Place the plaques over their buttons and pin the prints (for the camera given to `setView`). */
   frame(camera: THREE.PerspectiveCamera, dt: number, buttons: readonly HTMLElement[], on: boolean): void {
     this.group.visible = on;
+    this.light(camera, on);
     if (!on) return;
     // every read of the layout first, then the writes
     const rects = buttons.map((el) => ({ r: el.getBoundingClientRect(), w: el.offsetWidth, h: el.offsetHeight }));

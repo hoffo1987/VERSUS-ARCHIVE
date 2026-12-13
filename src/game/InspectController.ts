@@ -78,7 +78,7 @@ export class InspectController {
   private lastMove = 0;
   private pinch = 0;
 
-  private readonly lights: { key: THREE.PointLight; rim: THREE.PointLight; fill: THREE.PointLight };
+  private readonly lights: SceneManager['lensLights'];
   private readonly t = {
     fwd: new THREE.Vector3(),
     right: new THREE.Vector3(),
@@ -98,13 +98,7 @@ export class InspectController {
     /** Close-up render quality on / off (RendererManager.setFocus). */
     private readonly focus?: (on: boolean) => void,
   ) {
-    const mk = (hex: string): THREE.PointLight => {
-      const l = new THREE.PointLight(hex, 0, 0, 2);
-      l.name = 'inspect-light';
-      sm.scene.add(l);
-      return l;
-    };
-    this.lights = { key: mk('#FFE9CC'), rim: mk('#9DB6FF'), fill: mk('#FFF4E6') };
+    this.lights = sm.lensLights;
 
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));

@@ -491,6 +491,7 @@ export class HUDController {
     this.instruments ??= new Instruments({
       scene: deps.table.scene,
       camera: deps.rig.camera,
+      lamp: deps.table.lensLights.key,
       root: this.root,
       scheda: this.scheda,
       duel: this.duel,

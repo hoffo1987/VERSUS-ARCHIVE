@@ -112,7 +112,8 @@ export async function runLab(): Promise<void> {
   setSurfaceDetail((rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
   await preloadTableTextures();
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
-  rm.setupPipeline(sm.scene, sm.rig.camera);
+  rm.setupPipeline(sm.scene, sm.rig.camera, sm.shaftLights);
+  sm.setVolumetric(rm.volumetric);
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
   const audio = new AudioManager();
   audio.attachUnlock();

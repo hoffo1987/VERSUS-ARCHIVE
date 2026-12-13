@@ -88,7 +88,8 @@ import {
 import { CATEGORIES } from '../config/categories';
 import { CameraRig } from './CameraRig';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
-import { Atmosphere, PanelSweep, pedestalSpillMaterial } from './atmosphere';
+import { Atmosphere, PanelSweep, RAKE, pedestalSpillMaterial } from './atmosphere';
+import type { ShaftLights } from './Shafts';
 import { n1 } from './noise';
 import { ArchiveWall, applyUplightWash } from './archive';
 
@@ -974,6 +975,11 @@ export class KeyLight {
     this.layoutCone();
   }
 
+  /** The post chain draws the beam (`Shafts`): the cone leaves. */
+  setVolumetric(on: boolean): void {
+    this.cone.visible = !on;
+  }
+
   private layoutCone(): void {
     const dir = _coneDir.subVectors(this.spot.position, this.aimSmooth);
     const h = dir.length();
@@ -1124,6 +1130,16 @@ export class SceneManager implements DiegeticTable {
   /** Group that VFX and slabs can be parented to (world space). */
   readonly fxRoot = new THREE.Group();
   readonly slabRoot = new THREE.Group();
+  /**
+   * Lights for what is held up to the lens: the inspected slab, the title's plaques (which borrow the key). Always in
+   * the scene, at intensity 0 when nobody uses them: the number of lights is part of every lit shader, and one more
+   * light turning up after the boot rebuilt them all (46 pipelines, the title frozen for 7 seconds).
+   */
+  readonly lensLights = {
+    key: new THREE.PointLight('#FFE9CC', 0, 0, 2),
+    rim: new THREE.PointLight('#9DB6FF', 0, 0, 2),
+    fill: new THREE.PointLight('#FFF4E6', 0, 0, 2),
+  };
   readonly dustColor = uniform(new THREE.Color('#FFE6C4'));
   /** Light shafts, floor pools and mist. */
   readonly atmosphere: Atmosphere;
@@ -1235,6 +1251,11 @@ export class SceneManager implements DiegeticTable {
     const fill = new THREE.DirectionalLight('#FFF3E6', 0.24);
     fill.position.set(0, 6, 14);
     scene.add(fill);
+
+    for (const l of Object.values(this.lensLights)) {
+      l.name = 'lens-light';
+      scene.add(l);
+    }
 
     scene.add(this.slabRoot, this.fxRoot);
     this.slabRoot.name = 'slabs';
@@ -1803,6 +1824,21 @@ export class SceneManager implements DiegeticTable {
   }
 
   /* ── public API ─────────────────────────────────────────────── */
+
+  /** The lights whose path through the air the post chain draws (`Shafts`). */
+  get shaftLights(): ShaftLights {
+    return {
+      spot: this.key.spot,
+      beam: { color: this.key.coneColor, gain: this.key.coneOpacity },
+      fissure: { x: SLIT_X[0], z: WALL_Z, floorY: TABLE.floorY, rake: RAKE, light: this.atmosphere.light },
+    };
+  }
+
+  /** The post chain draws the light in the air: the meshes that stood for it leave. */
+  setVolumetric(on: boolean): void {
+    this.key.setVolumetric(on);
+    this.atmosphere.setVolumetric(on);
+  }
 
   /** Pick a slot under normalized device coords. */
   pickSlot(ndc: THREE.Vector2): SlotAnchor | null {

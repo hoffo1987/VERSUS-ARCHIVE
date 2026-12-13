@@ -12,6 +12,8 @@ import { Pin, setView } from './kit';
 export interface InstrumentParts {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
+  /** a light of the lens, free while the title is up (`SceneManager.lensLights`) */
+  lamp: THREE.PointLight;
   /** the HUD's root: the prints live in it, and it carries the state the stylesheet reads */
   root: HTMLElement;
   scheda: Scheda;
@@ -58,7 +60,7 @@ export class Instruments {
     this.deck = new KeyDeck(scene, root, p.scheda.controls, () => p.scheda.current);
     this.counters = new DuelCounters(scene, root);
     this.caption = new Caption(scene, root);
-    this.plaques = new TitlePlaques(p.camera, scene);
+    this.plaques = new TitlePlaques(p.camera, scene, p.lamp);
     root.appendChild(h('div', 'va-prints', null, this.deck.ident, this.caption.el, ...this.counters.prints));
 
     // the seats' buttons lie over their panels on the board
