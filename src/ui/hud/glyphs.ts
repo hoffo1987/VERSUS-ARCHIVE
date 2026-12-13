@@ -86,6 +86,10 @@ const ICONS = {
   check: { s: ['M4.8 12.6l4.6 4.6 9.8-10'] },
   copy: { s: ['M9 9h10.5v10.5H9Z', 'M15 9V4.5H4.5V15H9'] },
   search: { s: ['M20.5 20.5l-5.2-5.2'], c: [[10.2, 10.2, 6.6]] },
+  /** a slab with an orbit around it: «inspect» (turn the slab in your hands), never the search lens */
+  orbit: { s: ['M9 3.5h6v11H9Z', 'M4.3 12.4C2.8 13.1 2 14 2 14.9c0 2.3 4.5 4.1 10 4.1 2.3 0 4.4-.3 6.1-.8', 'M16.3 16.2l2.1 2-2.5 1.7'] },
+  /** a grid of four: every character */
+  grid: { s: ['M4.5 4.5h6v6h-6Z', 'M13.5 4.5h6v6h-6Z', 'M4.5 13.5h6v6h-6Z', 'M13.5 13.5h6v6h-6Z'] },
   star: { f: ['M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z'] },
   pause: { s: ['M9 5v14', 'M15 5v14'] },
   expand: { s: ['M4 9V4h5', 'M15 4h5v5', 'M20 15v5h-5', 'M9 20H4v-5'] },

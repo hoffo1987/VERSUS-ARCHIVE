@@ -30,17 +30,18 @@ export const TITLE_SHOTS: AttractShot[] = [
 
 /**
  * Phone portrait (docs/UI-DESIGN.md «Telefono»): the title column takes the full width (brand on top, menu at the
- * bottom), so every shot keeps the pedestal slab in the middle band, framed for the 390 × 844 portrait frame.
+ * bottom), so every shot keeps the pedestal slab in the free band between them (≈ 20–55 % of the height), framed
+ * for the 390 × 844 portrait frame: the targets sit a little below the slab, which lifts it above the menu.
  */
 export const TITLE_SHOTS_PORTRAIT: AttractShot[] = [
   // three-quarter view from the vermilion end, the same light as the desktop establishing shot
-  { from: { position: [-6.5, 4.0, 6.5], target: [0, 1.2, -0.55], fov: 36 }, to: { position: [-5.4, 3.6, 7.4], target: [0, 1.2, -0.55], fov: 36 }, hold: 13 },
+  { from: { position: [-6.5, 4.0, 6.5], target: [0, 0.85, -0.55], fov: 36 }, to: { position: [-5.4, 3.6, 7.4], target: [0, 0.85, -0.55], fov: 36 }, hold: 13 },
   // low hero push on the pedestal slab
-  { from: { position: [0.6, 1.5, 6.4], target: [0, 1.3, -0.55], fov: 40 }, to: { position: [0.2, 1.65, 5.4], target: [0, 1.35, -0.55], fov: 40 }, hold: 10 },
+  { from: { position: [0.6, 1.5, 6.4], target: [0, 1.05, -0.55], fov: 40 }, to: { position: [0.2, 1.65, 5.4], target: [0, 1.12, -0.55], fov: 40 }, hold: 10 },
   // high slow pass down the long axis, from the vermilion end towards the cobalt one
-  { from: { position: [-11, 8.5, 2.5], target: [0, 0.6, -0.4], fov: 38 }, to: { position: [-9.5, 7.5, 3.5], target: [0.4, 0.6, -0.4], fov: 38 }, hold: 11 },
+  { from: { position: [-11, 8.5, 2.5], target: [0, 0.25, -0.4], fov: 38 }, to: { position: [-9.5, 7.5, 3.5], target: [0.4, 0.25, -0.4], fov: 38 }, hold: 11 },
   // from the cobalt end, light raking across the travertine
-  { from: { position: [9.5, 5.0, 6.0], target: [0, 0.9, -0.5], fov: 36 }, to: { position: [8.0, 4.4, 7.0], target: [0, 0.9, -0.5], fov: 36 }, hold: 11 },
+  { from: { position: [9.5, 5.0, 6.0], target: [0, 0.55, -0.5], fov: 36 }, to: { position: [8.0, 4.4, 7.0], target: [0, 0.55, -0.5], fov: 36 }, hold: 11 },
 ];
 
 const SHOWCASE_EVERY = 11;

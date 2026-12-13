@@ -50,13 +50,20 @@ export class InspectOverlay {
       });
       return b;
     };
+    // the gesture words are printed caps, not <kbd> (the HUD shows <kbd> to keyboard players only); a finger gets
+    // the touch gestures, a mouse or a keyboard the desk ones
+    const item = (only: 'touch' | 'desk', gesture: string, what: string): HTMLLIElement =>
+      h('li', '', { 'data-legend': only }, h('span', 'va-inspect__key', { text: gesture }), what);
     const legend = h(
       'ul',
       'va-inspect__legend',
       { 'aria-label': 'Comandi' },
-      h('li', '', null, h('kbd', '', { text: 'TRASCINA' }), 'ruota'),
-      h('li', '', null, h('kbd', '', { text: 'ROTELLA' }), 'zoom'),
-      h('li', '', null, h('kbd', '', { text: 'MAIUSC + TRASCINA' }), 'sposta'),
+      item('desk', 'Trascina', 'ruota'),
+      item('desk', 'Rotella', 'zoom'),
+      item('desk', 'Maiusc + trascina', 'sposta'),
+      item('touch', 'Trascina', 'ruota'),
+      item('touch', 'Pizzica', 'zoom'),
+      item('touch', 'Due dita', 'sposta'),
     );
     const bar = h(
       'footer',

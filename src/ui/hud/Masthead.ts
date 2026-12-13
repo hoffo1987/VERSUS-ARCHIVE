@@ -43,6 +43,10 @@ export class Masthead {
   private lastActive: PlayerId | null = null;
   private lastMod = '';
   private ro: ResizeObserver | null = null;
+  /** A tap anywhere else closes the rule tip (iOS Safari never focuses a tapped button, so `blur` alone would not). */
+  private readonly onOutsideTip = (e: PointerEvent): void => {
+    if (!this.modBtn.contains(e.target as Node | null)) this.setModTip(false);
+  };
 
   constructor(
     private readonly hudRoot: HTMLElement,
@@ -108,9 +112,9 @@ export class Masthead {
     );
     this.modBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      flag(this.modBtn, 'is-open', !this.modBtn.classList.contains('is-open'));
+      this.setModTip(!this.modBtn.classList.contains('is-open'));
     });
-    this.modBtn.addEventListener('blur', () => flag(this.modBtn, 'is-open', false));
+    this.modBtn.addEventListener('blur', () => this.setModTip(false));
 
     this.mid = h(
       'div',
@@ -251,7 +255,14 @@ export class Masthead {
     requestAnimationFrame(() => this.syncLayout());
   }
 
+  private setModTip(open: boolean): void {
+    flag(this.modBtn, 'is-open', open);
+    if (open) document.addEventListener('pointerdown', this.onOutsideTip, true);
+    else document.removeEventListener('pointerdown', this.onOutsideTip, true);
+  }
+
   dispose(): void {
+    this.setModTip(false);
     this.ro?.disconnect();
   }
 }

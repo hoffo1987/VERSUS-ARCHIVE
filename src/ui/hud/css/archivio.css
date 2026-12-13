@@ -157,8 +157,11 @@
 }
 :root[data-form='phone-landscape'] .va-victory__champ {
   left: calc(100% + 8px);
-  scale: 0.86;
-  transform-origin: left center;
+  /* raised beside the figures: centred on them, the stamp hung over the category strip below */
+  top: 0;
+  translate: 0 -18%;
+  scale: 0.8;
+  transform-origin: left top;
 }
 /* no room beside the score on a portrait phone */
 :root[data-form='phone-portrait'] .va-victory__champ {
