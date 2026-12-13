@@ -90,6 +90,7 @@ import { CameraRig } from './CameraRig';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 import { Atmosphere, PanelSweep, RAKE, pedestalSpillMaterial } from './atmosphere';
 import type { ShaftLights } from './Shafts';
+import { ImpactLight, softenShadow } from './shadows';
 import { n1 } from './noise';
 import { ArchiveWall, applyUplightWash } from './archive';
 
@@ -1140,6 +1141,8 @@ export class SceneManager implements DiegeticTable {
     rim: new THREE.PointLight('#9DB6FF', 0, 0, 2),
     fill: new THREE.PointLight('#FFF4E6', 0, 0, 2),
   };
+  /** The flash of a blow, with shadows (null on phones and without WebGPU). */
+  readonly impact: ImpactLight | null = null;
   readonly dustColor = uniform(new THREE.Color('#FFE6C4'));
   /** Light shafts, floor pools and mist. */
   readonly atmosphere: Atmosphere;
@@ -1247,6 +1250,13 @@ export class SceneManager implements DiegeticTable {
       return s;
     };
     this.sideLights = [mkSide(0), mkSide(1)];
+
+    const webgpu = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
+    if (webgpu && !DEVICE.handheld && new URLSearchParams(location.search).get('shadows') !== 'pcf') {
+      softenShadow(this.key.spot, { lamp: 0.34, search: 6, taps: 8 });
+      for (const s of this.sideLights) softenShadow(s, { lamp: 0.6, search: 5, taps: 6 });
+      this.impact = new ImpactLight(scene);
+    }
 
     const fill = new THREE.DirectionalLight('#FFF3E6', 0.24);
     fill.position.set(0, 6, 14);
@@ -2120,6 +2130,7 @@ export class SceneManager implements DiegeticTable {
     this.pedestal.update(dt);
     this.key.update(dt);
     this.rig.update(dt, t);
+    this.impact?.update();
     // the side lights' soft shadows refresh in turn (30 Hz each at 60 fps): a slab in flight lags one frame
     this.shadowTurn ^= 1;
     this.sideLights[this.shadowTurn as PlayerId].shadow.needsUpdate = true;

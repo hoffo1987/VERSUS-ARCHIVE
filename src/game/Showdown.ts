@@ -78,6 +78,7 @@ export class Showdown {
   /** Drop whatever the showdown left running (table cleared, new match, back to the title). */
   reset(): void {
     for (const fx of [...this.scopes]) fx.dispose();
+    this.sm.impact?.out();
     this.dropVictory();
   }
 
@@ -342,6 +343,7 @@ export class Showdown {
       fx.slash(flareAt, { angle: -0.68 * sign, length: big ? 2.4 : 1.7, width: 0.04, color: wCol, duration: 0.26, intensity: 3.2 });
       fx.burst({ count: 1, at: flareAt, life: 0.24, size: big ? 0.72 : 0.52, endScale: 0.15, color: '#FFF4E4', shape: 'star', intensity: 5.5, spin: 3 });
       fx.light(contact, { color: wCol, intensity: big ? 64 : heavy ? 46 : 36, duration: 0.55, distance: 9 });
+      this.sm.impact?.fire(contact, { color: wCol, intensity: big ? 130 : heavy ? 100 : 75, duration: big ? 0.95 : 0.7 });
       fx.flash(wCol, big ? 0.55 : heavy ? 0.42 : 0.32, 0.3);
       fx.shake(big ? 0.62 : heavy ? 0.52 : 0.42);
       fx.fov(big ? -3 : heavy ? -2.3 : -1.6);
@@ -448,6 +450,7 @@ export class Showdown {
       fx.shockwave(mid, { color: '#FFF2DC', radius: 1.5, duration: 0.4, facing: 'camera', intensity: 2 });
       fx.shockwave([mid.x, 0.06, mid.z], { color: '#FFF2DC', radius: 2.8, duration: 0.6, facing: 'y', intensity: 1.1, thickness: 0.05 });
       fx.light(mid, { color: '#FFE9CF', intensity: 28, duration: 0.45, distance: 8 });
+      this.sm.impact?.fire(mid, { color: '#FFE9CF', intensity: 70, duration: 0.6 });
       fx.shake(0.35);
       fx.hitStop(0.06, 0.05);
       fx.shock(mid, { strength: 0.024, duration: 0.5, radius: 0.7 });

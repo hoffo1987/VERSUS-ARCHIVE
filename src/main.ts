@@ -27,6 +27,7 @@ import { installFormFactor } from './engine/formFactor';
 import { installFullscreen } from './engine/fullscreen';
 import { DEVICE } from './engine/device';
 import { ShaderGate, unveil } from './engine/ShaderGate';
+import { turnShadowDither } from './engine/shadows';
 
 /**
  * VERSUS // ARCHIVE — boot.
@@ -128,6 +129,7 @@ async function boot(): Promise<void> {
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
   rm.setupPipeline(sm.scene, sm.rig.camera, sm.shaftLights);
   sm.setVolumetric(rm.volumetric);
+  turnShadowDither(rm.temporal);
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
   sm.rig.setAspect(rm.size.width / rm.size.height);
 

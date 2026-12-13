@@ -11,6 +11,7 @@ import { preloadTableTextures } from '../engine/tableTextures';
 import { slotCenter, pedestalAnchor } from '../engine/layout';
 import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
+import { turnShadowDither } from '../engine/shadows';
 import { VFXManager } from '../vfx/VFXManager';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
 import { CINEMATIC_IDS, MYTHIC_CINEMATICS } from '../vfx/mythicCinematics';
@@ -114,6 +115,7 @@ export async function runLab(): Promise<void> {
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
   rm.setupPipeline(sm.scene, sm.rig.camera, sm.shaftLights);
   sm.setVolumetric(rm.volumetric);
+  turnShadowDither(rm.temporal);
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
   const audio = new AudioManager();
   audio.attachUnlock();
