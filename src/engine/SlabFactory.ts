@@ -458,6 +458,7 @@ const _partCheck: SlabGeometry[SlabGeoPart] | undefined = undefined;
 void _partCheck;
 /** Slabs alive right now (built, not yet disposed): the ones a detail switch has to re-point. */
 const LIVE_SLABS = new Set<Slab>();
+export const liveSlabs = (): ReadonlySet<Slab> => LIVE_SLABS;
 
 /**
  * Slab tessellation, live: every slab already built swaps to the other geometry set (both are cached), every

@@ -492,6 +492,7 @@ export class HUDController {
       scene: deps.table.scene,
       camera: deps.rig.camera,
       lamp: deps.table.lensLights.key,
+      bounce: deps.table.bounce,
       root: this.root,
       scheda: this.scheda,
       duel: this.duel,

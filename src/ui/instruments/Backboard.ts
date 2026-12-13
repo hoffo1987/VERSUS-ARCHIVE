@@ -204,6 +204,12 @@ export class Backboard {
     this.shown = st;
   }
 
+  /** How much light a seat's panel gives to the table in front of it. */
+  seatLight(p: 0 | 1): number {
+    const st = this.shown;
+    return st && (st.mode === 'duel' || Backboard.lead(st) === p) ? 0.75 : 0;
+  }
+
   /** Who the board is lit for: the seat whose turn it is, or the winner. */
   private static lead(st: BoardState): 0 | 1 | null {
     const [a, b] = st.seats;

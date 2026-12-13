@@ -7,13 +7,16 @@ import { Caption } from './Caption';
 import { DuelCounters } from './DuelCounters';
 import { KeyDeck } from './KeyDeck';
 import { TitlePlaques } from './TitlePlaques';
-import { Pin, setView } from './kit';
+import type { BounceLight } from '../../engine/Bounce';
+import { Pin, SEAT, setView } from './kit';
 
 export interface InstrumentParts {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   /** a light of the lens, free while the title is up (`SceneManager.lensLights`) */
   lamp: THREE.PointLight;
+  /** where the seats' panels give their light to the table (`SceneManager.bounce`) */
+  bounce: BounceLight | null;
   /** the HUD's root: the prints live in it, and it carries the state the stylesheet reads */
   root: HTMLElement;
   scheda: Scheda;
@@ -61,6 +64,7 @@ export class Instruments {
     this.counters = new DuelCounters(scene, root);
     this.caption = new Caption(scene, root);
     this.plaques = new TitlePlaques(p.camera, scene, p.lamp);
+    if (p.bounce) for (const panel of this.counters.panels) p.bounce.register(panel);
     root.appendChild(h('div', 'va-prints', null, this.deck.ident, this.caption.el, ...this.counters.prints));
 
     // the seats' buttons lie over their panels on the board
@@ -71,6 +75,7 @@ export class Instruments {
       const spot = new THREE.Object3D();
       spot.position.set(i === 0 ? -sx : sx, 0, 0.004);
       this.board.face.add(spot);
+      p.bounce?.register({ plane: spot, w: sw, h: f.h, color: new THREE.Color(SEAT[i as 0 | 1]), level: () => this.board.seatLight(i as 0 | 1) });
       return new Pin(el, spot, sw, f.h, f.seat / 2, f.ph / 2, 'xy');
     });
   }

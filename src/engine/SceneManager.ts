@@ -91,6 +91,7 @@ import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 import { Atmosphere, PanelSweep, RAKE, pedestalSpillMaterial } from './atmosphere';
 import type { ShaftLights } from './Shafts';
 import { ImpactLight, softenShadow } from './shadows';
+import { BounceLight } from './Bounce';
 import { n1 } from './noise';
 import { ArchiveWall, applyUplightWash } from './archive';
 
@@ -1143,6 +1144,8 @@ export class SceneManager implements DiegeticTable {
   };
   /** The flash of a blow, with shadows (null on phones and without WebGPU). */
   readonly impact: ImpactLight | null = null;
+  /** The light that slabs, panels and decks give back to the table (null on phones and without WebGPU; `?bounce=0`). */
+  readonly bounce: BounceLight | null = null;
   readonly dustColor = uniform(new THREE.Color('#FFE6C4'));
   /** Light shafts, floor pools and mist. */
   readonly atmosphere: Atmosphere;
@@ -1252,10 +1255,26 @@ export class SceneManager implements DiegeticTable {
     this.sideLights = [mkSide(0), mkSide(1)];
 
     const webgpu = (renderer.backend as unknown as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
-    if (webgpu && !DEVICE.handheld && new URLSearchParams(location.search).get('shadows') !== 'pcf') {
+    const params = new URLSearchParams(location.search);
+    if (webgpu && !DEVICE.handheld && params.get('shadows') !== 'pcf') {
       softenShadow(this.key.spot, { lamp: 0.34, search: 6, taps: 8 });
       for (const s of this.sideLights) softenShadow(s, { lamp: 0.6, search: 5, taps: 6 });
       this.impact = new ImpactLight(scene);
+    }
+    if (webgpu && !DEVICE.handheld && params.get('bounce') !== '0') {
+      const bounce = new BounceLight();
+      this.bounce = bounce;
+      scene.add(bounce);
+      // the cream decks, lit by the side lights, send their light up
+      for (const p of [0, 1] as PlayerId[]) {
+        const b = panelBounds(p);
+        const plane = new THREE.Object3D();
+        plane.rotation.x = -Math.PI / 2;
+        plane.position.set((b.x0 + b.x1) / 2, PANEL_TOP, (b.z0 + b.z1) / 2);
+        scene.add(plane);
+        const color = new THREE.Color('#E9DDC9').lerp(new THREE.Color(PLAYER_COLORS[p]), 0.22);
+        bounce.register({ plane, w: b.x1 - b.x0, h: b.z1 - b.z0, color, level: () => (this.sideLights[p].intensity / this.baseSide) * 0.34 });
+      }
     }
 
     const fill = new THREE.DirectionalLight('#FFF3E6', 0.24);
@@ -1819,6 +1838,8 @@ export class SceneManager implements DiegeticTable {
     const low = tier === 'low';
     const ultra = tier === 'ultra';
     this.atmosphere.setQuality(low);
+    // ULTRA's screen-space reflections already mirror the slabs in the metals
+    if (this.bounce) this.bounce.gloss.value = ultra ? 0.5 : 1;
     if (this.dust) this.dust.count = low ? 260 : 520;
     const key = this.key.spot.shadow;
     // handhelds: half-size maps (fill rate and memory; on a phone screen the softer edge does not show)
@@ -2131,6 +2152,7 @@ export class SceneManager implements DiegeticTable {
     this.key.update(dt);
     this.rig.update(dt, t);
     this.impact?.update();
+    this.bounce?.update(dt);
     // the side lights' soft shadows refresh in turn (30 Hz each at 60 fps): a slab in flight lags one frame
     this.shadowTurn ^= 1;
     this.sideLights[this.shadowTurn as PlayerId].shadow.needsUpdate = true;

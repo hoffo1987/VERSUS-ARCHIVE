@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { darkSteelMaterial, emissiveMaterial, gunmetalMaterial, type EmissiveHandle } from '../../engine/materials';
+import type { BouncePanel } from '../../engine/Bounce';
 import type { Duel } from '../hud/Duel';
 import { flag, h, setText } from '../hud/dom';
 import { fitText } from '../hud/fit';
@@ -24,6 +25,9 @@ interface Unit {
   num: HTMLElement;
   parts: HTMLElement;
   pin: Pin;
+  body: THREE.Object3D;
+  /** light its plate gives */
+  shine: number;
   sig: string;
   shownNum: string;
   shownParts: string;
@@ -41,6 +45,8 @@ const PART_ICON: Record<string, IconName> = { 'is-synergy': 'link', 'is-captain'
  */
 export class DuelCounters {
   readonly prints: HTMLElement[];
+  /** The enamelled plates, as lights for the table in front of them. */
+  readonly panels: BouncePanel[];
   private readonly units: [Unit, Unit];
   private rise = 0;
   private lit = false;
@@ -91,10 +97,11 @@ export class DuelCounters {
         parts,
         h('div', 'vd__win', null, inkIcon('crown')),
       );
-      return { group, face, lamp, el, name, num, parts, pin: new Pin(el, body, GW, GH, PX[0], PX[1], 'xy', 0.002), sig: '', shownNum: '', shownParts: '' };
+      return { group, face, lamp, el, name, num, parts, pin: new Pin(el, body, GW, GH, PX[0], PX[1], 'xy', 0.002), body, shine: 1.2, sig: '', shownNum: '', shownParts: '' };
     };
     this.units = [make(0), make(1)];
     this.prints = this.units.map((u) => u.el);
+    this.panels = this.units.map((u, p) => ({ plane: u.body, w: GW, h: GH, color: new THREE.Color(SEAT[p as 0 | 1]), level: () => u.shine }));
   }
 
   step(dt: number, duel: Duel, on: boolean): void {
@@ -111,6 +118,7 @@ export class DuelCounters {
       const card = duel.cards[p];
       const win = card.root.classList.contains('is-win');
       const lose = card.root.classList.contains('is-lose');
+      u.shine = lose ? 0 : win ? 1.6 : 1.2;
       if (lose) u.face.paint(COAL, 0.2);
       else u.face.paint(SEAT[p], win ? 1.0 : 0.8);
       u.lamp.color.value.set(win ? '#FFD27A' : SEAT_LIGHT[p]);
