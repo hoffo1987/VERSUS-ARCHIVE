@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { abs, clamp, float, floor, fract, mix, sin, smoothstep, step, texture, uniform, uv, vec3 } from 'three/tsl';
 import { darkSteelMaterial, emissiveMaterial, gunmetalMaterial, type EmissiveHandle } from '../../engine/materials';
 import { ensureFonts } from '../../engine/textures';
 import { TABLE } from '../../engine/layout';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
-import { PAPER, SEAT, SEAT_LIGHT, Screen, blend, displayMaterial, ensureFaces, face, fitFace, frame, metal, plate } from './kit';
+import { BoardWave, type WaveSpec } from './BoardWave';
+import { GOLD, PAPER, SEAT, SEAT_LIGHT, Screen, blend, displayMaterial, ensureFaces, face, fitFace, frame, metal, plate } from './kit';
 
 export interface BoardSeat {
   name: string;
@@ -53,7 +53,11 @@ const PX_W = 4096;
 const PX_H = Math.round((PX_W * SH) / SW);
 /** how far the board leans back, so that it faces the tactical camera without turning its back to the low ones */
 const LEAN = THREE.MathUtils.degToRad(27);
-const COLS = 56;
+/** the light a wave carries when no colour is its own: warm, like the display's white */
+const WARM = '#FFE3B8';
+/** the end lamps: lit for the seat whose turn it is (or that won), low otherwise */
+const LAMP_ON = 2.6;
+const LAMP_OFF = 0.45;
 
 /** the seats' colours as large lit fields: deeper than in print, or the light they give washes them out */
 const DEEP = ['#DB2410', '#0F45E6'] as const;
@@ -76,8 +80,10 @@ const SEAT_W = 1060;
  * seat can still use); between them the counter of the draws, or the one big word of the moment.
  *
  * It is a texture, not page: slabs, sparks and smoke pass in front of it. `displayMaterial` keeps its colours
- * true through the renderer's grade. Redrawn only when the state changes; the new frame drops in column by
- * column, like a flap board.
+ * true through the renderer's grade. Redrawn only when the state changes, and the new frame arrives as a wave of
+ * light through what changed (`BoardWave`): a ring opening from the middle when the mode changes, a slanted front
+ * in the new seat's colour crossing the board when the turn passes, a ripple where a mark lights up. Changes made
+ * in the same moment arrive as one wave; one that comes while a wave runs hurries it to its end, then follows.
  */
 export class Backboard {
   readonly group = new THREE.Group();
@@ -85,14 +91,15 @@ export class Backboard {
   readonly face = new THREE.Group();
   static readonly FACE = { w: SW, h: SH, pw: PX_W, ph: PX_H, seat: SEAT_W, pad: PAD } as const;
 
-  private readonly cur = new Screen(PX_W, PX_H, BG);
-  private readonly next = new Screen(PX_W, PX_H, BG);
-  private readonly flip = uniform(0);
+  private readonly wave = new BoardWave(new Screen(PX_W, PX_H, BG), new Screen(PX_W, PX_H, BG), SW / SH);
   private readonly lamps: [EmissiveHandle, EmissiveHandle];
-  private tween: gsap.core.Tween | null = null;
+  /** the latest state asked for, and the one the display shows (or is turning into) */
   private state: BoardState | null = null;
+  private shown: BoardState | null = null;
   private sig = '';
   private ready = false;
+  private queued = false;
+  private animate = true;
 
   constructor(scene: THREE.Scene) {
     const g = this.group;
@@ -125,20 +132,12 @@ export class Backboard {
     add(frame(SW + 0.1, SH + 0.1, 0.05, 0.022), brass, 0, cy, 0, false);
 
     // the display
-    const u = uv();
-    const col = floor(u.x.mul(COLS));
-    const lag = fract(sin(col.mul(12.9898)).mul(43758.5453)).mul(0.45);
-    const p = clamp(this.flip.mul(1.45).sub(lag), 0, 1);
-    const drop = float(1).sub(u.y);
-    const incoming = step(drop, p);
-    const edge = smoothstep(float(0.05), float(0), abs(drop.sub(p))).mul(step(0.002, p)).mul(step(p, 0.998));
-    const shown = mix(texture(this.cur.map, u).rgb, texture(this.next.map, u).rgb, incoming).add(vec3(0.14).mul(edge));
     this.face.position.set(0, cy, 0.012);
-    this.face.add(new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), displayMaterial(shown)));
+    this.face.add(new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), displayMaterial(this.wave.content, this.wave.light)));
     g.add(this.face);
 
     // a lamp at each end, in the seat's light
-    this.lamps = [emissiveMaterial(SEAT_LIGHT[0], 0.5), emissiveMaterial(SEAT_LIGHT[1], 0.5)];
+    this.lamps = [emissiveMaterial(SEAT_LIGHT[0], LAMP_OFF), emissiveMaterial(SEAT_LIGHT[1], LAMP_OFF)];
     const lamp = new THREE.BoxGeometry(0.05, SH * 0.72, 0.03);
     add(lamp, this.lamps[0].material, -(SW / 2 + 0.15), cy, 0.014, false);
     add(lamp, this.lamps[1].material, SW / 2 + 0.15, cy, 0.014, false);
@@ -146,51 +145,119 @@ export class Backboard {
     scene.add(g);
     void Promise.all([ensureFonts(), ensureFaces()]).then(() => {
       this.ready = true;
-      if (this.state) this.paint(this.state, false);
+      if (this.state) {
+        this.animate = false;
+        this.flush();
+      }
     });
   }
 
-  /** Show `state`; unchanged states cost nothing. */
+  /** Show `state`; unchanged states cost nothing. Several calls in the same moment make one change. */
   set(state: BoardState, animate = true): void {
     const sig = JSON.stringify(state);
     if (sig === this.sig) return;
     this.sig = sig;
     this.state = state;
-    if (this.ready) this.paint(state, animate);
-  }
-
-  private paint(state: BoardState, animate: boolean): void {
-    // whatever was falling into place lands at once
-    if (this.tween) {
-      this.tween.kill();
-      this.tween = null;
-      this.land();
-    }
-    this.draw(this.next.ctx, state);
-    this.next.commit();
-    for (const p of [0, 1] as const) this.lamps[p].intensity.value = state.seats[p].active || state.seats[p].winner ? 2.6 : 0.45;
-    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!animate || calm) {
-      this.land();
-      return;
-    }
-    this.flip.value = 0;
-    this.tween = gsap.to(this.flip, {
-      value: 1,
-      duration: 0.42,
-      ease: 'power1.inOut',
-      onComplete: () => {
-        this.tween = null;
-        this.land();
-      },
+    // in a batch, one change asked for at once makes the whole batch land at once
+    this.animate = this.queued ? this.animate && animate : animate;
+    if (!this.ready || this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      this.flush();
     });
   }
 
-  /** The incoming frame becomes the current one. */
-  private land(): void {
-    this.cur.ctx.drawImage(this.next.canvas, 0, 0);
-    this.cur.commit();
-    this.flip.value = 0;
+  private flush(): void {
+    const st = this.state;
+    if (!st || st === this.shown) return;
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!this.animate || calm) {
+      this.wave.cut();
+      this.paint(st);
+      this.wave.land();
+      this.lampsTo(st, null, 0);
+      return;
+    }
+    // a wave is running: it hurries to its end, then this state follows (see `start`)
+    if (this.wave.running) {
+      this.wave.rush();
+      return;
+    }
+    this.start(st);
+  }
+
+  private start(st: BoardState): void {
+    const spec = this.waveFor(this.shown, st);
+    this.paint(st);
+    this.lampsTo(st, spec, spec.duration);
+    this.wave.play(spec, () => {
+      if (this.state && this.state !== this.shown) this.start(this.state);
+    });
+  }
+
+  /** Draw `st` as the next frame. */
+  private paint(st: BoardState): void {
+    this.draw(this.wave.next.ctx, st);
+    this.draw(this.wave.nextSketch, st);
+    this.wave.next.commit();
+    this.shown = st;
+  }
+
+  /** Who the board is lit for: the seat whose turn it is, or the winner. */
+  private static lead(st: BoardState): 0 | 1 | null {
+    const [a, b] = st.seats;
+    return a.active || a.winner ? 0 : b.active || b.winner ? 1 : null;
+  }
+
+  /** How the change from `prev` to `st` travels across the board. */
+  private waveFor(prev: BoardState | null, st: BoardState): WaveSpec {
+    const lead = Backboard.lead(st);
+    if (!prev || prev.mode !== st.mode) {
+      const tint = st.mode === 'final' && lead !== null ? SEAT_LIGHT[lead] : st.mode === 'duel' ? GOLD : WARM;
+      return { kind: 'radial', origin: [0.5, 0.5], tint, fill: 1, glow: 1.15, duration: 1.05 };
+    }
+    // the turn passes: a front leaves the seat that played in its colour and reaches the other in the other's
+    const before = Backboard.lead(prev);
+    if (lead !== null && before !== lead) {
+      const from = before !== null ? SEAT_LIGHT[before] : WARM;
+      return { kind: 'sweep', dir: lead === 1 ? 1 : -1, tint: from, tintTo: SEAT_LIGHT[lead], fill: 1, glow: 1, duration: 1.05 };
+    }
+    const said = (t: BoardTitle | null): string => (t ? `${t.text}\u0000${t.kicker ?? ''}` : '');
+    if (said(prev.title) !== said(st.title)) {
+      return { kind: 'radial', origin: [0.5, 0.55], tint: st.title?.color ?? prev.title?.color ?? WARM, fill: 0, glow: 0.95, duration: 0.9 };
+    }
+    if ((prev.event?.text ?? '') !== (st.event?.text ?? '')) {
+      return { kind: 'radial', origin: [0.5, 0.6], tint: st.event?.color || WARM, fill: 0, glow: 0.85, duration: 0.85 };
+    }
+    return { kind: 'local', tint: WARM, fill: 0, glow: 0.8, duration: 0.62 };
+  }
+
+  /**
+   * The end lamps follow the wave: the seat that hands over dims as the front leaves it, the one that takes over
+   * flares as the front reaches it, then settles.
+   */
+  private lampsTo(st: BoardState, spec: WaveSpec | null, duration: number): void {
+    for (const p of [0, 1] as const) {
+      const lamp = this.lamps[p].intensity;
+      const s = st.seats[p];
+      const to = s.active || s.winner ? LAMP_ON : LAMP_OFF;
+      gsap.killTweensOf(lamp);
+      if (!spec) {
+        lamp.value = to;
+        continue;
+      }
+      if (Math.abs(lamp.value - to) < 0.01) continue;
+      // when the front gets to this end of the board
+      const at = spec.kind === 'sweep' ? ((spec.dir === 1) === (p === 1) ? 0.68 : 0.06) : spec.kind === 'radial' && spec.fill > 0 ? 0.5 : 0.2;
+      const delay = duration * at;
+      if (to > lamp.value) {
+        gsap
+          .timeline()
+          .to(lamp, { value: to * 1.7, duration: 0.16, delay, ease: 'power2.out' })
+          .to(lamp, { value: to, duration: 0.55, ease: 'sine.inOut' });
+      } else gsap.to(lamp, { value: to, duration: 0.4, delay, ease: 'sine.inOut' });
+    }
   }
 
   /* ── drawing ─────────────────────────────────────────────────────────── */

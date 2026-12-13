@@ -182,11 +182,15 @@ export const displayColor = Fn(([c]: [THREE.Node<'vec3'>]) => {
   return pow(s.div(max(sqrt(vig), 0.7)).div(0.18), vec3(1 / CONTRAST)).mul(0.18);
 });
 
-/** A lit display showing `map` in its true colours, with the faint sheen of its glass at grazing angles. */
-export function displayMaterial(show: THREE.Node<'vec3'>): THREE.MeshBasicNodeMaterial {
+/**
+ * A lit display showing `show` in its true colours, with the faint sheen of its glass at grazing angles. `light`,
+ * scene-referred, is added past the colour correction: it can be brighter than the display's white, and bloom.
+ */
+export function displayMaterial(show: THREE.Node<'vec3'>, light?: THREE.Node<'vec3'>): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ fog: false });
   const graze = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 4);
-  m.colorNode = displayColor(show.mul(0.72)).add(vec3(0.5, 0.45, 0.38).mul(graze.mul(0.12)));
+  const lit = displayColor(show.mul(0.72)).add(vec3(0.5, 0.45, 0.38).mul(graze.mul(0.12)));
+  m.colorNode = light ? lit.add(light) : lit;
   m.name = 'instrument-display';
   return m;
 }
