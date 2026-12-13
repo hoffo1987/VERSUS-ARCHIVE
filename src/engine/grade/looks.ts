@@ -157,7 +157,7 @@ export type Moment = 'draft' | 'title' | 'showdown' | 'sudden' | 'mythic' | 'vic
 export const LOOKS: Record<Moment, Look | null> = {
   draft: null,
   // the title: a solemn print, matte blacks, steel in the shadows and lamp-light in the highlights, colour held back
-  title: { chroma: 0.86, fade: 0.035, shadows: 0.96, highlights: 0.97, shadowTint: { color: STEEL, amount: 0.012 }, highlightTint: { color: WARM, amount: 0.012 } },
+  title: { chroma: 0.86, fade: 0.025, shadows: 0.96, highlights: 0.97, shadowTint: { color: STEEL, amount: 0.012 }, highlightTint: { color: WARM, amount: 0.012 } },
   // the showdown: harder light, denser shadows, the two seats' colours to the front
   showdown: { shadows: 1.14, highlights: 1.07, chroma: 1.02, bands: seatBands(1.16), shadowTint: { color: STEEL, amount: 0.006 }, highlightTint: { color: WARM, amount: 0.01 } },
   // sudden death: the colour drains from the vault, only the two seats and the brass keep theirs
