@@ -7,7 +7,7 @@
    So: 30 px here is 15–20 px on screen. Nothing that has to be read is set under 21 px.
    Type is Archivo, wide and heavy for names and words; sentence case; no small capitals, no monospace.
    ────────────────────────────────────────────────────────────────────────── */
-.va-hud:not([data-instruments='1']) :is(.va-prints, .vk, .vk-act) {
+.va-hud:not([data-instruments='1']) :is(.va-prints, .vk, .vk-act, .vk-glint) {
   display: none !important;
 }
 .va-plaque-btn__face {
@@ -98,17 +98,43 @@
   transform-origin: 0 0;
   will-change: transform;
   pointer-events: none;
-  transition: opacity 110ms ease-out;
+  /* never the flat console's own transitions: the pin writes `transform` every frame */
+  transition: none;
 }
-.va-hud[data-instruments='1'] .va-tile > :not(.vk),
-.va-hud[data-instruments='1'] :is(.va-dock__reroll, [data-confirm], [data-pass]) > :not(.vk-act) {
+.va-hud[data-instruments='1'] .va-tile > :not(.vk, .vk-glint),
+.va-hud[data-instruments='1'] :is(.va-dock__reroll, [data-confirm], [data-pass]) > :not(.vk-act, .vk-glint) {
   display: none !important;
 }
-/* the drawer is home: the print comes up, key after key */
-.va-hud[data-instruments='1'][data-deck='1'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]) {
+/* the drawer is home: the print is up (the light along the deck brings each one: DeckLight); `out`: it is going
+   back into light, and nothing on it can be pressed */
+.va-hud[data-instruments='1']:is([data-deck='1'], [data-deck='out']) .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]) {
   opacity: 1 !important;
   pointer-events: auto;
-  transition: opacity 180ms ease-out calc(var(--i, 7) * 20ms);
+}
+.va-hud[data-instruments='1'][data-deck='out'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]) {
+  pointer-events: none !important;
+}
+/* the band of light that crosses a print as a front passes (PrintFlux): three bands wide (BAND = 230 px), the
+   light in the middle one, moved along by `background-position` */
+.vk-glint {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+      100deg,
+      transparent 0% 33%,
+      color-mix(in srgb, var(--wave, #ffe3b8) 34%, transparent) 43%,
+      rgb(255 246 230 / 0.8) 50%,
+      color-mix(in srgb, var(--wave, #ffe3b8) 34%, transparent) 57%,
+      transparent 67% 100%
+    )
+    -460px 0 / 690px 100% no-repeat;
+}
+.vid > .vk-glint {
+  border-radius: 10px;
 }
 .va-hud[data-instruments='1'] .va-dock__reroll,
 .va-hud[data-instruments='1'] .va-dossier :is([data-confirm], [data-pass]) {
@@ -483,9 +509,11 @@
   color: var(--paper);
   font-family: var(--ff);
 }
-.va-hud[data-deck='1'] .vid {
+.vid {
+  transition: none;
+}
+.va-hud:is([data-deck='1'], [data-deck='out']) .vid {
   opacity: 1;
-  transition: opacity 180ms ease-out;
 }
 .vid__pic {
   position: relative;
@@ -1071,5 +1099,14 @@
   .vid__ask::before,
   .vd.is-win .vd__win {
     animation: none;
+  }
+  /* no light along the deck: the print fades in and out */
+  .va-hud[data-instruments='1'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]),
+  .vid {
+    transition: opacity 110ms ease-out;
+  }
+  .va-hud[data-instruments='1'][data-deck='1'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]),
+  .va-hud[data-deck='1'] .vid {
+    transition: opacity 180ms ease-out calc(var(--i, 7) * 20ms);
   }
 }

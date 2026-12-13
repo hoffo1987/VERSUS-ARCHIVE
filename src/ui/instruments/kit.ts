@@ -118,6 +118,8 @@ export class Enamel {
   readonly material: THREE.MeshStandardNodeMaterial;
   private readonly color: THREE.UniformNode<'color', THREE.Color>;
   private readonly glow: THREE.UniformNode<'float', number>;
+  /** light passing over the surface (a wave along the deck): added on top, it can bloom */
+  private readonly flareU = uniform(new THREE.Color(0, 0, 0));
   private readonly want = new THREE.Color();
   private wantGlow: number;
 
@@ -130,7 +132,7 @@ export class Enamel {
     const face = smoothstep(float(0.35), float(0.98), axis === 'y' ? normalLocal.y : normalLocal.z);
     // the read side takes little of the lamps, the bevels and the sides take them in full: the form stays legible
     m.colorNode = this.color.mul(mix(float(1), float(0.3), face));
-    m.emissiveNode = this.color.mul(this.glow).mul(face.mul(0.86).add(0.14));
+    m.emissiveNode = this.color.mul(this.glow).mul(face.mul(0.86).add(0.14)).add(this.flareU.mul(face.mul(0.75).add(0.25)));
     m.name = 'instrument-enamel';
     this.material = m;
   }
@@ -138,6 +140,11 @@ export class Enamel {
   paint(color: string, glow: number): void {
     this.want.set(color);
     this.wantGlow = glow;
+  }
+
+  /** Light passing over it: `color` × `k` (0 = none). */
+  flare(color: THREE.Color, k: number): void {
+    this.flareU.value.copy(color).multiplyScalar(k);
   }
 
   step(dt: number, rate = 14): void {
