@@ -84,7 +84,7 @@ export class Gallery {
     this.searchInput = h('input', 'va-input va-gallery__search', {
       type: 'search',
       'data-q': '',
-      placeholder: 'Cerca per nome o serie',
+      placeholder: 'Cerca nome o serie',
       autocomplete: 'off',
       spellcheck: 'false',
       'aria-label': 'Cerca un personaggio',
@@ -129,8 +129,8 @@ export class Gallery {
       null,
       h('div', 'va-gallery__top', null, closeBtn, h('div', 'va-gallery__titles', null, h('h2', 'va-gallery__title', { text: 'Archivio' }), this.countEl)),
       h('label', 'va-gallery__searchwrap', null, icon('search', 'va-ico va-gallery__searchico'), this.searchInput),
-      mediumRow,
-      rarityRow,
+      // one block for both rows of pills: on a phone held upright they slide sideways on a single row
+      h('div', 'va-gallery__filters', null, mediumRow, rarityRow),
     );
 
     this.gridEl = h('div', 'va-grid', { 'data-grid': '' });
@@ -192,7 +192,7 @@ export class Gallery {
     this.replayBtn = h(
       'button',
       'va-key va-key--brass va-gallery__play',
-      { type: 'button', 'data-replay': '', 'data-play': '' },
+      { type: 'button', 'data-replay': '', 'data-play': '', 'aria-label': 'Guarda l’entrata' },
       icon('play'),
       h('span', '', { text: 'Guarda l’entrata' }),
     );
@@ -204,7 +204,7 @@ export class Gallery {
     this.inspectBtn = h(
       'button',
       'va-key va-gallery__inspect',
-      { type: 'button', 'data-inspect-open': '', title: 'Porta la lastra vicino alla camera e ruotala (I)' },
+      { type: 'button', 'data-inspect-open': '', title: 'Porta la lastra vicino alla camera e ruotala (I)', 'aria-label': 'Ispeziona la lastra' },
       icon('search'),
       h('span', '', { text: 'Ispeziona' }),
       h('kbd', '', { text: 'I' }),

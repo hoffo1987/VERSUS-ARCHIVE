@@ -38,6 +38,9 @@
   position: absolute;
   left: 50%;
   translate: -50% 0;
+  /* absolutely placed at 50 %: without this the pill would shrink to half the width and break into three lines */
+  width: max-content;
+  max-width: calc(var(--hud-w) - 2 * var(--edge));
   bottom: calc(var(--edge) + 12px + env(safe-area-inset-bottom, 0px));
   z-index: 6;
 }

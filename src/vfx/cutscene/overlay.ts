@@ -378,7 +378,10 @@ export interface CaptionOptions {
   color?: string;
 }
 
-/** A subtitle in the letterbox bar, typed in like a film's captions. Returns its duration (s). */
+/**
+ * A subtitle in the letterbox bar, typed in like a film's captions. Returns its duration (s). The type follows the
+ * width and, on a phone held upright (narrow but with tall bars), the bar's height, so it never drops to 9 px there.
+ */
 export function caption(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CaptionOptions & { primary: string }): number {
   const root = overlayRoot(fx);
   const box = el(
@@ -405,7 +408,7 @@ export function caption(fx: FxScope, tl: gsap.core.Timeline, t: number, o: Capti
       'div',
       {
         fontFamily: OVERLAY_FONTS.mono,
-        fontSize: 'clamp(9px, 1.05vw, 13px)',
+        fontSize: 'clamp(9px, max(1.05vw, 1.3vh), 13px)',
         letterSpacing: '0.28em',
         textTransform: 'uppercase',
         color: o.color ?? o.primary,
@@ -420,7 +423,7 @@ export function caption(fx: FxScope, tl: gsap.core.Timeline, t: number, o: Capti
     {
       fontFamily: OVERLAY_FONTS.archivo,
       fontWeight: '600',
-      fontSize: 'clamp(13px, 2.05vw, 28px)',
+      fontSize: 'clamp(13px, max(2.05vw, 1.95vh), 28px)',
       lineHeight: '1.15',
       color: '#F2EDE4',
       letterSpacing: '0.005em',
@@ -433,7 +436,7 @@ export function caption(fx: FxScope, tl: gsap.core.Timeline, t: number, o: Capti
       'div',
       {
         fontFamily: /[぀-ヿ一-鿿]/.test(o.original) ? OVERLAY_FONTS.cjk : OVERLAY_FONTS.mono,
-        fontSize: 'clamp(9px, 1.1vw, 14px)',
+        fontSize: 'clamp(9px, max(1.1vw, 1.3vh), 14px)',
         letterSpacing: '0.12em',
         color: 'rgba(242,237,228,0.55)',
       },

@@ -2868,6 +2868,11 @@
 .va-gallery__search {
   padding-left: 40px;
 }
+.va-gallery__filters {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
 .va-pills {
   display: flex;
   flex-wrap: wrap;
@@ -3260,9 +3265,36 @@
 @media (prefers-reduced-motion: reduce) {
   .va-inspect { animation: none; }
 }
+.va-inspect__key {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: rgb(242 237 228 / 0.1);
+  box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(242 237 228 / 0.16);
+  color: var(--paper);
+  font-weight: 750;
+  letter-spacing: 0.06em;
+}
+/* the legend speaks the input in use: gestures for a finger, mouse and keys otherwise */
+.va-inspect__legend [data-legend='touch'],
+:root[data-input='touch'] .va-inspect__legend [data-legend='desk'] {
+  display: none;
+}
+:root[data-input='touch'] .va-inspect__legend [data-legend='touch'] {
+  display: inline-flex;
+}
 @media (max-width: 760px) {
   .va-inspect__legend { display: none; }
   .va-inspect__bar { justify-content: center; }
+  /* a phone: the gestures are the only way to turn the slab, so their legend stays (compact, above the keys) */
+  :root[data-input='touch'] .va-inspect__legend {
+    display: flex;
+    justify-content: center;
+    gap: 6px 12px;
+    padding: 6px 10px;
+  }
 }
 
 /* ── sealed stats (draft, final swap, unopened gallery files): values appear only in the showdown ── */
