@@ -34,8 +34,11 @@ import {
   convertToTexture,
   builtinAOContext,
   passTexture,
+  type rtt,
   agxToneMapping,
   sRGBTransferOETF,
+  interleavedGradientNoise,
+  screenCoordinate,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -47,6 +50,7 @@ import { Grade } from './grade/Grade';
 import { AGX_EXPOSURE } from './grade/looks';
 import { Shafts, type ShaftLights } from './Shafts';
 import { Shutter, TemporalAA, trail, velocityBlend, velocityOut } from './Temporal';
+import { setDetail } from './detail';
 
 /**
  * Ceiling for scene radiance entering the post chain. Legit highlights (kintsugi, flashes, lamp lens) stay far below.
@@ -66,8 +70,8 @@ function finiteColor(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
 export type BackendKind = 'webgpu' | 'webgl2';
 /**
  * Render quality tier. 'low' trades resolution and a few atmospheric layers for frame rate; 'ultra' is the opt-in
- * showcase mode (see `setUltra`): ambient occlusion, screen-space reflections, depth of field, supersampling,
- * larger shadow maps and finer slab geometry.
+ * showcase mode (see `setUltra`): ambient occlusion, screen-space reflections, depth of field, a scene drawn with
+ * more pixels, larger shadow maps and finer slab geometry.
  */
 export type QualityTier = 'ultra' | 'high' | 'low';
 
@@ -85,7 +89,7 @@ export interface PostUniforms {
   saturation: THREE.UniformNode<'float', number>;
   /** 0..1 vignette amount. */
   vignette: THREE.UniformNode<'float', number>;
-  /** Film grain intensity (subtle, editorial). */
+  /** Film grain of an effect (a broken signal, a hex). 0 at rest: on a still table it reads as noise. */
   grain: THREE.UniformNode<'float', number>;
   /** Radial chromatic aberration in UV units (0 = off). */
   chroma: THREE.UniformNode<'float', number>;
@@ -154,6 +158,19 @@ const ULTRA_PIXELS = 3200 * 1800;
  * Two slow windows in a row step down: the effects stay, only the extra resolution goes.
  */
 const ULTRA_SCALES = [1.5, 1.25, 1] as const;
+/*
+ * Under TRAA the frame has two sizes: the image the history gathers, which is the screen's own (a browser stretching
+ * a smaller one over the screen turns its edges into steps again), and the scene drawn each frame, which may be
+ * smaller. The ladder moves the second alone: no buffer of the screen's size is re-allocated, no edge changes.
+ */
+/** Pixels of the image at most (≈ 3200×1800: a 3440×1440 screen fits whole). */
+const IMAGE_PIXELS = 3200 * 1800;
+/** Pixels of the scene at most, drawn every frame: standard and ULTRA. */
+const SCENE_PIXELS = 2048 * 1280;
+const SCENE_PIXELS_ULTRA = 2560 * 1440;
+/** Sides of the scene over the image's, rung by rung (rung 1 is where every machine starts; the last is the low tier). */
+const SCENE_LADDER = [1, 1, 0.84, 0.7, 0.58] as const;
+const SCENE_STEPS_ULTRA = [1, 0.84, 0.7] as const;
 /** Where the player's choice is remembered. */
 const ULTRA_KEY = 'va.gfx';
 
@@ -183,6 +200,8 @@ interface SceneGraph {
   taa: TemporalAA | null;
   /** render targets freed while the graph is not drawn (they are re-allocated on its next frame) */
   targets: THREE.RenderTarget[];
+  /** Sides of the scene over the image's (TRAA: the history gathers an image of the screen's size out of it). */
+  setScale?: (scale: number) => void;
   output: THREE.Node;
   /** Intermediate buffers, for `?view=` (debugging the graph stage by stage). */
   views: Record<string, THREE.Node>;
@@ -231,8 +250,10 @@ export class RendererManager {
   private frameMs = 1000 / 60;
   // handhelds never probe supersampling: the budget, not the GPU, is the limit there
   private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: DEVICE.handheld };
-  /** Index into SCALE_LADDER. */
+  /** Index into `ladder`. */
   private rung: number = START_RUNG;
+  /** Sides of the scene over the image's, under TRAA (see SCENE_LADDER). */
+  private sceneScale = 1;
   /** Close-up focus: render scale pinned high, ladder sampling paused (see `setFocus`). */
   private focus = false;
 
@@ -248,7 +269,7 @@ export class RendererManager {
   /** `?gfxdiag=` switches (see main.ts): each turns one suspect subsystem off, to isolate a backend-specific fault. */
   readonly diag = new Set((new URLSearchParams(location.search).get('gfxdiag') ?? '').split(',').filter(Boolean));
   private homeContext: THREE.WebGPURenderer['contextNode'] | null = null;
-  /** Index into ULTRA_SCALES. */
+  /** Index into ULTRA_SCALES (SCENE_STEPS_ULTRA under TRAA). */
   private ultraStep = 0;
   private switching = false;
   /** Lens focus (world units along the view direction), eased towards `focusTarget` every frame. */
@@ -271,6 +292,8 @@ export class RendererManager {
     this.temporal = aa === 'msaa' ? false : aa === 'traa' ? true : !DEVICE.handheld && !forceWebGL;
     this.volumetric = this.temporal && params.get('shafts') !== '0';
     if (params.get('mblur') === '0') this.shutter.strength = 0;
+    // nothing to probe: the history already gives every pixel of the screen more samples than supersampling would
+    if (this.temporal) this.perf.probeLocked = true;
 
     this.renderer = new THREE.WebGPURenderer({
       // under TRAA nothing is drawn multisampled: the canvas only takes the finished frame
@@ -287,7 +310,7 @@ export class RendererManager {
       flashColor: uniform(new THREE.Color('#fff4e0')),
       saturation: uniform(1.04),
       vignette: uniform(0.82),
-      grain: uniform(0.035),
+      grain: uniform(0),
       chroma: uniform(0),
       exposure: uniform(1),
       invert: uniform(0),
@@ -305,7 +328,7 @@ export class RendererManager {
     const q = params.get('q');
     if (q === 'low' || q === 'high' || q === 'ultra') {
       this.quality = q;
-      this.rung = q === 'low' ? SCALE_LADDER.length - 1 : START_RUNG;
+      this.rung = q === 'low' ? this.ladder.length - 1 : START_RUNG;
       this.qualityPinned = true;
     } else if (storedUltra()) {
       this.quality = 'ultra';
@@ -370,6 +393,7 @@ export class RendererManager {
     pipeline.outputNode = (view && g.views[view]) || g.output;
     pipeline.needsUpdate = true;
     this.active = g;
+    g.setScale?.(this.sceneScale);
     // the graph left behind keeps no GPU memory: its targets are re-allocated if it is used again
     const idle = ultra ? this.standardGraph : this.ultraGraph;
     if (idle) {
@@ -403,6 +427,10 @@ export class RendererManager {
       samples: 0,
       taa: chain.taa,
       targets: [scenePass.renderTarget, ...chain.targets],
+      setScale: (k) => {
+        scenePass.setResolutionScale(k);
+        chain.setScale(k);
+      },
       output: this.grade(chain.frame),
       views: { color, ...chain.views },
     };
@@ -416,7 +444,7 @@ export class RendererManager {
     beauty: THREE.Node,
     scenePass: ReturnType<typeof pass>,
     camera: THREE.PerspectiveCamera,
-  ): { frame: THREE.TextureNode; taa: TemporalAA; targets: THREE.RenderTarget[]; views: Record<string, THREE.Node> } {
+  ): { frame: THREE.TextureNode; taa: TemporalAA; targets: THREE.RenderTarget[]; setScale: (scale: number) => void; views: Record<string, THREE.Node> } {
     const depth = scenePass.getTextureNode('depth');
     const motion = scenePass.getTextureNode('velocity');
     const shafts = this.volumetric && this.lights ? new Shafts(depth, camera, this.lights) : null;
@@ -427,12 +455,21 @@ export class RendererManager {
     const taa = new TemporalAA(shafts ? shafts.over(beauty) : beauty, depth, motion, camera);
     const resolved = taa.frame;
     const views = { velocity: vec4(abs(motion.xy).mul(40), 0, 1), taa: resolved, ...(shafts && { shafts: shafts.over(vec4(0, 0, 0, 1)) }) };
-    const lit = (taa.beautyNode as THREE.TextureNode & { renderTarget?: THREE.RenderTarget }).renderTarget;
-    const targets = [...(lit ? [lit] : []), ...(shafts?.targets ?? [])];
-    if (this.shutter.strength === 0) return { frame: resolved, taa, targets, views };
+    // what the history reads is drawn at the scene's size; with nothing over the scene it is the pass itself
+    const lit = taa.beauty.isRTTNode ? (taa.beauty as unknown as ReturnType<typeof rtt>) : null;
+    const targets = [...(lit ? [lit.renderTarget!] : []), ...(shafts?.targets ?? [])];
+    const scaleInput = (k: number): void => {
+      lit?.setResolutionScale(k);
+      shafts?.setScale(k);
+    };
+    if (this.shutter.strength === 0) return { frame: resolved, taa, targets, setScale: scaleInput, views };
     const swept = trail(resolved, motion, depth, camera, this.shutter);
     const blurred = convertToTexture(swept.frame) as THREE.TextureNode & { renderTarget: THREE.RenderTarget };
-    return { frame: blurred, taa, targets: [...targets, blurred.renderTarget, ...swept.targets], views: { ...views, trail: blurred } };
+    const setScale = (k: number): void => {
+      scaleInput(k);
+      swept.setScale(k);
+    };
+    return { frame: blurred, taa, targets: [...targets, blurred.renderTarget, ...swept.targets], setScale, views: { ...views, trail: blurred } };
   }
 
   /**
@@ -473,7 +510,7 @@ export class RendererManager {
     occlusion.thickness.value = 1.2;
     occlusion.scale.value = 1.15;
     occlusion.samples.value = 16;
-    const occlusionTex = convertToTexture(denoise(occlusion.getTextureNode(), depthTex, viewNormal, camera));
+    const occlusionTex = convertToTexture(denoise(occlusion.getTextureNode(), depthTex, viewNormal, camera)) as unknown as ReturnType<typeof rtt>;
 
     // under TRAA the pass draws without MSAA and writes its velocities too
     const scenePass = pass(scene, camera, this.temporal ? { samples: 0 } : undefined);
@@ -518,11 +555,27 @@ export class RendererManager {
 
     // sharp band around the focal plane: distances inside it read as "in focus" to the depth-of-field node
     const lens = this.lens;
-    const fromFocus = prePass.getViewZNode().negate().sub(lens.focus);
+    // TRAA and the shutter before the depth of field: the bokeh blurs a resolved frame, by the distance that frame
+    // shows
+    const chain = this.temporal ? this.temporalChain(lit, scenePass, camera) : null;
+    if (chain) {
+      // a half-size ray through the jitter hits a thin light one frame and misses it the next: the metals would
+      // glitter for ever. It marches over still surfaces, and takes its colours from the last resolved frame
+      for (const p of [prePass, occlusion, reflections]) chain.taa.steady(p);
+      reflections.colorNode = chain.taa.last;
+      // The scene asks for the occlusion, so for the pre-pass, while it is being drawn; both draw from the one list of
+      // visible objects three keeps per scene and camera, and the two views no longer hold quite the same ones. The
+      // pre-pass goes first
+      const draw = scenePass.updateBefore.bind(scenePass);
+      scenePass.updateBefore = (frame) => {
+        frame.updateBeforeNode(prePass);
+        return draw(frame);
+      };
+    }
+    const seen = chain ? chain.taa.frame.a : prePass.getViewZNode().negate();
+    const fromFocus = seen.sub(lens.focus);
     const outside = sign(fromFocus).mul(max(abs(fromFocus).sub(lens.dead), 0.0));
     const lensZ = lens.focus.add(outside).negate();
-    // TRAA and the shutter before the depth of field: the bokeh blurs a resolved frame
-    const chain = this.temporal ? this.temporalChain(lit, scenePass, camera) : null;
     const focused = dof(chain ? chain.frame : lit, lensZ, lens.focus, lens.range, lens.bokeh);
 
     // the grade samples the frame at its own UVs (shock ring, chroma, sharpen): a pass texture keeps the
@@ -536,7 +589,8 @@ export class RendererManager {
       depth: prePass.getLinearDepthNode(),
       ao: vec4(occlusionTex.r, occlusionTex.r, occlusionTex.r, 1.0),
       surface: surfaceTex,
-      ssr: vec4(reflectionTex.rgb, 1.0),
+      // (the metals mirror the last resolved frame: the view has to keep TRAA running)
+      ssr: vec4(chain ? reflectionTex.rgb.add(chain.taa.frame.rgb.mul(0)) : reflectionTex.rgb, 1.0),
       lit,
       dof: focused,
       ...chain?.views,
@@ -547,6 +601,14 @@ export class RendererManager {
       samples: this.temporal ? 0 : this.renderer.samples,
       taa: chain?.taa ?? null,
       targets: [scenePass.renderTarget, prePass.renderTarget, ...(chain?.targets ?? [])],
+      setScale: chain
+        ? (k) => {
+            for (const p of [prePass, scenePass]) p.setResolutionScale(k);
+            occlusion.resolutionScale = reflections.resolutionScale = 0.5 * k;
+            occlusionTex.setResolutionScale(k);
+            chain.setScale(k);
+          }
+        : undefined,
       output: graded,
       views,
     };
@@ -554,7 +616,7 @@ export class RendererManager {
 
   /**
    * chroma / shock / sharpen → bloom → grade → vignette → grain, on a scene-referred frame; then AgX, the look of
-   * the moment (a 3D LUT on the encoded frame, `Grade`), and what has to stay black: the dip and the bars.
+   * the moment (a 3D LUT on the encoded frame, `Grade`), the dither, and what has to stay black: the dip and the bars.
    */
   private grade(sceneTex: THREE.TextureNode): THREE.Node {
     const p = this.post;
@@ -633,6 +695,8 @@ export class RendererManager {
       base.addAssign(p.edgeColor.mul(hair));
       // AgX, then the moment's look
       const shown = this.grading.apply(sRGBTransferOETF(agxToneMapping(finiteColor(base), float(AGX_EXPOSURE))) as THREE.Node<'vec3'>).toVar();
+      // half a step of the screen's 8 bits, still from frame to frame: the haze and the walls fade without bands
+      shown.addAssign(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(255));
       // the dip to black and the bars come after the look: whatever it does to the blacks, these stay black
       shown.mulAssign(float(1.0).sub(p.curtain));
       shown.assign(mix(shown, vec3(0.0), inBar));
@@ -902,12 +966,13 @@ export class RendererManager {
   }
 
   /**
-   * Feed the real duration of every frame (ms), in ~2 s windows of 120 frames; hidden tabs, hitches over 250 ms
-   * and the first seconds after boot are ignored.
+   * Feed the real duration of every frame (ms), in windows of 120 frames (2 s at most); hidden tabs, hitches over
+   * 250 ms and the first seconds after boot are ignored.
    *  - Two slow windows in a row (≈ under 37 fps for ~6 s, never a one-off compile hitch) step one rung down
    *    the render-scale ladder; the last rung also switches to the low tier. Stepping down is for good.
    *  - Three steady windows (a locked 60 fps or better) on the starting rung probe the supersampled rung once,
-   *    on panels where it adds pixels; the first window that misses ~54 fps falls back and ends the probing.
+   *    on panels where it adds pixels; the first window that misses ~54 fps falls back and ends the probing
+   *    (not under TRAA: there the ladder only sizes the scene, the image keeps the panel's pixels).
    */
   sample(ms: number): void {
     this.frameMs = ms;
@@ -931,7 +996,7 @@ export class RendererManager {
     if (this.ultra) {
       // ULTRA is the player's call: it never switches itself off, it only gives back its supersampling
       f.slowWindows = avg > SLOW_FRAME_MS ? f.slowWindows + 1 : 0;
-      if (f.slowWindows >= 2 && this.ultraStep < ULTRA_SCALES.length - 1) {
+      if (f.slowWindows >= 2 && this.ultraStep < (this.temporal ? SCENE_STEPS_ULTRA : ULTRA_SCALES).length - 1) {
         f.slowWindows = 0;
         this.ultraStep++;
         this.applySize(true);
@@ -947,7 +1012,7 @@ export class RendererManager {
     }
     f.slowWindows = avg > SLOW_FRAME_MS ? f.slowWindows + 1 : 0;
     f.fastWindows = avg < STEADY_FRAME_MS ? f.fastWindows + 1 : 0;
-    if (f.slowWindows >= 2 && this.rung < SCALE_LADDER.length - 1) {
+    if (f.slowWindows >= 2 && this.rung < this.ladder.length - 1) {
       f.slowWindows = 0;
       f.probeLocked = true;
       this.setRung(this.rung + 1);
@@ -960,7 +1025,8 @@ export class RendererManager {
 
   /**
    * Close-up focus (inspect mode): while a single slab fills the screen the frame is supersampled (up to 1.35× the
-   * panel's DPR, never past 2 or `FOCUS_PIXELS`) and gently sharpened, whatever rung the table runs on; the
+   * panel's DPR, never past 2 or `FOCUS_PIXELS`; under TRAA the scene is drawn at the image's own size, inside
+   * `SCENE_PIXELS_ULTRA`) and gently sharpened, whatever rung the table runs on; the
    * automatic ladder is paused meanwhile, so a slow close-up never costs the table its resolution afterwards.
    */
   setFocus(on: boolean): void {
@@ -986,9 +1052,14 @@ export class RendererManager {
     return Math.max(0.6, Math.min(want, Math.sqrt(ULTRA_PIXELS / (this.width * this.height))));
   }
 
+  /** The render scale, rung by rung: of the whole frame, or under TRAA of the scene drawn each frame. */
+  private get ladder(): readonly number[] {
+    return this.temporal ? SCENE_LADDER : SCALE_LADDER;
+  }
+
   private setRung(rung: number): void {
     this.rung = rung;
-    const low = rung === SCALE_LADDER.length - 1;
+    const low = rung === this.ladder.length - 1;
     if (low !== (this.quality === 'low')) this.setQuality(low ? 'low' : 'high');
     else this.applySize(true);
   }
@@ -1003,6 +1074,19 @@ export class RendererManager {
     const dpr = window.devicePixelRatio || 1;
     if (dpr >= 1.5) return this.baseDpr();
     return Math.max(this.baseDpr(), Math.min(2, dpr * SCALE_LADDER[0], Math.sqrt(SUPERSAMPLE_PIXELS / (this.width * this.height))));
+  }
+
+  /** Under TRAA: device pixel ratio of the image, the panel's own inside its budget. */
+  private imageDpr(): number {
+    return Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.sqrt(IMAGE_PIXELS / (this.width * this.height)));
+  }
+
+  /** Under TRAA: sides of the scene over the image's. A close-up is drawn at the image's size, whatever the rung. */
+  private fitScene(dpr: number): number {
+    const rich = this.ultra || this.focus;
+    const step = this.ultra ? SCENE_STEPS_ULTRA[this.ultraStep]! : this.focus ? 1 : SCENE_LADDER[this.rung]!;
+    const fit = Math.sqrt((rich ? SCENE_PIXELS_ULTRA : SCENE_PIXELS) / (this.width * this.height * dpr * dpr));
+    return Math.max(0.5, Math.min(1, fit) * step);
   }
 
   onResize(listener: ResizeListener): () => void {
@@ -1026,17 +1110,29 @@ export class RendererManager {
   private applySize(force: boolean): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
-    if (!force && w === this.width && h === this.height) return;
+    const resized = w !== this.width || h !== this.height;
+    if (!force && !resized) return;
     this.width = w;
     this.height = h;
     this.aspect.value = w / h;
     // A 4K / Retina laptop panel at full DPR is 6–8 MP through MSAA + bloom: cap the device pixels instead, then
     // apply the ladder's rung (supersampled, native, or one of two reduced scales).
-    const scale = SCALE_LADDER[this.rung] ?? 1;
-    let dpr = this.ultra ? this.ultraDpr() : this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
-    if (this.focus) dpr = Math.max(dpr, this.focusDpr());
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(w, h, false);
+    // Under TRAA the image keeps the panel's pixels and the ladder sizes the scene it is gathered from.
+    let dpr: number;
+    if (this.temporal) {
+      dpr = this.imageDpr();
+      this.sceneScale = this.fitScene(dpr);
+      this.active?.setScale?.(this.sceneScale);
+      setDetail(this.sceneScale);
+    } else {
+      const scale = SCALE_LADDER[this.rung] ?? 1;
+      dpr = this.ultra ? this.ultraDpr() : this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
+      if (this.focus) dpr = Math.max(dpr, this.focusDpr());
+    }
+    if (resized || dpr !== this.renderer.getPixelRatio()) {
+      this.renderer.setPixelRatio(dpr);
+      this.renderer.setSize(w, h, false);
+    }
     const db = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     this.post.texel.value.set(1 / Math.max(1, db.x), 1 / Math.max(1, db.y));
     // the sharpener follows the sampling: gentle when supersampled, stronger when the frame is upscaled

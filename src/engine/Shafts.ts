@@ -105,6 +105,11 @@ export class Shafts {
     return [this.air.renderTarget!];
   }
 
+  /** Sides of the scene over the image's (`RendererManager`): the march runs at half the scene's size. */
+  setScale(scale: number): void {
+    this.air.setResolutionScale(0.5 * scale);
+  }
+
   /** Where the solid behind a pixel of the frame is, in view space. */
   private solidAt(at: V2): V3 {
     const texel = ivec2(at.mul(vec2(this.depth.size(int(0)) as THREE.Node<'ivec2'>)));

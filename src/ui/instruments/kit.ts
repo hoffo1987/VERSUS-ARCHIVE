@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { Fn, clamp, dot, float, length, max, mix, normalLocal, normalView, positionViewDirection, pow, sRGBTransferOETF, screenUV, smoothstep, sqrt, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { crisp } from '../../engine/detail';
 import { displayScene } from '../../engine/grade/Grade';
+import { renews } from '../../engine/Temporal';
 
 /**
  * Parts shared by the vault's instruments (the HUD built as physical objects of the scene).
@@ -110,6 +112,10 @@ export function frame(w: number, h: number, band: number, depth: number, cut = 0
 
 const tmpA = new THREE.Color();
 
+/** A change of an enamel's light that shows, in one frame. */
+const CHANGES = 0.004;
+const apart = (a: THREE.Color, b: THREE.Color): number => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+
 /**
  * An enamelled surface to print on: matte (a highlight on it would wash the print out), shaded by the room, and
  * carrying most of its light itself on the side that is read, so the print keeps its contrast wherever the lamps
@@ -123,6 +129,9 @@ export class Enamel {
   private readonly flareU = uniform(new THREE.Color(0, 0, 0));
   private readonly want = new THREE.Color();
   private wantGlow: number;
+  /** 1 while its light changes: the temporal antialiasing keeps nothing of how it was */
+  private readonly renewed = uniform(0);
+  private readonly was = { color: new THREE.Color(), glow: 0, flare: new THREE.Color() };
 
   constructor(color: string, glow: number, axis: 'y' | 'z') {
     this.want.set(color);
@@ -135,6 +144,7 @@ export class Enamel {
     m.colorNode = this.color.mul(mix(float(1), float(0.3), face));
     m.emissiveNode = this.color.mul(this.glow).mul(face.mul(0.86).add(0.14)).add(this.flareU.mul(face.mul(0.75).add(0.25)));
     m.name = 'instrument-enamel';
+    renews(m, this.renewed);
     this.material = m;
   }
 
@@ -152,6 +162,12 @@ export class Enamel {
     const k = 1 - Math.exp(-rate * dt);
     this.color.value.lerp(this.want, k);
     this.glow.value += (this.wantGlow - this.glow.value) * k;
+    const { was } = this;
+    const change = apart(was.color, this.color.value) + Math.abs(was.glow - this.glow.value) + apart(was.flare, this.flareU.value);
+    this.renewed.value = Math.min(1, change / CHANGES);
+    was.color.copy(this.color.value);
+    was.glow = this.glow.value;
+    was.flare.copy(this.flareU.value);
   }
 }
 
@@ -210,7 +226,7 @@ export class Screen {
   }
 
   sample(): THREE.Node<'vec3'> {
-    return texture(this.map, uv()).rgb;
+    return crisp(texture(this.map, uv())).rgb;
   }
 
   commit(): void {

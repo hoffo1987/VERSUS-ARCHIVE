@@ -33,6 +33,7 @@ import {
 } from 'three/tsl';
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 import { tableTextures } from './tableTextures';
+import { crisp, pixelScale } from './detail';
 
 /**
  * TSL material library for the "Archivio Cinetico" vault.
@@ -84,9 +85,9 @@ export function getSurfaceDetail(): SurfaceDetail {
 }
 
 /* ── band-limiting helpers ───────────────────────────────────────────────── */
-/** Size of one screen pixel at the fragment, in the units of `p` (world or object space). */
+/** Size of one pixel of the image at the fragment, in the units of `p` (world or object space). */
 export function pixelFootprint(p: Vec3Node = positionWorld): FloatNode {
-  return max(length(p.dFdx()), length(p.dFdy()));
+  return max(length(p.dFdx()), length(p.dFdy())).mul(pixelScale);
 }
 
 /**
@@ -103,7 +104,7 @@ export function detailFade(footprint: FloatNode, freq: number): FloatNode {
  * evenly instead of breaking into dotted glitter. Identical to the plain profile up close.
  */
 export function aaLine(d: FloatNode, width: number): FloatNode {
-  const w = length(vec2(d.dFdx(), d.dFdy())).mul(0.75).add(width);
+  const w = length(vec2(d.dFdx(), d.dFdy())).mul(pixelScale).mul(0.75).add(width);
   return smoothstep(w, 0.0, d).mul(float(width).div(w));
 }
 
@@ -253,9 +254,9 @@ function frontFill(albedo: Vec3Node, gain: number): Vec3Node {
  * offset read is blended in, so no scratch is seen repeating along the table.
  */
 function tiled(tex: THREE.Texture, q: Vec2Node, size: readonly [number, number], detail: SurfaceDetail): Vec4Node {
-  const a = texture(tex, q.div(vec2(size[0], size[1])));
+  const a = crisp(texture(tex, q.div(vec2(size[0], size[1]))));
   if (detail !== 'full') return a as unknown as Vec4Node;
-  const b = texture(tex, q.div(vec2(size[0] * 1.63, size[1] * 1.63)).add(vec2(0.37, 0.19)));
+  const b = crisp(texture(tex, q.div(vec2(size[0] * 1.63, size[1] * 1.63)).add(vec2(0.37, 0.19))));
   return mix(a, b, 0.5) as unknown as Vec4Node;
 }
 
@@ -313,8 +314,8 @@ export function knurlMaterial(): THREE.MeshStandardNodeMaterial {
   const t = tableTextures();
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.86, roughness: 0.5 });
   const q = planarUV().div(vec2(KNURL_TILE[0], KNURL_TILE[1]));
-  const albedo = texture(t.knurlAlbedo, q);
-  const ahr = texture(t.knurlAhr, q);
+  const albedo = crisp(texture(t.knurlAlbedo, q));
+  const ahr = crisp(texture(t.knurlAhr, q));
   const col = albedo.rgb.mul(ahr.r).mul(KNURL_GAIN);
   m.colorNode = col;
   m.roughnessNode = mix(float(0.32), float(0.72), ahr.b);
@@ -351,13 +352,13 @@ export function darkSteelMaterial(): THREE.MeshStandardNodeMaterial {
 export function brassPlaqueMaterial(overlay: THREE.Texture): THREE.MeshPhysicalNodeMaterial {
   const t = tableTextures();
   const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.9, roughness: 0.4, clearcoat: 0.18, clearcoatRoughness: 0.3 });
-  const albedo = texture(t.plaqueAlbedo);
-  const orm = texture(t.plaqueOrm);
-  const ink = texture(overlay);
+  const albedo = crisp(texture(t.plaqueAlbedo));
+  const orm = crisp(texture(t.plaqueOrm));
+  const ink = crisp(texture(overlay));
   m.colorNode = mix(albedo.rgb.mul(orm.r), ink.rgb, ink.a);
   m.roughnessNode = mix(mix(float(0.24), float(0.68), orm.g), float(0.7), ink.a);
   m.metalnessNode = mix(orm.b.mul(0.95), float(0.45), ink.a);
-  m.normalNode = normalMap(texture(t.plaqueNormal), vec2(0.7, 0.7));
+  m.normalNode = normalMap(crisp(texture(t.plaqueNormal)), vec2(0.7, 0.7));
   m.name = 'brass-plaque';
   return m;
 }
@@ -374,14 +375,14 @@ export function dialDiscMaterial(legend: THREE.Texture): THREE.MeshPhysicalNodeM
   const t = tableTextures();
   const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0.92, roughness: 0.32, anisotropy: 0.65 });
   const q = uv().sub(0.5).mul(DIAL_DISC).add(0.5);
-  const albedo = texture(t.dialAlbedo, q);
-  const orm = texture(t.dialOrm, q);
-  const ink = texture(legend);
+  const albedo = crisp(texture(t.dialAlbedo, q));
+  const orm = crisp(texture(t.dialOrm, q));
+  const ink = crisp(texture(legend));
   // the key spot sits right above the disc: its albedo is held under paper white so the steel never clips
   m.colorNode = mix(albedo.rgb.mul(orm.r).mul(0.7), ink.rgb, ink.a);
   m.roughnessNode = mix(orm.g.clamp(0.22, 0.55), float(0.6), ink.a);
   m.metalnessNode = mix(orm.b.mul(0.92), float(0.5), ink.a);
-  m.normalNode = normalMap(texture(t.dialNormal, q), vec2(0.9, 0.9));
+  m.normalNode = normalMap(crisp(texture(t.dialNormal, q)), vec2(0.9, 0.9));
   m.name = 'dial-disc';
   return m;
 }
@@ -437,9 +438,9 @@ export function circuitGlassMaterial(
   });
   const u = uv();
   const q = vec2(u.x.sub(0.5).mul(size.w / size.h).add(0.5), u.y);
-  const albedo = texture(maps.albedo, q);
-  const orm = texture(maps.orm, q);
-  const traces = texture(maps.emissive, q);
+  const albedo = crisp(texture(maps.albedo, q));
+  const orm = crisp(texture(maps.orm, q));
+  const traces = crisp(texture(maps.emissive, q));
   const hue = color(CIRCUIT_COLORS[player]);
   // pane coordinates in world units from its centre: x to the right, z towards the front (uv.y runs to the back)
   const px = u.x.sub(0.5).mul(size.w);
@@ -472,7 +473,7 @@ export function circuitGlassMaterial(
   m.colorNode = albedo.rgb.mul(orm.r).mul(field);
   m.roughnessNode = orm.g.clamp(0.1, 0.28);
   m.emissiveNode = glow.mul(lvl).add(hot).mul(ambient);
-  m.normalNode = normalMap(texture(maps.normal, q), vec2(0.5, 0.5));
+  m.normalNode = normalMap(crisp(texture(maps.normal, q)), vec2(0.5, 0.5));
   m.name = 'circuit-glass';
   return { material: m, level, pulse };
 }
@@ -563,8 +564,8 @@ export function brassMaterial(
   const streak = n2(streakCoord).mul(detailFade(fp, 185.0));
   const fineStreak = n2(shift(streakCoord, 0.41, 0.17).mul(2.3)).mul(detailFade(fp, 420.0));
   const q = planarUV(p).div(vec2(BRASS_TILE[0], BRASS_TILE[1]));
-  const aged = texture(t.brassAlbedo, q);
-  const agedAhr = texture(t.brassAhr, q);
+  const aged = crisp(texture(t.brassAlbedo, q));
+  const agedAhr = crisp(texture(t.brassAhr, q));
   const patina = smoothstep(0.45, 0.92, n1(planarUV(p).mul(3.2))).mul(0.13);
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.2);
   // the aged map is centred on the palette brass: divided by it, it is the wear alone, for any `tint`

@@ -570,7 +570,7 @@ const ryujinJakka: CinematicDef = {
     tl.call(() => {
       fx.sfx('card_place', { volume: 0.5, rate: 0.7 });
       fx.post('saturation', 0.85, 0.5);
-      fx.post('grain', 0.05, 0.6);
+      fx.post('grain', 0, 0.6);
       fx.key({ color: '#FFE2C2', angle: 0.24, duration: 0.4 });
       fx.post('edgeGlow', 0, 0.5);
     }, [], T_FORM);

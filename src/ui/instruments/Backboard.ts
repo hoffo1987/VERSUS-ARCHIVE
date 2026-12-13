@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { darkSteelMaterial, emissiveMaterial, gunmetalMaterial, type EmissiveHandle } from '../../engine/materials';
 import { ensureFonts } from '../../engine/textures';
 import { BOARD } from '../../engine/layout';
+import { renews } from '../../engine/Temporal';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
 import { BoardWave, type WaveSpec } from './BoardWave';
@@ -132,7 +133,9 @@ export class Backboard {
 
     // the display
     this.face.position.set(0, cy, 0.012);
-    this.face.add(new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), displayMaterial(this.wave.content, this.wave.light)));
+    const display = displayMaterial(this.wave.content, this.wave.light);
+    renews(display, this.wave.renewed);
+    this.face.add(new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), display));
     g.add(this.face);
 
     // a lamp at each end, in the seat's light

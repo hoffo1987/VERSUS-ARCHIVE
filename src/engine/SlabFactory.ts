@@ -51,6 +51,7 @@ import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } 
 import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec } from './textures';
 import { dropPixels, loadPortraitImage } from './portraitImage';
 import { tableTextures } from './tableTextures';
+import { crisp, pixelScale } from './detail';
 import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
@@ -624,16 +625,16 @@ export class Slab {
     // backplate canvas is stamped on it as foil. Only its ink is kept (everything brighter than its dark ground),
     // so the seal, the docking pads and the certificate catch the light like the frame does.
     const card = tableTextures();
-    const stock = texture(card.cardbackAlbedo);
-    const stockOrm = texture(card.cardbackOrm);
+    const stock = crisp(texture(card.cardbackAlbedo));
+    const stockOrm = crisp(texture(card.cardbackOrm));
     const backMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0 });
-    const bpt = texture(bpTex);
+    const bpt = crisp(texture(bpTex));
     this.backNode = bpt;
     const ink = smoothstep(0.012, 0.09, luminance(bpt.rgb));
     backMat.colorNode = mix(stock.rgb.mul(stockOrm.r).mul(1.35), bpt.rgb, ink).mul(dimFactor);
     backMat.roughnessNode = mix(stockOrm.g, float(0.3), ink);
     backMat.metalnessNode = max(stockOrm.b, ink.mul(0.85));
-    backMat.normalNode = normalMap(texture(card.cardbackNormal), vec2(0.75, 0.75));
+    backMat.normalNode = normalMap(crisp(texture(card.cardbackNormal)), vec2(0.75, 0.75));
     // pulse peaks (boost 3+) stay off the reverse: a slab spun in a cinematic must not bloom from its back
     // the foil frame keeps a faint gilt gleam of its own: a slab turned away from every lamp still shows its back
     const foilGleam = color('#C8A458').mul(stockOrm.b).mul(float(1).sub(ink)).mul(0.09);
@@ -648,12 +649,12 @@ export class Slab {
     const lean = eyeDir.xy.div(max(eyeDir.z, float(0.35)));
     const parallax = lean.mul(-0.027).clamp(-0.045, 0.045);
     const pUv = uv().sub(0.5).div(1.08).add(0.5).add(parallax).mul(this.portraitRepeat).add(this.portraitOffset);
-    const portraitTex = texture(portrait, pUv);
+    const portraitTex = crisp(texture(portrait, pUv));
     this.portraitNode = portraitTex;
     // Magnification sharpener: the 640 px portraits are blown up 3-4× when a slab is held close to the lens.
     // Where one texel spans more than ~2 screen pixels, a clamped 4-tap unsharp mask (in texel space, so the
     // kernel follows the art, not the screen) restores the line art without halos; minified portraits skip it.
-    const texelPx = max(fwidth(pUv.x).mul(this.portraitSize.x), fwidth(pUv.y).mul(this.portraitSize.y));
+    const texelPx = max(fwidth(pUv.x).mul(this.portraitSize.x), fwidth(pUv.y).mul(this.portraitSize.y)).mul(pixelScale);
     const magnify = float(1).sub(smoothstep(0.3, 0.6, texelPx));
     const portraitRgb = Fn(() => {
       const out = portraitTex.rgb.toVar();
@@ -776,7 +777,7 @@ export class Slab {
     // 5. Header Plaque
     const pTex = plaqueTexture(this.plaqueSpec());
     const plaqueMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.68, metalness: 0 });
-    const pt = texture(pTex);
+    const pt = crisp(texture(pTex));
     this.plaqueNode = pt;
     const plaqueShade = recessShade(PLAQUE.w, PLAQUE.h, 0.6);
     plaqueMat.colorNode = pt.rgb.mul(plaqueShade).mul(dimFactor);
@@ -794,7 +795,7 @@ export class Slab {
     const fTex = footerTexture({ stats: null, keys: STAT_KEYS, accent: RARITY[rarity].accent });
     this.sealedFooter = fTex;
     const footerMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.58, metalness: 0 });
-    const ft = texture(fTex);
+    const ft = crisp(texture(fTex));
     this.footerNode = ft;
     this.baseTex = { plaque: pTex, footer: fTex, back: bpTex };
     const footerShade = recessShade(FOOTER.w, FOOTER.h, 0.4);

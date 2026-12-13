@@ -37,6 +37,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import { renews } from '../../engine/Temporal';
 import type { BurstOptions, Matter } from '../particles';
 import { Births, Ring, slotOf, type Float, type UInt, type V3, type V4 } from './bursts';
 import type { ParticleWorld } from './world';
@@ -232,6 +233,8 @@ export class SolidFragments {
       const edge = float(1).sub(abs(dot(transformNormalToView(normalize(normal)), positionViewDirection))).pow(2.5).toVar();
       material.transparent = true;
       material.depthWrite = false;
+      // what it passes in front of is new at each frame, and has no motion of its own to say so
+      renews(material, varying(smoothstep(0.15, 0.6, length(speed(i).xyz).add(length(twist(i).xyz).mul(twist(i).w)))) as unknown as Float);
       material.colorNode = tint.xyz.mul(0.85);
       material.roughnessNode = float(0.06);
       material.metalnessNode = float(0.55);

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { clamp, exp, length, luminance, max, mix, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { crisp } from '../../engine/detail';
 import { n1 } from '../../engine/noise';
 import type { Screen } from './kit';
 
@@ -65,6 +66,8 @@ export class BoardWave {
   readonly content: V3;
   /** the front's light, scene-referred (it blooms) */
   readonly light: V3;
+  /** 0..1: how much of what is shown here the front is turning over now (for the temporal antialiasing) */
+  readonly renewed: THREE.Node<'float'>;
 
   private a: Screen;
   private b: Screen;
@@ -143,8 +146,8 @@ export class BoardWave {
     this.mask.name = 'backboard-wave-mask';
     this.mask.needsUpdate = true;
 
-    this.curT = texture(a.map);
-    this.nextT = texture(b.map);
+    this.curT = crisp(texture(a.map));
+    this.nextT = crisp(texture(b.map));
     const U = this.U;
     const A = aspect;
     const u = uv();
@@ -193,6 +196,7 @@ export class BoardWave {
     const shown = mix(streak(this.curT), streak(this.nextT), swap);
     const lifted = shown.mul(lit.mul(0.55).add(1));
     this.content = mix(lifted, tint.mul(luminance(lifted).mul(1.5).add(0.05)), lit.mul(0.3)) as V3;
+    this.renewed = clamp(lit.mul(3), 0, 1);
     // a white-hot line at the front inside a halo of the wave's colour
     const hot = mix(tint, hotWhite, 0.6);
     this.light = tint

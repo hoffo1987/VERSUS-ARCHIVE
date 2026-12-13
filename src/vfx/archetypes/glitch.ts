@@ -522,7 +522,7 @@ const glitch: EntranceFn = (ctx, tl) => {
       fx.post('chroma', 0, 0, 'none');
       fx.post('saturation', base['saturation'] ?? 1.04, 0, 'none');
       fx.post('exposure', base['exposure'] ?? 1, 0, 'none');
-      fx.post('grain', base['grain'] ?? 0.035, 0, 'none');
+      fx.post('grain', base['grain'] ?? 0, 0, 'none');
       fx.key({ color: warm, intensity: 1.05, duration: 0 });
       ring(chA, 1.8);
       mosh.gate.value = 0;

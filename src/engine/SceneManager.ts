@@ -93,6 +93,7 @@ import type { ShaftLights } from './Shafts';
 import { ImpactLight, softenShadow } from './shadows';
 import { BounceLight } from './Bounce';
 import { n1 } from './noise';
+import { crisp } from './detail';
 import { ArchiveWall, applyUplightWash } from './archive';
 
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
@@ -434,7 +435,7 @@ export class SlotAnchor {
     const cat = CATEGORIES[index]!;
     const floorTex = wellFloorTexture(cat.code, String(index + 1), player);
     const floorMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    const legend = texture(floorTex);
+    const legend = crisp(texture(floorTex));
     // it turns brass for its showdown round (the alpha blend already masks the light to the glyphs)
     floorMat.colorNode = vec4(
       legend.rgb.mul(ambient.mul(LEGEND_GLOW)).add(ENGRAVE_LIT.mul(this.engraveGlow).mul(FLOOR_LIT_GAIN)),
@@ -455,9 +456,10 @@ export class SlotAnchor {
 
     // engraved caption on the cream deck, below the well (toward camera)
     const capTex = engravingTexture(String(index + 1).padStart(2, '0'), cat.code, cat.label);
-    const capMat = new THREE.MeshStandardNodeMaterial({ map: capTex, transparent: true, roughness: 0.78, depthWrite: false });
+    const capMat = new THREE.MeshStandardNodeMaterial({ transparent: true, roughness: 0.78, depthWrite: false });
     // lit for its showdown round: only the dark incision glows (the pale lip under it stays plain)
-    const capTexel = texture(capTex);
+    const capTexel = crisp(texture(capTex));
+    capMat.colorNode = capTexel;
     const ink = float(1).sub(dot(capTexel.rgb, LUMA));
     capMat.emissiveNode = ENGRAVE_LIT.mul(ink).mul(this.engraveGlow).mul(CAPTION_LIT_GAIN);
     const cap = new THREE.Mesh(g.cap, capMat);

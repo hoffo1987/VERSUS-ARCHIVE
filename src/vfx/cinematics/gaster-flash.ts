@@ -1190,7 +1190,7 @@ const gasterFlash: CinematicDef = {
       fx.post('exposure', 1, 0, 'none');
       fx.post('vignette', 0.85, 0, 'none');
       fx.post('saturation', 1.0, 0, 'none');
-      fx.post('grain', 0.05, 0, 'none');
+      fx.post('grain', 0, 0, 'none');
       fx.pedestalGlow(BLUE, 1.8, 0);
     }, [], T_LIGHTS);
     c.heroFrame(T_HERO, { color: '#E6B84C', freeze: 0.08, flareColor: ICE });

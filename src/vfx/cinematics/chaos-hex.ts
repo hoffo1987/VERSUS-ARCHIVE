@@ -1321,7 +1321,7 @@ const chaosHex: CinematicDef = {
     c.letterbox(T_FLOOD, 1, 0.12);
     tl.call(() => {
       fx.post('saturation', 1.12, 0.07);
-      fx.post('grain', 0.05, 0.1);
+      fx.post('grain', 0, 0.1);
       fx.post('chroma', 0.002, 0.1);
       fx.flash(CRIMSON, 0.22, 0.2);
       fx.sfx('card_whoosh', { volume: 0.45, rate: 0.75 });
