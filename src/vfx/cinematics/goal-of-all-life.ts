@@ -1564,6 +1564,7 @@ const goalOfAllLife: CinematicDef = {
         gravity: 5,
         drag: 1.2,
         shape: 'shard',
+        solid: 'glass',
         spin: [-12, 12],
         blend: 'alpha',
         intensity: 0.9,

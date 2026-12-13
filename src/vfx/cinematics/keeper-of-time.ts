@@ -573,6 +573,7 @@ const keeperOfTime: CinematicDef = {
         gravity: 6,
         drag: 0.8,
         shape: 'shard',
+        solid: 'glass',
         spin: [-12, 12],
         blend: 'alpha',
         intensity: 1.3,

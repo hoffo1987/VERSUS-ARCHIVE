@@ -768,6 +768,7 @@ export function shards(s: Sig, at: Vec3In, o: { color?: ColorIn; count?: number;
     gravity: 7,
     drag: 0.8,
     shape: 'shard',
+    solid: 'glass',
     spin: [-12, 12],
     intensity: [1.2, 2],
   });

@@ -551,6 +551,7 @@ function frostStrike(h: Hit): void {
     gravity: 8,
     drag: 0.6,
     shape: 'shard',
+    solid: 'glass',
     spin: [-16, 16],
     intensity: [1.4, 2.2],
   });

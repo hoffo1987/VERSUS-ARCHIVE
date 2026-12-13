@@ -1189,6 +1189,7 @@ const eyeOfAgamotto: CinematicDef = {
         gravity: 4,
         drag: 1.2,
         shape: 'shard',
+        solid: 'glass',
         spin: [-12, 12],
         blend: 'alpha',
         intensity: 0.9,

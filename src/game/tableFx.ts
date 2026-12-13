@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import type { Slab } from '../engine/SlabFactory';
 import { REST_TILT, SLOT_WELL, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
+import { crumble } from '../vfx/crumble';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
 
 // the rest pitch lives in layout.ts (shared with the HUD zone solver); re-exported for the staging code
@@ -236,7 +237,10 @@ export function liftOffFx(fx: FxScope, player: PlayerId, slot: number, color: st
   fx.vfx.sm.slots[player][slot]!.flare(1.4, 0.5);
 }
 
-/** Reroll: the slab is kicked off the pedestal, tumbling into the dark with sparks & ghost echoes. */
+/** Reroll: when the slab breaks (s). */
+const BREAK = 0.46;
+
+/** Reroll: the slab is kicked off the pedestal and goes to pieces in the air, portrait first; they rain on the table. */
 export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
   killSlabTweens(slab);
   const fx = vfx.scope();
@@ -298,11 +302,20 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
         fx.tween(gh.opacity, { value: 0, duration: 0.22, ease: 'power1.in' });
       }, [], gt);
     }
-    tl.to(g.position, { y: ped.y + 2.6, z: ped.z - 5.5, x: ped.x + 1.4, duration: 0.65, ease: 'power2.in' }, 0.12);
-    tl.to(g.rotation, { x: REST_TILT - 4.2, z: 1.6, y: 0.8, duration: 0.65, ease: 'power1.in' }, 0.12);
-    tl.to(g.scale, { x: 0.6, y: 0.6, z: 0.6, duration: 0.65, ease: 'power2.in' }, 0.12);
-    tl.call(() => slab.setDim(1, 0.3), [], 0.3);
-    // the trail follows the whole tumble and fades with the slab into the dark (gone before it is disposed)
-    tl.call(() => stopTrail?.(0.2), [], 0.56);
+    tl.to(g.position, { y: ped.y + 0.95, z: ped.z - 0.9, x: ped.x + 0.25, duration: BREAK - 0.12, ease: 'power2.out' }, 0.12);
+    tl.to(g.rotation, { x: REST_TILT - 0.75, z: -0.34, y: 0.3, duration: BREAK - 0.12, ease: 'power1.out' }, 0.12);
+    tl.call(() => {
+      g.updateWorldMatrix(true, true);
+      crumble(fx, slab, { carry: new THREE.Vector3(0.5, 1.6, -0.9), burst: 2.6, linger: 1.1 });
+      g.visible = false;
+      stopTrail?.(0.2);
+      fx.sfx('clash_crack', { volume: 0.5, rate: 1.1 });
+      fx.gust(g.position, 1.6, 1.8);
+      fx.shockwave(g.position, { color: accent, radius: 1.5, duration: 0.34, facing: 'camera', intensity: 1.5, thickness: 0.05 });
+      fx.light(g.position, { color: accent, intensity: 9, distance: 5, duration: 0.35 });
+      vfx.sm.rig.addTrauma(0.16);
+    }, [], BREAK);
+    // the pieces have the stage to themselves for a moment before the next draw
+    tl.to({}, { duration: 0.01 }, BREAK + 0.34);
   });
 }

@@ -1267,6 +1267,7 @@ const hakai: CinematicDef = {
           gravity: -0.5,
           drag: 1.5,
           shape: 'shard',
+          solid: false,
           spin: [-6, 6],
           blend: 'alpha',
           intensity: 0.85,

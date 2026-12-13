@@ -1197,6 +1197,7 @@ const guraGuraQuake: CinematicDef = {
         drag: 2.2,
         gravity: 2,
         shape: 'shard',
+        solid: 'glass',
         spin: [-12, 12],
         intensity: 2.6,
       });
@@ -1410,6 +1411,7 @@ const guraGuraQuake: CinematicDef = {
         drag: 1.4,
         gravity: 5,
         shape: 'shard',
+        solid: 'glass',
         spin: [-14, 14],
         intensity: 2.4,
       });

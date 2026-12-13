@@ -342,6 +342,7 @@ const slash: EntranceFn = (ctx, tl) => {
       gravity: 5.5,
       drag: 1.2,
       shape: 'shard',
+      solid: 'metal',
       spin: [-14, 14],
       blend: 'alpha',
       intensity: 0.95,

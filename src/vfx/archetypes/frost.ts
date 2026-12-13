@@ -743,6 +743,7 @@ const frost: EntranceFn = (ctx, tl) => {
       gravity: 6,
       drag: 2.2,
       shape: 'shard',
+      solid: 'glass',
       spin: [-16, 16],
       hot: 0.5,
       intensity: 3,

@@ -565,6 +565,8 @@ const domainVoid: CinematicDef = {
       trailBlue = fx.trail(anchorA, { color: LAPSE_BLUE, width: 0.09, length: 18, intensity: 3.2 });
       trailRed = fx.trail(anchorB, { color: CRIMSON, width: 0.09, length: 18, intensity: 3.2 });
       fx.light(core, { color: PURPLE, intensity: 14, duration: 0.3, attack: T_HOLLOW - T_CONVERGE });
+      const bend = fx.well(core, { radius: 3.2, pull: 0, swirl: 0.7 });
+      fx.tween(bend, { pull: 18, duration: T_HOLLOW - T_CONVERGE, ease: 'power2.in', onComplete: () => bend.release() });
       // space bends inward towards the convergence
       fx.burst({
         count: 80,
@@ -920,6 +922,7 @@ const domainVoid: CinematicDef = {
           gravity: 2.5,
           drag: 1.2,
           shape: 'shard',
+          solid: 'glass',
           spin: [-14, 14],
           blend: 'alpha',
           intensity: 1.5,

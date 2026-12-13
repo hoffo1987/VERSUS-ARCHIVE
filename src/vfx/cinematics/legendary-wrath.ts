@@ -286,8 +286,8 @@ const legendaryWrath: CinematicDef = {
       fx.flash(GREEN_HOT, 0.14, 0.2);
       fx.shake(0.4);
       fx.hitStop(0.05, 0.05);
-      fx.burst({ count: 150, at: [disc.x, 0.8, disc.z], spread: [1.4, 0.5, 1.4], velocity: { radial: [3, 7], dir: [0, 1, 0], cone: 1.0, speed: [1, 3] }, life: [0.6, 1.0], size: [0.04, 0.1], color: [ICE, ICE_BLUE, '#FFFFFF'], shape: 'shard', spin: [-12, 12], gravity: 5, drag: 1, blend: 'alpha', intensity: 1.2 });
-      fx.burst({ count: 40, at: COLLAR_AT, spread: 0.3, velocity: { radial: [2, 5] }, life: [0.5, 0.8], size: [0.03, 0.06], color: [GOLD, '#D9A93A'], shape: 'shard', spin: [-10, 10], gravity: 4, drag: 1, intensity: 2 });
+      fx.burst({ count: 150, at: [disc.x, 0.8, disc.z], spread: [1.4, 0.5, 1.4], velocity: { radial: [3, 7], dir: [0, 1, 0], cone: 1.0, speed: [1, 3] }, life: [0.6, 1.0], size: [0.04, 0.1], color: [ICE, ICE_BLUE, '#FFFFFF'], shape: 'shard', solid: 'glass', spin: [-12, 12], gravity: 5, drag: 1, blend: 'alpha', intensity: 1.2 });
+      fx.burst({ count: 40, at: COLLAR_AT, spread: 0.3, velocity: { radial: [2, 5] }, life: [0.5, 0.8], size: [0.03, 0.06], color: [GOLD, '#D9A93A'], shape: 'shard', solid: 'metal', spin: [-10, 10], gravity: 4, drag: 1, intensity: 2 });
       fx.shockwave([disc.x, disc.y + 0.03, disc.z], { color: GREEN, radius: 5, duration: 0.5, facing: 'y', intensity: 2.4, thickness: 0.05 });
       fx.light([disc.x, 1.0, disc.z], { color: GREEN, intensity: 26, distance: 10, duration: 0.6 });
     }, [], T_BREAK);

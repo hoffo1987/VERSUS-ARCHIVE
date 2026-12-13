@@ -388,7 +388,7 @@ const whatIsAMan: CinematicDef = {
     tl.call(() => {
       fx.sfx('mythic_glass', { volume: 0.6, rate: 1.05 });
       fx.sfx('clash_crack', { volume: 0.35, rate: 1.3 });
-      fx.burst({ count: 46, at: SHATTER_AT, spread: 0.05, velocity: { dir: [0.2, 1, 0.3], cone: 1.3, speed: [1.2, 3.4] }, life: [0.5, 0.8], size: [0.03, 0.07], endScale: 0.7, color: [GOLD, GOLD_DEEP, '#FFF0C0'], shape: 'shard', spin: [-14, 14], gravity: 7, drag: 0.6, blend: 'alpha', intensity: 1.4 });
+      fx.burst({ count: 46, at: SHATTER_AT, spread: 0.05, velocity: { dir: [0.2, 1, 0.3], cone: 1.3, speed: [1.2, 3.4] }, life: [0.5, 0.8], size: [0.03, 0.07], endScale: 0.7, color: [GOLD, GOLD_DEEP, '#FFF0C0'], shape: 'shard', solid: 'metal', spin: [-14, 14], gravity: 7, drag: 0.6, blend: 'alpha', intensity: 1.4 });
       fx.burst({ count: 90, at: SHATTER_AT, spread: 0.05, velocity: { dir: [0, 1, 0.4], cone: 1.0, speed: [1, 3] }, life: [0.45, 0.75], size: [0.016, 0.04], color: [WINE, '#B0101E', '#4A0008'], shape: 'dot', gravity: 8, blend: 'alpha', intensity: 1 });
       fx.burst({ count: 1, at: SHATTER_AT, life: 0.18, size: 0.5, endScale: 0.3, color: '#FFF0D0', shape: 'star', intensity: 4, spin: 2 });
       fx.light(SHATTER_AT, { color: GOLD, intensity: 10, distance: 3, duration: 0.3 });

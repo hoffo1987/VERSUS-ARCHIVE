@@ -23,17 +23,19 @@ import {
 } from 'three/tsl';
 
 /**
- * GPU particle pool — one instanced sprite, analytic motion.
+ * Particles, as the choreography sees them: a burst described once (`BurstOptions`), drawn as camera-facing
+ * sprites in one of nine procedural shapes.
  *
- * Every particle is fully described by the attributes written once at spawn time
- * (origin, birth, velocity, life, colour, size, gravity, drag, shape...). The vertex
- * stage evaluates position/size/rotation from `simTime - birth`, so there is zero
- * per-frame CPU work besides uploading the slots written since the last frame.
+ * Two engines carry them out, with the same look (`spriteMaterial`) and the same free flight:
+ *  - on a computer with WebGPU, `sim/`: every particle is a body the GPU moves frame by frame, so sparks bounce on
+ *    the table and on the slabs, smoke drifts, and stone or glass are solid fragments;
+ *  - elsewhere (phones, WebGL2), `ParticlePool` below: one formula of the time since birth, nothing to simulate and
+ *    nothing to collide with.
  */
 
 export type ParticleShape = 'dot' | 'spark' | 'shard' | 'smoke' | 'ring' | 'star' | 'square' | 'feather' | 'ember';
 
-const SHAPE_ID: Record<ParticleShape, number> = {
+export const SHAPE_ID: Record<ParticleShape, number> = {
   dot: 0,
   spark: 1,
   shard: 2,
@@ -79,6 +81,105 @@ export interface ParticleRecord {
   delay: number;
 }
 
+type Float = THREE.Node<'float'>;
+type V3 = THREE.Node<'vec3'>;
+
+/** What the sprite shader needs to know of one particle, whoever moves it. */
+export interface SpriteState {
+  position: V3;
+  /** World units per second (turns and stretches streaks). */
+  velocity: V3;
+  /** Seconds since birth. */
+  age: Float;
+  /** The same, as a share of its life. */
+  t: Float;
+  /** 1 while it lives, 0 otherwise. */
+  alive: Float;
+  color: V3;
+  size: Float;
+  shape: Float;
+  endScale: Float;
+  spin: Float;
+  stretch: Float;
+  intensity: Float;
+  hot: Float;
+  /** 0..1, its own for as long as it lives. */
+  seed: Float;
+}
+
+/** The look of every particle sprite: size over life, streaks along the motion, the nine shapes, fade and heat. */
+export function spriteMaterial(blend: 'add' | 'alpha', p: SpriteState): THREE.SpriteNodeMaterial {
+  const { age, t, alive, seed } = p;
+  // velocity in view space → streak orientation and length
+  const vView = modelViewMatrix.mul(vec4(p.velocity, 0.0)).xy;
+  const speed = length(vView);
+  const streak = p.stretch.mul(speed);
+  const isStreak = step(0.001, p.stretch);
+  const rotStreak = atan(vView.y, vView.x);
+  const rotSpin = p.spin.mul(age).add(seed.mul(6.2831));
+
+  const pop = smoothstep(0.0, 0.06, t);
+  const sizeNow = p.size.mul(float(1.0).add(p.endScale.sub(1.0).mul(t))).mul(pop.mul(0.6).add(0.4)).mul(alive);
+  const scaleX = sizeNow.mul(float(1.0).add(streak.mul(isStreak)));
+
+  const mat = new THREE.SpriteNodeMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: blend === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  mat.positionNode = p.position;
+  mat.scaleNode = vec2(scaleX, sizeNow);
+  mat.rotationNode = select(isStreak.greaterThan(0.5), rotStreak, rotSpin);
+
+  // shape masks
+  const q = uv().sub(0.5);
+  const d = length(q);
+  const shape = p.shape;
+  const dotM = smoothstep(0.5, 0.0, d).pow(1.6);
+  const sparkM = smoothstep(0.5, 0.18, d).add(smoothstep(0.16, 0.0, d)).mul(0.75);
+  const shardM = smoothstep(0.5, 0.44, abs(q.x).mul(1.7).add(abs(q.y)));
+  const n = mx_noise_float(vec3(q.mul(4.0), seed.mul(17.0).add(age.mul(0.6))));
+  const smokeM = smoothstep(0.5, 0.05, d).mul(n.mul(0.45).add(0.65));
+  const ringM = smoothstep(0.07, 0.0, abs(d.sub(0.36))).mul(smoothstep(0.5, 0.42, d));
+  const cross = min(abs(q.x), abs(q.y));
+  const starM = smoothstep(0.06, 0.0, cross).mul(smoothstep(0.5, 0.0, d)).add(smoothstep(0.18, 0.0, d)).min(1.0);
+  const squareM = step(max(abs(q.x), abs(q.y)), 0.42);
+  const fq = vec2(q.x.mul(2.8), q.y);
+  const featherM = smoothstep(0.5, 0.4, length(fq)).mul(smoothstep(0.0, 0.03, abs(q.x)).mul(0.5).add(0.5));
+  const flicker = sin(age.mul(31.0).add(seed.mul(40.0))).mul(0.3).add(0.7);
+  const emberM = dotM.mul(flicker);
+
+  const pick = (id: number) => step(abs(shape.sub(id)), 0.5);
+  const mask = dotM
+    .mul(pick(0))
+    .add(sparkM.mul(pick(1)))
+    .add(shardM.mul(pick(2)))
+    .add(smokeM.mul(pick(3)))
+    .add(ringM.mul(pick(4)))
+    .add(starM.mul(pick(5)))
+    .add(squareM.mul(pick(6)))
+    .add(featherM.mul(pick(7)))
+    .add(emberM.mul(pick(8)));
+
+  const fade = smoothstep(0.0, 0.05, t).mul(float(1.0).sub(t).pow(1.35)).mul(alive);
+  const heat = p.hot.mul(float(1.0).sub(smoothstep(0.0, 0.35, t)));
+  const rgb = p.color.add(vec3(heat, heat, heat).mul(1.4));
+  if (blend === 'add') {
+    mat.colorNode = rgb.mul(p.intensity);
+    mat.opacityNode = mask.mul(fade);
+  } else {
+    mat.colorNode = rgb;
+    mat.opacityNode = mask.mul(fade).mul(p.intensity);
+  }
+  return mat;
+}
+
+/**
+ * Analytic pool: one instanced sprite. Every particle is fully described by the attributes written once at spawn
+ * (origin, birth, velocity, life, colour, size, gravity, drag, shape…); the vertex stage works out where it is
+ * from `simTime - birth`, so the only per-frame work is uploading the slots written since the last frame.
+ */
 export class ParticlePool {
   readonly sprite: THREE.Sprite;
   readonly capacity: number;
@@ -113,76 +214,26 @@ export class ParticlePool {
 
     const age = simTime.sub(A.w);
     const life = max(B.w, 0.001);
-    const t = age.div(life);
     const alive = step(0.0, age).mul(step(age, life));
     const drag = max(D.y, 0.001);
     const damp = float(1.0).sub(exp(drag.negate().mul(age))).div(drag);
-    const pos = A.xyz.add(B.xyz.mul(damp)).add(vec3(0.0, D.x.mul(age).mul(age).mul(-0.5), 0.0));
-    const vel = B.xyz.mul(exp(drag.negate().mul(age))).add(vec3(0.0, D.x.mul(age).negate(), 0.0));
-    const seed = hash(float(instanceIndex).mul(7.0).add(3.0));
 
-    // velocity in view space → streak orientation and length
-    const vView = modelViewMatrix.mul(vec4(vel, 0.0)).xy;
-    const speed = length(vView);
-    const streak = E.y.mul(speed);
-    const isStreak = step(0.001, E.y);
-    const rotStreak = atan(vView.y, vView.x);
-    const rotSpin = E.x.mul(age).add(seed.mul(6.2831));
-
-    const pop = smoothstep(0.0, 0.06, t);
-    const sizeNow = C.w.mul(float(1.0).add(D.w.sub(1.0).mul(t))).mul(pop.mul(0.6).add(0.4)).mul(alive);
-    const scaleX = sizeNow.mul(float(1.0).add(streak.mul(isStreak)));
-
-    const mat = new THREE.SpriteNodeMaterial({
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      blending: blend === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    const mat = spriteMaterial(blend, {
+      position: A.xyz.add(B.xyz.mul(damp)).add(vec3(0.0, D.x.mul(age).mul(age).mul(-0.5), 0.0)),
+      velocity: B.xyz.mul(exp(drag.negate().mul(age))).add(vec3(0.0, D.x.mul(age).negate(), 0.0)),
+      age,
+      t: age.div(life),
+      alive,
+      color: C.xyz,
+      size: C.w,
+      shape: D.z,
+      endScale: D.w,
+      spin: E.x,
+      stretch: E.y,
+      intensity: E.z,
+      hot: E.w,
+      seed: hash(float(instanceIndex).mul(7.0).add(3.0)),
     });
-    mat.positionNode = pos;
-    mat.scaleNode = vec2(scaleX, sizeNow);
-    mat.rotationNode = select(isStreak.greaterThan(0.5), rotStreak, rotSpin);
-
-    // shape masks
-    const q = uv().sub(0.5);
-    const d = length(q);
-    const shape = D.z;
-    const dotM = smoothstep(0.5, 0.0, d).pow(1.6);
-    const sparkM = smoothstep(0.5, 0.18, d).add(smoothstep(0.16, 0.0, d)).mul(0.75);
-    const shardM = smoothstep(0.5, 0.44, abs(q.x).mul(1.7).add(abs(q.y)));
-    const n = mx_noise_float(vec3(q.mul(4.0), seed.mul(17.0).add(age.mul(0.6))));
-    const smokeM = smoothstep(0.5, 0.05, d).mul(n.mul(0.45).add(0.65));
-    const ringM = smoothstep(0.07, 0.0, abs(d.sub(0.36))).mul(smoothstep(0.5, 0.42, d));
-    const cross = min(abs(q.x), abs(q.y));
-    const starM = smoothstep(0.06, 0.0, cross).mul(smoothstep(0.5, 0.0, d)).add(smoothstep(0.18, 0.0, d)).min(1.0);
-    const squareM = step(max(abs(q.x), abs(q.y)), 0.42);
-    const fq = vec2(q.x.mul(2.8), q.y);
-    const featherM = smoothstep(0.5, 0.4, length(fq)).mul(smoothstep(0.0, 0.03, abs(q.x)).mul(0.5).add(0.5));
-    const flicker = sin(age.mul(31.0).add(seed.mul(40.0))).mul(0.3).add(0.7);
-    const emberM = dotM.mul(flicker);
-
-    const pick = (id: number) => step(abs(shape.sub(id)), 0.5);
-    const mask = dotM
-      .mul(pick(0))
-      .add(sparkM.mul(pick(1)))
-      .add(shardM.mul(pick(2)))
-      .add(smokeM.mul(pick(3)))
-      .add(ringM.mul(pick(4)))
-      .add(starM.mul(pick(5)))
-      .add(squareM.mul(pick(6)))
-      .add(featherM.mul(pick(7)))
-      .add(emberM.mul(pick(8)));
-
-    const fade = smoothstep(0.0, 0.05, t).mul(float(1.0).sub(t).pow(1.35)).mul(alive);
-    const heat = E.w.mul(float(1.0).sub(smoothstep(0.0, 0.35, t)));
-    const rgb = C.xyz.add(vec3(heat, heat, heat).mul(1.4));
-    if (blend === 'add') {
-      mat.colorNode = rgb.mul(E.z);
-      mat.opacityNode = mask.mul(fade);
-    } else {
-      mat.colorNode = rgb;
-      mat.opacityNode = mask.mul(fade).mul(E.z);
-    }
 
     this.sprite = new THREE.Sprite(mat);
     this.sprite.count = capacity;
@@ -303,7 +354,20 @@ export interface BurstOptions {
   stretch?: number;
   hot?: number;
   delay?: Range;
+  /**
+   * Computers with WebGPU: the particles are solid fragments of this matter, lit by the lamps, with a shadow, that
+   * tumble and come to rest on the table. Without it, alpha `shard`s are stone (`false`: they stay sprites).
+   * Elsewhere they are drawn as the `shape` says.
+   */
+  solid?: Matter | false;
+  /** How many times `count` the GPU throws (default: 3 for solid fragments, 1 for sprites). */
+  crowd?: number;
+  /** Seconds a solid fragment that has landed may lie there after its `life` (default 2.4; some leave sooner). */
+  linger?: number;
 }
+
+/** What a solid fragment is made of (`print`: a chip of a portrait, with some light of its own). */
+export type Matter = 'stone' | 'glass' | 'metal' | 'print';
 
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();

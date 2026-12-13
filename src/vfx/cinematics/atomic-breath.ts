@@ -1756,6 +1756,7 @@ const atomicBreath: CinematicDef = {
         gravity: 8,
         drag: 0.4,
         shape: 'shard',
+        solid: 'metal',
         spin: [4, 12],
         blend: 'alpha',
         intensity: 1.1,

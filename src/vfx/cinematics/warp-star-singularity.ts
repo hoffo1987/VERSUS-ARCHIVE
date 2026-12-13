@@ -949,6 +949,11 @@ const warpStarSingularity: CinematicDef = {
       fx.post('saturation', 1.18, 0.4);
       fx.light([MOUTH.x, MOUTH.y - 0.3, MOUTH.z + 1.2], { color: PINK, intensity: 16, attack: 0.3, duration: 0.95 });
     }, [], T_S4);
+    // everything loose in the hall goes the same way, whoever threw it
+    tl.call(() => {
+      const breath = fx.well(MOUTH, { radius: 6, pull: 0, swirl: 0.5 });
+      fx.tween(breath, { pull: 26, duration: T_GULP - T_S4, ease: 'power2.in', onComplete: () => breath.release() });
+    }, [], T_S4);
     tl.fromTo(whirl.amount, { value: 0 }, { value: 1, duration: 0.25, ease: 'power2.out', immediateRender: false }, T_S4);
     tl.fromTo(whirl.rScale, { value: 0.7 }, { value: 0.36, duration: 0.4, ease: 'power2.out', immediateRender: false }, T_S4);
     tl.fromTo(funnel.amount, { value: 0 }, { value: 1, duration: 0.2, ease: 'power2.out', immediateRender: false }, T_S4);

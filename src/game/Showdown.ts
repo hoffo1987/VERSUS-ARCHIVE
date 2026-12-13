@@ -297,15 +297,21 @@ export class Showdown {
         spread: 0.18,
         velocity: { dir: [sign, 0.45, 0.3], cone: 1.0, speed: [1.5, 4.6] },
         life: [0.6, 1.15],
-        size: [0.03, 0.09],
+        size: [0.05, 0.15],
         endScale: 0.7,
         color: ['#DDE6EE', '#FFFFFF', '#AEBBC8'],
         gravity: 9.5,
         drag: 0.6,
         shape: 'shard',
+        solid: 'glass',
+        crowd: 7,
+        // they stay for a few rounds: the table shows the fight it has been through
+        linger: 16,
         spin: [-14, 14],
         intensity: [1.2, 1.9],
       });
+      // the blow travels through the air: dust rolls away, the splinters of the rounds before hop on the table
+      fx.gust(contact, big ? 5 : heavy ? 4 : 3, big ? 4.2 : 3.2);
       // back-spray on the winner's side and a breath of dust rolling over the basalt under the hit
       fx.burst({
         count: 14,

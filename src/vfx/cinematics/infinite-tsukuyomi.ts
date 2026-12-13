@@ -979,6 +979,7 @@ const infiniteTsukuyomi: CinematicDef = {
             gravity: 6,
             drag: 0.6,
             shape: 'shard',
+            solid: 'glass',
             spin: [-8, 8],
             intensity: [2, 3],
           });

@@ -1512,6 +1512,7 @@ const judgmentCut: CinematicDef = {
         gravity: 7,
         drag: 1.3,
         shape: 'shard',
+        solid: 'glass',
         spin: [-10, 10],
         blend: 'alpha',
         intensity: 0.9,

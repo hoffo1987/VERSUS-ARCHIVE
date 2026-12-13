@@ -43,6 +43,7 @@ import { turnShadowDither } from './engine/shadows';
  *   ?netbot             online test bot: the CPU plays this screen's seat (with &speed / &skip)
  *   ?device=phone|desktop  pin the device profile (render budget, 60 fps cap, caches: engine/device.ts)
  *   ?uncapped           handhelds: no 60 fps cap
+ *   ?particles=simple   computers: particles on the CPU pools, as on handhelds (default: simulated on the GPU)
  */
 
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {

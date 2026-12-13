@@ -1376,6 +1376,7 @@ const latverianDecree: CinematicDef = {
         gravity: 9,
         drag: 1,
         shape: 'shard',
+        solid: 'metal',
         spin: [-12, 12],
         blend: 'alpha',
         intensity: 0.95,

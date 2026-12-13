@@ -113,6 +113,15 @@ exposure invert shock edgeGlow letterbox`), `shake`, `shock` (onda rifrattiva a 
 `hitStop`, `ambience`, `key`, `haze`, `pedestalGlow`, `pedestalKick`, `jolt`, `sfx`, `add`/`track`/`onUpdate`
 per mesh e shader TSL propri. E `src/vfx/signatures/kit.ts` (sprite su canvas, emblemi, parole 3D, prop solidi).
 
+**Frammenti, colpi, risucchi** (simulati sulla GPU su computer; altrove restano sprite):
+- uno `shard` con `blend: 'alpha'` è un sasso vero: rimbalza, rotola, resta sul tavolo. `solid: 'glass' | 'metal' |
+  'print'` cambia materia, `solid: false` lo lascia uno sprite (petali, carta, piume). `crowd` moltiplica i pezzi
+  (3 di base), `linger` dice per quanti secondi restano a terra;
+- `gust(at, speed, radius)`: un colpo d'aria su tutto ciò che è sciolto. Una `shockwave` con `facing: 'y'` e raggio
+  ≥ 1.4 lo dà da sola;
+- `well(at, { radius, pull, swirl })`: un risucchio che dura; anima i suoi campi e chiudilo con `release()`;
+- `crumble(fx, slab, …)` (`src/vfx/crumble.ts`): la lastra in pezzi, nei colori del suo ritratto.
+
 ### Titolo
 Nel `CinematicDef` imposta **`titleAt`** (secondi di timeline) sul momento clou — di solito l'istante di
 `heroFrame()`. Prima di allora l'HUD si ritira soltanto (modalità cinema). `title` è il nome della mossa (italiano
@@ -141,8 +150,8 @@ o originale, maiuscolo, corto), `subtitle` «Nome — battuta». Rispetta `owner
   respirare il mix, niente muro di 15 suoni simultanei.
 - Durata timeline 4.6–6.6 s (`h.duration` nel lab, senza contare i ralenti). Skippabile in ogni istante:
   l'audit ripete l'entrata e la salta a metà.
-- Prestazioni: niente post-process nuovi, niente texture enormi (canvas ≤ 1024 px), ≤ ~2000 particelle vive per
-  burst importante, geometrie leggere (instancing per gli sciami). Lo `ShaderGate` compila i materiali nuovi in
+- Prestazioni: niente post-process nuovi, niente texture enormi (canvas ≤ 1024 px), ≤ ~2000 particelle per
+  burst importante (i pool sulla CPU del telefono ne reggono così; su computer `crowd` ne aggiunge), geometrie leggere (instancing per gli sciami). Lo `ShaderGate` compila i materiali nuovi in
   asincrono (un oggetto nuovo può apparire qualche frame dopo): crea i materiali **in fase di build**, non a metà.
 - `prefers-reduced-motion`: flash e shake sono già attenuati dal motore; non serve altro.
 - Testi a schermo in **italiano** (la lingua del gioco); i nomi delle tecniche possono restare originali.

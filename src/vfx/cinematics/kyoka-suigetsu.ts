@@ -1222,6 +1222,7 @@ const kyokaSuigetsu: CinematicDef = {
         gravity: 3.5,
         drag: 0.8,
         shape: 'shard',
+        solid: 'glass',
         spin: [-9, 9],
         blend: 'alpha',
         intensity: 0.95,

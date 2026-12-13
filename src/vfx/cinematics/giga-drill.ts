@@ -1517,6 +1517,7 @@ const gigaDrill: CinematicDef = {
           gravity: 9,
           drag: 0.9,
           shape: 'shard',
+          solid: 'metal',
           spin: [-14, 14],
           blend: 'alpha',
           intensity: 1,

@@ -9,6 +9,7 @@ import type { Slab } from '../engine/SlabFactory';
 import { warmApparitions } from './cutscene/apparition';
 import { createFlare } from './cutscene/optics';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
+import { DEVICE } from '../engine/device';
 import { ParticlePool, expandBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
 import {
   shockwave,
@@ -34,6 +35,7 @@ import {
   type TrailOptions,
   type GlowMaterialHandle,
 } from './meshFx';
+import { ParticleSim, type Well } from './sim';
 import { CrackDecals } from './crackDecals';
 import { makeCrescentArc, makeSplitHalf, makePedestalBrand } from './archetypes/slash';
 import { warmSignatureKit } from './signatures/kit';
@@ -146,8 +148,10 @@ export class VFXManager {
   readonly root = new THREE.Group();
   /** Particle simulation clock (affected by timeScale / hit-stop). */
   readonly simTime = uniform(0);
-  readonly additive: ParticlePool;
-  readonly alpha: ParticlePool;
+  /** Particles moved by the GPU (computers with WebGPU; `?particles=simple` turns them off)… */
+  readonly sim: ParticleSim | null = null;
+  /** …and the pools that stand in for them everywhere else. */
+  private readonly pools: { add: ParticlePool; alpha: ParticlePool } | null = null;
   readonly lights: LightPool;
   readonly baseline: EnvBaseline;
   /** Pooled glass fractures for slabs that lose a clash. */
@@ -174,9 +178,12 @@ export class VFXManager {
     this.music = music;
     this.root.name = 'vfx-root';
     sm.scene.add(this.root);
-    this.additive = new ParticlePool(6000, 'add', this.simTime);
-    this.alpha = new ParticlePool(2400, 'alpha', this.simTime);
-    this.root.add(this.alpha.sprite, this.additive.sprite);
+    if (rm.backend === 'webgpu' && !DEVICE.handheld && new URLSearchParams(location.search).get('particles') !== 'simple') {
+      this.sim = new ParticleSim(rm.renderer, this.root);
+    } else {
+      this.pools = { add: new ParticlePool(6000, 'add', this.simTime), alpha: new ParticlePool(2400, 'alpha', this.simTime) };
+      this.root.add(this.pools.alpha.sprite, this.pools.add.sprite);
+    }
     this.lights = new LightPool(sm.scene, 4);
     this.cracks = new CrackDecals(sm.scene);
     const post: Record<string, number> = {};
@@ -197,9 +204,21 @@ export class VFXManager {
 
   /** Spawn a particle burst (world space). */
   burst(o: BurstOptions): void {
-    const pool = (o.blend ?? 'add') === 'add' ? this.additive : this.alpha;
+    if (!this.pools) {
+      this.sim?.burst(o, this.density);
+      return;
+    }
+    const pool = this.pools[o.blend ?? 'add'];
     const spec = this.density < 1 && o.count > 1 ? { ...o, count: Math.max(1, Math.round(o.count * this.density)) } : o;
     for (const rec of expandBurst(spec)) pool.emit(rec);
+  }
+
+  /**
+   * A blow in the air: what is loose within `radius` of `at` is thrown away from it (`speed` at the centre), and
+   * the fragments lying on the table hop. Felt only by simulated particles.
+   */
+  gust(at: Vec3In, speed = 4, radius = 3): void {
+    this.sim?.gust(toVec3(at, this.projected), speed, radius);
   }
 
   /**
@@ -225,6 +244,7 @@ export class VFXManager {
    * scene before the boot precompile, call `endWarmup()` once the curtain lifts.
    */
   warmup(): THREE.Group {
+    this.sim?.warm();
     const g = new THREE.Group();
     g.name = 'vfx-warmup';
     if (!this.warmRibbon) this.warmRibbon = new Ribbon(g, {});
@@ -368,8 +388,9 @@ export class VFXManager {
 
   /** Remove every live effect immediately (used when leaving a screen). */
   clearAll(): void {
-    this.additive.clear();
-    this.alpha.clear();
+    this.sim?.clear();
+    this.pools?.add.clear();
+    this.pools?.alpha.clear();
     this.lights.clear();
     this.cracks.clear();
   }
@@ -385,8 +406,9 @@ export class VFXManager {
     // attract-mode cuts: the camera rig asks for the dip to black, the post chain draws it
     this.rm.post.curtain.value = this.sm.rig.fade;
     for (const fn of this.updatables) fn(dt * scale, t);
-    this.additive.flush();
-    this.alpha.flush();
+    this.sim?.step(dt * scale);
+    this.pools?.add.flush();
+    this.pools?.alpha.flush();
   }
 }
 
@@ -528,9 +550,29 @@ export class FxScope {
     return stop;
   }
 
+  /** A blow in the air (see `VFXManager.gust`). */
+  gust(at: Vec3In, speed?: number, radius?: number): void {
+    if (!this.disposed) this.vfx.gust(at, speed, radius);
+  }
+
+  /**
+   * A pull on everything loose around a point: particles, fragments, smoke. `pull` is the acceleration at the
+   * centre, `swirl` the share of it that turns around the vertical. Change the fields of the returned well while
+   * it lasts; `release()` (or the end of the scope) lets everything go.
+   */
+  well(at: Vec3In, o: { radius?: number; pull?: number; swirl?: number } = {}): Well & { release(): void } {
+    const well: Well = { at: toVec3(at), radius: o.radius ?? 4, pull: o.pull ?? 20, swirl: o.swirl ?? 0.4 };
+    const release = this.vfx.sim?.well(well) ?? (() => {});
+    this.onDispose(release);
+    return Object.assign(well, { release });
+  }
+
   /* ── mesh effects ───────────────────────────────────────────── */
 
+  /** A ring that expands from a point. A wide one that runs along the table is a blow too: what lies there hops. */
   shockwave(at: Vec3In, o?: ShockwaveOptions): FxHandle<THREE.Mesh> {
+    const radius = o?.radius ?? 2.5;
+    if (o?.facing === 'y' && !o.delay && radius >= 1.4) this.gust(at, Math.min(4.5, radius), radius * 0.9);
     return this.handle(shockwave(this.vfx.root, this.camera, at, o));
   }
 
