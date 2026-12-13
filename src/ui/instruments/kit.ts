@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, dot, float, length, max, mix, normalLocal, normalView, positionViewDirection, pow, sRGBTransferOETF, screenUV, smoothstep, sqrt, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, clamp, dot, float, length, max, mix, normalView, positionViewDirection, pow, sRGBTransferOETF, screenUV, smoothstep, sqrt, texture, uv, vec2, vec3 } from 'three/tsl';
 import { crisp } from '../../engine/detail';
 import { displayScene } from '../../engine/grade/Grade';
-import { renews } from '../../engine/Temporal';
 
 /**
- * Parts shared by the vault's instruments (the HUD built as physical objects of the scene).
+ * Parts shared by the vault's instruments (the HUD built as physical objects of the scene). How they are made:
+ * `machining.ts` (shapes), `finishes.ts` (materials), `engine/studio.ts` (what their metals mirror).
  *
  * The rule of the house: **the scene makes the surfaces, the page makes the print.** A key cap, a plate, a counter
  * are lit 3D objects; what is written on them is real DOM (type, icons, portraits), laid on the surface by the
@@ -26,155 +26,7 @@ export const COAL = '#121418';
 export const SEAT = ['#E83828', '#1D5BFF'] as const;
 export const SEAT_LIGHT = ['#FF3B2E', '#3D8BFF'] as const;
 
-/* ── geometry ──────────────────────────────────────────────────────────── */
-
-type Cut = number | [number, number, number, number];
-
-/** A w × h outline with its corners cut by `cut` (per corner: tl, tr, br, bl), centred on the origin. */
-export function cutShape(w: number, h: number, cut: Cut): THREE.Shape {
-  const [tl, tr, br, bl] = typeof cut === 'number' ? [cut, cut, cut, cut] : cut;
-  const x = w / 2;
-  const y = h / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-x + bl, -y);
-  s.lineTo(x - br, -y);
-  if (br) s.lineTo(x, -y + br);
-  s.lineTo(x, y - tr);
-  if (tr) s.lineTo(x - tr, y);
-  s.lineTo(-x + tl, y);
-  if (tl) s.lineTo(-x, y - tl);
-  s.lineTo(-x, -y + bl);
-  if (bl) s.lineTo(-x + bl, -y);
-  return s;
-}
-
-/** A w × h outline with rounded corners, centred on the origin. */
-export function roundShape(w: number, h: number, r: number): THREE.Shape {
-  const x = w / 2;
-  const y = h / 2;
-  const s = new THREE.Shape();
-  s.moveTo(-x + r, -y);
-  s.lineTo(x - r, -y);
-  s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
-  s.lineTo(x, y - r);
-  s.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
-  s.lineTo(-x + r, y);
-  s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
-  s.lineTo(-x, -y + r);
-  s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
-  return s;
-}
-
-function extrude(shape: THREE.Shape, depth: number, b: number, segs = 3): THREE.BufferGeometry {
-  const g = new THREE.ExtrudeGeometry(shape, { depth: depth - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: segs, curveSegments: 8 });
-  g.translate(0, 0, -depth + b);
-  return g;
-}
-
-/**
- * A plate standing in the XY plane, `depth` thick, bevelled on both faces; its front face is at z = 0 and the
- * body goes back to z = −depth.
- */
-export function plate(w: number, h: number, depth: number, cut: Cut, bevel = 0.012): THREE.BufferGeometry {
-  const b = Math.min(bevel, depth / 2 - 0.0005);
-  const k = (c: number): number => Math.max(0, c - b * 0.59);
-  return extrude(cutShape(w - 2 * b, h - 2 * b, typeof cut === 'number' ? k(cut) : (cut.map(k) as [number, number, number, number])), depth, b, 2);
-}
-
-/** The same with rounded corners. */
-export function roundPlate(w: number, h: number, depth: number, r: number, bevel = 0.012): THREE.BufferGeometry {
-  const b = Math.min(bevel, depth / 2 - 0.0005);
-  return extrude(roundShape(w - 2 * b, h - 2 * b, Math.max(0.001, r - b)), depth, b);
-}
-
-/** Lay a standing plate flat: its face looks up (+y), its «up» points to −z. */
-export function lieDown(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-/** A frame (outer outline with a rectangular opening), `depth` thick, front face at z = `depth`. */
-export function frame(w: number, h: number, band: number, depth: number, cut = 0): THREE.BufferGeometry {
-  const s = cutShape(w, h, cut);
-  const hole = new THREE.Path();
-  const x = w / 2 - band;
-  const y = h / 2 - band;
-  hole.moveTo(-x, -y);
-  hole.lineTo(-x, y);
-  hole.lineTo(x, y);
-  hole.lineTo(x, -y);
-  hole.lineTo(-x, -y);
-  s.holes.push(hole);
-  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
-}
-
-/* ── materials ─────────────────────────────────────────────────────────── */
-
-const tmpA = new THREE.Color();
-
-/** A change of an enamel's light that shows, in one frame. */
-const CHANGES = 0.004;
-const apart = (a: THREE.Color, b: THREE.Color): number => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
-
-/**
- * An enamelled surface to print on: matte (a highlight on it would wash the print out), shaded by the room, and
- * carrying most of its light itself on the side that is read, so the print keeps its contrast wherever the lamps
- * point. `paint()` gives it a new colour; `step()` eases towards it.
- */
-export class Enamel {
-  readonly material: THREE.MeshStandardNodeMaterial;
-  private readonly color: THREE.UniformNode<'color', THREE.Color>;
-  private readonly glow: THREE.UniformNode<'float', number>;
-  /** light passing over the surface (a wave along the deck): added on top, it can bloom */
-  private readonly flareU = uniform(new THREE.Color(0, 0, 0));
-  private readonly want = new THREE.Color();
-  private wantGlow: number;
-  /** 1 while its light changes: the temporal antialiasing keeps nothing of how it was */
-  private readonly renewed = uniform(0);
-  private readonly was = { color: new THREE.Color(), glow: 0, flare: new THREE.Color() };
-
-  constructor(color: string, glow: number, axis: 'y' | 'z') {
-    this.want.set(color);
-    this.wantGlow = glow;
-    this.color = uniform(new THREE.Color(color));
-    this.glow = uniform(glow);
-    const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 1 });
-    const face = smoothstep(float(0.35), float(0.98), axis === 'y' ? normalLocal.y : normalLocal.z);
-    // the read side takes little of the lamps, the bevels and the sides take them in full: the form stays legible
-    m.colorNode = this.color.mul(mix(float(1), float(0.3), face));
-    m.emissiveNode = this.color.mul(this.glow).mul(face.mul(0.86).add(0.14)).add(this.flareU.mul(face.mul(0.75).add(0.25)));
-    m.name = 'instrument-enamel';
-    renews(m, this.renewed);
-    this.material = m;
-  }
-
-  paint(color: string, glow: number): void {
-    this.want.set(color);
-    this.wantGlow = glow;
-  }
-
-  /** Light passing over it: `color` × `k` (0 = none). */
-  flare(color: THREE.Color, k: number): void {
-    this.flareU.value.copy(color).multiplyScalar(k);
-  }
-
-  step(dt: number, rate = 14): void {
-    const k = 1 - Math.exp(-rate * dt);
-    this.color.value.lerp(this.want, k);
-    this.glow.value += (this.wantGlow - this.glow.value) * k;
-    const { was } = this;
-    const change = apart(was.color, this.color.value) + Math.abs(was.glow - this.glow.value) + apart(was.flare, this.flareU.value);
-    this.renewed.value = Math.min(1, change / CHANGES);
-    was.color.copy(this.color.value);
-    was.glow = this.glow.value;
-    was.flare.copy(this.flareU.value);
-  }
-}
-
-/** Plain machined metals for parts that travel with the camera (the world-anchored table maps would swim). */
-export function metal(color: string, roughness: number, clearcoat = 0): THREE.MeshPhysicalNodeMaterial {
-  return new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(color), metalness: 1, roughness, clearcoat, clearcoatRoughness: 0.2 });
-}
+/* ── a display in the scene ─────────────────────────────────────────────── */
 
 /* the post chain's resting contrast and vignette (`RendererManager`) */
 const CONTRAST = 1.07;
@@ -358,10 +210,42 @@ export class Pin {
   }
 }
 
+/**
+ * A spring (position and speed): `freq` in Hz, `damp` 1 = lands without overshoot, less = settles. Stepped finely,
+ * so it is the same at any frame rate.
+ */
+export class Spring {
+  v = 0;
+
+  constructor(public x = 0, private readonly freq = 3, private readonly damp = 1) {}
+
+  step(to: number, dt: number): number {
+    const w = this.freq * Math.PI * 2;
+    const n = Math.max(1, Math.ceil(dt / 0.004));
+    const h = dt / n;
+    for (let i = 0; i < n; i++) {
+      this.v += (w * w * (to - this.x) - 2 * this.damp * w * this.v) * h;
+      this.x += this.v * h;
+    }
+    if (Math.abs(this.x - to) < 1e-4 && Math.abs(this.v) < 1e-3) {
+      this.x = to;
+      this.v = 0;
+    }
+    return this.x;
+  }
+
+  set(x: number): void {
+    this.x = x;
+    this.v = 0;
+  }
+}
+
 /** Frame-rate independent approach of `current` to `target`. */
 export function approach(current: number, target: number, rate: number, dt: number): number {
   return target + (current - target) * Math.exp(-rate * dt);
 }
+
+const tmpA = new THREE.Color();
 
 /** `a` mixed with `b` by `k`, as a hex string (canvas fills). */
 export function blend(a: string, b: string, k: number): string {

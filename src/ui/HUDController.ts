@@ -491,7 +491,7 @@ export class HUDController {
     this.instruments ??= new Instruments({
       scene: deps.table.scene,
       camera: deps.rig.camera,
-      lamp: deps.table.lensLights.key,
+      soft: deps.table.impact !== null,
       bounce: deps.table.bounce,
       root: this.root,
       scheda: this.scheda,

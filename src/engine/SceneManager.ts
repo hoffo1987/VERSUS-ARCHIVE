@@ -92,6 +92,7 @@ import { Atmosphere, PanelSweep, RAKE, pedestalSpillMaterial } from './atmospher
 import type { ShaftLights } from './Shafts';
 import { ImpactLight, softenShadow } from './shadows';
 import { BounceLight } from './Bounce';
+import { ENV_INTENSITY, bakeStudio } from './studio';
 import { n1 } from './noise';
 import { crisp } from './detail';
 import { ArchiveWall, applyUplightWash } from './archive';
@@ -153,8 +154,6 @@ const WELL_QUIET = {
     hh: ((WELL_PLATE.h / 2) / WELL_TEX_H) * WELL_DECAL.H + 0.04,
   },
 } as const;
-/** Pedestal room ambience baseline for the PBR environment (scaled by `setAmbience`). */
-const ENV_INTENSITY = 0.36;
 /** Resting emissive levels of the table's ambient accents (all follow `setAmbience`). */
 const ENAMEL_GLOW = 1.5;
 const TAG_GLOW = 0.5;
@@ -1202,6 +1201,8 @@ export class SceneManager implements DiegeticTable {
     scene.environment = env;
     scene.environmentIntensity = ENV_INTENSITY;
     vaultEnv.dispose();
+    // …and the studio the instruments of the HUD are lit in (their own materials only; see studio.ts)
+    bakeStudio(pmrem);
     pmrem.dispose();
 
     this.mats = createSceneMaterials();

@@ -1,6 +1,4 @@
 import * as THREE from 'three/webgpu';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { emissiveMaterial, type EmissiveHandle } from '../../engine/materials';
 import { TABLE, type PlayerId } from '../../engine/layout';
 import { bioSeal, type BioTarget } from '../hud/Bio';
 import { flag, h, setText } from '../hud/dom';
@@ -9,26 +7,36 @@ import { CAT_ICONS, inkIcon } from '../hud/glyphs';
 import type { ConsoleKey, ConsoleState } from '../hud/Scheda';
 import { CAT_WORDS } from '../hud/vocab';
 import { DeckLight, LEAVE_MS, PrintFlux, calmMotion, type FrontSpec, type Pass } from './DeckLight';
-import { BRASS, COAL, DARK, Enamel, GOLD, IVORY, Pin, SEAT, SEAT_LIGHT, approach, frame, lieDown, metal, plate } from './kit';
+import { Enamel, blasted, brass, graphite, knurled, lens, rubber, steel, well, type Coat, type Lens } from './finishes';
+import { BRASS, COAL, DARK, GOLD, IVORY, Pin, SEAT, SEAT_LIGHT, Spring, approach } from './kit';
+import { Assembly, arc, clipped, grow, lieDown, loft, moulding, pierced, rounded, type Section } from './machining';
 
 /** What each category is about, in two or three words: printed on a key nobody faces yet. */
 const CAT_HINT = ['Forza bruta', 'Scatto e riflessi', 'Poteri speciali', 'Incassa e rigenera', 'Tattica e genio', 'Tecnica e armi', 'Aura e spareggio'] as const;
 
 /* ── the drawer, in world units (1 = 10 cm) ── */
-const TRAY_W = 15.9;
-const TRAY_D = 1.92;
-const KEY_W = 1.36;
-const KEY_D = 1.54;
-const KEY_GAP = 0.085;
-const KEYS_X0 = -4.15 + KEY_W / 2;
-const ROW_Z = 0.93;
-const ID_W = 3.42;
-const ID_X = -6.02;
-const ACT_W = 1.69;
-const ACT_X = 6.885;
-const HALF_D = 0.725;
-/** height of a cap's top face over its group's origin */
-const CAP_TOP = 0.2;
+const TRAY_W = 16.1;
+const TRAY_D = 1.98;
+const KEY_W = 1.306;
+const KEY_D = 1.475;
+/** from one key to the next */
+const PITCH = 1.446;
+const KEYS_X0 = -3.47;
+const ROW_Z = 0.91;
+const ID_W = 3.3;
+const ID_X = -6.0;
+const ACT_W = 1.622;
+const ACT_X = 6.88;
+/** one of the two action keys of the final swap, and the space between their wells */
+const HALF_D = 0.674;
+/** height of a cap's top face over the deck it comes out of */
+const CAP_TOP = 0.15;
+/** the well around a cap: the gap all round it, how deep it goes, its lit chamfer */
+const GAP = 0.026;
+const WELL = 0.17;
+const CHAMFER = 0.015;
+/** the fillet of a cap's plan */
+const CAP_R = 0.085;
 /** how far the drawer travels out of the fascia */
 const TRAVEL = 2.1;
 /** the drawer's spring (critically damped, 1/s): out, home */
@@ -39,6 +47,11 @@ const SPRING_HOME = 16;
 const LEAVE_HOLD = 0.24;
 /** the light the deck's fronts start from, past each end */
 const END_X = 8.2;
+/** the inner deck lies this much under the drawer's lip */
+const DECK_Y = -0.028;
+/** the dossier's glass: the height of its face, and the width of its bezel */
+const ID_TOP = -0.012;
+const ID_RIM = 0.03;
 /** a print changes at the height of its glare, this long after the light reaches it (PrintFlux) */
 const GLARE = 0.17;
 
@@ -52,8 +65,7 @@ const HALF_PX: [number, number] = [288, 124];
 /** How a cap looks: its height, its enamel, the light under it. */
 interface CapLook {
   ty: number;
-  color: string;
-  glow: number;
+  coat: Coat;
   under: string;
   underI: number;
 }
@@ -61,12 +73,13 @@ interface CapLook {
 interface Cap {
   group: THREE.Group;
   face: Enamel;
-  under: EmissiveHandle;
-  /** the light's body, on the bed of the drawer */
+  under: Lens;
+  /** the walls of its well, lit from their foot */
   pool: THREE.Mesh;
   /** where it sits along the deck (the fronts of light reach it by this) */
   x: number;
-  y: number;
+  /** its travel: a stiff spring, so it clicks into place */
+  y: Spring;
   ty: number;
   pressed: boolean;
   /** the light under it: what it is set to, where it is (eased), its colour */
@@ -150,6 +163,9 @@ export class KeyDeck {
   };
   private readonly left: HTMLElement;
   private readonly idFace: Enamel;
+  /** the light guide down the dossier's side: the rarity */
+  private readonly idBar: Lens;
+  private readonly bridge: THREE.Mesh;
   private readonly idFlux: PrintFlux;
   private readonly actFlux: PrintFlux[] = [];
   private readonly light = new DeckLight();
@@ -171,6 +187,8 @@ export class KeyDeck {
   private shownMode = '';
   private readonly restZ = TABLE.maxZ + 0.02;
   private readonly tint = new THREE.Color();
+  private readonly idTint = new THREE.Color('#B5B0A6');
+  private idLit = false;
 
   constructor(
     scene: THREE.Scene,
@@ -184,41 +202,53 @@ export class KeyDeck {
     g.rotation.x = 0.3;
     g.visible = false;
 
-    // satin metals: the side lamps look straight down on the drawer, a polished one would flare around the print
-    const chassis = metal('#343A42', 0.62);
-    const steel = metal('#15171B', 0.8);
-    const brass = metal('#8F7443', 0.62);
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, parent: THREE.Object3D = g): THREE.Mesh => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      parent.add(m);
-      return m;
-    };
+    /* ── the drawer ── */
+    const parts = new Assembly(true);
+    // the plan of the drawer, centred on the tray: `at` turns deck coordinates into it
+    const at = (x: number, z: number): [number, number] => [x, TRAY_D / 2 - z];
+    const tray = clipped(TRAY_W, TRAY_D, [0, 0, 0.24, 0.24], 0.04);
+    const floor = grow(tray, -0.135);
+    // a graphite body with a rolled lip all round, then the step down to the inner deck
+    parts.add(
+      loft(tray, [[-0.05, -0.34, 0.3], [0, -0.3, 0.6], [0, -0.06, 0.9], ...arc(-0.05, -0.052, 0.05, 0, 90, 7), [-0.084, -0.002, 1], [-0.09, -0.012, 0.5], [-0.097, -0.012, 0.5], [-0.102, -0.002, 1], [-0.128, -0.002, 0.9], [-0.135, -0.03, 0.3]]),
+      graphite(),
+    );
+    // a hair of brass let into the lip
+    parts.add(moulding(grow(tray, -0.0805), 0.026, 0.014), brass(), 0, 0, -0.01);
 
-    // the drawer: a tray with cut front corners, a dark steel bed, a brass rail on its front edge
-    add(lieDown(plate(TRAY_W, TRAY_D, 0.18, [0, 0, 0.26, 0.26], 0.022)), chassis, 0, 0, TRAY_D / 2);
-    add(new THREE.BoxGeometry(TRAY_W - 0.4, 0.012, TRAY_D - 0.2), steel, 0, 0.004, TRAY_D / 2 - 0.01);
-    add(new THREE.BoxGeometry(TRAY_W - 0.8, 0.026, 0.03), brass, 0, 0.012, TRAY_D - 0.06);
-
-    const capOf = (x: number, z: number, w: number, d: number): Cap => {
+    const wells: { x: number; z: number; w: number; d: number }[] = [];
+    const capOf = (x: number, z: number, w: number, d: number, own = true): Cap => {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
       g.add(group);
-      const face = new Enamel(DARK, 0.2, 'y');
-      add(new RoundedBoxGeometry(w, 0.3, d, 5, 0.062), face.material, 0, CAP_TOP - 0.15, 0, group);
-      // the light under the cap, spilling around its foot
-      const under = emissiveMaterial(SEAT_LIGHT[0], 0.1);
-      const pool = new THREE.Mesh(lieDown(plate(w + 0.05, d + 0.05, 0.01, 0.05, 0.002)), under.material);
-      pool.position.set(x, 0.014, z);
+      const face = new Enamel({ color: DARK, glow: 0.2 }, 'y', d / 2);
+      // a key cap: a tapered skirt, a rounded shoulder, a top dished by a hair
+      const cap = new THREE.Mesh(
+        lieDown(
+          loft(
+            rounded(w, d, CAP_R),
+            [[0, -0.3, 0.1], [-0.004, -0.14, 0.42], [-0.013, -0.05, 0.88], ...arc(-0.052, -0.04, 0.04, 4, 90, 6), [-0.066, -0.0006, 1.04], [-0.095, -0.0042, 0.97], [-0.15, -0.0062, 1]],
+            { cap: true, segs: 8 },
+          ).translate(0, 0, CAP_TOP),
+        ),
+        face.material,
+      );
+      cap.castShadow = cap.receiveShadow = true;
+      group.add(cap);
+      // its well, lit from the foot: the light climbs the walls and dies on the chamfer
+      const under = well(SEAT_LIGHT[0], 0.1);
+      const section: Section = [[0, 0.0005, 0.2], [-CHAMFER, -CHAMFER, 0.62], [-CHAMFER, -WELL * 0.55, 0.86], [-CHAMFER, -WELL, 1], [-CHAMFER - 0.09, -WELL, 1]];
+      const pool = new THREE.Mesh(lieDown(loft(rounded(w + 2 * (GAP + CHAMFER), d + 2 * (GAP + CHAMFER), CAP_R + GAP + CHAMFER), section, { segs: 8, crease: 20 })), under.material);
+      pool.position.set(x, DECK_Y, z);
+      pool.receiveShadow = true;
       g.add(pool);
-      return { group, face, under, pool, x, y: 0, ty: 0, pressed: false, baseI: 0.1, curI: 0.1, baseColor: new THREE.Color(SEAT_LIGHT[0]), at: 0, pending: null };
+      if (own) wells.push({ x, z, w, d });
+      return { group, face, under, pool, x, y: new Spring(0, 9, 0.62), ty: 0, pressed: false, baseI: 0.1, curI: 0.1, baseColor: new THREE.Color(SEAT_LIGHT[0]), at: 0, pending: null };
     };
 
     /* ── the seven keys ── */
     for (let i = 0; i < 7; i++) {
-      const cap = capOf(KEYS_X0 + i * (KEY_W + KEY_GAP), ROW_Z, KEY_W, KEY_D);
+      const cap = capOf(KEYS_X0 + i * PITCH, ROW_Z, KEY_W, KEY_D);
       this.caps.push(cap);
       const el = controls.keys[i]!;
       const face = h('img', 'vk__face', { alt: '', decoding: 'async' });
@@ -238,8 +268,13 @@ export class KeyDeck {
 
     /* ── the action keys ── */
     this.act = capOf(ACT_X, ROW_Z, ACT_W, KEY_D);
-    this.actA = capOf(ACT_X, ROW_Z - KEY_D / 2 + HALF_D / 2, ACT_W, HALF_D);
-    this.actB = capOf(ACT_X, ROW_Z + KEY_D / 2 - HALF_D / 2, ACT_W, HALF_D);
+    this.actA = capOf(ACT_X, ROW_Z - KEY_D / 2 + HALF_D / 2, ACT_W, HALF_D, false);
+    this.actB = capOf(ACT_X, ROW_Z + KEY_D / 2 - HALF_D / 2, ACT_W, HALF_D, false);
+    // in the final swap the one brass key makes room for two: a bridge closes the well between them
+    const bridge = new Assembly(true);
+    bridge.add(loft(rounded(ACT_W + 2 * (GAP + CHAMFER), KEY_D - 2 * HALF_D - 2 * (GAP + CHAMFER), 0.004), [[0, -0.1, 0.3], [0, 0, 1]], { cap: true }), blasted());
+    this.bridge = bridge.into(g)[0]!;
+    this.bridge.position.set(ACT_X, DECK_Y, ROW_Z);
     this.left = h('span', 'vk-act__left');
     const acts: [HTMLElement, HTMLElement, number][] = [
       [controls.reroll, h('span', 'vk-act', { 'aria-hidden': 'true' }, inkIcon('reroll'), h('span', 'vk-act__word', { text: 'Cambia' }), this.left, h('kbd', '', { text: 'R' })), ACT_PX[0]],
@@ -257,13 +292,55 @@ export class KeyDeck {
       new Pin(controls.pass, this.actB.group, ACT_W, HALF_D, HALF_PX[0], HALF_PX[1], 'xz', CAP_TOP),
     );
 
-    /* ── the dossier plate ── */
+    /* ── the dossier: a dark glass let into the deck, in a brass bezel, with the rarity's light down its side ── */
     const idBody = new THREE.Group();
     idBody.position.set(ID_X, 0, ROW_Z);
     g.add(idBody);
-    this.idFace = new Enamel('#14161B', 0.7, 'y');
-    add(lieDown(plate(ID_W, KEY_D, 0.05, 0.05, 0.01)), this.idFace.material, 0, 0.06, 0, idBody);
-    add(lieDown(frame(ID_W + 0.09, KEY_D + 0.09, 0.045, 0.072, 0.07)), brass, 0, 0, 0, idBody);
+    this.idFace = new Enamel({ color: '#101216', glow: 0.7 }, 'y', KEY_D / 2);
+    const rim = rounded(ID_W + 2 * ID_RIM, KEY_D + 2 * ID_RIM, 0.07);
+    const glass = new THREE.Mesh(
+      lieDown(loft(rounded(ID_W, KEY_D, 0.07 - ID_RIM * 0.6), [[0, -0.05, 0.2], [0, -0.008, 0.4], ...arc(-0.008, -0.008, 0.008, 20, 90, 3, 1), [-0.03, 0, 0.9], [-0.1, 0, 1]], { cap: true, segs: 6 })),
+      this.idFace.material,
+    );
+    glass.position.y = ID_TOP;
+    glass.receiveShadow = true;
+    idBody.add(glass);
+    const [ix, iy] = at(ID_X, ROW_Z);
+    parts.add(moulding(rim, 0.036, 0.03), brass(), ix, iy, DECK_Y);
+    parts.add(loft(grow(rim, -0.03), [[0, 0.002, 0.7], [-0.03, 0.002, 0.5]]), rubber(), ix, iy, DECK_Y);
+    this.idBar = lens('#B5B0A6', 1.4);
+    const bar = rounded(0.044, KEY_D - 0.06, 0.02);
+    const barMesh = new THREE.Mesh(lieDown(loft(bar, [[0, -0.01, 0.2], ...arc(-0.021, 0, 0.021, 0, 88, 7, 1, 0.62).map(([d, z], i): [number, number, number] => [d, z, 0.3 + (0.7 * i) / 7])], { cap: true })), this.idBar.material);
+    barMesh.position.set(-ID_W / 2 + 0.034, ID_TOP, 0);
+    idBody.add(barMesh);
+
+    /* ── the inner deck: one blasted plate, opened where the keys come through ── */
+    wells.push({ x: ID_X, z: ROW_Z, w: ID_W - 0.1, d: KEY_D - 0.1 });
+    parts.add(
+      pierced(
+        floor,
+        wells.map((k, i) => {
+          const [x, y] = at(k.x, k.z);
+          const e = i < wells.length - 1 ? 2 * (GAP + CHAMFER) : 0;
+          return { x, y, w: k.w + e, h: k.d + e, r: CAP_R + GAP + CHAMFER };
+        }),
+      ),
+      blasted(),
+      0,
+      0,
+      DECK_Y,
+    );
+    // what shows at the bottom of the wells
+    parts.add(loft(grow(floor, -0.02), [[0, 0, 0.1], [-0.02, 0, 0.1]], { cap: true }), rubber(), 0, 0, DECK_Y - WELL - 0.002);
+    // the pull: a knurled bar in the front lip, between two brass stops
+    const [, py] = at(0, TRAY_D - 0.05);
+    parts.add(loft(rounded(5.2, 0.052, 0.02), [[0, -0.02, 0.3], [0, 0.004, 0.8], [-0.008, 0.012, 1]], { cap: true }), knurled(), 0, py);
+    for (const x of [-2.66, 2.66]) parts.add(loft(rounded(0.1, 0.056, 0.026), [[0, -0.02, 0.4], [0, 0.006, 0.9], [-0.008, 0.015, 1]], { cap: true }), brass(), x, py);
+    // the screws that hold the inner deck down, in the land between the parts
+    const back = 0.068;
+    const front = TRAY_D - 0.07;
+    parts.screws([at(-7.86, back), at(7.86, back), at(-4.28, back), at(5.97, back), at(-4.28, front), at(5.97, front), at(-7.74, front - 0.06), at(7.74, front - 0.06)], 0.026, graphite(), steel(), -0.001);
+    for (const m of parts.into(g)) m.position.z = TRAY_D / 2;
 
     const idPhoto = h('img', 'vid__photo', { alt: '', decoding: 'async' });
     const idName = h('div', 'vid__name');
@@ -282,7 +359,7 @@ export class KeyDeck {
     const shine = glint();
     this.ident = h('div', 'va-print vid', null, pic, column, seal, shine);
     this.idFlux = new PrintFlux([pic, column], shine, ID_PX[0], PX);
-    this.pins.push(new Pin(this.ident, idBody, ID_W, KEY_D, ID_PX[0], ID_PX[1], 'xz', 0.062));
+    this.pins.push(new Pin(this.ident, idBody, ID_W, KEY_D, ID_PX[0], ID_PX[1], 'xz', ID_TOP + 0.0005));
 
     scene.add(g);
   }
@@ -312,10 +389,11 @@ export class KeyDeck {
       const hot = !sunk && (k.hover || (cap.pressed && k.enabled));
       const look: CapLook = {
         ty: cap.pressed && k.enabled ? -0.06 : picked ? 0.1 : hot ? 0.08 : sunk ? -0.1 : 0,
-        color: picked ? BRASS : hot ? seat : filled ? (sunk ? COAL : DARK) : k.enabled ? IVORY : DARK,
-        glow: picked ? 0.85 : hot ? 0.95 : filled ? 0.5 : k.enabled ? 0.84 : 0.7,
+        coat: picked
+          ? { color: BRASS, glow: 0.85, metal: 1 }
+          : { color: hot ? seat : filled ? (sunk ? COAL : DARK) : k.enabled ? IVORY : DARK, glow: hot ? 0.95 : filled ? 0.5 : k.enabled ? 0.8 : 0.7 },
         under: picked ? '#FFD58A' : light,
-        underI: picked || hot ? 2.6 : k.enabled ? 0.85 : 0.05,
+        underI: picked || hot ? 5.2 : k.enabled ? 1.9 : 0.1,
       };
       const pr = this.prints[i]!;
       // the pointer never waits for the light
@@ -420,7 +498,7 @@ export class KeyDeck {
     }
     cap.pending = null;
     cap.ty = l.ty;
-    cap.face.paint(l.color, l.glow);
+    cap.face.paint(l.coat);
     cap.baseColor.set(l.under);
     cap.baseI = l.underI;
   }
@@ -428,12 +506,12 @@ export class KeyDeck {
   private key(cap: Cap, shown: boolean, enabled: boolean, brass: boolean, light: string): void {
     cap.group.visible = shown;
     cap.pool.visible = shown;
+    if (cap !== this.act) this.bridge.visible = shown;
     this.look(cap, {
       ty: cap.pressed && enabled ? -0.06 : enabled ? 0.02 : -0.08,
-      color: enabled ? (brass ? BRASS : IVORY) : DARK,
-      glow: enabled ? (brass ? 0.8 : 0.84) : 0.5,
+      coat: enabled ? (brass ? { color: BRASS, glow: 0.95, metal: 1 } : { color: IVORY, glow: 0.8 }) : { color: DARK, glow: 0.5 },
       under: brass ? '#FFD58A' : light,
-      underI: shown && enabled ? 0.8 : 0.05,
+      underI: shown && enabled ? 1.7 : 0.1,
     });
   }
 
@@ -472,8 +550,10 @@ export class KeyDeck {
       ident.style.setProperty('--pc', SEAT_LIGHT[seat]);
       flag(ident, 'is-swap', swap);
       flag(ident, 'is-waiting', waiting);
+      this.idLit = !!c && !swap;
       if (c) {
         ident.style.setProperty('--rc', c.color);
+        this.idTint.set(c.color);
         photo(id.photo, c.thumb);
         setText(id.rarity, c.rarity);
         setText(id.series, c.series);
@@ -517,18 +597,21 @@ export class KeyDeck {
 
     for (const cap of [...this.caps, this.act, this.actA, this.actB]) {
       if (cap.pending && this.clock >= cap.at) this.look(cap, cap.pending);
-      cap.y = approach(cap.y, cap.ty, 24, dt);
-      cap.group.position.y = cap.y;
+      // pressed it stops dead, let go it springs back
+      cap.group.position.y = cap.y.step(cap.ty, dt);
       cap.face.step(dt);
       // the light under it eases to its level, and flares in the colour of a front passing over it
       cap.curI = approach(cap.curI, cap.baseI, 12, dt);
       const lit = this.light.at(cap.x, this.tint);
       cap.face.flare(this.tint, lit * 0.5);
       cap.under.color.value.copy(cap.baseColor).lerp(this.tint, Math.min(1, lit));
-      cap.under.intensity.value = cap.curI + lit * 2.6;
+      cap.under.intensity.value = cap.curI + lit * 4.5;
+      cap.face.foot(cap.under.color.value, cap.under.intensity.value * 0.5);
     }
     const plate = this.light.at(ID_X, this.tint);
     this.idFace.flare(this.tint, plate * 0.34);
+    this.idBar.color.value.lerp(this.idTint, 1 - Math.exp(-10 * dt));
+    this.idBar.intensity.value = approach(this.idBar.intensity.value, this.idLit ? 1.9 : 0.08, 8, dt) + plate * 0.4;
     this.idFace.step(dt);
   }
 

@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { darkSteelMaterial, emissiveMaterial, gunmetalMaterial, type EmissiveHandle } from '../../engine/materials';
+import { float, max, min, mix, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { ensureFonts } from '../../engine/textures';
 import { BOARD } from '../../engine/layout';
 import { renews } from '../../engine/Temporal';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
 import { BoardWave, type WaveSpec } from './BoardWave';
-import { GOLD, PAPER, SEAT, SEAT_LIGHT, Screen, blend, displayMaterial, ensureFaces, face, fitFace, frame, metal, plate } from './kit';
+import { blasted, brass, graphite, lens, rubber, steel, type Lens } from './finishes';
+import { GOLD, PAPER, SEAT, SEAT_LIGHT, Screen, blend, displayMaterial, ensureFaces, face, fitFace } from './kit';
+import { Assembly, arc, clipped, finish, grow, loft, moulding, pierced, rounded } from './machining';
 
 export interface BoardSeat {
   name: string;
@@ -56,8 +58,8 @@ const LEAN = BOARD.lean;
 /** the light a wave carries when no colour is its own: warm, like the display's white */
 const WARM = '#FFE3B8';
 /** the end lamps: lit for the seat whose turn it is (or that won), low otherwise */
-const LAMP_ON = 2.6;
-const LAMP_OFF = 0.45;
+const LAMP_ON = 3.4;
+const LAMP_OFF = 0.4;
 
 /** the seats' colours as large lit fields: deeper than in print, or the light they give washes them out */
 const DEEP = ['#DB2410', '#0F45E6'] as const;
@@ -73,9 +75,28 @@ const inkOn = (bg: string): string => {
   return 0.2126 * probe.r + 0.7152 * probe.g + 0.0722 * probe.b > 0.26 ? '#14110A' : '#FFFFFF';
 };
 const SEAT_W = 1060;
+/** how deep the glass lies under the housing's face */
+const RECESS = 0.04;
+/** the axis of the hinges, in the board's own space */
+const HINGE = { y: 0.03, z: -0.17 };
 
 /**
- * The backboard («tabellone»): a long display standing behind the table in a gunmetal housing with a brass bezel.
+ * What the glass does to the picture behind it: the bezel throws its shade on the edge of the display (deepest
+ * along the top), and the room leaves a faint slanted sheen on it.
+ */
+function behindGlass(show: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
+  const p = uv().mul(vec2(SW, SH));
+  const side = min(p.x, float(SW).sub(p.x));
+  const top = float(SH).sub(p.y);
+  const shade = smoothstep(-0.02, 0.07, side).mul(smoothstep(-0.03, 0.11, top)).mul(smoothstep(-0.02, 0.05, p.y));
+  const slant = uv().x.mul(SW / SH).add(uv().y.mul(0.55));
+  const sheen = smoothstep(0.0, 0.5, slant.mul(0.31).fract()).mul(smoothstep(1.0, 0.62, slant.mul(0.31).fract())).mul(smoothstep(0.25, 1.0, uv().y));
+  return max(show.mul(mix(float(0.35), float(1), shade)), vec3(0)).add(vec3(0.9, 0.95, 1).mul(sheen.mul(0.007))) as unknown as THREE.Node<'vec3'>;
+}
+
+/**
+ * The backboard («tabellone»): a long display standing behind the table, its glass let into a graphite housing
+ * behind a half-round brass bezel, hung on three hinges from a steel tube; a light guide burns at each end.
  * The two seats are panels at its ends (name, the seven categories as marks that light up when filled, what the
  * seat can still use); between them the counter of the draws, or the one big word of the moment.
  *
@@ -92,7 +113,7 @@ export class Backboard {
   static readonly FACE = { w: SW, h: SH, pw: PX_W, ph: PX_H, seat: SEAT_W, pad: PAD } as const;
 
   private readonly wave = new BoardWave(new Screen(PX_W, PX_H, BG), new Screen(PX_W, PX_H, BG), SW / SH);
-  private readonly lamps: [EmissiveHandle, EmissiveHandle];
+  private readonly lamps: [Lens, Lens];
   /** the latest state asked for, and the one the display shows (or is turning into) */
   private state: BoardState | null = null;
   private shown: BoardState | null = null;
@@ -107,42 +128,59 @@ export class Backboard {
     g.position.set(0, BOARD.y, BOARD.z);
     g.rotation.x = -LEAN;
 
-    const chassis = gunmetalMaterial();
-    const steel = darkSteelMaterial();
-    // satin: a polished bezel would flare along the display under the key light
-    const brass = metal('#8F7443', 0.66);
     const cy = BOARD.middle;
+    const parts = new Assembly();
+    const plan = clipped(W, H, 0.2, 0.05);
+    const pw = SW + 0.07;
+    const ph = SH + 0.07;
+    const pocket = rounded(pw, ph, 0.07);
 
-    const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, shadow = true): THREE.Mesh => {
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(x, y, z);
-      m.castShadow = shadow;
-      m.receiveShadow = true;
-      g.add(m);
-      return m;
-    };
+    // the housing: a body with eased edges and a turned step, then the land around the glass
+    parts.add(loft(plan, [[-0.06, -0.36, 0.3], [0, -0.3, 0.6], [0, -0.07, 0.9], ...arc(-0.02, -0.066, 0.02, 0, 66, 4), [-0.034, -0.03, 0.5], [-0.037, -0.014, 0.7], ...arc(-0.049, -0.013, 0.013, 20, 90, 3)]), graphite(), 0, cy);
+    parts.add(pierced(grow(plan, -0.049), [{ x: 0, y: 0, w: pw, h: ph, r: 0.07 }]), graphite(), 0, cy);
+    // the step down to the glass, and the bezel over it
+    parts.add(loft(pocket, [[0, 0.001, 0.4], [-0.006, -RECESS * 0.5, 0.25], [-0.008, -RECESS - 0.004, 0.08], [-0.05, -RECESS - 0.004, 0.06]]), rubber(), 0, cy);
+    parts.add(moulding(grow(pocket, 0.026), 0.046, 0.034, 14), brass(), 0, cy);
 
-    // housing: a long plate with cut ends, a hood over the glass, a sill under it
-    add(plate(W, H, 0.34, 0.2, 0.03), chassis, 0, cy, 0);
-    add(new THREE.BoxGeometry(W - 0.5, 0.05, 0.2), chassis, 0, cy + H / 2 - 0.03, 0.08);
-    add(new THREE.BoxGeometry(W - 0.9, 0.04, 0.08), steel, 0, cy - H / 2 + 0.05, 0.035);
-    // the base: a rail on the table's back edge and three struts
-    add(new THREE.BoxGeometry(W - 1.2, 0.16, 0.46), steel, 0, 0.06, -0.16);
-    for (const x of [-6.2, 0, 6.2]) add(new THREE.BoxGeometry(0.52, 0.62, 0.36), chassis, x, -0.12, -0.2);
-    add(frame(SW + 0.1, SH + 0.1, 0.05, 0.022), brass, 0, cy, 0, false);
-
-    // the display
-    this.face.position.set(0, cy, 0.012);
-    const display = displayMaterial(this.wave.content, this.wave.light);
+    // the display: a sheet of glass at the bottom of the pocket
+    this.face.position.set(0, cy, -RECESS);
+    const glass = loft(rounded(SW, SH, 0.045), [[0, 0, 1], [-0.001, 0, 1]], { cap: true, segs: 8 });
+    const at = glass.getAttribute('position');
+    const map = glass.getAttribute('uv');
+    for (let i = 0; i < at.count; i++) map.setXY(i, at.getX(i) / SW + 0.5, at.getY(i) / SH + 0.5);
+    const display = displayMaterial(behindGlass(this.wave.content), this.wave.light);
     renews(display, this.wave.renewed);
-    this.face.add(new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), display));
+    this.face.add(new THREE.Mesh(glass, display));
     g.add(this.face);
 
-    // a lamp at each end, in the seat's light
-    this.lamps = [emissiveMaterial(SEAT_LIGHT[0], LAMP_OFF), emissiveMaterial(SEAT_LIGHT[1], LAMP_OFF)];
-    const lamp = new THREE.BoxGeometry(0.05, SH * 0.72, 0.03);
-    add(lamp, this.lamps[0].material, -(SW / 2 + 0.15), cy, 0.014, false);
-    add(lamp, this.lamps[1].material, SW / 2 + 0.15, cy, 0.014, false);
+    // a light guide at each end, in the seat's light, between two screws
+    this.lamps = [lens(SEAT_LIGHT[0], LAMP_OFF), lens(SEAT_LIGHT[1], LAMP_OFF)];
+    this.lamps.forEach((lamp, p) => {
+      const x = (p === 0 ? -1 : 1) * (SW / 2 + 0.152);
+      const rod = rounded(0.05, SH * 0.66, 0.024);
+      parts.add(loft(grow(rod, 0.016), [[0.004, 0, 0.9], [-0.003, 0.005, 1], [-0.015, 0.001, 0.2], [-0.03, 0.001, 0.1]], { cap: true }), blasted(), x, cy, 0.0005);
+      parts.add(loft(rod, [[0, 0, 0.25], ...arc(-0.024, 0, 0.024, 0, 88, 8, 1, 0.8).map(([d, z], i): [number, number, number] => [d, z, 0.3 + (0.7 * i) / 8])], { cap: true }), lamp.material, x, cy, 0.003);
+      parts.screws([[x, cy + SH * 0.41], [x, cy - SH * 0.41]], 0.03, graphite(), steel());
+    });
+
+    // what carries it: a steel tube along the table's back edge, and three hinges clamped on it
+    const barrel = (r: number, len: number, x: number, mat: THREE.Material): void => {
+      parts.add(finish(new THREE.CylinderGeometry(r, r, len, 36)).rotateZ(Math.PI / 2), mat, x, HINGE.y, HINGE.z);
+    };
+    barrel(0.062, W - 1.7, 0, steel());
+    for (const x of [-(W - 1.7) / 2, (W - 1.7) / 2]) barrel(0.085, 0.07, x, brass());
+    for (const x of [-6.2, 0, 6.2]) {
+      barrel(0.12, 0.3, x, brass());
+      for (const s of [-1, 1]) {
+        const cheek = loft(rounded(0.4, 0.66, 0.15), [[0, -0.07, 0.8], ...arc(-0.014, -0.014, 0.014, 0, 90, 4)], { cap: true });
+        const other = loft(rounded(0.4, 0.66, 0.15), [[0, -0.07, 0.8], ...arc(-0.014, -0.014, 0.014, 0, 90, 4)], { cap: true }).rotateY(Math.PI);
+        parts.add(cheek.rotateY(Math.PI / 2), graphite(), x + s * 0.2 + 0.035, HINGE.y - 0.06, HINGE.z);
+        parts.add(other.rotateY(Math.PI / 2), graphite(), x + s * 0.2 - 0.035, HINGE.y - 0.06, HINGE.z);
+      }
+      // the foot it stands on, behind the table
+      parts.add(loft(rounded(0.82, 0.3, 0.05), [[0, -0.34, 0.4], [0, -0.1, 0.8], ...arc(-0.02, -0.1, 0.02, 0, 90, 3)], { cap: true }), graphite(), x, -0.3, HINGE.z + 0.1);
+    }
+    parts.into(g);
 
     scene.add(g);
     void Promise.all([ensureFonts(), ensureFaces()]).then(() => {
@@ -317,7 +355,7 @@ export class Backboard {
     g.textAlign = 'center';
     for (let i = 0; i < 7; i++) {
       const cx = PAD + step * (i + 0.5);
-      if (i % 2 === 0) this.box(g, PAD + step * i + 8, PAD, step - 16, PX_H - PAD * 2, 30, '#15171C');
+      this.cell(g, PAD + step * i + 8, PAD, step - 16, PX_H - PAD * 2, 30, i % 2 === 0 ? '#191B21' : '#121418', false);
       drawIcon(g, CAT_ICONS[i] as IconName, cx - 74, 54, 148, PAPER, 1.7);
       face(g, 780, 66, 'semi-expanded', -0.01);
       g.fillStyle = '#C9C3B7';
@@ -332,6 +370,34 @@ export class Backboard {
     g.fill();
   }
 
+  /**
+   * A lens of the display: a moulded piece lit from behind. Its light is fuller in the middle, its upper edge
+   * catches the room, its foot falls into shade.
+   */
+  private cell(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string, lit: boolean): void {
+    this.box(g, x, y, w, h, r, fill);
+    g.save();
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.clip();
+    const body = g.createLinearGradient(0, y, 0, y + h);
+    body.addColorStop(0, lit ? 'rgb(255 255 255 / 0.2)' : 'rgb(255 255 255 / 0.05)');
+    body.addColorStop(0.45, 'rgb(255 255 255 / 0)');
+    body.addColorStop(1, lit ? 'rgb(0 0 0 / 0.22)' : 'rgb(0 0 0 / 0.3)');
+    g.fillStyle = body;
+    g.fillRect(x, y, w, h);
+    g.lineWidth = 5;
+    const edge = g.createLinearGradient(0, y, 0, y + h);
+    edge.addColorStop(0, lit ? 'rgb(255 255 255 / 0.42)' : 'rgb(255 255 255 / 0.12)');
+    edge.addColorStop(0.35, 'rgb(255 255 255 / 0.04)');
+    edge.addColorStop(1, 'rgb(0 0 0 / 0.28)');
+    g.strokeStyle = edge;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.stroke();
+    g.restore();
+  }
+
   private mark(g: CanvasRenderingContext2D, p: 0 | 1, x: number, y: number, s: number, color: string): void {
     g.fillStyle = color;
     g.beginPath();
@@ -343,15 +409,34 @@ export class Backboard {
   private panel(g: CanvasRenderingContext2D, p: 0 | 1, x: number, w: number, lit: boolean): void {
     const h = PX_H - PAD * 2;
     if (lit) {
-      const f = g.createLinearGradient(0, PAD, 0, PX_H - PAD);
-      f.addColorStop(0, DEEP[p]);
-      f.addColorStop(1, blend(DEEP[p], '#000000', 0.22));
+      // a field lit from behind: fullest towards the seat's own end, where its lamp is
+      const f = g.createRadialGradient(p === 0 ? x + w * 0.2 : x + w * 0.8, PAD + h * 0.3, 40, x + w / 2, PAD + h / 2, w * 0.66);
+      f.addColorStop(0, blend(DEEP[p], p === 0 ? '#FF4A2E' : '#2E74FF', 0.4));
+      f.addColorStop(0.5, DEEP[p]);
+      f.addColorStop(1, blend(DEEP[p], '#000000', 0.34));
       this.box(g, x, PAD, w, h, 30, f);
     } else {
-      this.box(g, x, PAD, w, h, 30, PANEL);
+      const f = g.createLinearGradient(0, PAD, 0, PX_H - PAD);
+      f.addColorStop(0, '#20232A');
+      f.addColorStop(1, PANEL);
+      this.box(g, x, PAD, w, h, 30, f);
       // the seat's colour, on the outer edge
-      this.box(g, p === 0 ? x : x + w - 24, PAD, 24, h, [30, 0, 0, 30] as unknown as number, SEAT_LIGHT[p]);
+      const ex = p === 0 ? x : x + w - 24;
+      const e = g.createLinearGradient(0, PAD, 0, PX_H - PAD);
+      e.addColorStop(0, blend(SEAT_LIGHT[p], '#FFFFFF', 0.16));
+      e.addColorStop(1, blend(SEAT_LIGHT[p], '#000000', 0.3));
+      this.box(g, ex, PAD, 24, h, (p === 0 ? [30, 0, 0, 30] : [0, 30, 30, 0]) as unknown as number, e);
     }
+    // its edge: it stands a little out of the display
+    g.lineWidth = 4;
+    const edge = g.createLinearGradient(0, PAD, 0, PX_H - PAD);
+    edge.addColorStop(0, lit ? 'rgb(255 255 255 / 0.4)' : 'rgb(255 255 255 / 0.13)');
+    edge.addColorStop(0.3, 'rgb(255 255 255 / 0.05)');
+    edge.addColorStop(1, 'rgb(0 0 0 / 0.35)');
+    g.strokeStyle = edge;
+    g.beginPath();
+    g.roundRect(x + 2, PAD + 2, w - 4, h - 4, 28);
+    g.stroke();
   }
 
   private seat(g: CanvasRenderingContext2D, s: BoardSeat, p: 0 | 1, final: boolean): void {
@@ -387,7 +472,7 @@ export class Backboard {
     for (let i = 0; i < 7; i++) {
       const cx = p === 0 ? at(64) + i * (c + gap) : at(64) - c - i * (c + gap);
       const on = s.slots[i];
-      this.box(g, cx, y, c, c, 18, on ? (lit ? '#EDE7DA' : SEAT_LIGHT[p]) : lit ? 'rgb(0 0 0 / 0.24)' : '#2A2D35');
+      this.cell(g, cx, y, c, c, 18, on ? (lit ? '#EDE7DA' : SEAT_LIGHT[p]) : lit ? 'rgb(0 0 0 / 0.24)' : '#2A2D35', !!on);
       drawIcon(g, CAT_ICONS[i] as IconName, cx + 12, y + 12, c - 24, on ? (lit ? SEAT[p] : '#FFFFFF') : lit ? 'rgb(255 255 255 / 0.62)' : '#80838C', 2.2);
     }
     // what is left to use: the change, the swap
@@ -395,7 +480,7 @@ export class Backboard {
       const w = 132;
       const cx = at(SEAT_W - 48 - k * (w + 12)) - (p === 0 ? w : 0);
       const has = n > 0;
-      this.box(g, cx, y, w, c, c / 2, lit ? 'rgb(0 0 0 / 0.24)' : '#2A2D35');
+      this.cell(g, cx, y, w, c, c / 2, lit ? 'rgb(0 0 0 / 0.24)' : '#2A2D35', false);
       const tone = has ? '#FFFFFF' : lit ? 'rgb(255 255 255 / 0.45)' : '#6C6F78';
       drawIcon(g, ic, cx + 20, y + 15, 46, tone, 2.4);
       face(g, 850, 54, 'semi-expanded');
@@ -453,7 +538,7 @@ export class Backboard {
     g.fillText(line.text, x, base);
     if (rule) {
       x += tw + 44;
-      this.box(g, x, 128 - 46, ruleW, 92, 46, rule.color);
+      this.cell(g, x, 128 - 46, ruleW, 92, 46, rule.color, true);
       face(g, 750, 58, 'semi-expanded');
       g.fillStyle = inkOn(rule.color);
       g.fillText(rule.text, x + 36, 128 + 21);
@@ -468,7 +553,7 @@ export class Backboard {
     const cw = (w - gap * (n - 1)) / n;
     list.forEach((c, i) => {
       const x = cx - w / 2 + i * (cw + gap);
-      this.box(g, x, y, cw, hh, 13, c === 'p1' ? SEAT_LIGHT[0] : c === 'p2' ? SEAT_LIGHT[1] : c === 'tie' ? '#CDAA68' : c === 'now' ? PAPER : FAINT);
+      this.cell(g, x, y, cw, hh, 13, c === 'p1' ? SEAT_LIGHT[0] : c === 'p2' ? SEAT_LIGHT[1] : c === 'tie' ? '#CDAA68' : c === 'now' ? PAPER : FAINT, c !== '');
     });
   }
 
@@ -500,7 +585,7 @@ export class Backboard {
     for (let i = 0; i < 7; i++) {
       const r = st.cells[i] ?? '';
       const x = cx - w / 2 + i * (c + gap);
-      this.box(g, x, 198, c, c, 14, r === 'p1' ? SEAT[0] : r === 'p2' ? SEAT[1] : r === 'tie' ? '#CDAA68' : r === 'now' ? PAPER : FAINT);
+      this.cell(g, x, 198, c, c, 14, r === 'p1' ? SEAT[0] : r === 'p2' ? SEAT[1] : r === 'tie' ? '#CDAA68' : r === 'now' ? PAPER : FAINT, r !== '');
       drawIcon(g, CAT_ICONS[i] as IconName, x + 11, 209, c - 22, r === 'now' ? '#17181C' : r ? '#FFFFFF' : '#85888F', 2.3);
     }
   }

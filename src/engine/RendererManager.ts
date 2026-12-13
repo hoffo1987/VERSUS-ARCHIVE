@@ -431,7 +431,7 @@ export class RendererManager {
         scenePass.setResolutionScale(k);
         chain.setScale(k);
       },
-      output: this.grade(chain.frame),
+      output: this.grade(chain.frame, scenePass.getViewZNode()),
       views: { color, ...chain.views },
     };
   }
@@ -582,7 +582,7 @@ export class RendererManager {
     // depth-of-field node in the graph, so it still renders every frame
     const focusedRT = (focused as unknown as { _compositeRT: THREE.RenderTarget })._compositeRT;
     const linkTexture = passTexture as unknown as (owner: THREE.Node, texture: THREE.Texture) => THREE.TextureNode;
-    const graded = this.grade(linkTexture(focused, focusedRT.texture));
+    const graded = this.grade(linkTexture(focused, focusedRT.texture), prePass.getViewZNode());
     const views = {
       color: colorTex,
       normal: normalTex,
@@ -617,8 +617,10 @@ export class RendererManager {
   /**
    * chroma / shock / sharpen → bloom → grade → vignette → grain, on a scene-referred frame; then AgX, the look of
    * the moment (a 3D LUT on the encoded frame, `Grade`), the dither, and what has to stay black: the dip and the bars.
+   * With the frame's depth (`viewZ`) the dip leaves alone what hangs in front of the lens: the title's plaques stay
+   * lit under their print while the vault behind them cuts to another shot.
    */
-  private grade(sceneTex: THREE.TextureNode): THREE.Node {
+  private grade(sceneTex: THREE.TextureNode, viewZ?: THREE.Node<'float'>): THREE.Node {
     const p = this.post;
 
     // Shock ring refraction + radial chromatic aberration, sampled directly from the scene texture (no extra RTT).
@@ -698,7 +700,7 @@ export class RendererManager {
       // half a step of the screen's 8 bits, still from frame to frame: the haze and the walls fade without bands
       shown.addAssign(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(255));
       // the dip to black and the bars come after the look: whatever it does to the blacks, these stay black
-      shown.mulAssign(float(1.0).sub(p.curtain));
+      shown.mulAssign(float(1.0).sub(viewZ ? p.curtain.mul(smoothstep(3.2, 3.6, viewZ.negate())) : p.curtain));
       shown.assign(mix(shown, vec3(0.0), inBar));
       return vec4(shown, 1.0);
     })();

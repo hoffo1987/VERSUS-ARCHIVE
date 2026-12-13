@@ -8,13 +8,15 @@ import { DuelCounters } from './DuelCounters';
 import { KeyDeck } from './KeyDeck';
 import { TitlePlaques } from './TitlePlaques';
 import type { BounceLight } from '../../engine/Bounce';
+import { ENV_INTENSITY } from '../../engine/studio';
+import { setRoom } from './finishes';
 import { Pin, SEAT, setView } from './kit';
 
 export interface InstrumentParts {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
-  /** a light of the lens, free while the title is up (`SceneManager.lensLights`) */
-  lamp: THREE.PointLight;
+  /** the renderer can draw shadows with a true penumbra (`softenShadow`) */
+  soft: boolean;
   /** where the seats' panels give their light to the table (`SceneManager.bounce`) */
   bounce: BounceLight | null;
   /** the HUD's root: the prints live in it, and it carries the state the stylesheet reads */
@@ -42,7 +44,7 @@ export interface InstrumentsFrame {
  *  - `Caption`      a label that rises before the pedestal during an entrance: who this is;
  *  - `KeyDeck`      a drawer out of the front fascia: the dossier, seven key caps, the action key;
  *  - `DuelCounters` two counters that rise in front of the duelling slabs;
- *  - `TitlePlaques` the title's menu, as plaques that travel with the lens.
+ *  - `TitlePlaques` the title's menu: a cabinet that travels with the lens, a working model in each window.
  *
  * Their surfaces are lit 3D; what is printed on them is the page's own DOM pinned to them by projection (`Pin`),
  * so it is as sharp as any page and the controls are the flat HUD's: same handlers, same focus, same announcements.
@@ -63,7 +65,7 @@ export class Instruments {
     this.deck = new KeyDeck(scene, root, p.scheda.controls, () => p.scheda.current);
     this.counters = new DuelCounters(scene, root);
     this.caption = new Caption(scene, root);
-    this.plaques = new TitlePlaques(p.camera, scene, p.lamp);
+    this.plaques = new TitlePlaques(p.camera, scene, p.soft);
     if (p.bounce) for (const panel of this.counters.panels) p.bounce.register(panel);
     root.appendChild(h('div', 'va-prints', null, this.deck.ident, this.caption.el, ...this.counters.prints));
 
@@ -92,6 +94,8 @@ export class Instruments {
     this.last = now;
     const off = hudOffset(root);
     const on = f.active && !f.aside;
+    // the studio that lights the instruments dims with the room (the blackouts of a mythic, the showdown)
+    setRoom(this.p.scene.environmentIntensity / ENV_INTENSITY);
     const s = scheda.snapshot();
     this.deck.apply(s);
     this.caption.apply(s);

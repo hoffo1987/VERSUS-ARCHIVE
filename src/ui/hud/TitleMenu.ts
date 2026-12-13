@@ -1,4 +1,5 @@
 import { ROSTER } from '../../data/roster';
+import { formFactor } from '../../engine/formFactor';
 import type { MatchMode } from '../../game/types';
 import { h } from './dom';
 import { icon, inkIcon, type IconName } from './glyphs';
@@ -47,6 +48,7 @@ export class TitleMenu {
   readonly howtoEl: HTMLDivElement;
   private readonly menuItems: HTMLButtonElement[] = [];
   private readonly howtoBtn: HTMLButtonElement;
+  private readonly plaqued: readonly HTMLButtonElement[];
   private howtoOpen = false;
 
   constructor(private readonly cb: TitleCallbacks, private readonly onClickSfx: () => void) {
@@ -88,7 +90,7 @@ export class TitleMenu {
         h(
           'span',
           'va-plaque-btn__face',
-          null,
+          { 'data-print': '' },
           h('span', 'va-plaque-btn__seal', null, inkIcon(ic)),
           h('span', 'va-plaque-btn__text', null, h('span', 'va-plaque-btn__title', { text: title }), h('span', 'va-plaque-btn__sub', { text: sub })),
           inkIcon('chevron', 'va-ico va-plaque-btn__chev'),
@@ -131,8 +133,13 @@ export class TitleMenu {
       'button',
       'va-title__how va-plaque',
       { type: 'button', 'data-howto': '', 'aria-label': 'Come si gioca: pesca, piazza, sfida' },
-      h('span', 'va-title__how-head', null, icon('help'), h('span', '', { text: 'Come si gioca' }), icon('chevron', 'va-ico va-title__how-chev')),
-      steps,
+      h(
+        'span',
+        'va-title__how-face',
+        { 'data-print': '' },
+        h('span', 'va-title__how-head', null, icon('help'), h('span', '', { text: 'Come si gioca' }), icon('chevron', 'va-ico va-title__how-chev')),
+        steps,
+      ),
     );
     this.howtoBtn.addEventListener('click', () => {
       this.howtoBtn.blur();
@@ -140,6 +147,7 @@ export class TitleMenu {
       this.openHowTo();
     });
     this.footEl = h('div', 'va-title__foot', null, this.howtoBtn);
+    this.plaqued = [...this.menuItems, this.howtoBtn];
 
     this.el = h('div', 'va-title va-hidden', { 'aria-hidden': 'true' }, this.brandEl, this.menuEl, this.footEl);
     this.el.inert = true;
@@ -168,9 +176,9 @@ export class TitleMenu {
     );
   }
 
-  /** The index's buttons, in order (the 3D plaques sit where these are). */
+  /** The index's buttons, then «Come si gioca» (the 3D plaques sit where these are). */
   get items(): readonly HTMLButtonElement[] {
-    return this.menuItems;
+    return this.plaqued;
   }
 
   openHowTo(): void {
@@ -207,6 +215,8 @@ export class TitleMenu {
         ],
         { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
+      // on a computer screen the buttons are plaques of the scene, which make their own entrance
+      if (formFactor() === 'desktop') return;
       staggerIn(this.menuItems, { x: -28, y: 0, scale: 1, duration: 380, step: 55, delay: 110 });
       this.footEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 300, easing: 'ease-out', fill: 'backwards' });
     }
