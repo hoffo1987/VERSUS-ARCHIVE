@@ -45,6 +45,7 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { DEVICE } from './device';
 import { Grade } from './grade/Grade';
 import { AGX_EXPOSURE } from './grade/looks';
+import { Shutter, TemporalAA, trail, velocityBlend, velocityOut } from './Temporal';
 
 /**
  * Ceiling for scene radiance entering the post chain. Legit highlights (kintsugi, flashes, lamp lens) stay far below.
@@ -163,7 +164,6 @@ function storedUltra(): boolean {
   }
 }
 
-/** What the ULTRA graph needs to stay addressable after it is built. */
 /** WebGPURenderer internals that compileAsync() applies while it compiles (three r187). */
 interface PrecompileInternals {
   _precompilationState: unknown;
@@ -171,12 +171,19 @@ interface PrecompileInternals {
   _currentRenderContext: unknown;
 }
 
-interface UltraGraph {
+/** A post graph: its scene pass, what a compile has to set to match that pass (`compileFor`), and its output. */
+interface SceneGraph {
   pass: ReturnType<typeof pass>;
-  prePass: ReturnType<typeof pass>;
-  mrt: ReturnType<typeof mrt>;
+  /** the pass's attachments (none: the standard MSAA pass, compiled with the renderer's own framebuffer state) */
+  mrt: ReturnType<typeof mrt> | null;
+  /** MSAA samples of the scene pass (0 under TRAA) */
+  samples: number;
+  /** TRAA, on a temporal graph */
+  taa: TemporalAA | null;
+  /** render targets freed while the graph is not drawn (they are re-allocated on its next frame) */
+  targets: THREE.RenderTarget[];
   output: THREE.Node;
-  /** Intermediate buffers, for `?ultraview=` (debugging the graph stage by stage). */
+  /** Intermediate buffers, for `?view=` (debugging the graph stage by stage). */
   views: Record<string, THREE.Node>;
 }
 /** Average frame time (ms) above which a sampling window counts as slow (≈ 37 fps). */
@@ -198,6 +205,13 @@ export class RendererManager {
   readonly post: PostUniforms;
   /** The look of the frame after AgX, by moment of the match (`set`, `hold`, `release`). */
   readonly grading = new Grade();
+  /**
+   * TRAA and motion blur in place of MSAA (`Temporal`): on computers; phones keep MSAA, whose cost does not grow
+   * with the frame's history and whose edges stay put on a small, dense screen. `?aa=msaa|traa` chooses.
+   */
+  readonly temporal: boolean;
+  /** The motion blur's shutter (its `strength` scales it, 0 turns it off; `?mblur=0`). */
+  readonly shutter = new Shutter();
 
   private resizeListeners = new Set<ResizeListener>();
   private resizeObserver: ResizeObserver | null = null;
@@ -218,9 +232,10 @@ export class RendererManager {
   /* ── ULTRA ── */
   private scene: THREE.Scene | null = null;
   private camera: THREE.Camera | null = null;
-  private standardPass: ReturnType<typeof pass> | null = null;
-  private standardOutput: THREE.Node | null = null;
-  private ultraGraph: UltraGraph | null = null;
+  private standardGraph: SceneGraph | null = null;
+  private ultraGraph: SceneGraph | null = null;
+  /** The graph the pipeline draws. */
+  private active: SceneGraph | null = null;
   /** The renderer's own context node (the standard graph renders with it; the ULTRA scene pass extends it). */
   /** `?gfxdiag=` switches (see main.ts): each turns one suspect subsystem off, to isolate a backend-specific fault. */
   readonly diag = new Set((new URLSearchParams(location.search).get('gfxdiag') ?? '').split(',').filter(Boolean));
@@ -244,9 +259,13 @@ export class RendererManager {
     this.container = container;
     const params = new URLSearchParams(window.location.search);
     const forceWebGL = params.has('webgl') || !('gpu' in navigator);
+    const aa = params.get('aa');
+    this.temporal = aa === 'msaa' ? false : aa === 'traa' ? true : !DEVICE.handheld;
+    if (params.get('mblur') === '0') this.shutter.strength = 0;
 
     this.renderer = new THREE.WebGPURenderer({
-      antialias: true,
+      // under TRAA nothing is drawn multisampled: the canvas only takes the finished frame
+      antialias: !this.temporal,
       alpha: false,
       powerPreference: 'high-performance',
       forceWebGL,
@@ -325,8 +344,7 @@ export class RendererManager {
     // the chain ends in AgX, the grade's LUT and the sRGB encoding itself (`grade`)
     pipeline.outputColorTransform = false;
     this.pipeline = pipeline;
-    this.standardPass = pass(scene, camera);
-    this.standardOutput = this.grade(this.standardPass.getTextureNode('output'));
+    this.standardGraph = this.buildStandard();
     this.homeContext = this.renderer.contextNode;
     this.useGraph(this.quality === 'ultra');
   }
@@ -334,18 +352,68 @@ export class RendererManager {
   /** Points the pipeline at the standard or the ULTRA graph. */
   private useGraph(ultra: boolean): void {
     const pipeline = this.pipeline;
-    if (!pipeline || !this.standardOutput) return;
-    if (ultra) this.ultraGraph ??= this.buildUltra();
-    const view = new URLSearchParams(window.location.search).get('ultraview');
-    const g = ultra ? this.ultraGraph : null;
-    pipeline.outputNode = g ? ((view && g.views[view]) || g.output) : this.standardOutput;
+    if (!pipeline || !this.standardGraph) return;
+    const g = ultra ? (this.ultraGraph ??= this.buildUltra()) : this.standardGraph;
+    const params = new URLSearchParams(window.location.search);
+    const view = params.get('view') ?? params.get('ultraview');
+    pipeline.outputNode = (view && g.views[view]) || g.output;
     pipeline.needsUpdate = true;
-    // the graph left behind keeps no GPU memory: its scene targets are re-allocated if it is used again
-    if (g) this.standardPass?.renderTarget.dispose();
-    else if (this.ultraGraph) {
-      this.ultraGraph.pass.renderTarget.dispose();
-      this.ultraGraph.prePass.renderTarget.dispose();
+    this.active = g;
+    // the graph left behind keeps no GPU memory: its targets are re-allocated if it is used again
+    const idle = ultra ? this.standardGraph : this.ultraGraph;
+    if (idle) {
+      for (const t of idle.targets) t.dispose();
+      idle.taa?.release();
     }
+  }
+
+  /**
+   * The standard graph: the scene pass, then the usual chroma / bloom / grade. Under TRAA the pass draws without
+   * MSAA and writes its velocities, and TRAA and the shutter run before the grade (`temporalChain`).
+   */
+  private buildStandard(): SceneGraph {
+    const scene = this.scene!;
+    const camera = this.camera!;
+    if (!this.temporal) {
+      const scenePass = pass(scene, camera);
+      const color = scenePass.getTextureNode('output');
+      return { pass: scenePass, mrt: null, samples: this.renderer.samples, taa: null, targets: [scenePass.renderTarget], output: this.grade(color), views: { color } };
+    }
+    const scenePass = pass(scene, camera, { samples: 0 });
+    scenePass.name = 'scene';
+    const targets = mrt({ output, velocity: velocityOut() });
+    targets.setBlendMode('velocity', velocityBlend());
+    scenePass.setMRT(targets);
+    const color = scenePass.getTextureNode('output');
+    const chain = this.temporalChain(color, scenePass, camera);
+    return {
+      pass: scenePass,
+      mrt: targets,
+      samples: 0,
+      taa: chain.taa,
+      targets: [scenePass.renderTarget, ...chain.targets],
+      output: this.grade(chain.frame),
+      views: { color, ...chain.views },
+    };
+  }
+
+  /**
+   * TRAA, then the shutter, on the frame of a scene pass that writes velocities: the frame the grade starts from.
+   * Both read the pass's depth and velocity attachments.
+   */
+  private temporalChain(
+    beauty: THREE.Node,
+    scenePass: ReturnType<typeof pass>,
+    camera: THREE.Camera,
+  ): { frame: THREE.TextureNode; taa: TemporalAA; targets: THREE.RenderTarget[]; views: Record<string, THREE.Node> } {
+    const depth = scenePass.getTextureNode('depth');
+    const motion = scenePass.getTextureNode('velocity');
+    const taa = new TemporalAA(beauty, depth, motion, camera);
+    const resolved = taa.frame;
+    const views = { velocity: vec4(abs(motion.xy).mul(40), 0, 1), taa: resolved };
+    if (this.shutter.strength === 0) return { frame: resolved, taa, targets: [], views };
+    const blurred = convertToTexture(trail(resolved, motion, this.post.texel, this.shutter)) as THREE.TextureNode & { renderTarget: THREE.RenderTarget };
+    return { frame: blurred, taa, targets: [blurred.renderTarget], views: { ...views, trail: blurred } };
   }
 
   /**
@@ -357,13 +425,14 @@ export class RendererManager {
    *    every solid material multiplies its *ambient* light by it. Direct light, emissives and effects keep their
    *    energy; slabs, rails and inlays gain the contact shadow the hemisphere and the environment cannot give.
    *    The context also gives the pass its own shader cache, apart from the standard graph's.
-   *  - The scene pass keeps the standard MSAA and writes a second attachment, metalness / roughness.
+   *  - The scene pass keeps the standard MSAA and writes a second attachment, metalness / roughness (under TRAA:
+   *    no MSAA, and a third attachment, the velocities; TRAA and the shutter run on the lit frame).
    *  - Screen-space reflections, blurred by roughness: the brass and the slab metals mirror what stands next to
    *    them, the stone keeps a faint polished bounce at grazing angles.
    *  - Depth of field with a sharp band around the subject (the whole table from the overview, one slab up close).
    *  - Then the usual chroma / bloom / grade.
    */
-  private buildUltra(): UltraGraph {
+  private buildUltra(): SceneGraph {
     const scene = this.scene!;
     const camera = this.camera!;
 
@@ -387,7 +456,8 @@ export class RendererManager {
     occlusion.samples.value = 16;
     const occlusionTex = convertToTexture(denoise(occlusion.getTextureNode(), depthTex, viewNormal, camera));
 
-    const scenePass = pass(scene, camera);
+    // under TRAA the pass draws without MSAA and writes its velocities too
+    const scenePass = pass(scene, camera, this.temporal ? { samples: 0 } : undefined);
     scenePass.name = 'ultra-scene';
     scenePass.contextNode = builtinAOContext(occlusionTex.sample(screenUV).r);
     // 1 on solid materials, 0 on blended ones: with alpha blending on the attachment, a blended draw writes nothing
@@ -399,8 +469,9 @@ export class RendererManager {
       // unlit materials carry no PBR data: fully rough, so they neither mirror nor glint
       b.material.isMeshStandardNodeMaterial ? vec4(metalness, roughness, 0, solid(b)) : vec4(0, 1, 0, solid(b)),
     );
-    const targets = mrt({ output, surface: surfaceOut() });
+    const targets = mrt(this.temporal ? { output, surface: surfaceOut(), velocity: velocityOut() } : { output, surface: surfaceOut() });
     targets.setBlendMode('surface', new THREE.BlendMode(THREE.NormalBlending));
+    if (this.temporal) targets.setBlendMode('velocity', velocityBlend());
     scenePass.setMRT(targets);
     scenePass.getTexture('surface').type = THREE.UnsignedByteType;
     const colorTex = scenePass.getTextureNode('output');
@@ -431,7 +502,9 @@ export class RendererManager {
     const fromFocus = prePass.getViewZNode().negate().sub(lens.focus);
     const outside = sign(fromFocus).mul(max(abs(fromFocus).sub(lens.dead), 0.0));
     const lensZ = lens.focus.add(outside).negate();
-    const focused = dof(lit, lensZ, lens.focus, lens.range, lens.bokeh);
+    // TRAA and the shutter before the depth of field: the bokeh blurs a resolved frame
+    const chain = this.temporal ? this.temporalChain(lit, scenePass, camera) : null;
+    const focused = dof(chain ? chain.frame : lit, lensZ, lens.focus, lens.range, lens.bokeh);
 
     // the grade samples the frame at its own UVs (shock ring, chroma, sharpen): a pass texture keeps the
     // depth-of-field node in the graph, so it still renders every frame
@@ -447,8 +520,17 @@ export class RendererManager {
       ssr: vec4(reflectionTex.rgb, 1.0),
       lit,
       dof: focused,
+      ...chain?.views,
     };
-    return { pass: scenePass, prePass, mrt: targets, output: graded, views };
+    return {
+      pass: scenePass,
+      mrt: targets,
+      samples: this.temporal ? 0 : this.renderer.samples,
+      taa: chain?.taa ?? null,
+      targets: [scenePass.renderTarget, prePass.renderTarget, ...(chain?.targets ?? [])],
+      output: graded,
+      views,
+    };
   }
 
   /**
@@ -578,7 +660,8 @@ export class RendererManager {
       });
       const ultra = graph === 'current' ? this.quality === 'ultra' : graph === 'ultra';
       try {
-        await this.compileFor(ultra ? this.ultraGraph : null, object, camera, scene);
+        const g = (ultra && this.ultraGraph) || this.standardGraph;
+        if (g) await this.compileFor(g, object, camera, scene);
       } finally {
         for (const o of culled) o.frustumCulled = true;
       }
@@ -598,22 +681,26 @@ export class RendererManager {
   }
 
   /**
-   * compileAsync() for the standard graph (`g` null) or for the ULTRA scene pass: its render target (MSAA, two
-   * attachments), its MRT and its context node are set like the pass sets them when it renders. three keeps
+   * compileAsync() for a graph's scene pass. The standard MSAA pass compiles with the renderer's own framebuffer
+   * state (see `precompile`); a pass with attachments (TRAA's velocities, ULTRA's surface data) has its render
+   * target (samples, attachments), its MRT and its context node set like the pass sets them when it renders. three keeps
    * re-applying that state while the compile runs, and leaves it applied between its time slices: `render()`
    * clears it for each frame drawn meanwhile, and it is cleared for good when the compile ends.
    */
-  private compileFor(g: UltraGraph | null, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
+  private compileFor(g: SceneGraph, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
     const r = this.renderer;
-    if (!g) return r.compileAsync(object, camera, scene).catch((err: unknown) => this.compileFailed(err));
+    const targets = g.mrt;
+    if (!targets) return r.compileAsync(object, camera, scene).catch((err: unknown) => this.compileFailed(err));
     const home = this.homeContext ?? r.contextNode;
     const db = r.getDrawingBufferSize(new THREE.Vector2());
-    g.pass.renderTarget.samples = r.samples;
+    g.pass.renderTarget.samples = g.samples;
     g.pass.setSize(db.x, db.y);
     r.contextNode = home;
-    const context = (g.pass as unknown as { _getContextNode(r: THREE.WebGPURenderer): THREE.WebGPURenderer['contextNode'] })._getContextNode(r);
+    const context = g.pass.contextNode
+      ? (g.pass as unknown as { _getContextNode(r: THREE.WebGPURenderer): THREE.WebGPURenderer['contextNode'] })._getContextNode(r)
+      : home;
     r.setRenderTarget(g.pass.renderTarget);
-    r.setMRT(g.mrt);
+    r.setMRT(targets);
     r.contextNode = context;
     const done = (): void => {
       r.setRenderTarget(null);
@@ -675,6 +762,8 @@ export class RendererManager {
       r.render(scene, camera);
       return;
     }
+    // the shutter follows the real frame time; at a cut the trail is off and TRAA starts a new history
+    if (this.active?.taa && (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.shutter.frame(camera as THREE.PerspectiveCamera)) this.active.taa.restart();
     // A background compileAsync (entrance warm-ups, the ShaderGate, the ULTRA switch) can leave the renderer's
     // pre-compile state applied when a frame comes due: three only lifts it around its own time slices, so an
     // await that escapes them, or a compile that throws, hands the frame the compiler's render target, MRT,
@@ -931,7 +1020,8 @@ export class RendererManager {
     this.post.texel.value.set(1 / Math.max(1, db.x), 1 / Math.max(1, db.y));
     // the sharpener follows the sampling: gentle when supersampled, stronger when the frame is upscaled
     const density = dpr / (window.devicePixelRatio || 1);
-    this.post.sharpen.value = density > 1.05 ? 0.22 : density > 0.95 ? 0.34 : 0.55;
+    // (TRAA resolves a touch softer than MSAA: a little more of it there)
+    this.post.sharpen.value = (density > 1.05 ? 0.22 : density > 0.95 ? 0.34 : 0.55) + (this.temporal ? 0.14 : 0);
     // bokeh radius in texels, constant on screen whatever the render scale
     this.lens.bokeh.value = Math.max(1.5, db.y / 360);
     for (const l of this.resizeListeners) l(w, h);
