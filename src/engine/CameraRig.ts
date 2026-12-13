@@ -48,9 +48,27 @@ export interface ResolvedPose {
  * on P1's side, P1's slots at the bottom of the screen), framed for `PORTRAIT_FRAME` with an exact fit; every other
  * form factor keeps the authored 16:9 poses.
  */
-export function resolvePose(name: PoseName, form: FormFactor = formFactor()): ResolvedPose {
-  if (form === 'phone-portrait') return { pose: PORTRAIT_POSES[name], fit: 1, frame: PORTRAIT_FRAME };
-  return { pose: POSES[name], fit: fitWeight(name), frame: FRAME_ASPECT };
+export function resolvePose(name: PoseName, form: FormFactor = formFactor(), aspect?: number): ResolvedPose {
+  if (form === 'phone-portrait') {
+    const base = PORTRAIT_POSES[name];
+    const short = PORTRAIT_SHORT_POSES[name];
+    const t =
+      short && aspect !== undefined
+        ? THREE.MathUtils.clamp((aspect - PORTRAIT_FRAME) / (PORTRAIT_SHORT_FRAME - PORTRAIT_FRAME), 0, 1)
+        : 0;
+    return { pose: short && t > 0 ? blendPose(base, short, t) : base, fit: 1, frame: PORTRAIT_FRAME };
+  }
+  const own = form === 'phone-landscape' ? PHONE_LANDSCAPE_POSES[name] : undefined;
+  return { pose: own ?? POSES[name], fit: fitWeight(name), frame: FRAME_ASPECT };
+}
+
+function blendPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
+  const l = (x: number, y: number): number => x + (y - x) * t;
+  return {
+    position: [l(a.position[0], b.position[0]), l(a.position[1], b.position[1]), l(a.position[2], b.position[2])],
+    target: [l(a.target[0], b.target[0]), l(a.target[1], b.target[1]), l(a.target[2], b.target[2])],
+    fov: l(a.fov, b.fov),
+  };
 }
 
 /**
@@ -68,7 +86,7 @@ export function poseProjection(
   parallax?: { x: number; y: number },
   form: FormFactor = formFactor(),
 ): THREE.PerspectiveCamera {
-  const r = resolvePose(pose, form);
+  const r = resolvePose(pose, form, aspect);
   const p = r.pose;
   out.position.set(p.position[0] + (parallax?.x ?? 0), p.position[1] + (parallax?.y ?? 0), p.position[2]);
   out.up.set(0, 1, 0);
@@ -109,22 +127,45 @@ export const POSES: Record<PoseName, CameraPose> = {
 /**
  * Phone portrait (docs/UI-DESIGN.md «Telefono»): the table is rotated. The overhead poses look down from P1's end
  * (−x), so world x runs up the screen (P1 at the bottom, P2 at the top) and the front edge (+z, the score console)
- * is on the right. Framed for 390 × 844: idle / swap keep the slots between the top bar (≈ 64 px) and the bottom
- * sheet (≈ 220 px); victory leaves room for its head and foot. The overhead cameras stay within x ≥ −10.75: further
+ * is on the right. Framed for 390 × 844: idle keeps all fourteen slots between the top bar (≈ 80 px with the turn
+ * tab) and the dock with its tab (≈ 250 px, phone.css), swap keeps them above the taller swap sheet (≈ 280 px);
+ * victory leaves room for its head and foot. The overhead cameras stay within x ≥ −10.75: further
  * back, the rays to P1's end of the table cross the ceiling purlin at x = −10.5 (y ≈ 18) and it cuts the table off;
  * swap and victory widen the FOV instead of backing away. The close-ups stay front-facing, re-framed for the narrow
  * width (the showdown keeps both slabs in frame).
  */
 export const PORTRAIT_POSES: Record<PoseName, CameraPose> = {
-  title: { position: [-6.5, 4.0, 6.5], target: [0, 1.2, -0.55], fov: 36 },
-  idle: { position: [-10.39, 27.74, 0], target: [-2.44, 0, 0], fov: 40 },
+  title: { position: [-6.5, 4.0, 6.5], target: [0, 0.85, -0.55], fov: 36 },
+  idle: { position: [-10.39, 27.74, 0], target: [-3.35, 0, 0], fov: 44 },
   reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 36 },
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.5, PEDESTAL.z], fov: 44 },
   showdown: { position: [0, 2.6, 10.6], target: [0, 1.3, 0.3], fov: 50 },
-  gallery: { position: [0, 2.6, 8.2], target: [0, 0.2, PEDESTAL.z], fov: 34 },
+  // the slab between the sound key and the archive's card along the bottom edge (≈ 200 px, phone.css)
+  gallery: { position: [0, 2.6, 8.2], target: [0, 0.9, PEDESTAL.z], fov: 31 },
   victory: { position: [-10.5, 31.8, 0], target: [-2.68, 0, 0], fov: 47 },
   // the swap sheet holds 4 + 3 columns with the short names: the table moves up and leaves it ≈ 300 px
   swap: { position: [-10.75, 31.3, 0], target: [-5.09, 0, 0], fov: 47 },
+};
+
+/**
+ * Short portrait phones (375 × 667, and anything between it and 390 × 844): the top bar and the dock keep their size
+ * in pixels while the table scales with the screen's height, so the overhead poses would slide under the dock. These
+ * variants are framed for 375 × 667 (idle: the fourteen slots between ≈ 95 px and the dock's tab at ≈ 397 px; swap:
+ * above the sheet's tab at ≈ 387 px); `resolvePose` blends towards them as the aspect goes from `PORTRAIT_FRAME` to this one.
+ */
+const PORTRAIT_SHORT_FRAME = 375 / 667;
+const PORTRAIT_SHORT_POSES: Partial<Record<PoseName, CameraPose>> = {
+  idle: { position: [-10.39, 27.74, 0], target: [-4.6, 0, 0], fov: 56 },
+  swap: { position: [-10.75, 31.3, 0], target: [-5.7, 0, 0], fov: 53 },
+};
+
+/**
+ * Phone landscape keeps the desktop poses except the final swap: its sheet holds faces, names and matchups and stands
+ * taller than the one-row dock, so the table moves up and shrinks a little (both rows of slots between the masthead
+ * and the sheet: ≈ 95–205 px on 667 × 375, ≈ 99–212 px on 844 × 390).
+ */
+const PHONE_LANDSCAPE_POSES: Partial<Record<PoseName, CameraPose>> = {
+  swap: { position: [0, 13.5, 6.2], target: [0, -0.2, 1.3], fov: 47 },
 };
 
 /** One shot of an attract programme: a slow dolly from `from` to `to` lasting `hold` seconds. */
@@ -194,6 +235,8 @@ export class CameraRig {
   private attractProgramme: AttractProgramme | null = null;
   /** the camera is going to / resting on the named pose `current` (not a custom CameraPose): re-framed on a form change */
   private onNamed = true;
+  /** a named pose has been asked for (goTo / snap): until then the camera sits on the title framing */
+  private posed = false;
   private readonly poseListeners = new Set<(pose: PoseName, duration: number) => void>();
 
   constructor(aspect: number) {
@@ -250,7 +293,7 @@ export class CameraRig {
   /** State values of a pose: a name resolves for the form factor in force (`resolvePose`). */
   private stateOf(pose: PoseName | CameraPose): gsap.TweenVars {
     if (typeof pose !== 'string') return this.custom(pose);
-    const r = resolvePose(pose);
+    const r = resolvePose(pose, formFactor(), this.camera.aspect);
     return { ...this.custom(r.pose), fit: r.fit, frame: r.frame };
   }
 
@@ -259,8 +302,19 @@ export class CameraRig {
    * projection keeps this aspect while it is active as well.
    */
   setAspect(aspect: number): void {
+    const before = this.camera.aspect;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
+    // on a portrait phone the overhead poses follow the screen's height (PORTRAIT_SHORT_POSES): the browser bar
+    // folding away, or a different phone, re-aims the named pose the camera is on
+    if (
+      this.posed &&
+      Math.abs(aspect - before) > 0.004 &&
+      formFactor() === 'phone-portrait' &&
+      PORTRAIT_SHORT_POSES[this.current] !== undefined
+    ) {
+      this.reframe();
+    }
   }
 
   /** The lens shift actually in the projection right now (eases towards `lensShift`, the target). */
@@ -299,6 +353,7 @@ export class CameraRig {
   ): Promise<void> {
     if (typeof pose === 'string') this.current = pose;
     this.onNamed = typeof pose === 'string';
+    this.posed ||= this.onNamed;
     this.stopAttract();
     this.tween?.kill();
     const duration = opts.duration ?? 1.2;
@@ -325,6 +380,7 @@ export class CameraRig {
   snap(pose: PoseName | CameraPose): void {
     if (typeof pose === 'string') this.current = pose;
     this.onNamed = typeof pose === 'string';
+    this.posed ||= this.onNamed;
     this.stopAttract();
     this.tween?.kill();
     Object.assign(this.state, this.stateOf(pose));
