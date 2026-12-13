@@ -48,16 +48,9 @@ import { turnShadowDither } from './engine/shadows';
  *   ?physics=0          slabs without weight: hops and blows play as plain animations (engine/Physics.ts)
  */
 
+/** The curtain is already on screen: it is part of index.html. */
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {
-  const hud = document.getElementById('hud')!;
-  const el = document.createElement('div');
-  el.className = 'boot-curtain fixed inset-0 z-50 flex flex-col items-center justify-center bg-graphite';
-  el.innerHTML = `
-    <div class="display text-[clamp(48px,8vw,120px)] text-paper">VERSUS</div>
-    <div class="label-mono mt-3 text-paper-dim">// ARCHIVE — caveau in apertura</div>
-    <div class="mt-10 w-[min(420px,60vw)] hairline-b"><div class="boot-bar" style="transform:scaleX(0)"></div></div>
-    <div class="label-mono mt-3 text-paper-dim" data-label>init</div>`;
-  hud.appendChild(el);
+  const el = document.querySelector<HTMLDivElement>('.boot-curtain')!;
   const bar = el.querySelector<HTMLDivElement>('.boot-bar')!;
   const label = el.querySelector<HTMLDivElement>('[data-label]')!;
   return {
@@ -282,14 +275,23 @@ async function boot(): Promise<void> {
   }
   probe.ready = true;
 
-  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, music, director, entrance, hud, THREE, gsap, backend, fit: { fitText, refit, refitAll } };
+  // the signatures (a fifth of the game's code) come now that nothing on the curtain waits for them
+  void entrance.loadSignatures();
+
+  // three's namespace only for the dev tools: handed out whole, it would keep all of three in the build
+  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, music, director, entrance, hud, ...(import.meta.env.DEV ? { THREE } : {}), gsap, backend, fit: { fitText, refit, refitAll } };
 }
 
 // phones: `data-form` on <html> before the first HUD paint (docs/UI-DESIGN.md «Telefono»)
 installFormFactor();
 // handhelds: full screen on the first tap, the switch on the title and in the pause sheet (engine/fullscreen.ts)
 installFullscreen();
-const entry = new URLSearchParams(location.search).has('lab') ? import('./dev/fxLab').then((m) => m.runLab()) : boot();
+const entry = new URLSearchParams(location.search).has('lab')
+  ? import('./dev/fxLab').then((m) => {
+      document.querySelector('.boot-curtain')?.remove();
+      return m.runLab();
+    })
+  : boot();
 entry.catch((err) => {
   console.error(err);
   fatal(

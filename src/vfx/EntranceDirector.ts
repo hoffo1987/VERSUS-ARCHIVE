@@ -8,8 +8,8 @@ import type { CharacterData } from '../data/roster';
 import type { VFXManager } from './VFXManager';
 import type { EntranceContext, EntranceFn, CinematicDef } from './types';
 import { ARCHETYPE_ENTRANCES } from './archetypes';
-import { MYTHIC_CINEMATICS, cinematicCard } from './mythicCinematics';
-import { applySignature } from './signatures';
+import { cinematicCard, cinematicOf, loadCinematic } from './mythicCinematics';
+import { applySignature, loadSignatures } from './signatures';
 
 export interface EntranceRequest {
   character: CharacterData;
@@ -51,6 +51,15 @@ export interface EntranceHandle {
 
 const WARM = new THREE.Color('#FFE9CF');
 
+function missed(err: unknown): undefined {
+  console.warn('[EntranceDirector] choreography not fetched', err);
+}
+
+/** Only mythics have a cinematic of their own. */
+function ownCinematic(c: CharacterData): string | undefined {
+  return c.rarity === 'mythic' ? c.vfx.mythicCinematicId : undefined;
+}
+
 /**
  * Plays a character's reveal: rarity prelude (pedestal, key light, chimes) →
  * archetype micro-animation or mythic cinematic → settle + environment restore.
@@ -68,21 +77,28 @@ export class EntranceDirector {
     return this.current && !this.current.finished ? this.current : null;
   }
 
-  /** Resolve which choreography a character uses. */
+  /**
+   * Fetch the code a character's entrance runs on: its cinematic for a mythic, the signatures for everyone else.
+   * Await it before `play`, which takes what is here. Never rejects: without its cinematic a mythic enters like
+   * everyone else, without its signature a character enters on the bare archetype.
+   */
+  async load(character: CharacterData, cinematicId = ownCinematic(character)): Promise<void> {
+    const cinematic = cinematicId === undefined ? undefined : await loadCinematic(cinematicId).catch(missed);
+    if (!cinematic) await this.loadSignatures();
+  }
+
+  loadSignatures(): Promise<void> {
+    return loadSignatures().catch(missed);
+  }
+
+  /** Resolve which choreography a character uses, among those already fetched. */
   static resolve(
     character: CharacterData,
     mode: 'auto' | 'archetype' = 'auto',
     override?: string,
   ): { fn: EntranceFn; cinematic: CinematicDef | null } {
-    if (override && MYTHIC_CINEMATICS[override]) {
-      const def = MYTHIC_CINEMATICS[override]!;
-      return { fn: def.fn, cinematic: def };
-    }
-    const cid = character.vfx.mythicCinematicId;
-    if (mode === 'auto' && character.rarity === 'mythic' && cid && MYTHIC_CINEMATICS[cid]) {
-      const def = MYTHIC_CINEMATICS[cid]!;
-      return { fn: def.fn, cinematic: def };
-    }
+    const def = cinematicOf(override) ?? (mode === 'auto' ? cinematicOf(ownCinematic(character)) : undefined);
+    if (def) return { fn: def.fn, cinematic: def };
     return { fn: ARCHETYPE_ENTRANCES[character.vfx.archetype], cinematic: null };
   }
 

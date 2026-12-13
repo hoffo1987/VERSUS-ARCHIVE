@@ -212,7 +212,7 @@ export class MusicManager {
 
     const task = (async (): Promise<DecodedTrack | null> => {
       try {
-        const spec = getCharacterTheme(id);
+        const spec = await getCharacterTheme(id);
         const custom = this.customManifest[id];
         if (custom?.url) {
           const buf = await this.fetchAndDecode(custom.url);

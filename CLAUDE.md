@@ -144,6 +144,13 @@ Ogni personaggio è una **lastra collezionistica spessa e fisica** (stile teca P
 ## 3. ARCHITETTURA TECNICA & STRUTTURA PROGETTO
 
 - **Stack**: Vite + TypeScript (strict) + Three.js (`three/webgpu`) + Rapier (`@dimforge/rapier3d`) + Tailwind CSS.
+- **Codice a pezzi**: all'avvio si scarica solo ciò che serve al titolo e al tavolo; il resto arriva con `Lazy` (`src/data/lazy.ts`: scaricato una volta, poi letto senza attese; se manca la rete riprova alla richiesta dopo).
+  - **Cinematiche mythic**: un file e un pezzo per ognuna. La cartella `src/vfx/cinematics/` è il registro: il nome del file è l'id, non c'è un elenco da aggiornare. La partita scarica quelle del suo mazzo appena comincia.
+  - **Firme** (`src/vfx/signatures/sets/`): un pezzo unico, appena si apre il sipario. Un nuovo set si registra in `sets/index.ts`.
+  - **Temi musicali e fascicoli** (`themes.json`, `bios.json`): alla prima richiesta.
+  - Prima di `EntranceDirector.play` si aspetta `EntranceDirector.load(personaggio)`, che non fallisce mai: senza rete un mythic entra con il suo archetipo e gli altri senza firma.
+  - Il sipario d'apertura è in `index.html`, così si vede mentre il codice è ancora in viaggio. I pezzi si dichiarano in `vite.config.ts` (`codeSplitting`).
+  - Non passare mai lo spazio dei nomi intero di three (`THREE` come valore): tiene nella build anche le parti che nessuno usa. `__VA.THREE` esiste solo nel server di sviluppo.
 - **Struttura Cartelle**:
 ```text
 src/
@@ -154,6 +161,7 @@ src/
   data/
     roster.ts           # Tipi TypeScript + loader/helper del roster
     roster.json         # Database 135-150 personaggi con stats, tags, vfx, imagePath
+    lazy.ts             # Codice e dati scaricati alla prima richiesta
   engine/
     RendererManager.ts  # WebGPURenderer + fallback WebGL2, toneMapping, resize
     SceneManager.ts     # Tavolo brutalista, 14 slot, piedistallo, luci dinamiche, rig camera
@@ -166,7 +174,9 @@ src/
     sim/                # Particelle simulate sulla GPU: nascite, mondo (urti, aria, colpi), sprite, frammenti solidi
     crumble.ts          # Una lastra che va in pezzi nei colori del suo ritratto
     archetypes.ts       # 12+ archetipi parametrici per micro-animazioni d'entrata
-    mythicCinematics.ts # 18-22 sequenze cinematiche esclusive per personaggi OP/Mythic
+    mythicCinematics.ts # Registro delle cinematiche e targa del titolo
+    cinematics/         # Una sequenza esclusiva per file (<id>.ts), scaricata quando serve
+    signatures/         # Firme: il tocco personale sopra l'archetipo (kit.ts, sets/)
   game/
     GameState.ts        # State machine turn-based completa
     SynergyEngine.ts    # Calcolo sinergie e rendering filamenti 3D sul tavolo

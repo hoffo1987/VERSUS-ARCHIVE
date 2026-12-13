@@ -2,8 +2,8 @@
 
 Il delta del roster (`scripts/delta/roster-delta-2026-12-08.json`) porta **24 nuove cutscene mitiche**:
 13 per i nuovi Mitici e 11 per personaggi promossi a Mitico. I file esistono già in `src/vfx/cinematics/<id>.ts`
-come **segnaposto** (prendono in prestito la sequenza di Beerus) e sono già registrati in
-`src/vfx/mythicCinematics.ts` e in `scripts/validate-roster.mjs`. Il tuo lavoro è **sostituire per intero** il
+come **segnaposto** (prendono in prestito la sequenza di Beerus) e sono già registrati
+(la cartella è il registro: il nome del file è l'id). Il tuo lavoro è **sostituire per intero** il
 segnaposto con una cutscene dedicata, allo stesso livello delle 43 esistenti.
 
 ## Prima di scrivere

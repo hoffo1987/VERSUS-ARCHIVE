@@ -20,8 +20,17 @@
   </head>
   <body class="bg-graphite text-paper">
     <div id="stage" class="fixed inset-0"></div>
-    <div id="hud" class="pointer-events-none fixed inset-0 select-none"></div>
-    <noscript>VERSUS // ARCHIVE richiede JavaScript e un browser con WebGPU o WebGL2.</noscript>
+    <div id="hud" class="pointer-events-none fixed inset-0 select-none">
+      <!-- in the page itself, so it shows while the game's code is still on its way; src/main.ts drives and lifts it -->
+      <div class="boot-curtain fixed inset-0 z-50 flex flex-col items-center justify-center bg-graphite">
+        <div class="display text-[clamp(48px,8vw,120px)] text-paper">VERSUS</div>
+        <div class="label-mono mt-3 text-paper-dim">// ARCHIVE — caveau in apertura</div>
+        <div class="mt-10 w-[min(420px,60vw)] hairline-b"><div class="boot-bar" style="transform: scaleX(0)"></div></div>
+        <div class="label-mono mt-3 text-paper-dim" data-label>
+          <noscript>richiede JavaScript e un browser con WebGPU o WebGL2</noscript>&nbsp;
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

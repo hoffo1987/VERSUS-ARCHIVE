@@ -15,7 +15,7 @@ import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from
 import { turnShadowDither } from '../engine/shadows';
 import { VFXManager } from '../vfx/VFXManager';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
-import { CINEMATIC_IDS, MYTHIC_CINEMATICS } from '../vfx/mythicCinematics';
+import { CINEMATIC_IDS, loadCinematic } from '../vfx/mythicCinematics';
 import { InspectController } from '../game/InspectController';
 
 /**
@@ -66,7 +66,7 @@ export interface LabAudit {
   problems: string[];
 }
 
-function characterFor(key: string): CharacterData | undefined {
+async function characterFor(key: string): Promise<CharacterData | undefined> {
   if (key.startsWith('arch:')) {
     const a = key.slice(5) as EntranceArchetype;
     return ROSTER.find((c) => c.vfx.archetype === a && c.rarity !== 'mythic') ?? ROSTER.find((c) => c.vfx.archetype === a);
@@ -74,7 +74,7 @@ function characterFor(key: string): CharacterData | undefined {
   if (key.startsWith('cine:')) {
     const [id, who] = key.slice(5).split('@');
     if (who) return getCharacter(who);
-    return ROSTER.find((c) => c.vfx.mythicCinematicId === id) ?? (MYTHIC_CINEMATICS[id!]?.owner ? getCharacter(MYTHIC_CINEMATICS[id!]!.owner!) : undefined);
+    return ROSTER.find((c) => c.vfx.mythicCinematicId === id) ?? getCharacter((await loadCinematic(id!))?.owner ?? '');
   }
   return getCharacter(key);
 }
@@ -165,21 +165,22 @@ export async function runLab(): Promise<void> {
   document.getElementById('hud')!.appendChild(titleEl);
 
   const start = async (key: string): Promise<EntranceHandle | null> => {
-    const c = characterFor(key);
+    const c = await characterFor(key);
     if (!c) {
       errors.push(`lab: unknown key ${key}`);
       return null;
     }
     handle?.skip();
     slab?.dispose();
-    await factory.loadPortrait(c);
+    const cinematicId = key.startsWith('cine:') ? key.slice(5).split('@')[0] : undefined;
+    await Promise.all([factory.loadPortrait(c), director.load(c, cinematicId)]);
     slab = factory.create(c);
     handle = director.play({
       character: c,
       slab,
       tableSlabs,
       signature: !params.has('nosig'),
-      cinematicId: key.startsWith('cine:') ? key.slice(5).split('@')[0] : undefined,
+      cinematicId,
       cameraAfter: 'reveal',
       onTitle: (card) => {
         titleEl.innerHTML = card && !card.pending
@@ -270,7 +271,7 @@ export async function runLab(): Promise<void> {
     return a;
   };
 
-  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, director, factory, audio, THREE, gsap, inspect };
+  (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, director, factory, audio, ...(import.meta.env.DEV ? { THREE } : {}), gsap, inspect };
   let t = 0;
   const frame = (dt: number) => {
     t += dt;

@@ -771,7 +771,7 @@ export class MatchDirector {
     this.d.entrance.skipActive();
     // the dossier answers the click at once; the slab follows as soon as its portrait + shaders are ready
     this.d.hud.galleryPlaying(c);
-    const slab = await this.d.factory.createReady(c);
+    const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
     // the archive shows a file in full only once that character has fought in a showdown on this device
     slab.setSealed(!isUnsealed(c.id));
     if (token !== this.session || !this.inGallery) {
@@ -863,6 +863,7 @@ export class MatchDirector {
       this.d.music?.prefetchCharacter(next.id);
     }
     void this.d.factory.stream([...deck.main.slice(gs.drawIndex + 2), ...deck.spares]);
+    for (const c of [...deck.main.slice(gs.drawIndex), ...deck.spares]) void this.d.entrance.load(c);
 
     this.d.music?.stopCharacter(0.3);
     this.d.music?.playPhase('draft');
@@ -930,7 +931,7 @@ export class MatchDirector {
   }
 
   private async reveal(c: CharacterEntry, live: () => void): Promise<Slab> {
-    const slab = await this.d.factory.createReady(c);
+    const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
     live();
     if (this.pedestalSlab) this.pedestalSlab.dispose();
     this.pedestalSlab = slab;

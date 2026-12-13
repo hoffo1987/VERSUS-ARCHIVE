@@ -1,4 +1,4 @@
-import themesJson from '../data/themes.json';
+import { Lazy } from '../data/lazy';
 
 export type PhaseBedId = 'title' | 'draft' | 'showdown' | 'sudden_death' | 'victory';
 
@@ -68,8 +68,10 @@ export const FALLBACK_MOODS: Record<MoodId, MoodDef> = {
   western_grit: { id: 'western_grit', url: '/assets/themes/fallback/western_grit.mp3', label: 'Frontiera', volume: 0.62 },
 };
 
-const THEMES_MAP = themesJson as Record<string, CharacterThemeSpec>;
+const THEMES = new Lazy<Record<string, CharacterThemeSpec>>(() => import('../data/themes.json').then((m) => m.default as Record<string, CharacterThemeSpec>));
 
-export function getCharacterTheme(id: string): CharacterThemeSpec {
-  return THEMES_MAP[id] ?? { mood: 'epic_boss' };
+/** Never rejects: without the theme list every character gets the default mood. */
+export async function getCharacterTheme(id: string): Promise<CharacterThemeSpec> {
+  const themes = await THEMES.load().catch(() => null);
+  return themes?.[id] ?? { mood: 'epic_boss' };
 }

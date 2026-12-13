@@ -7,7 +7,7 @@ in `src/data/roster.json`) non ne hanno ancora una. Il tuo lavoro è scriverle p
 allo stesso livello delle 290 esistenti.
 
 ## Prima di scrivere
-1. Leggi per intero `src/vfx/signatures/kit.ts` (contratto e strumenti) e `src/vfx/signatures/index.ts`.
+1. Leggi per intero `src/vfx/signatures/kit.ts` (contratto e strumenti) e `src/vfx/signatures/sets/index.ts`.
 2. Per ogni archetipo assegnato leggi per intero il set esistente corrispondente in `src/vfx/signatures/sets/`
    (es. `slash.ts`, `impact.ts`, `aura.ts`, `shadow-frost.ts`, `glitch-cosmic.ts`, `halftone.ts` + `halftone-b.ts`,
    `stealth.ts`, `mech.ts`, `flame.ts`, `lightning.ts`): l'intestazione spiega cosa fa l'archetipo al momento
@@ -17,7 +17,7 @@ allo stesso livello delle 290 esistenti.
 
 ## Regole
 - Un file nuovo per archetipo: `src/vfx/signatures/sets/delta-<archetype>.ts` (stessa struttura dei set esistenti,
-  export default di un `SignatureSet` con chiave = id del roster). Registralo in `src/vfx/signatures/index.ts`
+  export default di un `SignatureSet` con chiave = id del roster). Registralo in `src/vfx/signatures/sets/index.ts`
   (import + spread nello `SIGNATURES`). Non modificare i set esistenti né il kit.
 - Ogni firma è **specifica del personaggio**: arma, potere, oggetto iconico, battuta o gag riconoscibile da un fan
   (Megumin: cerchio magico ed «EXPLOSION!»; Sanji: calcio infuocato Diable Jambe e sigaretta; Jigen: tre colpi di

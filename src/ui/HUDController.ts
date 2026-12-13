@@ -19,7 +19,7 @@ import { Instruments } from './instruments/Instruments';
 import type { BoardCell, BoardSeat, BoardTitle } from './instruments/Backboard';
 import { GOLD, SEAT_LIGHT } from './instruments/kit';
 import type { CharacterEntry } from '../data/roster';
-import { MYTHIC_CINEMATICS } from '../vfx/mythicCinematics';
+import { cinematicOf } from '../vfx/mythicCinematics';
 import type { GameState } from '../game/GameState';
 import type { SlotPreview } from '../game/MatchDirector';
 import type { SynergyLink } from '../game/synergy';
@@ -638,7 +638,7 @@ export class HUDController {
     this.closeTeamSheet();
     this.rotateHint.off();
     this.sysCorner.setMode('skip');
-    const cine = c.rarity === 'mythic' && c.vfx.mythicCinematicId ? MYTHIC_CINEMATICS[c.vfx.mythicCinematicId] : null;
+    const cine = c.rarity === 'mythic' ? cinematicOf(c.vfx.mythicCinematicId) : undefined;
     this.scheda.showReveal(c, p, cine?.title ?? null);
     this.tether.clear();
     // who it is, is on the caption before the pedestal (instruments/Caption)

@@ -10,7 +10,7 @@ File coinvolti:
 
 | | |
 |---|---|
-| `src/vfx/cinematics/<id>.ts` | una cutscene per Mitico (43) — `CinematicDef` con `fn`, `title`, `subtitle`, `owner`, `titleAt` |
+| `src/vfx/cinematics/<id>.ts` | una cutscene per Mitico — il nome del file è il suo id (`mythicCinematicId` nel roster) e basta crearlo per registrarla; è scaricata a parte, quando il personaggio è nel mazzo — `CinematicDef` con `fn`, `title`, `subtitle`, `owner`, `titleAt` |
 | `src/vfx/cutscene/` | **il kit di regia** condiviso: `cutscene(ctx, tl)`, `SHOT`, apparizione, cut-in, didascalie, flare |
 | `src/vfx/choreo.ts` | mattoncini lastra: `reveal`, `enterFrom`, `settle`, `squash`, `rattle`, `impact`, `slabPoint` |
 | `src/vfx/VFXManager.ts` | `FxScope`: particelle, mesh fx, luci, post, `ramp`, `dip`, `letterbox`, `sfx`… |

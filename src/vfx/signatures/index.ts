@@ -1,63 +1,16 @@
 import type { EntranceContext } from '../types';
-import { makeSig, type SigFn, type SignatureEntry, type SignatureSet } from './kit';
-import halftone from './sets/halftone';
-import halftoneB from './sets/halftone-b';
-import impact from './sets/impact';
-import slash from './sets/slash';
-import stealth from './sets/stealth';
-import mech from './sets/mech';
-import aura from './sets/aura';
-import shadowFrost from './sets/shadow-frost';
-import flame from './sets/flame';
-import lightning from './sets/lightning';
-import glitchCosmic from './sets/glitch-cosmic';
-import deltaSlash from './sets/delta-slash';
-import deltaSlashB from './sets/delta-slash-b';
-import deltaImpact from './sets/delta-impact';
-import deltaCosmic from './sets/delta-cosmic';
-import deltaAura from './sets/delta-aura';
-import deltaFrost from './sets/delta-frost';
-import deltaGlitch from './sets/delta-glitch';
-import deltaShadow from './sets/delta-shadow';
-import deltaMech from './sets/delta-mech';
-import deltaLightning from './sets/delta-lightning';
-import deltaHalftone from './sets/delta-halftone';
-import deltaFlame from './sets/delta-flame';
-import deltaStealth from './sets/delta-stealth';
+import { Lazy } from '../../data/lazy';
+import { makeSig, type SigFn, type SignatureEntry } from './kit';
 
 /**
  * FIRME D'ARCHIVIO — every character's own flourish on top of its archetype entrance
- * (contract and toolkit in ./kit.ts). Keyed by roster id.
+ * (contract and toolkit in ./kit.ts, the flourishes in ./sets). One chunk for all of them, fetched once the vault
+ * is open: the 14 draws of a match take from most sets anyway.
  */
-export const SIGNATURES: Readonly<SignatureSet> = Object.freeze({
-  ...halftone,
-  ...halftoneB,
-  ...impact,
-  ...slash,
-  ...stealth,
-  ...mech,
-  ...aura,
-  ...shadowFrost,
-  ...flame,
-  ...lightning,
-  ...glitchCosmic,
-  ...deltaSlash,
-  ...deltaSlashB,
-  ...deltaImpact,
-  ...deltaCosmic,
-  ...deltaAura,
-  ...deltaFrost,
-  ...deltaGlitch,
-  ...deltaShadow,
-  ...deltaMech,
-  ...deltaLightning,
-  ...deltaHalftone,
-  ...deltaFlame,
-  ...deltaStealth,
-});
+const SETS = new Lazy(() => import('./sets').then((m) => m.SIGNATURES));
 
-export function hasSignature(id: string): boolean {
-  return id in SIGNATURES;
+export async function loadSignatures(): Promise<void> {
+  await SETS.load();
 }
 
 /** Fallback climax when an archetype timeline carries no `sig` label (fraction of its duration). */
@@ -69,7 +22,7 @@ const FALLBACK_AT = 0.55;
  * Never extends the timeline: the signature runs on its own scoped timeline.
  */
 export function applySignature(ctx: EntranceContext, tl: gsap.core.Timeline): boolean {
-  const entry: SignatureEntry | undefined = SIGNATURES[ctx.character.id];
+  const entry: SignatureEntry | undefined = SETS.now?.[ctx.character.id];
   if (!entry) return false;
   const main: SigFn = typeof entry === 'function' ? entry : entry.main;
   const intro: SigFn | undefined = typeof entry === 'function' ? undefined : entry.intro;

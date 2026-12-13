@@ -5,7 +5,7 @@
  *   node scripts/validate-roster.mjs a.json b.json   # validates partial files (merged)
  * Flags: --partial  (skip global distribution checks)
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,17 +20,12 @@ export const TAGS = [
   'Villain', 'Anti-Hero', 'Speedster', 'Godslayer', 'Mecha', 'Shonen', 'RPG-Hero', 'Cosmic', 'Meme-Legend',
   'Swordmaster', 'Brawler', 'Genius', 'Immortal', 'Time-Bender', 'Demon', 'Marvel', 'DC',
 ];
+/** Still to be written: until then their characters (Asriel, Unicron) enter with their archetype. */
+const AWAITED_CINEMATICS = ['hyper-goner', 'planet-eater'];
+/** The folder is the registry (src/vfx/mythicCinematics.ts): one file per cinematic, named after its id. */
 export const CINEMATICS = [
-  'domain-void', 'judgment-cut', 'one-punch', 'ultra-surge', 'rip-and-tear', 'atomic-reassemble', 'requiem-loop',
-  'warp-star-singularity', 'spartan-rage', 'supernova-wing', 'chaos-hex', 'speedforce-blitz', 'giga-drill',
-  'ultrakill-ricochet', 'solar-flare', 'shrine-slash', 'kyoka-suigetsu', 'latverian-decree', 'gaster-flash',
-  'za-warudo', 'infinity-snap', 'gate-of-babylon',
- 'gura-gura-quake', 'atomic-breath', 'omega-sanction', 'raging-demon', 'bullet-time', 'goal-of-all-life', 'hakai', 'cruel-sun', 'world-devourer', 'infinite-tsukuyomi', 'the-almighty', 'determination', 'triforce-of-power', 'ashina-cross', 'light-of-judgment', 'weirdmageddon', 'eye-of-agamotto', 'phoenix-force', 'psystrike', 'venuzdonoa', 'ring-rush',
-  // delta 2026-12-08: 13 new Mythics + 11 promoted to Mythic
-  'ryujin-jakka', 'temporal-do-over', 'legendary-wrath', 'god-in-the-flask', 'ankhseram-curse', 'kamusari', 'star-forger',
-  'keeper-of-time', 'alpha-judgment', 'hyper-goner', 'gravity-beam', 'viltrum-conquest', 'planet-eater',
-  'celestial-vote', 'control-art-zero', 'mantra-wrath', 'what-is-a-man', 'the-eclipse', 'demon-progenitor', 'beelzebuth',
-  'golden-void', 'arise', 'sun-breathing', 'ogre-back',
+  ...readdirSync(resolve(root, 'src/vfx/cinematics')).map((f) => f.replace(/\.ts$/, '')),
+  ...AWAITED_CINEMATICS,
 ];
 export const SFX_KEYS = [
   ...ARCHETYPES.map((a) => `vfx_${a}`),

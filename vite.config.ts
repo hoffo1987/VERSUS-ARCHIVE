@@ -10,13 +10,18 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 2500,
-    rollupOptions: {
+    chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three')) return 'three';
-          if (id.includes('node_modules/gsap')) return 'gsap';
-          return undefined;
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules[\\/]three/ },
+            { name: 'gsap', test: /node_modules[\\/]gsap/ },
+            // data on its own file: it is parsed as JSON, and a release that only touches the code leaves it cached
+            { name: 'roster', test: /src[\\/]data[\\/]roster\.json/ },
+            // what the game shares with the chunks it fetches later (cinematics, signatures, FX lab)
+            { name: 'game', test: /src[\\/]/, minShareCount: 2 },
+          ],
         },
       },
     },
