@@ -80,6 +80,12 @@ export class Gallery {
   /** history entries pushed for the system back gesture (phones), and pops of our own to let pass */
   private histDepth = 0;
   private ownPops = 0;
+  /**
+   * «Lastra» asked for while one of our own `history.back()` calls is still on its way (back to the grid, then a
+   * portrait tapped at once): the entry is pushed when that back has landed, or it would be pushed first and the back
+   * would then take it away, leaving the history one step short.
+   */
+  private pushPending = false;
   private swipe: { id: number; x: number; y: number } | null = null;
 
   constructor(
@@ -322,8 +328,11 @@ export class Gallery {
     if (!onPhone() || !this.isOpen) return;
     if (!fromHistory) {
       if (view === 'focus') {
-        history.pushState({ vaArchive: 'lastra' }, '');
-        this.histDepth++;
+        if (this.ownPops > 0) this.pushPending = true;
+        else this.pushFocus();
+      } else if (this.pushPending) {
+        // the «Lastra» entry was never pushed: nothing to take back
+        this.pushPending = false;
       } else if (this.histDepth > 1) {
         this.histDepth--;
         this.ownPops++;
@@ -354,10 +363,19 @@ export class Gallery {
     this.onPlay(next.id);
   }
 
+  private pushFocus(): void {
+    history.pushState({ vaArchive: 'lastra' }, '');
+    this.histDepth++;
+  }
+
   /** The system back gesture (phones): Lastra → Sfoglia → menu. */
   private readonly onPopState = (): void => {
     if (this.ownPops > 0) {
       this.ownPops--;
+      if (this.ownPops === 0 && this.pushPending) {
+        this.pushPending = false;
+        if (this.isOpen && this.view === 'focus') this.pushFocus();
+      }
       return;
     }
     if (!this.isOpen || this.histDepth === 0) return;
@@ -408,6 +426,7 @@ export class Gallery {
         this.ownPops = 0;
         history.go(-n);
       }
+      this.pushPending = false;
     }
     void dismiss(this.el, formFactor() === 'phone-portrait' ? 'dock-up' : 'slide-right', { immediate, duration: 200 });
   }
