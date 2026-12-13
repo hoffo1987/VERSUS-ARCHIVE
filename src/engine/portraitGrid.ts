@@ -11,8 +11,20 @@ export interface PortraitGrid {
 }
 
 const grids = new WeakMap<THREE.Texture, PortraitGrid>();
+/** The window over its backdrop, then the same reduced to the grid (in one step the cut-outs' edges would bleed). */
+let board: CanvasRenderingContext2D | null = null;
 let sketch: CanvasRenderingContext2D | null = null;
+const FINE = 8;
 const _color = new THREE.Color();
+
+function canvas(w: number, h: number): CanvasRenderingContext2D {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high';
+  return g;
+}
 
 /** The window of the portrait, averaged down to a few texels, in linear light. */
 export function portraitGrid(slab: Slab): PortraitGrid {
@@ -20,25 +32,27 @@ export function portraitGrid(slab: Slab): PortraitGrid {
   const known = grids.get(tex);
   if (known) return known;
   const { w, h } = GRID;
-  if (!sketch) {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    sketch = canvas.getContext('2d', { willReadFrequently: true })!;
-    sketch.imageSmoothingQuality = 'high';
-  }
+  board ??= canvas(w * FINE, h * FINE);
+  sketch ??= canvas(w, h);
   const img = tex.image as (CanvasImageSource & { width: number; height: number }) | undefined;
   const size = slab.portraitRepeat.value;
   const at = slab.portraitOffset.value;
   // what is transparent in the art shows the backdrop: a dark wash of the slab's colour
-  sketch.globalAlpha = 1;
-  sketch.fillStyle = '#0B0C0F';
-  sketch.fillRect(0, 0, w, h);
-  sketch.globalAlpha = 0.35;
-  sketch.fillStyle = slab.spec.vfx.primaryColor;
-  sketch.fillRect(0, 0, w, h);
-  sketch.globalAlpha = 1;
-  if (img?.width) sketch.drawImage(img, at.x * img.width, (1 - at.y - size.y) * img.height, size.x * img.width, size.y * img.height, 0, 0, w, h);
+  board.globalAlpha = 1;
+  board.fillStyle = '#0B0C0F';
+  board.fillRect(0, 0, w * FINE, h * FINE);
+  board.globalAlpha = 0.35;
+  board.fillStyle = slab.spec.vfx.primaryColor;
+  board.fillRect(0, 0, w * FINE, h * FINE);
+  board.globalAlpha = 1;
+  if (img?.width) {
+    // a bitmap decoded for the GPU has its bottom row first (portraitImage.ts): drawn upside down, it stands up
+    if (!tex.flipY) board.setTransform(1, 0, 0, -1, 0, h * FINE);
+    const top = tex.flipY ? 1 - at.y - size.y : at.y;
+    board.drawImage(img, at.x * img.width, top * img.height, size.x * img.width, size.y * img.height, 0, 0, w * FINE, h * FINE);
+    board.resetTransform();
+  }
+  sketch.drawImage(board.canvas, 0, 0, w, h);
   const px = sketch.getImageData(0, 0, w, h).data;
   const rgb = new Float32Array(w * h * 3);
   const sum: [number, number, number] = [0, 0, 0];

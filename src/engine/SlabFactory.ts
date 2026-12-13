@@ -49,6 +49,7 @@ import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } from './materials';
 import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec } from './textures';
+import { dropPixels, loadPortraitImage } from './portraitImage';
 import { tableTextures } from './tableTextures';
 import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
@@ -1100,7 +1101,6 @@ export interface SlabWarmHooks {
 }
 
 export class SlabFactory {
-  private readonly loader = new THREE.TextureLoader();
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
   private readonly resolved = new Map<string, THREE.Texture>();
   private readonly maxAnisotropy: number;
@@ -1132,34 +1132,31 @@ export class SlabFactory {
     const key = spec.imagePath;
     const hit = this.cache.get(key);
     if (hit) return hit;
-    const p = new Promise<THREE.Texture>((resolve) => {
-      this.loader.load(
-        key,
-        (tex) => {
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = this.maxAnisotropy;
-          tex.generateMipmaps = true;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          // decode off the main thread, then upload (+ mipmaps) now instead of on the reveal frame
-          void decodeImage(tex.image).then(() => {
-            try {
-              this.warm?.upload(tex);
-            } catch (err) {
-              console.warn(`[SlabFactory] early upload skipped: ${key}`, err);
-            }
-            this.resolved.set(key, tex);
-            resolve(tex);
-          });
-        },
-        undefined,
-        () => {
-          console.warn(`[SlabFactory] portrait failed: ${key}`);
-          const t = monogramPortrait({ name: spec.name, primary: spec.vfx.primaryColor, secondary: spec.vfx.secondaryColor });
-          this.resolved.set(key, t);
-          resolve(t);
-        },
-      );
-    });
+    const p = loadPortraitImage(key).then(
+      (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.maxAnisotropy;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        // to the GPU (+ mipmaps) now instead of on the reveal frame
+        try {
+          if (this.warm) {
+            this.warm.upload(tex);
+            void dropPixels(tex).catch(() => undefined);
+          }
+        } catch (err) {
+          console.warn(`[SlabFactory] early upload skipped: ${key}`, err);
+        }
+        this.resolved.set(key, tex);
+        return tex;
+      },
+      () => {
+        console.warn(`[SlabFactory] portrait failed: ${key}`);
+        const t = monogramPortrait({ name: spec.name, primary: spec.vfx.primaryColor, secondary: spec.vfx.secondaryColor });
+        this.resolved.set(key, t);
+        return t;
+      },
+    );
     this.cache.set(key, p);
     return p;
   }
@@ -1299,12 +1296,6 @@ export class SlabFactory {
 }
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
-/** HTMLImageElement.decode(): decodes off the main thread so the GPU upload doesn't stall on it. */
-function decodeImage(image: unknown): Promise<void> {
-  const img = image as { decode?: () => Promise<void> } | null | undefined;
-  return img && typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve();
-}
-
 /** Resolves on the next idle period (bounded) so background work yields to animation frames. */
 function idle(timeout = 200): Promise<void> {
   return new Promise((resolve) => {
