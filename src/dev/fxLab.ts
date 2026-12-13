@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
+import { physics } from '../engine/Physics';
 import { RendererManager } from '../engine/RendererManager';
 import { SceneManager } from '../engine/SceneManager';
 import { SlabFactory, type Slab } from '../engine/SlabFactory';
@@ -122,6 +123,7 @@ export async function runLab(): Promise<void> {
   const music = new MusicManager(audio);
   void audio.load(SFX_MANIFEST);
   void music.init();
+  await physics.load();
   const factory = new SlabFactory();
   const vfx = new VFXManager(rm, sm, audio, music);
   const director = new EntranceDirector(vfx);

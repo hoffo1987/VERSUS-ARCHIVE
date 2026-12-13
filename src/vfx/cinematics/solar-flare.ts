@@ -746,26 +746,6 @@ function makeCape(fx: FxScope, slab: Slab, tint: string): Cape {
   return { mesh, s, em, rim, update, hem };
 }
 
-/**
- * Jolt a table slab ON THE CUTSCENE TIMELINE (so the speed ramp slows it with everything else): lift + tilt,
- * bounce down. The original transform is captured now and restored on dispose (skip).
- */
-function tlJolt(fx: FxScope, tl: gsap.core.Timeline, obj: THREE.Object3D, t: number, o: { height: number; tilt: number; duration: number }): void {
-  const p0 = obj.position.clone();
-  const r0 = obj.rotation.clone();
-  const d = o.duration;
-  const rx = (Math.random() - 0.5) * o.tilt;
-  const rz = (Math.random() - 0.5) * o.tilt;
-  tl.to(obj.position, { y: p0.y + o.height, duration: d * 0.28, ease: 'power2.out' }, t);
-  tl.to(obj.rotation, { x: r0.x + rx, z: r0.z + rz, duration: d * 0.28, ease: 'power2.out' }, t);
-  tl.to(obj.position, { x: p0.x, y: p0.y, z: p0.z, duration: d * 0.5, ease: 'bounce.out' }, t + d * 0.28);
-  tl.to(obj.rotation, { x: r0.x, y: r0.y, z: r0.z, duration: d * 0.5, ease: 'elastic.out(1, 0.4)' }, t + d * 0.28);
-  fx.onDispose(() => {
-    obj.position.copy(p0);
-    obj.rotation.copy(r0);
-  });
-}
-
 const solarFlare: CinematicDef = {
   id: 'solar-flare',
   title: 'BRILLAMENTO SOLARE',
@@ -1432,7 +1412,7 @@ const solarFlare: CinematicDef = {
     for (const s of ctx.tableSlabs) {
       const p = s.group.position;
       const d = Math.hypot(p.x - ground.x, p.z - ground.z);
-      tlJolt(fx, tl, s.group, T_NOVA + arrival(d, NOVA_R, NOVA_DUR), { height: 0.55 + Math.random() * 0.3, tilt: 0.5, duration: 0.62 });
+      tl.call(() => fx.jolt(s.group, { height: 0.55 + Math.random() * 0.3, tilt: 0.5, duration: 0.62 }), [], T_NOVA + arrival(d, NOVA_R, NOVA_DUR));
     }
     // the blast blows the cape straight back
     tl.to(cs, { heading: 1.55, bend: -0.1, flutter: 0.28, waves: 2.0, freq: 30, ripple: 0.1, duration: 0.1, ease: 'power3.out' }, T_NOVA);

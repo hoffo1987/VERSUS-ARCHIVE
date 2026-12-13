@@ -25,6 +25,12 @@ export const TABLE = {
   floorY: -3.4,
 } as const;
 
+/**
+ * The backboard's housing behind the table (`ui/instruments/Backboard`): its foot, how far it leans back, its size and
+ * the height of its middle along the lean. A slab knocked out of a duel is thrown against it (`engine/Physics`).
+ */
+export const BOARD = { y: 0.02, z: TABLE.minZ - 0.42, lean: THREE.MathUtils.degToRad(27), W: 16.6, H: 1.72, middle: 1.72 / 2 + 0.16 } as const;
+
 /** Raised travertine inlay height above the basalt. */
 export const PANEL_TOP = 0.045;
 

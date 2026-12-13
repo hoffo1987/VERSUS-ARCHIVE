@@ -8,6 +8,7 @@ import '@fontsource/jetbrains-mono/700.css';
 
 import gsap from 'gsap';
 import * as THREE from 'three/webgpu';
+import { physics } from './engine/Physics';
 import { RendererManager } from './engine/RendererManager';
 import { SceneManager } from './engine/SceneManager';
 import { SlabFactory, setSlabTessellation } from './engine/SlabFactory';
@@ -44,6 +45,7 @@ import { turnShadowDither } from './engine/shadows';
  *   ?device=phone|desktop  pin the device profile (render budget, 60 fps cap, caches: engine/device.ts)
  *   ?uncapped           handhelds: no 60 fps cap
  *   ?particles=simple   computers: particles on the CPU pools, as on handhelds (default: simulated on the GPU)
+ *   ?physics=0          slabs without weight: hops and blows play as plain animations (engine/Physics.ts)
  */
 
 function bootCurtain(): { set(p: number, label: string): void; done(): void } {
@@ -140,6 +142,7 @@ async function boot(): Promise<void> {
   const music = new MusicManager(audio);
   await audio.load(SFX_MANIFEST, (done, total) => curtain.set(0.55 + 0.3 * (done / total), `effetti sonori ${done}/${total}`));
   void music.init();
+  void physics.load();
 
   curtain.set(0.9, 'archivio');
   const factory = new SlabFactory();

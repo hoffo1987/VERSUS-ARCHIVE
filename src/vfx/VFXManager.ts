@@ -10,6 +10,7 @@ import { warmApparitions } from './cutscene/apparition';
 import { createFlare } from './cutscene/optics';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { DEVICE } from '../engine/device';
+import { physics } from '../engine/Physics';
 import { ParticlePool, expandBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
 import {
   shockwave,
@@ -388,6 +389,7 @@ export class VFXManager {
 
   /** Remove every live effect immediately (used when leaving a screen). */
   clearAll(): void {
+    physics.clear();
     this.sim?.clear();
     this.pools?.add.clear();
     this.pools?.alpha.clear();
@@ -406,6 +408,8 @@ export class VFXManager {
     // attract-mode cuts: the camera rig asks for the dip to black, the post chain draws it
     this.rm.post.curtain.value = this.sm.rig.fade;
     for (const fn of this.updatables) fn(dt * scale, t);
+    // before the particles: they read where the slabs are and how fast they move
+    physics.step(dt * scale);
     this.sim?.step(dt * scale);
     this.pools?.add.flush();
     this.pools?.alpha.flush();
@@ -425,6 +429,8 @@ export interface StreamOptions extends BurstOptions {
 }
 
 export interface JoltOptions {
+  /** Where the blow comes from (the near edge lifts first). Default: the pedestal. */
+  from?: THREE.Vector3;
   /** World-space lift (units). */
   height?: number;
   /** Random tilt amplitude (radians). */
@@ -762,8 +768,6 @@ export class FxScope {
    * The original transform is restored exactly at the end or on dispose.
    */
   jolt(obj: THREE.Object3D, o: JoltOptions = {}): void {
-    const p0 = obj.position.clone();
-    const r0 = obj.rotation.clone();
     const h = o.height ?? 0.25;
     const tilt = o.tilt ?? 0.08;
     const dur = o.duration ?? 0.6;
@@ -772,6 +776,16 @@ export class FxScope {
     const unslow = this.vfx.registerSlowable(tl);
     tl.eventCallback('onComplete', unslow);
     this.onDispose(unslow);
+    // a slab in its slot has weight: the blow throws it, the table and the slot's magnets do the rest
+    if (h > 0 && physics.lies(obj)) {
+      tl.call(() => {
+        const back = physics.hop(obj, { height: h, tilt, duration: dur, from: o.from });
+        if (back) this.onDispose(back);
+      }, [], 0.001);
+      return;
+    }
+    const p0 = obj.position.clone();
+    const r0 = obj.rotation.clone();
     tl.to(obj.position, { y: p0.y + h, duration: dur * 0.22, ease: 'power2.out' });
     tl.to(
       obj.rotation,

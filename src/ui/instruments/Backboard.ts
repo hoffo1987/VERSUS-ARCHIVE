@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { darkSteelMaterial, emissiveMaterial, gunmetalMaterial, type EmissiveHandle } from '../../engine/materials';
 import { ensureFonts } from '../../engine/textures';
-import { TABLE } from '../../engine/layout';
+import { BOARD } from '../../engine/layout';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
 import { BoardWave, type WaveSpec } from './BoardWave';
@@ -45,14 +45,13 @@ export interface BoardState {
   event: { text: string; color: string } | null;
 }
 
-const W = 16.6;
-const H = 1.72;
+const { W, H } = BOARD;
 const SW = 16.1;
 const SH = 1.46;
 const PX_W = 4096;
 const PX_H = Math.round((PX_W * SH) / SW);
 /** how far the board leans back, so that it faces the tactical camera without turning its back to the low ones */
-const LEAN = THREE.MathUtils.degToRad(27);
+const LEAN = BOARD.lean;
 /** the light a wave carries when no colour is its own: warm, like the display's white */
 const WARM = '#FFE3B8';
 /** the end lamps: lit for the seat whose turn it is (or that won), low otherwise */
@@ -104,14 +103,14 @@ export class Backboard {
   constructor(scene: THREE.Scene) {
     const g = this.group;
     g.name = 'Backboard';
-    g.position.set(0, 0.02, TABLE.minZ - 0.42);
+    g.position.set(0, BOARD.y, BOARD.z);
     g.rotation.x = -LEAN;
 
     const chassis = gunmetalMaterial();
     const steel = darkSteelMaterial();
     // satin: a polished bezel would flare along the display under the key light
     const brass = metal('#8F7443', 0.66);
-    const cy = H / 2 + 0.16;
+    const cy = BOARD.middle;
 
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0, shadow = true): THREE.Mesh => {
       const m = new THREE.Mesh(geo, mat);
@@ -168,11 +167,32 @@ export class Backboard {
     });
   }
 
+  /** Something ran into the board at `at` (world): it rocks on its struts, and the display rings from that point. */
+  hit(at: THREE.Vector3, tint: string): void {
+    if (Backboard.calm()) return;
+    const turn = this.group.rotation;
+    gsap.killTweensOf(turn);
+    gsap.fromTo(turn, { x: -LEAN - 0.03 }, { x: -LEAN, duration: 0.9, ease: 'elastic.out(1, 0.22)' });
+    if (!this.shown || this.wave.running) return;
+    const p = this.face.worldToLocal(at.clone());
+    const origin = [THREE.MathUtils.clamp(p.x / SW + 0.5, 0, 1), THREE.MathUtils.clamp(p.y / SH + 0.5, 0, 1)] as const;
+    this.paint(this.shown);
+    this.wave.play({ kind: 'radial', origin, tint, fill: 1, smear: 0.6, glow: 1.1, duration: 1, struck: true }, this.follow);
+  }
+
+  private static calm(): boolean {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /** A wave has landed: a state asked for meanwhile comes next. */
+  private readonly follow = (): void => {
+    if (this.state && this.state !== this.shown) this.start(this.state);
+  };
+
   private flush(): void {
     const st = this.state;
     if (!st || st === this.shown) return;
-    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!this.animate || calm) {
+    if (!this.animate || Backboard.calm()) {
       this.wave.cut();
       this.paint(st);
       this.wave.land();
@@ -191,9 +211,7 @@ export class Backboard {
     const spec = this.waveFor(this.shown, st);
     this.paint(st);
     this.lampsTo(st, spec, spec.duration);
-    this.wave.play(spec, () => {
-      if (this.state && this.state !== this.shown) this.start(this.state);
-    });
+    this.wave.play(spec, this.follow);
   }
 
   /** Draw `st` as the next frame. */

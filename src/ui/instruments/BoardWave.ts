@@ -31,6 +31,8 @@ export interface WaveSpec {
   glow: number;
   /** seconds, settle included */
   duration: number;
+  /** the display was struck: the front runs even if the two frames are the same */
+  struck?: boolean;
 }
 
 /** resolution of the change mask (the display is 4096 wide: one cell is 8 × 8 of its pixels) */
@@ -226,9 +228,13 @@ export class BoardWave {
   play(spec: WaveSpec, onDone: () => void): void {
     const patch = this.analyse();
     if (!patch) {
-      this.land();
-      onDone();
-      return;
+      if (!spec.struck) {
+        this.land();
+        onDone();
+        return;
+      }
+      this.maskData.fill(0);
+      this.mask.needsUpdate = true;
     }
     const U = this.U;
     const A = this.aspect;
@@ -264,7 +270,7 @@ export class BoardWave {
       dmax = 1;
       w = 0.55;
       na = 0.1;
-      reach = patch.radius;
+      reach = patch?.radius ?? 1;
     }
     U.invD.value = 1 / dmax;
     U.w.value = w;
@@ -272,7 +278,7 @@ export class BoardWave {
     U.coreK.value = clamp01(0.075 / (w * reach), 0.035, 0.2);
     // words in the middle streak less than a whole board turning over
     const text = spec.kind === 'radial' && spec.fill === 0;
-    U.smear.value = spec.smear ?? (spec.kind === 'local' ? Math.min(0.2, patch.radius * 0.6) : text ? 0.2 : 0.34);
+    U.smear.value = spec.smear ?? (spec.kind === 'local' ? Math.min(0.2, reach * 0.6) : text ? 0.2 : 0.34);
     U.blur.value = text ? 2.3 : 3.2;
     U.fill.value = spec.fill;
     U.glow.value = spec.glow;

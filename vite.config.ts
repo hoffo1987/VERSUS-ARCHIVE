@@ -21,5 +21,7 @@ export default defineConfig({
       },
     },
   },
+  // its glue and its WASM must share one module: bundled ahead for the dev server, there would be two
+  optimizeDeps: { exclude: ['@dimforge/rapier3d'] },
   server: { host: true },
 });

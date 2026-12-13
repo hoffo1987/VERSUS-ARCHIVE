@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { CAPTAIN_SLOT, CATEGORIES } from '../config/categories';
 import {
+  BOARD,
   FACE_YAW,
   LOSER_KNOCK,
   LOSER_REST,
@@ -14,6 +15,7 @@ import {
   slotCenter,
   type PlayerId,
 } from '../engine/layout';
+import { physics } from '../engine/Physics';
 import type { Slab } from '../engine/SlabFactory';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
 import type { HUDController } from '../ui/HUDController';
@@ -32,6 +34,21 @@ const PEDESTAL_FOOT = PEDESTAL.baseR + 0.2;
 
 /** How hard a clash lands: an ordinary category, the one that decides the match, the sudden death. */
 type ClashLevel = 0 | 1 | 2;
+
+/** The blow (see `blow`), by clash level: the speed the loser leaves with, and how much of it goes up. */
+const BLOW = { push: [15, 17, 19], lift: [1.2, 1.6, 2] } as const;
+/** A knock-out: the loser's way to the backboard, and how fast it wheels on it (either way). */
+const KNOCKOUT = {
+  1: { velocity: [10, 4.4, -24], wheel: 2.5 },
+  2: { velocity: [12, 4.2, -30], wheel: 4.5 },
+} as const;
+/** A slab of unit mass turning around its own width, height and thickness: how much push it takes. */
+const INERTIA = {
+  x: (SLAB.H ** 2 + SLAB.D ** 2) / 12,
+  y: (SLAB.W ** 2 + SLAB.D ** 2) / 12,
+  z: (SLAB.W ** 2 + SLAB.H ** 2) / 12,
+} as const;
+const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 
 /**
  * The 3D showdown: per category the two rival slabs rise from their slots, face off under
@@ -225,7 +242,10 @@ export class Showdown {
     const sign = winner === 0 ? 1 : -1; // direction of the charge along x
     const wFrom = duelAnchor(winner);
     const lAt = duelAnchor(loser);
-    const contact = new THREE.Vector3(lAt.x - sign * 0.52, lAt.y + 0.05, lAt.z + 0.06);
+    // with the physics no two blows are alike: how high it lands decides which way the loser reels
+    const heavyBodies = physics.ready;
+    const high = heavyBodies ? rnd(-0.34, 0.34) : 0.05;
+    const contact = new THREE.Vector3(lAt.x - sign * 0.52, lAt.y + high, lAt.z + 0.06);
     const flareAt = new THREE.Vector3();
     const wCol = w.spec.vfx.primaryColor;
     const rig = this.sm.rig;
@@ -265,7 +285,7 @@ export class Showdown {
       });
     }, [], 0.16);
     // dash
-    tl.to(w.group.position, { x: lAt.x - sign * 1.0, z: lAt.z + 0.05, duration: 0.15, ease: 'power3.in' }, 0.22);
+    tl.to(w.group.position, { x: lAt.x - sign * 1.0, y: wFrom.y + high * 0.4, z: lAt.z + 0.05, duration: 0.15, ease: 'power3.in' }, 0.22);
     tl.to(w.group.rotation, { z: -sign * 0.08, y: 0, duration: 0.15, ease: 'power3.in' }, 0.22);
     for (const t of [0.27, 0.32]) {
       tl.call(() => {
@@ -361,35 +381,42 @@ export class Showdown {
       rig.dutch(sign * (big ? 0.11 : heavy ? 0.085 : 0.055), 0.05, 'power2.out');
       rig.kick(sign * (heavy ? 0.16 : 0.1), 0.03, 0);
       key.setIntensity(heavy ? 2.1 : 1.7, 0.04);
-      this.vfx.cracks.strike(l, { color: '#FFF4E4', at: [0.18 * -sign, 0.12], duration: big ? 2.2 : 1.6, scar: big ? 0.32 : 0.22 });
+      this.vfx.cracks.strike(l, { color: '#FFF4E4', at: [0.18 * -sign, 0.07 + high], duration: big ? 2.2 : 1.6, scar: big ? 0.32 : 0.22 });
       // the whole table feels it
       for (const p of [0, 1] as PlayerId[]) {
         this.slabs[p].forEach((s, i) => {
           if (!s || s === w || s === l) return;
           const d = Math.abs(slotCenter(p, i).x - contact.x);
-          hopSlab(s, (heavy ? 0.05 : 0.028) * Math.max(0.35, 1 - d / 9), 0.02 + d * 0.022);
+          if (heavyBodies && heavy) physics.brace(s.group, 1.6);
+          hopSlab(s, (heavy ? 0.05 : 0.028) * Math.max(0.35, 1 - d / 9), 0.02 + d * 0.022, contact);
         });
       }
       // the winner's own signature on the blow (archetype accent, kintsugi layer for a mythic): effects only
       strikeAccent(fx, w, l, contact, sign, level);
+      if (heavyBodies) this.blow(fx, pair, winner, contact, level);
     }, [], 0.37);
     tl.call(() => {
       fx.post('chroma', 0, 0.45);
       rig.dutch(0, 1.0, 'elastic.out(1, 0.55)');
       key.setIntensity(1.15, 0.5);
     }, [], 0.46);
-    // knockback (offsets shared with the HUD zone solver: layout.ts)
-    const knock = LOSER_KNOCK;
-    const lRest = LOSER_REST;
-    const lYaw = loser === 0 ? FACE_YAW : -FACE_YAW;
-    tl.to(l.group.position, { x: lAt.x + sign * knock.x[level], y: lAt.y + knock.y, z: lAt.z + knock.z, duration: 0.24, ease: 'power3.out' }, 0.38);
-    tl.to(l.group.rotation, { z: -sign * knock.roll[level], y: lYaw + sign * knock.yaw, x: knock.pitch, duration: 0.24, ease: 'power3.out' }, 0.38);
-    tl.to(l.group.position, { x: lAt.x + sign * lRest.x, y: lAt.y + lRest.y, z: lAt.z + lRest.z, duration: 0.42, ease: 'power2.inOut' }, 0.62);
-    tl.to(l.group.rotation, { z: -sign * lRest.roll, y: lYaw + sign * lRest.yaw, x: lRest.pitch, duration: 0.42, ease: 'power2.inOut' }, 0.62);
     tl.call(() => l.setDim(0.35, 0.4), [], 0.5);
-    // winner recoils to its mark
-    tl.to(w.group.position, { x: wFrom.x + sign * WINNER_REST.x, z: wFrom.z + WINNER_REST.z, duration: 0.4, ease: 'power2.out' }, 0.42);
-    tl.to(w.group.rotation, { z: 0, y: winner === 0 ? FACE_YAW : -FACE_YAW, duration: 0.4, ease: 'power2.out' }, 0.42);
+    if (heavyBodies) {
+      // the two bodies are on their own from the impact on: the timeline only waits for them
+      tl.set({}, {}, heavy ? 1.4 : 1.04);
+    } else {
+      // knockback (offsets shared with the HUD zone solver: layout.ts)
+      const knock = LOSER_KNOCK;
+      const lRest = LOSER_REST;
+      const lYaw = loser === 0 ? FACE_YAW : -FACE_YAW;
+      tl.to(l.group.position, { x: lAt.x + sign * knock.x[level], y: lAt.y + knock.y, z: lAt.z + knock.z, duration: 0.24, ease: 'power3.out' }, 0.38);
+      tl.to(l.group.rotation, { z: -sign * knock.roll[level], y: lYaw + sign * knock.yaw, x: knock.pitch, duration: 0.24, ease: 'power3.out' }, 0.38);
+      tl.to(l.group.position, { x: lAt.x + sign * lRest.x, y: lAt.y + lRest.y, z: lAt.z + lRest.z, duration: 0.42, ease: 'power2.inOut' }, 0.62);
+      tl.to(l.group.rotation, { z: -sign * lRest.roll, y: lYaw + sign * lRest.yaw, x: lRest.pitch, duration: 0.42, ease: 'power2.inOut' }, 0.62);
+      // winner recoils to its mark
+      tl.to(w.group.position, { x: wFrom.x + sign * WINNER_REST.x, z: wFrom.z + WINNER_REST.z, duration: 0.4, ease: 'power2.out' }, 0.42);
+      tl.to(w.group.rotation, { z: 0, y: winner === 0 ? FACE_YAW : -FACE_YAW, duration: 0.4, ease: 'power2.out' }, 0.42);
+    }
     tl.call(() => {
       fx.sfx('round_win', { volume: 0.8, pan: winner === 0 ? -0.5 : 0.5 });
       w.sweep(0.7, 1.8);
@@ -422,6 +449,129 @@ export class Showdown {
     gsap.delayedCall(1.6, () => fx.dispose());
   }
 
+  /**
+   * Two weights meet. The loser takes the push at the point where it was hit, so it reels one way or the other; the
+   * winner takes the same push back. The magnets of the stage catch both, at the poses the HUD keeps clear
+   * (layout.ts). The blow that decides the match is too much for them: the loser is thrown against the backboard and
+   * slides down to its foot (a phone has no board: there the magnets hold, and it only reels further).
+   */
+  private blow(fx: FxScope, pair: [Slab, Slab], winner: PlayerId, contact: THREE.Vector3, level: ClashLevel): void {
+    const loser = (winner === 0 ? 1 : 0) as PlayerId;
+    const sign = winner === 0 ? 1 : -1;
+    const lAt = duelAnchor(loser);
+    const wAt = duelAnchor(winner);
+    const push = BLOW.push[level];
+    const lift = BLOW.lift[level];
+    const back = -0.17 * push;
+    // the arms of the lever are shorter than the real ones: at full length a slab this thin would spin like a coin
+    const up = (contact.y - lAt.y) * 0.42;
+    const out = rnd(0.11, 0.17);
+    const velocity = new THREE.Vector3(sign * push, lift, back);
+    const spin = new THREE.Vector3(
+      (up * back - out * lift) / INERTIA.x,
+      (sign * (out * push + 0.5 * back)) / INERTIA.y,
+      (-sign * (0.5 * lift + up * push)) / INERTIA.z,
+    );
+    const yaw = loser === 0 ? FACE_YAW : -FACE_YAW;
+    const rest = LOSER_REST;
+    const thrown = level > 0 && this.hud.boardStands ? KNOCKOUT[level as 1 | 2] : null;
+    if (thrown) {
+      velocity.set(sign * thrown.velocity[0], thrown.velocity[1], thrown.velocity[2]);
+      // it leans back on the way, as the board does
+      spin.set(-2.2, sign * rnd(0.7, 3.2), rnd(-thrown.wheel, thrown.wheel));
+    }
+    const color = pair[loser].spec.vfx.primaryColor;
+    let onWay = thrown !== null;
+    physics.toss(pair[loser].group, {
+      velocity,
+      spin,
+      home: thrown ? undefined : {
+        position: new THREE.Vector3(lAt.x + sign * rest.x, lAt.y + rest.y, lAt.z + rest.z),
+        rotation: new THREE.Euler(rest.pitch, yaw + sign * rest.yaw, -sign * rest.roll),
+        pull: { rate: 9, damping: 0.55 },
+        turn: { rate: 11, damping: 0.3 },
+      },
+      onHit: (at, speed) => {
+        if (onWay && at.z < BOARD.z + 0.6) {
+          onWay = false;
+          physics.cling(pair[loser].group, level === 2 ? 0.3 : 0.16);
+          this.hud.strikeBoard(at, color);
+          this.thud(fx, at, 14, color, true);
+        } else this.thud(fx, at, speed, color);
+      },
+    });
+    physics.toss(pair[winner].group, {
+      velocity: new THREE.Vector3(sign * 3, 0, -0.5),
+      spin: new THREE.Vector3(0, -sign * 4, (sign * up * push * 0.5) / INERTIA.z),
+      home: {
+        position: new THREE.Vector3(wAt.x + sign * WINNER_REST.x, wAt.y, wAt.z + WINNER_REST.z),
+        rotation: new THREE.Euler(0, -yaw, 0),
+        pull: { rate: 11, damping: 0.85 },
+        turn: { rate: 12, damping: 0.45 },
+      },
+    });
+  }
+
+  /** A slab thrown in a duel runs into the table, into another slab, or (the first time) into the backboard. */
+  private thud(fx: FxScope, at: THREE.Vector3, speed: number, color: string, board = false): void {
+    const k = Math.min(1, speed / 14);
+    fx.sfx('card_place', { volume: 0.2 + 0.7 * k, rate: 1 - 0.2 * k, pan: THREE.MathUtils.clamp(at.x / 6, -0.6, 0.6) });
+    fx.burst({
+      count: Math.round(5 + 26 * k),
+      at,
+      velocity: { dir: board ? [0, 0.6, 1] : [0, 1, 0.3], cone: 1.1, speed: [1.2, 2 + 4 * k] },
+      life: [0.2, 0.5],
+      size: [0.016, 0.036],
+      color: ['#FFD9A0', '#FFF2DC', color],
+      gravity: 8,
+      shape: 'spark',
+      stretch: 4,
+      intensity: [1.6, 2.6],
+    });
+    if (k < 0.35) return;
+    fx.shake(0.3 * k);
+    if (board) {
+      fx.sfx('clash_crack', { volume: 0.5, rate: 0.85, pan: at.x > 0 ? 0.4 : -0.4 });
+      fx.shockwave([at.x, at.y, at.z + 0.2], { color, radius: 1.5, duration: 0.4, facing: 'camera', intensity: 1.8 });
+      fx.light([at.x, at.y, at.z + 0.9], { color, intensity: 26, duration: 0.5, distance: 7 });
+      fx.gust(at, 3, 2.6);
+      fx.burst({
+        count: 10,
+        at: [at.x, at.y, at.z + 0.15],
+        spread: 0.25,
+        velocity: { dir: [0, 0.5, 1], cone: 1, speed: [1, 3.4] },
+        life: [0.6, 1.1],
+        size: [0.05, 0.12],
+        endScale: 0.7,
+        color: ['#DDE6EE', '#FFFFFF', '#AEBBC8'],
+        gravity: 9.5,
+        drag: 0.6,
+        shape: 'shard',
+        solid: 'glass',
+        crowd: 7,
+        linger: 16,
+        spin: [-14, 14],
+        intensity: [1.2, 1.9],
+      });
+      return;
+    }
+    fx.burst({
+      count: Math.round(12 * k),
+      at: [at.x, at.y + 0.03, at.z],
+      ring: { radius: [0.1, 0.4] },
+      velocity: { radial: [0.8, 2.2] },
+      life: [0.5, 0.9],
+      size: [0.16, 0.3],
+      endScale: 2,
+      color: ['#B8AE9E', '#8E877B'],
+      drag: 3,
+      shape: 'smoke',
+      blend: 'alpha',
+      intensity: [0.16, 0.3],
+    });
+    fx.shockwave([at.x, 0.06, at.z], { color, radius: 0.6 + 0.7 * k, duration: 0.4, facing: 'y', intensity: 1.2 * k, thickness: 0.06 });
+  }
+
   /** Equal totals: both charge, meet in the middle, recoil. */
   private async standoff(pair: [Slab, Slab]): Promise<void> {
     const fx = this.scope();
@@ -434,6 +584,24 @@ export class Showdown {
       const sign = p === 0 ? 1 : -1;
       tl.to(s.group.position, { x: a.x - sign * 0.25, duration: 0.18, ease: 'power2.out' }, 0);
       tl.to(s.group.position, { x: -sign * 0.52, duration: 0.14, ease: 'power3.in' }, 0.2);
+      if (physics.ready) {
+        // equal weights: each is thrown back as hard as the other, and caught
+        tl.call(() => {
+          const twist = rnd(-1, 1);
+          physics.toss(s.group, {
+            velocity: new THREE.Vector3(-sign * 11, 1, -0.6),
+            spin: new THREE.Vector3(-2, sign * rnd(-6, 3), sign * (4 + 4 * twist)),
+            home: {
+              position: new THREE.Vector3(a.x + sign * 0.05, a.y, a.z),
+              rotation: new THREE.Euler(0, sign * FACE_YAW, 0),
+              pull: { rate: 10, damping: 0.6 },
+              turn: { rate: 11, damping: 0.32 },
+            },
+          });
+        }, [], 0.35);
+        tl.set({}, {}, 0.95);
+        return;
+      }
       tl.to(s.group.position, { x: a.x + sign * 0.05, duration: 0.45, ease: 'power2.out' }, 0.36);
       tl.to(s.group.rotation, { z: sign * 0.22, duration: 0.14, ease: 'power2.out' }, 0.34);
       tl.to(s.group.rotation, { z: 0, duration: 0.45, ease: 'elastic.out(1, 0.5)' }, 0.48);

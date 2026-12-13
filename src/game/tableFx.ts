@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import type { Slab } from '../engine/SlabFactory';
+import { physics } from '../engine/Physics';
 import { REST_TILT, SLOT_WELL, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
 import { crumble } from '../vfx/crumble';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
@@ -13,8 +14,9 @@ export function wait(s: number): Promise<void> {
   return new Promise((r) => gsap.delayedCall(Math.max(0, s), r));
 }
 
-/** Kill every transform tween on a slab (group + body). */
+/** Stop whatever moves a slab: every transform tween (group + body), and the physics. It stays where it is. */
 export function killSlabTweens(slab: Slab): void {
+  physics.release(slab.group);
   gsap.killTweensOf(slab.group.position);
   gsap.killTweensOf(slab.group.rotation);
   gsap.killTweensOf(slab.group.scale);
@@ -24,6 +26,7 @@ export function killSlabTweens(slab: Slab): void {
 }
 
 export const FLAT = -Math.PI / 2;
+const FLAT_Q = new THREE.Quaternion().setFromEuler(new THREE.Euler(FLAT, 0, 0));
 
 /** Pose a slab flat in its slot. */
 export function snapToSlot(slab: Slab, player: PlayerId, slot: number): void {
@@ -62,8 +65,11 @@ export function flyToSlot(
   const dur = o.duration ?? 0.72;
   const apex = o.apex ?? Math.max(from.y, to.y) + 1.15 + from.distanceTo(to) * 0.08;
   const ctrl = from.clone().lerp(to, 0.45).setY(apex);
-  const startRot = g.rotation.clone();
+  // by the shortest turn, from whatever pose it is in (a beaten slab may be lying anyhow on the table)
+  const startQ = g.quaternion.clone();
   const spin = o.spin ?? (player === 0 ? 1 : -1) * 0.18;
+  const sway = new THREE.Euler();
+  const swayQ = new THREE.Quaternion();
   const st = { t: 0 };
   const p = new THREE.Vector3();
   const stopTrail = o.trail
@@ -90,9 +96,8 @@ export function flyToSlot(
         g.position.copy(p);
         const k = Math.min(1, t * 1.25);
         const e = k * k * (3 - 2 * k);
-        g.rotation.x = startRot.x + (FLAT - startRot.x) * e;
-        g.rotation.y = startRot.y * (1 - e) + Math.sin(t * Math.PI) * spin;
-        g.rotation.z = startRot.z * (1 - e) + Math.sin(t * Math.PI) * spin * 0.6;
+        sway.set(0, Math.sin(t * Math.PI) * spin, Math.sin(t * Math.PI) * spin * 0.6);
+        g.quaternion.slerpQuaternions(startQ, FLAT_Q, e).multiply(swayQ.setFromEuler(sway));
       },
     }, 0);
     tl.call(() => {
@@ -112,6 +117,8 @@ export function flyToSlot(
     });
     // squash on contact (body scale in local z = vertical when flat)
     tl.to(slab.body.scale, { x: 1.04, y: 1.03, z: 0.7, duration: 0.05, ease: 'power2.out' });
+    // and the weight it came down with: it rocks on the far edge and claps flat
+    tl.call(() => void physics.hop(g, { height: 0.035, tilt: 0.1, duration: 0.4, from }), [], '>');
     tl.to(slab.body.scale, { x: 1, y: 1, z: 1, duration: 0.28, ease: 'elastic.out(1, 0.45)' });
   });
 }
@@ -186,11 +193,14 @@ export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color
   gsap.delayedCall(2, () => fx.dispose());
 }
 
-/**
- * A slab resting in its slot jumps as the table takes a hit, then drops back (body-local, so it composes with
- * whatever the group is doing). Leaves the body exactly at rest.
- */
-export function hopSlab(slab: Slab, height = 0.04, delay = 0): void {
+/** A slab resting in its slot jumps as the table takes a hit at `from`, then drops back and settles. */
+export function hopSlab(slab: Slab, height = 0.04, delay = 0, from?: THREE.Vector3): void {
+  if (physics.lies(slab.group)) {
+    const at = from?.clone();
+    gsap.delayedCall(delay, () => void physics.hop(slab.group, { height, tilt: height * 2, duration: 0.42, from: at }));
+    return;
+  }
+  // without the engine: on the body, so it composes with whatever the group is doing
   const b = slab.body;
   gsap.killTweensOf(b.position, 'z');
   gsap.killTweensOf(b.rotation, 'x,y');

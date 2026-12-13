@@ -933,6 +933,16 @@ export class HUDController {
     this.duel.frame(camera);
   }
 
+  /** The backboard stands behind the table (on a computer screen: a phone has no room for it). */
+  get boardStands(): boolean {
+    return this.instruments !== null && formFactor() === 'desktop';
+  }
+
+  /** A slab was thrown against the backboard. */
+  strikeBoard(at: THREE.Vector3, color: string): void {
+    this.instruments?.board.hit(at, color);
+  }
+
   /**
    * Once a frame, after the rig has moved the camera and before the render: everything pinned to the scene (the
    * instruments' prints, the tether) is placed for the very frame it is drawn with.

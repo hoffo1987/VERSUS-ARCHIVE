@@ -97,6 +97,11 @@ Ogni personaggio è una **lastra collezionistica spessa e fisica** (stile teca P
   - **Particelle su GPU** (`src/vfx/sim/`, su computer con WebGPU; `?particles=simple` torna ai pool sulla CPU di `particles.ts`, che restano su telefono e WebGL2): le coreografie chiedono sempre e solo un `fx.burst`; chi lo esegue cambia. Ogni particella è un corpo che la GPU muove a ogni frame in una memoria che non torna mai alla CPU (12288 additive, 4096 opache, 4096 frammenti solidi, 2048 di vetro); a tavolo fermo non gira nessuno shader. Il volo libero segue la stessa formula dei pool, così i tempi delle cinematiche valgono per entrambi. In più: scintille, braci e schegge rimbalzano su tavolo, piedistallo e lastre (scatole lette dalla scena, con la loro velocità); fumo, braci e piume seguono l'aria, che le lastre in volo trascinano; `fx.gust` è un colpo (ogni `shockwave` larga sul piano lo dà da sé) e `fx.well` un risucchio che dura.
     - **Frammenti solidi**: prismi scheggiati con facce vere, illuminati e con ombra, che rotolano, si appiattiscono e restano a terra (`linger`). `solid: 'stone' | 'glass' | 'metal' | 'print'`; uno `shard` opaco è pietra da sé, `solid: false` lo lascia sprite (carta, petali). `crowd` dice quanti ne lancia la GPU per ognuno chiesto (3). Il vetro ha la sua riserva, disegnata in trasparenza dopo i solidi: chiaro di fronte, luminoso di taglio, ombra a metà (retinarlo e lasciarlo mediare a TRAA non funziona: la puntinatura resta).
     - **`crumble`** (`src/vfx/crumble.ts`): una lastra va in pezzi nei colori del punto del ritratto da cui vengono (`src/engine/portraitGrid.ts`, la stessa lettura della luce di rimbalzo). Lo usa il REROLL.
+  - **Peso delle lastre** (`src/engine/Physics.ts`, Rapier; `?physics=0` torna alle animazioni a tempo, che restano anche finché il motore non è caricato): una lastra ferma non è simulata; quando prende un colpo diventa un corpo rigido, batte sul tavolo e sui bordi del pozzetto, e i magneti della sede (molle smorzate) la riportano alla posa esatta di prima. Passo fisso di 1/240 s sul tempo della coreografia, così ralenti e hit-stop valgono anche per lei.
+    - **Sobbalzi**: chi scrive una cinematica chiede sempre e solo `fx.jolt` (altezza, inclinazione, durata; `from` è il punto da cui arriva il colpo). `physics.hop` sale di quanto chiesto e atterra su uno spigolo; lo stesso vale per l'atterraggio nel draft.
+    - **Scontro** (`Showdown.blow`): il vincitore spinge il perdente nel punto di contatto, a un'altezza ogni volta diversa, e ne riceve il contraccolpo; i magneti fermano entrambi alle pose che l'HUD tiene libere. Il colpo che decide la partita e la morte improvvisa scagliano il perdente contro il Tabellone, che oscilla e manda un'onda di luce dal punto d'urto (`Backboard.hit`); la lastra resta schiacciata un attimo (`physics.cling`) e scivola ai suoi piedi. Sul telefono, senza Tabellone, i magneti la tengono in scena.
+    - **Chi la muove comanda**: se una lastra tenuta dalla fisica viene spostata da altri (un tween, una cinematica), la fisica la lascia. Prima di animarne una: `killSlabTweens` (la lascia dov'è) o `physics.seat` (la rimette in sede).
+    - Il WASM (3 MB) è un file a sé, caricato in sottofondo dopo audio e materiali, e nulla lo aspetta; in dev Vite non deve pre-ottimizzarlo (`optimizeDeps.exclude`: ne farebbe due copie).
   - **Luci Dinamiche VFX**: `PointLight` temporanei gestiti in pool per esplosioni, fendenti, fulmini e impatti durante lo Showdown.
   - **Riflessi PBR**: `PMREMGenerator` con `RoomEnvironment` procedurale per riflessi realistici su ottone, ossidiana e vetro.
   - **Grade** (`src/engine/grade/`): la catena finisce in AgX (un colore acceso va verso il bianco lungo la sua tinta: vermiglio e oro non virano più all'arancio) e in una LUT 3D per momento della partita (`Grade`: `set` per il momento di base, `hold`/`release` per la cinematica mythic). Il look di base dà ad AgX la curva tonale ACES su cui la sala è illuminata e restituisce il croma in OKLab dentro il gamut (`looks.ts`); i momenti (titolo, draft, showdown, sudden death, mythic, vittoria) ci lavorano sopra. Le LUT si cuociono in un worker (`bake.worker.ts`); il passaggio tra due momenti è una dissolvenza sulla GPU.
@@ -123,7 +128,7 @@ Ogni personaggio è una **lastra collezionistica spessa e fisica** (stile teca P
 
 ## 3. ARCHITETTURA TECNICA & STRUTTURA PROGETTO
 
-- **Stack**: Vite + TypeScript (strict) + Three.js (`three/webgpu`) + Tailwind CSS.
+- **Stack**: Vite + TypeScript (strict) + Three.js (`three/webgpu`) + Rapier (`@dimforge/rapier3d`) + Tailwind CSS.
 - **Struttura Cartelle**:
 ```text
 src/
@@ -138,6 +143,7 @@ src/
     RendererManager.ts  # WebGPURenderer + fallback WebGL2, toneMapping, resize
     SceneManager.ts     # Tavolo brutalista, 14 slot, piedistallo, luci dinamiche, rig camera
     SlabFactory.ts      # Generatore procedurale Lastre 3D + cache texture + preloader
+    Physics.ts          # Peso delle lastre (Rapier): sobbalzi, urti dello scontro, magneti delle sedi
     AudioManager.ts     # Player SFX reali (AudioBuffer cache, pitch jitter, spatial/gain, mute)
   vfx/
     VFXManager.ts       # Particelle, mesh temporanee, luci dinamiche, camera shake

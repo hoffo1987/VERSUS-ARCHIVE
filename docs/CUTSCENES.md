@@ -103,7 +103,7 @@ alla posa di gioco. Non lasciare il roll ≠ 0 alla fine (il director lo azzera 
 | `c.begin({ letterbox?, duration? })` | **sempre a t=0** |
 | `c.blackout(t, {ambience, exposure, key, duration})` · `c.lightsUp(t, …)` | sala al buio / luci in parte di nuovo su |
 | `c.ramp(t, scale, { in, hold, out })` | **ralenti** (0.15–0.4) di coreografia, particelle e camera; `hold` omesso = resta finché non chiami un altro ramp. Ricorda: allunga la durata reale |
-| `c.tableQuake(t, { height, tilt, duration, stagger })` | tutte le lastre del tavolo sobbalzano a onda dal piedistallo (anche `fx.jolt` segue ralenti e hit-stop) |
+| `c.tableQuake(t, { height, tilt, duration, stagger })` | tutte le lastre del tavolo sobbalzano a onda dal piedistallo (anche `fx.jolt` segue ralenti e hit-stop). Le lastre sono corpi con un peso (`src/engine/Physics.ts`): salgono all'altezza chiesta, ricadono su uno spigolo, sbattono e tornano esatte nella sede; `fx.jolt(g, { …, from })` dice da che punto arriva il colpo (senza, dal centro del tavolo) |
 | `c.heroFrame(t, { color?, freeze?, flare?, flareAt?, flareColor?, ring?, flash?, sweep? })` | **il frame eroico** (metti `titleAt` qui). `flash` (default 0.1) è un battito, non un lavaggio: alzalo solo su scene buie. Il flare di default corre sul bordo superiore della targa, mai sopra il ritratto |
 | `c.letterbox(t, v, dur)` | bande (il director le riapre a fine entrata) |
 

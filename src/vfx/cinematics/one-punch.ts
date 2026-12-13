@@ -606,26 +606,6 @@ function makeSunShaft(fx: FxScope): SunShaft {
   return { mesh, inten };
 }
 
-/**
- * Jolt a table slab ON THE CUTSCENE TIMELINE (fx.jolt runs on its own clock, so the speed ramp would not slow
- * it): lift + tilt, bounce down. The original transform is captured now and restored on dispose (skip).
- */
-function tlJolt(fx: FxScope, tl: gsap.core.Timeline, obj: THREE.Object3D, t: number, o: { height: number; tilt: number; duration: number }): void {
-  const p0 = obj.position.clone();
-  const r0 = obj.rotation.clone();
-  const d = o.duration;
-  const rx = (Math.random() - 0.5) * o.tilt;
-  const rz = (Math.random() - 0.5) * o.tilt;
-  tl.to(obj.position, { y: p0.y + o.height, duration: d * 0.24, ease: 'power2.out' }, t);
-  tl.to(obj.rotation, { x: r0.x + rx, z: r0.z + rz, duration: d * 0.24, ease: 'power2.out' }, t);
-  tl.to(obj.position, { x: p0.x, y: p0.y, z: p0.z, duration: d * 0.5, ease: 'bounce.out' }, t + d * 0.24);
-  tl.to(obj.rotation, { x: r0.x, y: r0.y, z: r0.z, duration: d * 0.5, ease: 'elastic.out(1, 0.4)' }, t + d * 0.24);
-  fx.onDispose(() => {
-    obj.position.copy(p0);
-    obj.rotation.copy(r0);
-  });
-}
-
 /* camera — the frames that hold on the slab look down on it: the tilted-back glass then mirrors the dark table
    instead of the bright room, so the white portrait stays readable. */
 const LEAF_A: CameraPose = { position: [-0.75, 5.35, 1.25], target: [0.1, 4.15, -0.55], fov: 34 };
@@ -1049,7 +1029,7 @@ const onePunch: CinematicDef = {
     for (const s of tableSlabs) {
       const p = s.group.position;
       const d = Math.hypot(p.x - tableC.x, p.z - tableC.z);
-      tlJolt(fx, tl, s.group, T_AFTER + ringArrival(d), { height: 1.0 + Math.random() * 0.4, tilt: 0.7, duration: 0.72 });
+      tl.call(() => fx.jolt(s.group, { height: 1.0 + Math.random() * 0.4, tilt: 0.7, duration: 0.72 }), [], T_AFTER + ringArrival(d));
     }
     tl.set(ring.inten, { value: 3.2 }, T_AFTER);
     tl.fromTo(ring.prog, { value: 0 }, { value: 1, duration: RING_DUR, ease: RING_EASE, immediateRender: false }, T_AFTER);

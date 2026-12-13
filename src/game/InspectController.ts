@@ -4,6 +4,7 @@ import type { SceneManager } from '../engine/SceneManager';
 import type { Slab } from '../engine/SlabFactory';
 import type { AudioManager } from '../engine/AudioManager';
 import { SLAB } from '../engine/layout';
+import { physics } from '../engine/Physics';
 import { killSlabTweens } from './tableFx';
 
 /** Zoom factor limits relative to the framing distance (1 = the whole slab fits the screen). */
@@ -133,6 +134,8 @@ export class InspectController {
     const parent = g.parent;
     if (!parent) return false;
     slab.setHover(false);
+    // it goes back to the pose it is picked up from: never one it was rattling through
+    physics.seat(slab.group);
     killSlabTweens(slab);
     gsap.killTweensOf(slab.crackHole);
     g.updateWorldMatrix(true, false);
