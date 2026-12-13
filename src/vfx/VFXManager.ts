@@ -263,6 +263,7 @@ export class VFXManager {
     // a ghost only reads its slab's transform and portrait sampler: a blank stand-in compiles the same program
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 2;
+    canvas.getContext('2d'); // WebGPU cannot upload a canvas that never had a context
     const blank = fx.track(new THREE.CanvasTexture(canvas));
     blank.colorSpace = THREE.SRGBColorSpace;
     const stand: GhostSource = {

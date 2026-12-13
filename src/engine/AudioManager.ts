@@ -68,6 +68,8 @@ export interface AudioState {
 type Listener = (state: AudioState) => void;
 
 const LS_KEY = 'versus-archive.audio';
+/** Ceiling of the audio context's sample rate, Hz (see `ensureContext`). */
+const MAX_SAMPLE_RATE = 48000;
 
 interface LoadedVariant {
   buf: AudioBuffer;
@@ -139,7 +141,19 @@ export class AudioManager {
     if (this.ctx) return this.ctx;
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
-    const ctx = new Ctor({ latencyHint: 'interactive' });
+    let ctx = new Ctor({ latencyHint: 'interactive' });
+    // The context follows the output device, and decoded audio follows the context: on a 192 or 384 kHz DAC a 30 s
+    // theme took 92 MB instead of 11, and reading its loudness froze a frame for 200 ms. Nothing here is recorded
+    // above 48 kHz.
+    if (ctx.sampleRate > MAX_SAMPLE_RATE) {
+      try {
+        const capped = new Ctor({ latencyHint: 'interactive', sampleRate: MAX_SAMPLE_RATE });
+        void ctx.close();
+        ctx = capped;
+      } catch {
+        // the browser insists on the device's rate
+      }
+    }
 
     // Final master safety brickwall limiter → Master mute → Tab visibility gate → Destination
     const visGain = ctx.createGain();
