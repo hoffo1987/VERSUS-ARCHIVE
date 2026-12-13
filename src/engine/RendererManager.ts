@@ -34,6 +34,8 @@ import {
   convertToTexture,
   builtinAOContext,
   passTexture,
+  agxToneMapping,
+  sRGBTransferOETF,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -41,6 +43,8 @@ import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { DEVICE } from './device';
+import { Grade } from './grade/Grade';
+import { AGX_EXPOSURE } from './grade/looks';
 
 /**
  * Ceiling for scene radiance entering the post chain. Legit highlights (kintsugi, flashes, lamp lens) stay far below.
@@ -192,6 +196,8 @@ export class RendererManager {
   backend: BackendKind = 'webgl2';
   pipeline: THREE.RenderPipeline | null = null;
   readonly post: PostUniforms;
+  /** The look of the frame after AgX, by moment of the match (`set`, `hold`, `release`). */
+  readonly grading = new Grade();
 
   private resizeListeners = new Set<ResizeListener>();
   private resizeObserver: ResizeObserver | null = null;
@@ -281,10 +287,11 @@ export class RendererManager {
   async init(): Promise<BackendKind> {
     const r = this.renderer;
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
-    // ACES filmic (the table pack's grade): saturated LEDs roll off to a hot core instead of clipping, brass and
-    // gold keep their body. Its curve lifts the mid-tones over the neutral one, hence the lower exposure.
-    r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.toneMappingExposure = 0.8;
+    // AgX: a bright colour rolls towards white along its own hue (ACES bent the vermilion and the gold towards
+    // orange and yellow). The post chain applies it itself, with the grade's LUT after it (`grade`); this is for
+    // a frame drawn without the chain (`?nopost`).
+    r.toneMapping = THREE.AgXToneMapping;
+    r.toneMappingExposure = AGX_EXPOSURE;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -315,6 +322,8 @@ export class RendererManager {
     this.scene = scene;
     this.camera = camera;
     const pipeline = new THREE.RenderPipeline(this.renderer);
+    // the chain ends in AgX, the grade's LUT and the sRGB encoding itself (`grade`)
+    pipeline.outputColorTransform = false;
     this.pipeline = pipeline;
     this.standardPass = pass(scene, camera);
     this.standardOutput = this.grade(this.standardPass.getTextureNode('output'));
@@ -442,7 +451,10 @@ export class RendererManager {
     return { pass: scenePass, prePass, mrt: targets, output: graded, views };
   }
 
-  /** chroma / shock / sharpen → bloom → grade → vignette → grain, on a scene-referred frame. */
+  /**
+   * chroma / shock / sharpen → bloom → grade → vignette → grain, on a scene-referred frame; then AgX, the look of
+   * the moment (a 3D LUT on the encoded frame, `Grade`), and what has to stay black: the dip and the bars.
+   */
   private grade(sceneTex: THREE.TextureNode): THREE.Node {
     const p = this.post;
 
@@ -512,16 +524,18 @@ export class RendererManager {
       const n = fract(sin(dot(screenUV.add(fract(time.mul(0.371))), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5);
       const g = n.mul(p.grain).mul(clamp(lum.mul(2.0).add(0.15), 0.0, 1.0));
       base.addAssign(vec3(g, g, g));
-      // dip to black
-      base.mulAssign(float(1.0).sub(p.curtain));
       // cinemascope bars: the frame closes from both edges, a kintsugi hairline rides the inner edge
       const bar = p.letterbox.mul(LETTERBOX_BAR);
       const edgeDist = min(screenUV.y, float(1.0).sub(screenUV.y));
       const inBar = smoothstep(bar.add(0.0015), bar.sub(0.0015), edgeDist);
       const hair = smoothstep(0.0022, 0.0, abs(edgeDist.sub(bar).sub(0.0024))).mul(smoothstep(0.0, 0.2, p.letterbox)).mul(0.55);
-      base.assign(mix(base, vec3(0.0), inBar));
       base.addAssign(p.edgeColor.mul(hair));
-      return vec4(finiteColor(base), 1.0);
+      // AgX, then the moment's look
+      const shown = this.grading.apply(sRGBTransferOETF(agxToneMapping(finiteColor(base), float(AGX_EXPOSURE))) as THREE.Node<'vec3'>).toVar();
+      // the dip to black and the bars come after the look: whatever it does to the blacks, these stay black
+      shown.mulAssign(float(1.0).sub(p.curtain));
+      shown.assign(mix(shown, vec3(0.0), inBar));
+      return vec4(shown, 1.0);
     })();
     return graded;
   }

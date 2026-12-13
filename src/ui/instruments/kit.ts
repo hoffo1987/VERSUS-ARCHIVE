@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, clamp, dot, float, length, max, mix, normalLocal, normalView, positionViewDirection, pow, screenUV, smoothstep, sqrt, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, clamp, dot, float, length, max, mix, normalLocal, normalView, positionViewDirection, pow, sRGBTransferOETF, screenUV, smoothstep, sqrt, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { displayScene } from '../../engine/grade/Grade';
 
 /**
  * Parts shared by the vault's instruments (the HUD built as physical objects of the scene).
@@ -159,30 +160,18 @@ export function metal(color: string, roughness: number, clearcoat = 0): THREE.Me
   return new THREE.MeshPhysicalNodeMaterial({ color: new THREE.Color(color), metalness: 1, roughness, clearcoat, clearcoatRoughness: 0.2 });
 }
 
-/* the inverse of the renderer's ACES fit (three's `acesFilmicToneMapping`), row by row */
-function rows(m: THREE.Matrix3): [THREE.Vector3, THREE.Vector3, THREE.Vector3] {
-  const e = m.elements;
-  return [new THREE.Vector3(e[0], e[3], e[6]), new THREE.Vector3(e[1], e[4], e[7]), new THREE.Vector3(e[2], e[5], e[8])];
-}
-const IN = rows(new THREE.Matrix3().set(0.59719, 0.35458, 0.04823, 0.076, 0.90834, 0.01566, 0.0284, 0.13383, 0.83777).invert());
-const OUT = rows(new THREE.Matrix3().set(1.60475, -0.53108, -0.07367, -0.10208, 1.10813, -0.00605, -0.00327, -0.07276, 1.07602).invert());
-const EXPOSURE = 0.8;
+/* the post chain's resting contrast and vignette (`RendererManager`) */
 const CONTRAST = 1.07;
 const VIGNETTE = 0.82;
 
 /**
- * The scene-referred colour that the post chain (contrast, vignette, ACES; see `RendererManager.grade`) turns
- * back into `c` (linear, 0..1). Without it a display in the scene comes out grey and darker towards the edges.
+ * The scene-referred colour that the post chain (contrast, vignette, AgX and the base look; see
+ * `RendererManager.grade`) turns back into `c` (linear, 0..1). Without it a display in the scene comes out grey
+ * and darker towards the edges. The tone mapping and the look are undone by the grade's own inverse LUT; a
+ * moment's look (showdown, victory…) then tints the displays with the rest of the frame.
  */
 export const displayColor = Fn(([c]: [THREE.Node<'vec3'>]) => {
-  const r3 = (v: THREE.Node<'vec3'>, m: [THREE.Vector3, THREE.Vector3, THREE.Vector3]) =>
-    vec3(dot(v, vec3(m[0].x, m[0].y, m[0].z)), dot(v, vec3(m[1].x, m[1].y, m[1].z)), dot(v, vec3(m[2].x, m[2].y, m[2].z)));
-  const y = clamp(r3(c, OUT), 0.0, 0.97).toVar();
-  const A = float(1).sub(y.mul(0.983729));
-  const B = float(0.0245786).sub(y.mul(0.432951));
-  const C = y.mul(0.238081).add(0.000090537);
-  const v = B.negate().add(sqrt(max(B.mul(B).add(A.mul(C).mul(4)), 0))).div(A.mul(2));
-  const s = max(r3(v, IN), vec3(0)).mul(0.6 / EXPOSURE);
+  const s = displayScene(sRGBTransferOETF(clamp(c, 0.0, 1.0)) as THREE.Node<'vec3'>);
   const d = length(screenUV.sub(0.5).mul(vec2(1, 0.82)));
   const vig = mix(float(1), smoothstep(0.82, 0.18, d), VIGNETTE);
   // the vignette is undone by half: made up in full, the ends of a long display would cross the bloom's threshold

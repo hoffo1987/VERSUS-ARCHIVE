@@ -715,6 +715,7 @@ export class MatchDirector {
     this.d.vfx.clearAll();
     this.sm.setTurn(null);
     this.sm.setAmbience(1, 0.8);
+    this.d.vfx.rm.grading.set('title', 1.2);
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.6);
     this.d.hud.showTitle(this.lastMode);
     this.d.music?.stopCharacter(0.45);
@@ -734,6 +735,8 @@ export class MatchDirector {
     gsap.globalTimeline.timeScale(1);
     this.attract.stop();
     this.clearTable();
+    // the archive shows every entrance in the vault's own light (the draft's look)
+    this.d.vfx.rm.grading.set('draft', 1);
     this.d.audio.play('ui_panel_open', { volume: 0.8 });
     this.d.music?.stopPhase(0.45);
     this.d.music?.stopCharacter(0.35);
@@ -822,6 +825,7 @@ export class MatchDirector {
     this.attract.stop();
     this.clearTable();
     this.d.vfx.restoreEnv(0.4);
+    this.d.vfx.rm.grading.set('draft', 1);
     this.sm.rig.orbitSpeed = 0;
     this.d.hud.hideTitle();
     return { live, token };
@@ -1191,10 +1195,13 @@ export class MatchDirector {
       for (const p of [0, 1] as PlayerId[]) this.sm.setScore(p, Math.min(7, gs.player(p).score));
       this.sm.setTurn(null);
       this.d.hud.update(gs);
+      this.d.vfx.rm.grading.set(gs.summary!.winner === 1 ? 'victory1' : 'victory0', 0.6);
       this.d.hud.victory(gs.summary!, gs);
       return;
     }
     this.showdown.live = live;
+    // the light hardens as the camera goes down to the duel
+    this.d.vfx.rm.grading.set('showdown', 1.6);
     this.d.hud.showdownStart(gs);
     await this.showdown.intro();
     live();
@@ -1211,6 +1218,7 @@ export class MatchDirector {
     }
     const summary = gs.summary!;
     this.d.hud.update(gs);
+    this.d.vfx.rm.grading.set(summary.winner === 1 ? 'victory1' : 'victory0', 1.8);
     await this.showdown.victory(summary);
     live();
     this.d.hud.victory(summary, gs);

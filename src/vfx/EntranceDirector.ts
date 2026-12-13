@@ -159,6 +159,8 @@ class InternalHandle implements EntranceHandle {
       if (character.rarity === 'epic') fx.sfx('rarity_epic', { volume: 0.75, delay: 0.05 });
       if (isMythic) {
         fx.sfx('rarity_mythic_alert', { volume: 1 });
+        // the mythic look over the match's own, until the entrance settles
+        vfx.rm.grading.hold('mythic', 0.6);
         fx.ambience(0.16, 0.45);
         fx.post('vignette', 1, 0.5);
         fx.post('saturation', 0.85, 0.5);
@@ -297,6 +299,7 @@ class InternalHandle implements EntranceHandle {
     slab.sweep(0.9, 1.4);
     slab.pulse(character.rarity === 'mythic' ? 3.2 : 2.2, 0.9);
     this.vfx.restoreEnv(skipped ? 0.3 : 0.7);
+    if (this.kind === 'mythic') this.vfx.rm.grading.release(skipped ? 0.3 : 0.9);
     this.vfx.sm.key.setColor(`#${WARM.clone().lerp(colors.primary, 0.18).getHexString()}`, 0.6);
     this.vfx.sm.pedestal.setGlow(RARITY[character.rarity].accent, 1.6 + RARITY[character.rarity].lightBoost * 0.4, 0.6);
     const after = this.req.cameraAfter === undefined ? 'reveal' : this.req.cameraAfter;

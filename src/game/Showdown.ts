@@ -513,8 +513,9 @@ export class Showdown {
     fx.sfx('sudden_death', { volume: 1 });
     this.sm.setAmbience(0.35, 0.6);
     this.sm.key.setColor('#FFD9A0', 0.5);
-    // the vault closes in: colour drains, the frame tilts and creeps forward, the edges beat in brass
-    fx.post('saturation', 0.72, 0.8);
+    // the vault closes in: colour drains from all but the two seats and the brass (the grade's sudden-death look),
+    // the frame tilts and creeps forward, the edges beat in brass
+    this.vfx.rm.grading.set('sudden', 0.9);
     fx.post('vignette', 1, 0.8);
     post.edgeColor.value.set(GOLD);
     fx.timeline({ repeat: 6, repeatDelay: 0.42 }).fromTo(post.edgeGlow, { value: 0.8 }, { value: 0, duration: 0.5, ease: 'power2.out' });
