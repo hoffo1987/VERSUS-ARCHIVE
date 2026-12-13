@@ -395,7 +395,10 @@ export class TemporalAA extends THREE.Node {
 
       // ── where this pixel was a frame ago (the surface in front carries its edge with it)
       const told = motion.load(ivec2(nearTexel)).toVar();
-      const step = told.xy.mul(vec2(0.5, -0.5)).toVar();
+      // at a cut a surface can cross the plane of the last camera, and there its motion has no end: infinite in the
+      // attachment. Past the width of the screen it only says «from outside»
+      const follows = abs(told.xy).lessThanEqual(vec2(2)).all();
+      const step = follows.select(told.xy.mul(vec2(0.5, -0.5)), vec2(2)).toVar();
       const back = at.sub(step).toVar();
       const speed = length(step.mul(outSize)).toVar();
       const past = catmullRom(lastColour, back, outSize).toVar();
