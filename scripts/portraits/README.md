@@ -16,7 +16,7 @@ L'inquadratura è una sola: volto al centro, a 0,36 dell'altezza, grande 0,19 de
 
 ## Passi
 
-1. **Originali** (`fetch-originals.mjs`, Node): riscarica ogni sorgente a piena risoluzione in `.cache/portraits/src/`. Dove stava il vecchio ritratto dentro la sorgente è registrato una volta per tutte in `legacy.json` (`--calibrate` lo ricalcola, ma serve avere i vecchi 640×768 in `public/assets/portraits/`). `fallback/` tiene le sorgenti che non esistono più in rete.
+1. **Originali** (`fetch-originals.mjs`, Node): riscarica ogni sorgente a piena risoluzione in `.cache/portraits/src/`. Dove stava il vecchio ritratto dentro la sorgente è registrato una volta per tutte in `legacy.json` (`--calibrate` lo ricalcola, ma serve avere i vecchi 640×768 in `public/assets/portraits/`). `fallback/` tiene le sorgenti che non esistono più in rete. Una sorgente sostituita non contiene il vecchio ritratto: `match-legacy.py` trova la stessa testa nel vecchio 640×768 (dalla storia git) e nel nuovo taglio, e scrive dove starebbe il vecchio riquadro (`legacy` qui, `m` nel manifesto), così le cinematiche calibrate sul vecchio guardano ancora il volto. Dove il rilevatore non trova una testa (elmi, mascotte) resta l'identità, o una misura a mano.
 2. **Studio** (`build.py`, Python, solo CPU):
    - **scontorno**: l'alpha della sorgente se è già un ritaglio pulito, altrimenti BiRefNet;
    - **volto e testa**: rilevatori deepghs (YOLOv8); funzionano su anime, fumetti, render 3D e foto;
