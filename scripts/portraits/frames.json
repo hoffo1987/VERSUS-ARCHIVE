@@ -90,5 +90,14 @@
    370
   ],
   "_": "l'elmo non è una testa per il rilevatore: inquadrato intero era una figura lunga e scura; così è un busto"
+ },
+ "ganondorf": {
+  "head": [
+   435,
+   225,
+   540,
+   350
+  ],
+  "_": "il rilevatore sceglieva la bestia alle sue spalle: la testa è quella di Ganondorf, la bestia resta dietro"
  }
 }
