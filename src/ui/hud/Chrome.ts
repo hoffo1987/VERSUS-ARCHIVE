@@ -52,7 +52,9 @@ export class Ticker {
   onPush: ((text: string, accent: string) => boolean) | null = null;
 
   push(html: string, accent: string): void {
-    const onBoard = this.onPush?.(html.replace(/<[^>]+>/g, ''), accent) ?? false;
+    // the board prints plain text: tags out and entities decoded (an escaped apostrophe printed as &#39;)
+    const plain = new DOMParser().parseFromString(html, 'text/html').body.textContent ?? '';
+    const onBoard = this.onPush?.(plain, accent) ?? false;
     const body = h('span', 'va-toast__text');
     renderRichText(body, html);
     const item = h('div', onBoard ? 'va-toast is-onboard' : 'va-toast', { style: `--tc:${accent}` }, h('i', 'va-toast__dot'), body);
