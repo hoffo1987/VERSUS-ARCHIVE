@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, squash, slabPoint } from '../choreo';
+import { reveal, enterFrom, settle, squash } from '../choreo';
 import { canvasTex, spriteMat, solidMat } from '../signatures/kit';
-import { cutscene, SHOT, orbit, el, overlayRoot, BAR, OVERLAY_FONTS } from '../cutscene';
+import { cutscene, SHOT, orbit, el, overlayRoot, BAR, OVERLAY_FONTS, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -940,7 +940,7 @@ const mantraWrath: CinematicDef = {
     // the eyes flare white on the slab, Mantra embers keep drifting up around it
     tl.call(() => {
       for (const [x, y] of SLAB_EYES) {
-        slabPoint(ctx, x, y, 0.1, tmp);
+        portraitPoint(ctx, x, y, 0.1, tmp);
         fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.14, endScale: 0.2, color: HOT, shape: 'star', intensity: 4.5, spin: 2 });
       }
       fx.sfx('rarity_rare', { volume: 0.3, rate: 0.9 });

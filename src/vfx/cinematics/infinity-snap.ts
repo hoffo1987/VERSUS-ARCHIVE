@@ -28,8 +28,8 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { Slab } from '../../engine/SlabFactory';
 import type { FxScope } from '../VFXManager';
 import { SLAB } from '../../engine/layout';
-import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo';
-import { cutscene, dollyIn, orbit, SHOT, type Apparition } from '../cutscene';
+import { reveal, enterFrom, settle, rattle, mixHex } from '../choreo';
+import { cutscene, dollyIn, orbit, SHOT, type Apparition, legacySlab, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -589,7 +589,8 @@ const infinitySnap: CinematicDef = {
 
     /* key points */
     const restM = new THREE.Matrix4().compose(rest.position, new THREE.Quaternion().setFromEuler(rest.rotation), new THREE.Vector3(1, 1, 1));
-    const F = new THREE.Vector3(FIST[0], FIST[1], 0.09).applyMatrix4(restM);
+    const fist = legacySlab(ctx.slab, FIST);
+    const F = new THREE.Vector3(fist[0], fist[1], 0.09).applyMatrix4(restM);
     const C = new THREE.Vector3(pedestalTop.x, 1.1, pedestalTop.z);
     /** centre of the line-up arc, in front of the slab */
     const A = new THREE.Vector3(0.03, F.y - 0.08, rest.position.z + 0.62);
@@ -1476,7 +1477,7 @@ const infinitySnap: CinematicDef = {
     tl.call(() => fx.edgeGlow(GOLD, 0.14, 0.6), [], T_HERO + 0.12);
     STONES.forEach((def, i) =>
       tl.call(() => {
-        const p = slabPoint(ctx, def.knuckle[0], def.knuckle[1], 0.09, tmp);
+        const p = portraitPoint(ctx, def.knuckle[0], def.knuckle[1], 0.09, tmp);
         // an opaque gem keeps the hue readable on the gold gauntlet, an additive star makes it glint
         // short-lived on purpose: by the last ~0.3 s the portrait is clean again
         fx.burst({ count: 1, at: p, life: 0.42, size: 0.1 * def.size, endScale: 0.6, color: def.color, shape: 'dot', blend: 'alpha', intensity: 1 });

@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, atan, color, exp, fract, length, log, mix, mx_noise_float, positionLocal, sin, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, glow, radial } from '../signatures/kit';
 
 /**
@@ -845,7 +845,7 @@ const gravityBeam: CinematicDef = {
     const ep = new THREE.Vector3();
     EYES.forEach(([ex, ey], i) => {
       tl.call(() => {
-        slabPoint(ctx, (ex / IMG_W - 0.5) * 0.908, 0.462 - (ey / IMG_H) * 1.09, 0.1, ep);
+        portraitPoint(ctx, (ex / IMG_W - 0.5) * 0.908, 0.462 - (ey / IMG_H) * 1.09, 0.1, ep);
         fx.burst({ count: 1, at: ep, life: 0.26, size: 0.14, endScale: 0.2, color: WHITE_HOT, shape: 'star', intensity: 4.5, spin: 2 });
         fx.burst({ count: 1, at: ep, life: 0.2, size: 0.05, endScale: 2.2, color: GOLD, shape: 'ring', intensity: 2 });
         fx.sfx('clash_crack', { volume: 0.26, rate: 1.55 + i * 0.12, duration: 0.12 });

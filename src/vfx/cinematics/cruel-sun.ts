@@ -28,7 +28,7 @@ import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import { TABLE, SLOT_WELL, slotCenter, panelBounds } from '../../engine/layout';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
-import { cutscene, orbit, SHOT, el } from '../cutscene';
+import { cutscene, orbit, SHOT, el, portraitPoint } from '../cutscene';
 
 /**
  * MEZZOGIORNO: SOLE CRUDELE — Escanor (The Seven Deadly Sins). Mini-cutscene, ~6.04 s of timeline (+0.45 s
@@ -1712,7 +1712,7 @@ const cruelSun: CinematicDef = {
 
     /* his sun buckle glints · a proud lean back (he looks down on you) · settle */
     tl.call(() => {
-      slabPoint(ctx, BUCKLE[0], BUCKLE[1], 0.1, tmp);
+      portraitPoint(ctx, BUCKLE[0], BUCKLE[1], 0.1, tmp);
       fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.26, endScale: 0.25, color: HOT, shape: 'star', spin: 2.5, intensity: 3.6 });
       fx.burst({ count: 1, at: tmp, life: 0.26, size: 0.1, endScale: 2.4, color: PALE, shape: 'ring', intensity: 2 });
       fx.sfx('rarity_rare', { volume: 0.32, rate: 1.75 });

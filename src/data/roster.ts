@@ -4,6 +4,7 @@ import { RARITY } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 
 export type { Rarity } from '../config/rarity';
+export { portraitUrl, portraitSrc, type PortraitFile } from './portraitPaths';
 export type Medium = 'anime' | 'game' | 'comic';
 export type EntranceArchetype =
   | 'slash'

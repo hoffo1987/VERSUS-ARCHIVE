@@ -33,7 +33,7 @@ import type { FxScope } from '../VFXManager';
 import type { Voice } from '../../engine/AudioManager';
 import type { CameraPose } from '../../engine/CameraRig';
 import { reveal, enterFrom, settle, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { cutscene, SHOT, orbit, el, legacySlab } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1470,7 +1470,7 @@ const goalOfAllLife: CinematicDef = {
     const glintGeo = new THREE.PlaneGeometry(0.17, 0.17);
     for (const [ex, ey] of SLAB_EYES) {
       const e = prep(fx.add(new THREE.Mesh(glintGeo, slabEye.material), slab.body), 40);
-      e.position.set(ex, ey, SLAB_EYE_Z);
+      e.position.set(...legacySlab(slab, [ex, ey]), SLAB_EYE_Z);
     }
 
     // per-frame: scaled clock (freezes with Time Stop) for the tag, the rays, the circle and the drums;

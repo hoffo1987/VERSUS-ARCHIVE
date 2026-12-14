@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, dot, float, mix, mx_noise_float, normalView, positionViewDirection, uniform, uv, vec3 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el, overlayRoot } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, overlayRoot, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, glow, solidMat } from '../signatures/kit';
 
 /**
@@ -593,7 +593,7 @@ const temporalDoOver: CinematicDef = {
     const ep = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, ep);
+        portraitPoint(ctx, x, y, 0.1, ep);
         fx.burst({ count: 1, at: ep, life: 0.28, size: 0.1, endScale: 0.2, color: '#FFFFFF', shape: 'star', intensity: 4.5, spin: 2 });
       }
       fx.sfx('rarity_rare', { volume: 0.28, rate: 1.1 });

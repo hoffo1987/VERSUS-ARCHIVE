@@ -29,8 +29,8 @@ import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import type { Slab } from '../../engine/SlabFactory';
 import type { CameraPose } from '../../engine/CameraRig';
-import { reveal, settle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, settle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1287,7 +1287,7 @@ const infiniteTsukuyomi: CinematicDef = {
 
     // …as the moon's eye closes, hers opens
     tl.call(() => {
-      slabPoint(ctx, EYE3[0], EYE3[1], 0.1, tmp);
+      portraitPoint(ctx, EYE3[0], EYE3[1], 0.1, tmp);
       fx.burst({ count: 1, at: tmp, life: 0.36, size: 0.2, endScale: 0.25, color: RED_HOT, shape: 'star', intensity: 2.6, spin: 2.5 });
       fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.07, endScale: 4.0, color: RED, shape: 'ring', intensity: 2.2 });
       fx.light(tmp, { color: RED_HOT, intensity: 6, distance: 3, duration: 0.3 });

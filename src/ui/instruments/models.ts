@@ -8,6 +8,7 @@ import { lens, studio, type Finishes, type Lens } from './finishes';
 import { SEAT_LIGHT, Spring } from './kit';
 import { Assembly, arc, clipped, disc, finish, loft, rounded, slab } from './machining';
 import { CASTS } from './TitleLights';
+import { portraitSrc } from '../../data/portraitPaths';
 
 /**
  * What stands in the windows of the title's cabinet (`TitlePlaques`): one working model for each way into the game.
@@ -91,7 +92,8 @@ export class Portraits {
     const cards = pool.slice(0, this.count).map(async (c, i) => {
       const img = new Image();
       img.decoding = 'async';
-      img.src = c.imagePath;
+      // the cells are taller than a thumbnail: the medium file
+      img.src = portraitSrc(c, true);
       try {
         await img.decode();
       } catch {

@@ -27,8 +27,8 @@ import {
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { DEVICE } from '../../engine/device';
 import { mistVolume } from '../volume';
 
@@ -1076,11 +1076,11 @@ const domainVoid: CinematicDef = {
     const eyeP = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, eyeP);
+        portraitPoint(ctx, x, y, 0.1, eyeP);
         fx.burst({ count: 1, at: eyeP, life: 0.26, size: 0.17, endScale: 0.2, color: ICE, shape: 'star', intensity: 5, spin: 2.2 });
         fx.burst({ count: 1, at: eyeP, life: 0.22, size: 0.07, endScale: 2.4, color: CYAN, shape: 'ring', intensity: 2.2 });
       }
-      slabPoint(ctx, BLINDFOLD_MID[0], BLINDFOLD_MID[1], 0.11, eyeP);
+      portraitPoint(ctx, BLINDFOLD_MID[0], BLINDFOLD_MID[1], 0.11, eyeP);
       fx.slash(eyeP, { color: CYAN, angle: 0, length: 0.62, width: 0.012, duration: 0.24, intensity: 3, facing: 'camera' });
       fx.light(eyeP, { color: CYAN, intensity: 6, duration: 0.28, distance: 2.5 });
       fx.sfx('rarity_rare', { volume: 0.4, rate: 1.25 });

@@ -5,6 +5,8 @@ import type { EntranceContext } from '../types';
 import type { Vec3In } from '../particles';
 import { createApparition, portraitTexture, type Apparition, type ApparitionOptions } from './apparition';
 import { createFlare, type Flare, type FlareOptions } from './optics';
+import { legacyMap, legacyTexture, portraitFile, type LegacyMap } from './legacy';
+import { portraitPixels } from '../../engine/SlabFactory';
 import {
   caption,
   cutIn,
@@ -22,6 +24,7 @@ import {
 export { SHOT, orbit, shift, dollyIn, lerpPose, SLAB_POINT, PEDESTAL_POINT, type OrbitOptions } from './poses';
 export { createApparition, portraitTexture, type Apparition, type ApparitionLook, type ApparitionOptions } from './apparition';
 export { createFlare, type Flare, type FlareOptions } from './optics';
+export { legacyMap, legacyPoint, legacySpan, legacyScale, legacySlab, portraitPoint, type LegacyMap } from './legacy';
 export { OVERLAY_FONTS, BAR, overlayRoot, el, type OverlayFont, type CutInHandle, type CutInOptions, type CaptionOptions, type StampOptions } from './overlay';
 
 /**
@@ -44,8 +47,11 @@ export { OVERLAY_FONTS, BAR, overlayRoot, el, type OverlayFont, type CutInHandle
 export interface Cut {
   readonly ctx: EntranceContext;
   readonly tl: gsap.core.Timeline;
-  /** Portrait URL + pixel size (for cut-ins). */
-  readonly portrait: { url: string; w: number; h: number; texture: THREE.Texture };
+  /**
+   * Portrait URL + pixel size (for cut-ins), and the picture for the giants: the new file seen through the frame of
+   * the old one the cinematic was calibrated on (`legacy`, see cutscene/legacy.ts).
+   */
+  readonly portrait: { url: string; w: number; h: number; texture: THREE.Texture; legacy: LegacyMap };
 
   /**
    * Opening of every cutscene (t = 0): the cinemascope bars close, pointer parallax and camera breathing calm
@@ -80,7 +86,7 @@ export interface Cut {
     o?: ApparitionOptions & { in?: number; hold?: number; out?: number; rise?: number; scaleFrom?: number; opacity?: number },
   ): Apparition;
   /** Fighting-game super-art cut-in band with a crop of the portrait (see CutInOptions: calibrate `focus`!). */
-  cutIn(t: number, o: Omit<CutInOptions, 'image' | 'imageSize'>): CutInHandle;
+  cutIn(t: number, o: Omit<CutInOptions, 'image' | 'imageSize' | 'legacy'>): CutInHandle;
   /** Subtitle typed in the letterbox bar. Returns how long it stays (s). */
   caption(t: number, o: CaptionOptions): number;
   /** Big kinetic lettering. */
@@ -119,12 +125,21 @@ export interface Cut {
   ): void;
 }
 
-export function cutscene(ctx: EntranceContext, tl: gsap.core.Timeline): Cut {
+/**
+ * `calibrated`: what the cinematic's measures (cut-in focus, points on the art) were taken on. The cinematics
+ * written before the canonical portraits say nothing and get the old 640×768 frame ('legacy', cutscene/legacy.ts);
+ * a new one measures on the file itself and passes 'canonical'.
+ */
+export function cutscene(ctx: EntranceContext, tl: gsap.core.Timeline, o: { calibrated?: 'legacy' | 'canonical' } = {}): Cut {
   const { fx, vfx, sm, character } = ctx;
   const rig = sm.rig;
-  const tex = portraitTexture(ctx.slab);
-  const img = tex.image as { width?: number; height?: number } | undefined;
-  const portrait = { url: character.imagePath, w: img?.width ?? 640, h: img?.height ?? 768, texture: tex };
+  const old = o.calibrated !== 'canonical';
+  const slabTex = portraitTexture(ctx.slab);
+  const tex = old ? legacyTexture(character, slabTex) : slabTex;
+  if (tex !== slabTex) fx.onDispose(() => tex.dispose());
+  const [pw, ph] = portraitPixels(tex);
+  const legacy = old ? legacyMap(character.id) : { sx: 1, ox: 0, sy: 1, oy: 0 };
+  const portrait = { url: portraitFile(character), w: pw, h: ph, texture: tex, legacy };
   const primary = character.vfx.primaryColor;
   const secondary = character.vfx.secondaryColor;
   let slowCam: (() => void) | null = null;
@@ -226,7 +241,7 @@ export function cutscene(ctx: EntranceContext, tl: gsap.core.Timeline): Cut {
     },
 
     cutIn(t, o) {
-      return cutIn(fx, tl, t, { ...o, image: portrait.url, imageSize: { w: portrait.w, h: portrait.h }, primary, secondary });
+      return cutIn(fx, tl, t, { ...o, image: portrait.url, imageSize: { w: portrait.w, h: portrait.h }, legacy, primary, secondary });
     },
 
     caption(t, o) {

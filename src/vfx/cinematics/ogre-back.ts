@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, squash, slabPoint } from '../choreo';
+import { reveal, enterFrom, settle, squash } from '../choreo';
 import { canvasTex, spriteMat } from '../signatures/kit';
-import { cutscene, SHOT, orbit, el, overlayRoot, BAR, OVERLAY_FONTS } from '../cutscene';
+import { cutscene, SHOT, orbit, el, overlayRoot, BAR, OVERLAY_FONTS, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -725,7 +725,7 @@ const ogreBack: CinematicDef = {
     // the predator's eyes catch a red glint
     tl.call(() => {
       for (const [x, y] of SLAB_EYES) {
-        slabPoint(ctx, x, y, 0.1, tmp);
+        portraitPoint(ctx, x, y, 0.1, tmp);
         fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.13, endScale: 0.2, color: '#FFE0D8', shape: 'star', intensity: 4.5, spin: 2 });
         fx.burst({ count: 1, at: tmp, life: 0.24, size: 0.05, endScale: 2.6, color: RED_HOT, shape: 'ring', intensity: 2 });
       }

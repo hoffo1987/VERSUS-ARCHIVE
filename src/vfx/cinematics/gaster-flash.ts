@@ -30,7 +30,7 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, settle, mixHex } from '../choreo';
-import { cutscene, orbit, SHOT, el } from '../cutscene';
+import { cutscene, orbit, SHOT, el, legacySlab } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -551,14 +551,15 @@ const gasterFlash: CinematicDef = {
     const drive = eyeDrive(0.16);
     const eyeSt = { prevDx: 0, lean: 0 };
 
-    const star = makeStar(fx, slab.body);
+    const eyeL = legacySlab(slab, EYE_L);
+    const star = makeStar(fx, slab.body, eyeL);
 
     fx.onUpdate((dt, t) => {
       if (liveEye(bigEye, bigDrive, bigSt, dt, t)) bigEye.mesh.position.set(BIG_X + bigDrive.dx, BIG_Y, 0.03);
       if (liveEye(eye, drive, eyeSt, dt, t)) {
         eye.mesh.quaternion.copy(fx.camera.quaternion);
         slab.body.updateWorldMatrix(true, false);
-        slab.body.localToWorld(eye.mesh.position.set(EYE_L[0], EYE_L[1], 0.1));
+        slab.body.localToWorld(eye.mesh.position.set(eyeL[0], eyeL[1], 0.1));
       }
     });
 
@@ -1239,7 +1240,7 @@ interface Star {
 }
 
 /** Parented to slab.body, in the plane of the glass, so it rides the shrug and stays in the socket. */
-function makeStar(fx: FxScope, parent: THREE.Object3D): Star {
+function makeStar(fx: FxScope, parent: THREE.Object3D, at: readonly [number, number]): Star {
   const inten = uniform(0);
   const mat = additive(fx);
   const q = uv().sub(0.5).mul(2.0);
@@ -1257,7 +1258,7 @@ function makeStar(fx: FxScope, parent: THREE.Object3D): Star {
   mesh.frustumCulled = false;
   mesh.scale.set(0.001, 0.001, 1);
   const group = new THREE.Group();
-  group.position.set(EYE_L[0], EYE_L[1], 0.11);
+  group.position.set(at[0], at[1], 0.11);
   group.add(mesh);
   fx.add(group, parent);
   return { group, mesh, inten };

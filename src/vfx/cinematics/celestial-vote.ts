@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, atan, color, exp, length, log, mix, mx_noise_float, sin, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, starPts, poly, radial, glow, FONTS } from '../signatures/kit';
 
 /**
@@ -640,7 +640,7 @@ const celestialVote: CinematicDef = {
     const eyeP = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, eyeP);
+        portraitPoint(ctx, x, y, 0.1, eyeP);
         fx.burst({ count: 1, at: eyeP, life: 0.3, size: 0.16, endScale: 0.2, color: OMNI_HOT, shape: 'star', intensity: 5, spin: 2 });
         fx.burst({ count: 1, at: eyeP, life: 0.24, size: 0.06, endScale: 2.2, color: OMNI, shape: 'ring', intensity: 2.2 });
       }

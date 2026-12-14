@@ -29,7 +29,7 @@ import { SLAB, TABLE } from '../../engine/layout';
 import type { Slab } from '../../engine/SlabFactory';
 import type { FxScope } from '../VFXManager';
 import { reveal, settle, squash, rattle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { cutscene, SHOT, orbit, el, legacyScale, legacySlab, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -789,8 +789,9 @@ const solarFlare: CinematicDef = {
     brand.mesh.scale.setScalar(0.92);
     // the S on his chest, glowing on the glass (rides the slab body)
     const chest = makeShield(fx, slab.body);
-    chest.mesh.position.set(CHEST[0], CHEST[1], SLAB.D / 2 + 0.022);
-    chest.mesh.scale.setScalar(CHEST_SCALE);
+    const chestAt = legacySlab(slab, CHEST);
+    chest.mesh.position.set(chestAt[0], chestAt[1], SLAB.D / 2 + 0.022);
+    chest.mesh.scale.setScalar(CHEST_SCALE * legacyScale(character.id));
     chest.mesh.renderOrder = 29;
     const blueRing = makeRing(fx, new THREE.Vector3(ground.x, 0.07, ground.z), BLUE_R, BLUE);
     const novaRing = makeRing(fx, new THREE.Vector3(ground.x, 0.075, ground.z), NOVA_R, RED, 0.14);
@@ -1291,7 +1292,7 @@ const solarFlare: CinematicDef = {
       [T_S5 + 0.3, 1.6, 64],
     ] as const) {
       tl.call(() => {
-        const at = slabPoint(ctx, CHEST[0], CHEST[1], 0.1, tmp);
+        const at = portraitPoint(ctx, CHEST[0], CHEST[1], 0.1, tmp);
         const life = 0.3;
         fx.burst({
           count: n,
@@ -1320,12 +1321,12 @@ const solarFlare: CinematicDef = {
       }, [], t);
     }
     tl.call(() => {
-      const at = slabPoint(ctx, CHEST[0], CHEST[1], 0.12, tmp);
+      const at = portraitPoint(ctx, CHEST[0], CHEST[1], 0.12, tmp);
       fx.light(at, { color: SUN, intensity: 4, attack: 0.4, duration: 0.6, distance: 3 });
     }, [], T_S5 + 0.05);
 
     tl.call(() => {
-      const at = slabPoint(ctx, CHEST[0], CHEST[1], 0.13, tmp);
+      const at = portraitPoint(ctx, CHEST[0], CHEST[1], 0.13, tmp);
       fx.burst({ count: 1, at, life: 0.22, size: 0.5, endScale: 1.4, color: SUN_PALE, shape: 'star', spin: 1.5, intensity: 4 });
       fx.burst({ count: 1, at, life: 0.2, size: 0.12, endScale: 3, color: SUN, shape: 'ring', intensity: 2.5 });
     }, [], T_NOVA - 0.16);
@@ -1462,11 +1463,11 @@ const solarFlare: CinematicDef = {
 
     /* heat-vision wink: his eyes flare red… */
     tl.call(() => {
-      const mid = slabPoint(ctx, (EYES[0][0] + EYES[1][0]) / 2, EYES[0][1], 0.11, tmp);
+      const mid = portraitPoint(ctx, (EYES[0][0] + EYES[1][0]) / 2, EYES[0][1], 0.11, tmp);
       fx.burst({ count: 1, at: mid, life: 0.3, size: 0.22, endScale: 0.3, color: HEAT, shape: 'star', spin: 1.2, intensity: 4 });
       fx.burst({ count: 1, at: mid, life: 0.3, size: 0.16, endScale: 0.7, color: HEAT, shape: 'dot', intensity: 1.8 });
       for (const [x, y] of EYES) {
-        const eye = slabPoint(ctx, x, y, 0.1, tmp);
+        const eye = portraitPoint(ctx, x, y, 0.1, tmp);
         fx.burst({ count: 1, at: eye, life: 0.3, size: 0.036, endScale: 0.8, color: '#E4140A', shape: 'dot', blend: 'alpha', intensity: 1 });
         fx.burst({ count: 1, at: eye, life: 0.27, size: 0.03, endScale: 0.6, color: '#FF9A80', shape: 'dot', intensity: 4 });
       }
@@ -1476,7 +1477,7 @@ const solarFlare: CinematicDef = {
       fx.sfx('mythic_laser', { volume: 0.22, rate: 1.5 });
       fx.light([ground.x, ground.y + 0.25, ground.z + 0.85], { color: HEAT, intensity: 1.6, duration: 0.3, distance: 1.6, delay: 0.03 });
       for (const [x, y] of EYES) {
-        const eye = slabPoint(ctx, x, y, 0.09, new THREE.Vector3());
+        const eye = portraitPoint(ctx, x, y, 0.09, new THREE.Vector3());
         const hit = new THREE.Vector3(ground.x + (x > 0.01 ? 0.3 : -0.3), ground.y + 0.012, ground.z + 0.74);
         fx.beam(eye, hit, { color: HEAT, width: 0.011, duration: 0.17, intensity: 5, attack: 0.03 });
         fx.crack(hit, { color: '#FF5A1F', radius: 0.12, duration: 0.55, intensity: 4, scale: 5, delay: 0.04 });

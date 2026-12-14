@@ -32,8 +32,8 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { PEDESTAL } from '../../engine/layout';
-import { reveal, enterFrom, settle, mixHex, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el, overlayRoot, createFlare, OVERLAY_FONTS, type Flare } from '../cutscene';
+import { reveal, enterFrom, settle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, overlayRoot, createFlare, OVERLAY_FONTS, type Flare, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1946,7 +1946,7 @@ const venuzdonoa: CinematicDef = {
     // the Magic Eyes glint once on the portrait
     tl.call(() => {
       for (const [x, y] of [SLAB_EYE_L, SLAB_EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, pt);
+        portraitPoint(ctx, x, y, 0.1, pt);
         fx.burst({ count: 1, at: pt, life: 0.26, size: 0.13, endScale: 0.2, color: '#FF8A7A', shape: 'star', intensity: 4, spin: 2.2 });
         fx.burst({ count: 1, at: pt, life: 0.24, size: 0.05, endScale: 2.6, color: CRIM, shape: 'ring', intensity: 2.2 });
       }

@@ -24,7 +24,7 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, settle, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, dollyIn, el } from '../cutscene';
+import { cutscene, SHOT, orbit, dollyIn, el, legacyScale, legacySlab } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -867,9 +867,11 @@ const determination: CinematicDef = {
     // Chara's eyes, riding the slab (removed as soon as they are done)
     const eyeH = fx.glowMaterial({ color: RED, intensity: 2.6, opacity: 0 });
     const eyes = new THREE.Group();
+    const eyeK = legacyScale(character.id);
     for (const e of [EYE_L, EYE_R]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(EYE_SIZE[0], EYE_SIZE[1]), eyeH.material);
-      m.position.set(e[0], e[1], 0.1);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(EYE_SIZE[0] * eyeK, EYE_SIZE[1] * eyeK), eyeH.material);
+      const [ex, ey] = legacySlab(slab, e);
+      m.position.set(ex, ey, 0.1);
       m.renderOrder = 29;
       m.frustumCulled = false;
       eyes.add(m);

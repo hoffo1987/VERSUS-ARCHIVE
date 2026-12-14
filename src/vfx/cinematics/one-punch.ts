@@ -24,7 +24,7 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, squash, slabPoint, mixHex } from '../choreo';
 import { _internal } from '../meshFx';
-import { cutscene, orbit } from '../cutscene';
+import { cutscene, orbit, portraitPoint } from '../cutscene';
 
 /**
  * PUGNO SERIO — Saitama (One-Punch Man). Mini-cutscene, ~5.7 s of timeline (+0.45 s director prelude;
@@ -885,7 +885,7 @@ const onePunch: CinematicDef = {
       fx.ambience(0.16, 0.14);
       fx.post('vignette', 1.0, 0.14);
       fx.key({ color: mixHex(GOLD, PLAIN_LIGHT, 0.5), intensity: 0.8, angle: 0.2, duration: 0.14 });
-      slabPoint(ctx, FIST[0], FIST[1], 0.1, fist);
+      portraitPoint(ctx, FIST[0], FIST[1], 0.1, fist);
       aimCone(focus, fist, CRASH_POS);
     }, [], T_S4);
     tl.fromTo(focus.tail, { value: 1.2 }, { value: 0.36, duration: 0.24, ease: 'power3.out', immediateRender: false }, T_S4);
@@ -898,7 +898,7 @@ const onePunch: CinematicDef = {
     tl.to(slab.body.position, { z: -0.08, duration: 0.24, ease: 'power2.out' }, T_S4);
     // knuckle glint
     tl.call(() => {
-      slabPoint(ctx, KNUCKLE[0], KNUCKLE[1], 0.1, tmp);
+      portraitPoint(ctx, KNUCKLE[0], KNUCKLE[1], 0.1, tmp);
       fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.22, endScale: 0.2, color: GLINT, shape: 'star', intensity: 2.4, spin: 3 });
       fx.sfx('stat_tick', { volume: 0.7, rate: 0.6 });
     }, [], T_GLINT);
@@ -928,7 +928,7 @@ const onePunch: CinematicDef = {
       fx.fov(-3);
       fx.post('chroma', 0.016, 0.02);
 
-      slabPoint(ctx, FIST[0], FIST[1], 0.1, fist);
+      portraitPoint(ctx, FIST[0], FIST[1], 0.1, fist);
       toCam.copy(fx.camera.position);
       aimCone(blast, fist, toCam);
       blast.tail.value = 0;
@@ -1134,7 +1134,7 @@ const onePunch: CinematicDef = {
     // «OK.» — the balloon pops out of the slab's edge, tail first, with the same click that lit the room
     tl.call(() => {
       const q = fx.camera.quaternion;
-      slabPoint(ctx, HEAD[0], HEAD[1], 0.1, tmp);
+      portraitPoint(ctx, HEAD[0], HEAD[1], 0.1, tmp);
       _right.set(1, 0, 0).applyQuaternion(q);
       ok.anchor.position.copy(tmp).addScaledVector(_right, OK_TIP_RIGHT);
       ok.anchor.quaternion.copy(q);
@@ -1147,7 +1147,7 @@ const onePunch: CinematicDef = {
     tl.to(cape.len, { value: 0, duration: 0.16, ease: 'power2.in' }, T_CAPE_OFF);
     // *ting* — the bald-head shine
     tl.call(() => {
-      slabPoint(ctx, HEAD[0], HEAD[1], 0.12, tmp);
+      portraitPoint(ctx, HEAD[0], HEAD[1], 0.12, tmp);
       glint.group.position.copy(tmp);
       glint.group.quaternion.copy(fx.camera.quaternion);
       fx.burst({ count: 1, at: tmp, life: 0.32, size: 0.3, endScale: 0.4, color: '#FFF1C8', shape: 'dot', intensity: 1.6 });

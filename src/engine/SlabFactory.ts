@@ -35,6 +35,12 @@ import {
   output,
   Fn,
   If,
+  Loop,
+  dFdx,
+  dFdy,
+  exp2,
+  sqrt,
+  transformNormalToView,
   normalGeometry,
   cameraPosition,
   modelWorldMatrixInverse,
@@ -52,14 +58,17 @@ import {
   modelWorldMatrix,
   cameraProjectionMatrix,
   materialEnvIntensity,
+  normalize,
 } from 'three/tsl';
 import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail } from './materials';
 import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec } from './textures';
 import { dropPixels, loadPortraitImage } from './portraitImage';
+import { portraitUrl } from '../data/portraitPaths';
+import { CANONICAL_FACE, portraitFrame } from '../data/portraitFrames';
 import { tableTextures } from './tableTextures';
-import { crisp, pixelScale } from './detail';
+import { crisp, mipBias, pixelScale } from './detail';
 import { ENV_INTENSITY, studioMap } from './studio';
 import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
@@ -224,7 +233,7 @@ function screenOf(pv: THREE.Node<'vec3'>): THREE.Node<'vec2'> {
   return vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5)).clamp(0.0005, 0.9995);
 }
 
-let BACKDROP: THREE.Node<'vec3'> | null = null;
+let BEHIND_GLASS: THREE.Node<'vec3'> | null = null;
 
 /**
  * What the eye sees through the glass at this fragment: the frame drawn so far, read where the ray goes once the
@@ -232,7 +241,7 @@ let BACKDROP: THREE.Node<'vec3'> | null = null;
  * per render, at the first crystal drawn); the red and blue reads go to the same copy.
  */
 function throughGlass(): THREE.Node<'vec3'> {
-  if (BACKDROP) return BACKDROP;
+  if (BEHIND_GLASS) return BEHIND_GLASS;
   const eye = positionView.normalize();
   const at = (ior: number): THREE.Node<'vec2'> => screenOf(positionView.add(refract(eye, normalView, 1 / ior).mul(GLASS_REACH)));
   const green = viewportSharedTexture(at(GLASS_IOR));
@@ -240,8 +249,8 @@ function throughGlass(): THREE.Node<'vec3'> {
   // the shared copy is read bilinearly: a bent image read nearest-texel would break into stairs
   frame.minFilter = THREE.LinearFilter;
   frame.magFilter = THREE.LinearFilter;
-  BACKDROP = vec3(texture(frame, at(GLASS_IOR - GLASS_SPREAD)).r, green.g, texture(frame, at(GLASS_IOR + GLASS_SPREAD)).b);
-  return BACKDROP;
+  BEHIND_GLASS = vec3(texture(frame, at(GLASS_IOR - GLASS_SPREAD)).r, green.g, texture(frame, at(GLASS_IOR + GLASS_SPREAD)).b);
+  return BEHIND_GLASS;
 }
 
 /**
@@ -516,6 +525,40 @@ function gemMaterial(rarity: Rarity, boost: BoostU, dimFactor: THREE.Node<'float
   return m;
 }
 
+/* ── portrait window ─────────────────────────────────────────────────────── */
+/** How deep the printed backdrop sits behind the nearest point of the character (slab-local units). */
+const PORTRAIT_RELIEF = 0.055;
+/** How far the window may be leaned into (window uv): past it, a grazing look would smear the relief. */
+const PORTRAIT_REACH = 0.085;
+/** Strength of the relief's normals: the map is soft, a little more modelling reads under the key spot. */
+const PORTRAIT_NORMALS = 1.25;
+/** Light of its own at rest (`portraitGlow` 1): the print is lit by the room, this only keeps it legible in the dark. */
+const PORTRAIT_EMIT = 0.12;
+/**
+ * The backdrop behind the cut-out, per rarity: card stock (darkened toward graphite, so the character always
+ * stands out), how much of the character's own colours it takes, and how dark the character's shadow falls on it.
+ */
+const BACKDROP: Record<Rarity, { stock: string; tint: number; shadow: number }> = {
+  common: { stock: '#5E6166', tint: 0.22, shadow: 0.42 },
+  rare: { stock: '#5A4630', tint: 0.32, shadow: 0.48 },
+  epic: { stock: '#3C434D', tint: 0.4, shadow: 0.52 },
+  mythic: { stock: '#17151A', tint: 0.38, shadow: 0.6 },
+};
+
+/**
+ * The height map a portrait is drawn with when it has none (a monogram, the warm-up slabs, a file that failed):
+ * flat, half-way up, so the print sits in front of its backdrop without relief.
+ */
+let flatDepth: THREE.DataTexture | null = null;
+export function flatDepthTexture(): THREE.DataTexture {
+  if (!flatDepth) {
+    flatDepth = new THREE.DataTexture(new Uint8Array([128, 128, 190, 255]), 1, 1, THREE.RGBAFormat);
+    flatDepth.colorSpace = THREE.NoColorSpace;
+    flatDepth.needsUpdate = true;
+  }
+  return flatDepth;
+}
+
 /* ── slab ───────────────────────────────────────────────────────────────── */
 type SlabGeoPart = 'frame' | 'casing' | 'fasteners' | 'gasket' | 'trim' | 'gems' | 'rimLine' | 'pipe' | 'glass';
 // every part is a geometry (or null) of the set: a renamed field fails here, not at run time
@@ -556,10 +599,12 @@ export class Slab {
   readonly dim = uniform(0);
   readonly frame: THREE.Mesh;
   readonly portraitNode: THREE.TextureNode;
+  /** The portrait's relief: normal xy in rg, height in b (see `portraitPaths`). Follows the portrait. */
+  readonly depthNode: THREE.TextureNode;
   readonly portraitRepeat = uniform(new THREE.Vector2(1, 1));
   readonly portraitOffset = uniform(new THREE.Vector2(0, 0));
   /** Pixel size of the current portrait (drives the magnification sharpener). */
-  private readonly portraitSize = uniform(new THREE.Vector2(640, 800));
+  private readonly portraitSize = uniform(new THREE.Vector2(1040, 1248));
   private readonly plaqueNode: THREE.TextureNode;
   private readonly footerNode: THREE.TextureNode;
   private readonly backNode: THREE.TextureNode;
@@ -578,7 +623,7 @@ export class Slab {
   private hoverTween: gsap.core.Tween | null = null;
   ready: Promise<void> = Promise.resolve();
 
-  constructor(spec: SlabSpec, portrait: THREE.Texture) {
+  constructor(spec: SlabSpec, portrait: THREE.Texture, depth: THREE.Texture = flatDepthTexture()) {
     this.spec = spec;
     this.group.name = `slab-${spec.id}`;
     this.group.add(this.body);
@@ -706,27 +751,68 @@ export class Slab {
     backMesh.position.z = -FACE_Z - 0.0012;
     this.body.add(backMesh);
 
-    // 4. Portrait Vault Window: 3-plane depth parallax + view-reactive collector foil (1 shared program for all 146 characters!)
+    // 4. Portrait Vault Window. Every portrait is a cut-out (scripts/portraits/) with a height map: the character
+    //    stands in relief in front of a printed backdrop sunk deeper into the case. One ray per fragment is marched
+    //    through the height field (parallax occlusion), and the print is lit by the room through the map's normals:
+    //    the key spot, the side lights and the case's own light pipe model it, it no longer glows like a screen.
+    //    Uniforms only (never per-character constants): every character shares one compiled program.
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
     const eyeDir = eye.div(length(eye));
     const lean = eyeDir.xy.div(max(eyeDir.z, float(0.35)));
-    const parallax = lean.mul(-0.027).clamp(-0.045, 0.045);
-    const pUv = uv().sub(0.5).div(1.08).add(0.5).add(parallax).mul(this.portraitRepeat).add(this.portraitOffset);
-    const portraitTex = crisp(texture(portrait, pUv));
-    this.portraitNode = portraitTex;
-    // Magnification sharpener: the 640 px portraits are blown up 3-4× when a slab is held close to the lens.
-    // Where one texel spans more than ~2 screen pixels, a clamped 4-tap unsharp mask (in texel space, so the
-    // kernel follows the art, not the screen) restores the line art without halos; minified portraits skip it.
-    const texelPx = max(fwidth(pUv.x).mul(this.portraitSize.x), fwidth(pUv.y).mul(this.portraitSize.y)).mul(pixelScale);
+    const u = uv();
+    const portraitBase = texture(portrait);
+    const depthBase = texture(depth);
+    this.portraitNode = portraitBase;
+    this.depthNode = depthBase;
+    /** window uv → portrait uv: the print is cover-fitted with an 8 % bleed under the web plate */
+    const toPortrait = (w: THREE.Node<'vec2'>) => w.sub(0.5).div(1.08).add(0.5).mul(this.portraitRepeat).add(this.portraitOffset);
+    const base = toPortrait(u);
+    // the gradients of the flat print, for every read along the ray (a ray that jumps at the outline would otherwise
+    // pick a blurred mip there), sharpened as `crisp` does under temporal anti-aliasing
+    const sharpen = exp2(mipBias);
+    const gx = dFdx(base).mul(sharpen);
+    const gy = dFdy(base).mul(sharpen);
+    // where the ray through this fragment reaches the backdrop, in window uv (relief depth over the window size)
+    const reach = lean.mul(-PORTRAIT_RELIEF).div(vec2(WINDOW.w, WINDOW.h)).clamp(-PORTRAIT_REACH, PORTRAIT_REACH);
+    const heightAt = (w: THREE.Node<'vec2'>) => depthBase.sample(toPortrait(w)).grad(gx, gy).b;
+    const steps = DEVICE.handheld ? 6 : getSurfaceDetail() === 'full' ? 18 : 12;
+    // first crossing of the ray with the relief (branchless: a constant count of layers, the crossing is refined
+    // linearly between the two layers around it)
+    const hitUv = Fn(() => {
+      const found = float(0).toVar();
+      const at = u.add(reach).toVar();
+      const prevUv = vec2(u).toVar();
+      const prevGap = heightAt(u).sub(1).toVar();
+      Loop(steps, ({ i }) => {
+        const t = float(i).add(1).div(steps);
+        const w = u.add(reach.mul(t));
+        const gap = t.sub(float(1).sub(heightAt(w)));
+        const cross = step(0.0, gap).mul(float(1).sub(found));
+        const f = prevGap.div(min(prevGap.sub(gap), float(-1e-5))).clamp(0, 1);
+        at.assign(mix(at, mix(prevUv, w, f), cross));
+        found.assign(max(found, cross));
+        prevUv.assign(w);
+        prevGap.assign(gap);
+      });
+      return at;
+    })();
+    const pUv = toPortrait(hitUv);
+    const portraitTex = portraitBase.sample(pUv).grad(gx, gy);
+    const relief = depthBase.sample(pUv).grad(gx, gy);
+    // Magnification sharpener: a portrait blown up past its texels (a slab held to the lens) gets a clamped 4-tap
+    // unsharp mask in texel space, so the kernel follows the art, not the screen; minified portraits skip it.
+    const texelPx = max(abs(gx.x).add(abs(gy.x)).mul(this.portraitSize.x), abs(gx.y).add(abs(gy.y)).mul(this.portraitSize.y))
+      .div(sharpen)
+      .mul(pixelScale);
     const magnify = float(1).sub(smoothstep(0.3, 0.6, texelPx));
     const portraitRgb = Fn(() => {
       const out = portraitTex.rgb.toVar();
       If(magnify.greaterThan(0.01), () => {
         const t = vec2(1).div(this.portraitSize);
-        const a = portraitTex.sample(pUv.add(vec2(t.x, 0))).rgb;
-        const b = portraitTex.sample(pUv.sub(vec2(t.x, 0))).rgb;
-        const c = portraitTex.sample(pUv.add(vec2(0, t.y))).rgb;
-        const d = portraitTex.sample(pUv.sub(vec2(0, t.y))).rgb;
+        const a = portraitBase.sample(pUv.add(vec2(t.x, 0))).grad(gx, gy).rgb;
+        const b = portraitBase.sample(pUv.sub(vec2(t.x, 0))).grad(gx, gy).rgb;
+        const c = portraitBase.sample(pUv.add(vec2(0, t.y))).grad(gx, gy).rgb;
+        const d = portraitBase.sample(pUv.sub(vec2(0, t.y))).grad(gx, gy).rgb;
         const lo = min(min(a, b), min(min(c, d), out));
         const hi = max(max(a, b), max(max(c, d), out));
         const blur = a.add(b).add(c).add(d).mul(0.25);
@@ -734,37 +820,58 @@ export class Slab {
       });
       return out;
     })();
+    const cutout = portraitTex.a;
 
-    const u = uv();
-    const deepU = u.add(parallax.mul(1.85));
-    const midU = u.add(parallax.mul(1.35));
+    // the backdrop is printed on the floor of the window (deep layer), the aura floats a little above it
+    const deepU = u.add(reach);
+    const midU = u.add(reach.mul(0.8));
     // the window is sunk under the web plate: its bars shade the print, and the light pipe washes its edges
     const inset = recessShade(WINDOW.w, WINDOW.h);
     const windowWash = pipeTint.mul(pipeWash(WINDOW.w, WINDOW.h)).mul(pipeLevel).mul(0.3);
 
-    // Uniforms (never per-character constants) so all characters share one compiled portrait shader
-    const top = uniform(new THREE.Color(spec.vfx.primaryColor)).mul(0.52);
-    const bottom = uniform(new THREE.Color(spec.vfx.secondaryColor)).mul(0.2);
+    // the face, where the pipeline found it (portrait uv, v up), seen in the window: the backdrop's light, rings,
+    // halo and sunburst are centred on it
+    const face = portraitFrame(spec.id)?.face ?? CANONICAL_FACE;
+    const faceUv = uniform(new THREE.Vector2(face[0], 1 - face[1]));
+    const faceAt = faceUv.sub(this.portraitOffset).div(this.portraitRepeat).sub(0.5).mul(1.08).add(0.5);
+    const primary = uniform(new THREE.Color(spec.vfx.primaryColor));
+    const secondary = uniform(new THREE.Color(spec.vfx.secondaryColor));
+    const look = BACKDROP[rarity];
+    const paper = uniform(new THREE.Color(look.stock));
+    const tintAmount = uniform(look.tint);
     const foilTint = uniform(new THREE.Color(RARITY[rarity].accent));
     const foilStrength = uniform(rarity === 'mythic' ? 0.95 : rarity === 'epic' ? 0.78 : rarity === 'rare' ? 0.4 : 0.07);
     const foilKind = uniform(rarity === 'mythic' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0);
 
-    // Deep layer: gradient + subtle concentric archive target rings + halftone weave
-    const grad = mix(bottom, top, deepU.y.clamp(0, 1).pow(1.35));
-    const ringDist = length(deepU.sub(vec2(0.5, 0.56)).mul(vec2(1.0, 1.18)));
-    const targetRings = aaLine(abs(fract(ringDist.mul(4.5)).sub(0.5)), 0.012).mul(0.045);
+    // Backdrop: the rarity's card stock washed with the character's colours, a studio light behind the head, the
+    // archive target rings and halftone weave, the vignette of a print under a bezel, and the character's own
+    // shadow cast on it from above.
+    const top = mix(paper, primary, tintAmount);
+    const bottom = mix(paper.mul(0.45), secondary, tintAmount.mul(0.55)).mul(0.6);
+    const grad = mix(bottom, top, deepU.y.clamp(0, 1).pow(1.2));
+    const spot = smoothstep(0.66, 0.0, length(deepU.sub(faceAt).add(vec2(0, 0.02)).mul(vec2(1.0, 1.15))));
+    const ringDist = length(deepU.sub(faceAt).add(vec2(0, 0.02)).mul(vec2(1.0, 1.18)));
+    const targetRings = aaLine(abs(fract(ringDist.mul(4.5)).sub(0.5)), 0.012).mul(0.04);
     const cell = fract(deepU.mul(vec2(34.0, 40.0))).sub(0.5);
     const dotR = mix(float(0.06), float(0.36), float(1).sub(deepU.y));
-    const dots = smoothstep(dotR, dotR.sub(0.06), length(cell)).mul(0.065);
-
+    const dots = smoothstep(dotR, dotR.sub(0.06), length(cell)).mul(0.05);
+    const vignette = smoothstep(0.78, 0.22, length(deepU.sub(vec2(0.5, 0.55)).mul(vec2(1.15, 0.92))));
     // Mid layer: character aura halo + rising energy wisps behind the cutout
-    const aura = smoothstep(0.74, 0.0, length(midU.sub(vec2(0.5, 0.64)).mul(vec2(1.0, 1.28)))).mul(0.62);
+    const aura = smoothstep(0.74, 0.0, length(midU.sub(faceAt).mul(vec2(1.0, 1.28)))).mul(0.5);
     // animated wisps: one more noise per portrait pixel on every slab, left out on the 'lite' surface tier
     const wisps =
       getSurfaceDetail() === 'full'
-        ? smoothstep(0.35, 0.85, mx_noise_float(vec3(midU.x.mul(7.0), midU.y.mul(4.5).sub(time.mul(0.18)), float(1.7)))).mul(0.14)
+        ? smoothstep(0.35, 0.85, mx_noise_float(vec3(midU.x.mul(7.0), midU.y.mul(4.5).sub(time.mul(0.18)), float(1.7)))).mul(0.12)
         : float(0);
-    const backdrop = grad.add(top.mul(aura.add(wisps))).add(vec3(dots.add(targetRings)));
+    // the drop shadow: the relief a little above and to the left of this point, read from a blurred mip
+    const caster = depthBase.sample(toPortrait(deepU.add(vec2(-0.012, 0.04)))).level(float(3)).b;
+    const dropShadow = smoothstep(0.04, 0.45, caster).mul(look.shadow);
+    const backdrop = grad
+      .mul(spot.mul(0.75).add(0.5))
+      .add(top.mul(aura.add(wisps)).mul(0.6))
+      .add(vec3(dots.add(targetRings)))
+      .mul(mix(float(0.55), float(1), vignette))
+      .mul(float(1).sub(dropShadow));
 
     // View-reactive collector foil, one print technique per rarity (vivid on the backdrop matting, a whisper over
     // the character). Uniform-driven branches: every character of every rarity shares one compiled program.
@@ -774,18 +881,18 @@ export class Slab {
     //  · mythic — gilt sunburst: fine rays from behind the character, a glint running round them with the tilt,
     //             and sparse gold-leaf glitter that catches the light flake by flake.
     const tiltPhase = lean.x.mul(2.4).add(lean.y.mul(1.5)).add(time.mul(0.07));
-    const foilBandA = smoothstep(0.24, 0.0, abs(fract(u.x.mul(1.15).add(u.y.mul(0.72)).sub(tiltPhase)).sub(0.5)));
-    const foilBandB = smoothstep(0.12, 0.0, abs(fract(u.x.mul(-0.85).add(u.y.mul(1.1)).add(tiltPhase.mul(0.7))).sub(0.5))).mul(0.6);
+    const foilBandA = smoothstep(0.24, 0.0, abs(fract(deepU.x.mul(1.15).add(deepU.y.mul(0.72)).sub(tiltPhase)).sub(0.5)));
+    const foilBandB = smoothstep(0.12, 0.0, abs(fract(deepU.x.mul(-0.85).add(deepU.y.mul(1.1)).add(tiltPhase.mul(0.7))).sub(0.5))).mul(0.6);
     const ffp = pixelFootprint(positionLocal);
     const foilCol = Fn(() => {
       const out = vec3(0).toVar();
       If(foilKind.equal(1), () => {
-        const lines = sin(u.y.mul(420.0)).mul(0.5).add(0.5).mul(detailFade(ffp, 120.0)).mul(0.5).add(0.5);
+        const lines = sin(deepU.y.mul(420.0)).mul(0.5).add(0.5).mul(detailFade(ffp, 120.0)).mul(0.5).add(0.5);
         out.assign(mix(foilTint, vec3(1.0, 0.93, 0.8), foilBandA.mul(0.5)).mul(lines).mul(foilBandA.add(foilBandB.mul(0.6))));
       })
         .ElseIf(foilKind.equal(2), () => {
-          const ca = u.mul(vec2(15.0, 19.0)).add(vec2(u.y.mul(5.2), 0));
-          const cb = u.mul(vec2(19.0, 13.0)).add(vec2(0, u.x.mul(-6.4)));
+          const ca = deepU.mul(vec2(15.0, 19.0)).add(vec2(deepU.y.mul(5.2), 0));
+          const cb = deepU.mul(vec2(19.0, 13.0)).add(vec2(0, deepU.x.mul(-6.4)));
           const idA = ca.floor();
           const idB = cb.floor();
           const shard = hash(idA.x.add(idA.y.mul(31.0)).add(idB.x.mul(57.0)).add(idB.y.mul(113.0)));
@@ -794,17 +901,17 @@ export class Slab {
           const edgeB = min(min(fract(cb.x), float(1).sub(fract(cb.x))), min(fract(cb.y), float(1).sub(fract(cb.y))));
           const web = aaLine(min(edgeA, edgeB), 0.035).mul(detailFade(ffp, 40.0));
           const facet = smoothstep(0.72, 1.0, sin(shard.mul(6.283).add(lean.x.mul(5.5)).add(lean.y.mul(3.5)).add(time.mul(0.12))).mul(0.5).add(0.5));
-          const hueF = fract(shard2.mul(0.35).add(lean.x.mul(0.6)).add(lean.y.mul(0.3)).add(u.y.mul(0.2)));
+          const hueF = fract(shard2.mul(0.35).add(lean.x.mul(0.6)).add(lean.y.mul(0.3)).add(deepU.y.mul(0.2)));
           const prism = mx_hsvtorgb(vec3(hueF, 0.5, 1.0));
           // the shards themselves stay a faint tint; their fracture lines and the shard catching the light carry it
           out.assign(prism.mul(facet.mul(0.5).add(web.mul(foilBandA.mul(0.8).add(0.35))).add(foilBandA.mul(0.12))));
         })
         .ElseIf(foilKind.equal(3), () => {
-          const c = u.sub(vec2(0.5, 0.64)).mul(vec2(1.0, 1.25));
+          const c = deepU.sub(faceAt).mul(vec2(1.0, 1.25));
           const ang = atan(c.y, c.x);
           const rays = aaLine(abs(fract(ang.mul(48.0 / (Math.PI * 2))).sub(0.5)), 0.08).mul(detailFade(ffp, 60.0));
           const sweep = pow(cos(ang.sub(lean.x.mul(3.2)).sub(lean.y.mul(1.6)).sub(time.mul(0.15))).mul(0.5).add(0.5), 6.0);
-          const g = u.mul(vec2(130.0, 165.0));
+          const g = deepU.mul(vec2(130.0, 165.0));
           const gid = g.floor();
           const h1 = hash(gid.x.add(gid.y.mul(173.0)).add(5.0));
           const h2 = hash(gid.x.mul(1.71).add(gid.y.mul(37.0)).add(19.0));
@@ -819,7 +926,7 @@ export class Slab {
         });
       return out;
     })();
-    const foilMask = mix(float(1.0), float(0.16), portraitTex.a);
+    const foilMask = mix(float(1.0), float(0.16), cutout);
     const foilAdd = foilCol.mul(foilStrength).mul(foilMask).mul(0.26);
 
     // Foil keyline: a hairline frame stamped 1.6 mm inside the window (the print's own border), in the rarity's
@@ -828,10 +935,26 @@ export class Slab {
     const keyline = aaLine(abs(keyEdge.sub(0.016)), 0.0017).mul(detailFade(ffp, 300.0));
     const keyTint = mix(foilTint, vec3(1.0, 0.97, 0.9), 0.35).mul(keyline).mul(foilBandA.mul(0.9).add(0.3));
 
-    const pic = mix(backdrop, portraitRgb, portraitTex.a).add(foilAdd).add(keyTint);
-    const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.52, metalness: 0 });
-    portraitMat.colorNode = pic.mul(inset).mul(0.3).mul(dimFactor);
-    portraitMat.emissiveNode = pic.mul(0.6).mul(inset).mul(this.portraitGlow).mul(dimFactor).add(windowWash);
+    // Light: the relief's normals on the character (x right, y up, as the window's own axes), the flat print around
+    // it. A touch of the case's light catches the outline where the relief turns away (its rim).
+    const nXY = relief.rg.mul(2).sub(1).mul(PORTRAIT_NORMALS);
+    const nLocal = normalize(vec3(nXY, sqrt(max(float(1).sub(dot(nXY, nXY)), 0.04))));
+    const shaded = normalize(mix(vec3(0, 0, 1), nLocal, cutout));
+    const rim = smoothstep(0.45, 0.9, float(1).sub(shaded.z)).mul(cutout);
+    const pic = mix(backdrop, portraitRgb, cutout).add(foilAdd).add(keyTint);
+    // `portraitGlow` 1 = at rest: lit by the room with a faint glow of its own; below 1 the print goes dark (a
+    // cinematic dims it), above 1 it lights up as it did when the portrait was a screen
+    const glow = this.portraitGlow;
+    const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
+    portraitMat.colorNode = pic.mul(inset).mul(mix(float(0.3), float(1), min(glow, 1))).mul(dimFactor);
+    portraitMat.normalNode = transformNormalToView(shaded);
+    portraitMat.roughnessNode = mix(float(0.72), float(0.62), cutout);
+    portraitMat.emissiveNode = pic
+      .mul(inset)
+      .mul(glow.mul(PORTRAIT_EMIT).add(max(glow.sub(1), 0).mul(0.45)))
+      .add(pipeTint.mul(rim).mul(pipeLevel).mul(0.12))
+      .mul(dimFactor)
+      .add(windowWash);
     portraitMat.outputNode = printShoulder();
     const win = new THREE.Mesh(sg.window, portraitMat);
     win.position.set(0, WINDOW.y, LAYER_Z);
@@ -931,17 +1054,17 @@ export class Slab {
     const holeR = this.crackHole.z;
     const inHole = smoothstep(holeR.add(0.0001), holeR.mul(0.8), length(positionLocal.xy.sub(this.crackHole.xy))).mul(step(0.002, holeR));
     const keep = float(1).sub(inHole);
-    const glow = vec3(1.0, 0.96, 0.88)
+    const sweepGlow = vec3(1.0, 0.96, 0.88)
       .mul(band.add(band2).mul(this.sweepIntensity).mul(smudge.mul(0.6).add(1.0)))
       .mul(keep);
-    glassMat.emissiveNode = glow;
+    glassMat.emissiveNode = sweepGlow;
     // what crosses the glass where it turns: what lies behind, bent ('refract'), or only absorbed ('lite')
     const cover = edge.mul(GLASS === 'refract' ? 0.94 : 0.34).mul(keep);
     const through = GLASS === 'refract' ? throughGlass().mul(green).mul(cover) : vec3(0, 0, 0);
     // the mirror is softened on the faces (a lamp's spike on a near-perfect pane would bloom into a white disc over
     // the portrait), much less on the chamfer, whose lines of light are what says "glass"; the sweep keeps its flare
-    const mirrored = glassShoulder(max(output.rgb.sub(glow), 0.0), mix(float(0.26), float(1.2), edge));
-    glassMat.outputNode = vec4(mirrored.mul(keep).add(glow).add(through), cover);
+    const mirrored = glassShoulder(max(output.rgb.sub(sweepGlow), 0.0), mix(float(0.26), float(1.2), edge));
+    glassMat.outputNode = vec4(mirrored.mul(keep).add(sweepGlow).add(through), cover);
     const glass = new THREE.Mesh(g.glass, glassMat);
     this.setParts.push([glass, 'glass']);
     glass.position.z = GLASS_Z;
@@ -1079,12 +1202,14 @@ export class Slab {
     requestAnimationFrame(next);
   }
 
-  /** Sets the cover-fit window for a portrait of the given aspect (w/h). */
+  /**
+   * Sets the cover-fit window for a portrait of the given aspect (w/h). The portraits are 5:6, a hair narrower than
+   * the window: 2 % of their height is left out, nearly all of it at the bottom, so the face sits where the
+   * backdrop's light and rings are centred. Monograms and other pictures fit the same way.
+   */
   fitPortrait(tex: THREE.Texture): void {
-    const img = tex.image as { width?: number; height?: number } | undefined;
-    const iw = img?.width ?? 1;
-    const ih = img?.height ?? 1;
-    this.portraitSize.value.set(Math.max(1, iw), Math.max(1, ih));
+    const [iw, ih] = portraitPixels(tex);
+    this.portraitSize.value.set(iw, ih);
     const ia = iw / ih;
     const wa = WINDOW.w / WINDOW.h;
     if (ia > wa) {
@@ -1099,8 +1224,10 @@ export class Slab {
     }
   }
 
-  setPortrait(tex: THREE.Texture): void {
+  /** A new portrait and its relief (flat without one). */
+  setPortrait(tex: THREE.Texture, depth: THREE.Texture = flatDepthTexture()): void {
     this.portraitNode.value = tex;
+    this.depthNode.value = depth;
     this.fitPortrait(tex);
   }
 
@@ -1157,6 +1284,8 @@ export interface SlabWarmHooks {
 export class SlabFactory {
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
   private readonly resolved = new Map<string, THREE.Texture>();
+  /** The relief of each resolved portrait, by the same key. */
+  private readonly depths = new Map<string, THREE.Texture>();
   private readonly maxAnisotropy: number;
   private readonly blank: THREE.Texture;
   private warm: SlabWarmHooks | null = null;
@@ -1181,38 +1310,79 @@ export class SlabFactory {
     this.warm = hooks;
   }
 
-  /** Load (and cache) a local portrait; resolves to a monogram if the file cannot decode. */
+  /**
+   * Load (and cache) a local portrait with its relief; resolves to the portrait once both are on their way to the
+   * GPU (a telephone reads the `sd` file). A portrait that cannot decode becomes a monogram, a missing relief a
+   * flat one: the slab is never left waiting.
+   */
   loadPortrait(spec: Pick<SlabSpec, 'imagePath' | 'name' | 'vfx'>): Promise<THREE.Texture> {
     const key = spec.imagePath;
     const hit = this.cache.get(key);
     if (hit) return hit;
-    const p = loadPortraitImage(key).then(
-      (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = this.maxAnisotropy;
-        tex.generateMipmaps = true;
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        // to the GPU (+ mipmaps) now instead of on the reveal frame
-        try {
-          if (this.warm) {
-            this.warm.upload(tex);
-            void dropPixels(tex).catch(() => undefined);
-          }
-        } catch (err) {
-          console.warn(`[SlabFactory] early upload skipped: ${key}`, err);
-        }
-        this.resolved.set(key, tex);
-        return tex;
-      },
-      () => {
-        console.warn(`[SlabFactory] portrait failed: ${key}`);
-        const t = monogramPortrait({ name: spec.name, primary: spec.vfx.primaryColor, secondary: spec.vfx.secondaryColor });
-        this.resolved.set(key, t);
-        return t;
-      },
-    );
+    const p = Promise.all([this.fetchPortrait(spec), this.fetchDepth(key)]).then(([portrait, depth]) => {
+      this.resolved.set(key, portrait.tex);
+      // a monogram has no relief: the one on disk belongs to a picture that is not there
+      this.depths.set(key, portrait.ok ? depth : flatDepthTexture());
+      if (!portrait.ok && depth !== flatDepthTexture()) depth.dispose();
+      return portrait.tex;
+    });
     this.cache.set(key, p);
     return p;
+  }
+
+  /** The relief loaded with a portrait (flat until it is). */
+  depthOf(imagePath: string): THREE.Texture {
+    return this.depths.get(imagePath) ?? flatDepthTexture();
+  }
+
+  private async fetchPortrait(spec: Pick<SlabSpec, 'imagePath' | 'name' | 'vfx'>): Promise<{ tex: THREE.Texture; ok: boolean }> {
+    const key = spec.imagePath;
+    const urls = DEVICE.handheld ? [portraitUrl(key, 'sd'), key] : [key];
+    for (const url of urls) {
+      try {
+        const tex = await loadPortraitImage(url);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.maxAnisotropy;
+        this.toGpu(tex, key);
+        return { tex, ok: true };
+      } catch {
+        /* the next file, or the monogram */
+      }
+    }
+    console.warn(`[SlabFactory] portrait failed: ${key}`);
+    const tex = monogramPortrait({ name: spec.name, primary: spec.vfx.primaryColor, secondary: spec.vfx.secondaryColor });
+    return { tex, ok: false };
+  }
+
+  private async fetchDepth(key: string): Promise<THREE.Texture> {
+    try {
+      const tex = await loadPortraitImage(portraitUrl(key, 'depth'));
+      tex.colorSpace = THREE.NoColorSpace;
+      tex.anisotropy = Math.min(4, this.maxAnisotropy);
+      this.toGpu(tex, key);
+      return tex;
+    } catch {
+      return flatDepthTexture();
+    }
+  }
+
+  /**
+   * Mipmaps, then to the GPU now instead of on the reveal frame; the page keeps only a small copy of the pixels.
+   * The size the picture was drawn at stays in `userData.pixels` (the copy is a quarter of it).
+   */
+  private toGpu(tex: THREE.Texture, key: string): void {
+    const img = tex.image as { width?: number; height?: number } | undefined;
+    if (img?.width && img.height) tex.userData.pixels = [img.width, img.height];
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    try {
+      if (this.warm) {
+        this.warm.upload(tex);
+        void dropPixels(tex).catch(() => undefined);
+      }
+    } catch (err) {
+      console.warn(`[SlabFactory] early upload skipped: ${key}`, err);
+    }
   }
 
   /** Warm the cache for a list of characters (e.g. the match pool). */
@@ -1233,7 +1403,7 @@ export class SlabFactory {
 
   /**
    * Bound portrait memory across many rematches / gallery sessions: drop the oldest cached portraits
-   * beyond `max` (each 640×768 portrait is ≈2.6 MB of VRAM with mips + its decoded image), never touching
+   * beyond `max` (a 1040×1248 portrait and its relief are ≈7.6 MB of VRAM with mips), never touching
    * `keep`. Call when no live slab needs the dropped ones (match start); if one still does, three simply
    * re-uploads it from its image on next use.
    */
@@ -1247,6 +1417,9 @@ export class SlabFactory {
       this.resolved.delete(key);
       this.cache.delete(key);
       tex.dispose();
+      const depth = this.depths.get(key);
+      this.depths.delete(key);
+      if (depth && depth !== flatDepthTexture()) depth.dispose();
       excess--;
       evicted++;
     }
@@ -1256,9 +1429,9 @@ export class SlabFactory {
   /** Create a slab immediately; the portrait streams in if not yet cached. */
   create(spec: SlabSpec): Slab {
     const cached = this.resolved.get(spec.imagePath);
-    const slab = new Slab(spec, cached ?? this.blank);
+    const slab = new Slab(spec, cached ?? this.blank, this.depthOf(spec.imagePath));
     if (cached) slab.fitPortrait(cached);
-    else slab.ready = this.loadPortrait(spec).then((t) => slab.setPortrait(t));
+    else slab.ready = this.loadPortrait(spec).then((t) => slab.setPortrait(t, this.depthOf(spec.imagePath)));
     return slab;
   }
 
@@ -1336,7 +1509,7 @@ export class SlabFactory {
 
   private async build(spec: SlabSpec): Promise<Slab> {
     const tex = await this.loadPortrait(spec);
-    const slab = new Slab(spec, tex);
+    const slab = new Slab(spec, tex, this.depthOf(spec.imagePath));
     slab.fitPortrait(tex);
     if (this.warm) {
       try {
@@ -1350,6 +1523,17 @@ export class SlabFactory {
 }
 
 /* ── helpers ────────────────────────────────────────────────────────────── */
+/**
+ * The size a portrait was drawn at. Once on the GPU the page keeps only a quarter-size copy of its pixels
+ * (`dropPixels`): the real size is the one recorded at load time.
+ */
+export function portraitPixels(tex: THREE.Texture): [number, number] {
+  const kept = tex.userData.pixels as [number, number] | undefined;
+  if (kept) return kept;
+  const img = tex.image as { width?: number; height?: number } | undefined;
+  return [Math.max(1, img?.width ?? 1), Math.max(1, img?.height ?? 1)];
+}
+
 /** Resolves on the next idle period (bounded) so background work yields to animation frames. */
 function idle(timeout = 200): Promise<void> {
   return new Promise((resolve) => {

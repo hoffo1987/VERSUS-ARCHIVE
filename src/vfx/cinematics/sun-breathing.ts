@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, atan, color, float, fract, mix, mx_noise_float, smoothstep, uniform, uv, vec3, length } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, solidMat } from '../signatures/kit';
 
 /**
@@ -574,12 +574,12 @@ const sunBreathing: CinematicDef = {
     // the mark burns once on his temple, the earring catches the light
     const p = new THREE.Vector3();
     tl.call(() => {
-      slabPoint(ctx, SLAB_MARK[0], SLAB_MARK[1], 0.1, p);
+      portraitPoint(ctx, SLAB_MARK[0], SLAB_MARK[1], 0.1, p);
       fx.burst({ count: 12, at: p, spread: 0.04, velocity: { dir: [0, 1, 0], cone: 0.5, speed: [0.2, 0.5] }, life: [0.3, 0.5], size: [0.012, 0.02], color: [FLAME, GOLD], shape: 'ember', intensity: 3 });
       fx.light(p, { color: FLAME, intensity: 4, duration: 0.4, distance: 2 });
     }, [], T_HERO + 0.2);
     tl.call(() => {
-      slabPoint(ctx, SLAB_EARRING[0], SLAB_EARRING[1], 0.1, p);
+      portraitPoint(ctx, SLAB_EARRING[0], SLAB_EARRING[1], 0.1, p);
       fx.burst({ count: 1, at: p, life: 0.32, size: 0.12, endScale: 0.3, color: SUN_WHITE, shape: 'star', intensity: 4.2, spin: 1.4 });
       fx.sfx('ui_hover', { volume: 0.4, rate: 1.6 });
       fx.sfx('rarity_rare', { volume: 0.2, rate: 1.3 });

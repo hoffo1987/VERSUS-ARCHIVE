@@ -31,8 +31,8 @@ import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import type { CameraPose } from '../../engine/CameraRig';
 import { SLAB } from '../../engine/layout';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1503,7 +1503,7 @@ const psystrike: CinematicDef = {
     // the eye on the slab flashes psychic blue one last time
     const eyeP = new THREE.Vector3();
     tl.call(() => {
-      slabPoint(ctx, SLAB_EYE[0], SLAB_EYE[1], 0.1, eyeP);
+      portraitPoint(ctx, SLAB_EYE[0], SLAB_EYE[1], 0.1, eyeP);
       fx.burst({ count: 1, at: eyeP, life: 0.3, size: 0.2, endScale: 0.2, color: '#DDEBFF', shape: 'star', intensity: 5, spin: 2.2 });
       fx.burst({ count: 1, at: eyeP, life: 0.24, size: 0.07, endScale: 2.6, color: PSY_BLUE, shape: 'ring', intensity: 2.2 });
       fx.slash(eyeP, { color: PSY_BLUE, angle: 0, length: 0.55, width: 0.01, duration: 0.24, intensity: 3, facing: 'camera' });

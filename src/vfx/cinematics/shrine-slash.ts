@@ -32,7 +32,7 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { Voice } from '../../engine/AudioManager';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el, OVERLAY_FONTS } from '../cutscene';
+import { cutscene, SHOT, orbit, el, OVERLAY_FONTS, portraitPoint } from '../cutscene';
 import { SLAB, PEDESTAL } from '../../engine/layout';
 
 /**
@@ -1086,7 +1086,7 @@ const shrineSlash: CinematicDef = {
       voices.push(fx.sfx('clash_standoff', { volume: 0.42, rate: 0.85 }));
       const p = new THREE.Vector3();
       for (const [x, y, s, d] of SLAB_EYES) {
-        slabPoint(ctx, x, y, 0.1, p);
+        portraitPoint(ctx, x, y, 0.1, p);
         fx.burst({ count: 1, at: p, life: 0.62, size: s, endScale: 0.55, color: blood, shape: 'star', intensity: 4.5, spin: 0.5, delay: d });
         fx.burst({ count: 1, at: p, life: 0.68, size: s * 1.9, endScale: 0.7, color: blood, shape: 'dot', intensity: 1.3, delay: d });
       }
@@ -1590,7 +1590,7 @@ const shrineSlash: CinematicDef = {
         [-0.097, 0.061],
         [0.044, 0.04],
       ] as const) {
-        slabPoint(ctx, x, y, 0.1, p);
+        portraitPoint(ctx, x, y, 0.1, p);
         fx.burst({ count: 1, at: p, life: 0.34, size: 0.26, endScale: 0.2, color: blood, shape: 'star', intensity: 5, spin: 1.2 });
       }
       slab.pulse(2.4, 0.6);
@@ -1738,7 +1738,7 @@ const shrineSlash: CinematicDef = {
     tl.call(() => {
       const p = new THREE.Vector3();
       for (const [x, y, s, d] of SLAB_EYES) {
-        slabPoint(ctx, x, y, 0.1, p);
+        portraitPoint(ctx, x, y, 0.1, p);
         fx.burst({ count: 1, at: p, life: 0.3, size: s * 0.9, endScale: 0.2, color: blood, shape: 'star', intensity: 5, spin: 1.6, delay: d * 0.5 });
       }
       slabPoint(ctx, 0, 0.82, 0.08, tmp);

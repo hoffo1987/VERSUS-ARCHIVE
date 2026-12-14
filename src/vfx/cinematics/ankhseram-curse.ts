@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, dot, float, length, mix, mx_noise_float, normalView, positionLocal, positionViewDirection, smoothstep, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, radial, glow } from '../signatures/kit';
 
 /**
@@ -626,7 +626,7 @@ const ankhseramCurse: CinematicDef = {
     const ep = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, ep);
+        portraitPoint(ctx, x, y, 0.1, ep);
         fx.burst({ count: 1, at: ep, life: 0.3, size: 0.075, endScale: 0.2, color: '#FFD0D0', shape: 'star', intensity: 4.2, spin: 2 });
         fx.burst({ count: 1, at: ep, life: 0.24, size: 0.05, endScale: 2.2, color: RED_EYE, shape: 'ring', intensity: 2 });
       }

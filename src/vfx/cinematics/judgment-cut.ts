@@ -36,7 +36,7 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, rattle, mixHex } from '../choreo';
-import { cutscene, orbit, SHOT, el, portraitTexture } from '../cutscene';
+import { cutscene, orbit, SHOT, el } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -943,7 +943,7 @@ const judgmentCut: CinematicDef = {
     const rain = makeRain(fx, C, RAIN);
     fx.add(rain.mesh);
 
-    const giant = makeStormFigure(fx, portraitTexture(slab), 5.4, '#0B1430', mixHex(ICE, '#FFFFFF', 0.25));
+    const giant = makeStormFigure(fx, c.portrait.texture, 5.4, '#0B1430', mixHex(ICE, '#FFFFFF', 0.25));
     giant.mesh.position.set(0.45, GIANT_Y, -3.3);
     fx.add(giant.mesh);
     const storm = makeStormGlow(fx, BLUE, mixHex(ICE, '#FFFFFF', 0.4));

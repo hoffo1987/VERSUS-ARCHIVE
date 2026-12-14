@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, solidMat } from '../signatures/kit';
 
 /**
@@ -810,7 +810,7 @@ const demonProgenitor: CinematicDef = {
     const eyeP = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of EYES) {
-        slabPoint(ctx, x, y, 0.1, eyeP);
+        portraitPoint(ctx, x, y, 0.1, eyeP);
         fx.burst({ count: 1, at: eyeP, life: 0.3, size: 0.14, endScale: 0.3, color: '#FF8FB4', shape: 'star', intensity: 4.6, spin: 1.5 });
         fx.slash(eyeP, { color: PLUM, angle: Math.PI / 2, length: 0.2, width: 0.02, duration: 0.3, intensity: 3.4, facing: 'camera' });
       }

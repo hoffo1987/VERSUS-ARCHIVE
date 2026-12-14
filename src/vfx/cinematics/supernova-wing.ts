@@ -26,7 +26,7 @@ import {
 import type { CameraPose } from '../../engine/CameraRig';
 import type { CinematicDef, EntranceContext } from '../types';
 import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit } from '../cutscene';
+import { cutscene, SHOT, orbit, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1560,7 +1560,7 @@ const supernovaWing: CinematicDef = {
     tl.call(() => fx.sfx('rarity_epic', { volume: 0.3, rate: 0.85 }), [], T_HERO);
     tl.call(() => {
       // the mako eye: one cold green glint, gone before the last frames so the face reads clean
-      const eye = slabPoint(ctx, SLAB_EYE[0], SLAB_EYE[1], 0.1, new THREE.Vector3());
+      const eye = portraitPoint(ctx, SLAB_EYE[0], SLAB_EYE[1], 0.1, new THREE.Vector3());
       fx.burst({ count: 1, at: eye, life: 0.34, size: 0.25, endScale: 0.2, color: MAKO, shape: 'star', intensity: 5, spin: 0.7 });
       fx.burst({ count: 1, at: eye, life: 0.26, size: 0.06, endScale: 0.3, color: HOT, shape: 'dot', intensity: 4 });
       fx.sfx('rarity_rare', { volume: 0.22, rate: 1.4 });

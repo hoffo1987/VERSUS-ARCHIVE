@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el, overlayRoot, OVERLAY_FONTS } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, overlayRoot, OVERLAY_FONTS, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, solidMat } from '../signatures/kit';
 
 /**
@@ -657,7 +657,7 @@ const arise: CinematicDef = {
     });
     const eyeP = new THREE.Vector3();
     tl.call(() => {
-      slabPoint(ctx, SLAB_EYE[0], SLAB_EYE[1], 0.1, eyeP);
+      portraitPoint(ctx, SLAB_EYE[0], SLAB_EYE[1], 0.1, eyeP);
       fx.burst({ count: 1, at: eyeP, life: 0.34, size: 0.14, endScale: 0.3, color: '#E6DEFF', shape: 'star', intensity: 4.6, spin: 1.6 });
       fx.burst({ count: 1, at: eyeP, life: 0.26, size: 0.06, endScale: 2.4, color: VIOLET_HOT, shape: 'ring', intensity: 2 });
       fx.slash(eyeP, { color: VIOLET_HOT, angle: -0.1, length: 0.5, width: 0.012, duration: 0.3, intensity: 3, facing: 'camera' });

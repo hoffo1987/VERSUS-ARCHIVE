@@ -132,10 +132,16 @@ export interface CutInOptions {
   /**
    * The point of the portrait the panel centres on, as fractions of the image (x from the left, y from the top):
    * usually between the eyes. Calibrate it on public/assets/portraits/<id>.* — a wrong focus shows a shoulder.
+   * Measured on the old 640×768 files: the band maps it, with `zoom`, `toWindow` and `geom`, through `legacy`.
    */
   focus: readonly [number, number];
   /** Fraction of the image height visible in the band (0.12 = the eyes only, 0.3 = the whole face). Default 0.2. */
   zoom?: number;
+  /**
+   * Where the old portrait lies in the file shown (`nx = fx·sx + ox`, see cutscene/legacy.ts): focus, zoom and the
+   * handle's `toWindow`/`geom` stay in the old frame. Without it they are fractions of the file itself.
+   */
+  legacy?: { sx: number; ox: number; sy: number; oy: number };
   /** Band centre, fraction of the viewport height from the top (default 0.5). */
   y?: number;
   /** Band height, fraction of the viewport height (default 0.26). */
@@ -176,7 +182,10 @@ export type CutInHandle = HTMLDivElement & {
   readonly window: HTMLDivElement;
   /** the portrait layer inside the window (background image) */
   readonly art: HTMLDivElement;
-  /** window geometry in px, band coordinates (the band is 140vw wide, starting 20vw left of the viewport) */
+  /**
+   * window geometry in px, band coordinates (the band is 140vw wide, starting 20vw left of the viewport); `imgW`,
+   * `imgH` and `focus` are those of the frame the caller measured in (the old one with `legacy`)
+   */
   readonly geom: { left: number; width: number; height: number; imgW: number; imgH: number; focus: readonly [number, number] };
   /** px position, in window coordinates, of an image point given as fractions (x from left, y from top) */
   toWindow(fx: number, fy: number): { x: number; y: number };
@@ -198,7 +207,10 @@ export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOp
   const winFrac = o.window ?? (o.label ? 0.38 : 0.5);
   const winX = o.windowX ?? (o.label ? (labelSide === 'left' ? 0.66 : 0.34) : 0.5);
   const look = o.look ?? 'color';
-  const zoom = o.zoom ?? 0.2;
+  const lm = o.legacy ?? { sx: 1, ox: 0, sy: 1, oy: 0 };
+  // the band works on the file shown; the caller's points and spans are in the old frame
+  const zoom = (o.zoom ?? 0.2) * lm.sy;
+  const focus: readonly [number, number] = [o.focus[0] * lm.sx + lm.ox, o.focus[1] * lm.sy + lm.oy];
   const slant = o.slant ?? -6;
 
   const band = el(
@@ -266,7 +278,7 @@ export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOp
       backgroundImage: `url(${o.image})`,
       backgroundRepeat: 'no-repeat',
       backgroundSize: `${imgW}px ${imgH}px`,
-      backgroundPosition: `${winPx / 2 - o.focus[0] * imgW}px ${bandPx / 2 - o.focus[1] * imgH}px`,
+      backgroundPosition: `${winPx / 2 - focus[0] * imgW}px ${bandPx / 2 - focus[1] * imgH}px`,
       filter: look === 'color' ? 'contrast(1.12) saturate(1.15)' : look === 'mono' ? 'grayscale(1) contrast(1.7) brightness(1.05)' : 'grayscale(1) contrast(1.35)',
       transformOrigin: `50% 50%`,
     },
@@ -352,13 +364,16 @@ export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOp
     t,
   );
   if (label) tl.fromTo(label, { x: dir * 120, opacity: 0 }, { x: 0, opacity: 1, duration: tin + 0.12, ease: 'power3.out', immediateRender: false }, t + tin * 0.5);
-  const bgX = winPx / 2 - o.focus[0] * imgW;
-  const bgY = bandPx / 2 - o.focus[1] * imgH;
+  // the old frame, in band pixels: where its origin lies and how big it is drawn
+  const oldW = imgW * lm.sx;
+  const oldH = imgH * lm.sy;
+  const bgX = winPx / 2 - focus[0] * imgW + lm.ox * imgW;
+  const bgY = bandPx / 2 - focus[1] * imgH + lm.oy * imgH;
   return Object.assign(band, {
     window: win,
     art,
-    geom: { left: winLeftPx, width: winPx, height: bandPx, imgW, imgH, focus: o.focus },
-    toWindow: (x: number, y: number) => ({ x: bgX + x * imgW, y: bgY + y * imgH }),
+    geom: { left: winLeftPx, width: winPx, height: bandPx, imgW: oldW, imgH: oldH, focus: o.focus },
+    toWindow: (x: number, y: number) => ({ x: bgX + x * oldW, y: bgY + y * oldH }),
   });
 }
 

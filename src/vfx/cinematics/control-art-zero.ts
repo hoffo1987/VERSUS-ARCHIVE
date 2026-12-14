@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, length, mix, mx_noise_float, smoothstep, uniform, uv, vec3 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, starPts, poly, radial, glow, FONTS } from '../signatures/kit';
 
 /**
@@ -614,7 +614,7 @@ const controlArtZero: CinematicDef = {
     const gp = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [GLASS_L, GLASS_R]) {
-        slabPoint(ctx, x, y, 0.1, gp);
+        portraitPoint(ctx, x, y, 0.1, gp);
         fx.burst({ count: 1, at: gp, life: 0.28, size: 0.15, endScale: 0.2, color: '#FFE0A0', shape: 'star', intensity: 5, spin: 2 });
         fx.burst({ count: 1, at: gp, life: 0.22, size: 0.05, endScale: 2.4, color: AMBER, shape: 'ring', intensity: 2 });
       }

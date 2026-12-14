@@ -7,6 +7,7 @@ import { catIcon, icon, playerGlyph } from './glyphs';
 import { countUp, dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
 import { CAT_WORDS } from './vocab';
 import { ensureInkDefs, inkBody, slam } from './stamps';
+import { portraitSrc } from '../../data/portraitPaths';
 
 /** Matches registered on this device (the «verbale» number on the champion stamp). */
 function nextVerbale(): string {
@@ -150,7 +151,7 @@ export class VictoryBoard {
           'div',
           `va-award is-${kind}`,
           { style: `--pc:${PLAYER_COLORS[a.player]}` },
-          h('img', 'va-award__face', { src: a.character.imagePath, alt: '', decoding: 'async' }),
+          h('img', 'va-award__face', { src: portraitSrc(a.character), alt: '', decoding: 'async' }),
           h(
             'div',
             'va-award__text',

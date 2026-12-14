@@ -9,6 +9,7 @@ import { FIT, fitText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
 import { CAT_WORDS, MEDIUM_WORDS, RARITY_LOOK, catalogNo } from './vocab';
+import { portraitSrc } from '../../data/portraitPaths';
 
 interface StatBarRefs {
   row: HTMLDivElement;
@@ -175,7 +176,7 @@ export class Gallery {
         'button',
         'va-thumb',
         { type: 'button', 'data-id': c.id, 'data-rarity-tier': c.rarity, style: `--rc:${look.color}`, 'aria-label': `${c.name}, ${look.label}` },
-        h('img', 'va-thumb__img', { src: c.imagePath, alt: '', loading: 'lazy', decoding: 'async' }),
+        h('img', 'va-thumb__img', { src: portraitSrc(c), alt: '', loading: 'lazy', decoding: 'async' }),
         h('span', 'va-thumb__name', { text: c.name }),
       );
       fitText(card.lastElementChild as HTMLElement, c.name, { ...FIT.cell, short: c.short });
@@ -441,7 +442,7 @@ export class Gallery {
     const best = sealed ? null : bestStat(c);
 
     setVar(this.detail, '--rc', look.color);
-    this.detFace.src = c.imagePath;
+    this.detFace.src = portraitSrc(c);
     setText(this.detPill, look.label);
     this.detPill.dataset.rarity = c.rarity;
     fitText(this.detName, c.name, { ...FIT.heading, short: c.short });

@@ -11,6 +11,7 @@ import { ARCHETYPE_ENTRANCES } from './archetypes';
 import { ENTRANCE_SHOTS, HOLD } from './entranceShots';
 import { cinematicCard, cinematicOf, loadCinematic } from './mythicCinematics';
 import { applySignature, loadSignatures } from './signatures';
+import { prepareLegacyPortrait } from './cutscene/legacy';
 
 export interface EntranceRequest {
   character: CharacterData;
@@ -85,8 +86,11 @@ export class EntranceDirector {
    * everyone else, without its signature a character enters on the bare archetype.
    */
   async load(character: CharacterData, cinematicId = ownCinematic(character)): Promise<void> {
+    // the cinematic's giants are drawn in the frame it was calibrated on (cutscene/legacy.ts), cut while it downloads
+    const legacy = cinematicId === undefined ? null : prepareLegacyPortrait(character);
     const cinematic = cinematicId === undefined ? undefined : await loadCinematic(cinematicId).catch(missed);
     if (!cinematic) await this.loadSignatures();
+    else await legacy;
   }
 
   loadSignatures(): Promise<void> {

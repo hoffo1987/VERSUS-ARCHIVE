@@ -36,8 +36,8 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope, LightOptions } from '../VFXManager';
 import type { BurstOptions } from '../particles';
-import { reveal, settle, rattle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, settle, rattle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1667,7 +1667,7 @@ const ripAndTear: CinematicDef = {
 
     // a green-white glint runs across the visor on the portrait
     tl.call(() => {
-      const p = slabPoint(ctx, VISOR_SLAB[0], VISOR_SLAB[1], 0.1, new THREE.Vector3());
+      const p = portraitPoint(ctx, VISOR_SLAB[0], VISOR_SLAB[1], 0.1, new THREE.Vector3());
       fx.burst({ count: 1, at: p, life: 0.34, size: 0.24, endScale: 0.3, color: '#E4FFE8', shape: 'star', intensity: 2.2, spin: 3 });
       fx.burst({ count: 1, at: p, life: 0.26, size: 0.1, endScale: 2.0, color: '#C8FFD8', shape: 'ring', intensity: 1.6 });
       fx.sfx('mythic_glass', { volume: 0.14, rate: 1.5 });

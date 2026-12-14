@@ -30,8 +30,8 @@ import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import type { Voice } from '../../engine/AudioManager';
 import { SLAB } from '../../engine/layout';
-import { reveal, settle, squash, rattle, mixHex, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, settle, squash, rattle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1602,7 +1602,7 @@ const eyeOfAgamotto: CinematicDef = {
     tl.call(() => {
       fx.sfx('stat_tick', { volume: 1.1, rate: 0.6, pitchJitter: 0 });
       for (const [x, y] of [SLAB_EYE_L, SLAB_EYE_R]) {
-        slabPoint(ctx, x, y, 0.09, eyeP);
+        portraitPoint(ctx, x, y, 0.09, eyeP);
         fx.burst({ count: 1, at: eyeP, life: 0.3, size: 0.12, endScale: 0.2, color: GREEN_HOT, shape: 'star', intensity: 4.5, spin: 2.2 });
         fx.burst({ count: 1, at: eyeP, life: 0.24, size: 0.05, endScale: 2.2, color: GREEN, shape: 'ring', intensity: 2 });
       }

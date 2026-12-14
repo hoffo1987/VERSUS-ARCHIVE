@@ -33,8 +33,8 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { SLAB, panelBounds } from '../../engine/layout';
-import { reveal, enterFrom, settle, mixHex, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el, portraitTexture } from '../cutscene';
+import { reveal, enterFrom, settle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1051,7 +1051,7 @@ const gateOfBabylon: CinematicDef = {
     const centre = new THREE.Vector3(ped.x, 0, ped.z);
 
     /* ── build: the King on high ────────────────────────────────────── */
-    const king = makeKing(fx, portraitTexture(slab), GOLD, CRIMSON, HOT, KING_AT, KING_H);
+    const king = makeKing(fx, c.portrait.texture, GOLD, CRIMSON, HOT, KING_AT, KING_H);
 
     /* ── build: gates ───────────────────────────────────────────────── */
     const gatePos = GATES.map((g) => new THREE.Vector3(R.x + g.off[0], R.y + g.off[1], R.z + g.off[2]));
@@ -2100,7 +2100,7 @@ const gateOfBabylon: CinematicDef = {
     const eyeP = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of SLAB_EYES) {
-        slabPoint(ctx, x, y, 0.1, eyeP);
+        portraitPoint(ctx, x, y, 0.1, eyeP);
         fx.burst({ count: 1, at: eyeP, life: 0.3, size: 0.13, endScale: 0.2, color: '#FFD2C0', shape: 'star', intensity: 4.5, spin: 2.4 });
         fx.burst({ count: 1, at: eyeP, life: 0.24, size: 0.05, endScale: 2.2, color: RED_HOT, shape: 'ring', intensity: 2 });
       }

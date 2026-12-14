@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, float, max, mix, mx_noise_float, positionLocal, smoothstep, uniform, uv, dot, normalView, positionViewDirection } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat } from '../signatures/kit';
 import type { CameraPose } from '../../engine/CameraRig';
 
@@ -673,7 +673,7 @@ const alphaJudgment: CinematicDef = {
     c.heroFrame(T_HERO, { color: GOLD });
     // its green eye glints
     tl.call(() => {
-      slabPoint(ctx, EYE[0], EYE[1], 0.1, tmp);
+      portraitPoint(ctx, EYE[0], EYE[1], 0.1, tmp);
       fx.burst({ count: 1, at: tmp, life: 0.3, size: 0.18, endScale: 0.2, color: '#C8FFE0', shape: 'star', intensity: 5, spin: 2 });
       fx.burst({ count: 1, at: tmp, life: 0.24, size: 0.07, endScale: 2.4, color: JADE, shape: 'ring', intensity: 2.2 });
       fx.sfx('rarity_rare', { volume: 0.35, rate: 1.35 });

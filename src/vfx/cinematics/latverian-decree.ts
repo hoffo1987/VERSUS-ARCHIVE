@@ -25,7 +25,7 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import type { Voice } from '../../engine/AudioManager';
 import { reveal, settle, squash, rattle } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { cutscene, SHOT, orbit, el, legacySlab } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -648,7 +648,7 @@ const latverianDecree: CinematicDef = {
       ? EYES.map(([x, y]) => {
           const m = mkMesh(eyeGeo, eyeM.mat, 28);
           fx.add(m, slab.body);
-          m.position.set(x, y, FACE_FX_Z);
+          m.position.set(...legacySlab(slab, [x, y]), FACE_FX_Z);
           m.rotation.z = EYE_TILT;
           m.scale.setScalar(1);
           return m;
@@ -657,7 +657,7 @@ const latverianDecree: CinematicDef = {
     const gleam = isDoom ? mkMesh(new THREE.PlaneGeometry(0.42, 0.42), gleamM.mat, 28) : null;
     if (gleam) {
       fx.add(gleam, slab.body);
-      gleam.position.set(MASK_BROW[0], MASK_BROW[1], FACE_FX_Z + 0.001);
+      gleam.position.set(...legacySlab(slab, MASK_BROW), FACE_FX_Z + 0.001);
     }
     maskFx.push(...eyes);
     if (gleam) maskFx.push(gleam);

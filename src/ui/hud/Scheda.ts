@@ -12,6 +12,7 @@ import { FIT, fitPending, fitText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, flip, isCalm, present, staggerIn } from './motion';
 import { CAT_SHORT, CAT_WORDS, RARITY_LOOK, catalogNo, sentence } from './vocab';
+import { portraitSrc } from '../../data/portraitPaths';
 
 export type SchedaMode = 'hidden' | 'reveal' | 'place' | 'watch' | 'sending' | 'swap';
 
@@ -336,7 +337,7 @@ export class Scheda {
       shown: this.mode !== 'hidden' && !this.suppressed,
       seat: this.seat,
       prompt: this.promptText.textContent ?? '',
-      character: c && look ? { id: c.id, name: c.name, short: c.short ?? c.name, series: c.series, rarity: look.label, color: look.color, thumb: c.imagePath } : null,
+      character: c && look ? { id: c.id, name: c.name, short: c.short ?? c.name, series: c.series, rarity: look.label, color: look.color, thumb: portraitSrc(c) } : null,
       reveal: this.mode === 'reveal' ? this.rawReveal : null,
       tags: this.rawTags,
       keys: this.tiles.map((t, i) => {
@@ -481,7 +482,8 @@ export class Scheda {
     /* identity */
     flag(this.idWrap, 'va-hidden', false);
     flag(this.introWrap, 'va-hidden', true);
-    if (this.thumbImg.getAttribute('src') !== c.imagePath) this.thumbImg.setAttribute('src', c.imagePath);
+    const thumb = portraitSrc(c);
+    if (this.thumbImg.getAttribute('src') !== thumb) this.thumbImg.setAttribute('src', thumb);
     fitText(this.idName, c.name, { ...FIT.heading, short: c.short });
     setText(this.idPill, look.label);
     if (this.idChar?.id !== c.id) closeBio();
@@ -551,7 +553,7 @@ export class Scheda {
         flag(t.aura, 'va-hidden', true);
         const rival = opp.team[i] ?? null;
         this.renderVs(t.vs, rival);
-        this.raw[i] = { vs: rival ? (rival.short ?? rival.name) : '', vsFace: rival?.imagePath ?? '', chip: syn > 0 ? `+${syn}` : '', neg: false, who: '', face: '' };
+        this.raw[i] = { vs: rival ? (rival.short ?? rival.name) : '', vsFace: rival ? portraitSrc(rival) : '', chip: syn > 0 ? `+${syn}` : '', neg: false, who: '', face: '' };
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}${rival ? `, contro ${rival.name}` : ''}${syn > 0 ? `, sinergia più ${syn}` : ''}`);
       } else {
         flag(t.val, 'va-hidden', true);
@@ -560,9 +562,9 @@ export class Scheda {
         t.vs.replaceChildren();
         flag(t.vs, 'va-hidden', true);
         flag(t.occ, 'va-hidden', false);
-        if (t.face.getAttribute('src') !== taken.imagePath) t.face.setAttribute('src', taken.imagePath);
+        if (t.face.getAttribute('src') !== portraitSrc(taken)) t.face.setAttribute('src', portraitSrc(taken));
         fitText(t.who, taken.short ?? taken.name, FIT.cell);
-        this.raw[i] = { vs: '', vsFace: '', chip: '', neg: false, who: taken.short ?? taken.name, face: taken.imagePath };
+        this.raw[i] = { vs: '', vsFace: '', chip: '', neg: false, who: taken.short ?? taken.name, face: portraitSrc(taken) };
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: occupato da ${taken.name}`);
       }
     }
@@ -687,7 +689,7 @@ export class Scheda {
       if (picked) setText(t.pick, String(order + 1));
 
       flag(t.occ, 'va-hidden', false);
-      if (t.face.getAttribute('src') !== shown.imagePath) t.face.setAttribute('src', shown.imagePath);
+      if (t.face.getAttribute('src') !== portraitSrc(shown)) t.face.setAttribute('src', portraitSrc(shown));
       fitText(t.who, shown.short ?? shown.name, FIT.cell);
       setText(t.val, '?');
       flag(t.val, 'is-sealed', true);
@@ -703,11 +705,11 @@ export class Scheda {
       t.chip.title = 'Sinergia dopo lo scambio';
       this.raw[i] = {
         vs: rival ? (rival.short ?? rival.name) : '',
-        vsFace: rival?.imagePath ?? '',
+        vsFace: rival ? portraitSrc(rival) : '',
         chip: !pair || diff === 0 ? '' : `${diff > 0 ? '+' : ''}${diff}`,
         neg: diff < 0,
         who: shown.short ?? shown.name,
-        face: shown.imagePath,
+        face: portraitSrc(shown),
       };
       t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: ${shown.name}${rival ? `, contro ${rival.name}` : ''}${picked ? ', scelto' : ''}`);
     }

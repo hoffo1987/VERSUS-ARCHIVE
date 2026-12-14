@@ -31,8 +31,8 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { PEDESTAL } from '../../engine/layout';
-import { reveal, enterFrom, settle, rattle, squash, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, el } from '../cutscene';
+import { reveal, enterFrom, settle, rattle, squash, mixHex } from '../choreo';
+import { cutscene, SHOT, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1373,11 +1373,11 @@ const omegaSanction: CinematicDef = {
     const eyeP = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [SLAB_EYE_L, SLAB_EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, eyeP);
+        portraitPoint(ctx, x, y, 0.1, eyeP);
         fx.burst({ count: 1, at: eyeP, life: 0.3, size: 0.14, endScale: 0.2, color: '#FF6A4A', shape: 'star', intensity: 4.5, spin: 2 });
         fx.burst({ count: 1, at: eyeP, life: 0.24, size: 0.05, endScale: 2.4, color: OMEGA, shape: 'ring', intensity: 2 });
       }
-      slabPoint(ctx, (SLAB_EYE_L[0] + SLAB_EYE_R[0]) / 2, SLAB_EYE_L[1], 0.11, eyeP);
+      portraitPoint(ctx, (SLAB_EYE_L[0] + SLAB_EYE_R[0]) / 2, SLAB_EYE_L[1], 0.11, eyeP);
       fx.slash(eyeP, { color: OMEGA, angle: 0, length: 0.5, width: 0.01, duration: 0.22, intensity: 3, facing: 'camera' });
       fx.sfx('vfx_shadow', { volume: 0.3, rate: 0.55 });
     }, [], T_GLINT);

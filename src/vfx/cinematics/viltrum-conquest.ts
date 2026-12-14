@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, dot, float, fract, length, luminance, mix, mx_noise_float, normalView, positionLocal, screenCoordinate, sin, smoothstep, step, texture, uniform, uv, vec3 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el, overlayRoot } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, overlayRoot, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, glow, radial } from '../signatures/kit';
 
 /**
@@ -687,7 +687,7 @@ const viltrumConquest: CinematicDef = {
     const ep = new THREE.Vector3();
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, ep);
+        portraitPoint(ctx, x, y, 0.1, ep);
         fx.burst({ count: 1, at: ep, life: 0.26, size: 0.12, endScale: 0.2, color: '#FFFFFF', shape: 'star', intensity: 4.5, spin: 2 });
         fx.burst({ count: 1, at: ep, life: 0.2, size: 0.05, endScale: 2.2, color: CRIMSON_HOT, shape: 'ring', intensity: 2 });
       }

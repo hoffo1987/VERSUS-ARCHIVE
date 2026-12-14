@@ -36,7 +36,7 @@ import type { CinematicDef } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, portraitTexture, el } from '../cutscene';
+import { cutscene, SHOT, orbit, el } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -831,7 +831,7 @@ const hakai: CinematicDef = {
     /* ── build everything now (the ShaderGate compiles new materials asynchronously) ── */
     const chunks = new ChunkRing(fx, pt, violet, gold);
     const glyphs = makeGlyphRing(fx, pt, violet, gold);
-    const god = makeGodGaze(fx, portraitTexture(slab), violet, gold);
+    const god = makeGodGaze(fx, c.portrait.texture, violet, gold);
     const orb = makeOrb(fx, clock, violet, gold);
     orb.group.position.copy(F);
     const sphere = makeHakaiSphere(fx, clock, violet, gold);

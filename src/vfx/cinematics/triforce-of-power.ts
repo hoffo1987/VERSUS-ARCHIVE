@@ -30,7 +30,7 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { SLAB } from '../../engine/layout';
 import { reveal, settle, rattle, slabPoint, mixHex } from '../choreo';
-import { cutscene, orbit, dollyIn, SHOT, el, createApparition, portraitTexture } from '../cutscene';
+import { cutscene, orbit, dollyIn, SHOT, el, createApparition } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1156,7 +1156,7 @@ const triforceOfPower: CinematicDef = {
 
     // the Demon King in the haze (c.apparition's timing). The TotK key art is a transparent webp whose empty pixels
     // carry red colour bleed: the kit's cutout (default) keys them out, so the ghost stays on the figure.
-    const king = createApparition(fx, portraitTexture(slab), {
+    const king = createApparition(fx, c.portrait.texture, {
       look: 'spectral',
       colorA: '#FF5230',
       colorB: GOLD,

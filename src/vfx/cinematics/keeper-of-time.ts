@@ -25,8 +25,8 @@ import {
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { reveal, enterFrom, settle } from '../choreo';
+import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat } from '../signatures/kit';
 import type { CameraPose } from '../../engine/CameraRig';
 
@@ -931,7 +931,7 @@ const keeperOfTime: CinematicDef = {
     // his eyes flare white
     tl.call(() => {
       for (const [x, y] of [EYE_L, EYE_R]) {
-        slabPoint(ctx, x, y, 0.1, tmp);
+        portraitPoint(ctx, x, y, 0.1, tmp);
         fx.burst({ count: 1, at: tmp, life: 0.28, size: 0.16, endScale: 0.2, color: HOT, shape: 'star', intensity: 5, spin: 2 });
         fx.burst({ count: 1, at: tmp, life: 0.22, size: 0.06, endScale: 2.4, color: FIRE, shape: 'ring', intensity: 2 });
       }

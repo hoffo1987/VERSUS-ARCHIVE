@@ -6,6 +6,7 @@ import { FIT, fitPending, fitText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, present, staggerIn } from './motion';
 import { CAT_WORDS, sentence } from './vocab';
+import { portraitSrc } from '../../data/portraitPaths';
 
 interface SideCell {
   cell: HTMLDivElement;
@@ -143,7 +144,7 @@ export class TeamSheet {
         flag(cell.cell, 'is-empty', !c);
         flag(cell.cell, 'is-ahead', v !== null && o !== null && v > o);
         if (c) {
-          if (cell.face.getAttribute('src') !== c.imagePath) cell.face.setAttribute('src', c.imagePath);
+          if (cell.face.getAttribute('src') !== portraitSrc(c)) cell.face.setAttribute('src', portraitSrc(c));
           fitText(cell.name, c.short ?? c.name, FIT.cell);
           setText(cell.val, v === null ? '?' : String(v));
           flag(cell.val, 'is-sealed', v === null);

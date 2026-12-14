@@ -37,8 +37,8 @@ import type { FxScope } from '../VFXManager';
 import type { CameraPose } from '../../engine/CameraRig';
 import { SLAB } from '../../engine/layout';
 import type { Slab } from '../../engine/SlabFactory';
-import { reveal, settle, slabPoint } from '../choreo';
-import { cutscene, SHOT, orbit, dollyIn, el } from '../cutscene';
+import { reveal, settle } from '../choreo';
+import { cutscene, SHOT, orbit, dollyIn, el, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -1509,7 +1509,7 @@ const kyokaSuigetsu: CinematicDef = {
     // *ting* — the glint on his glasses
     const gp = new THREE.Vector3();
     tl.call(() => {
-      slabPoint(ctx, SLAB_GLASSES[0], SLAB_GLASSES[1], 0.1, gp);
+      portraitPoint(ctx, SLAB_GLASSES[0], SLAB_GLASSES[1], 0.1, gp);
       fx.burst({ count: 1, at: gp, life: 0.34, size: 0.16, endScale: 0.15, color: '#FFFFFF', shape: 'star', intensity: 4.5, spin: 1.6 });
       fx.burst({ count: 1, at: gp, life: 0.24, size: 0.05, endScale: 2.2, color: LAVENDER, shape: 'ring', intensity: 1.6 });
       fx.sfx('rarity_rare', { volume: 0.3, rate: 1.6 });

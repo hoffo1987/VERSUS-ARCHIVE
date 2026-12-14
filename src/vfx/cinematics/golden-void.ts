@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { abs, color, dot, float, mix, normalView, positionViewDirection, uniform } from 'three/tsl';
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
-import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
-import { cutscene, SHOT, orbit, el, overlayRoot, OVERLAY_FONTS } from '../cutscene';
+import { reveal, enterFrom, settle, mixHex } from '../choreo';
+import { cutscene, SHOT, orbit, el, overlayRoot, OVERLAY_FONTS, portraitPoint } from '../cutscene';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -566,7 +566,7 @@ const goldenVoid: CinematicDef = {
     c.heroFrame(T_HERO, { color: GOLD });
     tl.call(() => {
       for (const [x, y] of SLAB_EYES) {
-        slabPoint(ctx, x, y, 0.1, tmp);
+        portraitPoint(ctx, x, y, 0.1, tmp);
         fx.burst({ count: 1, at: tmp, life: 0.28, size: 0.12, endScale: 0.2, color: WHITE_GOLD, shape: 'star', intensity: 4, spin: 2 });
       }
       fx.sfx('rarity_rare', { volume: 0.3, rate: 1.1 });
