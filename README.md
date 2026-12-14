@@ -65,7 +65,7 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `typecheck` | `tsc --noEmit` (strict) del client e del lato Node (`api/tsconfig.json`) |
 | `validate:roster` | schema, bilanciamento e tag di `src/data/roster.json` |
 | `audit` | verifica che ritratti e SFX siano locali al 100% e decodificabili. Controlla anche che ogni chiave SFX usata nel codice esista nel manifest, che ogni clip abbia i crediti e che ogni ritratto abbia la sua fonte |
-| `fetch:portraits` / `fetch:sfx` | scaricano e validano gli asset dalle fonti già scoperte con Firecrawl (`scripts/*-sources.json`). Con `FIRECRAWL_API_KEY` impostata, `fetch:portraits` risolve anche le voci che hanno solo la pagina wiki |
+| `fetch:portraits` / `fetch:sfx` | scaricano e validano gli asset dalle fonti già scoperte con Firecrawl (`scripts/*-sources.json`). Con `FIRECRAWL_API_KEY` impostata, `fetch:portraits` risolve anche le voci che hanno solo la pagina wiki. I ritratti che il gioco usa li fa lo studio (`scripts/portraits/README.md`) |
 | `fx:snap` / `fx:audit` | cattura headless e audit di contratto delle entrate, dal FX Lab |
 | `fx:audit:roster` | gioca l'entrata di tutti i personaggi (archetipo + firma, o cinematica) e controlla il contratto a fine animazione e dopo uno skip; `--shots 0.7` salva un fotogramma per entrata |
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |

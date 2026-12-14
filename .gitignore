@@ -11,3 +11,5 @@ public/assets/themes/custom/*.m4a
 public/assets/themes/custom/*.ogg
 public/assets/themes/custom/*.flac
 scripts/themes-cache.json
+.cache
+__pycache__/

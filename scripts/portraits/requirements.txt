@@ -1,0 +1,9 @@
+# Portrait studio (scripts/portraits/build.py) — torch CPU is installed first by setup.sh
+huggingface_hub==0.36.2
+numpy==2.5.4
+onnxruntime==1.32.0
+pillow==13.0.0
+PyMatting==1.1.16
+safetensors==0.8.0
+scipy==1.18.1
+transformers==4.57.6
