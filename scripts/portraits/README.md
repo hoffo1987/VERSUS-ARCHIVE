@@ -12,7 +12,7 @@ Tutti i 602 personaggi passano dallo stesso studio, così le lastre sembrano una
 | `public/assets/portraits/depth/<id>.webp` | 520×624 RGB | R,G = normale (x a destra, y in su) ×0,5+0,5; B = altezza (0 il fondo, ~0,22 il contorno, 1 il punto più vicino) |
 | `src/data/portraitFrames.json` | | per personaggio: `m` = `[sx, ox, sy, oy]` porta una frazione del vecchio ritratto 640×768 (su cui sono calibrate le cinematiche) in quella nuova (`nx = fx·sx + ox`); `face` = centro e misura del volto; `style` |
 
-L'inquadratura è una sola: volto al centro, a 0,36 dell'altezza, grande 0,19 dell'altezza. Le mascotte senza un volto che i rilevatori conoscano (Kirby, GLaDOS, Steve…) sono inquadrate intere. Dove la sorgente taglia il soggetto, l'inquadratura non mostra mai il taglio sopra la testa; ai lati e sotto solo per un tratto breve, sfumato; se non c'è spazio, il volto si sposta di poco e poi l'inquadratura stringe.
+L'inquadratura è una sola: volto al centro, a 0,36 dell'altezza, grande 0,19 dell'altezza. Le mascotte senza un volto che i rilevatori conoscano (Kirby, GLaDOS, Steve…) sono inquadrate intere. Dove la sorgente taglia il soggetto, l'inquadratura non mostra mai il taglio sopra la testa; ai lati e sotto solo per un tratto breve, sfumato (la linea della sfumatura si piega lontano dal volto e ondeggia un poco: una sfumatura dritta si legge ancora come un taglio); se non c'è spazio, il volto si sposta di poco e poi l'inquadratura stringe.
 
 ## Passi
 
@@ -36,7 +36,7 @@ PORTRAIT_MODELS=~/.cache/versus-portraits ~/.cache/versus-portraits/bin/python s
 npm run audit                                          # controlla i quattro tagli e il manifest
 ```
 
-Su 4 core ci vogliono 10–30 s a personaggio (lo scontorno con BiRefNet è la parte lenta: si fa solo dove la sorgente non è già un ritaglio).
+Su 4 core ci vogliono 10–30 s a personaggio (lo scontorno con BiRefNet è la parte lenta: si fa solo dove la sorgente non è già un ritaglio). Il matte resta in `.cache/portraits/matte/` finché sorgente e regione non cambiano: rifare un ritratto per l'inquadratura o la finitura costa pochi secondi. La memoria arriva a qualche GB: per l'intero roster conviene lanciarlo a blocchi (`--only` con una ventina di id alla volta).
 
 ## Correzioni a mano (`frames.json`)
 
