@@ -39,6 +39,9 @@ import {
   sRGBTransferOETF,
   interleavedGradientNoise,
   screenCoordinate,
+  perspectiveDepthToViewZ,
+  textureSize,
+  uv as quadUV,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -206,6 +209,13 @@ interface SceneGraph {
   /** Intermediate buffers, for `?view=` (debugging the graph stage by stage). */
   views: Record<string, THREE.Node>;
 }
+/**
+ * Contact occlusion of the high tier (`contactShadow`): how far the corners, the joints and the foot of what stands on
+ * a surface sink. Not drawn on the last two rungs of the ladder (a machine that had to give back pixels gives this
+ * back first) nor in the low tier; `?ao=0` turns it off.
+ */
+const CONTACT_AO = 0.78;
+
 /** Average frame time (ms) above which a sampling window counts as slow (≈ 37 fps). */
 const SLOW_FRAME_MS = 27;
 /** A window this fast (≈ a steady 60 fps or better) lets the renderer probe the supersampled rung. */
@@ -283,6 +293,14 @@ export class RendererManager {
     bokeh: uniform(3),
   };
   private focusTarget = 12;
+  /** The high tier's contact occlusion (see `contactShadow`); `gate` runs it only where the frame can afford it. */
+  private readonly contact = {
+    strength: uniform(0),
+    near: uniform(0.1),
+    far: uniform(100),
+    off: new URLSearchParams(location.search).get('ao') === '0',
+    blurred: null as (THREE.TextureNode & { autoUpdate: boolean; setResolutionScale(k: number): void }) | null,
+  };
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -420,20 +438,101 @@ export class RendererManager {
     targets.setBlendMode('velocity', velocityBlend());
     scenePass.setMRT(targets);
     const color = scenePass.getTextureNode('output');
-    const chain = this.temporalChain(color, scenePass, camera);
+    const contact = this.contactShadow(color, scenePass.getTextureNode('depth'), camera);
+    const chain = this.temporalChain(contact.beauty, scenePass, camera);
     return {
       pass: scenePass,
       mrt: targets,
       samples: 0,
       taa: chain.taa,
-      targets: [scenePass.renderTarget, ...chain.targets],
+      targets: [scenePass.renderTarget, ...contact.targets, ...chain.targets],
       setScale: (k) => {
         scenePass.setResolutionScale(k);
+        contact.setScale(k);
         chain.setScale(k);
       },
       output: this.grade(chain.frame, scenePass.getViewZNode()),
-      views: { color, ...chain.views },
+      views: { color, contact: contact.view, ...chain.views },
     };
+  }
+
+  /**
+   * Contact occlusion for the high tier, with no pre-pass: GTAO at half the scene's size on the scene pass's own depth
+   * (normals rebuilt from it), 8 samples, then a 5×5 box at the same size that only gathers texels at the centre's
+   * distance. GTAO's rotations repeat every 5 texels, so the box takes their pattern out whole, and nothing bleeds
+   * across an edge. The frame is multiplied by it before TRAA, which smooths what the jitter moves.
+   *  - It darkens a pixel's light, not only its ambient part (ULTRA's pre-pass feeds the materials themselves): so
+   *    it is kept to contact (a short radius), and what glows keeps its energy. Lamps, emissives, highlights and the
+   *    additive effects over a dark corner are spared by their luminance.
+   *  - `gateContact` runs it only in the high tier, on the first rungs of the ladder.
+   */
+  private contactShadow(
+    beauty: THREE.TextureNode,
+    depth: THREE.TextureNode,
+    camera: THREE.PerspectiveCamera,
+  ): { beauty: THREE.Node; targets: THREE.RenderTarget[]; setScale: (k: number) => void; view: THREE.Node } {
+    const c = this.contact;
+    // (no normal buffer: GTAO rebuilds the normals from the depth)
+    const occlusion = ao(depth, null as unknown as THREE.Node, camera);
+    occlusion.resolutionScale = 0.5;
+    occlusion.radius.value = 0.32;
+    occlusion.thickness.value = 0.9;
+    occlusion.scale.value = 1.4;
+    occlusion.samples.value = 8;
+    const raw = occlusion.getTextureNode();
+    const distance = (d: THREE.Node<'float'>): THREE.Node<'float'> => perspectiveDepthToViewZ(d, c.near, c.far).negate();
+    const gathered = Fn(() => {
+      const at = quadUV();
+      const texel = vec2(1.0).div(vec2(textureSize(raw) as unknown as THREE.Node<'ivec2'>));
+      const z0 = distance(depth.sample(at).x).toConst();
+      // a texel 4 % farther or nearer than the centre (plus a hair) belongs to another surface
+      const tolerance = z0.mul(0.04).add(0.02).toConst();
+      const sum = float(0).toVar();
+      const weight = float(0).toVar();
+      for (let y = -2; y <= 2; y++) {
+        for (let x = -2; x <= 2; x++) {
+          const q = at.add(texel.mul(vec2(x, y)));
+          const w = clamp(float(1).sub(abs(distance(depth.sample(q).x).sub(z0)).div(tolerance)), 0.0, 1.0);
+          sum.addAssign(raw.sample(q).r.mul(w));
+          weight.addAssign(w);
+        }
+      }
+      const o = sum.div(max(weight, 1e-4));
+      return vec4(o, o, o, 1.0);
+    })();
+    const blurred = convertToTexture(gathered) as THREE.TextureNode & { autoUpdate: boolean; setResolutionScale(k: number): void; renderTarget: THREE.RenderTarget };
+    blurred.setResolutionScale(0.5);
+    c.blurred = blurred;
+    const shaded = Fn(() => {
+      const lit = beauty.rgb;
+      // lamps, emissives, highlights and the additive effects keep their energy
+      const spared = smoothstep(0.3, 1.6, luminance(lit));
+      const k = c.strength.mul(float(1).sub(spared));
+      return vec4(lit.mul(mix(float(1), blurred.r, k)), 1.0);
+    })();
+    return {
+      beauty: shaded,
+      targets: [blurred.renderTarget],
+      setScale: (k) => {
+        occlusion.resolutionScale = 0.5 * k;
+        blurred.setResolutionScale(0.5 * k);
+      },
+      view: vec4(blurred.r, blurred.r, blurred.r, 1.0),
+    };
+  }
+
+  /** Runs the contact occlusion only where the frame affords it (see CONTACT_AO), and tells it the camera's range. */
+  private gateContact(camera: THREE.Camera): void {
+    const c = this.contact;
+    if (!c.blurred) return;
+    const live = !c.off && this.active === this.standardGraph && this.quality === 'high' && this.rung < SCENE_LADDER.length - 2;
+    c.blurred.autoUpdate = live;
+    c.strength.value = live ? CONTACT_AO : 0;
+    const cam = camera as THREE.PerspectiveCamera;
+    if (cam.isPerspectiveCamera) {
+      c.near.value = cam.near;
+      c.far.value = cam.far;
+    }
   }
 
   /**
@@ -547,10 +646,23 @@ export class RendererManager {
     reflections.screenEdgeFadeBlack = true;
     const reflectionTex = reflections.getTextureNode();
 
+    // The reflection takes the place of the share of light that the surface mirrors (in the metals, mostly the
+    // environment's reflection, already in the frame): it is mixed in, never added on top, so a mirrored lamp is not
+    // counted twice. The share is Schlick's fresnel on the view-space normal (n·v ≈ n.z), from 4 % on the stone to
+    // the metal's own reflectance, and only the glossy surfaces trade it (rough ones keep the environment's blur).
+    // A metal tints what it mirrors with its own colour. Where the ray found nothing the frame keeps its light.
     const lit = Fn(() => {
+      const base = colorTex.rgb;
+      const metal = surfaceTex.r;
       const gloss = float(1).sub(surfaceTex.g);
-      const weight = mix(gloss.mul(gloss).mul(0.4).add(0.03), gloss.mul(0.5).add(0.18), surfaceTex.r);
-      return vec4(finiteColor(colorTex.rgb.add(reflectionTex.rgb.mul(weight))), 1.0);
+      const nv = clamp(unpackRGBToNormal(normalTex.rgb).z, 0.0, 1.0);
+      const f0 = mix(float(0.04), float(0.7), metal);
+      const fresnel = f0.add(float(1).sub(f0).mul(pow(float(1).sub(nv), 5.0)));
+      const hue = clamp(base.div(max(luminance(base), 1e-3)), 0.0, 2.0);
+      const mirrored = reflectionTex.rgb.mul(mix(vec3(1.0), hue, metal));
+      const found = smoothstep(0.0, 0.02, luminance(reflectionTex.rgb));
+      const share = clamp(fresnel.mul(gloss.mul(gloss)), 0.0, 0.85).mul(found);
+      return vec4(finiteColor(mix(base, mirrored, share)), 1.0);
     })();
 
     // sharp band around the focal plane: distances inside it read as "in focus" to the depth-of-field node
@@ -633,7 +745,9 @@ export class RendererManager {
       const bend = dv.div(max(dist, 0.0001)).div(asp).mul(ring);
       const uvC = screenUV.sub(bend);
       const dir = uvC.sub(vec2(0.5, 0.5));
-      const off = dir.mul(p.chroma).add(bend.mul(0.55));
+      // the ring bends the air: the three channels go together, with a hair of dispersion at its crest (the
+      // full prism split read as a cheap rainbow glitch over the Backboard's print)
+      const off = dir.mul(p.chroma).add(bend.mul(0.08));
       const r = sceneTex.sample(uvC.add(off)).r;
       const c = sceneTex.sample(uvC).rgb;
       const b = sceneTex.sample(uvC.sub(off)).b;
@@ -847,6 +961,7 @@ export class RendererManager {
       r.render(scene, camera);
       return;
     }
+    this.gateContact(camera);
     // the shutter follows the time the frame covers; at a cut the trail is off and TRAA starts a new history
     if (this.active?.taa && (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.shutter.frame(camera as THREE.PerspectiveCamera, this.frameMs)) this.active.taa.restart();
     // A background compileAsync (entrance warm-ups, the ShaderGate, the ULTRA switch) can leave the renderer's

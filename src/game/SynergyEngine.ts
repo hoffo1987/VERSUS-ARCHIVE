@@ -126,9 +126,26 @@ function buildSocketGeometry(at: THREE.Vector3, tangent: THREE.Vector3, outward:
 
 /** Helix pitch of the sheath, in radians per world unit of filament (same spacing on short and long links). */
 const HELIX_RAD_PER_UNIT = 12;
-/** The core and sockets lean this far towards warm archive white (#FFF4E4): the link colour stays readable. */
-const CORE_WARMTH = 0.1;
+/**
+ * The core and sockets lean this far towards warm archive white (#FFF4E4): a filament glows like a lamp's wire, the
+ * link colour lives in the sheath around it.
+ */
+const CORE_WARMTH = 0.42;
 const WARM_WHITE = new THREE.Color('#FFF4E4');
+/** Brass light the link colours are drawn towards (see archiveTone). */
+const BRASS_LIGHT = new THREE.Color('#E8C893');
+
+/**
+ * A link's colour as the table shows it: its hue kept (the synergy stays recognisable, and the HUD's chip keeps the
+ * full colour), its saturation taken down and a share of brass light mixed in, so a green or a pink glows as a
+ * coloured lamp of the archive and not as a neon tube against vermilion, cobalt and brass.
+ */
+function archiveTone(hex: string): THREE.Color {
+  const c = new THREE.Color(hex);
+  const hsl = c.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  c.setHSL(hsl.h, hsl.s * 0.58, THREE.MathUtils.clamp(hsl.l, 0.48, 0.6), THREE.SRGBColorSpace);
+  return c.lerp(BRASS_LIGHT, 0.26);
+}
 
 /**
  * "Sinergie d'Archivio" on the table: every active synergy becomes a chain of dual-shell luminous
@@ -300,7 +317,7 @@ export class SynergyEngine {
     const density = floatUniform(Math.max(1.5, dist * 0.9));
     const speed = floatUniform(0.35 + (lane % 3) * 0.07);
     const arcLen = floatUniform(len);
-    const color = uniform(new THREE.Color(link.color));
+    const color = uniform(archiveTone(link.color));
     const mat = new THREE.MeshBasicNodeMaterial({
       transparent: true,
       depthWrite: false,
@@ -341,12 +358,12 @@ export class SynergyEngine {
       .add(isSheath.mul(sheathMask))
       .add(isSocket.mul(sockPulse).mul(facet.mul(0.7).add(0.55)));
 
-    mat.colorNode = tint.mul(baseGlow).add(hot).mul(shellGain).mul(emphasis).mul(1.6);
+    mat.colorNode = tint.mul(baseGlow).add(hot).mul(shellGain).mul(emphasis).mul(1.15);
     mat.opacityNode = max(draw, head)
       .mul(ends)
       .mul(opacity)
       .mul(this.globalLevel)
-      .mul(isCore.mul(0.9).add(isSheath.mul(0.62)).add(isSocket.mul(0.95)))
+      .mul(isCore.mul(0.9).add(isSheath.mul(0.48)).add(isSocket.mul(0.95)))
       .mul(float(0.6).add(packets.mul(0.4)).add(wave.mul(0.6)).clamp(0, 1));
 
     const mesh = new THREE.Mesh(geo, mat);

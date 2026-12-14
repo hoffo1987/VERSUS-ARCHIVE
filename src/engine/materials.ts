@@ -39,12 +39,13 @@ import {
   normalViewGeometry,
   tangentView,
   bitangentView,
+  clamp,
 } from 'three/tsl';
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 import { tableTextures } from './tableTextures';
 import { crisp, pixelScale } from './detail';
 import { MARKS_AREA, WEAR_TILE, tableMarks, tableWear } from './tableGraphics';
-import { PEDESTAL, WORKS } from './layout';
+import { PEDESTAL, PLINTH, TABLE, WORKS } from './layout';
 import { DEVICE } from './device';
 
 /**
@@ -243,9 +244,10 @@ const KNURL_GAIN = 2.0;
 
 /**
  * Light of the table's own fixtures that no scene light carries (set by SceneManager, dimmed with the room).
- * `frontFill`: the cove strip under the front lip, washing the fascia below it.
+ * `frontFill`: the cove strip under the front lip, washing the fascia below it (and mirrored in the floor).
+ * `foot`: the cove strip round the plinth's foot, spilling on the floor round it.
  */
-export const TABLE_LIGHT = { frontFill: uniform(1) };
+export const TABLE_LIGHT = { frontFill: uniform(1), foot: uniform(1) };
 /** World y of the cove strip under the front lip (the fascia it lights hangs below it). */
 export const FRONT_COVE_Y = -0.44;
 
@@ -850,17 +852,93 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
   return m;
 }
 
-/** Matte anthracite vault floor: architectural tiles, brass/graphite joints, a grazing sheen that catches the table's lights. */
+/** Signed distance (world units, on the floor's plane) from `q` to a rectangle centred on (cx, cz), half-sides hx, hz. */
+function boxDistance(q: Vec2Node, cx: number, cz: number, hx: number, hz: number): FloatNode {
+  const d = abs(q.sub(vec2(cx, cz))).sub(vec2(hx, hz));
+  return length(max(d, vec2(0.0))).add(min(max(d.x, d.y), 0.0)) as unknown as FloatNode;
+}
+
+/**
+ * How much of the room's ambient light reaches the floor at `q` (its `aoNode`: only the hemisphere, the environment
+ * and the bounce dim, the lamps' own light and shadows stay as they are). Under the table the floor sees a sliver of
+ * the room; the plinth's foot, the walls' dados and the pillars' bases stand on it with a contact shadow. Without it
+ * the table's foot met an evenly lit floor, and the monolith read as floating over it.
+ */
+function floorOcclusion(q: Vec2Node): FloatNode {
+  const under = boxDistance(q, 0, (TABLE.minZ + TABLE.maxZ) / 2, TABLE.maxX, (TABLE.maxZ - TABLE.minZ) / 2);
+  const table = mix(float(0.38), float(1.0), smoothstep(-2.0, 2.4, under));
+  const foot = float(1).sub(exp(max(boxDistance(q, 0, PLINTH.z, PLINTH.footW / 2, PLINTH.footD / 2), 0.0).div(-0.3)).mul(0.6));
+  const ax = abs(q.x);
+  // the dados at the foot of the back and side walls, the pillars' bases (back row and the pair by the camera)
+  const walls = float(1)
+    .sub(exp(max(q.y.add(16.64), 0.0).div(-0.6)).mul(0.45))
+    .mul(float(1).sub(exp(max(float(25.14).sub(ax), 0.0).div(-0.6)).mul(0.45)));
+  const back = min(boxDistance(vec2(ax, q.y), 8.5, -11.5, 0.87, 0.87), boxDistance(vec2(ax, q.y), 16, -11.5, 0.87, 0.87));
+  const pillars = float(1)
+    .sub(exp(max(back, 0.0).div(-0.45)).mul(0.5))
+    .mul(float(1).sub(exp(max(boxDistance(vec2(ax, q.y), 19, 1.5, 0.75, 0.75), 0.0).div(-0.45)).mul(0.5)));
+  return table.mul(foot).mul(walls).mul(pillars) as unknown as FloatNode;
+}
+
+/**
+ * The plinth's cove strip on the floor: it runs round the plinth's body on the foot (front and sides, not the back),
+ * so its light clears the foot's edge and lands just beyond it, warm, gone within a couple of units.
+ */
+function footSpill(q: Vec2Node): FloatNode {
+  const d = max(boxDistance(q, 0, PLINTH.z, PLINTH.footW / 2, PLINTH.footD / 2), 0.0);
+  const backEdge = PLINTH.z - PLINTH.d / 2;
+  const lit = smoothstep(backEdge - 0.3, backEdge + 0.6, q.y);
+  return smoothstep(0.0, 0.3, d).mul(exp(d.div(-0.65))).mul(lit).mul(TABLE_LIGHT.foot) as unknown as FloatNode;
+}
+
+/**
+ * The table's front mirrored in the sealed floor, traced: the line of sight reflected by the floor climbs back to the
+ * plane of the fascia, and where it lands on the band the cove strip washes (FRONT_COVE_Y down to the table's
+ * bottom, brightest under the strip, see frontFill) the floor shows that light, by Schlick's fresnel. The farther the
+ * reflected ray travels, the softer the band's edges (the floor is not a mirror). One light, no second view of the
+ * scene: a warm smear under the table's edge at low angles, a breath of it from above.
+ */
+function fasciaMirror(rough: FloatNode): Vec3Node {
+  const p = positionWorld;
+  const ray = p.sub(cameraPosition);
+  const v = ray.div(max(length(ray), 1e-3));
+  const face = TABLE.maxZ + 0.03;
+  // reflected direction (v.x, −v.y, v.z): from the floor in front of the table, heading back to it when v.z < 0
+  const rz = min(v.z, -0.001);
+  const t = max(p.z.sub(face), 0.0).div(rz.negate());
+  const hx = p.x.add(v.x.mul(t));
+  const hy = p.y.sub(v.y.mul(t));
+  const blur = t.mul(0.07).add(0.03);
+  const below = hy.sub(FRONT_COVE_Y);
+  const wash = exp(min(below, 0.0).mul(2.6))
+    .mul(smoothstep(blur, blur.negate(), below))
+    .mul(smoothstep(TABLE.bottomY - 0.5, TABLE.bottomY, hy.sub(blur)));
+  const span = smoothstep(blur.mul(2).add(TABLE.maxX - 0.2), float(TABLE.maxX - 0.6), abs(hx));
+  const heading = smoothstep(-0.02, -0.12, v.z).mul(step(face, p.z));
+  const cos = clamp(v.y.negate(), 0.0, 1.0);
+  const fresnel = float(1).sub(cos).pow(5.0).mul(0.96).add(0.04);
+  const glossy = smoothstep(0.75, 0.3, rough);
+  return color('#FFD9AE')
+    .mul(wash.mul(span).mul(heading).mul(fresnel).mul(glossy).mul(TABLE_LIGHT.frontFill).mul(0.55)) as unknown as Vec3Node;
+}
+
+/**
+ * Sealed dark concrete floor of the vault (Ando's grey, darkened and polished): architectural tiles, brass/graphite
+ * joints, a sheen that catches the table's lights. Dark enough to keep the vault's mood, light enough that the side
+ * lights leave their pools on it and the table stands on it: the ambient light sinks under the table and at the foot
+ * of what stands on it (floorOcclusion), the plinth's cove spills round its foot (footSpill), and the front of the
+ * table is mirrored in it (fasciaMirror).
+ */
 export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
   const m =
     detail === 'full'
       ? new THREE.MeshPhysicalNodeMaterial({
-          metalness: 0.06,
-          roughness: 0.46,
-          clearcoat: 0.16,
-          clearcoatRoughness: 0.4,
+          metalness: 0.05,
+          roughness: 0.42,
+          clearcoat: 0.2,
+          clearcoatRoughness: 0.34,
         })
-      : new THREE.MeshStandardNodeMaterial({ metalness: 0.06, roughness: 0.45 });
+      : new THREE.MeshStandardNodeMaterial({ metalness: 0.05, roughness: 0.42 });
   const p = positionWorld;
   const tile = fract(vec2(p.x.div(3.6), p.z.div(3.6)));
   const jx = min(tile.x, float(1.0).sub(tile.x));
@@ -872,12 +950,15 @@ export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.Mesh
   const q = vec2(p.x, p.z);
   const blotch = fbm(q.mul(0.35));
   const fine = n2(q.mul(42.0));
-  const stoneCol = color('#0E0F11').mul(float(1.0).add(blotch.mul(0.1)).sub(joint.mul(0.35)));
+  const stoneCol = color('#363430').mul(float(1.0).add(blotch.mul(0.12)).sub(joint.mul(0.45)));
   m.colorNode = mix(stoneCol, color('#6E5B3B'), brassInlay.mul(0.55));
-  m.roughnessNode = mix(float(0.44).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.72);
-  m.metalnessNode = mix(float(0.08), float(0.85), brassInlay.mul(0.6));
+  const rough = mix(float(0.4).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.72);
+  m.roughnessNode = rough;
+  m.metalnessNode = mix(float(0.06), float(0.85), brassInlay.mul(0.6));
   const height = blotch.mul(0.01).add(fine.mul(0.0008)).sub(joint.mul(0.0025));
   m.normalNode = proceduralBump(height, 1.0);
+  m.aoNode = floorOcclusion(q);
+  m.emissiveNode = stoneCol.mul(color('#FFE0B5')).mul(footSpill(q).mul(3.2)).add(fasciaMirror(rough as unknown as FloatNode));
   m.name = 'floor';
   return m;
 }

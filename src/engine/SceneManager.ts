@@ -30,6 +30,13 @@ import {
   color,
   texture,
   mix,
+  Fn,
+  cameraPosition,
+  reference,
+  renderGroup,
+  select,
+  min,
+  fog as fogged,
 } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -73,6 +80,7 @@ import {
   panelBounds,
   scoreLedPosition,
   WORKS,
+  PLINTH,
   type PlayerId,
 } from './layout';
 import {
@@ -1270,9 +1278,15 @@ export class SceneManager implements DiegeticTable {
   private readonly tablePoint = new THREE.Vector3();
   private readonly hitMeshes: THREE.Mesh[] = [];
   private ambienceLevel = 1;
-  private readonly baseSide = 420;
-  private readonly baseHemi = 0.27;
-  private readonly baseFogDensity = 0.021;
+  private readonly baseSide = 430;
+  /**
+   * The flat fill is kept low: the room is dark and the light comes from fixtures (the key over the pedestal, the
+   * side spots, the coves, the fissure), so a face turned from them sinks instead of holding a uniform grey.
+   */
+  private readonly baseHemi = 0.12;
+  private readonly baseFill = 0.1;
+  private readonly fill: THREE.DirectionalLight;
+  private readonly baseFogDensity = 0.018;
   readonly fogBase = new THREE.Color('#090A0C');
   private readonly mats: SceneMaterials;
 
@@ -1282,6 +1296,12 @@ export class SceneManager implements DiegeticTable {
     scene.background = new THREE.Color('#090A0C');
     this.fog = new THREE.FogExp2(this.fogBase.getHex(), this.baseFogDensity);
     scene.fog = this.fog;
+    // ...drawn as a height fog (it takes the place of the FogExp2's own node): the room's haze, whose colour and
+    // density hazePulse still tweens on the FogExp2, plus a layer of still air on the floor, see floorMist
+    (scene as unknown as { fogNode: THREE.Node }).fogNode = fogged(
+      reference('color', 'color', this.fog).setGroup(renderGroup),
+      floorMist(reference('density', 'float', this.fog).setGroup(renderGroup)),
+    );
 
     // PBR reflections from a tailored vault light-box (buildVaultEnvironment) instead of three's RoomEnvironment:
     // warm louvers and brass rim strips give the metals crisp edges, and its dark zone along the overhead-front
@@ -1316,7 +1336,8 @@ export class SceneManager implements DiegeticTable {
     scene.add(this.panelSweep.mesh);
 
     // ── lights
-    this.hemi = new THREE.HemisphereLight('#C8C5BF', '#0A0A0C', this.baseHemi);
+    // a cool sky against the warm fixtures: what the fill alone reaches reads as shade, not as a second key
+    this.hemi = new THREE.HemisphereLight('#B4B9C2', '#060607', this.baseHemi);
     scene.add(this.hemi);
 
     this.key = new KeyLight(this.mats.brass, this.mats.steel);
@@ -1332,7 +1353,8 @@ export class SceneManager implements DiegeticTable {
     const mkSide = (player: PlayerId): THREE.SpotLight => {
       const sign = player === 0 ? -1 : 1;
       const col = player === 0 ? '#FFE2CC' : '#E1E8FF';
-      const s = new THREE.SpotLight(col, this.baseSide, 0, 0.55, 0.85, 2);
+      // a firmer penumbra: a pool on each deck that falls off towards the table's ends and the floor
+      const s = new THREE.SpotLight(col, this.baseSide, 0, 0.55, 0.72, 2);
       s.position.set(sign * 9.5, 10.5, 6.5);
       s.target.position.set(sign * 4.7, 0, -0.1);
       s.castShadow = true;
@@ -1374,9 +1396,11 @@ export class SceneManager implements DiegeticTable {
       }
     }
 
-    const fill = new THREE.DirectionalLight('#FFF3E6', 0.24);
+    // the front fill only lifts the faces the camera sees (the fascia, the slabs' fronts); it dims with the room
+    const fill = new THREE.DirectionalLight('#FFF3E6', this.baseFill);
     fill.position.set(0, 6, 14);
     scene.add(fill);
+    this.fill = fill;
 
     for (const l of Object.values(this.lensLights)) {
       l.name = 'lens-light';
@@ -1448,11 +1472,11 @@ export class SceneManager implements DiegeticTable {
 
     // Stepped recessed brutalist plinth under the table (it never casts: it always sits in the table's shadow)
     const plinthH = TABLE.bottomY - TABLE.floorY;
-    const plinthD = 3.4;
-    const plinthW = len - 3.2;
-    const plinthZ = -0.2;
+    const plinthD = PLINTH.d;
+    const plinthW = PLINTH.w;
+    const plinthZ = PLINTH.z;
     addMesh(trim, new THREE.BoxGeometry(plinthW, plinthH, plinthD), m.concreteDark, 0, (TABLE.bottomY + TABLE.floorY) / 2, plinthZ);
-    addMesh(trim, new THREE.BoxGeometry(len - 2.4, 0.18, 4.1), m.chassis, 0, TABLE.floorY + 0.09, plinthZ);
+    addMesh(trim, new THREE.BoxGeometry(PLINTH.footW, PLINTH.footH, PLINTH.footD), m.chassis, 0, TABLE.floorY + PLINTH.footH / 2, plinthZ);
     const footTop = TABLE.floorY + 0.185 + 0.012;
     addMesh(trim, new THREE.BoxGeometry(len - 2.36, 0.024, 4.14), m.brass, 0, footTop - 0.012, plinthZ);
 
@@ -1859,21 +1883,28 @@ export class SceneManager implements DiegeticTable {
     // side pillars closer to camera, deep in shadow
     for (const sign of [-1, 1]) addMesh(parts, pillarGeo, m.concreteDark, sign * 19, TABLE.floorY + 15, 1.5);
 
-    // Light slits in the back wall (raking light fissures) framed by precision brass architectural reveals
-    const jambGeo = new THREE.BoxGeometry(0.045, 22.2, 0.28);
+    // The light fissure in the back wall: a cut through the concrete between two blackened steel reveals that stand
+    // proud of the wall. Daylight leaks in low: brightest just above the dado and gone by the backboard's height, so
+    // above it the cut is a dark seam in the shade of its reveals. Across, the light comes from deep inside the cut,
+    // soft at its lips. (A lacquered thread that glowed all the way up between two brass jambs read as a 1 px neon
+    // line splitting every frame of the duel in two.)
+    const jambGeo = new THREE.BoxGeometry(0.07, 22.2, 0.42);
     for (const x of SLIT_X) {
-      const wSlit = 0.13;
+      const wSlit = SLIT_W;
       const h = emissiveMaterial('#FFE7C6', SLIT_GLOW);
-      // daylight leaking in low and dying upwards: brightest just above the floor, a faint thread under the beams
-      // (a uniform bar read as a neon tube splitting the showdown frame in two)
+      // the depth of the cut: no albedo and no lacquer to catch the room in
+      h.material.colorNode = color('#030303');
+      h.material.clearcoat = 0;
+      h.material.roughness = 1;
       const ly = positionLocal.y.add(11);
-      const leak = smoothstep(0.0, 1.2, ly).mul(exp(ly.div(-4.5)).mul(0.94).add(0.06));
-      h.material.emissiveNode = (h.material.emissiveNode as THREE.Node<'vec3'>).mul(leak);
+      const rise = smoothstep(0.0, 1.2, ly).mul(exp(ly.div(-2.4)));
+      const across = float(1).sub(smoothstep(0.2, 1.0, abs(positionLocal.x).div(wSlit / 2)));
+      h.material.emissiveNode = (h.material.emissiveNode as THREE.Node<'vec3'>).mul(rise.mul(across.mul(0.85).add(0.15)));
       const slit = new THREE.Mesh(new THREE.BoxGeometry(wSlit, 22, 0.2), h.material);
       slit.position.set(x, TABLE.floorY + 13, wallZ + 0.02);
       this.scene.add(slit);
       this.slits.push(h);
-      for (const sx of [-1, 1]) addMesh(parts, jambGeo, m.brass, x + sx * (wSlit / 2 + 0.025), TABLE.floorY + 13, wallZ + 0.06);
+      for (const sx of [-1, 1]) addMesh(parts, jambGeo, m.hardware, x + sx * (wSlit / 2 + 0.035), TABLE.floorY + 13, wallZ + 0.21);
     }
 
     // Coffered Tadao Ando ceiling: 5 monumental beams across the room, and 2 purlins running from the back wall's
@@ -2210,6 +2241,7 @@ export class SceneManager implements DiegeticTable {
     this.ambienceLevel = level;
     const accent = Math.max(0.2, level);
     gsap.to(this.hemi, { intensity: this.baseHemi * level, duration, overwrite: true });
+    gsap.to(this.fill, { intensity: this.baseFill * level, duration, overwrite: true });
     for (const s of this.sideLights) gsap.to(s, { intensity: this.baseSide * level, duration, overwrite: true });
     gsap.to(this.washLevel, { value: level, duration, overwrite: true });
     gsap.to(this.archive.level, { value: Math.max(0.12, level), duration, overwrite: true });
@@ -2220,6 +2252,7 @@ export class SceneManager implements DiegeticTable {
     gsap.to(this.plinthGlow.intensity, { value: PLINTH_GLOW * accent, duration, overwrite: true });
     gsap.to(this.coveGlow.intensity, { value: COVE_GLOW * accent, duration, overwrite: true });
     gsap.to(TABLE_LIGHT.frontFill, { value: accent, duration, overwrite: true });
+    gsap.to(TABLE_LIGHT.foot, { value: accent, duration, overwrite: true });
     for (const e of this.enamels) gsap.to(e.intensity, { value: ENAMEL_GLOW * accent, duration, overwrite: true });
     gsap.to(this.circuitAmbient, { value: Math.max(0.25, level), duration, overwrite: true });
     gsap.to(this.wells, { ambient: Math.max(0.25, level), duration, overwrite: true });
@@ -2324,7 +2357,39 @@ export class SceneManager implements DiegeticTable {
 const WALL_Z = -17;
 /** One fissure, behind the duel: the side bays hold the archive now. */
 const SLIT_X = [0] as const;
+/** Width of the cut (its light is soft across it: the lit core is about half of it). */
+const SLIT_W = 0.3;
 const SLIT_GLOW = 1.7;
+
+/**
+ * The layer of still air on the vault's floor: its density at the floor and how fast it thins with height. The
+ * far floor and the walls' feet sink into the dark, the table and the air above it stay clear.
+ */
+const FLOOR_MIST = { density: 0.11, height: 1.1 };
+
+/**
+ * Fog factor of the vault (`scene.fogNode`): the room's haze (exponential squared, of `density`, along the line of
+ * sight) and the floor's layer, whose density falls off as e^(−h / FLOOR_MIST.height) above the floor: its optical
+ * depth along the line of sight has a closed form, so it costs a handful of instructions per fragment.
+ */
+function floorMist(density: THREE.Node<'float'>): THREE.Node<'float'> {
+  return Fn(() => {
+    const dist = length(positionWorld.sub(cameraPosition));
+    const room = density.mul(dist);
+    const haze = float(1).sub(exp(room.mul(room).negate()));
+    const H = FLOOR_MIST.height;
+    const yc = max(cameraPosition.y.sub(TABLE.floorY), 0.0);
+    const yp = max(positionWorld.y.sub(TABLE.floorY), 0.0);
+    const ec = exp(yc.div(-H));
+    const ep = exp(yp.div(-H));
+    const dy = yp.sub(yc);
+    // ∫ e^(−y/H) ds over the line of sight, per unit of its length: (e(yc) − e(yp)) · H / Δy, or e(yp) when level
+    const safe = select(dy.greaterThanEqual(0.0), max(dy, 0.001), min(dy, -0.001));
+    const along = mix(ep, ec.sub(ep).mul(H).div(safe), smoothstep(0.002, 0.02, abs(dy)));
+    const mist = float(1).sub(exp(along.mul(dist).mul(FLOOR_MIST.density).negate()));
+    return float(1).sub(float(1).sub(haze).mul(float(1).sub(mist)));
+  })() as THREE.Node<'float'>;
+}
 
 /**
  * What shows between the slats of a vent: the dark of the table's inside, and deep in it the glow of what runs

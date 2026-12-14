@@ -839,11 +839,15 @@ export class Showdown {
     this.sm.setScore(w, Math.min(7, s.scores[w]));
     this.vfx.music?.playPhase('victory', { loop: false, delay: 2.0, fadeIn: 1.4 });
     fx.sfx('match_victory', { volume: 1 });
-    fx.haze(col, 1.4, 2.2);
-    fx.flash(col, 0.35, 0.6);
+    // the winner's colour tints the room's warm light, it never floods it: the key stays a warm white leaning to the
+    // side's colour, the haze and the flash only breathe it (in the side's pure colour, the key and a haze at full
+    // strength washed the whole frame red or blue, slabs, portraits and the vault behind them)
+    const tint = (k: number): string => `#${new THREE.Color('#FFE9CF').lerp(new THREE.Color(col), k).getHexString()}`;
+    fx.haze(col, 0.55, 2.2);
+    fx.flash(tint(0.4), 0.16, 0.6);
     fx.shock(slotCenter(w, 5), { strength: 0.03, duration: 1.0, radius: 1.2 });
-    this.sm.key.setColor(col, 0.8);
-    this.sm.key.setIntensity(1.35, 0.8);
+    this.sm.key.setColor(tint(0.3), 0.8);
+    this.sm.key.setIntensity(1.3, 0.8);
 
     // the winner's score rail runs a victory chase, the loser's goes dark
     this.sm.scoreWave(w, '#FFE7A8', 3);

@@ -26,6 +26,20 @@ export const TABLE = {
 } as const;
 
 /**
+ * The stepped plinth the table stands on: its concrete body and the chassis foot it stands in (centred on x = 0, at
+ * z). The cove strip runs round the body on the foot (front and sides); the floor paints the strip's light and the
+ * foot's contact shadow from these (`floorMaterial`).
+ */
+export const PLINTH = {
+  w: TABLE.maxX - TABLE.minX - 3.2,
+  d: 3.4,
+  z: -0.2,
+  footW: TABLE.maxX - TABLE.minX - 2.4,
+  footD: 4.1,
+  footH: 0.18,
+} as const;
+
+/**
  * The backboard's housing behind the table (`ui/instruments/Backboard`): its foot, how far it leans back, its size and
  * the height of its middle along the lean. A slab knocked out of a duel is thrown against it (`engine/Physics`).
  */
