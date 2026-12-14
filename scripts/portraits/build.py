@@ -350,7 +350,7 @@ class Studio:
             self.matter = Matter()
         return self.matter(rgb_img)
 
-    def run(self, cid: str, legacy: dict, ov: dict) -> dict:
+    def run(self, cid: str, medium: str, legacy: dict, ov: dict) -> dict:
         src = np.asarray(Image.open(os.path.join(CACHE, legacy['file'])).convert('RGBA'), dtype=np.float32) / 255.0
         H, W = src.shape[:2]
         rx, ry, rw, rh = (int(round(v)) for v in legacy['region'])
@@ -382,6 +382,10 @@ class Studio:
 
         rgb_reg = reg[..., :3]
         style, flat = style_of(rgb_reg, a)
+        if style != 'pixel':
+            # anime is drawn; elsewhere only very flat art (cartoons) is: comics, renders and photos take the
+            # general upscaler, which keeps texture the anime model would paint over
+            style = 'drawn' if medium == 'anime' or flat > 0.86 else 'render'
         style = ov.get('style', style)
 
         # 2. head (region coordinates → source coordinates)
@@ -402,15 +406,24 @@ class Studio:
                 if inside:
                     face = max(inside, key=lambda f: f[4])
             else:
-                face = pick_head(faces, a)
+                # a face without a head around it: only a confident one (a mascot's eyes fool the detector)
+                face = pick_head([f for f in faces if f[4] >= 0.6], a)
             shift = lambda b: (b[0] + rx, b[1] + ry, b[2] + rx, b[3] + ry, b[4])  # noqa: E731
             head = shift(head) if head else None
             face = shift(face) if face else None
-        if head and not face:
+        if head and 'face' not in ov:
+            # the face as the head box tells it; with a detected face too, the size is their geometric mean: the
+            # face detector (trained on anime) boxes a realistic face tighter, big hair inflates the head box
             hx0, hy0, hx1, hy1, conf = head
-            fs = FACE_OF_HEAD * math.sqrt((hx1 - hx0) * (hy1 - hy0))
-            fcx, fcy = (hx0 + hx1) / 2, hy0 + FACE_IN_HEAD * (hy1 - hy0)
-            face = (fcx - fs / 2, fcy - fs / 2, fcx + fs / 2, fcy + fs / 2, conf * 0.9)
+            hs = FACE_OF_HEAD * math.sqrt((hx1 - hx0) * (hy1 - hy0))
+            if face:
+                fx0, fy0, fx1, fy1, fconf = face
+                fcx, fcy = (fx0 + fx1) / 2, (fy0 + fy1) / 2
+                fs = math.sqrt(hs * math.sqrt((fx1 - fx0) * (fy1 - fy0)))
+                face = (fcx - fs / 2, fcy - fs / 2, fcx + fs / 2, fcy + fs / 2, fconf)
+            else:
+                fcx, fcy = (hx0 + hx1) / 2, hy0 + FACE_IN_HEAD * (hy1 - hy0)
+                face = (fcx - hs / 2, fcy - hs / 2, fcx + hs / 2, fcy + hs / 2, conf * 0.9)
 
         # 3. frame
         size_k = ov.get('size', 1.0)
@@ -498,7 +511,7 @@ class Studio:
             info['face'] = [round(((fx0 + fx1) / 2 - frame.x) / frame.w, 4), round(((fy0 + fy1) / 2 - frame.y) / frame.h, 4),
                             round(math.sqrt((fx1 - fx0) * (fy1 - fy0)) / frame.h, 4)]
         debug = {'frame': frame.list(), 'scale': round(float(scale), 3), 'matte': matted, 'cut': [k for k, v in cut.items() if v],
-                 'flat': round(flat, 3), 'up': upscaled, 'heads': len(found), 'faces': len(faces), 'conf': round(face[4], 3) if face else 0, 'via': 'face' if face and (not head or face[4] != head[4] * 0.9) else ('head' if head else 'whole')}
+                 'flat': round(flat, 3), 'up': upscaled, 'heads': len(found), 'faces': len(faces), 'conf': round(face[4], 3) if face else 0, 'via': ('face' if face[4] != head[4] * 0.9 else 'head') if head and face else ('face' if face else 'whole')}
         return info, debug, rgba, packed
 
 
@@ -547,6 +560,7 @@ def main():
     log_path = os.path.join(CACHE, 'build-log.json')
     log = json.load(open(log_path)) if os.path.exists(log_path) else {}
     ids = [c['id'] for c in roster]
+    media = {c['id']: c['medium'] for c in roster}
     if args.only:
         want = args.only.split(',')
         ids = [i for i in ids if i in want]
@@ -558,7 +572,7 @@ def main():
     for n, cid in enumerate(todo, 1):
         t = time.time()
         try:
-            info, debug, rgba, packed = studio.run(cid, legacy[cid], {k: v for k, v in overrides.get(cid, {}).items() if not k.startswith('_')})
+            info, debug, rgba, packed = studio.run(cid, media[cid], legacy[cid], {k: v for k, v in overrides.get(cid, {}).items() if not k.startswith('_')})
         except Exception as e:  # keep going: the log says who failed
             import traceback
             traceback.print_exc()
