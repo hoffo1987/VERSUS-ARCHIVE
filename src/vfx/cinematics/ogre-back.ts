@@ -721,6 +721,10 @@ const ogreBack: CinematicDef = {
       fx.burst({ count: 12, at: [p.x, p.y + 0.1, p.z], ring: { radius: [0.5, 1.0], axis: 'y' }, velocity: { radial: [1.5, 3] }, life: [0.5, 0.8], size: [0.4, 0.7], endScale: 2, color: [DUST, DUST_DARK], shape: 'smoke', blend: 'alpha', intensity: 0.5 });
     }, [], T_LAND);
     c.tableQuake(T_LAND + 0.02, { height: 0.12, tilt: 0.1, duration: 0.45, stagger: 0.02 });
+    // the blast takes the treaty with it
+    tl.to([treaty.position, seal.position], { x: '+=1.1', z: '+=0.75', duration: 0.45, ease: 'power2.out' }, T_LAND + 0.03);
+    tl.to([treatyMat, sealMat], { opacity: 0, duration: 0.35, ease: 'power1.in' }, T_LAND + 0.13);
+    tl.set([treaty, seal], { visible: false }, T_LAND + 0.5);
     c.heroFrame(T_HERO, { color: BLOOD, flareColor: '#FFD9C8' });
     // the predator's eyes catch a red glint
     tl.call(() => {

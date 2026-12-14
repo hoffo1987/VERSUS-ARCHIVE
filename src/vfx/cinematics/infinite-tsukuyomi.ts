@@ -1233,6 +1233,8 @@ const infiniteTsukuyomi: CinematicDef = {
     tl.to(moon.haloInten, { value: 0.4, duration: 0.3, ease: 'power1.in' }, T_EYE_CLOSE);
     tl.to(moon.sky.position, { y: MOON_HALO[1] - 2.4, duration: 0.6, ease: 'power2.in' }, T_FADE + 0.04);
     tl.to(moon.op, { value: 0, duration: 0.55, ease: 'power1.in' }, T_FADE + 0.04);
+    // (it writes depth: even unseen it would cut the shaft of light behind it)
+    tl.set(moon.sky, { visible: false }, T_FADE + 0.64);
     tl.to(roots.wither, { value: 1, duration: 0.45, ease: 'power2.in' }, T_FADE);
     tl.to(bones.ash, { value: 1.05, duration: 0.45, ease: 'power1.in' }, T_FADE);
     for (const [dt, upper] of [

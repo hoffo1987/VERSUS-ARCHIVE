@@ -1,6 +1,63 @@
 {
-  "dio-brando": {
-    "matte": "model",
-    "_": "la sorgente ha già un alpha, ma tiene il cielo stellato dietro di lui"
-  }
+ "inosuke-hashibira": {
+  "head": [
+   216,
+   60,
+   446,
+   250
+  ],
+  "_": "la maschera da cinghiale non è una testa per il rilevatore: inquadrato intero e piccolo"
+ },
+ "master-chief": {
+  "head": [
+   400,
+   20,
+   650,
+   250
+  ],
+  "_": "il casco non ha un volto per il rilevatore: inquadrato intero e piccolo"
+ },
+ "team-rocket": {
+  "fit": "whole",
+  "_": "sono in tre (Jessie, James e Meowth): il rilevatore inquadrava solo James"
+ },
+ "neo-cortex": {
+  "face": [
+   440,
+   560,
+   830,
+   1010
+  ],
+  "_": "il cranio enorme gonfia la testa trovata: il volto a mano, se no esce intero e minuscolo"
+ },
+ "mugman": {
+  "fit": "whole",
+  "_": "mascotte: il volto è tutta la tazza, inquadrato sul volto esce minuscolo"
+ },
+ "ciuchino": {
+  "fit": "whole",
+  "_": "il muso lungo inganna il rilevatore: inquadrato sul volto esce piccolo"
+ },
+ "aurelion-sol": {
+  "head": [
+   570,
+   60,
+   950,
+   570
+  ],
+  "_": "testa di drago con la corona: il rilevatore prendeva il corpo"
+ },
+ "malenia": {
+  "head": [
+   400,
+   280,
+   560,
+   410
+  ],
+  "_": "elmo alato senza volto per il rilevatore: inquadrata intera e minuscola"
+ },
+ "peppino-spaghetti": {
+  "fit": "whole",
+  "_": "faccia enorme da cartone: inquadrato sul volto esce piccolo"
+ }
 }

@@ -54,7 +54,15 @@ async function runWorker(browser, slice, rows) {
         await page.evaluate((m) => window.__LAB.stepTo(m), reached);
         await page.screenshot({ path: path.join(outDir, shots.length > 1 ? `${id}@${f}.png` : `${id}.png`) });
       }
-      await page.evaluate((m) => window.__LAB.stepTo(m), Math.max(reached, total + 2400));
+      // speed ramps and hit-stops stretch the real playback past the timeline (up to 1.6 s): the 2.4 s its last
+      // effects get to fade count from the moment the entrance really finishes, as in fx-snap
+      let end = Math.max(reached, total);
+      await page.evaluate((m) => window.__LAB.stepTo(m), end);
+      for (let extra = 0; extra < 12000 && !(await page.evaluate(() => window.__LAB.audit().finished)); extra += 250) {
+        end += 250;
+        await page.evaluate((m) => window.__LAB.stepTo(m), end);
+      }
+      await page.evaluate((m) => window.__LAB.stepTo(m), end + 2400);
       const audit = await page.evaluate(() => window.__LAB.audit());
       let skipAudit = null;
       if (doSkip) {
