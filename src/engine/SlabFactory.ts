@@ -1287,6 +1287,9 @@ export interface SlabWarmHooks {
   upload(texture: THREE.Texture): void;
 }
 
+/** A portrait that keeps its own scene (the manifest's `bg`): the slab shows it whole, not as a cut-out. */
+const isFullArt = (spec: SlabSpec): boolean => portraitFrame(spec.id)?.bg === 1;
+
 export class SlabFactory {
   private readonly cache = new Map<string, Promise<THREE.Texture>>();
   private readonly resolved = new Map<string, THREE.Texture>();
@@ -1436,8 +1439,8 @@ export class SlabFactory {
   create(spec: SlabSpec): Slab {
     const cached = this.resolved.get(spec.imagePath);
     const slab = new Slab(spec, cached ?? this.blank, this.depthOf(spec.imagePath));
-    if (cached) slab.fitPortrait(cached);
-    else slab.ready = this.loadPortrait(spec).then((t) => slab.setPortrait(t, this.depthOf(spec.imagePath), portraitFrame(spec.id)?.bg === 1));
+    if (cached) slab.setPortrait(cached, this.depthOf(spec.imagePath), isFullArt(spec));
+    else slab.ready = this.loadPortrait(spec).then((t) => slab.setPortrait(t, this.depthOf(spec.imagePath), isFullArt(spec)));
     return slab;
   }
 
@@ -1516,7 +1519,7 @@ export class SlabFactory {
   private async build(spec: SlabSpec): Promise<Slab> {
     const tex = await this.loadPortrait(spec);
     const slab = new Slab(spec, tex, this.depthOf(spec.imagePath));
-    slab.fitPortrait(tex);
+    slab.setPortrait(tex, this.depthOf(spec.imagePath), isFullArt(spec));
     if (this.warm) {
       try {
         await this.warm.compile(slab.group);
