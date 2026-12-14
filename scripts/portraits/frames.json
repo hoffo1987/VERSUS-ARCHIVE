@@ -41,5 +41,9 @@
  "mugman": {
   "fit": "whole",
   "_": "mascotte: il volto è tutta la tazza, inquadrato sul volto esce minuscolo"
+ },
+ "ciuchino": {
+  "fit": "whole",
+  "_": "il muso lungo inganna il rilevatore: inquadrato sul volto esce piccolo"
  }
 }
