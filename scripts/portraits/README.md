@@ -45,7 +45,7 @@ Su 4 core ci vogliono 10–30 s a personaggio (lo scontorno con BiRefNet è la p
 
 ## Correzioni a mano (`frames.json`)
 
-Per id, in pixel della sorgente intera: `face: [x0, y0, x1, y1]` o `head: [...]` (il volto o la testa su cui costruire l'inquadratura), `fit: "whole"` (inquadra tutto il soggetto), `size` (>1 stringe, <1 allarga), `dx`/`dy` (sposta il volto, in misure del volto), `region` (la parte della sorgente da usare), `uncut: ["bottom", …]` (lati da non trattare come tagli), `style` (`drawn` | `render` | `pixel`), `matte: "model"` (scontorna anche se la sorgente ha già un alpha), `nograde`. Le chiavi che cominciano con `_` sono note.
+Per id, in pixel della sorgente intera: `face: [x0, y0, x1, y1]` o `head: [...]` (il volto o la testa su cui costruire l'inquadratura), `fit: "whole"` (inquadra tutto il soggetto), `size` (>1 stringe, <1 allarga), `dx`/`dy` (sposta il volto, in misure del volto), `region` (la parte della sorgente da usare), `uncut: ["bottom", …]` (lati da non trattare come tagli), `cut: [...]` (lati tagliati che il test non vede: un soggetto che si assottiglia nel bordo), `bg: "keep" | "cut"` (tiene o toglie il fondo), `style` (`drawn` | `render` | `pixel`), `matte: "model"` (scontorna anche se la sorgente ha già un alpha), `nograde`. Le chiavi che cominciano con `_` sono note.
 
 ## Modelli
 

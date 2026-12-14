@@ -499,6 +499,8 @@ class Studio:
         cut = touches(a)
         for side in ov.get('uncut', []):
             cut[side] = False
+        for side in ov.get('cut', []):  # a cut the edge test misses (a subject that tapers into the edge)
+            cut[side] = True
         # a picture with a scene keeps it: the portrait fills the window, the frame never leaves the picture; a
         # cut-out (or a flat backdrop) stays a cut-out, its frame kept inside the sides the subject is cut by
         # (only an opaque picture has a scene: a transparent render the matte ran on anyway has nothing behind it)

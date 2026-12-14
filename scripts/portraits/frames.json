@@ -117,5 +117,13 @@
    370
   ],
   "_": "intero era piccolo e scuro: a busto, con il lanciarazzi"
+ },
+ "dexter": {
+  "cut": [
+   "bottom",
+   "left",
+   "right"
+  ],
+  "_": "busto con le gambe che si assottigliano nel bordo: il test non vede il taglio, e lui restava sospeso in alto"
  }
 }
