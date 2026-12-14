@@ -389,6 +389,14 @@ class Studio:
         return a
 
     def run(self, cid: str, medium: str, legacy: dict, ov: dict) -> dict:
+        times: dict[str, float] = {}
+        clock = [time.time()]
+
+        def tick(stage: str):  # seconds per stage, in the build log (where the time goes)
+            now = time.time()
+            times[stage] = round(times.get(stage, 0) + now - clock[0], 2)
+            clock[0] = now
+
         with open(os.path.join(CACHE, legacy['file']), 'rb') as f:
             source_hash = hashlib.md5(f.read()).hexdigest()[:12]
         src = np.asarray(Image.open(os.path.join(CACHE, legacy['file'])).convert('RGBA'), dtype=np.float32) / 255.0
@@ -415,6 +423,7 @@ class Studio:
             matted = 'birefnet'
         else:
             a = reg[..., 3].copy()
+        tick('matte')
         a = clean_matte(a)
         cut = touches(a)
         for side in ov.get('uncut', []):
@@ -465,6 +474,7 @@ class Studio:
                 fcx, fcy = (hx0 + hx1) / 2, hy0 + FACE_IN_HEAD * (hy1 - hy0)
                 face = (fcx - hs / 2, fcy - hs / 2, fcx + hs / 2, fcy + hs / 2, conf * 0.9)
 
+        tick('detect')
         # 3. frame
         size_k = ov.get('size', 1.0)
         if face:
@@ -504,6 +514,7 @@ class Studio:
             rgb = resample(crop_rgb, frame, ox, oy, (OUT_W, OUT_H), Image.LANCZOS)
             alpha = resample(crop_a, frame, ox, oy, (OUT_W, OUT_H), Image.LANCZOS)
             upscaled = 'lanczos'
+        tick('upscale')
         rgb = np.clip(rgb, 0, 1)
         alpha = np.clip(alpha, 0, 1)
         face_out = (((face[0] + face[2]) / 2 - frame.x) * scale, ((face[1] + face[3]) / 2 - frame.y) * scale) if face else None
@@ -511,8 +522,10 @@ class Studio:
         alpha[alpha < 2 / 255] = 0
 
         # 5. edges: colours under the matte without the old background
+        tick('fade')
         if style != 'pixel':
             rgb = np.clip(self.fg(rgb.astype(np.float64), alpha.astype(np.float64)), 0, 1).astype(np.float32)
+        tick('edges')
 
         # 6. grade
         if not ov.get('nograde') and style != 'pixel':
@@ -527,6 +540,7 @@ class Studio:
         height = height_field(depth, small_a)
         n = normals(height, RELIEF)
         packed = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, height], -1)
+        tick('depth')
 
         # exports
         rgba = np.concatenate([rgb, alpha[..., None]], -1)
@@ -538,6 +552,7 @@ class Studio:
         th = np.asarray(Image.fromarray((rgba * 255).astype(np.uint8), 'RGBA').resize((256, 307), Image.LANCZOS), np.float32) / 255
         save_webp(th, os.path.join(OUT, 'thumb', f'{cid}.webp'), 86, 100)
         save_webp(packed, os.path.join(OUT, 'depth', f'{cid}.webp'), 92)
+        tick('save')
 
         # the old frame's fractions → the new frame's: new = old·s + o, per axis
         if legacy.get('legacy'):
@@ -555,7 +570,8 @@ class Studio:
             info['face'] = [round(((fx0 + fx1) / 2 - frame.x) / frame.w, 4), round(((fy0 + fy1) / 2 - frame.y) / frame.h, 4),
                             round(math.sqrt((fx1 - fx0) * (fy1 - fy0)) / frame.h, 4)]
         debug = {'frame': frame.list(), 'scale': round(float(scale), 3), 'matte': matted, 'cut': [k for k, v in cut.items() if v],
-                 'flat': round(flat, 3), 'up': upscaled, 'heads': len(found), 'faces': len(faces), 'conf': round(face[4], 3) if face else 0, 'via': ('face' if face[4] != head[4] * 0.9 else 'head') if head and face else ('face' if face else 'whole')}
+                 'flat': round(flat, 3), 'up': upscaled, 'heads': len(found), 'faces': len(faces), 'conf': round(face[4], 3) if face else 0, 'via': ('face' if face[4] != head[4] * 0.9 else 'head') if head and face else ('face' if face else 'whole'),
+                 't': times}
         return info, debug, rgba, packed
 
 
