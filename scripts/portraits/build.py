@@ -39,6 +39,7 @@ import hashlib
 import json
 import math
 import os
+import resource
 import sys
 import time
 from dataclasses import dataclass
@@ -395,9 +396,12 @@ class Studio:
         times: dict[str, float] = {}
         clock = [time.time()]
 
-        def tick(stage: str):  # seconds per stage, in the build log (where the time goes)
+        peak: dict[str, int] = {}
+
+        def tick(stage: str):  # seconds per stage and the process's peak memory after it (MB), in the build log
             now = time.time()
             times[stage] = round(times.get(stage, 0) + now - clock[0], 2)
+            peak[stage] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
             clock[0] = now
 
         with open(os.path.join(CACHE, legacy['file']), 'rb') as f:
@@ -574,7 +578,7 @@ class Studio:
                             round(math.sqrt((fx1 - fx0) * (fy1 - fy0)) / frame.h, 4)]
         debug = {'frame': frame.list(), 'scale': round(float(scale), 3), 'matte': matted, 'cut': [k for k, v in cut.items() if v],
                  'flat': round(flat, 3), 'up': upscaled, 'heads': len(found), 'faces': len(faces), 'conf': round(face[4], 3) if face else 0, 'via': ('face' if face[4] != head[4] * 0.9 else 'head') if head and face else ('face' if face else 'whole'),
-                 't': times}
+                 't': times, 'mb': peak}
         return info, debug, rgba, packed
 
 
