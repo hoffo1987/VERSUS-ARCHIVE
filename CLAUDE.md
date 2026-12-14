@@ -204,11 +204,12 @@ src/
   ui/
     HUDController.ts    # Overlay editoriale, selezione slot, Reroll/Swap, Archive Gallery
 scripts/
-  fetch-portraits.mjs   # Script Node + Firecrawl per scaricare e validare tutti i ritratti
+  fetch-portraits.mjs   # Script Node + Firecrawl per trovare e validare le sorgenti dei ritratti
+  portraits/            # Studio dei ritratti: originali, scontorno, inquadratura, ingrandimento, rilievo (README.md)
   fetch-sfx.mjs         # Script Node + Firecrawl per scaricare e validare tutti gli SFX reali
 public/
   assets/
-    portraits/          # Immagini reali dei personaggi (<id>.webp/.jpg/.png)
+    portraits/          # Ritratti dello studio: <id>.webp 1040×1248, sd/, thumb/, depth/ (rilievo)
     sfx/                # File audio reali (.mp3/.ogg/.wav) - SOLO effetti sonori, ZERO musiche
 ```
 
@@ -262,8 +263,9 @@ export interface CharacterData {
 
 ### Pipeline Immagini Locali (Firecrawl)
 1. Usa **Firecrawl** per individuare URL immagine reali, puliti e centrati sul personaggio per tutto il roster.
-2. Esegui `scripts/fetch-portraits.mjs` per scaricare tutte le immagini in `public/assets/portraits/`, validando `content-type: image/*` e dimensione minima (> 4KB).
+2. Esegui `scripts/fetch-portraits.mjs` per trovare e validare le sorgenti (`content-type: image/*`, dimensione minima > 4KB; anteprime in `.cache/`).
 3. Per eventuali fallimenti (403/404), genera un elenco compatto dei soli ID mancanti ed esegui **un unico pass mirato di recupero** via Firecrawl fino a raggiungere il **100% di ritratti locali validi** (zero placeholder).
+4. **Studio dei ritratti** (`scripts/portraits/`, istruzioni in `scripts/portraits/README.md`): i ritratti che il gioco usa escono tutti dallo stesso studio. `fetch-originals.mjs` riscarica le sorgenti a piena risoluzione; `build.py` (Python, solo CPU, modelli ONNX o pesi letti come pesi) scontorna (BiRefNet), trova volto e testa (deepghs), inquadra tutti allo stesso modo (volto al centro, a 0,36 dell'altezza, grande 0,19; le mascotte intere), ingrandisce dove serve (Real-ESRGAN compatto, mai oltre 4×), ripulisce i bordi, uniforma l'esposizione e calcola il rilievo (Depth Anything V2). Escono quattro tagli: `<id>.webp` 1040×1248 (lastra e cinematiche), `sd/` 640×768 (telefoni), `thumb/` 256×307 (interfaccia), `depth/` 520×624 (normale in R,G, altezza in B), più `src/data/portraitFrames.json`: per ognuno la mappa dal vecchio 640×768 (su cui sono calibrate le cinematiche) al nuovo, il volto, lo stile. Correzioni a mano in `scripts/portraits/frames.json`; `npm run audit` controlla i quattro tagli.
 
 ---
 

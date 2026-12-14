@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Asset audit gate: 100% local portraits + 100% local SFX (+ variants) + 100% local music phase beds
+ * Asset audit gate: 100% local portraits (all four cuts of the portrait studio) + 100% local SFX (+ variants) + 100% local music phase beds
  * & fallback mood themes + 100% character theme manifest coverage.
  * Usage: node scripts/audit-assets.mjs
  */
@@ -21,6 +21,13 @@ const hasProbe = spawnSync('ffprobe', ['-version']).status === 0;
 
 const problems = [];
 let portraitsOk = 0;
+const PORTRAIT_CUTS = [
+  ['', 1040, 1248, true],
+  ['sd', 640, 768, true],
+  ['thumb', 256, 307, true],
+  ['depth', 520, 624, false],
+];
+const portraitFrames = JSON.parse(readFileSync(resolve(root, 'src/data/portraitFrames.json'), 'utf8'));
 for (const c of roster) {
   const p = resolve(root, 'public', c.imagePath.replace(/^\//, ''));
   if (!existsSync(p)) {
@@ -33,11 +40,19 @@ for (const c of roster) {
     continue;
   }
   try {
-    const m = await sharp(p).metadata();
-    if (m.format !== 'webp' || !m.width || !m.height) throw new Error(`format ${m.format}`);
+    // the studio's cuts (scripts/portraits/build.py): the slab's picture, the handheld one, the interface thumbnail,
+    // the relief map; every one a WebP of its exact size, the pictures cut out (alpha)
+    for (const [dir, w, h, alpha] of PORTRAIT_CUTS) {
+      const f = resolve(root, 'public/assets/portraits', dir, `${c.id}.webp`);
+      if (!existsSync(f)) throw new Error(`${dir || 'hd'} missing`);
+      const m = await sharp(f).metadata();
+      if (m.format !== 'webp' || m.width !== w || m.height !== h) throw new Error(`${dir || 'hd'} ${m.format} ${m.width}×${m.height}`);
+      if (alpha && !m.hasAlpha) throw new Error(`${dir || 'hd'} without alpha`);
+    }
+    if (!portraitFrames[c.id]?.m) throw new Error('no entry in src/data/portraitFrames.json');
     portraitsOk++;
   } catch (e) {
-    problems.push(`portrait undecodable: ${c.id} (${e.message})`);
+    problems.push(`portrait not built: ${c.id} (${e.message})`);
   }
 }
 
@@ -90,7 +105,7 @@ for (const k of allSfxFiles) if (!credits.includes(`| ${k} |`)) problems.push(`s
 const portraitSources = JSON.parse(readFileSync(resolve(root, 'scripts/portrait-sources.json'), 'utf8'));
 for (const c of roster) if (!portraitSources[c.id]?.url) problems.push(`portrait without recorded source: ${c.id}`);
 const rosterFiles = new Set(roster.map((c) => c.imagePath.split('/').pop()));
-const extraPortraits = readdirSync(resolve(root, 'public/assets/portraits')).filter((f) => !f.endsWith('.md') && !rosterFiles.has(f));
+const extraPortraits = readdirSync(resolve(root, 'public/assets/portraits')).filter((f) => f.endsWith('.webp') && !rosterFiles.has(f));
 const extraSfx = readdirSync(resolve(root, 'public/assets/sfx')).filter((f) => f.endsWith('.mp3') && !allSfxFiles.includes(f.slice(0, -4)));
 
 // Music phase beds & 14 fallback moods + 332 character theme mappings

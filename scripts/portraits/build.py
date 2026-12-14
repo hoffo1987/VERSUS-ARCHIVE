@@ -28,7 +28,7 @@ Outputs (public/assets/portraits/):
 and src/data/portraitFrames.json: per character the map from the old 640×768 frame (what the cutscenes were
 calibrated on) to the new one, the head, the style.
 
-Run with the pipeline's Python environment (scripts/portraits/README.md):
+Run with the studio's Python environment (scripts/portraits/README.md, setup.sh):
   python scripts/portraits/build.py [--only id1,id2] [--force] [--preview DIR]
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image, ImageFilter
+from PIL import Image
 from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,7 +55,7 @@ from detect import HeadDetector  # noqa: E402
 CACHE = os.path.join(ROOT, '.cache/portraits')
 OUT = os.path.join(ROOT, 'public/assets/portraits')
 MANIFEST = os.path.join(ROOT, 'src/data/portraitFrames.json')
-MODELS = os.environ.get('PORTRAIT_MODELS', '/home/user/pv')
+MODELS = os.environ.get('PORTRAIT_MODELS', os.path.expanduser('~/.cache/versus-portraits'))
 
 OUT_W, OUT_H = 1040, 1248
 ASPECT = OUT_W / OUT_H
@@ -499,8 +499,11 @@ class Studio:
         save_webp(packed, os.path.join(OUT, 'depth', f'{cid}.webp'), 92)
 
         # the old frame's fractions → the new frame's: new = old·s + o, per axis
-        L = Box(*legacy['legacy'])
-        m = [L.w / frame.w, (L.x - frame.x) / frame.w, L.h / frame.h, (L.y - frame.y) / frame.h]
+        if legacy.get('legacy'):
+            L = Box(*legacy['legacy'])
+            m = [L.w / frame.w, (L.x - frame.x) / frame.w, L.h / frame.h, (L.y - frame.y) / frame.h]
+        else:  # a character that never had the old portrait: its cutscene is calibrated on this one
+            m = [1, 0, 1, 0]
         info = {
             'm': [round(v, 5) for v in m],
             'style': style,

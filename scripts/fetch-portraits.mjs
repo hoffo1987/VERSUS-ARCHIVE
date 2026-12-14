@@ -6,8 +6,11 @@
  *   URLs are discovered with Firecrawl (og:image of each character's wiki article). If FIRECRAWL_API_KEY is
  *   set, entries that only have a `page` (or whose url fails) are resolved here through the Firecrawl API.
  *
- * Output: public/assets/portraits/<id>.webp  (640×768, cover crop: faces/top bias, alpha preserved)
- *         scripts/portrait-report.json       (ok / failed with reasons)
+ * Output: .cache/portraits/fetched/<id>.webp  (640×768 preview, cover crop: faces/top bias, alpha preserved)
+ *         scripts/portrait-report.json        (ok / failed with reasons)
+ *
+ * This step only finds and checks the sources. The portraits the game ships are made by the studio
+ * (scripts/portraits/: fetch-originals.mjs, then build.py), which reads the same scripts/portrait-sources.json.
  *
  * Usage: node scripts/fetch-portraits.mjs [--force] [--only id1,id2] [--sources=f.json] [--report=f.json] [--roster=f.json]
  */
@@ -17,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT_DIR = resolve(root, 'public/assets/portraits');
+const OUT_DIR = resolve(root, '.cache/portraits/fetched');
 const flagPath = (name, def) => {
   const a = process.argv.slice(2).find((x) => x.startsWith(`--${name}=`));
   return a ? resolve(process.cwd(), a.slice(name.length + 3)) : def;
@@ -151,7 +154,7 @@ const failed = Object.values(prev.results).filter((r) => r.status === 'failed' &
 writeFileSync(REPORT, JSON.stringify({ updated: new Date().toISOString(), results: prev.results }, null, 2));
 
 const okCount = roster.filter((c) => existsSync(resolve(OUT_DIR, `${c.id}.webp`))).length;
-console.log(`\nportraits: ${okCount}/${roster.length} local`);
+console.log(`\nsources checked: ${okCount}/${roster.length} (next: scripts/portraits/fetch-originals.mjs, build.py)`);
 if (failed.length) {
   console.log(`missing (${failed.length}): ${failed.map((r) => r.id).join(',')}`);
   process.exitCode = 1;

@@ -8,16 +8,18 @@
  * box is what the mythic cutscenes were calibrated on (eyes, mouths, focus points in fractions of the portrait), so
  * the new framing must be able to map the old fractions onto the new picture.
  *
- * Every source is checked against the portrait that shipped: re-running the old crop must give back the same
- * picture. A source that changed upstream (or never matches) is replaced by the shipped portrait itself, box =
- * the whole picture: no extra resolution, but the same art.
+ * The calibration was done once, against the 640×768 portraits that shipped before the studio (`--calibrate`, which
+ * needs those files in public/assets/portraits/): re-running the old crop had to give back the same picture. Its
+ * result is kept in scripts/portraits/legacy.json, so a normal run only downloads each recorded source and checks
+ * its size. A source that matched nothing is kept in scripts/portraits/fallback/ (the old portrait itself).
+ * A character added later has no old frame: its sources come from scripts/portrait-sources.json (url, crop).
  *
  * Output: .cache/portraits/src/<id>.png, .cache/portraits/legacy.json
- *   { "<id>": { "file", "url", "w", "h", "region": [x, y, w, h], "legacy": [x, y, w, h], "diff", "fallback"? } }
+ *   { "<id>": { "file", "url", "w", "h", "region": [x, y, w, h], "legacy": [x, y, w, h] | null } }
  *   region: the art-directed crop (the part of the source the character may use), legacy: the old 640×768 frame,
  *   both in source pixels.
  *
- * Usage: node scripts/portraits/fetch-originals.mjs [--only id1,id2] [--force]
+ * Usage: node scripts/portraits/fetch-originals.mjs [--only id1,id2] [--force] [--calibrate]
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -44,6 +46,10 @@ const roster = JSON.parse(readFileSync(resolve(root, 'src/data/roster.json'), 'u
 const sources = JSON.parse(readFileSync(resolve(root, 'scripts/portrait-sources.json'), 'utf8'));
 mkdirSync(SRC, { recursive: true });
 const out = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {};
+const RECORDED = resolve(root, 'scripts/portraits/legacy.json');
+const recorded = existsSync(RECORDED) ? JSON.parse(readFileSync(RECORDED, 'utf8')) : {};
+const FALLBACK = resolve(root, 'scripts/portraits/fallback');
+const calibrate = args.includes('--calibrate');
 
 async function download(url) {
   const res = await fetch(url, { headers: { 'user-agent': UA, accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8' }, redirect: 'follow' });
@@ -114,9 +120,42 @@ async function boxRender(buf, legacy) {
   return sharp(buf).rotate().extract({ left: l, top: t, width: ww, height: hh }).resize(W, H, { fit: 'fill' }).ensureAlpha().raw().toBuffer();
 }
 
+/** The recorded source (scripts/portraits/legacy.json), or a new character's first working source. */
+async function fetchRecorded(id) {
+  const rec = recorded[id];
+  if (rec && !rec.url) {
+    await sharp(resolve(FALLBACK, `${id}.webp`)).png().toFile(resolve(SRC, `${id}.png`));
+    return { file: `src/${id}.png`, ...rec };
+  }
+  if (rec) {
+    const buf = await download(rec.url);
+    const m = await sharp(buf).metadata();
+    if (m.width !== rec.w || m.height !== rec.h) throw new Error(`source changed upstream: ${m.width}×${m.height}, recorded ${rec.w}×${rec.h}`);
+    await sharp(buf).rotate().png({ compressionLevel: 3 }).toFile(resolve(SRC, `${id}.png`));
+    return { file: `src/${id}.png`, ...rec };
+  }
+  const src = sources[id] ?? {};
+  for (const url of [src.url, ...(src.alternates ?? [])].filter(Boolean)) {
+    try {
+      const buf = await download(url);
+      const m = await sharp(buf).metadata();
+      const crop = url === src.url ? src.crop : undefined;
+      const region = crop
+        ? [Math.round(crop[0] * m.width), Math.round(crop[1] * m.height), Math.round(crop[2] * m.width), Math.round(crop[3] * m.height)]
+        : [0, 0, m.width, m.height];
+      await sharp(buf).rotate().png({ compressionLevel: 3 }).toFile(resolve(SRC, `${id}.png`));
+      return { file: `src/${id}.png`, url, w: m.width, h: m.height, region, legacy: null };
+    } catch {
+      /* next candidate */
+    }
+  }
+  throw new Error('no working source');
+}
+
 async function handle(c) {
   const id = c.id;
   if (!force && out[id] && existsSync(resolve(SRC, `${id}.png`))) return out[id];
+  if (!calibrate) return fetchRecorded(id);
   const src = sources[id] ?? {};
   const shipped = await shippedRaw(id);
   const tried = [];
