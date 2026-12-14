@@ -74,7 +74,7 @@ export class TitleAttract {
     this.stop();
     this.running = true;
     this.token++;
-    this.sm.rig.orbitSpeed = 0;
+    this.sm.rig.sway = 0;
     this.sm.rig.startAttract((form) => (form === 'phone-portrait' ? TITLE_SHOTS_PORTRAIT : TITLE_SHOTS));
     this.sm.ledIdle(true);
     void this.next(true);

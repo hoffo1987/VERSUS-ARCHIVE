@@ -29,7 +29,7 @@ import { h } from './hud/dom';
 import { ZoneSolver, type ZoneSnapshot } from './hud/zones';
 import { LiveAnnouncer } from './hud/live';
 import { HintStore } from './hud/hints';
-import { Masthead } from './hud/Masthead';
+import { Masthead, type Standing } from './hud/Masthead';
 import { Targa } from './hud/Targa';
 import { Scheda } from './hud/Scheda';
 import { TeamSheet } from './hud/TeamSheet';
@@ -45,7 +45,7 @@ import { RotateHint } from './hud/RotateHint';
 import { installInputModality } from './hud/input';
 import { CAT_ICONS } from './hud/glyphs';
 import { CAT_WORDS, MOD_WORDS, catalogNo, sentence } from './hud/vocab';
-import { stampOver } from './hud/stamps';
+import { clearStamps, stampOver } from './hud/stamps';
 import { InspectOverlay } from './hud/Inspect';
 import { autoFullscreen } from '../engine/fullscreen';
 import { inputModality } from './hud/input';
@@ -149,6 +149,11 @@ export class HUDController {
   private lastPreviews: (SlotPreview | null)[] = [];
   private roundResults: (RoundResult | null)[] = [];
   private activeRound: number | null = null;
+  /**
+   * The match as far as the showdown has shown it. The GameState runs ahead (a round is resolved, and the match
+   * decided, before it is staged): the plates and the backboard must not give away what is about to happen.
+   */
+  private staged: Standing | null = null;
   private onlineRoom: string | null = null;
   private lastHoverBtn: HTMLButtonElement | null = null;
   private inspectTipShown = false;
@@ -406,26 +411,27 @@ export class HUDController {
       inst.setBoard({ mode: 'attract', seats: [idle, idle], counter: '', cells: [], rule: null, title: this.boardTitle, event: null }, animate);
       return;
     }
-    const duel = gs.phase === 'SHOWDOWN' || gs.phase === 'SUDDEN_DEATH';
-    const final = gs.phase === 'VICTORY';
+    const now = this.standing(gs);
+    const duel = now.phase === 'SHOWDOWN' || now.phase === 'SUDDEN_DEATH';
+    const final = now.phase === 'VICTORY';
     const active: PlayerId | null = gs.phase.startsWith('DRAFT') ? gs.turn : gs.phase === 'FINAL_SWAP' ? (gs.swapTurn as PlayerId) : null;
     const seat = (p: PlayerId): BoardSeat => {
       const pl = gs.player(p);
       return {
         name: pl.name,
         active: active === p,
-        winner: final && gs.summary?.winner === p,
+        winner: now.winner === p,
         slots: pl.team.map((c) => !!c),
         rerolls: pl.rerolls,
         swaps: pl.swapDone ? 0 : 1,
-        score: pl.score,
+        score: now.score[p],
       };
     };
     let counter: string;
     let cells: BoardCell[];
     if (duel || final) {
       const n = Math.min(7, this.activeRound !== null ? this.activeRound + 1 : Math.max(1, gs.rounds.length));
-      counter = final ? 'Fine partita' : gs.phase === 'SUDDEN_DEATH' ? 'Spareggio' : `Round ${n}`;
+      counter = final ? 'Fine partita' : now.phase === 'SUDDEN_DEATH' ? 'Spareggio' : `Round ${n}`;
       cells = [0, 1, 2, 3, 4, 5, 6].map((i): BoardCell => {
         const r = this.roundResults[i] ?? null;
         return r ? (r.winner === 0 ? 'p1' : r.winner === 1 ? 'p2' : 'tie') : this.activeRound === i ? 'now' : '';
@@ -572,6 +578,7 @@ export class HUDController {
      ────────────────────────────────────────────────────────────── */
   hideMatch(): void {
     this.gs = null;
+    this.staged = null;
     this.lastChar = null;
     this.lastPreviews = [];
     this.roundResults = [];
@@ -612,9 +619,18 @@ export class HUDController {
     this.update(gs);
   }
 
+  /** Phase, score and winner to show now. */
+  private standing(gs: GameState): Standing {
+    return this.staged ?? { phase: gs.phase, score: [gs.player(0).score, gs.player(1).score], winner: gs.phase === 'VICTORY' ? (gs.summary?.winner ?? null) : null };
+  }
+
+  private syncMasthead(activeRound = this.activeRound): void {
+    if (this.gs) this.masthead.update(this.gs, this.standing(this.gs), this.localSeat, this.roundResults, activeRound);
+  }
+
   update(gs: GameState): void {
     this.gs = gs;
-    this.masthead.update(gs, this.localSeat, this.roundResults, this.activeRound);
+    this.syncMasthead();
     this.table?.setSideLabels([gs.player(0).name, gs.player(1).name], this.localSeat);
     this.syncBoard();
     if (this.teamSheet.isOpen) this.teamSheet.render(gs);
@@ -794,8 +810,10 @@ export class HUDController {
   showdownStart(gs: GameState): void {
     this.scheda.hide(true);
     this.closeTeamSheet();
+    clearStamps(this.root);
     this.roundResults = [];
     this.activeRound = null;
+    this.staged = { phase: 'SHOWDOWN', score: [gs.player(0).score, gs.player(1).score], winner: null };
     this.update(gs);
   }
 
@@ -807,14 +825,14 @@ export class HUDController {
       icon: 'trophy',
       accent: '#C9A86A',
       level: 'l1',
-      holdMs: 1250,
+      holdMs: 1450,
     });
     this.targa.hideSlate();
   }
 
   async roundPlate(index: number, _code: string, label: string): Promise<void> {
     this.activeRound = index;
-    if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
+    this.syncMasthead();
     this.syncBoard();
     this.table?.highlightCategory(index);
     this.audio.play('round_plate', { volume: 0.85 });
@@ -846,12 +864,18 @@ export class HUDController {
 
   duelOutcome(r: RoundResult): void {
     this.roundResults[r.index] = r;
-    if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, this.activeRound);
+    if (this.staged && r.winner !== null) this.staged.score[r.winner] += r.points;
+    this.syncMasthead();
     this.syncBoard();
     this.duel.duelOutcome(r);
     const word = CAT_WORDS[r.index] ?? `Round ${r.index + 1}`;
     if (r.winner === null) this.live.assertive(`${word}: pari`);
     else this.live.assertive(`${word}: vince ${r.characters[r.winner].name}`);
+  }
+
+  /** The word written above the duel has been read, and the frame now belongs to who won: it goes out. */
+  hushWord(): void {
+    this.lightType?.hide(0.35);
   }
 
   clearDuel(): void {
@@ -861,11 +885,14 @@ export class HUDController {
     delete this.root.dataset.lighttype;
     this.table?.highlightCategory(null);
     this.activeRound = null;
-    if (this.gs) this.masthead.update(this.gs, this.localSeat, this.roundResults, null);
+    this.syncMasthead();
     this.syncBoard();
   }
 
   async suddenDeathIntro(): Promise<void> {
+    if (this.staged) this.staged.phase = 'SUDDEN_DEATH';
+    this.syncMasthead();
+    this.syncBoard();
     this.lightType?.show('showdown', { text: 'Spareggio', kicker: 'Decidono i capitani', color: '#E6B84C' });
     await this.targa.showSlate({
       title: 'Spareggio',
@@ -875,6 +902,7 @@ export class HUDController {
       level: 'l1',
       holdMs: 1180,
     });
+    this.targa.hideSlate();
   }
 
   suddenDeathCount(r: SuddenDeathResult): Promise<void> {
@@ -886,8 +914,14 @@ export class HUDController {
     this.live.assertive(`Spareggio: decide ${r.characters[r.winner].name}`);
   }
 
+  /** The match may be told: plates and backboard turn to the one who won it. */
+  verdict(s: MatchSummary, gs: GameState): void {
+    this.staged = null;
+    this.update(gs);
+    this.setBoardTitle({ text: `Vince ${gs.player(s.winner).name}`, kicker: s.suddenDeath ? 'Decisa allo spareggio' : 'Fine partita', color: SEAT_LIGHT[s.winner] });
+  }
+
   victory(s: MatchSummary, gs: GameState): void {
-    this.gs = gs;
     this.duel.clear();
     this.targa.clear();
     this.scheda.hide();
@@ -896,8 +930,7 @@ export class HUDController {
     delete this.root.dataset.lighttype;
     this.closeTeamSheet();
     this.table?.highlightCategory(null);
-    this.update(gs);
-    this.setBoardTitle({ text: `Vince ${gs.player(s.winner).name}`, kicker: s.suddenDeath ? 'Decisa allo spareggio' : 'Fine partita', color: SEAT_LIGHT[s.winner] });
+    this.verdict(s, gs);
     this.victoryBoard.present(s, gs);
     this.live.assertive(`Vince ${gs.player(s.winner).name}, ${s.scores[0]} a ${s.scores[1]}`);
   }

@@ -372,8 +372,7 @@ export class VFXManager {
       gsap.killTweensOf(u);
       gsap.to(u, { value: b.post[k]!, duration, ease: 'power2.out' });
     }
-    this.sm.rig.dutch(0, duration);
-    this.sm.rig.push(0, duration);
+    this.sm.rig.level(duration);
     gsap.killTweensOf(this.rm.post.flashColor.value);
     this.rm.post.flashColor.value.copy(b.flashColor);
     this.sm.setAmbience(b.ambience, duration);

@@ -106,6 +106,33 @@ export interface CameraPose {
   position: [number, number, number];
   target: [number, number, number];
   fov: number;
+  /** fittedFov weight of a custom pose (default: that of the named pose it belongs to); 0 = the FOV as it is written */
+  fit?: number;
+}
+
+/**
+ * How a shot departs from the pose the camera is on (`CameraRig.frame`): every part is 0 at the authored pose. The
+ * shots of the entrances, the showdown and the victory are written this way, so one shot works on every form factor:
+ * each frames it from its own version of the pose.
+ */
+export interface Framing {
+  /** Around the subject, radians: positive takes the camera to the right (+x). */
+  yaw?: number;
+  /** Over (+) or under (−) the subject, radians. */
+  pitch?: number;
+  /** Towards what the lens looks at, as a fraction of the distance. */
+  dolly?: number;
+  /**
+   * Dolly zoom: the camera backs off by this fraction of the distance while the lens narrows as much. The subject keeps
+   * its size, what stands in front of it draws in and what stands behind it looms.
+   */
+  lens?: number;
+  /** What the lens looks at, moved (world units): the camera turns where it stands. */
+  aim?: readonly [number, number, number];
+  /** Camera and target moved together (world units). */
+  truck?: readonly [number, number, number];
+  /** Dutch angle, radians. Left out, the roll is not touched: `dutch()` may be at work on it. */
+  roll?: number;
 }
 
 export type PoseName = 'title' | 'idle' | 'reveal' | 'mythic' | 'showdown' | 'gallery' | 'victory' | 'swap';
@@ -189,6 +216,27 @@ interface PoseState {
   frame: number;
 }
 
+/** The framing in force (`Framing`, flat for the tweens). */
+const LEVEL = { yaw: 0, pitch: 0, dolly: 0, lens: 0, ax: 0, ay: 0, az: 0, kx: 0, ky: 0, kz: 0 };
+
+/** Every part of a framing but the roll; `k` scales it (reduced motion). */
+function framingState(f: Framing, k = 1): typeof LEVEL {
+  const [ax, ay, az] = f.aim ?? [0, 0, 0];
+  const [kx, ky, kz] = f.truck ?? [0, 0, 0];
+  return {
+    yaw: (f.yaw ?? 0) * k,
+    pitch: (f.pitch ?? 0) * k,
+    dolly: (f.dolly ?? 0) * k,
+    lens: (f.lens ?? 0) * k,
+    ax: ax * k,
+    ay: ay * k,
+    az: az * k,
+    kx,
+    ky,
+    kz,
+  };
+}
+
 /** Attract shots, or a function giving the shots of a form factor (the programme restarts when it changes). */
 export type AttractProgramme = readonly AttractShot[] | ((form: FormFactor) => readonly AttractShot[]);
 
@@ -211,9 +259,12 @@ export class CameraRig {
   breathing = 1;
   /** Pointer parallax amplitude multiplier. */
   parallax = 1;
-  /** Optional orbit (title screen). Radians/sec around the target. */
-  orbitSpeed = 0;
-  private orbitAngle = 0;
+  /** The player asked for reduced motion: shots that only exist to move are left out. */
+  readonly calm = CALM;
+
+  /** Slow swing around the subject, radians to either side (0 = none): a resting shot that never quite stops. */
+  sway = 0;
+  private swayCur = 0;
   /**
    * Horizontal lens shift as a fraction of the screen width (0 = centred).
    * Positive values move the framed subject to the right, e.g. to keep the
@@ -224,8 +275,8 @@ export class CameraRig {
   current: PoseName = 'idle';
   /** Dutch angle in radians (camera roll), tweened by `dutch()`. */
   private roll = 0;
-  /** Dolly towards the target as a fraction of the distance (0 = authored pose), tweened by `push()`. */
-  private dolly = 0;
+  /** How the shot departs from the pose, tweened by `frame()` (its dolly alone by `push()`). */
+  private readonly lay = { ...LEVEL };
   /** Impulse offset (table thumps, clash recoil): a damped spring back to zero. */
   private readonly kickPos = new THREE.Vector3();
   private readonly kickVel = new THREE.Vector3();
@@ -285,7 +336,7 @@ export class CameraRig {
       ty: t.target[1],
       tz: t.target[2],
       fov: t.fov,
-      fit: fitWeight(this.current),
+      fit: t.fit ?? fitWeight(this.current),
       frame: FRAME_ASPECT,
     };
   }
@@ -449,6 +500,31 @@ export class CameraRig {
     gsap.to(this, { fade: 0, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
   }
 
+  /**
+   * Take the shot `f` from the pose the camera is on (or travelling to): parts left out go back to the authored pose,
+   * the roll excepted. With reduced motion the shot is only hinted at.
+   */
+  frame(f: Framing, o: { duration?: number; ease?: string } = {}): gsap.core.Tween {
+    const duration = o.duration ?? 0.6;
+    const ease = o.ease ?? 'power2.inOut';
+    if (f.roll !== undefined) this.dutch(f.roll, duration, ease);
+    return gsap.to(this.lay, { ...framingState(f, CALM ? 0.25 : 1), duration, ease, overwrite: 'auto' });
+  }
+
+  /** Hard cut to a pose, framed. */
+  cut(pose: PoseName | CameraPose, f: Framing = {}): void {
+    gsap.killTweensOf(this.lay);
+    gsap.killTweensOf(this, 'roll');
+    this.snap(pose);
+    Object.assign(this.lay, framingState(f));
+    this.roll = f.roll ?? 0;
+  }
+
+  /** Back to the authored pose, level. */
+  level(duration = 0.6, ease = 'power2.out'): void {
+    this.frame({ roll: 0 }, { duration, ease });
+  }
+
   /** Dutch angle: roll the camera to `angle` radians (0 = level). */
   dutch(angle: number, duration = 0.4, ease = 'power2.out'): void {
     gsap.to(this, { roll: CALM ? angle * 0.3 : angle, duration, ease, overwrite: 'auto' });
@@ -456,7 +532,7 @@ export class CameraRig {
 
   /** Push in: dolly towards the target by `amount` of the distance (0 = back to the authored pose). */
   push(amount: number, duration = 0.5, ease = 'power2.inOut'): void {
-    gsap.to(this, { dolly: amount, duration, ease, overwrite: 'auto' });
+    gsap.to(this.lay, { dolly: amount, duration, ease, overwrite: 'auto' });
   }
 
   /** Positional impulse in world units (decays through a damped spring): the table kicks the camera. */
@@ -484,24 +560,31 @@ export class CameraRig {
     let px = s.px;
     let py = s.py;
     let pz = s.pz;
-    if (this.orbitSpeed !== 0) {
-      this.orbitAngle += dt * this.orbitSpeed;
+    const l = this.lay;
+
+    // around the subject
+    this.swayCur += ((CALM ? 0 : this.sway) - this.swayCur) * (1 - Math.exp(-dt * 0.6));
+    const yaw = l.yaw + Math.sin(t * 0.17) * this.swayCur;
+    if (yaw !== 0 || l.pitch !== 0) {
       const dx = px - s.tx;
+      const dy = py - s.ty;
       const dz = pz - s.tz;
-      const r = Math.hypot(dx, dz);
-      const a0 = Math.atan2(dz, dx) + this.orbitAngle;
-      px = s.tx + Math.cos(a0) * r;
-      pz = s.tz + Math.sin(a0) * r;
-    } else {
-      this.orbitAngle *= Math.exp(-dt * 2);
+      const r = Math.hypot(dx, dy, dz);
+      const round = Math.atan2(dx, dz) + yaw;
+      const up = THREE.MathUtils.clamp(Math.asin(dy / r) + l.pitch, -0.3, 1.5);
+      px = s.tx + Math.sin(round) * Math.cos(up) * r;
+      py = s.ty + Math.sin(up) * r;
+      pz = s.tz + Math.cos(round) * Math.cos(up) * r;
     }
 
-    // push-in along the line of sight
-    if (this.dolly !== 0) {
-      px += (s.tx - px) * this.dolly;
-      py += (s.ty - py) * this.dolly;
-      pz += (s.tz - pz) * this.dolly;
-    }
+    // what the lens looks at, then towards it, or away from it as the lens narrows
+    const tx = s.tx + l.ax;
+    const ty = s.ty + l.ay;
+    const tz = s.tz + l.az;
+    const reach = (1 - l.dolly) * (1 + l.lens);
+    px = tx + (px - tx) * reach + l.kx;
+    py = ty + (py - ty) * reach + l.ky;
+    pz = tz + (pz - tz) * reach + l.kz;
 
     // impulse spring (semi-implicit Euler, critically damped-ish)
     const kp = this.kickPos;
@@ -538,13 +621,15 @@ export class CameraRig {
     pz += n(19, 3.3) * shakeAmp * 0.5;
 
     this.camera.position.set(px, py, pz);
-    this.tmpTarget.set(s.tx + kp.x + n(21, 5.1) * shakeAmp * 0.4, s.ty + kp.y + n(25, 2.2) * shakeAmp * 0.4, s.tz + kp.z);
+    this.tmpTarget.set(tx + l.kx + kp.x + n(21, 5.1) * shakeAmp * 0.4, ty + l.ky + kp.y + n(25, 2.2) * shakeAmp * 0.4, tz + l.kz + kp.z);
     this.camera.lookAt(this.tmpTarget);
     this.focusDistance = this.camera.position.distanceTo(this.tmpTarget);
     this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll);
 
     this.fovPunch *= Math.exp(-dt * 5);
-    const fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame) + this.fovPunch;
+    let fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame);
+    if (l.lens !== 0) fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) / (1 + l.lens)));
+    fov += this.fovPunch;
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

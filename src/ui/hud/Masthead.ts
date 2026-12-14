@@ -1,11 +1,18 @@
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
-import type { RoundResult } from '../../game/types';
+import type { Phase, RoundResult } from '../../game/types';
 import { flag, h, setText, setVar, hudOffset } from './dom';
 import { FIT, fitText } from './fit';
 import { icon, modIcon } from './glyphs';
 import { dismiss, flipDigit as flipTo, isCalm, present, pulseNum } from './motion';
 import { MOD_WORDS } from './vocab';
+
+/** Where the match stands, for who is watching (see `HUDController.staged`). */
+export interface Standing {
+  phase: Phase;
+  score: [number, number];
+  winner: PlayerId | null;
+}
 
 interface SeatRefs {
   box: HTMLButtonElement;
@@ -164,8 +171,8 @@ export class Masthead {
     if (r.height > 0) setVar(this.hudRoot, '--va-top-h', `${Math.round(r.bottom - hudOffset(this.hudRoot).y)}px`);
   }
 
-  update(gs: GameState, localSeat: PlayerId | null, rounds: (RoundResult | null)[], activeRound: number | null = null): void {
-    const inShowdown = gs.phase === 'SHOWDOWN' || gs.phase === 'SUDDEN_DEATH' || gs.phase === 'VICTORY';
+  update(gs: GameState, now: Standing, localSeat: PlayerId | null, rounds: (RoundResult | null)[], activeRound: number | null = null): void {
+    const inShowdown = now.phase === 'SHOWDOWN' || now.phase === 'SUDDEN_DEATH' || now.phase === 'VICTORY';
     const active: PlayerId | null = gs.phase.startsWith('DRAFT') ? gs.turn : gs.phase === 'FINAL_SWAP' ? gs.swapTurn : null;
     flag(this.el, 'is-showdown', inShowdown);
 
@@ -185,9 +192,10 @@ export class Masthead {
 
       flag(s.score, 'va-hidden', !inShowdown);
       if (inShowdown) {
-        if (this.lastScore[p] >= 0 && this.lastScore[p] !== pl.score) flipTo(s.score, String(pl.score));
-        else setText(s.score, String(pl.score));
-        this.lastScore[p] = pl.score;
+        const score = now.score[p];
+        if (this.lastScore[p] >= 0 && this.lastScore[p] !== score) flipTo(s.score, String(score));
+        else setText(s.score, String(score));
+        this.lastScore[p] = score;
       } else {
         this.lastScore[p] = -1;
       }
@@ -195,7 +203,7 @@ export class Masthead {
       const isActive = active === p;
       const becameActive = isActive && this.lastActive !== p;
       flag(s.box, 'is-active', isActive);
-      flag(s.box, 'is-winner', gs.phase === 'VICTORY' && gs.summary?.winner === p);
+      flag(s.box, 'is-winner', now.winner === p);
       if (isActive) {
         const local = !pl.isCpu && (localSeat === null || localSeat === p);
         const waiting = !local;
@@ -218,11 +226,11 @@ export class Masthead {
     let phase = '';
     if (gs.phase.startsWith('DRAFT') || gs.phase === 'MODIFIER') phase = `Pesca ${Math.min(14, gs.drawIndex + 1)} di 14`;
     else if (gs.phase === 'FINAL_SWAP') phase = 'Scambio finale';
-    else if (gs.phase === 'SHOWDOWN') {
+    else if (now.phase === 'SHOWDOWN') {
       const n = activeRound !== null ? activeRound + 1 : Math.max(1, gs.rounds.length);
       phase = `Round ${Math.min(7, n)} di 7`;
-    } else if (gs.phase === 'SUDDEN_DEATH') phase = 'Spareggio';
-    else if (gs.phase === 'VICTORY') phase = 'Fine partita';
+    } else if (now.phase === 'SUDDEN_DEATH') phase = 'Spareggio';
+    else if (now.phase === 'VICTORY') phase = 'Fine partita';
     setText(this.phaseEl, phase);
 
     flag(this.track, 'va-hidden', inShowdown);

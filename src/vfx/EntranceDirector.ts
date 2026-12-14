@@ -8,6 +8,7 @@ import type { CharacterData } from '../data/roster';
 import type { VFXManager } from './VFXManager';
 import type { EntranceContext, EntranceFn, CinematicDef } from './types';
 import { ARCHETYPE_ENTRANCES } from './archetypes';
+import { ENTRANCE_SHOTS, HOLD } from './entranceShots';
 import { cinematicCard, cinematicOf, loadCinematic } from './mythicCinematics';
 import { applySignature, loadSignatures } from './signatures';
 
@@ -42,7 +43,7 @@ export interface MythicCard {
 export interface EntranceHandle {
   readonly kind: 'archetype' | 'mythic';
   readonly cinematic: CinematicDef | null;
-  /** Total seconds (prelude + choreography). */
+  /** Total seconds (prelude, choreography, hold). */
   readonly duration: number;
   readonly done: Promise<void>;
   readonly finished: boolean;
@@ -62,7 +63,8 @@ function ownCinematic(c: CharacterData): string | undefined {
 
 /**
  * Plays a character's reveal: rarity prelude (pedestal, key light, chimes) →
- * archetype micro-animation or mythic cinematic → settle + environment restore.
+ * archetype micro-animation (with the camera of its archetype, `entranceShots`) or mythic cinematic → a held beat on
+ * the character → settle + environment restore.
  * Every effect lives in an FxScope, so `skip()` always leaves a clean table.
  */
 export class EntranceDirector {
@@ -120,6 +122,7 @@ class InternalHandle implements EntranceHandle {
   readonly duration: number;
   readonly done: Promise<void>;
   finished = false;
+  private landed = false;
   private resolveDone!: () => void;
   private readonly vfx: VFXManager;
   private readonly req: EntranceRequest;
@@ -163,6 +166,7 @@ class InternalHandle implements EntranceHandle {
     const isMythic = this.kind === 'mythic';
     const pre = gsap.timeline();
     const preDur = isMythic ? 0.45 : 0.14;
+    const shot = ENTRANCE_SHOTS[character.vfx.archetype];
 
     // ── prelude: the vault wakes up ──
     pre.call(() => {
@@ -186,11 +190,13 @@ class InternalHandle implements EntranceHandle {
           .to(vfx.rm.post.edgeGlow, { value: 0.12, duration: 0.2, ease: 'power1.in' }, 0.16)
           .to(vfx.rm.post.edgeGlow, { value: 0.42, duration: 0.14, ease: 'power2.out' }, 0.36)
           .to(vfx.rm.post.edgeGlow, { value: 0.16, duration: 0.5, ease: 'power1.out' }, 0.5);
+        vfx.sm.rig.level(0.4);
         void fx.cameraTo('mythic', { duration: 1.1, ease: 'power3.inOut' });
         const card = cinematicCard(cinematic!, character);
         req.onTitle?.(cinematic!.titleAt === undefined ? card : { ...card, pending: true });
       } else {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
+        vfx.sm.rig.frame(shot.open, { duration: 0.42, ease: 'power2.out' });
       }
       vfx.music?.playCharacter(character.id, {
         delay: isMythic ? 0.52 : 0.08,
@@ -221,8 +227,18 @@ class InternalHandle implements EntranceHandle {
       this.master.call(() => req.onTitle?.(card), [], preDur + Math.max(0, Math.min(cinematic.titleAt, tl.duration())));
     }
     // safety: never leave the slab hidden
-    this.master.set(slab.group, { visible: true }, preDur + tl.duration());
-    this.duration = preDur + tl.duration();
+    const end = preDur + tl.duration();
+    this.master.set(slab.group, { visible: true }, end);
+    if (isMythic) this.duration = end;
+    else {
+      this.duration = end + HOLD[character.rarity];
+      for (const m of shot.moves) {
+        const at = preDur + m.at;
+        this.master.call(() => void vfx.sm.rig.frame(m.to, { duration: m.over ?? this.duration - at, ease: m.ease }), [], at);
+      }
+      this.master.call(() => this.land(), [], end);
+      this.master.to({}, { duration: HOLD[character.rarity] }, end);
+    }
   }
 
   skip(): void {
@@ -248,7 +264,17 @@ class InternalHandle implements EntranceHandle {
     slab.body.scale.setScalar(1);
   }
 
-  /** The slab has arrived: the pedestal answers with a ring of its rarity (short-lived, owned by the scope). */
+  /** The slab has arrived: light runs over its glass, the pedestal answers. Once, whichever way the entrance ends. */
+  private land(flourish = true): void {
+    if (this.landed) return;
+    this.landed = true;
+    const { slab, character } = this.ctx;
+    if (flourish) this.settleFlourish();
+    slab.sweep(0.9, 1.4);
+    slab.pulse(character.rarity === 'mythic' ? 3.2 : 2.2, 0.9);
+  }
+
+  /** A ring of the rarity around the pedestal (short-lived, owned by the scope). */
   private settleFlourish(): void {
     const { fx, character, pedestalTop } = this.ctx;
     const meta = RARITY[character.rarity];
@@ -307,13 +333,11 @@ class InternalHandle implements EntranceHandle {
         gsap.to(b.rotation, { x: 0, y: 0, z: 0, duration: 0.18 });
         gsap.to(b.scale, { x: 1, y: 1, z: 1, duration: 0.18 });
       }
-      this.settleFlourish();
       // let lingering particles / meshes finish, then clean the scope
       this.settleTimer = gsap.delayedCall(1.6, () => fx.dispose({ stopSounds: false }));
     }
     slab.group.visible = true;
-    slab.sweep(0.9, 1.4);
-    slab.pulse(character.rarity === 'mythic' ? 3.2 : 2.2, 0.9);
+    this.land(!skipped);
     this.vfx.restoreEnv(skipped ? 0.3 : 0.7);
     if (this.kind === 'mythic') this.vfx.rm.grading.release(skipped ? 0.3 : 0.9);
     this.vfx.sm.key.setColor(`#${WARM.clone().lerp(colors.primary, 0.18).getHexString()}`, 0.6);

@@ -69,6 +69,14 @@ export function slam(el: HTMLElement, tilt: number, delay = 0): Animation | null
   );
 }
 
+/** Lift off every stamp still over the table (the scene it belonged to is over). */
+export function clearStamps(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>('.va-slip').forEach((el) => {
+    if (isCalm() || !el.animate) el.remove();
+    else el.animate([{ opacity: 0 }], { duration: 160, easing: 'ease-in', fill: 'forwards' }).finished.then(() => el.remove(), () => el.remove());
+  });
+}
+
 /**
  * A free-standing stamp over the table: the ink on a small paper slip (so it reads over the dark basalt),
  * slammed down, held, then lifted off. Returns when it is gone.

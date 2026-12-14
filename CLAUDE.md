@@ -129,9 +129,13 @@ Ogni personaggio è una **lastra collezionistica spessa e fisica** (stile teca P
 
 ### Camera Cinematografica
 - **Idle / Draft**: Inquadratura dall'alto leggermente inclinata (stile tavolo tattico) con micro-respiro impercettibile.
-- **Reveal Standard**: Leggero dolly-in fluido verso il Piedistallo Centrale.
+- **Posa e inquadratura**: il rig ha pose con un nome (`POSES`, una versione per formato di schermo) e sopra la posa un'inquadratura (`rig.frame`, tipo `Framing`): giro, altezza, avvicinamento, punto guardato, spostamento, orizzonte e `lens` (zoom compensato: il soggetto resta grande uguale, il fondo incombe). Una ripresa si scrive come scarto dalla posa, così vale anche su telefono. `rig.cut` è lo stacco netto, `rig.level` riporta alla posa (lo fa già `restoreEnv`), `rig.sway` è l'oscillazione lenta a riposo. Con movimento ridotto le inquadrature sono solo accennate.
+- **Reveal Standard** (`src/vfx/entranceShots.ts`): ogni archetipo ha la sua ripresa, battuta sui tempi della sua coreografia (la lama attraversa il campo, l'impatto si guarda da terra, il glitch salta tra angoli sbagliati, il mech muove un asse alla volta). Tutte finiscono vicino alla posa `reveal`, dove la didascalia si legge, e lì restano sul personaggio (`HOLD`, più a lungo se è raro) prima di tornare al tavolo.
 - **Reveal Mythic / OP**: Stacco drammatico con abbassamento dell'angolo, FOV dinamico, camera shake calibrato sugli impatti e ritorno morbido.
-- **Showdown**: Inquadratura bassa laterale/frontale sui due contendenti al centro del tavolo.
+- **Showdown** (`src/game/duelShots.ts`): inquadratura bassa sui due contendenti. Ogni round ha la stessa forma vista da un punto diverso: si arriva di lato mentre le lastre si alzano, frontali durante il conteggio, alle spalle di chi carica, trascinati dal colpo, poi sul vincitore. Più il distacco è piccolo, più lungo è il fiato prima del colpo. In un round normale nessuna ripresa può far uscire i contatori dal bordo: per stringere sul conteggio si usa `lens`, mai `dolly`. Il round dopo parte mentre la coppia precedente torna alle sedi (`homecoming`).
+  - **Colpo che decide**: il tempo si allunga e l'obiettivo segue la lastra contro il Tabellone, poi torna su chi è rimasto in piedi. **Spareggio**: un primo piano per capitano, a stacco netto.
+  - **Vittoria**: stacco sul campione (l'MVP, o il capitano se il migliore era tra gli sconfitti) che si alza dalla sua sede, poi la camera sale finché il lato vincente è tutto in campo. Un clic taglia il primo piano; con movimento ridotto non c'è.
+  - **Nessuna anticipazione**: il `GameState` sa il risultato prima che vada in scena. Targhe e Tabellone leggono `HUDController.staged`, che avanza con `duelOutcome`; la verità intera arriva con `verdict`.
 
 ### UI: strumentazione del caveau, stampa in DOM
 - **Regola**: *la scena fa le superfici, la pagina fa la stampa*. Su schermo da computer l'HUD è hardware 3D del caveau (`src/ui/instruments/`); ciò che ci è scritto sopra è DOM vero, fissato alla superficie con una `matrix3d` calcolata dalla proiezione della camera (`Pin` in `kit.ts`, piazzato da `HUDController.pin()` dopo il rig e prima del render). Testo nitido alla risoluzione dello schermo, e l'elemento stampato è il comando stesso (focus, tastiera, aree cliccabili).
@@ -189,10 +193,12 @@ src/
     crumble.ts          # Una lastra che va in pezzi nei colori del suo ritratto
     archetypes.ts       # 12+ archetipi parametrici per micro-animazioni d'entrata
     mythicCinematics.ts # Registro delle cinematiche e targa del titolo
+    entranceShots.ts    # La ripresa di ogni archetipo e il fermo sul personaggio
     cinematics/         # Una sequenza esclusiva per file (<id>.ts), scaricata quando serve
     signatures/         # Firme: il tocco personale sopra l'archetipo (kit.ts, sets/)
   game/
     GameState.ts        # State machine turn-based completa
+    duelShots.ts        # Le inquadrature di scontro, spareggio e vittoria
     SynergyEngine.ts    # Calcolo sinergie e rendering filamenti 3D sul tavolo
     CpuOpponent.ts      # IA leggera per 1P vs CPU
   ui/

@@ -24,6 +24,7 @@ import type { SynergyEngine } from './SynergyEngine';
 import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
 import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
 import { strikeAccent } from './strikeStyles';
+import { BREATH, CHAMPION_Y, approach, championShot, charge, closeUp, counting, faceOff, standing, struck, thrown, wonSway, wonTable } from './duelShots';
 
 const WARM = '#FFE9CF';
 const GOLD = '#E6B84C';
@@ -53,7 +54,8 @@ const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 /**
  * The 3D showdown: per category the two rival slabs rise from their slots, face off under
  * the key light, the numbers tick up, the winner charges and strikes, the loser's glass cracks,
- * then both return to the table. Sudden death between captains and the victory wave.
+ * then both return to the table while the next two rise. Sudden death between captains and the victory wave.
+ * Where the camera stands at each beat is in `duelShots`.
  * Everything here is staging: results come from the GameState, nothing is decided in this file.
  */
 export class Showdown {
@@ -65,6 +67,10 @@ export class Showdown {
   /** Round effects still in flight (rise, clash, standoff, sudden death): a quit mid-showdown drops them (`reset`). */
   private readonly scopes = new Set<FxScope>();
   private readonly aim = new THREE.Vector3();
+  /** The last pair on its way back to its seats: the next round does not wait for it. */
+  private homecoming: Promise<void> = Promise.resolve();
+  /** Cuts the champion's close-up short, while it lasts (`skip`). */
+  private hurry: (() => void) | null = null;
   /**
    * Session guard set by the director for the running match: throws `Cancelled`
    * once the match was quit, so a running round stops before touching HUD or table.
@@ -95,8 +101,22 @@ export class Showdown {
   /** Drop whatever the showdown left running (table cleared, new match, back to the title). */
   reset(): void {
     for (const fx of [...this.scopes]) fx.dispose();
+    this.hurry?.();
+    this.homecoming = Promise.resolve();
     this.sm.impact?.out();
     this.dropVictory();
+  }
+
+  /** The champion has the frame: the slabs are not to be picked up yet. */
+  get busy(): boolean {
+    return this.hurry !== null;
+  }
+
+  /** A click during the champion's close-up: on to the result. False when there is nothing to skip. */
+  skip(): boolean {
+    const hurry = this.hurry;
+    hurry?.();
+    return hurry !== null;
   }
 
   /** Drop whatever the victory scene left running. */
@@ -132,7 +152,11 @@ export class Showdown {
     this.sm.scoreWave(1, GOLD);
     this.sm.hazePulse(WARM, 0.7, 1.6);
     fx.shock([0, 0.4, 0.2], { strength: 0.022, duration: 0.9, radius: 1.1 });
-    void this.sm.rig.goTo('showdown', { duration: 1.4, ease: 'power3.inOut' });
+    // down from the table in an arc, to where the first round is seen from
+    const rig = this.sm.rig;
+    void rig.goTo('showdown', { duration: 1.5, ease: 'power3.inOut' });
+    rig.frame({ yaw: 0.3, pitch: -0.1 }, { duration: 0.75, ease: 'sine.in' });
+    fx.timeline().call(() => void rig.frame(approach(0), { duration: 1.1, ease: 'sine.out' }), [], 0.75);
     gsap.delayedCall(2, () => fx.dispose());
     await this.hud.showdownIntro();
     this.live();
@@ -255,11 +279,14 @@ export class Showdown {
     const unSlow = this.vfx.registerSlowable(tl);
     fx.onDispose(unSlow);
     let stopTrail: ((fade?: number) => void) | null = null;
+    // a knock-out ends on the backboard: the eye is on the loser until it has slid down, then on who is left
+    const knockout = heavy && heavyBodies && this.hud.boardStands;
+    const after = knockout ? 1.02 : 0.55;
 
-    // anticipation: the camera leans into the charge, the key light tightens on the stage
+    // anticipation: the camera slips behind the one that strikes, the key light tightens on the stage
     tl.call(() => {
       rig.dutch(-sign * (heavy ? 0.055 : 0.03), 0.3, 'power2.out');
-      if (heavy) rig.push(big ? 0.15 : 0.1, 0.34);
+      rig.frame(charge(sign, level), { duration: 0.34, ease: 'power2.inOut' });
       key.setAngle(0.25, 0.25);
     }, [], 0);
     // wind-up
@@ -370,7 +397,7 @@ export class Showdown {
       fx.burst({ count: 1, at: flareAt, life: 0.24, size: big ? 0.72 : 0.52, endScale: 0.15, color: '#FFF4E4', shape: 'star', intensity: 5.5, spin: 3 });
       fx.light(contact, { color: wCol, intensity: big ? 64 : heavy ? 46 : 36, duration: 0.55, distance: 9 });
       this.sm.impact?.fire(contact, { color: wCol, intensity: big ? 130 : heavy ? 100 : 75, duration: big ? 0.95 : 0.7 });
-      fx.flash(wCol, big ? 0.55 : heavy ? 0.42 : 0.32, 0.3);
+      fx.flash(wCol, big ? 0.38 : heavy ? 0.36 : 0.32, big ? 0.24 : 0.3);
       fx.shake(big ? 0.62 : heavy ? 0.52 : 0.42);
       fx.fov(big ? -3 : heavy ? -2.3 : -1.6);
       fx.hitStop(big ? 0.13 : heavy ? 0.1 : 0.075, 0.04);
@@ -380,6 +407,12 @@ export class Showdown {
       fx.post('chroma', big ? 0.013 : heavy ? 0.01 : 0.007, 0.03, 'none');
       rig.dutch(sign * (big ? 0.11 : heavy ? 0.085 : 0.055), 0.05, 'power2.out');
       rig.kick(sign * (heavy ? 0.16 : 0.1), 0.03, 0);
+      rig.frame(struck(sign), { duration: 0.07, ease: 'power2.out' });
+      if (knockout) {
+        // time stretches while it crosses the hall, and the lens goes with it
+        fx.ramp(0.34, { in: 0.05, hold: 0.24, out: 0.3 });
+        fx.timeline().call(() => void rig.frame(thrown(sign), { duration: 0.5, ease: 'power2.out' }), [], 0.12);
+      }
       key.setIntensity(heavy ? 2.1 : 1.7, 0.04);
       this.vfx.cracks.strike(l, { color: '#FFF4E4', at: [0.18 * -sign, 0.07 + high], duration: big ? 2.2 : 1.6, scar: big ? 0.32 : 0.22 });
       // the whole table feels it
@@ -403,7 +436,7 @@ export class Showdown {
     tl.call(() => l.setDim(0.35, 0.4), [], 0.5);
     if (heavyBodies) {
       // the two bodies are on their own from the impact on: the timeline only waits for them
-      tl.set({}, {}, heavy ? 1.4 : 1.04);
+      tl.set({}, {}, knockout ? 1.75 : heavy ? 1.4 : 1.04);
     } else {
       // knockback (offsets shared with the HUD zone solver: layout.ts)
       const knock = LOSER_KNOCK;
@@ -417,6 +450,10 @@ export class Showdown {
       tl.to(w.group.position, { x: wFrom.x + sign * WINNER_REST.x, z: wFrom.z + WINNER_REST.z, duration: 0.4, ease: 'power2.out' }, 0.42);
       tl.to(w.group.rotation, { z: 0, y: winner === 0 ? FACE_YAW : -FACE_YAW, duration: 0.4, ease: 'power2.out' }, 0.42);
     }
+    tl.call(() => {
+      rig.frame(standing(sign, level), { duration: heavy ? 0.8 : 0.6, ease: 'power2.inOut' });
+      if (heavy) this.hud.hushWord();
+    }, [], after - 0.07);
     tl.call(() => {
       fx.sfx('round_win', { volume: 0.8, pan: winner === 0 ? -0.5 : 0.5 });
       w.sweep(0.7, 1.8);
@@ -435,12 +472,9 @@ export class Showdown {
         shape: 'ember',
         intensity: [1.6, 2.6],
       });
-      if (heavy) {
-        rig.push(0, 0.7);
-        this.sm.hazePulse(PLAYER_COLORS[winner], 1, 1.4);
-      }
+      if (heavy) this.sm.hazePulse(PLAYER_COLORS[winner], 1, 1.4);
       key.setAngle(0.3, 0.5);
-    }, [], 0.55);
+    }, [], after);
     await new Promise<void>((r) => {
       tl.eventCallback('onComplete', () => r());
       fx.onDispose(r); // dropped by reset(): the killed timeline never completes
@@ -474,18 +508,18 @@ export class Showdown {
     );
     const yaw = loser === 0 ? FACE_YAW : -FACE_YAW;
     const rest = LOSER_REST;
-    const thrown = level > 0 && this.hud.boardStands ? KNOCKOUT[level as 1 | 2] : null;
-    if (thrown) {
-      velocity.set(sign * thrown.velocity[0], thrown.velocity[1], thrown.velocity[2]);
+    const flung = level > 0 && this.hud.boardStands ? KNOCKOUT[level as 1 | 2] : null;
+    if (flung) {
+      velocity.set(sign * flung.velocity[0], flung.velocity[1], flung.velocity[2]);
       // it leans back on the way, as the board does
-      spin.set(-2.2, sign * rnd(0.7, 3.2), rnd(-thrown.wheel, thrown.wheel));
+      spin.set(-2.2, sign * rnd(0.7, 3.2), rnd(-flung.wheel, flung.wheel));
     }
     const color = pair[loser].spec.vfx.primaryColor;
-    let onWay = thrown !== null;
+    let onWay = flung !== null;
     physics.toss(pair[loser].group, {
       velocity,
       spin,
-      home: thrown ? undefined : {
+      home: flung ? undefined : {
         position: new THREE.Vector3(lAt.x + sign * rest.x, lAt.y + rest.y, lAt.z + rest.z),
         rotation: new THREE.Euler(rest.pitch, yaw + sign * rest.yaw, -sign * rest.roll),
         pull: { rate: 9, damping: 0.55 },
@@ -579,6 +613,11 @@ export class Showdown {
     const unSlow = this.vfx.registerSlowable(tl);
     fx.onDispose(unSlow);
     const mid = new THREE.Vector3(0, 1.38, 0.5);
+    const rig = this.sm.rig;
+    // nobody has the upper hand: the lens goes straight in, and is thrown straight back
+    rig.frame({ dolly: 0.1, pitch: -0.04 }, { duration: 0.32, ease: 'power2.in' });
+    tl.call(() => void rig.frame({ dolly: -0.05 }, { duration: 0.12, ease: 'power3.out' }), [], 0.35);
+    tl.call(() => void rig.frame({}, { duration: 0.7, ease: 'power2.inOut' }), [], 0.5);
     pair.forEach((s, p) => {
       const a = duelAnchor(p as PlayerId);
       const sign = p === 0 ? 1 : -1;
@@ -628,7 +667,7 @@ export class Showdown {
       fx.shake(0.35);
       fx.hitStop(0.06, 0.05);
       fx.shock(mid, { strength: 0.024, duration: 0.5, radius: 0.7 });
-      this.sm.rig.kick(0, -0.05, 0);
+      rig.kick(0, -0.05, 0);
     }, [], 0.34);
     await new Promise<void>((r) => {
       tl.eventCallback('onComplete', () => r());
@@ -640,7 +679,14 @@ export class Showdown {
 
   async round(r: RoundResult, scores: [number, number]): Promise<void> {
     const cat = CATEGORIES[r.index]!;
+    const rig = this.sm.rig;
     this.sm.key.setColor(WARM, 0.4);
+    // out to the side of this round while its slabs leave their seats, then round to face them
+    const fx = this.scope();
+    rig.frame(approach(r.index), { duration: 0.5, ease: 'sine.inOut' });
+    fx.timeline()
+      .call(() => void rig.frame(faceOff(r.index), { duration: 0.75, ease: 'power2.inOut' }), [], 0.42)
+      .call(() => fx.dispose(), [], 1.2);
     const platePromise = this.hud.roundPlate(r.index, cat.code, cat.label);
     const pair = await this.rise(r.index);
     // the seal breaks under the spotlight: the stat strips print their real values only now
@@ -652,6 +698,7 @@ export class Showdown {
     await platePromise;
     this.live();
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
+    rig.frame(counting(r.index), { duration: 2.2, ease: 'sine.inOut' });
     // synergy filaments of each slab flare as their bonus is counted
     await this.hud.duelCount(r, (side, part) => {
       if (!this.alive()) return;
@@ -659,10 +706,13 @@ export class Showdown {
       if (part === 'captain') this.slabs[side][CAPTAIN_SLOT]?.pulse(2.2, 0.6);
     });
     this.live();
-    await wait(0.22);
-    this.live();
     // staging only: the blow that takes the majority of the seven categories (or the captains' duel) lands harder
     const decisive = r.winner !== null && (r.index === CAPTAIN_SLOT || (scores[r.winner] >= 4 && scores[r.winner] - r.points < 4));
+    // the closer it is, the longer the vault holds its breath
+    const tense = decisive || (r.winner !== null && r.margin <= 3);
+    if (tense) rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
+    await wait(tense ? 0.5 : 0.18);
+    this.live();
     if (r.winner === null) await this.standoff(pair);
     else await this.clash(pair, r.winner, decisive ? 1 : 0);
     this.live();
@@ -673,12 +723,14 @@ export class Showdown {
       this.sm.scoreCascade(r.winner, lit - 1, r.points);
       this.sm.hazePulse(PLAYER_COLORS[r.winner], decisive ? 0.8 : 0.5, 0.9);
     }
-    await wait(0.35);
+    await wait(decisive ? 0.75 : 0.4);
     this.live();
     this.hud.clearDuel();
-    await this.settle(r.index, r.winner);
+    this.homecoming = this.settle(r.index, r.winner).then(() => {
+      if (this.alive()) pair.forEach((s) => s.setDim(r.winner === null ? 0 : s === pair[r.winner] ? 0 : 0.5, 0.4));
+    });
+    await wait(0.2);
     this.live();
-    pair.forEach((s) => s.setDim(r.winner === null ? 0 : s === pair[r.winner] ? 0 : 0.5, 0.4));
   }
 
   async suddenDeath(r: SuddenDeathResult): Promise<void> {
@@ -696,14 +748,14 @@ export class Showdown {
     fx.post('vignette', 1, 0.8);
     post.edgeColor.value.set(GOLD);
     fx.timeline({ repeat: 6, repeatDelay: 0.42 }).fromTo(post.edgeGlow, { value: 0.8 }, { value: 0, duration: 0.5, ease: 'power2.out' });
-    rig.dutch(0.045, 2.6, 'sine.inOut');
-    rig.push(0.07, 2.6, 'sine.inOut');
-    gsap.delayedCall(6, () => fx.dispose());
+    rig.frame({ lens: 0.16, pitch: -0.04, roll: 0.045 }, { duration: 2.4, ease: 'sine.inOut' });
+    gsap.delayedCall(9, () => fx.dispose());
     await this.hud.suddenDeathIntro();
+    await this.homecoming;
     const pair = await this.rise(CAPTAIN_SLOT);
     pair.forEach((s) => s.setDim(0, 0.3));
     // brass auras
-    pair.forEach((s, p) => {
+    pair.forEach((_, p) => {
       const a = duelAnchor(p as PlayerId);
       fx.shockwave([a.x, 0.08, a.z], { color: GOLD, radius: 1.6, duration: 0.8, facing: 'y', intensity: 2 });
       fx.burst({
@@ -733,29 +785,49 @@ export class Showdown {
         shape: 'ember',
         intensity: [1.6, 2.4],
       });
-      s.pulse(3, 1);
     });
-    fx.sfx('vfx_aura', { volume: 0.7 });
+    // one captain, then the other: a look each, cut on the light that runs over the glass
+    fx.letterbox(0.8, 0.22);
+    for (const p of [0, 1] as PlayerId[]) {
+      const s = pair[p];
+      rig.cut(closeUp(s.group, rig.camera.aspect, p === 0 ? 1 : -1), { roll: p === 0 ? 0.03 : -0.03 });
+      rig.frame({ dolly: 0.08, yaw: p === 0 ? 0.05 : -0.05 }, { duration: 1.1, ease: 'sine.out' });
+      s.pulse(3, 1);
+      s.sweep(0.75, 1.6);
+      fx.sfx('vfx_aura', { volume: 0.7, rate: p === 0 ? 1 : 1.12, pan: p === 0 ? -0.4 : 0.4 });
+      await wait(0.82);
+      this.live();
+    }
+    fx.letterbox(0, 0.3);
+    rig.cut('showdown', { dolly: -0.05 });
+    rig.frame({ lens: 0.14 }, { duration: 2.6, ease: 'sine.inOut' });
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
     await this.hud.suddenDeathCount(r);
     this.live();
-    await wait(0.25);
+    rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
+    await wait(0.55);
     this.live();
     await this.clash(pair, r.winner, 2);
     this.live();
     this.hud.suddenDeathOutcome(r);
     this.sm.scoreWave(r.winner, GOLD);
-    await wait(0.6);
+    await wait(0.8);
     this.live();
     this.hud.clearDuel();
-    rig.push(0, 0.6);
-    await this.settle(CAPTAIN_SLOT, r.winner);
-    this.live();
+    this.homecoming = this.settle(CAPTAIN_SLOT, r.winner);
     this.sm.setAmbience(0.72, 0.6);
   }
 
-  async victory(s: MatchSummary): Promise<void> {
+  /**
+   * The match is decided: cut to the champion (the MVP, or the captain if the best of the match lost it) rising from
+   * its seat, then up and away until the whole winning side is in frame, its slabs lifting in a wave. `onVerdict`:
+   * the moment the result may be told.
+   */
+  async victory(s: MatchSummary, onVerdict: () => void): Promise<void> {
     this.dropVictory();
+    await this.homecoming;
+    this.live();
+    onVerdict();
     const fx = (this.victoryFx = this.vfx.scope());
     const w = s.winner;
     const col = PLAYER_COLORS[w];
@@ -765,7 +837,6 @@ export class Showdown {
     this.synergy.setLevel(1, 0.8);
     this.sm.setTurn(w);
     this.sm.setScore(w, Math.min(7, s.scores[w]));
-    void rig.goTo('victory', { duration: 1.6, ease: 'power3.inOut' });
     this.vfx.music?.playPhase('victory', { loop: false, delay: 2.0, fadeIn: 1.4 });
     fx.sfx('match_victory', { volume: 1 });
     fx.haze(col, 1.4, 2.2);
@@ -776,6 +847,21 @@ export class Showdown {
 
     // the winner's score rail runs a victory chase, the loser's goes dark
     this.sm.scoreWave(w, '#FFE7A8', 3);
+
+    const row = this.slabs[w];
+    const mvpSlot = s.mvp && s.mvp.player === w ? s.mvp.slot : -1;
+    const lose = (w === 0 ? 1 : 0) as PlayerId;
+    this.slabs[lose].forEach((slab) => slab?.setDim(0.55, 1.2));
+    const starSlot = mvpSlot >= 0 ? mvpSlot : CAPTAIN_SLOT;
+    const star = row[starSlot];
+    const raised = star && !rig.calm ? star : null;
+    if (star && raised) {
+      this.sm.slots[w][starSlot]!.release();
+      await this.champion(fx, star, slotCenter(w, starSlot), col);
+      this.live();
+    }
+    void rig.goTo('victory', { duration: 1.8, ease: 'power2.inOut' });
+    rig.frame({ ...wonTable(w === 0 ? -1 : 1, rig.camera.aspect), roll: 0 }, { duration: 1.8, ease: 'power2.inOut' });
 
     // a bar of light sweeps the winner's panel, outer edge → centre, twice; the key spot follows it
     const b = panelBounds(w);
@@ -801,14 +887,24 @@ export class Showdown {
       .to(beam, { x: mid, duration: 1.6, ease: 'sine.inOut', onUpdate: track });
 
     // winner's slabs rise in a wave and stay levitating over their slots, losers sink a little in the dark
-    const row = this.slabs[w];
-    const mvpSlot = s.mvp && s.mvp.player === w ? s.mvp.slot : -1;
     row.forEach((slab, i) => {
       if (!slab) return;
       slab.setDim(0, 0.4);
       const base = slotCenter(w, i);
       const hover = i === mvpSlot ? 0.9 : 0.34 + (i % 2) * 0.05;
+      const tilt = i === mvpSlot ? -0.5 : FLAT + 0.42;
+      const breathe = { z: 0.05, duration: 1.5 + (i % 3) * 0.17, ease: 'sine.inOut', yoyo: true, repeat: -1 };
+      if (slab === raised) {
+        // already up, from its close-up: it leans back to the camera that climbs
+        const tl = fx.timeline({ delay: 0.15 });
+        tl.to(slab.group.position, { y: base.y + hover, duration: 1.4, ease: 'sine.inOut' }, 0);
+        tl.to(slab.group.rotation, { x: tilt, y: 0, z: 0, duration: 1.4, ease: 'sine.inOut' }, 0);
+        tl.to(slab.body.position, breathe);
+        return;
+      }
       const tl = fx.timeline({ delay: 0.25 + i * 0.09 });
+      // the jaws of its dock let go of it
+      tl.call(() => this.sm.slots[w][i]!.release());
       tl.to(slab.group.position, { y: base.y + 0.58, duration: 0.32, ease: 'power2.out' });
       tl.to(slab.group.rotation, { x: FLAT + 0.55, duration: 0.32, ease: 'power2.out' }, '<');
       tl.call(() => {
@@ -832,11 +928,9 @@ export class Showdown {
       });
       // magnetic levitation: the slab settles on a cushion above its slot, tilted to the camera, and breathes
       tl.to(slab.group.position, { y: base.y + hover, duration: 0.7, ease: 'sine.inOut' }, '+=0.12');
-      tl.to(slab.group.rotation, { x: i === mvpSlot ? -0.5 : FLAT + 0.42, duration: 0.7, ease: 'sine.inOut' }, '<');
-      tl.to(slab.body.position, { z: 0.05, duration: 1.5 + (i % 3) * 0.17, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+      tl.to(slab.group.rotation, { x: tilt, duration: 0.7, ease: 'sine.inOut' }, '<');
+      tl.to(slab.body.position, breathe);
     });
-    const lose = (w === 0 ? 1 : 0) as PlayerId;
-    this.slabs[lose].forEach((slab) => slab?.setDim(0.55, 1.2));
     // the MVP hovers highest, under its own brass light
     if (mvpSlot >= 0 && row[mvpSlot]) {
       const slab = row[mvpSlot]!;
@@ -865,11 +959,52 @@ export class Showdown {
       shape: 'ember',
       intensity: [1.3, 2.3],
     });
-    // and the camera never quite stops: a slow drift around the table
-    fx.timeline({ delay: 1.7 }).call(() => {
-      if (this.alive()) rig.orbitSpeed = 0.011;
-    });
-    await wait(1.1);
+    // and the camera never quite stops: a slow swing around the table
+    rig.sway = wonSway(rig.camera.aspect);
+    await wait(1.2);
     this.live();
+  }
+
+  /** The champion's own shot: it rises from its seat turning once, and stands in the light until the camera leaves. */
+  private async champion(fx: FxScope, slab: Slab, seat: THREE.Vector3, color: string): Promise<void> {
+    const rig = this.sm.rig;
+    const inwards = -Math.sign(seat.x);
+    const look = new THREE.Vector3(seat.x, CHAMPION_Y, seat.z);
+    killSlabTweens(slab);
+    slab.setDim(0, 0.2);
+    this.sm.key.aimAt(this.aim.copy(look));
+    this.sm.key.setAngle(0.2, 0.3);
+    fx.letterbox(0.8, 0.25);
+    rig.cut(championShot(seat, rig.camera.aspect), { pitch: -0.05, roll: inwards * 0.035 });
+    rig.frame({ dolly: 0.1, yaw: -inwards * 0.12, roll: 0 }, { duration: 2, ease: 'sine.out' });
+    const rise = fx.timeline();
+    rise.to(slab.group.position, { y: CHAMPION_Y, duration: 0.95, ease: 'power3.out' }, 0);
+    rise.to(slab.group.rotation, { x: -0.05, z: 0, duration: 0.8, ease: 'power2.out' }, 0);
+    rise.fromTo(slab.group.rotation, { y: slab.group.rotation.y - inwards * Math.PI * 2 }, { y: inwards * 0.3, duration: 1.15, ease: 'power3.out' }, 0);
+    fx.sfx('card_whoosh', { volume: 0.7, rate: 0.9, pan: -inwards * 0.4 });
+    fx.shockwave([seat.x, 0.07, seat.z], { color: GOLD, radius: 1.8, duration: 0.8, facing: 'y', intensity: 2, thickness: 0.05 });
+    fx.light([seat.x + inwards * 0.9, 1.5, seat.z + 1.3], { color: '#FFE7A8', intensity: 20, duration: 1.8, attack: 0.3, distance: 6 });
+    fx.burst({
+      count: 46,
+      at: [seat.x, 0.25, seat.z],
+      ring: { radius: [0.35, 0.7] },
+      velocity: { dir: [0, 1, 0], cone: 0.4, speed: [1.6, 4.4], swirl: [0.6, 1.6] },
+      life: [0.7, 1.5],
+      size: [0.016, 0.042],
+      color: [color, '#FFE7A8', GOLD],
+      gravity: 1.6,
+      drag: 0.8,
+      shape: 'ember',
+      intensity: [1.8, 2.8],
+    });
+    rise.call(() => {
+      slab.sweep(0.8, 2.2);
+      slab.pulse(3.2, 1.1);
+    }, [], 0.72);
+    await Promise.race([wait(1.75), new Promise<void>((r) => (this.hurry = r))]);
+    this.hurry = null;
+    rise.kill();
+    fx.letterbox(0, 0.6);
+    this.sm.key.setAngle(0.3, 0.8);
   }
 }

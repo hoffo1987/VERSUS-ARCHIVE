@@ -314,6 +314,7 @@ export class MatchDirector {
       active.skip();
       return;
     }
+    if (this.showdown.skip()) return;
     // act on what is under the cursor now, not on last frame's hover (fast flick + click)
     if (this.pointerActive) this.syncHover();
     if (this.input.kind === 'place' && this.hovered) {
@@ -386,6 +387,10 @@ export class MatchDirector {
       if (active) {
         e.preventDefault();
         active.skip();
+        return;
+      }
+      if (this.showdown.skip()) {
+        e.preventDefault();
         return;
       }
       if (k === 'enter' && this.input.kind === 'swap') {
@@ -660,7 +665,7 @@ export class MatchDirector {
 
   /** Slabs sit still only while a human decides (placing, swapping), after the match, or in the gallery. */
   private canInspect(): boolean {
-    if (this.pauseOpen || this.d.entrance.active) return false;
+    if (this.pauseOpen || this.d.entrance.active || this.showdown.busy) return false;
     if (this.inGallery) return true;
     return this.input.kind === 'place' || this.input.kind === 'swap' || this.gs.phase === 'VICTORY';
   }
@@ -796,7 +801,7 @@ export class MatchDirector {
     this.d.audio.play('ui_panel_open', { volume: 0.8 });
     this.d.music?.stopPhase(0.45);
     this.d.music?.stopCharacter(0.35);
-    this.sm.rig.orbitSpeed = 0;
+    this.sm.rig.sway = 0;
     // keep the pedestal centred in the space right of the gallery panel (its width follows the UI scale)
     this.sm.rig.lensShift = this.d.hud.galleryShift();
     void this.sm.rig.goTo('gallery', { duration: 1.4, ease: 'power3.inOut' });
@@ -883,7 +888,7 @@ export class MatchDirector {
     this.clearTable();
     this.d.vfx.restoreEnv(0.4);
     this.d.vfx.rm.grading.set('draft', 1);
-    this.sm.rig.orbitSpeed = 0;
+    this.sm.rig.sway = 0;
     this.d.hud.hideTitle();
     return { live, token };
   }
@@ -1315,9 +1320,8 @@ export class MatchDirector {
       live();
     }
     const summary = gs.summary!;
-    this.d.hud.update(gs);
     this.d.vfx.rm.grading.set(summary.winner === 1 ? 'victory1' : 'victory0', 1.8);
-    await this.showdown.victory(summary);
+    await this.showdown.victory(summary, () => this.d.hud.verdict(summary, gs));
     live();
     this.d.hud.victory(summary, gs);
   }
