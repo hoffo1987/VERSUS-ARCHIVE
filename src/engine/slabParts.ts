@@ -482,15 +482,17 @@ function build(rarity: Rarity): SlabGeometry {
   const pipeShape = shapeOf(W - 0.127, H - 0.127, inset(k, 0.0635));
   pipeShape.holes.push(holeOfStyle(W - 0.137, H - 0.137, inset(k, 0.0685)));
 
-  // crystal: a wide polished chamfer (a third of its thickness) for the edge to catch the light. Same footprint and
-  // same top height as ever: the outline is pulled in by what the deeper bevel adds
+  // crystal: a wide, shallow polished edge (a third of its thickness deep, 8.5 mm in from the outline: the band where
+  // the case's thickness shows, bent and green). Same footprint and same top height as ever: the outline is pulled in
+  // by what the bevel adds, and the flat face still ends before the window
   const GLASS_BEVEL = 0.0036;
-  const glassShape = shapeOf(W - 0.0952 - 2 * GLASS_BEVEL, H - 0.0952 - 2 * GLASS_BEVEL, inset(k, 0.0476 + GLASS_BEVEL));
+  const GLASS_EDGE = 0.0085;
+  const glassShape = shapeOf(W - 0.0952 - 2 * GLASS_EDGE, H - 0.0952 - 2 * GLASS_EDGE, inset(k, 0.0476 + GLASS_EDGE));
   const glass = new THREE.ExtrudeGeometry(glassShape, {
     depth: 0.0064 - GLASS_BEVEL,
     bevelEnabled: true,
     bevelThickness: GLASS_BEVEL,
-    bevelSize: GLASS_BEVEL,
+    bevelSize: GLASS_EDGE,
     bevelSegments: bevelSegs(3),
     curveSegments: seg(16, 36),
   });

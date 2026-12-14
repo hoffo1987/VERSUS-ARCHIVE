@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { physics } from '../engine/Physics';
 import { RendererManager } from '../engine/RendererManager';
 import { SceneManager } from '../engine/SceneManager';
-import { SlabFactory, type Slab } from '../engine/SlabFactory';
+import { SlabFactory, setSlabGlass, type Slab } from '../engine/SlabFactory';
 import { AudioManager } from '../engine/AudioManager';
 import { MusicManager } from '../engine/MusicManager';
 import { ensureFonts } from '../engine/textures';
@@ -112,6 +112,8 @@ export async function runLab(): Promise<void> {
   await rm.init();
   // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high
   setSurfaceDetail((rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
+  // the slabs' crystal bends what is behind its edge where a copy of the frame is cheap: WebGPU, under TRAA
+  setSlabGlass(rm.backend === 'webgpu' && rm.temporal ? 'refract' : 'lite');
   await preloadTableTextures();
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
   rm.setupPipeline(sm.scene, sm.rig.camera, sm.shaftLights);

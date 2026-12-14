@@ -38,12 +38,20 @@ import {
   normalGeometry,
   cameraPosition,
   modelWorldMatrixInverse,
-  reflectView,
   atan,
   pow,
-  normalize,
   luminance,
   normalMap,
+  pmremTexture,
+  viewportSharedTexture,
+  refract,
+  reflect,
+  positionView,
+  positionWorld,
+  normalWorld,
+  modelWorldMatrix,
+  cameraProjectionMatrix,
+  materialEnvIntensity,
 } from 'three/tsl';
 import { RARITY, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
@@ -52,6 +60,7 @@ import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type 
 import { dropPixels, loadPortraitImage } from './portraitImage';
 import { tableTextures } from './tableTextures';
 import { crisp, pixelScale } from './detail';
+import { ENV_INTENSITY, studioMap } from './studio';
 import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
@@ -97,16 +106,14 @@ function printShoulder(knee = 0.6, ceil = 0.82) {
 }
 
 /**
- * Highlight shoulder for the additive crystal. A punctual light mirrored by a near-perfect pane is an HDR spike with
- * a wide GGX skirt that the bloom blows up into a white disc over the portrait: the reflected light (everything but
- * `emissive`) is compressed to a soft gleam (identity below `knee`, asymptotic to `ceil`), while the pane's own
- * emissive terms (sweep glint, dust, bevel) pass through untouched and keep their flare.
+ * Highlight shoulder for the light the crystal mirrors: identity below `knee`, asymptotic to `ceil`. A punctual
+ * light mirrored by a near-perfect pane is an HDR spike with a wide GGX skirt that the bloom would blow up into a
+ * white disc over the portrait.
  */
-function glassShoulder(emissive: THREE.Node<'vec3'>, knee = 0.1, ceil = 0.26) {
-  const head = ceil - knee;
-  const lit = max(output.rgb.sub(emissive), 0.0);
+function glassShoulder(lit: THREE.Node<'vec3'>, ceil: THREE.Node<'float'>, knee = 0.1): THREE.Node<'vec3'> {
+  const head = ceil.sub(knee);
   const over = max(lit.sub(knee), 0.0).div(head);
-  return vec4(min(lit, knee).add(float(1).sub(exp(over.negate())).mul(head)).add(emissive), output.a);
+  return min(lit, knee).add(float(1).sub(exp(over.negate())).mul(head));
 }
 
 /**
@@ -165,20 +172,76 @@ function pipeWash(w: number, h: number, reach = 0.05): THREE.Node<'float'> {
   return exp(edge.div(-reach));
 }
 
+/* ── the light a slab receives ───────────────────────────────────────────── */
+let STUDIO: THREE.Node<'vec3'> | null = null;
+
 /**
- * Product-shot reflections for polished metal and stones, from the view-space reflection vector: a large overhead
- * softbox, a thin horizon strip light and a side kicker. The vault's own environment is kept dark along a slab's
- * mirror angle, so without these the jewellery reads as flat colour; with them every bevel and tier edge carries a
- * crisp highlight that slides as the slab turns. Faded on surfaces that turn within a pixel (no sparkle).
+ * The studio the instruments are lit in (`studio.ts`: soft boxes behind, above and at the sides of a product
+ * table) as the environment of the slab's metals and stones. The vault's own light-box is kept dark along a slab's
+ * mirror angle, and a jewel with nothing to mirror is flat paint: here every bevel, tier edge and screw head finds a
+ * box and draws its line of light, a line that slides as the slab turns because it is a reflection, filtered by
+ * the material's own roughness, Fresnel and colour. `k` is its strength against the vault's environment at full
+ * light; it dims with the room like the vault's (three multiplies an `envNode` by `scene.environmentIntensity`).
+ * null before `bakeStudio`: the material keeps the vault's environment.
  */
-function studioSheen(): THREE.Node<'float'> {
-  const r = reflectView;
-  const box = smoothstep(0.42, 0.66, r.y).mul(smoothstep(0.62, 0.3, abs(r.x)));
-  const strip = smoothstep(0.05, 0.0, abs(r.y.sub(0.1))).mul(smoothstep(0.95, 0.5, abs(r.x))).mul(0.55);
-  const kick = smoothstep(0.62, 0.88, r.x).mul(smoothstep(0.45, 0.05, abs(r.y))).mul(0.45);
-  // a soft ring light around the lens: faces turned to the viewer read as the metal they are, not as black mirrors
-  const front = smoothstep(0.78, 0.98, r.z).mul(0.32);
-  return box.add(strip).add(kick).add(front).mul(edgeFade());
+function studioEnv(k: number): THREE.Node<'vec3'> | null {
+  const map = studioMap();
+  if (!map) return null;
+  STUDIO ??= pmremTexture(map) as unknown as THREE.Node<'vec3'>;
+  return STUDIO.mul(k / ENV_INTENSITY);
+}
+
+/**
+ * What a pulse adds (`boost` above its rest value of 1): a slab flaring in a choreography is light it emits, at rest
+ * its metals only show what they mirror.
+ */
+function surge(boost: BoostU): THREE.Node<'float'> {
+  return max(boost.sub(1.0), 0.0);
+}
+
+/**
+ * The crystal of the slabs built from now on. 'refract' (WebGPU under TRAA): through its chamfer and its edge the
+ * pane shows what lies behind it, bent by the glass, split a little into its colours and greened by the light's path
+ * in it (one copy of the frame per render, shared by every slab). 'lite' (WebGL2, MSAA, phones): the chamfer only
+ * absorbs. Set at boot, before the first slab is built.
+ */
+export type SlabGlass = 'refract' | 'lite';
+let GLASS: SlabGlass = 'lite';
+export function setSlabGlass(path: SlabGlass): void {
+  GLASS = path;
+}
+
+/** Soda-lime crystal, and the spread of its index over the visible range (exaggerated: the chamfer is narrow). */
+const GLASS_IOR = 1.52;
+const GLASS_SPREAD = 0.03;
+/** How far behind the pane the bent ray is followed before it is looked up on screen (slab units). */
+const GLASS_REACH = 0.08;
+
+/** Screen uv (top-left origin, as the frame copy is read) of a view-space point. */
+function screenOf(pv: THREE.Node<'vec3'>): THREE.Node<'vec2'> {
+  const clip = cameraProjectionMatrix.mul(vec4(pv, 1.0));
+  const ndc = clip.xy.div(clip.w);
+  return vec2(ndc.x.mul(0.5).add(0.5), ndc.y.mul(-0.5).add(0.5)).clamp(0.0005, 0.9995);
+}
+
+let BACKDROP: THREE.Node<'vec3'> | null = null;
+
+/**
+ * What the eye sees through the glass at this fragment: the frame drawn so far, read where the ray goes once the
+ * glass has bent it, one index per channel. One `viewportSharedTexture` node for every slab (it copies the frame once
+ * per render, at the first crystal drawn); the red and blue reads go to the same copy.
+ */
+function throughGlass(): THREE.Node<'vec3'> {
+  if (BACKDROP) return BACKDROP;
+  const eye = positionView.normalize();
+  const at = (ior: number): THREE.Node<'vec2'> => screenOf(positionView.add(refract(eye, normalView, 1 / ior).mul(GLASS_REACH)));
+  const green = viewportSharedTexture(at(GLASS_IOR));
+  const frame = green.value;
+  // the shared copy is read bilinearly: a bent image read nearest-texel would break into stairs
+  frame.minFilter = THREE.LinearFilter;
+  frame.magFilter = THREE.LinearFilter;
+  BACKDROP = vec3(texture(frame, at(GLASS_IOR - GLASS_SPREAD)).r, green.g, texture(frame, at(GLASS_IOR + GLASS_SPREAD)).b);
+  return BACKDROP;
 }
 
 /**
@@ -192,9 +255,8 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
   const fp = pixelFootprint(p);
   switch (rarity) {
     case 'common': {
-      // Anodized satin brushed aluminium with fine CNC hairline relief. Satin, not mirror: the vault
-      // environment is kept dark along the slab's mirror angle, so a glossier, fully metallic finish
-      // reads as gunmetal; the wider lobe gathers the overhead louvers and the oxide layer keeps a diffuse share.
+      // Anodized satin brushed aluminium with fine CNC hairline relief: a wide lobe mirroring the studio's boxes,
+      // the oxide layer keeps a diffuse share
       const m = new THREE.MeshPhysicalNodeMaterial({
         metalness: 0.74,
         roughness: 0.44,
@@ -214,7 +276,9 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       m.roughnessNode = float(0.44).add(n.mul(0.04)).add(float(1).sub(nFade).mul(0.04)).mul(ch.mul(-0.55).add(1.0)).add(grad.mul(0.3)).clamp(0.16, 0.8);
       m.metalnessNode = mix(mix(float(0.74), float(0.95), ch), float(0.1), grad);
       m.normalNode = proceduralBump(n.mul(0.7).add(fine.mul(0.3)).mul(0.00032).sub(grad.mul(0.0007)), 1.0);
-      m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade()).mul(0.055).add(studioSheen().mul(ch).mul(0.12))).mul(boost);
+      m.envNode = studioEnv(0.65);
+      // a pulse lights the anodised skin from its edges; at rest it only mirrors
+      m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade()).mul(0.1)).mul(surge(boost));
       return m;
     }
     case 'rare': {
@@ -240,7 +304,8 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
         .add(grad.mul(0.3))
         .clamp(0.1, 0.7);
       m.normalNode = proceduralBump(streak.mul(0.75).add(fine.mul(0.25)).sub(patina.mul(1.2)).mul(0.00048).sub(grad.mul(0.0007)), 1.0);
-      m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade()).mul(0.12).add(studioSheen().mul(ch).mul(0.22))).mul(boost);
+      m.envNode = studioEnv(0.9);
+      m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade()).mul(0.2)).mul(surge(boost));
       return m;
     }
     case 'epic': {
@@ -265,16 +330,17 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
         float(860),
         sin(time.mul(0.9).add(p.y.mul(5.0)).add(p.x.mul(3.0))).mul(0.5).add(0.5),
       );
+      // the dichroic colour is the film's, on what the coated titanium mirrors (the studio's boxes slide across
+      // every facet as the slab turns, the film's thickness breathes); a pulse adds a prism flare of its own
+      m.envNode = studioEnv(0.9);
       const fres = fresnelNode(2.6);
       const hue = fract(time.mul(0.06).add(p.y.mul(0.45)).add(fres.mul(0.5)));
-      // Dichroic band drifting over the coated titanium like light walking across an optical prism
       const drift = smoothstep(0.16, 0.0, abs(fract(p.y.mul(0.32).add(p.x.mul(0.21)).sub(time.mul(0.09))).sub(0.5)));
       const sheen = mx_hsvtorgb(vec3(fract(hue.add(0.33)), 0.58, 1.0)).mul(drift).mul(0.18);
       m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0))
         .mul(fres.mul(edgeFade()).mul(0.42).add(0.03))
         .add(sheen)
-        .add(vec3(0.86, 0.9, 1.0).mul(studioSheen().mul(chamferMask()).mul(0.2)))
-        .mul(boost);
+        .mul(surge(boost));
       return m;
     }
     case 'mythic':
@@ -314,13 +380,14 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const pulse = sin(time.mul(1.6).sub(p.y.mul(3.2))).mul(0.5).add(0.5);
       // Molten gold creeping through the seams: slow hot fronts on top of the pulse
       const flow = smoothstep(0.48, 0.95, mx_noise_float(q.mul(0.55).add(vec3(0, time.mul(0.3).negate(), 0))).mul(0.5).add(0.5));
-      const rimGold = color('#E6B84C').mul(fresnelNode(3.5).mul(edgeFade())).mul(0.08);
+      // the obsidian is a black mirror of the studio; only the molten gold in the seams glows (and the rim, in a pulse)
+      m.envNode = studioEnv(0.9);
+      const rimGold = color('#E6B84C').mul(fresnelNode(3.5).mul(edgeFade())).mul(0.16).mul(surge(boost));
       m.emissiveNode = mix(color('#E6B84C'), color('#FFEFBE'), flow)
         .mul(vein)
         .mul(pulse.mul(0.6).add(0.35).add(flow.mul(0.7)))
-        .add(rimGold)
-        .add(vec3(1.0, 0.92, 0.78).mul(studioSheen().mul(chamferMask()).mul(0.16)))
-        .mul(boost);
+        .mul(boost)
+        .add(rimGold);
       return m;
     }
   }
@@ -348,6 +415,7 @@ function fastenerMaterial(): THREE.MeshPhysicalNodeMaterial {
   const socket = smoothstep(hw.add(0.42), float(0.42).sub(hw), hex).mul(detailFade(pixelFootprint(positionLocal), 140.0));
   m.colorNode = mix(color('#B89A62'), color('#2A2216'), socket.mul(0.85));
   m.roughnessNode = mix(float(0.28), float(0.6), socket);
+  m.envNode = studioEnv(0.9);
   m.name = 'slab-fastener';
   FASTENER_MAT = m;
   return m;
@@ -368,7 +436,8 @@ function gasketMaterial(): THREE.MeshStandardNodeMaterial {
 
 /**
  * Cast ornaments in a metal that contrasts with the frame: polished copper on bronze, mirror steel on titanium,
- * hammered gold on obsidian. One shared material per rarity (no per-slab uniforms), never disposed.
+ * gold leaf on obsidian. Lit, never glowing: their highlights are the studio's boxes mirrored on every tier edge.
+ * One shared material per rarity (no per-slab uniforms), never disposed.
  */
 function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial | null {
   if (rarity === 'common') return null;
@@ -376,18 +445,17 @@ function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial | null {
   if (hit) return hit;
   const p = positionLocal;
   const fp = pixelFootprint(p);
-  const sheen = studioSheen();
   let m: THREE.MeshPhysicalNodeMaterial;
   if (rarity === 'rare') {
-    // polished cast copper-bronze: fine directional polish lines, crisp studio highlights on every tier edge
+    // polished cast copper-bronze: fine directional polish lines
     m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.1 });
     const n = mx_noise_float(vec3(p.x.mul(6.0), p.y.mul(260.0), p.z.mul(260.0))).mul(detailFade(fp, 260));
     m.colorNode = color('#CF8A52').mul(n.mul(0.035).add(1.0));
     m.roughnessNode = float(0.2).add(n.mul(0.04)).clamp(0.12, 0.32);
     m.normalNode = proceduralBump(n, 0.00022);
-    m.emissiveNode = color('#F0A868').mul(sheen.mul(0.34).add(0.035).add(fresnelNode(2.4).mul(edgeFade()).mul(0.07)));
+    m.envNode = studioEnv(1.0);
   } else if (rarity === 'epic') {
-    // mirror-polished steel with a thin-film bloom: cool studio highlights, a dichroic tint walking on the facets
+    // mirror-polished steel with a thin-film bloom: a dichroic tint walking on the facets
     m = new THREE.MeshPhysicalNodeMaterial({
       metalness: 1,
       roughness: 0.07,
@@ -398,57 +466,52 @@ function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial | null {
     });
     m.colorNode = color('#CDD6E4');
     m.iridescenceThicknessNode = mix(float(260), float(700), sin(p.x.mul(9).add(p.y.mul(6)).add(time.mul(0.5))).mul(0.5).add(0.5));
-    m.emissiveNode = vec3(0.82, 0.88, 1.0).mul(sheen.mul(0.4).add(0.03).add(fresnelNode(2.2).mul(edgeFade()).mul(0.06)));
+    m.envNode = studioEnv(1.0);
   } else {
     // polished 22k gold leaf on cast brass: smooth (no hammered dimples that glitter at distance), very fine
-    // burnishing lines, warm studio highlights; the gold is lit, not glowing
+    // burnishing lines
     m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.15, clearcoat: 0.45, clearcoatRoughness: 0.08 });
     const n = mx_noise_float(vec3(p.x.mul(220.0), p.y.mul(8.0), p.z.mul(220.0))).mul(detailFade(fp, 220));
     m.colorNode = color('#E8BC5E').mul(n.mul(0.03).add(1.0));
     m.roughnessNode = float(0.15).add(n.mul(0.035)).clamp(0.08, 0.26);
     m.normalNode = proceduralBump(n, 0.00018);
-    m.emissiveNode = color('#FFD68A').mul(sheen.mul(0.42).add(0.055).add(fresnelNode(2.4).mul(edgeFade()).mul(0.06)));
+    m.envNode = studioEnv(1.0);
   }
   m.name = `slab-trim-${rarity}`;
   TRIM_MATS.set(rarity, m);
   return m;
 }
 
+/** How much of the studio a stone sends back to the eye through its body (see `gemMaterial`). */
+const GEM_FIRE = 0.4;
+
 /**
- * Brilliant-cut stones (flat facets): body colour seen through the table, fire (a dispersion hue per facet) and
- * scintillation (a facet flashes when it mirrors the key light, so stones twinkle as the slab turns, not at random).
- * Epic: a cool prism sapphire; mythic: a fire topaz with a slow inner pulse.
+ * Brilliant-cut stones (flat facets). The table mirrors the studio like any polished face; the rest is the light
+ * that comes through the stone: a ray from the eye is bent by the facet it enters, turned back by the pavilion (the
+ * stone's axis, the slab's face) and leaves towards a part of the studio, read there and filtered by the stone's
+ * colour. Each facet sends it somewhere else, so the stone twinkles as the slab turns; each colour bends by its own
+ * index, so the boxes come back split (fire). Epic: a prism sapphire; mythic: a fire topaz. A pulse lights them from
+ * within.
  */
-function gemMaterial(rarity: Rarity, boost: BoostU, dimFactor: THREE.Node<'float'>): THREE.MeshStandardNodeMaterial | null {
+function gemMaterial(rarity: Rarity, boost: BoostU, dimFactor: THREE.Node<'float'>): THREE.MeshPhysicalNodeMaterial | null {
   if (rarity === 'common' || rarity === 'rare') return null;
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0.1, roughness: 0.06 });
-  const fres = fresnelNode(1.6);
-  const n = normalView;
-  const flash = pow(max(dot(reflectView, normalize(vec3(0.35, 0.62, 0.7))), 0.0), 28.0);
-  const flash2 = pow(max(dot(reflectView, normalize(vec3(-0.55, 0.3, 0.78))), 0.0), 40.0);
-  const fireHue = fract(dot(n, vec3(2.3, 3.1, 1.7)).add(time.mul(0.03)));
-  const fire = mx_hsvtorgb(vec3(fireHue, 0.75, 1.0));
-  const spark = flash.add(flash2.mul(0.7));
-  if (rarity === 'epic') {
-    m.colorNode = color('#16264A');
-    const body = mix(color('#2C6BD8'), color('#9FD2FF'), fres);
-    m.emissiveNode = body
-      .mul(fres.mul(0.55).add(0.32))
-      .add(fire.mul(spark.mul(0.9).add(fres.mul(0.12))))
-      .add(vec3(1.0, 1.0, 1.0).mul(spark.mul(1.25)))
-      .mul(boost)
-      .mul(dimFactor);
-  } else {
-    const pulse = sin(time.mul(1.4)).mul(0.5).add(0.5);
-    m.colorNode = color('#5A2604');
-    const body = mix(color('#E2731C'), color('#FFD27A'), fres);
-    m.emissiveNode = body
-      .mul(fres.mul(0.5).add(0.42).add(pulse.mul(0.16)))
-      .add(fire.mul(spark.mul(0.75)))
-      .add(vec3(1.0, 0.95, 0.82).mul(spark.mul(1.35)))
-      .mul(boost)
-      .mul(dimFactor);
+  const epic = rarity === 'epic';
+  const ior = epic ? 1.77 : 1.63;
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.035, ior, specularIntensity: 1 });
+  const tint = color(epic ? '#2C6BD8' : '#E8781E');
+  m.colorNode = tint.mul(0.06);
+  m.envNode = studioEnv(1.0);
+  let through: THREE.Node<'vec3'> = vec3(0, 0, 0);
+  const map = studioMap();
+  if (map) {
+    const eye = positionWorld.sub(cameraPosition).normalize();
+    const axis = modelWorldMatrix.mul(vec4(0, 0, 1, 0)).xyz.normalize();
+    const seen = (n: number) => pmremTexture(map, reflect(refract(eye, normalWorld, 1 / n), axis), float(0.06));
+    const light = vec3(seen(ior - 0.04).r, seen(ior).g, seen(ior + 0.04).b);
+    // as the mirror does, the light through the stone dims with the room
+    through = light.mul(tint).mul(materialEnvIntensity).mul(GEM_FIRE / ENV_INTENSITY);
   }
+  m.emissiveNode = through.add(tint.mul(surge(boost)).mul(0.6)).mul(dimFactor);
   m.name = `slab-gem-${rarity}`;
   return m;
 }
@@ -810,30 +873,44 @@ export class Slab {
     footer.position.set(0, FOOTER.y, LAYER_Z);
     this.body.add(footer);
 
-    // 7. 3D Beveled Crystal Pane (additive: physical clearcoat reflections + chamfered bevel edge glints + sweep)
+    // 7. Crystal: a pane of museum glass, 10 mm thick, with a wide polished chamfer. Everything on it is light it
+    //    receives: the studio mirrored by its faces (through an anti-reflective coat: a quiet mirror face-on, a faint
+    //    violet-green film on what it mirrors, a Fresnel that still climbs at grazing angles), the lamps' highlights,
+    //    dust and hairlines lit like any surface. The chamfer and the edge show what lies behind them, bent and
+    //    greened by the light's path in the glass (`setSlabGlass`); on 'lite' they only absorb. Drawn premultiplied
+    //    (ONE, ONE_MINUS_SRC_ALPHA): on the faces (alpha 0) the mirrored light is added to what is behind, on the
+    //    chamfer what the glass lets through takes its place.
     const glassMat = new THREE.MeshPhysicalNodeMaterial({
       color: 0x000000,
       metalness: 0,
-      roughness: 0.035,
-      clearcoat: 1,
-      clearcoatRoughness: 0.018,
-      ior: 1.52,
+      roughness: 0.03,
+      ior: GLASS_IOR,
+      // the anti-reflective coat: a third of the bare pane's reflectance face-on (about 1.3 %), all of it at grazing
+      specularColor: new THREE.Color(0.3, 0.3, 0.3),
       specularIntensity: 1,
+      iridescence: 0.25,
+      iridescenceIOR: 1.38,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
     });
+    glassMat.blending = THREE.CustomBlending;
+    glassMat.blendSrc = THREE.OneFactor;
+    glassMat.blendDst = THREE.OneMinusSrcAlphaFactor;
+    glassMat.blendSrcAlpha = THREE.ZeroFactor;
+    glassMat.blendDstAlpha = THREE.OneFactor;
+    // the coat: a quarter wave of magnesium fluoride for green
+    glassMat.iridescenceThicknessNode = float(105);
+    glassMat.envNode = studioEnv(0.6);
     // Normalized 0..1 crystal face coordinates from positionLocal (independent of ExtrudeGeometry UVs)
     const gu = positionLocal.xy.div(vec2(W - 0.1, H - 0.1)).add(0.5);
     const gfp = pixelFootprint(positionLocal);
+    // the sweep: a strip light drawn across the pane (hover, the flash of a choreography)
     const diag = gu.x.add(gu.y.mul(0.55)).sub(this.sweepPos);
     const band = smoothstep(0.09, 0.0, abs(diag)).mul(0.75).add(smoothstep(0.018, 0.0, abs(diag)).mul(0.65));
     const band2 = smoothstep(0.025, 0.0, abs(diag.add(0.11))).mul(0.38);
-    const scratches = smoothstep(0.83, 1.0, mx_noise_float(vec3(gu.x.mul(3.0), gu.y.mul(260.0), 0.0)))
-      .mul(detailFade(gfp, 175.0))
-      .mul(0.012);
-    // Handling marks: soft thumb smudges that only show where the pane catches light (they modulate the
-    // reflection terms instead of fogging the print), plus sparse dust motes that resolve in close-ups only.
+    // What use leaves on the face: hairline scratches and dust motes scatter the light that falls on them (a lit
+    // albedo, resolved in close-ups only), thumb smudges of grease widen the mirror's lobe.
+    const scratches = smoothstep(0.83, 1.0, mx_noise_float(vec3(gu.x.mul(3.0), gu.y.mul(260.0), 0.0))).mul(detailFade(gfp, 175.0));
     const smudge = smoothstep(0.5, 0.95, mx_noise_float(vec3(gu.x.mul(4.2), gu.y.mul(2.9), 3.3)).mul(0.5).add(0.5)).mul(
       smoothstep(0.25, 0.85, mx_noise_float(vec3(gu.x.mul(26.0), gu.y.mul(19.0), 1.1)).mul(0.5).add(0.5)),
     );
@@ -843,52 +920,28 @@ export class Slab {
     const dR = hash(dId.x.add(dId.y.mul(157.0)).add(11.0)).mul(0.12).add(0.05);
     const dust = smoothstep(dR, dR.mul(0.35), length(dF))
       .mul(step(0.955, hash(dId.x.mul(1.37).add(dId.y.mul(91.0)))))
-      .mul(detailFade(gfp, 900.0))
-      .mul(0.03);
-    // Soft studio reflections walking across the pane with the view angle (two softbox edges)
-    const gEye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
-    const gDir = gEye.div(length(gEye));
-    const walk = gDir.x.mul(0.9).add(gDir.y.mul(0.5));
-    const diagRefl = gu.x.add(gu.y.mul(0.55));
-    const reflA = smoothstep(0.2, 0.0, abs(diagRefl.sub(walk.add(0.95))));
-    const reflB = smoothstep(0.05, 0.0, abs(diagRefl.sub(walk.add(0.62))));
-    // a thick pane mirrors twice: the back face returns each softbox again, fainter and a few millimetres along
-    const ghostA = smoothstep(0.2, 0.0, abs(diagRefl.sub(walk.add(0.95 + 0.045))));
-    const ghostB = smoothstep(0.05, 0.0, abs(diagRefl.sub(walk.add(0.62 + 0.045))));
-    const lit = smudge.mul(2.2).add(1.0);
-    const refl = reflA.mul(0.042).add(reflB.mul(0.032)).add(ghostA.mul(0.015)).add(ghostB.mul(0.012)).mul(lit);
-    // Chamfered crystal edge: the thickness of the pane shows as a faint green-white glint (soda-lime edge colour),
-    // and the polished chamfer splits the light it turns: a pale spectrum that slides along it with the view
-    const bevelMask = smoothstep(0.96, 0.35, abs(normalLocal.z));
-    const fire = mx_hsvtorgb(vec3(fract(normalLocal.x.mul(0.31).add(normalLocal.y.mul(0.47)).add(gDir.x.mul(0.9)).add(gDir.y.mul(0.6)).add(0.58)), 0.42, 1.0));
-    const bevelGlint = mix(mix(vec3(1.0, 0.97, 0.92), vec3(0.82, 0.95, 0.86), bevelMask.mul(0.6)), fire, 0.38)
-      .mul(bevelMask)
-      .mul(fresnelNode(1.8).mul(0.5).add(0.13))
-      .mul(edgeFade());
-    // Total internal reflection: light trapped in the pane leaves along a hairline just inside its edge
-    const paneEdge = min(float((W - 0.0952) / 2).sub(abs(positionLocal.x)), float((H - 0.0952) / 2).sub(abs(positionLocal.y)));
-    const trapped = aaLine(abs(paneEdge.sub(0.0125)), 0.0022)
-      .mul(float(1).sub(bevelMask))
-      .mul(detailFade(gfp, 160.0))
-      .mul(fresnelNode(2.2).mul(0.09).add(0.022));
-    // Museum-glass anti-reflective coating: the residual grazing reflection turns faintly green-amber, never white
-    const fres = fresnelNode(3.0);
-    const arTint = mix(color('#E9F2DA'), color('#F4DEC4'), fres);
+      .mul(detailFade(gfp, 900.0));
+    glassMat.colorNode = vec3(0.32, 0.31, 0.3).mul(dust).add(vec3(0.06, 0.06, 0.06).mul(scratches));
+    glassMat.roughnessNode = float(0.03).add(smudge.mul(0.14)).add(scratches.mul(0.12)).add(dust.mul(0.6)).min(0.7);
 
+    // chamfer and edge: 0 on the two faces, 1 where the pane turns (geometry normal)
+    const edge = smoothstep(0.995, 0.82, abs(normalLocal.z));
+    // the green of soda-lime glass, deeper the longer the light's path in it: the chamfer is crossed on the slant
+    const green = exp(vec3(0.16, 0.05, 0.12).mul(edge.mul(2.5).add(1.0)).negate());
     const holeR = this.crackHole.z;
     const inHole = smoothstep(holeR.add(0.0001), holeR.mul(0.8), length(positionLocal.xy.sub(this.crackHole.xy))).mul(step(0.002, holeR));
-    const glassGlow = vec3(1.0, 0.96, 0.88)
+    const keep = float(1).sub(inHole);
+    const glow = vec3(1.0, 0.96, 0.88)
       .mul(band.add(band2).mul(this.sweepIntensity).mul(smudge.mul(0.6).add(1.0)))
-      .add(vec3(scratches, scratches, scratches))
-      .add(vec3(dust, dust, dust))
-      .add(vec3(0.92, 0.95, 1.0).mul(refl))
-      .add(bevelGlint)
-      .add(vec3(0.9, 0.97, 0.93).mul(trapped))
-      // seen edge-on, a pane mirrors the room: the grazing sheen is what says "glass" from the low cameras
-      .add(arTint.mul(fres).mul(lit).mul(0.11))
-      .mul(float(1).sub(inHole));
-    glassMat.emissiveNode = glassGlow;
-    glassMat.outputNode = glassShoulder(glassGlow);
+      .mul(keep);
+    glassMat.emissiveNode = glow;
+    // what crosses the glass where it turns: what lies behind, bent ('refract'), or only absorbed ('lite')
+    const cover = edge.mul(GLASS === 'refract' ? 0.94 : 0.34).mul(keep);
+    const through = GLASS === 'refract' ? throughGlass().mul(green).mul(cover) : vec3(0, 0, 0);
+    // the mirror is softened on the faces (a lamp's spike on a near-perfect pane would bloom into a white disc over
+    // the portrait), much less on the chamfer, whose lines of light are what says "glass"; the sweep keeps its flare
+    const mirrored = glassShoulder(max(output.rgb.sub(glow), 0.0), mix(float(0.26), float(1.2), edge));
+    glassMat.outputNode = vec4(mirrored.mul(keep).add(glow).add(through), cover);
     const glass = new THREE.Mesh(g.glass, glassMat);
     this.setParts.push([glass, 'glass']);
     glass.position.z = GLASS_Z;

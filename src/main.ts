@@ -11,7 +11,7 @@ import * as THREE from 'three/webgpu';
 import { physics } from './engine/Physics';
 import { RendererManager } from './engine/RendererManager';
 import { SceneManager } from './engine/SceneManager';
-import { SlabFactory, setSlabTessellation } from './engine/SlabFactory';
+import { SlabFactory, setSlabGlass, setSlabTessellation } from './engine/SlabFactory';
 import { AudioManager } from './engine/AudioManager';
 import { MusicManager } from './engine/MusicManager';
 import { ensureFonts } from './engine/textures';
@@ -116,6 +116,8 @@ async function boot(): Promise<void> {
   // a boot in ULTRA always gets the full surfaces
   // handhelds too: the procedural grain of the big stone surfaces is fill rate a phone screen cannot show
   setSurfaceDetail(!rm.ultra && (rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2' || DEVICE.handheld) ? 'lite' : 'full');
+  // the slabs' crystal bends what is behind its edge where a copy of the frame is cheap: WebGPU, under TRAA
+  setSlabGlass(rm.backend === 'webgpu' && rm.temporal ? 'refract' : 'lite');
 
   // the table's PBR maps are decoded before the scene builds its materials: no surface ever shows unmapped
   curtain.set(0.3, 'materiali');

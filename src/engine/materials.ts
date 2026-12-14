@@ -31,13 +31,21 @@ import {
   fwidth,
   exp,
   cameraPosition,
+  cameraViewMatrix,
   renderGroup,
+  vec4,
+  mx_noise_float,
+  normalWorldGeometry,
+  normalViewGeometry,
+  tangentView,
+  bitangentView,
 } from 'three/tsl';
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 import { tableTextures } from './tableTextures';
 import { crisp, pixelScale } from './detail';
 import { MARKS_AREA, WEAR_TILE, tableMarks, tableWear } from './tableGraphics';
 import { PEDESTAL, WORKS } from './layout';
+import { DEVICE } from './device';
 
 /**
  * TSL material library for the "Archivio Cinetico" vault.
@@ -307,20 +315,59 @@ function tiled(tex: THREE.Texture, q: Vec2Node, size: readonly [number, number],
 }
 
 /**
- * MAT_01: matte-satin brushed gunmetal of the console chassis (table body, pedestal base, plinth foot). Mapped in
- * world space, so the brushing runs along x on the top and the front, along z on the flanks.
+ * A physical material that is anisotropic only on meshes whose geometry carries its own tangents. Elsewhere three
+ * builds the frame from the uv derivatives, scaled but not unit (on a stretched uv one axis all but vanishes): its
+ * anisotropic lobe then loses its falloff and a lamp spreads over the whole face (white-hot bars on the pedestal's
+ * turned rings). Every geometry layout is a build of its own, so the choice is made mesh by mesh.
+ */
+class TangentAnisotropicMaterial extends THREE.MeshPhysicalNodeMaterial {
+  private tangents = true;
+
+  override setup(builder: THREE.NodeBuilder): void {
+    this.tangents = builder.geometry?.hasAttribute('tangent') === true;
+    super.setup(builder);
+  }
+
+  override get useAnisotropy(): boolean {
+    return this.tangents && super.useAnisotropy;
+  }
+}
+
+/**
+ * The strokes of a brushed finish on a face mapped with `q` (planarUV: they run along u). Three octaves, about 1/60,
+ * 1/140 and 1/320 of a unit apart (a pixel at gameplay distance is about 1/180), long and hairline-thin, each drawn
+ * only while it spans a few pixels. `lost` (0..1) is how much of the brushing the pixel cannot resolve: the BRDF
+ * takes it over (anisotropy, roughness), so the finish reads the same from the table and from a close-up.
+ */
+function brushStrokes(q: Vec2Node, fp: FloatNode): { height: FloatNode; lost: FloatNode } {
+  const f1 = detailFade(fp, 60.0);
+  const f2 = detailFade(fp, 140.0);
+  const f3 = detailFade(fp, 320.0);
+  const s1 = mx_noise_float(vec3(q.x.mul(0.8), q.y.mul(60.0), 0.5)).mul(f1);
+  const s2 = whenVisible(f2, () => mx_noise_float(vec3(q.x.mul(1.5), q.y.mul(140.0), 3.7))).mul(f2);
+  const s3 = whenVisible(f3, () => mx_noise_float(vec3(q.x.mul(3.0), q.y.mul(320.0), 7.1))).mul(f3);
+  const height = s1.mul(0.0006).add(s2.mul(0.00026)).add(s3.mul(0.0001));
+  const lost = float(3.0).sub(f1).sub(f2).sub(f3).div(3.0);
+  return { height: height as unknown as FloatNode, lost: lost as unknown as FloatNode };
+}
+
+/**
+ * MAT_01: satin brushed gunmetal of the console chassis (table body, pedestal base, plinth foot). Mapped in world
+ * space, so the brushing runs along x on the top and the front, along z on the flanks.
  *
- * With 'full' detail it is anisotropic (the pack's 0.35): a lamp's highlight stretches across the brushing, which
- * is what tells brushed metal from grey paint. The stretch follows the geometry's tangent turned a quarter (a
- * tangent attribute along the brushing, as on the table body; otherwise the tangent of its uv).
- * Every arris is worn a shade lighter and smoother.
+ * Brushed, not stone: the strokes are a relief of their own (`brushStrokes`), straight and fine; the pack's relief
+ * keeps only a whisper of its waves and its few deep scratches. Anisotropic on every desktop (WebGPU and WebGL2;
+ * phones keep the isotropic lobe), on the table body, which carries tangents (`TangentAnisotropicMaterial`): a
+ * lamp's highlight stretches across the strokes, which is what tells brushed metal from grey paint. The stretch is
+ * set in the world (across the strokes, in the face's plane), whatever way the tangents run. Every arris is worn a
+ * shade lighter and smoother.
  */
 export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.MeshStandardNodeMaterial {
   const t = tableTextures();
-  const m =
-    detail === 'full'
-      ? new THREE.MeshPhysicalNodeMaterial({ metalness: 0.88, roughness: 0.45, anisotropy: 0.35, anisotropyRotation: Math.PI / 2 })
-      : new THREE.MeshStandardNodeMaterial({ metalness: 0.88, roughness: 0.45 });
+  const brushed = detail === 'full' || !DEVICE.handheld;
+  const m = brushed
+    ? new TangentAnisotropicMaterial({ metalness: 0.88, roughness: 0.42 })
+    : new THREE.MeshStandardNodeMaterial({ metalness: 0.88, roughness: 0.42 });
   const p = positionWorld;
   const q = planarUV();
   const albedo = tiled(t.chassisAlbedo, q, CHASSIS_TILE, detail);
@@ -338,19 +385,48 @@ export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.M
   const r = length(vec2(p.x.sub(PEDESTAL.x), p.z.sub(PEDESTAL.z)));
   const faced = smoothstep(1.47, 1.5, r).mul(smoothstep(1.645, 1.62, r)).mul(top);
   const turning = sin(r.mul(560.0)).mul(detailFade(fp, 90.0)).mul(faced);
+  // the strokes, except where the lathe faced the top
+  const strokes = brushed ? brushStrokes(q, fp) : { height: float(0), lost: float(1) };
+  const stroked = float(1).sub(faced);
   // what use leaves: grease dulls the brushing, a scratch bares bright metal
   const used = wearAt(q);
-  const bare = albedo.rgb.mul(CHASSIS_GAIN).mul(wear.mul(0.9).add(1.0)).mul(faced.mul(0.16).add(1.0)).mul(used.g.mul(0.22).add(1.0));
+  // The pack's colour, its streaks at half contrast (at full they cross the strokes like a weave) and its chroma
+  // trimmed: #2B3036 is a swatch, and as a metal's reflectance in linear light its blue would double, every lamp
+  // mirrored in it would come back denim.
+  const swatch = mix(color(PALETTE.gunmetal), albedo.rgb, 0.55);
+  const steel = mix(vec3(luminance(swatch)), swatch, 0.6);
+  const bare = steel.mul(CHASSIS_GAIN).mul(wear.mul(0.9).add(1.0)).mul(faced.mul(0.16).add(1.0)).mul(used.g.mul(0.22).add(1.0));
   // a milled groove is dark, a laser's mark frosted and pale, enamel its own colour
   const cut = bare.mul(float(1.0).sub(groove.mul(0.66)));
   const frosted = mix(cut, cut.mul(2.3).add(0.03), etch.mul(0.85));
   const col = mix(frosted, enamelAt(p).mul(0.85), enamel.mul(0.92));
   m.colorNode = col;
-  const rough = mix(mix(float(0.34), float(0.56), ahr.b), float(0.25), wear).add(used.r.mul(0.2)).sub(used.g.mul(0.12)).add(groove.mul(0.2));
+  // satin: the map's roughness streaks at a third of their swing, the unresolved strokes a little rougher
+  const rough = mix(mix(float(0.36), float(0.46), ahr.b), float(0.25), wear)
+    .add(strokes.lost.mul(stroked).mul(0.05))
+    .add(used.r.mul(0.2))
+    .sub(used.g.mul(0.12))
+    .add(groove.mul(0.2));
   m.roughnessNode = mix(mix(rough, float(0.7), etch.mul(0.9)), float(0.34), enamel).clamp(0.16, 0.9);
   m.metalnessNode = mix(float(0.88), float(0.15), enamel);
-  // a light relief: the map keeps only the fine brushing (see build-table-textures.mjs); the grooves are cut in it
-  m.normalNode = proceduralBump(ahr.g.mul(0.004).sub(groove.mul(0.0032)).add(turning.mul(0.0005)).add(etch.mul(0.0003)), 1.0);
+  // the relief: the strokes, a whisper of the map's waves and scratches, the grooves cut in them
+  m.normalNode = proceduralBump(
+    strokes.height.mul(stroked).add(ahr.g.mul(0.0012)).sub(groove.mul(0.0032)).add(turning.mul(0.0005)).add(etch.mul(0.0003)),
+    1.0,
+  );
+  if (brushed) {
+    // across the strokes, in the face's plane, in the tangent frame three lights with; stronger the less of the
+    // brushing the pixel resolves; none on the lathe's band, the enamel and the frosted etching. It fades out on
+    // faces seen edge-on: there three's bent normal for the environment swings to the horizon and the stretched
+    // lobe of a lamp turns a millimetre arris into a white-hot bar
+    const along = mix(vec3(1, 0, 0), vec3(0, 0, 1), step(0.5, abs(normalWorldGeometry.x)));
+    const across = normalViewGeometry.cross(cameraViewMatrix.mul(vec4(along, 0.0)).xyz) as unknown as Vec3Node;
+    const dir = vec2(dot(across, tangentView as unknown as Vec3Node), dot(across, bitangentView as unknown as Vec3Node));
+    const facing = smoothstep(0.1, 0.45, abs(dot(normalViewGeometry, positionViewDirection)));
+    const strength = strokes.lost.mul(0.3).add(0.45).mul(stroked).mul(float(1).sub(max(enamel, etch))).mul(facing);
+    // (meshes without their own tangents stay isotropic: see TangentAnisotropicMaterial)
+    (m as THREE.MeshPhysicalNodeMaterial).anisotropyNode = dir.div(max(length(dir), 1e-4)).mul(strength);
+  }
   // the table's wave passes through the chassis as a breath of its colour on the brushing
   const wave = (TABLE_WAVE.color as unknown as Vec3Node).mul(waveAt(positionWorld).mul(ahr.g.mul(0.5).add(0.5)).mul(0.05));
   m.emissiveNode = frontFill(col, 0.9).add(wave);
