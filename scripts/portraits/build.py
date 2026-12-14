@@ -34,6 +34,7 @@ Run with the studio's Python environment (scripts/portraits/README.md, setup.sh)
 from __future__ import annotations
 
 import argparse
+import fcntl
 import glob
 import hashlib
 import json
@@ -103,7 +104,7 @@ class Matter:
 
     def __init__(self):
         so = ort.SessionOptions()
-        so.intra_op_num_threads = THREADS
+        so.intra_op_num_threads = 4  # one matte at a time (see Studio.matte): it may take every core
         so.enable_cpu_mem_arena = False
         self.sess = ort.InferenceSession(find('hf/models--onnx-community--BiRefNet-ONNX/snapshots/*/onnx/model.onnx'), so,
                                          providers=['CPUExecutionProvider'])
@@ -385,7 +386,10 @@ class Studio:
             return np.asarray(Image.open(path), dtype=np.float32) / 65535.0
         if self.matter is None:
             self.matter = Matter()
-        a = self.matter(rgb_img)
+        # BiRefNet alone takes the process to ~9 GB: runs side by side take turns at it
+        with open(os.path.join(CACHE, 'matte.lock'), 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            a = self.matter(rgb_img)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         for old in glob.glob(os.path.join(CACHE, 'matte', f'{cid}-*.png')):
             os.remove(old)
