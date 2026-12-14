@@ -1,4 +1,5 @@
 """Head detection (deepghs/anime_head_detection, YOLOv8 ONNX): one box per head, in image pixels."""
+import os
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
@@ -7,7 +8,7 @@ from PIL import Image
 class HeadDetector:
     def __init__(self, path: str, threshold: float = 0.3, size: int = 640):
         so = ort.SessionOptions()
-        so.intra_op_num_threads = 4
+        so.intra_op_num_threads = int(os.environ.get('PORTRAIT_THREADS', '4'))
         self.sess = ort.InferenceSession(path, so, providers=['CPUExecutionProvider'])
         self.threshold = threshold
         self.size = size

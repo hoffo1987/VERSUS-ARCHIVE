@@ -61,6 +61,9 @@ MANIFEST = os.environ.get('PORTRAIT_MANIFEST', os.path.join(ROOT, 'src/data/port
 MODELS = os.environ.get('PORTRAIT_MODELS', os.path.expanduser('~/.cache/versus-portraits'))
 
 OUT_W, OUT_H = 1040, 1248
+#: threads for each model (PORTRAIT_THREADS): two runs side by side on 2 each beat one on 4, the saving and the
+#: numpy work being single-threaded
+THREADS = int(os.environ.get('PORTRAIT_THREADS', '4'))
 ASPECT = OUT_W / OUT_H
 LEGACY_W, LEGACY_H = 640, 768
 #: the face (√area of the face box: brows to chin) as a fraction of the frame's height, and its centre
@@ -99,7 +102,7 @@ class Matter:
 
     def __init__(self):
         so = ort.SessionOptions()
-        so.intra_op_num_threads = 4
+        so.intra_op_num_threads = THREADS
         so.enable_cpu_mem_arena = False
         self.sess = ort.InferenceSession(find('hf/models--onnx-community--BiRefNet-ONNX/snapshots/*/onnx/model.onnx'), so,
                                          providers=['CPUExecutionProvider'])
@@ -120,7 +123,7 @@ class Depth:
     def __init__(self):
         import torch
         from transformers import AutoImageProcessor, AutoModelForDepthEstimation
-        torch.set_num_threads(4)
+        torch.set_num_threads(THREADS)
         path = os.path.dirname(find('hf/models--depth-anything--Depth-Anything-V2-Base-hf/snapshots/*/config.json'))
         self.torch = torch
         self.proc = AutoImageProcessor.from_pretrained(path)
@@ -355,7 +358,7 @@ def save_webp(arr: np.ndarray, path: str, quality: int, alpha_quality: int = 100
     os.makedirs(os.path.dirname(path), exist_ok=True)
     mode = 'RGBA' if arr.shape[2] == 4 else 'RGB'
     Image.fromarray(np.clip(arr * 255 + 0.5, 0, 255).astype(np.uint8), mode).save(
-        path, 'WEBP', quality=quality, alpha_quality=alpha_quality, method=6, lossless=lossless, exact=False)
+        path, 'WEBP', quality=quality, alpha_quality=alpha_quality, method=4, lossless=lossless, exact=False)
 
 
 # ── one character ────────────────────────────────────────────────────────────────────────────────────────────
@@ -367,7 +370,7 @@ class Studio:
         self.faces = HeadDetector(find('hf/models--deepghs--anime_face_detection/snapshots/*/face_detect_v1.4_s/model.onnx'), 0.3)
         from upscale import Upscaler
         import torch
-        torch.set_num_threads(4)
+        torch.set_num_threads(THREADS)
         self.up = Upscaler(os.path.join(MODELS, 'models'))
         self.depth = Depth()
         from pymatting import estimate_foreground_ml
@@ -617,7 +620,7 @@ def main():
     roster = json.load(open(os.path.join(ROOT, 'src/data/roster.json')))
     overrides = json.load(open(os.path.join(HERE, 'frames.json'))) if os.path.exists(os.path.join(HERE, 'frames.json')) else {}
     manifest = json.load(open(MANIFEST)) if os.path.exists(MANIFEST) else {}
-    log_path = os.path.join(CACHE, 'build-log.json')
+    log_path = os.environ.get('PORTRAIT_LOG', os.path.join(CACHE, 'build-log.json'))
     log = json.load(open(log_path)) if os.path.exists(log_path) else {}
     ids = [c['id'] for c in roster]
     media = {c['id']: c['medium'] for c in roster}
