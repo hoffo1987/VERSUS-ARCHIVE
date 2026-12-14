@@ -24,5 +24,18 @@
    250
   ],
   "_": "il casco non ha un volto per il rilevatore: inquadrato intero e piccolo"
+ },
+ "team-rocket": {
+  "fit": "whole",
+  "_": "sono in tre (Jessie, James e Meowth): il rilevatore inquadrava solo James"
+ },
+ "neo-cortex": {
+  "face": [
+   440,
+   560,
+   830,
+   1010
+  ],
+  "_": "il cranio enorme gonfia la testa trovata: il volto a mano, se no esce intero e minuscolo"
  }
 }
