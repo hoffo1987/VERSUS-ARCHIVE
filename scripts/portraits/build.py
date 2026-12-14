@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import glob
+import hashlib
 import json
 import math
 import os
@@ -75,7 +76,9 @@ WHOLE_Y = 0.53
 MAX_SCALE = 4.0
 #: how far the frame may run past a side where the subject is cut (fraction of the frame), faded
 SPILL = {'bottom': 0.15, 'left': 0.1, 'right': 0.1, 'top': 0.0}
-FADE = 0.07
+FADE = 0.1          # width of the fade where the subject is cut (fraction of the output side)
+FADE_BEND = 0.9     # how far the fade line curves away from the face, in fade widths
+FADE_WANDER = 0.25  # how much it wanders along its length, in fade widths
 #: depth of the subject's relief, as a fraction of the portrait's width (normal map strength)
 RELIEF = 0.12
 
@@ -244,23 +247,46 @@ def solve_frame(cx: float, cy: float, want_y: float, h: float, region: Box, cut:
     return Box(float(left), float(top), float(w), float(h))
 
 
-def fade_cuts(a: np.ndarray, frame: Box, region: Box, cut: dict[str, bool], scale: float) -> np.ndarray:
-    """Soften the subject where the frame runs past a side it is cut by (output pixels)."""
+def fade_cuts(a: np.ndarray, frame: Box, region: Box, cut: dict[str, bool], scale: float, seed: str,
+              face: tuple[float, float] | None) -> np.ndarray:
+    """Soften the subject where the frame runs past a side it is cut by (output pixels).
+
+    A straight fade still reads as a cut, so the line bends away from the face (a bust, rounded toward the
+    corners) and wanders a little along its length; the ramp itself is a smoothstep."""
     h, w = a.shape
-    ramp_y = FADE * h
-    ramp_x = FADE * w
+    rng = np.random.default_rng(int.from_bytes(seed.encode(), 'little') % (2 ** 32))
+    fx, fy = face if face else (w / 2, h * FACE_Y)
     out = a.copy()
-    yy = np.arange(h, dtype=np.float32)[:, None]
-    xx = np.arange(w, dtype=np.float32)[None, :]
+
+    def wander(n: int, amp: float) -> np.ndarray:
+        t = np.linspace(0, 1, n, dtype=np.float32)
+        f = np.zeros(n, np.float32)
+        for k, weight in ((1.7, 1.0), (3.9, 0.45), (8.3, 0.2)):
+            f += weight * np.sin(2 * np.pi * (k * t + rng.random())).astype(np.float32)
+        return amp * f / 1.65
+
+    def ramp(dist: np.ndarray, width: float) -> np.ndarray:
+        t = np.clip(dist / width, 0, 1)
+        return t * t * (3 - 2 * t)
+
     if cut['bottom'] and region.b < frame.b - 1:
+        width = FADE * h
         edge = (region.b - frame.y) * scale
-        out *= np.clip((edge - yy) / ramp_y, 0, 1) ** 1.5
-    if cut['left'] and region.x > frame.x + 1:
-        edge = (region.x - frame.x) * scale
-        out *= np.clip((xx - edge) / ramp_x, 0, 1) ** 1.5
-    if cut['right'] and region.r < frame.r - 1:
-        edge = (region.r - frame.x) * scale
-        out *= np.clip((edge - xx) / ramp_x, 0, 1) ** 1.5
+        u = (np.arange(w, dtype=np.float32) - fx) / (w / 2)
+        line = edge - FADE_BEND * width * np.minimum(u * u, 1.5) + wander(w, FADE_WANDER * width)
+        out *= ramp(line[None, :] - np.arange(h, dtype=np.float32)[:, None], width)
+    for side in ('left', 'right'):
+        if not cut[side]:
+            continue
+        if side == 'left' and not region.x > frame.x + 1 or side == 'right' and not region.r < frame.r - 1:
+            continue
+        width = FADE * w
+        edge = ((region.x if side == 'left' else region.r) - frame.x) * scale
+        v = (np.arange(h, dtype=np.float32) - fy) / (h / 2)
+        inset = FADE_BEND * width * np.minimum(v * v, 1.5) * (v > 0) + wander(h, FADE_WANDER * width)
+        xx = np.arange(w, dtype=np.float32)[None, :]
+        dist = xx - (edge + inset)[:, None] if side == 'left' else (edge - inset)[:, None] - xx
+        out *= ramp(dist, width)
     return out
 
 
@@ -345,12 +371,24 @@ class Studio:
         from pymatting import estimate_foreground_ml
         self.fg = estimate_foreground_ml
 
-    def matte(self, rgb_img: Image.Image) -> np.ndarray:
+    def matte(self, rgb_img: Image.Image, cid: str, key: str) -> np.ndarray:
+        """BiRefNet's matte, kept in .cache/portraits/matte/ (it is most of the time a portrait takes): a rerun
+        for a framing or a finish only pays for it again when the source or its region changes."""
+        path = os.path.join(CACHE, 'matte', f'{cid}-{key}.png')
+        if os.path.exists(path):
+            return np.asarray(Image.open(path), dtype=np.float32) / 65535.0
         if self.matter is None:
             self.matter = Matter()
-        return self.matter(rgb_img)
+        a = self.matter(rgb_img)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        for old in glob.glob(os.path.join(CACHE, 'matte', f'{cid}-*.png')):
+            os.remove(old)
+        Image.fromarray((np.clip(a, 0, 1) * 65535 + 0.5).astype(np.uint16)).save(path)
+        return a
 
     def run(self, cid: str, medium: str, legacy: dict, ov: dict) -> dict:
+        with open(os.path.join(CACHE, legacy['file']), 'rb') as f:
+            source_hash = hashlib.md5(f.read()).hexdigest()[:12]
         src = np.asarray(Image.open(os.path.join(CACHE, legacy['file'])).convert('RGBA'), dtype=np.float32) / 255.0
         H, W = src.shape[:2]
         rx, ry, rw, rh = (int(round(v)) for v in legacy['region'])
@@ -366,7 +404,7 @@ class Studio:
             img = Image.fromarray((reg[..., :3] * 255).astype(np.uint8))
             if big > 2048:
                 img = img.resize((round(rw * 2048 / big), round(rh * 2048 / big)), Image.LANCZOS)
-            a = self.matte(img)
+            a = self.matte(img, cid, f'{source_hash}-{rx}_{ry}_{rw}_{rh}')
             if a.shape != (rh, rw):
                 a = np.asarray(Image.fromarray(a, 'F').resize((rw, rh), Image.BICUBIC))
             a = np.clip(a, 0, 1)
@@ -466,7 +504,8 @@ class Studio:
             upscaled = 'lanczos'
         rgb = np.clip(rgb, 0, 1)
         alpha = np.clip(alpha, 0, 1)
-        alpha = fade_cuts(alpha, frame, region, cut, scale)
+        face_out = (((face[0] + face[2]) / 2 - frame.x) * scale, ((face[1] + face[3]) / 2 - frame.y) * scale) if face else None
+        alpha = fade_cuts(alpha, frame, region, cut, scale, cid, face_out)
         alpha[alpha < 2 / 255] = 0
 
         # 5. edges: colours under the matte without the old background
