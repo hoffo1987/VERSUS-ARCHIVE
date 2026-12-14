@@ -144,7 +144,8 @@ export const POSES: Record<PoseName, CameraPose> = {
   idle: { position: [0, 12.4, 9.4], target: [0, -0.35, 0.46], fov: 38 },
   reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 34 },
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.55, PEDESTAL.z], fov: 42 },
-  showdown: { position: [0, 2.15, 6.6], target: [0, 1.25, 0.2], fov: 33 },
+  // the two slabs fill half the frame's height: the round's word over them, their counters under them
+  showdown: { position: [0, 2.05, 6.1], target: [0, 1.2, 0.3], fov: 31 },
   gallery: { position: [0, 3.2, 5.4], target: [0, 1.35, PEDESTAL.z], fov: 32 },
   victory: { position: [0, 7.5, 8.2], target: [0, 0.4, 0], fov: 40 },
   // wide enough for the backboard behind the table and the key deck out of its fascia

@@ -430,8 +430,8 @@ export class HUDController {
     let counter: string;
     let cells: BoardCell[];
     if (duel || final) {
-      const n = Math.min(7, this.activeRound !== null ? this.activeRound + 1 : Math.max(1, gs.rounds.length));
-      counter = final ? 'Fine partita' : now.phase === 'SUDDEN_DEATH' ? 'Spareggio' : `Round ${n}`;
+      // an ordinary round is named once, by the type in light above the duel: the board only counts the seven
+      counter = final ? 'Fine partita' : now.phase === 'SUDDEN_DEATH' ? 'Spareggio' : '';
       cells = [0, 1, 2, 3, 4, 5, 6].map((i): BoardCell => {
         const r = this.roundResults[i] ?? null;
         return r ? (r.winner === 0 ? 'p1' : r.winner === 1 ? 'p2' : 'tie') : this.activeRound === i ? 'now' : '';
@@ -836,12 +836,12 @@ export class HUDController {
     this.syncBoard();
     this.table?.highlightCategory(index);
     this.audio.play('round_plate', { volume: 0.85 });
-    // the round's word is written in light above the duel; the slate keeps to a caption under the masthead
+    // the round's word is written in light above the duel, and nothing else names the round: the numeral says which
+    // one it is, the board's seven cells how far the match has come (the slate is the phone's caption)
     this.root.dataset.lighttype = '1';
     this.lightType?.show('showdown', {
       text: CAT_WORDS[index] ?? label,
       numeral: String(index + 1).padStart(2, '0'),
-      kicker: `Round ${index + 1} di 7`,
     });
     await this.targa.showSlate({
       title: CAT_WORDS[index] ?? sentence(label),

@@ -739,74 +739,115 @@
   line-height: 1.16;
 }
 
-/* ══ the counters of the duel ══════════════════════════════════ */
+/* ══ the counters of the duel: a drum counter under each slab ═══ */
 .vd {
-  width: 528px;
-  height: 304px;
-  color: #fff;
+  --seat: #e83828;
+  width: 500px;
+  height: 190px;
+  color: var(--paper);
   font-family: var(--ff);
-  text-align: center;
+}
+.vd.is-p2 {
+  --seat: #1d5bff;
 }
 .va-hud[data-counters='1'] .vd {
   opacity: 1;
   transition: opacity 160ms ease-out;
 }
-.vd__head {
+/* the outer side: the seat's tab, the name, the bonuses under it */
+.vd__id {
   position: absolute;
-  left: 30px;
-  right: 30px;
-  top: 22px;
+  left: 22px;
+  top: 18px;
+  bottom: 14px;
+  width: 206px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.vd.is-p2 .vd__id {
+  left: auto;
+  right: 22px;
+  align-items: flex-end;
+  text-align: right;
+}
+.vd__head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 13px;
+  gap: 10px;
+  width: 100%;
 }
-.vd__head .va-ico {
+.vd.is-p2 .vd__head {
+  flex-direction: row-reverse;
+}
+.vd__seat {
   flex: none;
-  width: 27px;
-  height: 27px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: var(--seat);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -2px 3px rgb(0 0 0 / 0.3);
+  color: var(--paper);
+}
+.vd__seat .va-ico {
+  width: 16px;
+  height: 16px;
+}
+.vd__seat .vd__crown {
+  display: none;
+  width: 21px;
+  height: 21px;
+}
+.vd.is-win .vd__seat {
+  background: #e6b84c;
+  color: #2a1f0a;
+}
+.vd.is-win .vd__seat .va-ico--player {
+  display: none;
+}
+.vd.is-win .vd__seat .vd__crown {
+  display: block;
+  animation: vd-crown 420ms cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards;
+}
+@keyframes vd-crown {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-18deg) scale(1.6);
+  }
 }
 .vd__name {
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 360px;
-  font-size: 40px;
+  font-size: 27px;
   font-weight: 780;
-  font-stretch: 106%;
-  letter-spacing: -0.01em;
+  font-stretch: 104%;
+  line-height: 1.04;
+  letter-spacing: -0.005em;
   white-space: nowrap;
 }
-.vd__num {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 64px;
-  font-size: 186px;
-  font-weight: 900;
-  font-stretch: 112%;
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-}
 .vd__parts {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 20px;
   display: flex;
-  justify-content: center;
-  gap: 9px;
+  flex-direction: column;
+  align-items: inherit;
+  gap: 6px;
 }
 .vd__chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 16px 0 12px;
-  border-radius: 22px;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px 0 9px;
+  border-radius: 16px;
   background: rgb(0 0 0 / 0.34);
   box-shadow:
-    inset 0 2px 4px rgb(0 0 0 / 0.45),
-    0 1px 0 rgb(255 255 255 / 0.18);
-  font-size: 25px;
+    inset 0 2px 3px rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 255 255 / 0.1);
+  font-size: 21px;
   font-weight: 680;
   white-space: nowrap;
 }
@@ -815,33 +856,111 @@
   color: #ffe2a3;
 }
 .vd__chip .va-ico {
-  width: 24px;
-  height: 24px;
+  width: 19px;
+  height: 19px;
   color: #ffe2a3;
 }
-.vd__win {
+/* the window (its brass bezel is the instrument's): drums of black lacquer on one axle, the figures in paper */
+.vd__drums {
   position: absolute;
-  right: 24px;
-  top: 14px;
-  display: none;
-  color: #ffe2a3;
+  top: 18px;
+  right: 18px;
+  width: 242px;
+  height: 154px;
+  padding: 6px;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 4px;
+  background: #050506;
 }
-.vd__win .va-ico {
-  width: 54px;
-  height: 54px;
+.vd.is-p2 .vd__drums {
+  right: auto;
+  left: 18px;
 }
-.vd.is-win .vd__win {
+/* index marks on the frame, at the figures' line */
+.vd__drums::before,
+.vd__drums::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  margin-top: -5px;
+  border: 5px solid transparent;
+}
+.vd__drums::before {
+  left: 0;
+  border-left-color: #c9a45a;
+}
+.vd__drums::after {
+  right: 0;
+  border-right-color: #c9a45a;
+}
+.vd__drum {
+  position: relative;
+  flex: 0 0 74px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(
+    to bottom,
+    #060607 0%,
+    #1b1d21 14%,
+    #313338 40%,
+    #383a40 52%,
+    #2a2c31 70%,
+    #101114 88%,
+    #060607 100%
+  );
+  font-size: 128px;
+  font-weight: 900;
+  font-stretch: 75%;
+  line-height: 1;
+}
+/* the drum turns away from the window at the top and the bottom */
+.vd__drum::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(5 5 6 / 0.8) 0%, rgb(5 5 6 / 0) 26%, rgb(5 5 6 / 0) 68%, rgb(5 5 6 / 0.88) 100%);
+}
+.vd__digit {
   display: block;
-  animation: vd-crown 420ms cubic-bezier(0.2, 0.9, 0.25, 1.2) backwards;
+  margin-top: 0.04em;
+  color: #f2ede4;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.55);
 }
-@keyframes vd-crown {
-  from {
-    opacity: 0;
-    transform: translateY(-34px) rotate(-18deg) scale(1.5);
-  }
+/* the spareggio counts in tenths: a brass point, and the tenths on ivory */
+.vd__drums.has-point .vd__drum {
+  flex-basis: 50px;
+  font-size: 92px;
 }
-.vd.is-lose {
-  color: rgb(246 241 231 / 0.5);
+.vd__point {
+  flex: 0 0 14px;
+  align-self: flex-end;
+  height: 14px;
+  margin-bottom: 26px;
+  border-radius: 50%;
+  background: #e6b84c;
+}
+.vd__drum.is-tenths {
+  background: linear-gradient(to bottom, #8a8478 0%, #d9d1c2 22%, #efe7d8 50%, #d9d1c2 78%, #8a8478 100%);
+}
+.vd__drum.is-tenths::after {
+  background: linear-gradient(to bottom, rgb(5 5 6 / 0.45) 0%, rgb(5 5 6 / 0) 24%, rgb(5 5 6 / 0) 70%, rgb(5 5 6 / 0.5) 100%);
+}
+.vd__drum.is-tenths .vd__digit {
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.vd.is-win .vd__drum:not(.is-tenths) .vd__digit {
+  color: #f6d27c;
+}
+.vd.is-lose .vd__digit {
+  color: rgb(242 237 228 / 0.38);
+}
+.vd.is-lose .vd__id {
+  opacity: 0.5;
 }
 
 /* ══ the caption before the pedestal ═══════════════════════════ */
@@ -1222,7 +1341,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .vid__ask::before,
-  .vd.is-win .vd__win {
+  .vd.is-win .vd__crown {
     animation: none;
   }
   /* no light along the deck: the print fades in and out */

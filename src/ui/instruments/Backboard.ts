@@ -557,36 +557,50 @@ export class Backboard {
     });
   }
 
-  /** The showdown's low camera: the slabs stand in front of the board, so it speaks beside and between them. */
+  /**
+   * The showdown's low camera: the slabs stand in front of the board, so it speaks beside and between them, and
+   * quietly. The round is named once, by the type in light above the duel: here only the match's tally, on two
+   * dark panels with their seat's colour along the outer edge, and between them the seven rounds as a strip of
+   * lenses (a word only for the spareggio and the end of the match).
+   */
   private duel(g: CanvasRenderingContext2D, st: BoardState): void {
     const PW = 1340;
     const CX = 1010;
     for (const p of [0, 1] as const) {
       const s = st.seats[p];
       const x = p === 0 ? PAD : PX_W - PAD - PW;
-      this.panel(g, p, x, PW, true);
+      this.panel(g, p, x, PW, false);
       const cx = p === 0 ? CX : PX_W - CX;
       g.textAlign = 'center';
+      const ms = 40;
       const size = fitFace(g, s.name, 800, 70, 40, 520, 'expanded');
-      g.fillStyle = 'rgb(255 255 255 / 0.92)';
-      g.fillText(s.name, cx, 72 + size * 0.35);
+      const nw = g.measureText(s.name).width;
+      this.mark(g, p, cx - (nw + ms + 22) / 2, 72 - ms / 2, ms, SEAT_LIGHT[p]);
+      g.fillStyle = DIM;
+      g.fillText(s.name, cx + (ms + 22) / 2, 72 + size * 0.35);
       face(g, 900, 250, 'expanded', -0.02);
       g.fillStyle = PAPER;
       g.fillText(String(s.score), cx, 312);
     }
     const cx = PX_W / 2;
+    const word = st.counter;
     g.textAlign = 'center';
-    fitFace(g, st.counter, 800, 78, 48, 480, 'expanded');
-    g.fillStyle = PAPER;
-    g.fillText(st.counter, cx, 142);
-    const c = 64;
-    const gap = 8;
+    if (word) {
+      fitFace(g, word, 800, 78, 48, 480, 'expanded');
+      g.fillStyle = PAPER;
+      g.fillText(word, cx, 142);
+    }
+    // narrow enough to read between the two slabs standing in front of it
+    const c = word ? 64 : 72;
+    const gap = word ? 8 : 10;
+    const y = word ? 198 : Math.round((PX_H - c) / 2);
     const w = c * 7 + gap * 6;
     for (let i = 0; i < 7; i++) {
       const r = st.cells[i] ?? '';
       const x = cx - w / 2 + i * (c + gap);
-      this.cell(g, x, 198, c, c, 14, r === 'p1' ? SEAT[0] : r === 'p2' ? SEAT[1] : r === 'tie' ? '#CDAA68' : r === 'now' ? PAPER : FAINT, r !== '');
-      drawIcon(g, CAT_ICONS[i] as IconName, x + 11, 209, c - 22, r === 'now' ? '#17181C' : r ? '#FFFFFF' : '#85888F', 2.3);
+      this.cell(g, x, y, c, c, c * 0.22, r === 'p1' ? SEAT[0] : r === 'p2' ? SEAT[1] : r === 'tie' ? '#CDAA68' : r === 'now' ? PAPER : FAINT, r !== '');
+      const inset = Math.round(c * 0.17);
+      drawIcon(g, CAT_ICONS[i] as IconName, x + inset, y + inset, c - 2 * inset, r === 'now' ? '#17181C' : r ? '#FFFFFF' : '#85888F', 2.3);
     }
   }
 }

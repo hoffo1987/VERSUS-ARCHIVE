@@ -38,7 +38,8 @@ interface Stage {
  */
 const STAGES: Record<LightStage, Stage> = {
   reveal: { pose: 'reveal', center: [PEDESTAL.x, 1.02, PEDESTAL.z - 2.7], span: 0.86, level: 1.25 },
-  showdown: { pose: 'showdown', center: [0, 2.56, -3.4], span: 0.56, level: 1.02 },
+  // over the duelling slabs' heads (they hide no more than the foot of the type), the one name the round has
+  showdown: { pose: 'showdown', center: [0, 2.67, -3.4], span: 0.5, level: 1.02 },
 };
 
 /** The display face: Archivo, its wide cut. */

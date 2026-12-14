@@ -16,7 +16,7 @@ const APPROACH: readonly Framing[] = [
   { yaw: -0.22, pitch: 0.2 },
   { yaw: 0.28, pitch: 0.1 },
   { yaw: -0.1, pitch: 0.3 },
-  { yaw: 0.34, pitch: 0.03, dolly: 0.06 },
+  { yaw: 0.34, pitch: 0.03, lens: 0.06 },
   { yaw: -0.32, pitch: 0.13 },
   { yaw: 0.13, pitch: 0.27 },
   { pitch: -0.08, dolly: 0.12 },
@@ -34,10 +34,10 @@ export function counting(round: number): Framing {
 /** The totals are in and it is close, or the match hangs on it: one long breath before the blow. */
 export const BREATH: Framing = { lens: 0.34, pitch: -0.02 };
 
-/** Over the shoulder of the one that strikes. By clash level. The counters stand at the edges of the frame: in an
- *  ordinary round no shot takes either of them out of it. */
+/** Over the shoulder of the one that strikes. By clash level. The counters stand under the slabs, near the foot of
+ *  the frame: in an ordinary round no shot takes either of them out of it, so the lens tightens and never the dolly. */
 export function charge(sign: number, level: number): Framing {
-  return { yaw: -sign * [0.17, 0.27, 0.32][level]!, pitch: -0.03, aim: [sign * [0.1, 0.2, 0.22][level]!, 0, 0], dolly: [0.01, 0.07, 0.07][level]! };
+  return { yaw: -sign * [0.17, 0.27, 0.32][level]!, pitch: -0.03, aim: [sign * [0.1, 0.2, 0.22][level]!, 0, 0], lens: [0.01, 0.07, 0.07][level]! };
 }
 /** The blow drags the lens along with it. */
 export function struck(sign: number): Framing {
@@ -49,7 +49,7 @@ export function thrown(sign: number): Framing {
 }
 /** The one left standing. A heavy blow earns it the whole frame. */
 export function standing(sign: number, level: number): Framing {
-  return level > 0 ? { yaw: sign * 0.2, pitch: -0.05, aim: [-sign * 0.72, 0.02, 0.1], dolly: 0.2 } : { yaw: sign * 0.07, pitch: -0.02, aim: [-sign * 0.04, 0, 0], lens: 0.05 };
+  return level > 0 ? { yaw: sign * 0.2, pitch: -0.05, aim: [-sign * 0.72, 0.02, 0.1], dolly: 0.12 } : { yaw: sign * 0.07, pitch: -0.02, aim: [-sign * 0.04, 0, 0], lens: 0.05 };
 }
 
 const FOV = 27;

@@ -646,7 +646,10 @@ export function circuitGlassMaterial(
   const surge = traces.rgb.mul(3.2).add(hue.mul(rim.mul(2.0).add(0.16))).add(vec3(1.0, 0.93, 0.86).mul(luminance(traces.rgb)).mul(pass).mul(1.2)).mul(pass);
   // the field under the legend is a shade darker and calmer than the map (its baked streak would cross the digit)
   const field = mix(float(0.55), float(0.9), clear.mul(band.mul(0.6).add(0.4)));
-  m.colorNode = albedo.rgb.mul(orm.r).mul(field);
+  // the pack's albedo draws the circuit already lit: under the smoked pane a trace is plated metal, dark and nearly
+  // grey. Its light is the emissive's alone, and follows the slot's state (a free well at rest stays dark)
+  const raw = albedo.rgb.mul(orm.r).mul(field);
+  m.colorNode = mix(vec3(luminance(raw)), raw, 0.22).mul(0.32);
   m.roughnessNode = orm.g.clamp(0.1, 0.28);
   m.emissiveNode = glow.mul(lvl).add(hot).add(woken).add(surge).mul(ambient);
   m.normalNode = normalMap(crisp(texture(maps.normal, q)), vec2(0.5, 0.5));

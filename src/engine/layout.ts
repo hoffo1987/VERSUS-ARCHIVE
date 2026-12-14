@@ -127,9 +127,13 @@ export const LOSER_REST = { x: 0.42, y: -0.05, z: -0.1, pitch: -0.08, yaw: 0.25,
 /** Where the winner comes to rest after the strike (its height, pitch and roll are those of its duel anchor pose). */
 export const WINNER_REST = { x: 0.2, z: 0.08 } as const;
 
-/** Showdown duel stage: slabs face each other above the table centre. */
+/**
+ * Showdown duel stage: slabs face each other above the table centre, a step towards the lens. Their counters rise
+ * in front of them, under their feet (`DuelCounters`), and the round's word is written in light over their heads
+ * (`LightType`): the three are framed together by the `showdown` pose.
+ */
 export function duelAnchor(player: PlayerId, out = new THREE.Vector3()): THREE.Vector3 {
-  return out.set(player === 0 ? -1.15 : 1.15, 1.35, 0.45);
+  return out.set(player === 0 ? -1.1 : 1.1, 1.4, 0.5);
 }
 
 /** Front-chamfer score LED position. */
