@@ -4,6 +4,8 @@ import type { FxScope } from '../VFXManager';
 import type { GlowMaterialHandle } from '../meshFx';
 import { toVec3, type BurstOptions, type Range, type Vec3In } from '../particles';
 import { mixHex, slabPoint } from '../choreo';
+import { DEVICE } from '../../engine/device';
+import { isCrisp, plateMaterial } from '../plate';
 import { SLAB } from '../../engine/layout';
 
 /**
@@ -183,6 +185,14 @@ export function warmSignatureKit(fx: FxScope, parent: THREE.Object3D): void {
     glowMat(s, '#FFFFFF', { opacity: 0, fresnel: true, blend: 'alpha' }).material,
     solidMat(s, '#808080', { opacity: 0 }),
   ];
+  // the thick cut-out (crisp alpha sprites, the halftone lettering), with and without the depth test
+  if (!DEVICE.handheld) {
+    for (const depthTest of [true, false]) {
+      const p = fx.track(plateMaterial(WHITE(), { w: 0.01, h: 0.01, depth: 0.001, opacity: 0 }));
+      p.depthTest = depthTest;
+      mats.push(p);
+    }
+  }
   for (const m of mats) {
     const mesh = new THREE.Mesh(geo, m);
     mesh.userData.sharedGeometry = true;
@@ -350,7 +360,8 @@ export interface SpriteHandle {
   obj: THREE.Group;
   /** The plane (child of obj): rotate `.rotation.z` to spin it in its own plane. */
   mesh: THREE.Mesh;
-  mat: THREE.MeshBasicNodeMaterial;
+  /** a flat sprite, or (crisp alpha cut-outs on computers) a thick card lit by the room: both tint with `.color` */
+  mat: THREE.MeshBasicNodeMaterial | THREE.MeshStandardNodeMaterial;
 }
 
 export type Where = 'center' | 'behind' | 'front' | 'above' | 'below' | 'left' | 'right' | 'floor';
@@ -398,11 +409,25 @@ export function sprite(
     billboard?: boolean;
     floor?: boolean;
     renderOrder?: number;
+    /** thickness of a crisp alpha cut-out (world units; 0 keeps it flat). Default: 5 % of `w` when crisp. */
+    depth?: number;
   },
 ): SpriteHandle {
   const aspect = o.aspect ?? 1;
   const tex = canvasTex(s, o.draw, o.px ?? 256, aspect);
-  const mat = spriteMat(s, tex, { blend: o.blend, color: o.color, opacity: o.opacity ?? 1 });
+  // a crisp cut-out drawn in ink (not light) stands in the room as a thick card; light and soft shapes stay flat
+  const blend = o.blend ?? 'add';
+  const depth =
+    blend === 'alpha' && !DEVICE.handheld && !o.floor && o.where !== 'floor'
+      ? (o.depth ?? (isCrisp(tex.image as HTMLCanvasElement) ? Math.min(0.08, o.w * 0.05) : 0))
+      : 0;
+  let mat: SpriteHandle['mat'];
+  if (depth > 0) {
+    mat = s.fx.track(plateMaterial(tex, { w: o.w, h: o.w * aspect, depth, opacity: o.opacity ?? 1, glow: 0.7 }));
+    if (o.color !== undefined) mat.color.set(o.color);
+  } else {
+    mat = spriteMat(s, tex, { blend: o.blend, color: o.color, opacity: o.opacity ?? 1 });
+  }
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.w * aspect), mat);
   mesh.renderOrder = o.renderOrder ?? 30;
   mesh.frustumCulled = false;
@@ -875,6 +900,11 @@ function fadeTargets(obj: THREE.Object3D, out: { opacity: number }[], glows: { v
   });
 }
 
+/** How fast a billboard catches up with the camera (1/s), and past what angle (rad) it snaps instead. */
+const BILLBOARD_FOLLOW = 6;
+const BILLBOARD_SNAP = 0.5;
+const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** Build the Sig handed to a signature function (fires now). */
 export function makeSig(ctx: EntranceContext): Sig {
   const { fx, vfx, character, rest, pedestalTop, colors } = ctx;
@@ -939,9 +969,14 @@ export function makeSig(ctx: EntranceContext): Sig {
       billboards.push(obj);
       if (hooked) return;
       hooked = true;
-      fx.onUpdate(() => {
+      // billboards turn after the camera a beat late, as a card hung in the room would be turned by hand: while
+      // the shot moves they show their edge (and a thick one its side); after a cut they snap
+      fx.onUpdate((dt) => {
+        const k = 1 - Math.exp(-dt * BILLBOARD_FOLLOW);
         for (const b of billboards) {
-          if (b.parent) b.quaternion.copy(cam.quaternion);
+          if (!b.parent) continue;
+          if (CALM || b.quaternion.angleTo(cam.quaternion) > BILLBOARD_SNAP) b.quaternion.copy(cam.quaternion);
+          else b.quaternion.slerp(cam.quaternion, k);
         }
       });
     },

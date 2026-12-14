@@ -29,6 +29,8 @@ import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
 import { cutscene, SHOT, orbit, el } from '../cutscene';
+import { DEVICE } from '../../engine/device';
+import { mistVolume } from '../volume';
 
 /**
  * ─────────────────────────────────────────────────────────────────────────────
@@ -362,6 +364,20 @@ const domainVoid: CinematicDef = {
     disk.mesh.position.copy(core);
     disk.mesh.rotation.set(Math.PI * 0.41, 0.14, -0.18);
     disk.mesh.scale.setScalar(0.01);
+    // the domain itself (computers): a vortex of violet-azure mist round the horizon, in the disk's plane, whose
+    // rays stop on the black sphere (its inner edge follows the horizon's live radius)
+    const MIST_R = HORIZON_R * 2.05;
+    const domainMist = DEVICE.handheld ? null : mistVolume(fx, { deep: '#170A36', bright: '#8FD3FF' });
+    if (domainMist) {
+      domainMist.obj.position.copy(core);
+      domainMist.obj.quaternion.setFromEuler(disk.mesh.rotation).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+      domainMist.obj.scale.setScalar(0.001);
+      domainMist.glow.value = 1.25;
+      fx.onUpdate(() => {
+        const outer = domainMist.obj.scale.x * 0.5;
+        domainMist.inner.value = voidSphere && outer > 0.01 ? Math.min(0.9, voidSphere.object.scale.x / outer) : 0.3;
+      });
+    }
 
     // lensed photon halo hugging the horizon's silhouette (rescaled every frame from the sphere's live radius)
     const haloPivot = fx.add(new THREE.Group());
@@ -701,6 +717,14 @@ const domainVoid: CinematicDef = {
     });
     tl.to(disk.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.55, ease: 'expo.out' }, T_DOMAIN);
     tl.to(disk.amp, { value: 0.95, duration: 0.22, ease: 'power2.out' }, T_DOMAIN);
+    if (domainMist) {
+      tl.to(domainMist.obj.scale, { x: MIST_R * 2, y: MIST_R * 2, z: MIST_R * 2, duration: 0.6, ease: 'expo.out' }, T_DOMAIN);
+      tl.to(domainMist.amp, { value: 0.9, duration: 0.3, ease: 'power2.out' }, T_DOMAIN);
+      // the horizon implodes and takes its mist with it
+      tl.to(domainMist.obj.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.28, ease: 'expo.in' }, T_SHATTER);
+      tl.to(domainMist.amp, { value: 0, duration: 0.26, ease: 'power2.in' }, T_SHATTER);
+      tl.call(() => fx.remove(domainMist.obj), [], T_LAND);
+    }
     tl.to(halo.amp, { value: 0.6, duration: 0.26, ease: 'power2.out' }, T_DOMAIN + 0.02);
     tl.to(lattice.amp, { value: 0.88, duration: 0.35, ease: 'power2.out' }, T_DOMAIN + 0.03);
     c.focusLines(T_DOMAIN + 0.02, { color: ICE, inner: 0.36, density: 1.1, opacity: 0.5, in: 0.06, hold: 0.42, out: 0.2 });

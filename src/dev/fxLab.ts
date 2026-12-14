@@ -14,6 +14,7 @@ import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
 import { turnShadowDither } from '../engine/shadows';
 import { VFXManager } from '../vfx/VFXManager';
+import { volumeNoiseReady } from '../vfx/volume';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
 import { CINEMATIC_IDS, loadCinematic } from '../vfx/mythicCinematics';
 import { InspectController } from '../game/InspectController';
@@ -312,9 +313,10 @@ export async function runLab(): Promise<void> {
       rm.render(sm.scene, sm.rig.camera);
       await new Promise((r) => requestAnimationFrame(() => r(null)));
     };
-    // warm-up frame
+    // warm-up frame; the volumes' noise is baked in a worker: wait for it, or the first frames have no fire
     advance(16);
     rm.render(sm.scene, sm.rig.camera);
+    await volumeNoiseReady();
     resolveReady();
     return;
   }

@@ -19,6 +19,9 @@ import {
 } from 'three/tsl';
 import type { EntranceFn, EntranceContext } from '../types';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
+import { DEVICE } from '../../engine/device';
+import { W as SLAB_W, H as SLAB_H } from '../../engine/slabParts';
+import { fireVolume, heatHaze } from '../volume';
 
 /**
  * FLAME — "Rogo d'Archivio": the pedestal turns into a burner and the slab is born from the fire.
@@ -147,7 +150,8 @@ function additiveMat(ctx: EntranceContext, side: THREE.Side): THREE.MeshBasicNod
 }
 
 interface FireColumn {
-  mesh: THREE.Mesh;
+  /** the column's root: its origin is the base on the disc, the timeline scales it */
+  mesh: THREE.Object3D;
   /** 0..~1.3: how much of the column burns (lower = only the base, tongues retreat downward). */
   fuel: FUniform;
   /** Global envelope 0..1. */
@@ -227,6 +231,28 @@ function fireColumn(ctx: EntranceContext, pal: FlamePalette, flow: FUniform): Fi
   return { mesh, fuel, amp };
 }
 
+/**
+ * The hero flame as a body of burning gas (computers): a raymarched column, hollow in the middle so the flames
+ * lick round the slab instead of hiding it, white-hot at the root and sooty at the tips; the ray stops on the
+ * slab, so the fire in front of it veils it and the fire behind it is hidden by it. Phones keep the sheath above.
+ */
+function fireBody(ctx: EntranceContext, pal: FlamePalette): FireColumn {
+  const { fx, pedestalTop, slab } = ctx;
+  const v = fireVolume(fx, {
+    ramp: { deep: pal.deep, ember: pal.ember, hot: pal.hot, core: pal.core },
+    radius: COL_R0,
+    top: COL_R1,
+    height: COL_H,
+  });
+  v.glow.value = 0.5;
+  v.hollow.value = 0.7;
+  v.fuel.value = 0;
+  v.obj.position.set(pedestalTop.x, pedestalTop.y + 0.004, pedestalTop.z);
+  v.obj.scale.set(0.7, 0.04, 0.7);
+  v.volume.occludeWith(slab.body, SLAB_W / 2, SLAB_H / 2, slab.group);
+  return { mesh: v.obj, fuel: v.fuel, amp: v.amp };
+}
+
 interface CoalBed {
   mesh: THREE.Mesh;
   amp: FUniform;
@@ -284,8 +310,11 @@ const flame: EntranceFn = (ctx, tl) => {
   fx.onUpdate((dt) => {
     flow.value += dt;
   });
-  const col = fireColumn(ctx, pal, flow);
+  const col = DEVICE.handheld ? fireColumn(ctx, pal, flow) : fireBody(ctx, pal);
   const bed = coalBed(ctx, pal, flow);
+  // hot air over the fire bends what is behind it (where a copy of the frame is cheap: WebGPU under TRAA)
+  const haze = heatHaze(fx, { w: 2.6, h: 3.8 });
+  haze?.obj.position.set(base.x, base.y + 0.1, base.z - 0.15);
   // whatever happens (skip mid-way), the slab is never left charred
   fx.onDispose(() => {
     slab.dim.value = 0;
@@ -455,6 +484,7 @@ const flame: EntranceFn = (ctx, tl) => {
   tl.to(col.fuel, { value: 1.3, duration: 0.12, ease: 'power2.out' }, T_IGNITE);
   tl.to(col.fuel, { value: 1.0, duration: 0.3, ease: 'sine.inOut' }, T_IGNITE + 0.12);
   tl.to(bed.amp, { value: 0.9, duration: 0.12, ease: 'power2.out' }, T_IGNITE);
+  if (haze) tl.to(haze.amp, { value: 1, duration: 0.2, ease: 'power2.out' }, T_IGNITE);
 
   // dark soot curling off the flame tips, just above the slab (in frame, over the bright fire)
   tl.call(() => {
@@ -585,6 +615,10 @@ const flame: EntranceFn = (ctx, tl) => {
   tl.to(col.fuel, { value: -0.1, duration: 0.3, ease: 'power1.out' }, T_PART);
   tl.to(col.amp, { value: 0, duration: 0.22, ease: 'power1.in' }, T_PART + 0.08);
   tl.call(() => fx.remove(col.mesh), [], T_PART + 0.36);
+  if (haze) {
+    tl.to(haze.amp, { value: 0, duration: 0.4, ease: 'power1.in' }, T_PART);
+    tl.call(() => fx.remove(haze.obj), [], T_PART + 0.42);
+  }
   tl.to(slab.dim, { value: 0, duration: 0.28, ease: 'power2.out' }, T_PART);
   tl.to(bed.amp, { value: 0.95, duration: 0.06 }, T_PART);
   tl.to(bed.cool, { value: 1, duration: 0.3, ease: 'power1.out' }, T_PART + 0.06);

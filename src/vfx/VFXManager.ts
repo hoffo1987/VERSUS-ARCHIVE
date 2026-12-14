@@ -40,6 +40,7 @@ import { ParticleSim, type Well } from './sim';
 import { CrackDecals } from './crackDecals';
 import { makeCrescentArc, makeSplitHalf, makePedestalBrand } from './archetypes/slash';
 import { warmSignatureKit } from './signatures/kit';
+import { enableHeatHaze, turnVolumeDither, warmVolumes } from './volume';
 
 /** prefers-reduced-motion: screen-space distortion is toned down. */
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -186,6 +187,9 @@ export class VFXManager {
       this.root.add(this.pools.alpha.sprite, this.pools.add.sprite);
     }
     this.lights = new LightPool(sm.scene, 4);
+    // volumes: their ray dither turns with TRAA, and the heat haze bends the frame where its copy is cheap
+    turnVolumeDither(rm.temporal);
+    enableHeatHaze(rm.backend === 'webgpu' && rm.temporal && !DEVICE.handheld);
     this.cracks = new CrackDecals(sm.scene);
     const post: Record<string, number> = {};
     for (const k of POST_SCALARS) post[k] = rm.post[k].value;
@@ -300,6 +304,8 @@ export class VFXManager {
     // the cutscene kit: both apparition programs and the anamorphic flare
     warmApparitions(fx, park, blank);
     park.add(createFlare(fx, [0, 0, 0]).mesh);
+    // the volumes (fire, smoke, mist, heat haze), and the bake of their noise
+    if (!DEVICE.handheld) warmVolumes(fx, park);
     return fx;
   }
 

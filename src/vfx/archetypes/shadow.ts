@@ -21,6 +21,8 @@ import type { EntranceFn, EntranceContext } from '../types';
 import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo';
 import { SLAB } from '../../engine/layout';
 import { POSES } from '../../engine/CameraRig';
+import { DEVICE } from '../../engine/device';
+import { smokeVolume } from '../volume';
 
 /**
  * SHADOW — "Fuori dal Buio": the vault is swallowed by ink and the slab is pulled out of it.
@@ -527,6 +529,30 @@ const shadow: EntranceFn = (ctx, tl) => {
   const eyesAt = voidPos.clone().addScaledVector(toCam, 0.06);
   const disc = pedestalTop.clone().setY(pedestalTop.y + 0.03);
   const warmKey = mixHex('#FFE9CF', pal.rim, 0.2);
+
+  // ink mist (computers): a low, dark cloud with an inside gathers on the disc round the throat, wraps the slab's
+  // foot as it is pulled up, and rolls outward and thins when it emerges
+  const mist = DEVICE.handheld
+    ? null
+    : smokeVolume(fx, {
+        lit: pal.smoke2,
+        shade: pal.ink,
+        size: { x: 1.35, y: 0.55, z: 1.15 },
+        drift: { x: 0, y: 0.18, z: 0 },
+        lump: 0.8,
+      });
+  if (mist) {
+    mist.obj.position.set(pedestalTop.x, pedestalTop.y + 0.3, pedestalTop.z);
+    mist.volume.occludeWith(slab.body, SLAB.W / 2, SLAB.H / 2, slab.group);
+    mist.grow.value = 0.3;
+    mist.thick.value = 9;
+    tl.to(mist.amp, { value: 0.9, duration: 0.25, ease: 'power1.out' }, 0.02);
+    tl.to(mist.grow, { value: 1, duration: 0.38, ease: 'power2.out' }, 0.02);
+    tl.to(mist.obj.scale, { x: 1.55, z: 1.55, y: 0.75, duration: 0.4, ease: 'power2.out' }, T_EMERGE);
+    tl.to(mist.thin, { value: 1.2, duration: 0.42, ease: 'power1.in' }, T_EMERGE);
+    tl.to(mist.amp, { value: 0, duration: 0.2, ease: 'power1.in' }, T_EMERGE + 0.3);
+    tl.call(() => fx.remove(mist.obj), [], T_EMERGE + 0.52);
+  }
 
   // every mesh and material is built here, so all shaders compile on the first frame
   const pool = inkPool(ctx, pal);

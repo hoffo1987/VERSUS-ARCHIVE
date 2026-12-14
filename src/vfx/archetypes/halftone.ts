@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { uniform, uv, positionLocal, float, vec2, length, atan, fract, floor, abs, smoothstep, step, mix, max, hash } from 'three/tsl';
 import type { EntranceFn, EntranceContext } from '../types';
 import { reveal, settle, rattle, slabPoint, mixHex } from '../choreo';
+import { DEVICE } from '../../engine/device';
+import { plateMaterial } from '../plate';
 
 /**
  * HALFTONE — "Splash Page": the slab bursts onto the pedestal like a comic-book panel.
@@ -328,14 +330,21 @@ function dotWave(ctx: EntranceContext, ink: Inks): DotWave {
 
 interface Lettering {
   pop: THREE.Group;
-  material: THREE.MeshBasicNodeMaterial;
+  material: THREE.Material;
 }
+
+/**
+ * The block letters' thickness (world units). On computers the letters are a real card in the room (plate.ts):
+ * the dark block behind the face is its side wall, seen as the camera looks at it from off-axis. Phones keep it
+ * painted into the canvas.
+ */
+const LET_DEPTH = 0.11;
 
 const LET_W = 1024;
 const LET_H = 400;
 const LET_WORLD_W = 1.5;
 
-function drawLettering(canvas: HTMLCanvasElement, word: string, ink: Inks): void {
+function drawLettering(canvas: HTMLCanvasElement, word: string, ink: Inks, painted: boolean): void {
   const c = canvas.getContext('2d');
   if (!c) return;
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -354,15 +363,15 @@ function drawLettering(canvas: HTMLCanvasElement, word: string, ink: Inks): void
   const cy = LET_H / 2 - ext * 0.5 + size * 0.05;
   // italic shear for speed
   c.setTransform(1, 0, -0.2, 1, cx + cy * 0.2, cy);
-  // paper halo around letters + extrusion
+  // paper halo around letters + extrusion (painted only where the card has no real depth)
   c.strokeStyle = PAPER;
   c.lineWidth = size * 0.25;
-  for (let i = 0; i <= ext; i += 2) c.strokeText(word, i, i);
+  for (let i = 0; i <= (painted ? ext : 0); i += 2) c.strokeText(word, i, i);
   // extruded block
   c.fillStyle = ink.dark;
   c.strokeStyle = ink.dark;
   c.lineWidth = size * 0.09;
-  for (let i = ext; i >= 1; i--) {
+  for (let i = painted ? ext : 0; i >= 1; i--) {
     c.strokeText(word, i, i);
     c.fillText(word, i, i);
   }
@@ -407,7 +416,8 @@ function lettering(ctx: EntranceContext, ink: Inks): Lettering {
   const canvas = document.createElement('canvas');
   canvas.width = LET_W;
   canvas.height = LET_H;
-  drawLettering(canvas, word, ink);
+  const solid = !DEVICE.handheld;
+  drawLettering(canvas, word, ink, !solid);
   const tex = fx.track(new THREE.CanvasTexture(canvas));
   tex.colorSpace = THREE.SRGBColorSpace;
   if (typeof document !== 'undefined' && document.fonts && !document.fonts.check(FONT(200), word)) {
@@ -415,19 +425,28 @@ function lettering(ctx: EntranceContext, ink: Inks): Lettering {
       .load(FONT(200), word)
       .then(() => {
         if (fx.isDisposed) return;
-        drawLettering(canvas, word, ink);
+        drawLettering(canvas, word, ink, !solid);
         tex.needsUpdate = true;
       })
       .catch(() => undefined);
   }
-  const material = flatMaterial(ctx, false);
-  material.map = tex;
-  material.opacity = 1;
+  const planeH = (LET_WORLD_W * LET_H) / LET_W;
+  let material: THREE.Material;
+  if (solid) {
+    const plate = fx.track(plateMaterial(tex, { w: LET_WORLD_W, h: planeH, depth: LET_DEPTH, side: ink.dark, glow: 0.6 }));
+    plate.depthTest = false;
+    material = plate;
+  } else {
+    const flat = flatMaterial(ctx, false);
+    flat.map = tex;
+    flat.opacity = 1;
+    material = flat;
+  }
   const anchor = new THREE.Group();
   const pop = new THREE.Group();
   pop.scale.setScalar(0.001);
   pop.rotation.z = -0.14;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(LET_WORLD_W, (LET_WORLD_W * LET_H) / LET_W), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(LET_WORLD_W, planeH), material);
   mesh.renderOrder = 38;
   mesh.frustumCulled = false;
   pop.add(mesh);

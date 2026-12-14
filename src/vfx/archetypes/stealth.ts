@@ -2,6 +2,9 @@ import * as THREE from 'three/webgpu';
 import { uniform, uv, abs, smoothstep, mix, float, vec3 } from 'three/tsl';
 import type { EntranceContext, EntranceFn } from '../types';
 import { reveal, settle, squash, slabPoint, mixHex } from '../choreo';
+import { DEVICE } from '../../engine/device';
+import { W as SLAB_W, H as SLAB_H } from '../../engine/slabParts';
+import { smokeVolume } from '../volume';
 
 /**
  * STEALTH — "Shunshin" (body flicker). Quick, understated, cool: the vault barely notices.
@@ -186,6 +189,32 @@ const stealth: EntranceFn = (ctx, tl) => {
   // smoke sprites are camera-facing quads: keep them clear of the disc so they never clip into it
   const lowSmoke = ctx.pedestalTop.clone();
   lowSmoke.y += 0.24;
+
+  // the body of the cloud (computers): a ball of smoke with an inside, lit from above and shading its own
+  // underside, wrapped round the slab (the ray stops on it: the smoke in front veils it, the smoke behind is
+  // hidden). The sprites keep the lobed "poof" outline, the jets and the skirt around it.
+  const cloud = DEVICE.handheld
+    ? null
+    : smokeVolume(fx, {
+        lit: pal.smokeHi,
+        shade: pal.smokeDeep,
+        size: { x: 1.15, y: 0.95, z: 0.7 },
+        drift: { x: 0, y: 0.3, z: 0.12 },
+        lump: 0.75,
+      });
+  if (cloud) {
+    cloud.obj.position.set(puffAt.x, puffAt.y + 0.28, puffAt.z - 0.12);
+    cloud.volume.occludeWith(slab.body, SLAB_W / 2, SLAB_H / 2, slab.group);
+    cloud.grow.value = 0.18;
+    tl.to(cloud.amp, { value: 1, duration: 0.04, ease: 'power2.out' }, T_PUFF);
+    tl.to(cloud.grow, { value: 1, duration: 0.14, ease: 'expo.out' }, T_PUFF);
+    tl.to(cloud.obj.scale, { x: 1.3, y: 1.22, z: 1.2, duration: 0.55, ease: 'power1.out' }, T_PEAK);
+    // it thins into wisps as the silhouette lights up, and is gone when the room comes back
+    tl.to(cloud.thin, { value: 0.3, duration: 0.1, ease: 'power1.in' }, T_LIGHT - 0.04);
+    tl.to(cloud.thin, { value: 1.15, duration: 0.3, ease: 'power1.out' }, T_LIGHT + 0.06);
+    tl.to(cloud.amp, { value: 0, duration: 0.16, ease: 'power1.in' }, T_RETURN);
+    tl.call(() => fx.remove(cloud.obj), [], T_RETURN + 0.18);
+  }
 
   // 0.00 — hush: the room dips (the key lamp stays put — the smoke carries the moment)
   tl.call(() => fx.ambience(0.55, 0.1), [], 0);
