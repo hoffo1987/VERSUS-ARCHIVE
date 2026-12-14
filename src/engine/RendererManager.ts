@@ -52,6 +52,7 @@ import { DEVICE } from './device';
 import { Grade } from './grade/Grade';
 import { AGX_EXPOSURE } from './grade/looks';
 import { Shafts, type ShaftLights } from './Shafts';
+import { Bokeh } from './Lens';
 import { Shutter, TemporalAA, trail, velocityBlend, velocityOut } from './Temporal';
 import { setDetail } from './detail';
 
@@ -206,6 +207,9 @@ interface SceneGraph {
   /** Sides of the scene over the image's (TRAA: the history gathers an image of the screen's size out of it). */
   setScale?: (scale: number) => void;
   output: THREE.Node;
+  /** The standard graph's depth of field (computers), and the same frame without it (the low tier draws that one). */
+  bokeh?: Bokeh;
+  plain?: THREE.Node;
   /** Intermediate buffers, for `?view=` (debugging the graph stage by stage). */
   views: Record<string, THREE.Node>;
 }
@@ -301,6 +305,10 @@ export class RendererManager {
     off: new URLSearchParams(location.search).get('ao') === '0',
     blurred: null as (THREE.TextureNode & { autoUpdate: boolean; setResolutionScale(k: number): void }) | null,
   };
+  /** aperture in use (eased towards the shot's), ULTRA's bokeh radius at aperture 1, the standard graph's (image px) */
+  private apertureNow = 1;
+  private bokehBase = 3;
+  private lensPixels = 9;
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -408,7 +416,7 @@ export class RendererManager {
     const g = ultra ? (this.ultraGraph ??= this.buildUltra()) : this.standardGraph;
     const params = new URLSearchParams(window.location.search);
     const view = params.get('view') ?? params.get('ultraview');
-    pipeline.outputNode = (view && g.views[view]) || g.output;
+    pipeline.outputNode = (view && g.views[view]) || this.outputOf(g);
     pipeline.needsUpdate = true;
     this.active = g;
     g.setScale?.(this.sceneScale);
@@ -430,7 +438,17 @@ export class RendererManager {
     if (!this.temporal) {
       const scenePass = pass(scene, camera);
       const color = scenePass.getTextureNode('output');
-      return { pass: scenePass, mrt: null, samples: this.renderer.samples, taa: null, targets: [scenePass.renderTarget], output: this.grade(color), views: { color } };
+      const lens = this.lensOn(color, scenePass.getViewZNode().negate());
+      return {
+        pass: scenePass,
+        mrt: null,
+        samples: this.renderer.samples,
+        taa: null,
+        targets: [scenePass.renderTarget, ...(lens?.targets ?? [])],
+        output: this.grade(lens?.frame ?? color),
+        ...(lens && { bokeh: lens, plain: this.grade(color) }),
+        views: { color, ...lens?.views },
+      };
     }
     const scenePass = pass(scene, camera, { samples: 0 });
     scenePass.name = 'scene';
@@ -440,20 +458,34 @@ export class RendererManager {
     const color = scenePass.getTextureNode('output');
     const contact = this.contactShadow(color, scenePass.getTextureNode('depth'), camera);
     const chain = this.temporalChain(contact.beauty, scenePass, camera);
+    // the resolved frame's alpha is the distance to what it shows (TemporalAA)
+    const lens = this.lensOn(chain.frame, chain.taa.frame.a);
     return {
       pass: scenePass,
       mrt: targets,
       samples: 0,
       taa: chain.taa,
-      targets: [scenePass.renderTarget, ...contact.targets, ...chain.targets],
+      targets: [scenePass.renderTarget, ...contact.targets, ...chain.targets, ...(lens?.targets ?? [])],
       setScale: (k) => {
         scenePass.setResolutionScale(k);
         contact.setScale(k);
         chain.setScale(k);
       },
-      output: this.grade(chain.frame, scenePass.getViewZNode()),
-      views: { color, contact: contact.view, ...chain.views },
+      output: this.grade(lens?.frame ?? chain.frame, scenePass.getViewZNode()),
+      ...(lens && { bokeh: lens, plain: this.grade(chain.frame, scenePass.getViewZNode()) }),
+      views: { color, contact: contact.view, ...chain.views, ...lens?.views },
     };
+  }
+
+  /** The standard graph's depth of field (`Lens.ts`), on computers only: phones keep a sharp frame. */
+  private lensOn(frame: THREE.TextureNode, distance: THREE.Node<'float'>): Bokeh | null {
+    if (DEVICE.handheld || this.diag.has('nodof')) return null;
+    return new Bokeh(frame, distance, this.lens, this.post.texel);
+  }
+
+  /** What a graph shows: the low tier draws the standard graph without its depth of field. */
+  private outputOf(g: SceneGraph): THREE.Node {
+    return g.plain && this.quality === 'low' ? g.plain : g.output;
   }
 
   /**
@@ -1023,6 +1055,11 @@ export class RendererManager {
   setQuality(q: QualityTier): void {
     if (q === this.quality) return;
     this.quality = q;
+    const g = this.active;
+    if (g?.plain && this.pipeline && !new URLSearchParams(location.search).get('view')) {
+      this.pipeline.outputNode = this.outputOf(g);
+      this.pipeline.needsUpdate = true;
+    }
     for (const s of this.shafts) s.quality.value = q === 'low' ? 0.5 : 1;
     this.applySize(true);
     for (const l of this.qualityListeners) l(q);
@@ -1065,21 +1102,27 @@ export class RendererManager {
   }
 
   /**
-   * Lens focus for ULTRA's depth of field: the distance (world units) from the camera to what the shot is about,
-   * eased so a cut between poses pulls focus instead of snapping. From the overview the whole table sits inside
-   * the sharp band and only the vault behind it softens; the closer the subject, the narrower the band, until a
-   * slab held up to the lens stands alone and the table behind it melts away.
+   * Lens focus for the depth of field (ULTRA's, and the standard graph's on computers): the distance (world units)
+   * from the camera to what the shot is about, eased so a cut between poses pulls focus instead of snapping. From the
+   * overview the whole table sits inside the sharp band and only the vault behind it softens; the closer the subject,
+   * the narrower the band, until a slab held up to the lens stands alone and the table behind it melts away.
+   * `aperture` (1 = the pose's own, `CameraRig.aperture`) opens the lens: the band narrows and the blur widens, so a
+   * shot can pull focus from one slab to the other.
    */
-  setLens(distance: number, dt: number): void {
-    if (!this.ultra) return;
+  setLens(distance: number, dt: number, aperture = 1): void {
+    const bokeh = this.active?.bokeh;
+    if (!this.ultra && !bokeh) return;
     const l = this.lens;
     this.focusTarget = Math.max(0.4, distance);
     const k = 1 - Math.exp(-dt * 7);
     const f = l.focus.value + (this.focusTarget - l.focus.value) * k;
     l.focus.value = f;
+    const ap = (this.apertureNow += (Math.max(0.2, aperture) - this.apertureNow) * k);
     const closeUp = Math.min(1, Math.max(0, (6.5 - f) / 4));
-    l.dead.value = f * (0.52 - 0.24 * closeUp);
-    l.range.value = f * (1.2 - 0.4 * closeUp) + 0.8;
+    l.dead.value = (f * (0.52 - 0.24 * closeUp)) / ap;
+    l.range.value = (f * (1.2 - 0.4 * closeUp) + 0.8) / Math.sqrt(ap);
+    l.bokeh.value = this.bokehBase * Math.min(ap, 2.5);
+    if (bokeh) bokeh.radius.value = this.quality === 'low' ? 0 : this.lensPixels * Math.min(ap, 2.5) * (0.55 + 0.45 * closeUp);
   }
 
   /**
@@ -1257,7 +1300,10 @@ export class RendererManager {
     // (TRAA resolves a touch softer than MSAA: a little more of it there)
     this.post.sharpen.value = (density > 1.05 ? 0.22 : density > 0.95 ? 0.34 : 0.55) + (this.temporal ? 0.14 : 0);
     // bokeh radius in texels, constant on screen whatever the render scale
-    this.lens.bokeh.value = Math.max(1.5, db.y / 360);
+    this.bokehBase = Math.max(1.5, db.y / 360);
+    this.lens.bokeh.value = this.bokehBase * this.apertureNow;
+    // the standard graph's blur at full defocus: about a hundredth of the frame's height
+    this.lensPixels = Math.max(4, db.y * 0.0095);
     for (const l of this.resizeListeners) l(w, h);
   }
 

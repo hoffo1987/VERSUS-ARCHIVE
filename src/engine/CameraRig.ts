@@ -108,6 +108,8 @@ export interface CameraPose {
   fov: number;
   /** fittedFov weight of a custom pose (default: that of the named pose it belongs to); 0 = the FOV as it is written */
   fit?: number;
+  /** how open the lens is on a custom pose (default: that of the named pose it belongs to, `POSE_APERTURE`) */
+  aperture?: number;
 }
 
 /**
@@ -133,23 +135,46 @@ export interface Framing {
   truck?: readonly [number, number, number];
   /** Dutch angle, radians. Left out, the roll is not touched: `dutch()` may be at work on it. */
   roll?: number;
+  /**
+   * What the lens is focused on (world point): the depth of field pulls to it from what the shot looks at. Left out,
+   * focus goes back to what the lens looks at.
+   */
+  focus?: readonly [number, number, number];
+  /** How open the lens is, over the pose's own (1): 2 halves the sharp band and doubles the blur. */
+  aperture?: number;
 }
 
 export type PoseName = 'title' | 'idle' | 'reveal' | 'mythic' | 'showdown' | 'gallery' | 'victory' | 'swap';
 
 export const POSES: Record<PoseName, CameraPose> = {
   title: { position: [-8.5, 3.6, 10.5], target: [0, 0.6, -0.4], fov: 30 },
-  // aimed a little towards the front edge: the backboard behind the table and the key deck out of its fascia both
-  // have to be in frame
-  idle: { position: [0, 12.4, 9.4], target: [0, -0.35, 0.46], fov: 38 },
+  // low enough that the table runs away from the lens (48° over the top, a lens wide enough that its far edge narrows),
+  // and as close as the key deck's width allows: the backboard behind the table and the key deck out of its fascia
+  // both stay in frame
+  idle: { position: [0, 11.0, 10.45], target: [0, -0.4, 0.2], fov: 40 },
   reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 34 },
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.55, PEDESTAL.z], fov: 42 },
   // the two slabs fill half the frame's height: the round's word over them, their counters under them
   showdown: { position: [0, 2.05, 6.1], target: [0, 1.2, 0.3], fov: 31 },
   gallery: { position: [0, 3.2, 5.4], target: [0, 1.35, PEDESTAL.z], fov: 32 },
   victory: { position: [0, 7.5, 8.2], target: [0, 0.4, 0], fov: 40 },
-  // wide enough for the backboard behind the table and the key deck out of its fascia
-  swap: { position: [0, 13.5, 6.2], target: [0, -0.2, 0.3], fov: 43.5 },
+  // a step back and up from the overview: both rows of both sides, the backboard and the key deck with room to spare
+  swap: { position: [0, 11.9, 9.9], target: [0, -0.35, 0.25], fov: 41 },
+};
+
+/**
+ * How open the lens is on each pose (1 = the overview, everything on the table sharp). Close shots open it: the slab
+ * stands out of the vault, and a shot can pull focus between two subjects (`Framing.focus`).
+ */
+export const POSE_APERTURE: Record<PoseName, number> = {
+  title: 1.2,
+  idle: 1,
+  reveal: 1.45,
+  mythic: 1.6,
+  showdown: 1.5,
+  gallery: 1.5,
+  victory: 1,
+  swap: 1,
 };
 
 /**
@@ -215,15 +240,21 @@ interface PoseState {
   fit: number;
   /** frame aspect the pose was authored for (16:9, or the portrait frame on a phone held upright), tweened too */
   frame: number;
+  /** the pose's aperture (POSE_APERTURE), tweened with it */
+  ap: number;
 }
 
 /** The framing in force (`Framing`, flat for the tweens). */
-const LEVEL = { yaw: 0, pitch: 0, dolly: 0, lens: 0, ax: 0, ay: 0, az: 0, kx: 0, ky: 0, kz: 0 };
+const LEVEL = { yaw: 0, pitch: 0, dolly: 0, lens: 0, ax: 0, ay: 0, az: 0, kx: 0, ky: 0, kz: 0, fx: 0, fy: 0, fz: 0, fw: 0, ap: 0 };
 
-/** Every part of a framing but the roll; `k` scales it (reduced motion). */
-function framingState(f: Framing, k = 1): typeof LEVEL {
+/**
+ * Every part of a framing but the roll; `k` scales it (reduced motion). The focus point is left out when the framing
+ * has none: only its weight goes back to 0, so the pull back to the look target does not drag the point along.
+ */
+function framingState(f: Framing, k = 1): Partial<typeof LEVEL> {
   const [ax, ay, az] = f.aim ?? [0, 0, 0];
   const [kx, ky, kz] = f.truck ?? [0, 0, 0];
+  const focus = f.focus ? { fx: f.focus[0], fy: f.focus[1], fz: f.focus[2] } : {};
   return {
     yaw: (f.yaw ?? 0) * k,
     pitch: (f.pitch ?? 0) * k,
@@ -235,6 +266,9 @@ function framingState(f: Framing, k = 1): typeof LEVEL {
     kx,
     ky,
     kz,
+    ...focus,
+    fw: f.focus ? 1 : 0,
+    ap: (f.aperture ?? 1) - 1,
   };
 }
 
@@ -254,8 +288,17 @@ export class CameraRig {
   private readonly pointer = new THREE.Vector2();
   private readonly pointerSmooth = new THREE.Vector2();
   private readonly tmpTarget = new THREE.Vector3();
-  /** Distance from the lens to what the shot looks at (depth-of-field focus), refreshed by `update`. */
+  /** Distance from the lens to what the shot is about (depth-of-field focus), refreshed by `update`. */
   focusDistance = 12;
+  /** How open the lens is (the pose's aperture times the framing's), refreshed by `update`. */
+  aperture = 1;
+  /**
+   * The operator's hands, 0 (locked off) to 1 (the moment that decides the match): a slow, uneven drift of where the
+   * camera stands and looks, the more the higher the stakes. Off with reduced motion.
+   */
+  handheld = 0;
+  private handCur = 0;
+  private readonly focusPoint = new THREE.Vector3();
   /** Breathing amplitude multiplier (0 = locked off). */
   breathing = 1;
   /** Pointer parallax amplitude multiplier. */
@@ -305,6 +348,7 @@ export class CameraRig {
       fov: p.fov,
       fit: r.fit,
       frame: r.frame,
+      ap: POSE_APERTURE.title,
     };
     window.addEventListener('pointermove', (e) => {
       this.pointer.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
@@ -339,6 +383,7 @@ export class CameraRig {
       fov: t.fov,
       fit: t.fit ?? fitWeight(this.current),
       frame: FRAME_ASPECT,
+      ap: t.aperture ?? POSE_APERTURE[this.current],
     };
   }
 
@@ -346,7 +391,7 @@ export class CameraRig {
   private stateOf(pose: PoseName | CameraPose): gsap.TweenVars {
     if (typeof pose !== 'string') return this.custom(pose);
     const r = resolvePose(pose, formFactor(), this.camera.aspect);
-    return { ...this.custom(r.pose), fit: r.fit, frame: r.frame };
+    return { ...this.custom(r.pose), fit: r.fit, frame: r.frame, ap: POSE_APERTURE[pose] };
   }
 
   /**
@@ -466,6 +511,7 @@ export class CameraRig {
       fov: p.fov,
       fit,
       frame,
+      ap: POSE_APERTURE.title,
     });
     const s = this.state;
     const cut = { immediateRender: false };
@@ -578,9 +624,14 @@ export class CameraRig {
       pz = s.tz + Math.cos(round) * Math.cos(up) * r;
     }
 
+    // the operator's hands: slow and uneven, in where the camera stands and where it looks
+    this.handCur += ((CALM ? 0 : this.handheld) - this.handCur) * (1 - Math.exp(-dt * 2.5));
+    const hand = this.handCur * 0.024;
+    const sway = (f: number, o: number): number => Math.sin(t * f + o) * 0.55 + Math.sin(t * f * 1.93 + o * 2.1) * 0.3 + Math.sin(t * f * 3.71 + o * 0.7) * 0.15;
+
     // what the lens looks at, then towards it, or away from it as the lens narrows
-    const tx = s.tx + l.ax;
-    const ty = s.ty + l.ay;
+    const tx = s.tx + l.ax + sway(1.23, 5.3) * hand * 0.5;
+    const ty = s.ty + l.ay + sway(0.97, 1.1) * hand * 0.45;
     const tz = s.tz + l.az;
     const reach = (1 - l.dolly) * (1 + l.lens);
     px = tx + (px - tx) * reach + l.kx;
@@ -600,6 +651,10 @@ export class CameraRig {
       py += kp.y;
       pz += kp.z;
     }
+
+    px += sway(1.1, 0.3) * hand;
+    py += sway(1.37, 2.2) * hand * 0.8;
+    pz += sway(0.83, 4.1) * hand * 0.5;
 
     // breathing: two incommensurate sines, tiny amplitude
     const b = this.breathing * 0.035;
@@ -624,8 +679,11 @@ export class CameraRig {
     this.camera.position.set(px, py, pz);
     this.tmpTarget.set(tx + l.kx + kp.x + n(21, 5.1) * shakeAmp * 0.4, ty + l.ky + kp.y + n(25, 2.2) * shakeAmp * 0.4, tz + l.kz + kp.z);
     this.camera.lookAt(this.tmpTarget);
-    this.focusDistance = this.camera.position.distanceTo(this.tmpTarget);
-    this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll);
+    // focus: on what the lens looks at, or pulled towards the point the framing names
+    const onTarget = this.camera.position.distanceTo(this.tmpTarget);
+    this.focusDistance = l.fw > 1e-3 ? onTarget + (this.camera.position.distanceTo(this.focusPoint.set(l.fx, l.fy, l.fz)) - onTarget) * Math.min(1, l.fw) : onTarget;
+    this.aperture = Math.max(0.2, s.ap * (1 + l.ap));
+    this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll + sway(0.71, 3.3) * hand * 0.05);
 
     this.fovPunch *= Math.exp(-dt * 5);
     let fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame);

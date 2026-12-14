@@ -243,8 +243,9 @@ async function boot(): Promise<void> {
     director.inspect.update(dt);
     // the HUD's prints are laid on their 3D surfaces with the camera of THIS frame
     hud.pin(sm.rig.camera);
-    // ULTRA depth of field: focus on the slab held up to the lens, else on what the camera pose looks at
-    rm.setLens(director.inspect.active ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000));
+    // depth of field: focus on the slab held up to the lens, else on what the shot is about, with the shot's aperture
+    const held = director.inspect.active;
+    rm.setLens(held ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000), held ? 1.6 : sm.rig.aperture);
     gate.scan();
     rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;

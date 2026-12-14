@@ -24,7 +24,7 @@ import type { SynergyEngine } from './SynergyEngine';
 import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
 import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
 import { strikeAccent } from './strikeStyles';
-import { BREATH, CHAMPION_Y, approach, championShot, charge, closeUp, counting, faceOff, standing, struck, thrown, wonSway, wonTable } from './duelShots';
+import { BREATH, CHAMPION_Y, HANDS, approach, championShot, charge, closeUp, counting, faceOff, standing, struck, thrown, wonSway, wonTable } from './duelShots';
 
 const WARM = '#FFE9CF';
 const GOLD = '#E6B84C';
@@ -104,6 +104,7 @@ export class Showdown {
     this.hurry?.();
     this.homecoming = Promise.resolve();
     this.sm.impact?.out();
+    this.sm.rig.handheld = 0;
     this.dropVictory();
   }
 
@@ -683,6 +684,7 @@ export class Showdown {
     this.sm.key.setColor(WARM, 0.4);
     // out to the side of this round while its slabs leave their seats, then round to face them
     const fx = this.scope();
+    rig.handheld = HANDS.rise;
     rig.frame(approach(r.index), { duration: 0.5, ease: 'sine.inOut' });
     fx.timeline()
       .call(() => void rig.frame(faceOff(r.index), { duration: 0.75, ease: 'power2.inOut' }), [], 0.42)
@@ -699,6 +701,7 @@ export class Showdown {
     this.live();
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
     rig.frame(counting(r.index), { duration: 2.2, ease: 'sine.inOut' });
+    rig.handheld = HANDS.count;
     // synergy filaments of each slab flare as their bonus is counted
     await this.hud.duelCount(r, (side, part) => {
       if (!this.alive()) return;
@@ -711,11 +714,14 @@ export class Showdown {
     // the closer it is, the longer the vault holds its breath
     const tense = decisive || (r.winner !== null && r.margin <= 3);
     if (tense) rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
+    // the operator's hands go with the stakes
+    if (tense) rig.handheld = decisive ? HANDS.decisive : HANDS.tense;
     await wait(tense ? 0.5 : 0.18);
     this.live();
     if (r.winner === null) await this.standoff(pair);
     else await this.clash(pair, r.winner, decisive ? 1 : 0);
     this.live();
+    rig.handheld = HANDS.after;
     this.hud.duelOutcome(r);
     if (r.winner !== null) {
       const lit = Math.min(7, scores[r.winner]);
@@ -749,6 +755,7 @@ export class Showdown {
     post.edgeColor.value.set(GOLD);
     fx.timeline({ repeat: 6, repeatDelay: 0.42 }).fromTo(post.edgeGlow, { value: 0.8 }, { value: 0, duration: 0.5, ease: 'power2.out' });
     rig.frame({ lens: 0.16, pitch: -0.04, roll: 0.045 }, { duration: 2.4, ease: 'sine.inOut' });
+    rig.handheld = HANDS.sudden;
     gsap.delayedCall(9, () => fx.dispose());
     await this.hud.suddenDeathIntro();
     await this.homecoming;
@@ -805,6 +812,7 @@ export class Showdown {
     await this.hud.suddenDeathCount(r);
     this.live();
     rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
+    rig.handheld = HANDS.decisive;
     await wait(0.55);
     this.live();
     await this.clash(pair, r.winner, 2);
@@ -833,6 +841,7 @@ export class Showdown {
     const col = PLAYER_COLORS[w];
     for (const side of this.slabs) for (const slab of side) slab?.setSealed(false);
     const rig = this.sm.rig;
+    rig.handheld = 0;
     this.vfx.restoreEnv(0.6);
     this.synergy.setLevel(1, 0.8);
     this.sm.setTurn(w);

@@ -889,6 +889,7 @@ export class MatchDirector {
     this.d.vfx.restoreEnv(0.4);
     this.d.vfx.rm.grading.set('draft', 1);
     this.sm.rig.sway = 0;
+    this.sm.rig.handheld = 0;
     this.d.hud.hideTitle();
     return { live, token };
   }
