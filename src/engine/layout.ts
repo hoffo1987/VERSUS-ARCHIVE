@@ -31,6 +31,19 @@ export const TABLE = {
  */
 export const BOARD = { y: 0.02, z: TABLE.minZ - 0.42, lean: THREE.MathUtils.degToRad(27), W: 16.6, H: 1.72, middle: 1.72 / 2 + 0.16 } as const;
 
+/**
+ * What is on the table's top beside decks and pedestal, shared by the scene and by what is engraved round it
+ * (`tableGraphics`): world x, z of their middles, their plan.
+ */
+export const WORKS = {
+  /** True top of the chassis (its extrusion's bevel grows it by 0.03). */
+  top: 0.03,
+  /** The etched centre plaque: a 16:9 plate between the pedestal and the front rail. */
+  plaque: { w: 2.44, d: (2.44 * 9) / 16, z: 1.9 },
+  /** Slatted vents behind the decks. */
+  vent: { x: 6.3, z: -2.86, w: 1.5, d: 0.34 },
+} as const;
+
 /** Raised travertine inlay height above the basalt. */
 export const PANEL_TOP = 0.045;
 

@@ -72,6 +72,7 @@ import {
   slotCenter,
   panelBounds,
   scoreLedPosition,
+  WORKS,
   type PlayerId,
 } from './layout';
 import {
@@ -99,7 +100,8 @@ import { n1 } from './noise';
 import { crisp } from './detail';
 import { ArchiveWall, applyUplightWash } from './archive';
 import { COLLAR_Y, DialStage, WellHardware } from './tableParts';
-import { setRoom, brass as turnedBrass, steel as turnedSteel } from '../ui/instruments/finishes';
+import { TableWorks } from './tableWorks';
+import { setRoom, blued, brass as turnedBrass } from '../ui/instruments/finishes';
 import { Assembly } from '../ui/instruments/machining';
 
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
@@ -848,6 +850,16 @@ export class Pedestal {
     bakeStatic(casters, this.group, true, true);
     bakeStatic(trim, this.group);
 
+    // eight blued screws hold the foundation ring down, one between each pair of lugs
+    const ringScrews = new Assembly(true);
+    const held: [number, number][] = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      held.push([Math.cos(a) * (STEP_R - 0.024), Math.sin(a) * (STEP_R - 0.024)]);
+    }
+    ringScrews.screws(held, 0.011, turnedBrass(), blued(), CHASSIS_TOP + 0.042);
+    ringScrews.into(this.group, false);
+
     // Dial face (MAT_06): lathe-turned steel with its crosshair, graduations and the stand's slot from the pack's
     // map, and the engine's engraved legend in the ring the map leaves blank
     const face = new THREE.Mesh(radialDiscGeometry(0.905, 128), dialDiscMaterial(dialLegendTexture()));
@@ -1145,7 +1157,7 @@ const METER_W = 4.6;
 const METER_SEGMENTS = 32;
 const METER_PER_POINT = METER_SEGMENTS / 8;
 /** Etched brass centre plaque: a 16:9 plate between the pedestal and the front rail. */
-const PLAQUE = { w: 2.44, d: (2.44 * 9) / 16, z: 1.9 } as const;
+const PLAQUE = WORKS.plaque;
 const TURN_SLIDE = 0.6;
 
 /** scoreWave timing (s): a lap every WAVE_LAP, each flash decays over WAVE_FLASH, modules start WAVE_STAGGER apart. */
@@ -1175,6 +1187,8 @@ export class SceneManager implements DiegeticTable {
   private meter!: MeterHandle;
   /** The docks' hardware: collars, light rings, throats, jaws (`tableParts`). */
   private wells!: WellHardware;
+  /** The handles on the table's flanks. */
+  private readonly works: TableWorks;
   /** How much the pointer counts on the table now (eased; `pointAt`). */
   private pointer = 0;
   private archive!: ArchiveWall;
@@ -1264,6 +1278,8 @@ export class SceneManager implements DiegeticTable {
     this.turnBar = turnBar.handle;
     this.turnBarMesh = turnBar.mesh;
     this.buildFascia();
+    this.works = new TableWorks();
+    scene.add(this.works.group);
     this.buildArchitecture();
     this.buildDust();
     this.atmosphere = new Atmosphere({ slitX: SLIT_X, wallZ: WALL_Z, floorY: TABLE.floorY });
@@ -1462,7 +1478,7 @@ export class SceneManager implements DiegeticTable {
     // (socket screws in turned cup washers: the fasteners are one assembly, cut like the instruments' own)
     const fasteners = new Assembly(true);
     const cornerScrews: [number, number][] = [];
-    const VENT = { w: 1.5, d: 0.34, x: 6.3, z: -2.86, slats: 15 };
+    const VENT = { ...WORKS.vent, slats: 15 };
     // each vent: an open steel frame over a dark pit, crossed by tilted louvers that end flush with the frame
     const ventFrameGeo = frameGeometry(VENT.w + 0.12, VENT.d + 0.12, 0.06, 0.035);
     const ventPitGeo = new THREE.PlaneGeometry(VENT.w + 0.02, VENT.d + 0.02);
@@ -1489,8 +1505,9 @@ export class SceneManager implements DiegeticTable {
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) plaqueScrews.push([sx * (PLAQUE.w / 2 - 0.13), -(PLAQUE.z + sz * (PLAQUE.d / 2 - 0.13))]);
     }
-    fasteners.screws(cornerScrews, 0.05, turnedBrass(), turnedSteel(), CHASSIS_TOP);
-    fasteners.screws(plaqueScrews, 0.021, turnedBrass(), turnedSteel(), CHASSIS_TOP + 0.037);
+    // (blued steel in brass cups)
+    fasteners.screws(cornerScrews, 0.05, turnedBrass(), blued(), CHASSIS_TOP);
+    fasteners.screws(plaqueScrews, 0.021, turnedBrass(), blued(), CHASSIS_TOP + 0.037);
     fasteners.into(this.scene, false);
 
     // the plate's face: the pack's etched "VERSUS // ARCHIVE" (enamel slashes, one per player) under the engine's
@@ -1629,7 +1646,7 @@ export class SceneManager implements DiegeticTable {
     bakeStatic(trim, this.scene);
     bakeStatic(hardware, this.scene);
     const screws = new Assembly(true);
-    screws.screws(deckScrews, 0.027, turnedBrass(), turnedSteel(), PANEL_TOP);
+    screws.screws(deckScrews, 0.027, turnedBrass(), blued(), PANEL_TOP);
     screws.into(this.scene, false);
   }
 
@@ -2280,13 +2297,26 @@ const WALL_Z = -17;
 const SLIT_X = [0] as const;
 const SLIT_GLOW = 1.7;
 
+/**
+ * What shows between the slats of a vent: the dark of the table's inside, and deep in it the glow of what runs
+ * there, breathing slowly and never the same in both vents.
+ */
+function ventPitMaterial(): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ color: '#050506', roughness: 0.92, metalness: 0 });
+  const breath = sin(time.mul(0.55).add(positionWorld.x.mul(0.35))).mul(0.5).add(0.5);
+  const hot = exp(abs(positionWorld.z.sub(WORKS.vent.z)).mul(-9.0));
+  m.emissiveNode = color('#FF7A2E').mul(hot.mul(breath.mul(0.09).add(0.035))).mul(TABLE_LIGHT.frontFill);
+  m.name = 'vent-pit';
+  return m;
+}
+
 function createSceneMaterials() {
   return {
     chassis: gunmetalMaterial(),
     cream: creamCompositeMaterial(DECK_SEAM_Z),
     knurl: knurlMaterial(),
     /** Unlit depth behind the vent slats. */
-    pit: new THREE.MeshStandardNodeMaterial({ color: '#050506', roughness: 0.92, metalness: 0, name: 'vent-pit' }),
+    pit: ventPitMaterial(),
     brass: brassMaterial('x'),
     brassZ: brassMaterial('z'),
     brassRadial: brassMaterial('radial'),

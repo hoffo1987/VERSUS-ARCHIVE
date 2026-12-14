@@ -148,6 +148,19 @@ export const steel = once(() => {
   return studio(m, 1);
 });
 
+/**
+ * Screw heads as a watchmaker leaves them: steel polished and heated until its oxide turns cornflower blue. The
+ * oxide is a thin film, so the blue shifts towards violet as the head turns to the lamp.
+ */
+export const blued = once(() => {
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.22, iridescence: 0.35, iridescenceIOR: 2.2, iridescenceThicknessRange: [240, 300] });
+  const ao = open();
+  m.colorNode = vec3(0.02, 0.045, 0.26).mul(mix(float(0.15), float(1), ao));
+  m.aoNode = ao;
+  m.name = 'instrument-blued';
+  return studio(m, 0.9);
+});
+
 /** The joint between two parts: matte black rubber, the line of shadow that separates them. */
 export const rubber = once(() => {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.92 });

@@ -36,6 +36,8 @@ import {
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 import { tableTextures } from './tableTextures';
 import { crisp, pixelScale } from './detail';
+import { MARKS_AREA, WEAR_TILE, tableMarks, tableWear } from './tableGraphics';
+import { PEDESTAL, WORKS } from './layout';
 
 /**
  * TSL material library for the "Archivio Cinetico" vault.
@@ -257,6 +259,23 @@ export const TABLE_POINTER = {
   level: uniform(0).setGroup(renderGroup),
 };
 
+/** What is cut, etched and enamelled on the table's top at world position `p` (R, G, B: see `tableGraphics`). */
+function marksAt(p: Vec3Node): Vec3Node {
+  const q = vec2(p.x.sub(MARKS_AREA.x0).div(MARKS_AREA.w), float(1).sub(p.z.sub(MARKS_AREA.z0).div(MARKS_AREA.d)));
+  return crisp(texture(tableMarks(), q)).rgb as unknown as Vec3Node;
+}
+
+/** The wear of use at `q` (world units on the face): R grease and fingerprints, G hairline scratches, B dust. */
+function wearAt(q: Vec2Node): Vec3Node {
+  return crisp(texture(tableWear(), q.div(WEAR_TILE))).rgb as unknown as Vec3Node;
+}
+
+/** The enamel let into the top at `p`: brass between the decks, the seat's colour on its own side. */
+function enamelAt(p: Vec3Node): Vec3Node {
+  const seat = mix(color(PALETTE.vermilion), color(PALETTE.cobalt), step(0.0, p.x));
+  return mix(color('#C9A45C'), seat, step(1.7, abs(p.x))) as unknown as Vec3Node;
+}
+
 /** How much of the table's wave is passing at world position `p` (0..strength): a soft front, a longer wake behind. */
 function waveAt(p: Vec3Node): FloatNode {
   const d = length(p.xz.sub(TABLE_WAVE.center)).sub(TABLE_WAVE.radius);
@@ -302,16 +321,36 @@ export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.M
     detail === 'full'
       ? new THREE.MeshPhysicalNodeMaterial({ metalness: 0.88, roughness: 0.45, anisotropy: 0.35, anisotropyRotation: Math.PI / 2 })
       : new THREE.MeshStandardNodeMaterial({ metalness: 0.88, roughness: 0.45 });
+  const p = positionWorld;
   const q = planarUV();
   const albedo = tiled(t.chassisAlbedo, q, CHASSIS_TILE, detail);
   const ahr = tiled(t.chassisAhr, q, CHASSIS_TILE, detail);
   // edge wear: where the surface turns within a few pixels (bevels, chamfer ridges)
   const wear = smoothstep(0.08, 0.4, length(fwidth(normalWorld)));
-  const col = albedo.rgb.mul(CHASSIS_GAIN).mul(wear.mul(0.9).add(1.0));
+  // the table's top (and its sloping front): what the workshop cut, etched and enamelled on it
+  const top = smoothstep(0.35, 0.6, normalWorld.y).mul(step(-0.46, p.y)).mul(step(p.y, WORKS.top + 0.017));
+  const marks = marksAt(p).mul(top);
+  const groove = marks.r;
+  const etch = marks.g;
+  const enamel = marks.b;
+  // round the pedestal, between the two milled rings, the top was faced on the lathe: a band of fine turning
+  const fp = pixelFootprint(p);
+  const r = length(vec2(p.x.sub(PEDESTAL.x), p.z.sub(PEDESTAL.z)));
+  const faced = smoothstep(1.47, 1.5, r).mul(smoothstep(1.645, 1.62, r)).mul(top);
+  const turning = sin(r.mul(560.0)).mul(detailFade(fp, 90.0)).mul(faced);
+  // what use leaves: grease dulls the brushing, a scratch bares bright metal
+  const used = wearAt(q);
+  const bare = albedo.rgb.mul(CHASSIS_GAIN).mul(wear.mul(0.9).add(1.0)).mul(faced.mul(0.16).add(1.0)).mul(used.g.mul(0.22).add(1.0));
+  // a milled groove is dark, a laser's mark frosted and pale, enamel its own colour
+  const cut = bare.mul(float(1.0).sub(groove.mul(0.66)));
+  const frosted = mix(cut, cut.mul(2.3).add(0.03), etch.mul(0.85));
+  const col = mix(frosted, enamelAt(p).mul(0.85), enamel.mul(0.92));
   m.colorNode = col;
-  m.roughnessNode = mix(mix(float(0.34), float(0.56), ahr.b), float(0.25), wear);
-  // a light relief: the map keeps only the fine brushing (see build-table-textures.mjs)
-  m.normalNode = proceduralBump(ahr.g, 0.004);
+  const rough = mix(mix(float(0.34), float(0.56), ahr.b), float(0.25), wear).add(used.r.mul(0.2)).sub(used.g.mul(0.12)).add(groove.mul(0.2));
+  m.roughnessNode = mix(mix(rough, float(0.7), etch.mul(0.9)), float(0.34), enamel).clamp(0.16, 0.9);
+  m.metalnessNode = mix(float(0.88), float(0.15), enamel);
+  // a light relief: the map keeps only the fine brushing (see build-table-textures.mjs); the grooves are cut in it
+  m.normalNode = proceduralBump(ahr.g.mul(0.004).sub(groove.mul(0.0032)).add(turning.mul(0.0005)).add(etch.mul(0.0003)), 1.0);
   // the table's wave passes through the chassis as a breath of its colour on the brushing
   const wave = (TABLE_WAVE.color as unknown as Vec3Node).mul(waveAt(positionWorld).mul(ahr.g.mul(0.5).add(0.5)).mul(0.05));
   m.emissiveNode = frontFill(col, 0.9).add(wave);
@@ -330,15 +369,24 @@ export function creamCompositeMaterial(seamZ: number, detail: SurfaceDetail = su
   const q = planarUV(p);
   const albedo = tiled(t.creamAlbedo, q, CREAM_TILE, detail);
   const ahr = tiled(t.creamAhr, q, CREAM_TILE, detail);
-  const seam = aaLine(abs(p.z.sub(seamZ)), 0.007).mul(step(0.5, normalWorld.y));
+  const face = step(0.5, normalWorld.y);
+  const seam = aaLine(abs(p.z.sub(seamZ)), 0.007).mul(face);
   // the arrises of the plates and of the wells cut in them are handled smooth: a shade lighter, a little glossier
   const wear = smoothstep(0.08, 0.4, length(fwidth(normalWorld)));
-  const col = albedo.rgb.mul(ahr.r).mul(float(1).sub(seam.mul(0.62))).mul(wear.mul(0.16).add(1.0));
+  // silk-screened on the plates: graphite ink for the measures and the legends, the seat's colour for its marks;
+  // engraved lines where the workshop cut them
+  const marks = marksAt(p).mul(face);
+  const used = wearAt(q);
+  const plain = albedo.rgb.mul(ahr.r).mul(float(1).sub(seam.mul(0.62))).mul(wear.mul(0.16).add(1.0)).mul(float(1.0).sub(used.b.mul(0.05)));
+  const printed = mix(plain, vec3(0.085, 0.082, 0.08), marks.g.mul(0.8));
+  const col = mix(printed, enamelAt(p).mul(0.9), marks.b.mul(0.92)).mul(float(1.0).sub(marks.r.mul(0.5)));
+  const inked = max(marks.g, marks.b);
   m.colorNode = col;
-  m.roughnessNode = mix(float(0.68), float(0.82), ahr.b).add(seam.mul(0.1)).sub(wear.mul(0.22));
-  m.normalNode = proceduralBump(ahr.g.mul(0.006).sub(seam.mul(0.004)), 1.0);
+  // matte composite; the ink is a shade glossier, and so is wherever a hand has been
+  m.roughnessNode = mix(float(0.68), float(0.82), ahr.b).add(seam.mul(0.1)).sub(wear.mul(0.22)).sub(inked.mul(0.16)).sub(used.r.mul(0.14)).clamp(0.3, 0.95);
+  m.normalNode = proceduralBump(ahr.g.mul(0.006).sub(seam.mul(0.004)).sub(marks.r.mul(0.003)).add(inked.mul(0.0004)), 1.0);
   // the table's wave: the composite takes the light that runs under it (top face only)
-  m.emissiveNode = col.mul(TABLE_WAVE.color as unknown as Vec3Node).mul(waveAt(p).mul(step(0.5, normalWorld.y)).mul(0.42));
+  m.emissiveNode = col.mul(TABLE_WAVE.color as unknown as Vec3Node).mul(waveAt(p).mul(face).mul(0.42));
   m.name = 'cream-composite';
   return m;
 }
@@ -526,6 +574,9 @@ export function circuitGlassMaterial(
   m.roughnessNode = orm.g.clamp(0.1, 0.28);
   m.emissiveNode = glow.mul(lvl).add(hot).add(woken).add(surge).mul(ambient);
   m.normalNode = normalMap(crisp(texture(maps.normal, q)), vec2(0.5, 0.5));
+  // the pane has been touched: smears and a fingerprint or two dull its polish, hairlines catch the lamp
+  const used = wearAt(positionWorld.xz.mul(1.35));
+  m.clearcoatRoughnessNode = float(0.05).add(used.r.mul(0.42)).add(used.g.mul(0.16)).clamp(0.04, 0.5);
   m.name = 'circuit-glass';
   return { material: m, level, pulse };
 }
@@ -628,7 +679,9 @@ export function brassMaterial(
   const baseCol = wearTone.mul(vec3(own.r, own.g, own.b));
   const warmEdge = color('#DEC089').mul(fres.mul(0.16));
   m.colorNode = baseCol.mul(float(1.04).add(streak.mul(0.04)).add(fineStreak.mul(0.02)).sub(patina)).add(warmEdge);
-  m.roughnessNode = float(0.2).add(agedAhr.b.mul(0.14)).add(streak.mul(0.03)).add(patina).clamp(0.12, 0.55);
+  // handled brass: grease where it was touched, hairlines where something slid over it
+  const used = wearAt(planarUV(p));
+  m.roughnessNode = float(0.2).add(agedAhr.b.mul(0.14)).add(streak.mul(0.03)).add(patina).add(used.r.mul(0.16)).sub(used.g.mul(0.06)).clamp(0.12, 0.6);
   m.normalNode = proceduralBump(streak.mul(0.0004).add(fineStreak.mul(0.00012)).add(agedAhr.g.mul(0.0014)), 1.0);
   m.name = 'brass';
   return m;

@@ -75,6 +75,11 @@ Immagina un **caveau collezionistico brutalista** ispirato all'architettura di T
   - **Onda e puntatore** (`TABLE_WAVE`, `TABLE_POINTER` in `materials.ts`; `SceneManager.wave`, `pointAt`): un anello di luce corre nel tavolo da dove atterra una lastra (o da dove si bussa sul piano), i circuiti sotto il vetro si accendono al suo passaggio e sotto il puntatore. Le piste del vetro stanno *sotto* la lastra di vetro (parallasse), non sopra.
   - **Lancio dal piedistallo** (`flyToSlot` con `windup`, `flip`, `catch`): la lastra si raccoglie, fa un giro sul suo asse lungo mostrando il retro, i magneti della sede la fermano una spanna sopra e la tirano giù. Scambi e ritorni dallo scontro usano il volo semplice.
   - Un clic a vuoto sul piano è un colpo di nocche (onda, le lastre vicine sobbalzano); sul piedistallo fa girare gli anelli.
+- **Incisioni e usura del piano**:
+  - **Segni** (`src/engine/tableGraphics.ts`, `tableMarks`): una sola mappa su tutto il piano, disegnata all'avvio e letta da scocca e deck alla loro posizione nel mondo. Tre canali, tre mestieri: R solchi fresati (anelli della ghiera, giunti fra le piastre), G incisione laser sul gunmetal e serigrafia grafite sul crema (gradi, righelli, crocini, legende), B smalto (colore del posto sul suo lato, ottone al centro). Tutto ciò che è scritto misura o nomina qualcosa che c'è davvero. Per aggiungere un segno si disegna in unità di mondo con `Pen`; niente testo sotto 0,055 unità.
+  - **Usura** (`tableWear`): una piastrella di ciò che l'uso lascia (R unto e impronte, G graffi, B polvere), letta nella ruvidità di gunmetal, crema, ottone e nella lacca del vetro delle sedi.
+  - **Viti azzurrate** (`blued` in `finishes.ts`) su deck, scocca, targa e anello di fondazione del piedistallo; **maniglie** zigrinate sui fianchi (`src/engine/tableWorks.ts`).
+  - **Niente volumi nuovi sul piano**: piastre d'angolo, dissipatori e un movimento a ingranaggi dietro il piedistallo sono stati provati e tolti (dalla camera di gioco sembravano pezzi appoggiati a caso). Il piano si arricchisce con incisioni e finiture, non con oggetti.
 - **Elementi Diegetici sul Tavolo**:
   - Indicatori luminosi fisici di punteggio (7 moduli LED caldi per lato incastonati nel bordo frontale del tavolo).
   - Barra di stato turno integrata nella cornice del tavolo (vira verso Vermiglio o Cobalto).
@@ -172,6 +177,8 @@ src/
     RendererManager.ts  # WebGPURenderer + fallback WebGL2, toneMapping, resize
     SceneManager.ts     # Tavolo brutalista, 14 slot, piedistallo, luci dinamiche, rig camera
     tableParts.ts       # Sedi meccaniche (collare, anello di luce, gola, ganasce) e stadio del piedistallo
+    tableGraphics.ts    # Segni del piano (solchi, incisioni, smalti) e usura, disegnati all'avvio
+    tableWorks.ts       # Maniglie sui fianchi
     SlabFactory.ts      # Generatore procedurale Lastre 3D + cache texture + preloader
     Physics.ts          # Peso delle lastre (Rapier): sobbalzi, urti dello scontro, magneti delle sedi
     AudioManager.ts     # Player SFX reali (AudioBuffer cache, pitch jitter, spatial/gain, mute)
