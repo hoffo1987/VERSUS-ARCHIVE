@@ -125,5 +125,17 @@
    "right"
   ],
   "_": "busto con le gambe che si assottigliano nel bordo: il test non vede il taglio, e lui restava sospeso in alto"
+ },
+ "james-sunderland": {
+  "region": [
+   0,
+   0,
+   1172,
+   580
+  ],
+  "cut": [
+   "bottom"
+  ],
+  "_": "la sorgente sfuma da sé la giacca nel trasparente: si usa la parte sopra la sfumatura e il taglio è il bordo della finestra"
  }
 }
