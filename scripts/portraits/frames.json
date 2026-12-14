@@ -45,5 +45,14 @@
  "ciuchino": {
   "fit": "whole",
   "_": "il muso lungo inganna il rilevatore: inquadrato sul volto esce piccolo"
+ },
+ "aurelion-sol": {
+  "head": [
+   570,
+   60,
+   950,
+   570
+  ],
+  "_": "testa di drago con la corona: il rilevatore prendeva il corpo"
  }
 }
