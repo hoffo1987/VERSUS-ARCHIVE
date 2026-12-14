@@ -49,12 +49,12 @@
  },
  "malenia": {
   "head": [
-   400,
-   280,
-   560,
+   385,
+   260,
+   500,
    410
   ],
-  "_": "elmo alato senza volto per il rilevatore: inquadrata intera e minuscola"
+  "_": "l'elmo alato non è una testa per il rilevatore; la misura è sull'elmo"
  },
  "peppino-spaghetti": {
   "fit": "whole",
@@ -99,5 +99,23 @@
    350
   ],
   "_": "il rilevatore sceglieva la bestia alle sue spalle: la testa è quella di Ganondorf, la bestia resta dietro"
+ },
+ "radahn": {
+  "head": [
+   750,
+   230,
+   900,
+   410
+  ],
+  "_": "la maschera da leone non è una testa per il rilevatore: intero era una macchia scura"
+ },
+ "nemesis-re": {
+  "head": [
+   550,
+   170,
+   710,
+   370
+  ],
+  "_": "intero era piccolo e scuro: a busto, con il lanciarazzi"
  }
 }
