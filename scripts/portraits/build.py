@@ -54,8 +54,10 @@ sys.path.insert(0, HERE)
 from detect import HeadDetector  # noqa: E402
 
 CACHE = os.path.join(ROOT, '.cache/portraits')
-OUT = os.path.join(ROOT, 'public/assets/portraits')
-MANIFEST = os.path.join(ROOT, 'src/data/portraitFrames.json')
+#: where the cuts and the manifest go (PORTRAIT_OUT / PORTRAIT_MANIFEST: a staging copy, for a long run that
+#: should not leave the working tree half-written)
+OUT = os.environ.get('PORTRAIT_OUT', os.path.join(ROOT, 'public/assets/portraits'))
+MANIFEST = os.environ.get('PORTRAIT_MANIFEST', os.path.join(ROOT, 'src/data/portraitFrames.json'))
 MODELS = os.environ.get('PORTRAIT_MODELS', os.path.expanduser('~/.cache/versus-portraits'))
 
 OUT_W, OUT_H = 1040, 1248
