@@ -101,6 +101,16 @@ export class LightPool {
     return l;
   }
 
+  /** A way to put out, quickly, the flash `l` is giving now; it does nothing once the lamp has gone to another. */
+  quench(l: THREE.PointLight): () => void {
+    const flash = this.tweens.get(l);
+    return () => {
+      if (!flash || this.tweens.get(l) !== flash) return;
+      flash.kill();
+      if (l.intensity > 0) this.tweens.set(l, gsap.timeline().to(l, { intensity: 0, duration: 0.2, ease: 'power2.out' }));
+    };
+  }
+
   clear(): void {
     for (const l of this.lights) {
       this.tweens.get(l)?.kill();
@@ -451,6 +461,8 @@ export class FxScope {
   private objects = new Set<THREE.Object3D>();
   private disposables = new Set<{ dispose(): void }>();
   private voices = new Set<Voice>();
+  /** The pool's lamps this scope lit, and how to put each out. */
+  private lamps = new Map<THREE.PointLight, () => void>();
   private unsubs = new Set<() => void>();
   private restores: (() => void)[] = [];
   private disposed = false;
@@ -647,7 +659,9 @@ export class FxScope {
   /* ── light ──────────────────────────────────────────────────── */
 
   light(at: Vec3In, o?: LightOptions): THREE.PointLight {
-    return this.vfx.lights.flash(at, o);
+    const l = this.vfx.lights.flash(at, o);
+    this.lamps.set(l, this.vfx.lights.quench(l));
+    return l;
   }
 
   /* ── screen & room ──────────────────────────────────────────── */
@@ -840,6 +854,8 @@ export class FxScope {
     this.objects.clear();
     for (const d of this.disposables) d.dispose();
     this.disposables.clear();
+    for (const quench of this.lamps.values()) quench();
+    this.lamps.clear();
     if (opts.stopSounds !== false) for (const v of this.voices) v.stop(0.15);
     this.voices.clear();
     for (const r of this.restores) r();

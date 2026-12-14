@@ -138,6 +138,10 @@ o originale, maiuscolo, corto), `subtitle` «Nome — battuta». Rispetta `owner
 - Tutto passa dallo scope `fx` (mesh, materiali, luci, suoni, tween, hook per-frame), gli spawn temporizzati
   con `tl.call(() => …, [], t)`. **Mai** luci aggiunte alla scena (usa `fx.light`, max 4 in pool), **mai
   allocazioni negli hook per-frame**. Le lastre del tavolo vanno riportate dove erano (`fx.jolt` lo fa).
+- **Ogni cosa esce di scena da sé** entro `T_settle`: 1,6 s dopo la fine lo scope toglie tutto, e ciò che si vede
+  ancora sparisce di colpo. L'audit conta gli oggetti, non sa se si vedono: controlla anche dalla camera di gioco
+  (`idle`), che guarda più dall'alto e oltre il bordo del tavolo. Un materiale con `depthWrite` a opacità 0 copre
+  ancora ciò che ha dietro: spegnilo con `visible: false`.
 - **Audio**: solo SFX reali già presenti — chiavi di `src/config/sfxManifest.ts`:
   `vfx_slash vfx_impact vfx_glitch vfx_flame vfx_frost vfx_shadow vfx_cosmic vfx_lightning vfx_halftone vfx_aura
   vfx_stealth vfx_mech · mythic_void mythic_timestop mythic_snap mythic_coin mythic_laser mythic_drill mythic_punch

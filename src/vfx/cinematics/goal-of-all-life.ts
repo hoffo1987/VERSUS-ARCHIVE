@@ -2079,6 +2079,8 @@ const goalOfAllLife: CinematicDef = {
     tl.to(slabEye.inten, { value: 0, duration: 0.2, ease: 'power2.in' }, T_GLINT + 0.14);
 
     tl.call(() => fx.sfx('card_place', { volume: 0.42, rate: 0.85 }), [], T_LOCK);
+    // the violet dies on the wall before the camera goes back to the table
+    tl.to(backdrop.glow, { value: 0, duration: 0.55, ease: 'sine.inOut' }, T_SETTLE - 0.4);
     settle(ctx, tl, T_SETTLE, 0.2);
   },
 };

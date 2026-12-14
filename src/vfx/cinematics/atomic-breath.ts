@@ -2169,6 +2169,8 @@ const atomicBreath: CinematicDef = {
     tl.to([kaiju.blaze, kaiju.heat], { value: 0, duration: 0.2, ease: 'power1.out' }, T_CUT);
     tl.to(mist.inten, { value: 0, duration: 0.3, ease: 'power1.out' }, T_CUT);
     tl.to(kaiju.rise, { value: 0, duration: SINK_DUR, ease: 'power2.in' }, T_SINK);
+    // (sunk, its back still shows over the table's far edge from the camera the match is played from)
+    tl.set(kaiju.mesh, { visible: false }, T_SINK + SINK_DUR);
 
     // the ruins of Tokyo sink back into the basalt
     tl.to(city.rise, { value: 0, duration: 0.6, ease: 'power2.in' }, T_RUINS);
