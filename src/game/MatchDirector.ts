@@ -128,6 +128,10 @@ export class MatchDirector {
   /** The last aim came from a touch tap: it picks on click but never drives the per-frame hover. */
   private touchAim = false;
   private idleTween: gsap.core.Animation | null = null;
+  /** Where the pointer is on the table's top this frame (null: off it), and when the table was last rapped. */
+  private readonly tablePoint = new THREE.Vector3();
+  private lastKnock = 0;
+  private clock = 0;
   private lastMode: MatchMode = 'cpu';
   private inGallery = false;
   /** The pause / quit dialog is open (Esc or the HUD's menu button): a second request is ignored. */
@@ -322,6 +326,38 @@ export class MatchDirector {
       const p = this.input.player;
       const h = this.sm.pickSlot(this.ndc);
       if (h && h.player === p && this.gs.player(p).team[h.index]) this.nudgeTaken(p, h.index);
+      else this.touchTable();
+    } else this.touchTable();
+  }
+
+  /**
+   * A click on the table that asks for nothing: on the pedestal it spins the rings; anywhere else on the top it
+   * is a knock, a ring of light runs out from it and the slabs near it jump.
+   */
+  private touchTable(): void {
+    if (this.pauseOpen || this.inGallery || !this.pointerActive) return;
+    // only while nothing is being staged: on the title, or while a player is choosing
+    if (this.input.kind === 'none' && this.gs.phase !== 'TITLE') return;
+    if (!this.sm.pointAt(this.ndc, 0, this.tablePoint)) return;
+    if (this.clock - this.lastKnock < 0.16) return;
+    this.lastKnock = this.clock;
+    const at = this.tablePoint;
+    const pan = THREE.MathUtils.clamp(at.x / 8, -0.7, 0.7);
+    if (Math.hypot(at.x - PEDESTAL.x, at.z - PEDESTAL.z) < PEDESTAL.baseR) {
+      this.sm.pedestal.kick(7, 1.6);
+      this.d.audio.play('stat_tick', { volume: 0.4, rate: 0.62, pan });
+      this.d.audio.play('stat_tick', { volume: 0.26, rate: 0.84, pan, delay: 0.07 });
+      return;
+    }
+    this.d.audio.play('ui_click', { volume: 0.32, rate: 0.55, pan });
+    this.sm.wave(at.x, at.z, '#FFE9CF', 0.5, 3.4);
+    for (const row of this.slabs) {
+      for (const s of row) {
+        // (only those lying in their docks)
+        if (!s || s.group.position.y > 0.09) continue;
+        const d = Math.hypot(s.group.position.x - at.x, s.group.position.z - at.z);
+        if (d < 2.4) hopSlab(s, 0.016 * (1 - d / 2.6), d * 0.035, at);
+      }
     }
   }
 
@@ -498,7 +534,26 @@ export class MatchDirector {
       // a hover from the HUD (keyboard focus on a column) holds until the pointer moves over the table again
     }
     this.attract.update(t);
+    this.clock = t;
+    this.followPointer(dt);
     this.d.hud.frame(this.sm.rig.camera);
+  }
+
+  /**
+   * The table feels the pointer: the circuit glass wakes under it, and the slab offered on the pedestal turns a
+   * little after it (on its body: the group keeps leaning towards the hovered slot).
+   */
+  private followPointer(dt: number): void {
+    const hovering = this.pointerActive && !this.touchAim && !this.inspect.active && !this.pauseOpen && !this.d.entrance.active;
+    this.sm.pointAt(hovering ? this.ndc : null, dt, this.tablePoint);
+    const ps = this.pedestalSlab;
+    if (!ps || this.inspect.active || this.gs.phase !== 'DRAFT_PLACE' || this.input.kind !== 'place') return;
+    const k = 1 - Math.exp(-6 * dt);
+    const yaw = hovering ? THREE.MathUtils.clamp(this.ndc.x, -1, 1) * 0.2 : 0;
+    const pitch = hovering ? THREE.MathUtils.clamp(this.ndc.y, -1, 1) * -0.09 : 0;
+    const r = ps.body.rotation;
+    r.y += (yaw - r.y) * k;
+    r.x += (pitch - r.x) * k;
   }
 
   /** Raycast the pointer and hover the pickable slot under it (free in placement, filled in swap). */
@@ -658,6 +713,7 @@ export class MatchDirector {
     this.showdown.reset();
     this.d.vfx.cracks.clear();
     this.sm.resetScore();
+    this.sm.pedestal.present(false);
     this.idleTween?.kill();
     this.idleTween = null;
     this.hovered = null;
@@ -758,6 +814,7 @@ export class MatchDirector {
         this.sm.slabRoot.add(s.group);
         this.sm.slots[p][slot]!.occupied = true;
         this.sm.slots[p][slot]!.setState('filled');
+        this.sm.slots[p][slot]!.dock(0);
         s.setDim(0.25, 0.01);
         this.galleryProps.push(s);
       });
@@ -899,6 +956,7 @@ export class MatchDirector {
         const anchor = this.sm.slots[p][i]!;
         anchor.occupied = true;
         anchor.setState('filled');
+        anchor.dock(0);
       });
       this.synergy.sync(p, this.gs.synergy(p), false);
     }
@@ -958,6 +1016,8 @@ export class MatchDirector {
     gsap.to(slab.group.position, { x: base.x, y: base.y + PRESENT_LIFT, z: base.z, duration: 0.6, ease: 'power2.out' });
     gsap.to(slab.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
     this.bobPedestal(slab, 0.6);
+    // the stage comes up under it
+    this.sm.pedestal.present(true);
   }
 
   private bobPedestal(slab: Slab, delay: number): void {
@@ -990,6 +1050,7 @@ export class MatchDirector {
       this.d.music?.stopCharacter(0.35);
       this.d.hud.rerolled(player, c);
       this.pedestalSlab = null;
+      this.sm.pedestal.present(false);
       await ejectSlab(this.d.vfx, slab);
       live();
       c = gs.reroll();
@@ -1079,12 +1140,44 @@ export class MatchDirector {
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
     const heavy = c.rarity === 'mythic' ? 1.35 : c.rarity === 'epic' ? 1.12 : 1;
     const flight = this.d.vfx.scope();
+    const side = player === 0 ? -1 : 1;
+    const mark = c.rarity === 'mythic' ? '#E6B84C' : PLAYER_COLORS[player];
     await flyToSlot(slab, player, slot, {
-      trail: { fx: flight, color: c.rarity === 'mythic' ? '#E6B84C' : PLAYER_COLORS[player] },
+      trail: { fx: flight, color: mark },
+      // the whole throw: it gathers itself, tumbles once on the way, the dock's magnets catch it and pull it in
+      windup: 0.15,
+      flip: 1,
+      catch: true,
+      duration: 0.66,
+      onLaunch: () => {
+        // the stage kicks it off, and the lamp glances after it
+        this.sm.pedestal.launch(heavy);
+        this.sm.key.aimAt(pedestalAnchor().lerp(anchor.center, 0.3).setY(PEDESTAL.discTopY));
+        this.sm.rig.kick(side * 0.035, 0.02, 0);
+        flight.burst({
+          count: 10,
+          at: [PEDESTAL.x, PEDESTAL.discTopY + 0.12, PEDESTAL.z],
+          ring: { radius: [0.5, 0.86] },
+          velocity: { dir: [side * 0.5, 1, 0], cone: 0.7, speed: [0.9, 2.4] },
+          life: [0.25, 0.5],
+          size: [0.014, 0.03],
+          color: ['#FFD9A0', mark],
+          gravity: 5,
+          shape: 'spark',
+          stretch: 4,
+          intensity: [1.4, 2.2],
+        });
+      },
+      onCatch: () => {
+        // the magnets take hold: the well's light gathers under it, the lamp goes home
+        anchor.flare(1.1, 0.3);
+        this.sm.key.resetAim();
+        this.d.audio.play('ui_click', { volume: 0.34, rate: 1.5, pan: side * 0.5 });
+      },
       onLand: () => {
         // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
         anchor.setState('filled');
-        landingFx(this.d.vfx, player, slot, PLAYER_COLORS[player], heavy);
+        landingFx(this.d.vfx, player, slot, mark, heavy);
         // the character's own flourish on the landing (archetype accent): visual only, own scope
         landingAccent(this.d.vfx, slab, player, slot);
         // the neighbours feel the weight
@@ -1096,6 +1189,8 @@ export class MatchDirector {
       },
     });
     gsap.delayedCall(0.6, () => flight.dispose());
+    // (a quit in mid-flight never reaches the catch: the lamp goes home all the same)
+    this.sm.key.resetAim();
     live();
     const fresh = this.synergy.sync(player, this.gs.synergy(player));
     if (fresh.length) this.d.hud.synergyFormed(player, fresh);
@@ -1178,6 +1273,8 @@ export class MatchDirector {
     const sb = this.slabs[p][b]!;
     this.d.audio.play('ui_swap', { volume: 0.9, pan: p === 0 ? -0.4 : 0.4 });
     for (const s of [sa, sb]) s.setHover(false);
+    this.sm.slots[p][a]!.release();
+    this.sm.slots[p][b]!.release();
     await Promise.all([
       flyToSlot(sa, p, b, { duration: 0.75, apex: 1.7, spin: 0.5, onLand: () => landingFx(this.d.vfx, p, b, '#E6B84C', 0.8) }),
       flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, '#E6B84C', 0.8) }),

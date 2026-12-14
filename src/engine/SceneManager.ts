@@ -52,6 +52,8 @@ import {
   buildVaultEnvironment,
   PALETTE,
   TABLE_LIGHT,
+  TABLE_WAVE,
+  TABLE_POINTER,
   FRONT_COVE_Y,
   detailFade,
   pixelFootprint,
@@ -96,6 +98,9 @@ import { ENV_INTENSITY, bakeStudio } from './studio';
 import { n1 } from './noise';
 import { crisp } from './detail';
 import { ArchiveWall, applyUplightWash } from './archive';
+import { COLLAR_Y, DialStage, WellHardware } from './tableParts';
+import { setRoom, brass as turnedBrass, steel as turnedSteel } from '../ui/instruments/finishes';
+import { Assembly } from '../ui/instruments/machining';
 
 export type SlotState = 'idle' | 'available' | 'hover' | 'filled' | 'locked' | 'win' | 'lose' | 'swapPick';
 
@@ -222,7 +227,6 @@ function bakeStatic(parts: THREE.Group, into: THREE.Object3D, castShadow = false
    ────────────────────────────────────────────────────────────────────────── */
 /** Per-well meshes (each well animates or textures its own): built once, shared by the 14 wells. */
 let SLOT_GEO: {
-  lip: THREE.BufferGeometry;
   glass: THREE.BufferGeometry;
   spill: THREE.BufferGeometry;
   floor: THREE.BufferGeometry;
@@ -236,19 +240,6 @@ function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
   if (SLOT_GEO) return SLOT_GEO;
   const W = SLOT_WELL.W;
   const H = SLOT_WELL.H;
-
-  // Beveled outer brass lip
-  const lipShape = roundedRectShape(W + 0.076, H + 0.076, 0.052);
-  lipShape.holes.push(roundedRectPath(W - 0.004, H - 0.004, 0.034));
-  const lip = new THREE.ExtrudeGeometry(lipShape, {
-    depth: 0.012,
-    bevelEnabled: true,
-    bevelThickness: 0.003,
-    bevelSize: 0.003,
-    bevelSegments: 2,
-    curveSegments: 8,
-  });
-  lip.rotateX(-Math.PI / 2);
 
   const glass = new THREE.PlaneGeometry(WELL_GLASS.W, WELL_GLASS.H);
   glass.rotateX(-Math.PI / 2);
@@ -270,49 +261,25 @@ function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
   const ledDome = new THREE.SphereGeometry(0.031, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
   const hit = new THREE.BoxGeometry(W + 0.1, 0.5, H + 0.1);
 
-  SLOT_GEO = { lip, glass, spill, floor, glow, cap, ledDome, hit };
+  SLOT_GEO = { glass, spill, floor, glow, cap, ledDome, hit };
   return SLOT_GEO;
 }
 
-/** Static hardware of a well, identical in all 14: placed per well, then baked into two draws (brass, steel). */
+/**
+ * Static hardware of a well's status LED, identical in all 14: placed per well, then baked into two draws (brass,
+ * steel). The dock itself (collar, light ring, throat, jaws) is `tableParts.WellHardware`.
+ */
 interface SlotHardware {
-  liner: THREE.BufferGeometry;
-  lugs: THREE.BufferGeometry;
   ledCup: THREE.BufferGeometry;
   ledBezel: THREE.BufferGeometry;
 }
 
 function slotHardwareGeometries(): SlotHardware {
-  const W = SLOT_WELL.W;
-  const H = SLOT_WELL.H;
-
-  // Dark milled steel throat lining the well wall, from the chassis up to the brass lip (it frames the circuit glass)
-  const linerShape = roundedRectShape(W - 0.002, H - 0.002, 0.034);
-  linerShape.holes.push(roundedRectPath(W - 0.038, H - 0.038, 0.024));
-  const liner = new THREE.ExtrudeGeometry(linerShape, { depth: 0.021, bevelEnabled: false, curveSegments: 6 });
-  liner.rotateX(-Math.PI / 2);
-
-  // 4 corner brass alignment lugs on the throat (frame the rounded corners of docked slabs)
-  const lugParts: THREE.BufferGeometry[] = [];
-  const lx = W / 2 - 0.016;
-  const lz = H / 2 - 0.016;
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const a = new THREE.BoxGeometry(0.055, 0.012, 0.014);
-      a.translate(sx * (lx - 0.02), 0, sz * lz);
-      const b = new THREE.BoxGeometry(0.014, 0.012, 0.055);
-      b.translate(sx * lx, 0, sz * (lz - 0.02));
-      lugParts.push(a, b);
-    }
-  }
-  const lugs = mergeGeometries(lugParts, false)!;
-  for (const p of lugParts) p.dispose();
-
   const ledCup = new THREE.CylinderGeometry(0.044, 0.044, 0.012, 24);
   const ledBezel = new THREE.TorusGeometry(0.04, 0.0085, 8, 28);
   ledBezel.rotateX(-Math.PI / 2);
 
-  return { liner, lugs, ledCup, ledBezel };
+  return { ledCup, ledBezel };
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -338,6 +305,10 @@ const CAPTION_LIT_GAIN = 1.8;
 /** Gain of the brass light added to the well-floor legend for its showdown round. */
 const FLOOR_LIT_GAIN = 2.6;
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
+/** Level of a dock's light ring by slot state (it frames a docked slab in its seat's colour, quietly). */
+const RING = { off: 0.1, docked: 0.85, available: 1.5, hover: 3.6, locked: 0.05, win: 3.2, lose: 0.22, pick: 3.0 } as const;
+/** The ring of a well nobody can use now: the dark amber of an unlit module. */
+const RING_OFF = '#6B5A44';
 
 /** Echo fade (s) and its unlit gain: paper light from below the floor, kept under the bloom threshold. */
 const ECHO_FADE = 0.16;
@@ -393,11 +364,19 @@ export class SlotAnchor {
   private echoText: string | null = null;
   /** Room accent level the echo's paper light follows (`setEchoLevel`, driven by `SceneManager.setAmbience`). */
   private echoLevel = 1;
+  /** The docks' shared hardware, and this well's number in it. */
+  private readonly hw: WellHardware;
+  private readonly id: number;
 
-  /** `ambient` is the room accent level shared by all wells (the circuits and legends dim with it). */
-  constructor(player: PlayerId, index: number, lipMaterial: THREE.Material, ambient: THREE.UniformNode<'float', number>) {
+  /**
+   * `hw` is the hardware of all the docks (this well is number `player * 7 + index` in it); `ambient` is the room
+   * accent level shared by all wells (the circuits and legends dim with it).
+   */
+  constructor(player: PlayerId, index: number, hw: WellHardware, ambient: THREE.UniformNode<'float', number>) {
     this.player = player;
     this.index = index;
+    this.hw = hw;
+    this.id = player * 7 + index;
     this.center = slotCenter(player, index);
     const pc = PLAYER_COLORS[player];
     this.group.name = `slot-${player}-${index}`;
@@ -408,9 +387,9 @@ export class SlotAnchor {
     this.ledX = this.center.x + W / 2 - 0.06;
     this.ledZ = this.center.z + H / 2 + 0.14;
 
-    // beveled brass lip frame (its own mesh: it springs under the cursor)
-    this.lip = new THREE.Mesh(g.lip, lipMaterial);
-    this.lip.position.set(this.center.x, PANEL_TOP + 0.002, this.center.z);
+    // the dock's turned brass collar (its own mesh: it springs under the cursor)
+    this.lip = new THREE.Mesh(hw.collar, hw.collarFinish);
+    this.lip.position.set(this.center.x, COLLAR_Y, this.center.z);
     this.lip.receiveShadow = true;
     this.lip.castShadow = false;
     this.group.add(this.lip);
@@ -479,11 +458,8 @@ export class SlotAnchor {
     this.group.add(this.hit);
   }
 
-  /** Places this well's static hardware (steel throat, corner lugs, LED cup + bezel) under `parts`. */
+  /** Places this well's static hardware (the status LED's cup and bezel) under `parts`. */
   addHardware(parts: THREE.Group, hw: SlotHardware, brass: THREE.Material, steel: THREE.Material): void {
-    const { x, z } = this.center;
-    addMesh(parts, hw.liner, steel, x, CHASSIS_TOP, z);
-    addMesh(parts, hw.lugs, brass, x, PANEL_TOP + 0.005, z);
     addMesh(parts, hw.ledCup, steel, this.ledX, PANEL_TOP + 0.005, this.ledZ);
     addMesh(parts, hw.ledBezel, brass, this.ledX, PANEL_TOP + 0.013, this.ledZ);
   }
@@ -499,11 +475,14 @@ export class SlotAnchor {
     let ledPulse = 0;
     let circuit: number = CIRCUIT.idle;
     let circuitPulse = 0;
+    // the light ring round the mouth: its colour, its level, its breath
+    let ring: [string, number, number] = [RING_OFF, RING.off, 0];
     switch (state) {
       case 'idle':
         ledColor = this.occupied ? pc : '#3A2E22';
         ledIntensity = this.occupied ? 2.4 : 0.6;
         circuit = this.occupied ? CIRCUIT.docked : CIRCUIT.idle;
+        if (this.occupied) ring = [pc, RING.docked, 0];
         break;
       case 'available':
         glowTarget = 0.36;
@@ -513,33 +492,39 @@ export class SlotAnchor {
         ledPulse = 5;
         circuit = CIRCUIT.available;
         circuitPulse = 3.2;
+        ring = [pc, RING.available, 3.2];
         break;
       case 'hover':
         glowTarget = 1.45;
         ledColor = '#FFF1DC';
         ledIntensity = 4.2;
         circuit = CIRCUIT.hover;
+        ring = ['#FFF1DC', RING.hover, 0];
         break;
       case 'filled':
         ledColor = pc;
         ledIntensity = 2.6;
         circuit = CIRCUIT.docked;
+        ring = [pc, RING.docked, 0];
         break;
       case 'locked':
         ledColor = '#1A1612';
         ledIntensity = 0.2;
         circuit = CIRCUIT.locked;
+        ring = [RING_OFF, RING.locked, 0];
         break;
       case 'win':
         glowTarget = 0.92;
         ledColor = '#FFE7A8';
         ledIntensity = 5;
         circuit = CIRCUIT.win;
+        ring = ['#FFD98A', RING.win, 0];
         break;
       case 'lose':
         ledColor = '#2A1A14';
         ledIntensity = 0.3;
         circuit = CIRCUIT.lose;
+        ring = [pc, RING.lose, 0];
         break;
       case 'swapPick':
         glowTarget = 1.05;
@@ -549,8 +534,12 @@ export class SlotAnchor {
         ledPulse = 8;
         circuit = CIRCUIT.swapPick;
         circuitPulse = 6;
+        ring = ['#E6B84C', RING.pick, 6];
         break;
     }
+    this.hw.ring(this.id, ring[0], ring[1], ring[2]);
+    // an empty well has nothing to hold: its jaws go down (a slab that lands asks for them with `dock`)
+    if (!this.occupied) this.hw.grip(this.id, false);
     this.glow.color.value.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
     this.glowPulseBase = pulse;
     this.ledPulseBase = ledPulse;
@@ -570,8 +559,8 @@ export class SlotAnchor {
     // the brass lip springs up a hair under the cursor (and for a swap pick)
     const lift = state === 'hover' ? 1 : state === 'swapPick' ? 0.6 : 0;
     const spring = { duration: lift ? 0.22 : 0.3, ease: lift ? 'back.out(4)' : 'power2.out', overwrite: true };
-    gsap.to(this.lip.position, { y: PANEL_TOP + 0.002 + 0.018 * lift, ...spring });
-    gsap.to(this.lip.scale, { x: 1 + 0.04 * lift, z: 1 + 0.04 * lift, ...spring });
+    gsap.to(this.lip.position, { y: COLLAR_Y + 0.012 * lift, ...spring });
+    gsap.to(this.lip.scale, { x: 1 + 0.022 * lift, z: 1 + 0.022 * lift, ...spring });
     gsap.killTweensOf(this.led.intensity);
     this.ledBase = ledIntensity;
     this.led.color.value.set(ledColor);
@@ -675,6 +664,30 @@ export class SlotAnchor {
     // the circuit under the glass surges with it
     this.circuit.level.value = Math.max(this.circuit.level.value, CIRCUIT.hover + peak);
     gsap.to(this.circuit.level, { value: this.circuitBase, duration, ease: 'power2.out', overwrite: true });
+    this.hw.flash(this.id, 2.2 + peak);
+  }
+
+  /**
+   * A slab has come down in this well: the jaws rise round its corners one after the other, the ring flashes white
+   * and falls back to the seat's colour, the collar takes the blow and springs back. `strength` 0 = set without a
+   * show (a table restored as it was).
+   */
+  dock(strength = 1): void {
+    this.hw.grip(this.id, true, strength > 0 ? 0.05 : 0);
+    if (strength <= 0) return;
+    this.hw.flash(this.id, 4 + 2.5 * strength, '#FFF4E2');
+    if (calm()) return;
+    const lip = this.lip;
+    gsap.killTweensOf(lip.position, 'y');
+    gsap
+      .timeline()
+      .to(lip.position, { y: COLLAR_Y - 0.007 * strength, duration: 0.05, ease: 'power2.out' })
+      .to(lip.position, { y: COLLAR_Y, duration: 0.5, ease: 'elastic.out(1.1, 0.32)' });
+  }
+
+  /** The slab is leaving this well (a duel, a swap): the jaws let go of it. */
+  release(): void {
+    this.hw.grip(this.id, false);
   }
 
   /** Impact flash of the status LED, decaying back to the current state's level. */
@@ -704,6 +717,8 @@ export class Pedestal {
   readonly vernierPhase = uniform(0);
   /** Rad/s of the milled ring. */
   spinSpeed = 0.12;
+  /** The top of the drum: it rises under a slab that waits, and kicks when the slab is sent off. */
+  readonly stage: DialStage;
   private spinBoost = 0;
   private spinTween: ReturnType<typeof gsap.to> | null = null;
 
@@ -718,7 +733,24 @@ export class Pedestal {
     addMesh(casters, new THREE.CylinderGeometry(STEP_R, STEP_R + 0.06, 0.042, 96), mats.chassis, 0, CHASSIS_TOP + 0.021, 0);
     addMesh(trim, new THREE.TorusGeometry(STEP_R, 0.01, 8, 160), mats.brass, 0, CHASSIS_TOP + 0.04, 0).rotation.x = -Math.PI / 2;
 
-    addMesh(casters, new THREE.CylinderGeometry(PEDESTAL.baseR, PEDESTAL.baseR + 0.06, 0.145, 96), mats.chassis, 0, 0.0725, 0);
+    // the base, turned on the lathe (what shows of it above the foundation ring): a tapered body with two cooling
+    // grooves and a chamfered shoulder; their arrises catch the lamps, the gunmetal wears its edges bright
+    const R = PEDESTAL.baseR;
+    const turned = [
+      [R + 0.05, 0.066],
+      [R + 0.046, 0.084],
+      [R + 0.033, 0.088],
+      [R + 0.033, 0.095],
+      [R + 0.04, 0.099],
+      [R + 0.036, 0.112],
+      [R + 0.023, 0.116],
+      [R + 0.023, 0.123],
+      [R + 0.03, 0.127],
+      [R + 0.026, 0.137],
+      [R + 0.016, 0.145],
+      [R - 0.14, 0.145],
+    ].map(([r, y]) => new THREE.Vector2(r, y));
+    addMesh(casters, new THREE.LatheGeometry(turned, 128), mats.chassis);
     addMesh(trim, new THREE.TorusGeometry(PEDESTAL.baseR + 0.005, 0.022, 12, 160), mats.brass, 0, 0.144, 0).rotation.x = -Math.PI / 2;
 
     // 8 radial brass anchor lugs + milled hex bolts clamping the pedestal into the monolith table
@@ -819,9 +851,9 @@ export class Pedestal {
     // Dial face (MAT_06): lathe-turned steel with its crosshair, graduations and the stand's slot from the pack's
     // map, and the engine's engraved legend in the ring the map leaves blank
     const face = new THREE.Mesh(radialDiscGeometry(0.905, 128), dialDiscMaterial(dialLegendTexture()));
-    face.position.y = PEDESTAL.discTopY + 0.0018;
     face.receiveShadow = true;
-    this.group.add(face);
+    this.stage = new DialStage(face, this.channel.material);
+    this.group.add(this.stage.group);
 
     this.anchor.position.set(0, PEDESTAL.slabY, 0);
     this.group.add(this.anchor);
@@ -852,7 +884,19 @@ export class Pedestal {
     });
   }
 
+  /** A slab waits over the pedestal to be placed (the stage stands out of the drum), or the pedestal rests. */
+  present(on: boolean): void {
+    this.stage.present(on);
+  }
+
+  /** The slab is sent off (to its slot, or away): the stage kicks, the rings spin up. */
+  launch(power = 1): void {
+    this.stage.launch(power);
+    this.kick(5 * power, 1.1);
+  }
+
   update(dt: number): void {
+    this.stage.update(dt, this.channel.color.value, this.channel.intensity.value);
     const w = this.spinSpeed + this.spinBoost;
     // both rings are rotationally periodic: wrapping keeps the angles (and the shader phase) small forever
     this.ring.rotation.y = (this.ring.rotation.y + w * dt) % TAU;
@@ -1129,6 +1173,10 @@ export class SceneManager implements DiegeticTable {
   private readonly circuitAmbient = uniform(1);
   /** Segmented LED meter on the front fascia: each player's points race from their end towards the centre. */
   private meter!: MeterHandle;
+  /** The docks' hardware: collars, light rings, throats, jaws (`tableParts`). */
+  private wells!: WellHardware;
+  /** How much the pointer counts on the table now (eased; `pointAt`). */
+  private pointer = 0;
   private archive!: ArchiveWall;
   /** Group that VFX and slabs can be parented to (world space). */
   readonly fxRoot = new THREE.Group();
@@ -1176,6 +1224,7 @@ export class SceneManager implements DiegeticTable {
   private shadowEveryFrame = false;
 
   private readonly raycaster = new THREE.Raycaster();
+  private readonly tablePoint = new THREE.Vector3();
   private readonly hitMeshes: THREE.Mesh[] = [];
   private ambienceLevel = 1;
   private readonly baseSide = 420;
@@ -1410,8 +1459,9 @@ export class SceneManager implements DiegeticTable {
 
     // Chassis hardware: hex cap bolts on brass washers inside the four corners of the perimeter rail, and two
     // slatted vent grilles behind the decks
-    const boltGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.022, 6);
-    const washerGeo = new THREE.CylinderGeometry(0.076, 0.076, 0.008, 24);
+    // (socket screws in turned cup washers: the fasteners are one assembly, cut like the instruments' own)
+    const fasteners = new Assembly(true);
+    const cornerScrews: [number, number][] = [];
     const VENT = { w: 1.5, d: 0.34, x: 6.3, z: -2.86, slats: 15 };
     // each vent: an open steel frame over a dark pit, crossed by tilted louvers that end flush with the frame
     const ventFrameGeo = frameGeometry(VENT.w + 0.12, VENT.d + 0.12, 0.06, 0.035);
@@ -1419,10 +1469,7 @@ export class SceneManager implements DiegeticTable {
     ventPitGeo.rotateX(-Math.PI / 2);
     const slatGeo = new THREE.BoxGeometry(0.06, 0.006, VENT.d - 0.01);
     for (const sx of [-1, 1]) {
-      for (const zc of [zBack + 0.3, zFront - 0.3]) {
-        addMesh(trim, washerGeo, m.brass, sx * (TABLE.maxX - 0.52), CHASSIS_TOP + 0.004, zc);
-        addMesh(trim, boltGeo, m.hardware, sx * (TABLE.maxX - 0.52), CHASSIS_TOP + 0.013, zc);
-      }
+      for (const zc of [zBack + 0.3, zFront - 0.3]) cornerScrews.push([sx * (TABLE.maxX - 0.52), -zc]);
       addMesh(trim, ventFrameGeo, m.hardware, sx * VENT.x, CHASSIS_TOP + 0.002, VENT.z);
       addMesh(trim, ventPitGeo, m.pit, sx * VENT.x, CHASSIS_TOP + 0.002, VENT.z);
       for (let k = 0; k < VENT.slats; k++) {
@@ -1438,12 +1485,13 @@ export class SceneManager implements DiegeticTable {
     plaque.receiveShadow = true;
     plaque.castShadow = true;
 
-    const screwGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.012, 6);
+    const plaqueScrews: [number, number][] = [];
     for (const sx of [-1, 1]) {
-      for (const sz of [-1, 1]) {
-        addMesh(trim, screwGeo, m.hardware, sx * (PLAQUE.w / 2 - 0.13), CHASSIS_TOP + 0.043, PLAQUE.z + sz * (PLAQUE.d / 2 - 0.13));
-      }
+      for (const sz of [-1, 1]) plaqueScrews.push([sx * (PLAQUE.w / 2 - 0.13), -(PLAQUE.z + sz * (PLAQUE.d / 2 - 0.13))]);
     }
+    fasteners.screws(cornerScrews, 0.05, turnedBrass(), turnedSteel(), CHASSIS_TOP);
+    fasteners.screws(plaqueScrews, 0.021, turnedBrass(), turnedSteel(), CHASSIS_TOP + 0.037);
+    fasteners.into(this.scene, false);
 
     // the plate's face: the pack's etched "VERSUS // ARCHIVE" (enamel slashes, one per player) under the engine's
     // own border, caption and archive reference
@@ -1477,17 +1525,13 @@ export class SceneManager implements DiegeticTable {
     const trim = new THREE.Group();
     const hardware = new THREE.Group();
     const hw = slotHardwareGeometries();
-    // countersunk rivet: a chamfered collar around a sunk head (profile from the outer foot in to the axis)
-    const rivetGeo = new THREE.LatheGeometry(
-      [
-        [0.044, 0],
-        [0.036, 0.009],
-        [0.023, 0.009],
-        [0.016, 0.0035],
-        [0, 0.0035],
-      ].map(([r, y]) => new THREE.Vector2(r, y)),
-      28,
-    );
+    // the docks of both decks: one set of hardware, a number for each well
+    const centres: THREE.Vector3[] = [];
+    for (const player of [0, 1] as PlayerId[]) for (let i = 0; i < 7; i++) centres.push(slotCenter(player, i));
+    this.wells = new WellHardware(centres);
+    this.scene.add(this.wells.group);
+    // socket screws hold the plates down at their corners and at both ends of the joint between them
+    const deckScrews: [number, number][] = [];
     for (const player of [0, 1] as PlayerId[]) {
       const b = panelBounds(player);
       const w = b.x1 - b.x0;
@@ -1533,7 +1577,8 @@ export class SceneManager implements DiegeticTable {
 
       // countersunk brass rivets at the deck's corners and at both ends of the joint between its two plates
       for (const rx of [b.x0 + 0.16, b.x1 - 0.16]) {
-        for (const rz of [b.z0 + 0.16, DECK_SEAM_Z, b.z1 - 0.16]) addMesh(trim, rivetGeo, this.mats.brass, rx, PANEL_TOP, rz);
+        // (either side of the joint: one screw for each plate)
+        for (const rz of [b.z0 + 0.16, DECK_SEAM_Z - 0.11, DECK_SEAM_Z + 0.11, b.z1 - 0.16]) deckScrews.push([rx, -rz]);
       }
 
       // Player colour light strip housed inside a brass bezel channel along the deck's outer edge
@@ -1573,7 +1618,7 @@ export class SceneManager implements DiegeticTable {
       };
 
       for (let i = 0; i < 7; i++) {
-        const slot = new SlotAnchor(player, i, this.mats.brass, this.circuitAmbient);
+        const slot = new SlotAnchor(player, i, this.wells, this.circuitAmbient);
         slot.addHardware(hardware, hw, this.mats.brass, this.mats.hardware);
         this.slots[player].push(slot);
         this.hitMeshes.push(slot.hit);
@@ -1583,6 +1628,9 @@ export class SceneManager implements DiegeticTable {
     }
     bakeStatic(trim, this.scene);
     bakeStatic(hardware, this.scene);
+    const screws = new Assembly(true);
+    screws.screws(deckScrews, 0.027, turnedBrass(), turnedSteel(), PANEL_TOP);
+    screws.into(this.scene, false);
   }
 
   /* ── front chamfer: Dieter Rams recessed console (score LEDs + turn bar) ── */
@@ -2128,6 +2176,7 @@ export class SceneManager implements DiegeticTable {
     gsap.to(TABLE_LIGHT.frontFill, { value: accent, duration, overwrite: true });
     for (const e of this.enamels) gsap.to(e.intensity, { value: ENAMEL_GLOW * accent, duration, overwrite: true });
     gsap.to(this.circuitAmbient, { value: Math.max(0.25, level), duration, overwrite: true });
+    gsap.to(this.wells, { ambient: Math.max(0.25, level), duration, overwrite: true });
     for (const t of this.tagMats) gsap.to(t, { emissiveIntensity: TAG_GLOW * accent, duration, overwrite: true });
     if (WELL_ECHO) for (const row of this.slots) for (const s of row) s.setEchoLevel(accent, duration);
     for (const h of this.slits) gsap.to(h.intensity, { value: SLIT_GLOW * Math.max(0.15, level), duration, overwrite: true });
@@ -2150,8 +2199,67 @@ export class SceneManager implements DiegeticTable {
     gsap.to(bg, { r: this.fogBase.r, g: this.fogBase.g, b: this.fogBase.b, duration, ease: 'power2.out', overwrite: true });
   }
 
+  /**
+   * A ring of light runs through the table from (x, z) of its top: the circuits surge as it passes, decks and
+   * chassis carry a breath of `hex`. One at a time (a new one takes over).
+   */
+  wave(x: number, z: number, hex: string, strength = 1, reach = 7): void {
+    const w = TABLE_WAVE;
+    gsap.killTweensOf(w.radius);
+    gsap.killTweensOf(w.strength);
+    w.center.value.set(x, z);
+    w.color.value.set(hex);
+    if (calm()) {
+      w.strength.value = 0;
+      return;
+    }
+    const duration = 0.55 + reach * 0.075;
+    w.radius.value = 0.55;
+    w.strength.value = Math.min(1.4, strength);
+    gsap.to(w.radius, { value: reach, duration, ease: 'power2.out' });
+    gsap.to(w.strength, { value: 0, duration, ease: 'power1.in' });
+  }
+
+  /** A slab has docked in `player`'s well `slot`: its jaws and ring answer, the deck's light strip and the table's wave too. */
+  dock(player: PlayerId, slot: number, hex: string, strength = 1): void {
+    const anchor = this.slots[player][slot];
+    if (!anchor) return;
+    anchor.dock(strength);
+    if (strength <= 0) return;
+    this.wave(anchor.center.x, anchor.center.z, hex, 0.55 + 0.45 * strength, 5.5 + 2 * strength);
+    const enamel = this.enamels[player];
+    if (enamel) {
+      const rest = ENAMEL_GLOW * Math.max(0.2, this.ambienceLevel);
+      gsap.fromTo(enamel.intensity, { value: rest * (2.2 + strength) }, { value: rest, duration: 0.9, ease: 'power2.out', overwrite: true });
+    }
+  }
+
+  /**
+   * Where the pointer is over the table (`ndc`, or null when it is away): the circuit glass under it wakes.
+   * Returns the point of the table's top it is on (null: none), in `out`.
+   */
+  pointAt(ndc: THREE.Vector2 | null, dt: number, out?: THREE.Vector3): THREE.Vector3 | null {
+    let hit: THREE.Vector3 | null = null;
+    if (ndc) {
+      this.raycaster.setFromCamera(ndc, this.rig.camera);
+      const { origin, direction } = this.raycaster.ray;
+      if (direction.y < -1e-4) {
+        const k = (PANEL_TOP - origin.y) / direction.y;
+        const p = (out ?? this.tablePoint).copy(origin).addScaledVector(direction, k);
+        if (k > 0 && p.x > TABLE.minX && p.x < TABLE.maxX && p.z > TABLE.minZ && p.z < TABLE.maxZ) hit = p;
+      }
+    }
+    if (hit) TABLE_POINTER.at.value.set(hit.x, hit.z);
+    this.pointer += ((hit ? 1 : 0) - this.pointer) * (1 - Math.exp(-(hit ? 9 : 4) * dt));
+    TABLE_POINTER.level.value = this.pointer * Math.max(0.2, this.ambienceLevel);
+    return hit;
+  }
+
   update(dt: number, t: number): void {
     this.pedestal.update(dt);
+    this.wells.update(dt, t, calm());
+    // the studio the table's turned hardware is lit in dims with the room (the instruments tell it too, where they exist)
+    setRoom(this.scene.environmentIntensity / ENV_INTENSITY);
     this.key.update(dt);
     this.rig.update(dt, t);
     this.impact?.update();

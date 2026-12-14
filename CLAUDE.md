@@ -69,6 +69,12 @@ Immagina un **caveau collezionistico brutalista** ispirato all'architettura di T
   - 7 alloggiamenti incassati sul lato sinistro (**P1 — Vermiglio Tipografico `#E83828`**).
   - 7 alloggiamenti incassati sul lato destro (**P2 — Cobalto Elettrico `#1D5BFF`**).
   - **Piedistallo Centrale di Estrazione**: piattaforma rialzata con anello meccanico rotante in metallo fresato che si illumina in base alla rarità e al colore del personaggio in arrivo.
+- **Sedi e piedistallo meccanici** (`src/engine/tableParts.ts`, tagliati con l'officina degli strumenti `machining.ts` e rifiniti con `finishes.ts`):
+  - **Sede**: collare d'ottone tornito che sporge dal deck (una mesh per sede: scatta sotto il puntatore), anello di luce attorno alla bocca (lo stato della sede, e il filo di luce che incornicia la lastra agganciata), gola sabbiata che scende al vetro, quattro ganasce d'angolo che salgono dal fondo una dopo l'altra quando la lastra è atterrata. Anelli e ganasce di tutte le 14 sedi sono due mesh sole: ogni vertice sa la sua sede (attributo `slot`) e lo shader legge luce e corsa da un array. `SlotAnchor.dock()` le chiude, `release()` le apre (lo fanno `landingFx` e `liftOffFx`).
+  - **Stadio del piedistallo** (`DialStage`): il quadrante sta su un pistone. Sale sotto la lastra che aspetta di essere piazzata (`pedestal.present`), dà il colpo quando parte (`pedestal.launch`) e ricade sul fermo; la camicia che ne esce è illuminata dal colore del canale, e tre emettitori torniti tengono la lastra in aria.
+  - **Onda e puntatore** (`TABLE_WAVE`, `TABLE_POINTER` in `materials.ts`; `SceneManager.wave`, `pointAt`): un anello di luce corre nel tavolo da dove atterra una lastra (o da dove si bussa sul piano), i circuiti sotto il vetro si accendono al suo passaggio e sotto il puntatore. Le piste del vetro stanno *sotto* la lastra di vetro (parallasse), non sopra.
+  - **Lancio dal piedistallo** (`flyToSlot` con `windup`, `flip`, `catch`): la lastra si raccoglie, fa un giro sul suo asse lungo mostrando il retro, i magneti della sede la fermano una spanna sopra e la tirano giù. Scambi e ritorni dallo scontro usano il volo semplice.
+  - Un clic a vuoto sul piano è un colpo di nocche (onda, le lastre vicine sobbalzano); sul piedistallo fa girare gli anelli.
 - **Elementi Diegetici sul Tavolo**:
   - Indicatori luminosi fisici di punteggio (7 moduli LED caldi per lato incastonati nel bordo frontale del tavolo).
   - Barra di stato turno integrata nella cornice del tavolo (vira verso Vermiglio o Cobalto).
@@ -165,6 +171,7 @@ src/
   engine/
     RendererManager.ts  # WebGPURenderer + fallback WebGL2, toneMapping, resize
     SceneManager.ts     # Tavolo brutalista, 14 slot, piedistallo, luci dinamiche, rig camera
+    tableParts.ts       # Sedi meccaniche (collare, anello di luce, gola, ganasce) e stadio del piedistallo
     SlabFactory.ts      # Generatore procedurale Lastre 3D + cache texture + preloader
     Physics.ts          # Peso delle lastre (Rapier): sobbalzi, urti dello scontro, magneti delle sedi
     AudioManager.ts     # Player SFX reali (AudioBuffer cache, pitch jitter, spatial/gain, mute)

@@ -1,0 +1,379 @@
+import * as THREE from 'three/webgpu';
+import { attribute, clamp, float, luminance, mix, positionLocal, pow, renderGroup, uniformArray, varying, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PANEL_TOP, PEDESTAL, SLAB, SLOT_WELL } from './layout';
+import { blasted, brass, studio, well, type Lens } from '../ui/instruments/finishes';
+import { arc, disc, finish, lieDown, loft, rounded, type Section } from '../ui/instruments/machining';
+
+/**
+ * The table's moving hardware, cut with the instruments' workshop (`ui/instruments/machining.ts`) and finished like
+ * them (`finishes.ts`): the docks the slabs lie in, and the stage of the pedestal.
+ *
+ * A dock, from the deck inwards:
+ *  - the **collar**: a turned brass frame standing proud of the cream deck (one geometry, a mesh per well: it
+ *    springs under the pointer);
+ *  - the **ring**: a light guide all round the mouth, the state of the slot at a glance and the seam of light a
+ *    docked slab is framed by;
+ *  - the **throat**: the blasted wall that steps down to the circuit glass;
+ *  - four **jaws**: corner brackets that rise out of the floor and hold the slab's corners once it has landed.
+ *
+ * The rings of all the wells are one mesh and the jaws another: each vertex knows its well (`slot`), and what
+ * differs from well to well (the ring's light, how far the jaws are up) is read from an array in the shader.
+ */
+
+type F = THREE.Node<'float'>;
+type V3 = THREE.Node<'vec3'>;
+type V4 = THREE.Node<'vec4'>;
+
+// one copy of the numbers for the whole frame: the uniforms of an object that stands still are not sent again
+const numbers = (a: THREE.Vector4[]): { element(i: THREE.Node): V4 } =>
+  (uniformArray(a, 'vec4') as unknown as { setGroup(g: unknown): { element(i: THREE.Node): V4 } }).setGroup(renderGroup);
+
+/** Marks every vertex of `g` with `value` under `name` (which well it belongs to, which jaw of the four it is). */
+function tag(g: THREE.BufferGeometry, name: string, value: number): THREE.BufferGeometry {
+  const n = g.getAttribute('position').count;
+  g.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(n).fill(value), 1));
+  return g;
+}
+
+function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const g = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!g) throw new Error('tableParts: parts of one mesh must share their attributes');
+  return g;
+}
+
+/* ── the docks ───────────────────────────────────────────────────────── */
+
+/** World height of the collar's origin (the deck's top, a hair over it). */
+export const COLLAR_Y = PANEL_TOP + 0.002;
+
+/**
+ * The collar's section, from its foot on the deck: a low step, a cove, the raised ring with its rounded shoulder,
+ * the bevel into the mouth and the wall that goes down into the well.
+ */
+const COLLAR: Section = [
+  [0.058, -0.004, 0.35],
+  [0.058, 0.003, 0.7],
+  ...arc(0.053, 0.003, 0.005, 0, 90, 3),
+  [0.042, 0.008, 0.75],
+  [0.039, 0.011, 0.55],
+  [0.037, 0.019, 0.9],
+  ...arc(0.033, 0.019, 0.004, 0, 90, 3),
+  [0.012, 0.023, 1],
+  [0.003, 0.016, 0.85],
+  [0.003, -0.009, 0.3],
+];
+/** The light guide round the mouth: a low dome, brightest along its crown (world heights). */
+const RING: Section = [
+  [0.002, 0.043, 0.12],
+  [0, 0.0475, 0.45],
+  [-0.003, 0.0496, 0.85],
+  [-0.008, 0.0504, 1],
+  [-0.013, 0.0496, 0.85],
+  [-0.016, 0.0475, 0.45],
+  [-0.017, 0.043, 0.12],
+];
+/** The throat: a narrow land beside the ring, the bevel, the wall, the foot that meets the glass. */
+const THROAT: Section = [
+  [-0.0155, 0.0478, 0.75],
+  [-0.021, 0.0478, 0.8],
+  [-0.025, 0.043, 0.55],
+  [-0.025, 0.036, 0.3],
+  [-0.031, 0.0335, 0.12],
+];
+
+/** A jaw: the two arms of a corner bracket, this long and this thick, a hair clear of the slab. */
+const JAW = { arm: 0.125, thick: 0.026, clear: 0.004, foot: 0.02, top: 0.104 } as const;
+/** How far a jaw sinks when it lets go: its top ends under the chassis' face. */
+const JAW_TRAVEL = 0.08;
+/** One jaw after the other: each starts this much of the way later, and takes this much of it. */
+const JAW_STAGGER = 0.14;
+const JAW_SPAN = 1 - 3 * JAW_STAGGER;
+/** Seconds for the four to come up, and to go down. */
+const JAW_UP = 0.3;
+const JAW_DOWN = 0.22;
+
+interface RingState {
+  color: THREE.Color;
+  want: THREE.Color;
+  level: number;
+  base: number;
+  pulse: number;
+}
+
+interface JawState {
+  want: number;
+  at: number;
+  wait: number;
+}
+
+export class WellHardware {
+  readonly group = new THREE.Group();
+  /** The collar of a well, lying on y = 0 around its own middle (the wells share it). */
+  readonly collar: THREE.BufferGeometry;
+  /** The collar's finish. */
+  readonly collarFinish: THREE.Material;
+  /** The room's accent level: the rings dim with it. */
+  ambient = 1;
+  private readonly light: THREE.Vector4[];
+  private readonly rise: THREE.Vector4[];
+  private readonly rings: RingState[];
+  private readonly jaws: JawState[];
+
+  /** `centres`: the middle of every well, in the order their numbers are given in. */
+  constructor(centres: readonly THREE.Vector3[]) {
+    const W = SLOT_WELL.W;
+    const H = SLOT_WELL.H;
+    this.group.name = 'wells';
+    this.light = centres.map(() => new THREE.Vector4());
+    this.rise = centres.map(() => new THREE.Vector4());
+    this.rings = centres.map(() => ({ color: new THREE.Color('#6B5A44'), want: new THREE.Color('#6B5A44'), level: 0.1, base: 0.1, pulse: 0 }));
+    this.jaws = centres.map(() => ({ want: 0, at: 0, wait: 0 }));
+
+    this.collar = lieDown(loft(rounded(W, H, 0.038), COLLAR, { segs: 7 }));
+    this.collarFinish = brass();
+
+    const mouth = rounded(W - 0.002, H - 0.002, 0.037);
+    const throats: THREE.BufferGeometry[] = [];
+    const rings: THREE.BufferGeometry[] = [];
+    const jaws: THREE.BufferGeometry[] = [];
+    const { arm, thick, clear, foot, top } = JAW;
+    const bar: Section = [
+      [0, foot, 0.2],
+      [0, top - 0.009, 0.92],
+      [-0.0045, top - 0.0015, 1],
+      [-0.0075, top, 1],
+    ];
+    centres.forEach((c, i) => {
+      throats.push(lieDown(loft(mouth, THROAT, { segs: 6 })).translate(c.x, 0, c.z));
+      rings.push(tag(lieDown(loft(mouth, RING, { segs: 6 })), 'slot', i).translate(c.x, 0, c.z));
+      // round the slab: back left, back right, front right, front left
+      const corners: [number, number][] = [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ];
+      corners.forEach(([sx, sz], order) => {
+        // the bracket's outer corner, and its two arms along the slab's edges
+        const ox = SLAB.W / 2 + clear + thick;
+        const oz = SLAB.H / 2 + clear + thick;
+        const along = lieDown(loft(rounded(arm, thick, 0.007), bar, { cap: true, segs: 2 })).translate(c.x + sx * (ox - arm / 2), 0, c.z + sz * (oz - thick / 2));
+        const across = lieDown(loft(rounded(thick, arm, 0.007), bar, { cap: true, segs: 2 })).translate(c.x + sx * (ox - thick / 2), 0, c.z + sz * (oz - arm / 2));
+        for (const g of [along, across]) jaws.push(tag(tag(g, 'slot', i), 'order', order));
+      });
+    });
+
+    const throat = new THREE.Mesh(merged(throats), blasted());
+    throat.receiveShadow = true;
+    throat.matrixAutoUpdate = false;
+    throat.name = 'well-throats';
+
+    const ring = new THREE.Mesh(merged(rings), this.ringMaterial());
+    ring.matrixAutoUpdate = false;
+    ring.name = 'well-rings';
+
+    const jaw = new THREE.Mesh(merged(jaws), this.jawMaterial());
+    jaw.receiveShadow = true;
+    jaw.matrixAutoUpdate = false;
+    // they move in the shader: the bounds of the mesh at rest are those of the jaws when they are up
+    jaw.frustumCulled = false;
+    jaw.name = 'well-jaws';
+
+    this.group.add(throat, ring, jaw);
+  }
+
+  /** Frosted acrylic over the LEDs of each well: unlit, a smoked rod; lit, its crown burns towards white. */
+  private ringMaterial(): THREE.MeshStandardNodeMaterial {
+    const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.3 });
+    const light = varying(numbers(this.light).element(attribute('slot', 'float').toInt())).xyz as unknown as V3;
+    const near = clamp(attribute<'float'>('ao', 'float'), 0, 1) as unknown as F;
+    const core = pow(near, 4);
+    const hot = mix(light, vec3(luminance(light)).mul(vec3(1, 0.95, 0.88)), 0.34);
+    m.colorNode = vec3(0.016, 0.015, 0.014).add(light.mul(0.03));
+    m.emissiveNode = mix(light.mul(near.mul(0.75).add(0.06)), hot.mul(1.15), core);
+    m.name = 'well-ring';
+    return studio(m, 0.7);
+  }
+
+  /** The jaws' brass: each jaw stands as far out of the floor as its well's grip says, one after the other. */
+  private jawMaterial(): THREE.MeshStandardNodeMaterial {
+    const m = brass.fresh();
+    const grip = varying(numbers(this.rise).element(attribute('slot', 'float').toInt())).x as unknown as F;
+    const order = attribute<'float'>('order', 'float') as unknown as F;
+    const k = clamp(grip.sub(order.mul(JAW_STAGGER)).div(JAW_SPAN), 0, 1);
+    // it comes up past its mark and settles back on it
+    const q = k.sub(1);
+    const up = float(1).add(q.mul(q).mul(q).mul(2.6)).add(q.mul(q).mul(1.6));
+    m.positionNode = positionLocal.add(vec3(0, up.sub(1).mul(JAW_TRAVEL), 0));
+    m.name = 'well-jaw';
+    return m;
+  }
+
+  /** The resting light of well `i`'s ring; `pulse` (rad/s) makes it breathe. */
+  ring(i: number, hex: string, level: number, pulse = 0): void {
+    const r = this.rings[i];
+    if (!r) return;
+    r.want.set(hex);
+    r.base = level;
+    r.pulse = pulse;
+  }
+
+  /** A flash of well `i`'s ring (in `hex`, if given) that decays back to its resting light. */
+  flash(i: number, peak: number, hex?: string): void {
+    const r = this.rings[i];
+    if (!r) return;
+    if (hex) r.color.set(hex);
+    r.level = Math.max(r.level, peak);
+  }
+
+  /** The jaws of well `i` come up and hold (after `delay` seconds), or let go. */
+  grip(i: number, on: boolean, delay = 0): void {
+    const j = this.jaws[i];
+    if (!j) return;
+    j.want = on ? 1 : 0;
+    j.wait = on ? delay : 0;
+  }
+
+  /** True while the jaws of well `i` are asked to hold. */
+  holds(i: number): boolean {
+    return this.jaws[i]?.want === 1;
+  }
+
+  update(dt: number, t: number, calm: boolean): void {
+    const follow = 1 - Math.exp(-10 * dt);
+    const decay = 1 - Math.exp(-4.2 * dt);
+    const tint = 1 - Math.exp(-14 * dt);
+    this.rings.forEach((r, i) => {
+      r.color.lerp(r.want, tint);
+      r.level += (r.base - r.level) * (r.level > r.base ? decay : follow);
+      const breath = r.pulse > 0 && !calm ? 0.72 + 0.28 * Math.sin(t * r.pulse) : 1;
+      const v = r.level * breath * this.ambient;
+      this.light[i]!.set(r.color.r * v, r.color.g * v, r.color.b * v, 0);
+    });
+    this.jaws.forEach((j, i) => {
+      if (j.wait > 0) j.wait -= dt;
+      else if (j.at !== j.want) {
+        const step = j.want > j.at ? dt / JAW_UP : -dt / JAW_DOWN;
+        j.at = THREE.MathUtils.clamp(j.at + step, 0, 1);
+        if (calm) j.at = j.want;
+      }
+      this.rise[i]!.x = j.at;
+    });
+  }
+}
+
+/* ── the pedestal's stage ────────────────────────────────────────────── */
+
+/** Radius of the stage: it comes up through the drum's bezel. */
+const STAGE_R = 0.9;
+/** How far it stands out of the drum while a slab is offered on it. */
+const STAGE_UP = 0.085;
+
+/**
+ * The top of the pedestal's drum is a stage on a piston: it rises while a slab floats over it waiting to be placed,
+ * kicks when the slab is sent to its slot (or thrown away), and drops back on its stop. What shows of its sleeve
+ * when it is up is lit from inside the drum, in the colour of the pedestal's channel. Three turned emitters stand on
+ * it round the slab, their tips burning in the same light: what holds the slab in the air.
+ */
+export class DialStage {
+  readonly group = new THREE.Group();
+  private readonly sleeve: Lens;
+  private y = 0;
+  private v = 0;
+  private target = 0;
+
+  /** `face`: the dial's face (it rides the stage); `tips`: the light the emitters' tips are made of. */
+  constructor(face: THREE.Mesh, tips: THREE.Material) {
+    this.group.name = 'pedestal-stage';
+    this.group.position.y = PEDESTAL.discTopY;
+    face.position.y = 0.0018;
+    this.group.add(face);
+
+    this.sleeve = well('#8C8F94', 1);
+    const sleeve = new THREE.Mesh(
+      lieDown(
+        loft(
+          disc(STAGE_R),
+          [
+            [0, -0.24, 1],
+            [0, -0.12, 0.78],
+            [0, -0.05, 0.4],
+            [0, -0.012, 0.1],
+            [0, -0.002, 0.02],
+          ],
+          { segs: 24 },
+        ),
+      ),
+      this.sleeve.material,
+    );
+    this.group.add(sleeve);
+
+    // a half-round of brass round the face, and the three emitters
+    const r = 0.017;
+    const rim = arc(-r, 0, r, 0, 180, 8, 1, 0.012 / r);
+    rim[0]![2] = 0.45;
+    rim[8]![2] = 0.45;
+    const brassParts: THREE.BufferGeometry[] = [lieDown(loft(disc(STAGE_R), rim, { segs: 24, brush: 'along' }))];
+    const tipParts: THREE.BufferGeometry[] = [];
+    const turned = [
+      [0.036, 0],
+      [0.036, 0.005],
+      [0.03, 0.011],
+      [0.021, 0.014],
+      [0.017, 0.05],
+      [0.022, 0.055],
+      [0.022, 0.064],
+      [0.014, 0.071],
+      [0, 0.071],
+    ].map(([u, v]) => new THREE.Vector2(u, v));
+    for (let i = 0; i < 3; i++) {
+      // one behind the slab, two in front of it at its sides
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+      const x = Math.cos(a) * 0.64;
+      const z = Math.sin(a) * 0.64;
+      brassParts.push(finish(new THREE.LatheGeometry(turned, 20)).translate(x, 0.001, z));
+      tipParts.push(new THREE.SphereGeometry(0.0125, 14, 10).translate(x, 0.074, z));
+    }
+    const hardware = new THREE.Mesh(merged(brassParts), brass());
+    hardware.castShadow = hardware.receiveShadow = true;
+    this.group.add(hardware, new THREE.Mesh(merged(tipParts), tips));
+  }
+
+  /** Stand out of the drum (a slab waits over it), or rest. */
+  present(on: boolean): void {
+    this.target = on ? STAGE_UP : 0;
+  }
+
+  /** The kick that sends the slab off: the stage jumps and falls back on its stop. */
+  launch(power = 1): void {
+    this.target = 0;
+    this.v = Math.max(this.v, 1.5 * power);
+  }
+
+  /** `color`, `intensity`: the pedestal's channel, which lights the sleeve. */
+  update(dt: number, color: THREE.Color, intensity: number): void {
+    if (this.y !== this.target || this.v !== 0) {
+      const w = 3.4 * Math.PI * 2;
+      const n = Math.max(1, Math.ceil(dt / 0.004));
+      const h = dt / n;
+      for (let i = 0; i < n; i++) {
+        this.v += (w * w * (this.target - this.y) - 2 * 0.42 * w * this.v) * h;
+        this.y += this.v * h;
+        // the stop: it cannot go into the drum
+        if (this.y < 0) {
+          this.y = 0;
+          this.v = Math.abs(this.v) * 0.3;
+        }
+      }
+      if (Math.abs(this.y - this.target) < 2e-4 && Math.abs(this.v) < 2e-3) {
+        this.y = this.target;
+        this.v = 0;
+      }
+      this.group.position.y = PEDESTAL.discTopY + this.y;
+    }
+    this.sleeve.color.value.copy(color);
+    this.sleeve.intensity.value = intensity * 1.5 * THREE.MathUtils.smoothstep(this.y, 0, 0.03);
+  }
+}

@@ -66,6 +66,8 @@ interface Finish<T> {
   (): T;
   /** another one, lit by lights of its own */
   under(lights: Lights): T;
+  /** another one, lit by the scene like the first: for a part that needs nodes of its own (it moves in the shader) */
+  fresh(): T;
 }
 
 /** `make(k)`: `k` scales the depth of the grain (a part seen from nearer, or cut in a smaller unit, needs less). */
@@ -78,6 +80,7 @@ function once<T extends THREE.MeshStandardNodeMaterial>(make: (k: number) => T):
       m.lightsNode = lights;
       return m;
     },
+    fresh: (): T => make(1),
   });
 }
 

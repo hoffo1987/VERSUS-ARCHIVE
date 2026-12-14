@@ -30,6 +30,8 @@ import {
   normalMap,
   fwidth,
   exp,
+  cameraPosition,
+  renderGroup,
 } from 'three/tsl';
 import { n1, n2, fbm, cells, planarUV, shift } from './noise';
 import { tableTextures } from './tableTextures';
@@ -238,6 +240,31 @@ export const TABLE_LIGHT = { frontFill: uniform(1) };
 export const FRONT_COVE_Y = -0.44;
 
 /**
+ * A ring of light that runs through the table from a point of its top (a slab docks, a knuckle raps it): the
+ * circuits under the glass surge as it passes, the decks and the chassis carry a breath of its colour.
+ * One at a time; driven by `SceneManager.wave`. Kept in the render group: a table that stands still is not sent
+ * its uniforms again.
+ */
+export const TABLE_WAVE = {
+  center: uniform(new THREE.Vector2(0, 0)).setGroup(renderGroup),
+  radius: uniform(0).setGroup(renderGroup),
+  strength: uniform(0).setGroup(renderGroup),
+  color: uniform(new THREE.Color('#FFE9CF')).setGroup(renderGroup),
+};
+/** Where the pointer is on the table's top (world x, z) and how much it counts (0 away … 1): the glass answers it. */
+export const TABLE_POINTER = {
+  at: uniform(new THREE.Vector2(99, 99)).setGroup(renderGroup),
+  level: uniform(0).setGroup(renderGroup),
+};
+
+/** How much of the table's wave is passing at world position `p` (0..strength): a soft front, a longer wake behind. */
+function waveAt(p: Vec3Node): FloatNode {
+  const d = length(p.xz.sub(TABLE_WAVE.center)).sub(TABLE_WAVE.radius);
+  const front = smoothstep(0.34, 0.0, d).mul(smoothstep(-1.1, 0.0, d));
+  return front.mul(TABLE_WAVE.strength) as unknown as FloatNode;
+}
+
+/**
  * The cove strip's wash on a surface of colour `albedo`: front-facing fragments only, brightest right under the
  * strip and dying down the fascia. A painted light (emissive), so the vertical front reads without one more
  * shadow-casting lamp in every fragment's lighting loop.
@@ -285,7 +312,9 @@ export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.M
   m.roughnessNode = mix(mix(float(0.34), float(0.56), ahr.b), float(0.25), wear);
   // a light relief: the map keeps only the fine brushing (see build-table-textures.mjs)
   m.normalNode = proceduralBump(ahr.g, 0.004);
-  m.emissiveNode = frontFill(col, 0.9);
+  // the table's wave passes through the chassis as a breath of its colour on the brushing
+  const wave = (TABLE_WAVE.color as unknown as Vec3Node).mul(waveAt(positionWorld).mul(ahr.g.mul(0.5).add(0.5)).mul(0.05));
+  m.emissiveNode = frontFill(col, 0.9).add(wave);
   m.name = 'gunmetal';
   return m;
 }
@@ -302,9 +331,14 @@ export function creamCompositeMaterial(seamZ: number, detail: SurfaceDetail = su
   const albedo = tiled(t.creamAlbedo, q, CREAM_TILE, detail);
   const ahr = tiled(t.creamAhr, q, CREAM_TILE, detail);
   const seam = aaLine(abs(p.z.sub(seamZ)), 0.007).mul(step(0.5, normalWorld.y));
-  m.colorNode = albedo.rgb.mul(ahr.r).mul(float(1).sub(seam.mul(0.62)));
-  m.roughnessNode = mix(float(0.68), float(0.82), ahr.b).add(seam.mul(0.1));
+  // the arrises of the plates and of the wells cut in them are handled smooth: a shade lighter, a little glossier
+  const wear = smoothstep(0.08, 0.4, length(fwidth(normalWorld)));
+  const col = albedo.rgb.mul(ahr.r).mul(float(1).sub(seam.mul(0.62))).mul(wear.mul(0.16).add(1.0));
+  m.colorNode = col;
+  m.roughnessNode = mix(float(0.68), float(0.82), ahr.b).add(seam.mul(0.1)).sub(wear.mul(0.22));
   m.normalNode = proceduralBump(ahr.g.mul(0.006).sub(seam.mul(0.004)), 1.0);
+  // the table's wave: the composite takes the light that runs under it (top face only)
+  m.emissiveNode = col.mul(TABLE_WAVE.color as unknown as Vec3Node).mul(waveAt(p).mul(step(0.5, normalWorld.y)).mul(0.42));
   m.name = 'cream-composite';
   return m;
 }
@@ -387,6 +421,10 @@ export function dialDiscMaterial(legend: THREE.Texture): THREE.MeshPhysicalNodeM
   return m;
 }
 
+/** How far under the pane its traces lie (world units), and the pitch of the vias below them (per unit). */
+const GLASS_DEPTH = 0.05;
+const GLASS_VIAS = 16;
+
 export interface CircuitGlassHandle {
   material: THREE.MeshPhysicalNodeMaterial;
   /** Emissive level of the circuit: 1.6 idle, 4.2 on the active slot (the pack's values). */
@@ -440,8 +478,15 @@ export function circuitGlassMaterial(
   const q = vec2(u.x.sub(0.5).mul(size.w / size.h).add(0.5), u.y);
   const albedo = crisp(texture(maps.albedo, q));
   const orm = crisp(texture(maps.orm, q));
-  const traces = crisp(texture(maps.emissive, q));
+  // the traces lie under the pane, not on it: they are read where the line of sight meets their layer, so they
+  // slide behind the legend as the camera moves, and a grid of vias deeper still slides twice as far
+  const sight = cameraPosition.sub(positionWorld);
+  const lean = sight.xz.div(sight.y.max(0.6)).mul(GLASS_DEPTH);
+  const under = vec2(lean.x.negate(), lean.y).div(size.h);
+  const traces = crisp(texture(maps.emissive, q.add(under)));
   const hue = color(CIRCUIT_COLORS[player]);
+  const deep = positionWorld.xz.sub(lean.mul(2.4)).mul(GLASS_VIAS);
+  const via = smoothstep(0.2, 0.08, length(fract(deep).sub(0.5))).mul(detailFade(pixelFootprint(positionWorld), GLASS_VIAS * 2.2));
   // pane coordinates in world units from its centre: x to the right, z towards the front (uv.y runs to the back)
   const px = u.x.sub(0.5).mul(size.w);
   const pz = float(0.5).sub(u.y).mul(size.h);
@@ -466,13 +511,20 @@ export function circuitGlassMaterial(
   const breath = mix(float(1.0), sin(time.mul(pulse)).mul(0.3).add(0.7), step(0.001, pulse));
   const lvl = level.mul(breath);
   const frame = traces.rgb.mul(traceGain);
-  const glow = frame.add(hue.mul(rim.add(body)));
+  const glow = frame.add(hue.mul(rim.add(body))).add(hue.mul(via).mul(clear).mul(0.05));
   const hot = vec3(1.0, 0.93, 0.86).mul(luminance(frame).add(rim.mul(0.25))).mul(lvl.sub(2.2).max(0.0).mul(0.3));
+  // the pointer over the table: the circuit wakes in a pool under it, traces first
+  const reach = positionWorld.xz.sub(TABLE_POINTER.at);
+  const touch = exp(dot(reach, reach).mul(-1.5)).mul(TABLE_POINTER.level);
+  const woken = traces.rgb.mul(clear.mul(0.75).add(0.25)).mul(2.6).add(hue.mul(rim.mul(1.4).add(via.mul(0.5)).add(0.05))).mul(touch);
+  // the table's wave: every trace and the rim flare as the front passes, towards white at its crest
+  const pass = waveAt(positionWorld);
+  const surge = traces.rgb.mul(3.2).add(hue.mul(rim.mul(2.0).add(0.16))).add(vec3(1.0, 0.93, 0.86).mul(luminance(traces.rgb)).mul(pass).mul(1.2)).mul(pass);
   // the field under the legend is a shade darker and calmer than the map (its baked streak would cross the digit)
   const field = mix(float(0.55), float(0.9), clear.mul(band.mul(0.6).add(0.4)));
   m.colorNode = albedo.rgb.mul(orm.r).mul(field);
   m.roughnessNode = orm.g.clamp(0.1, 0.28);
-  m.emissiveNode = glow.mul(lvl).add(hot).mul(ambient);
+  m.emissiveNode = glow.mul(lvl).add(hot).add(woken).add(surge).mul(ambient);
   m.normalNode = normalMap(crisp(texture(maps.normal, q)), vec2(0.5, 0.5));
   m.name = 'circuit-glass';
   return { material: m, level, pulse };

@@ -114,6 +114,8 @@ interface Plaque {
   tiltY: Spring;
   /** how much of the lamp is on it */
   awake: number;
+  /** it was held down last frame (the moment it is pressed, its neighbours are knocked) */
+  held: boolean;
   /** seconds since it closed (its window lights up then) */
   shut: number;
   opacity: number;
@@ -190,6 +192,8 @@ export class TitlePlaques {
   private sign: HTMLElement | null = null;
   private signBox: DOMRect | null = null;
   private signLamp = '';
+  /** how hard a plaque is being pressed, the hardest of them (the lamp flares with it) */
+  private push = 0;
   private readonly run = new Spring(0.4, 1.5, 0.72);
   private readonly sway = new Spring(0, 1.7, 0.28);
 
@@ -280,6 +284,7 @@ export class TitlePlaques {
       tiltX: new Spring(0, 2.4, 0.6),
       tiltY: new Spring(0, 2.4, 0.6),
       awake: 0,
+      held: false,
       shut: 0,
       opacity: -1,
       lit: -1,
@@ -394,6 +399,11 @@ export class TitlePlaques {
     parts.add(loft(plan, [[0, floor - 0.02, 0.3], [0, lip - 0.005, 0.9], ...arc(-0.005, lip - 0.005, 0.005, 10, 80, 3), [-edge + 0.002, lip, 1], [-edge, lip - 0.002, 0.8], [-edge, lip - 0.06, 0.3], [-edge, floor, 0.08]]), f.graphite, x, y);
     parts.add(moulding(grow(plan, -0.0055), 0.0052, 0.004), f.brass, x, y, lip - 0.0006);
     parts.add(loft(grow(plan, -edge + 0.001), [[0, floor, 0.16], [-0.05, floor, 0.4]], { cap: true }), f.blasted, x, y);
+    // socket screws hold the rim down: three down each flank, two along the top and the foot
+    const held: [number, number][] = [];
+    for (const u of [CASE.left + edge * 0.56, CASE.right - edge * 0.56]) for (const k of [0.2, 0.5, 0.8]) held.push([u, this.foot + high * k]);
+    for (const v of [this.top - edge * 0.56, this.foot + edge * 0.56]) for (const k of [0.3, 0.7]) held.push([CASE.left + wide * k, v]);
+    parts.screws(held, 0.004, f.graphite, f.steel, lip);
     // the post, and a turned finial at each end, outside the case
     parts.add(finish(new THREE.CylinderGeometry(POST.r, POST.r, high + 0.02, 24)), f.steel, POST.x, y, POST.z);
     const turned = [[0, 0], [0.0125, 0], [0.0132, 0.0012], [0.0132, 0.0078], [0.0122, 0.009], [0.0092, 0.0096], [0.0092, 0.0116], [0.011, 0.0134], [0.0114, 0.017], [0.0098, 0.0206], [0.0058, 0.0228], [0, 0.0234]];
@@ -601,6 +611,7 @@ export class TitlePlaques {
     this.lead(camera, active, dt, calm, here);
     this.poseLamp(dt, calm, drop);
     this.plaques.forEach((p, i) => this.pose(p, i, active, dt, calm));
+    this.push = this.plaques.reduce((most, p) => Math.max(most, p.press.x), 0);
     this.rack.updateWorldMatrix(true, true);
     this.shine(here);
     if (here) this.lightSign(camera);
@@ -663,8 +674,9 @@ export class TitlePlaques {
     this.from.copy(to).sub(this.a);
     head.rotation.set(-Math.atan2(this.from.y, Math.hypot(this.from.x, this.from.z)) - swing * 0.3, Math.atan2(this.from.x, this.from.z), 0, 'YXZ');
     const on = this.level * (calm ? 1 : flicker(this.t - 0.1));
-    this.bulb.intensity.value = 0.1 + 4.6 * on;
-    this.ray.level.value = 0.3 * on;
+    // a plaque pressed home: the lamp flares
+    this.bulb.intensity.value = 0.1 + 4.6 * on * (1 + 0.7 * this.push);
+    this.ray.level.value = 0.3 * on * (1 + 0.9 * this.push);
   }
 
   /** The sign above the cabinet is print, not a part: it is told where the lamp is, and takes its light from there. */
@@ -704,7 +716,20 @@ export class TitlePlaques {
     const hot = here && active === i;
     const chosen = !here && p.el === this.chosen;
     const h = p.hot.step(hot || chosen ? 1 : 0, dt);
-    const press = p.press.step(here && p.el && this.down.has(p.el) ? 1 : 0, dt);
+    const held = !!(here && p.el && this.down.has(p.el));
+    if (held && !p.held && !calm) {
+      // it goes home with a knock: the plaques next to it are shaken on the post
+      for (const [q, way] of [
+        [this.plaques[i - 1], 1],
+        [this.plaques[i + 1], -1],
+      ] as const) {
+        if (!q) continue;
+        q.back.v += 7;
+        q.tiltX.v += way * 0.9;
+      }
+    }
+    p.held = held;
+    const press = p.press.step(held ? 1 : 0, dt);
     const back = p.back.step(here && active >= 0 && !hot ? 1 : 0, dt);
     const off = (this.beam.y - p.y) / (p.ratio * 0.5 + 0.035);
     p.awake = Math.exp(-(off ** 4)) * (active >= 0 && !hot ? 0.35 : 1) * this.level;
@@ -726,7 +751,7 @@ export class TitlePlaques {
 
     /* its own lamps */
     const up = Math.max(p.awake, h, 0);
-    p.guide.intensity.value = (0.16 + 0.9 * p.awake + 4.4 * Math.max(0, h)) * THREE.MathUtils.clamp(home * 1.4, 0, 1);
+    p.guide.intensity.value = (0.16 + 0.9 * p.awake + 4.4 * Math.max(0, h) + 3.4 * Math.max(0, press)) * THREE.MathUtils.clamp(home * 1.4, 0, 1);
     const strike = calm ? 1 : flicker(p.shut - 0.04 * i);
     if (p.niche) p.niche.power.value = (0.42 + 0.68 * up) * strike;
     if (p.glass) {

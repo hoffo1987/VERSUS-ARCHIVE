@@ -39,9 +39,18 @@ export function snapToSlot(slab: Slab, player: PlayerId, slot: number): void {
   slab.body.scale.setScalar(1);
 }
 
+/** The long axis of a slab (it tumbles about it in flight). */
+const LONG = new THREE.Vector3(0, 1, 0);
+/** How high over its well a slab is caught by the magnets before they pull it in. */
+const CATCH = 0.17;
+
 /**
  * Parabolic flight from wherever the slab is to a slot: lift, arc, flip flat, slam.
  * Calls `onLand` at contact. Resolves when settled.
+ *
+ * A placement from the pedestal asks for the whole throw (`windup`, `flip`, `catch`): the slab gathers itself, a
+ * breath back from where it is going; it tumbles once about its long axis on the way, showing its back; the magnets
+ * of the well catch it a hand above the dock (`onCatch`), hold it a beat, and pull it in.
  */
 export function flyToSlot(
   slab: Slab,
@@ -56,50 +65,109 @@ export function flyToSlot(
     glint?: boolean;
     /** Draws a ribbon of light behind the slab for the flight (owned by `fx`). */
     trail?: { fx: FxScope; color: string; width?: number };
+    /** Seconds the slab takes to gather itself before it leaves (default 0: it leaves at once). */
+    windup?: number;
+    /** Whole turns about its long axis during the flight (default 0). */
+    flip?: number;
+    /** The well's magnets catch it above the dock and pull it in (default false: it comes straight down). */
+    catch?: boolean;
+    /** The slab leaves (after the wind-up). */
+    onLaunch?: () => void;
+    /** The magnets have it, a hand above the dock. */
+    onCatch?: () => void;
   } = {},
 ): Promise<void> {
   killSlabTweens(slab);
   const g = slab.group;
-  const from = g.position.clone();
+  const origin = g.position.clone();
+  const from = origin.clone();
   const to = slotCenter(player, slot);
+  // where the flight ends: on the dock, or in the magnets' hold above it
+  const aim = to.clone();
+  if (o.catch) aim.y += CATCH;
   const dur = o.duration ?? 0.72;
-  const apex = o.apex ?? Math.max(from.y, to.y) + 1.15 + from.distanceTo(to) * 0.08;
-  const ctrl = from.clone().lerp(to, 0.45).setY(apex);
+  const windup = Math.max(0, o.windup ?? 0);
+  const ctrl = new THREE.Vector3();
   // by the shortest turn, from whatever pose it is in (a beaten slab may be lying anyhow on the table)
   const startQ = g.quaternion.clone();
+  /** The flight starts from where the slab is now. */
+  const arm = (): void => {
+    from.copy(g.position);
+    startQ.copy(g.quaternion);
+    const apex = o.apex ?? Math.max(from.y, aim.y) + 1.15 + from.distanceTo(aim) * 0.08;
+    ctrl.copy(from).lerp(aim, 0.45).setY(apex);
+  };
+  arm();
   const spin = o.spin ?? (player === 0 ? 1 : -1) * 0.18;
+  // it rolls the way it travels, like a wheel
+  const roll = (o.flip ?? 0) * Math.PI * 2 * (to.x >= origin.x ? 1 : -1);
   const sway = new THREE.Euler();
   const swayQ = new THREE.Quaternion();
+  const rollQ = new THREE.Quaternion();
   const st = { t: 0 };
   const p = new THREE.Vector3();
-  const stopTrail = o.trail
-    ? o.trail.fx.trail(slab.body, { color: o.trail.color, width: o.trail.width ?? 0.06, length: 22, intensity: 2.6 })
-    : null;
+  let stopTrail: ((fade?: number) => void) | null = null;
   return new Promise((resolve) => {
     const tl = gsap.timeline({ onComplete: () => resolve() });
+    if (windup > 0) {
+      // it gathers itself: down a little and back from where it is going, its face turning up
+      const away = origin.clone().sub(to).setY(0).normalize();
+      tl.to(g.position, { x: origin.x + away.x * 0.15, y: origin.y - 0.11, z: origin.z + away.z * 0.15, duration: windup, ease: 'power2.out' }, 0);
+      tl.to(g.rotation, { x: g.rotation.x - 0.16, duration: windup, ease: 'power2.out' }, 0);
+      tl.to(slab.body.scale, { y: 0.965, duration: windup, ease: 'power2.out' }, 0);
+      tl.to(slab.body.scale, { y: 1, duration: 0.18, ease: 'power2.out' }, windup);
+    }
+    tl.call(
+      () => {
+        arm();
+        if (o.trail && g.parent) stopTrail = o.trail.fx.trail(slab.body, { color: o.trail.color, width: o.trail.width ?? 0.06, length: 22, intensity: 2.6 });
+        if (g.parent) o.onLaunch?.();
+      },
+      [],
+      windup,
+    );
     // settle any idle-bob / hover offset on the body while flying
-    tl.to(slab.body.position, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, 0);
-    tl.to(slab.body.rotation, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, 0);
+    tl.to(slab.body.position, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, windup);
+    tl.to(slab.body.rotation, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, windup);
     tl.to(st, {
       t: 1,
       duration: dur,
-      ease: 'power2.in',
+      // caught, it arrives slowing down; uncaught, it comes down on the dock with all its speed
+      ease: o.catch ? 'sine.inOut' : 'power2.in',
       onUpdate: () => {
         const t = st.t;
         const u = 1 - t;
         // quadratic bezier
         p.set(
-          u * u * from.x + 2 * u * t * ctrl.x + t * t * to.x,
-          u * u * from.y + 2 * u * t * ctrl.y + t * t * to.y,
-          u * u * from.z + 2 * u * t * ctrl.z + t * t * to.z,
+          u * u * from.x + 2 * u * t * ctrl.x + t * t * aim.x,
+          u * u * from.y + 2 * u * t * ctrl.y + t * t * aim.y,
+          u * u * from.z + 2 * u * t * ctrl.z + t * t * aim.z,
         );
         g.position.copy(p);
         const k = Math.min(1, t * 1.25);
         const e = k * k * (3 - 2 * k);
         sway.set(0, Math.sin(t * Math.PI) * spin, Math.sin(t * Math.PI) * spin * 0.6);
         g.quaternion.slerpQuaternions(startQ, FLAT_Q, e).multiply(swayQ.setFromEuler(sway));
+        if (roll) {
+          // the tumble is over a little before the flight is: it arrives flat
+          const f = Math.min(1, t / 0.84);
+          g.quaternion.multiply(rollQ.setFromAxisAngle(LONG, roll * f * f * (3 - 2 * f)));
+        }
       },
-    }, 0);
+    }, windup);
+    if (o.catch) {
+      // the magnets have it: flat over the dock, a beat held with a shiver, then pulled in
+      const twist = (player === 0 ? 1 : -1) * 0.045;
+      tl.call(() => {
+        g.position.copy(aim);
+        g.rotation.set(FLAT, 0, twist);
+        if (g.parent) o.onCatch?.();
+      });
+      tl.to(g.position, { y: aim.y + 0.025, duration: 0.06, ease: 'sine.out' });
+      tl.to(g.rotation, { z: -twist * 0.5, duration: 0.06, ease: 'sine.inOut' }, '<');
+      tl.to(g.position, { y: to.y, duration: 0.085, ease: 'power3.in' });
+      tl.to(g.rotation, { z: 0, duration: 0.085, ease: 'power2.in' }, '<');
+    }
     tl.call(() => {
       g.position.copy(to);
       g.rotation.set(FLAT, 0, 0);
@@ -118,7 +186,7 @@ export function flyToSlot(
     // squash on contact (body scale in local z = vertical when flat)
     tl.to(slab.body.scale, { x: 1.04, y: 1.03, z: 0.7, duration: 0.05, ease: 'power2.out' });
     // and the weight it came down with: it rocks on the far edge and claps flat
-    tl.call(() => void physics.hop(g, { height: 0.035, tilt: 0.1, duration: 0.4, from }), [], '>');
+    tl.call(() => void physics.hop(g, { height: 0.035, tilt: 0.1, duration: 0.4, from: origin }), [], '>');
     tl.to(slab.body.scale, { x: 1, y: 1, z: 1, duration: 0.28, ease: 'elastic.out(1, 0.45)' });
   });
 }
@@ -190,6 +258,10 @@ export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color
   const anchor = vfx.sm.slots[player][slot]!;
   anchor.flashLed(9);
   anchor.flare(1.5 + strength * 0.6, 0.7);
+  // the dock takes it: jaws up round its corners, the ring flashes, a wave of light runs through the table
+  vfx.sm.dock(player, slot, color, strength);
+  // the jaws clack home one after the other, each a little higher than the last
+  for (let k = 0; k < 4; k++) fx.sfx('stat_tick', { volume: 0.16 * strength, rate: 0.72 + k * 0.07, delay: 0.09 + k * 0.045, pan });
   gsap.delayedCall(2, () => fx.dispose());
 }
 
@@ -244,7 +316,9 @@ export function liftOffFx(fx: FxScope, player: PlayerId, slot: number, color: st
     stretch: 4,
     intensity: [1.4, 2.2],
   });
-  fx.vfx.sm.slots[player][slot]!.flare(1.4, 0.5);
+  const anchor = fx.vfx.sm.slots[player][slot]!;
+  anchor.flare(1.4, 0.5);
+  anchor.release();
 }
 
 /** Reroll: when the slab breaks (s). */
@@ -272,6 +346,8 @@ export function ejectSlab(vfx: VFXManager, slab: Slab): Promise<void> {
     tl.to(g.rotation, { x: REST_TILT - 0.35, duration: 0.12, ease: 'power2.out' }, 0);
     tl.to(g.position, { y: ped.y - 0.12, duration: 0.12, ease: 'power2.out' }, 0);
     tl.call(() => {
+      // the stage throws it off
+      vfx.sm.pedestal.launch(1.4);
       vfx.sm.pedestal.kick(12, 0.95);
       // the discarded character streams away in its own colour
       stopTrail = fx.trail(slab.body, { color: accent, width: 0.1, length: 16, intensity: 2.2 });
