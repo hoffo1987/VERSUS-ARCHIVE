@@ -603,6 +603,8 @@ export class Slab {
   readonly depthNode: THREE.TextureNode;
   readonly portraitRepeat = uniform(new THREE.Vector2(1, 1));
   readonly portraitOffset = uniform(new THREE.Vector2(0, 0));
+  /** 1: the portrait keeps its scene and fills the window (a full art); 0: a cut-out over the printed backdrop. */
+  readonly portraitFill = uniform(0);
   /** Pixel size of the current portrait (drives the magnification sharpener). */
   private readonly portraitSize = uniform(new THREE.Vector2(1040, 1248));
   private readonly plaqueNode: THREE.TextureNode;
@@ -926,7 +928,10 @@ export class Slab {
         });
       return out;
     })();
-    const foilMask = mix(float(1.0), float(0.16), cutout);
+    // a full art is opaque all over: its own scene replaces the printed backdrop, the alpha stays the subject's
+    const solid = max(cutout, this.portraitFill);
+    // the foil: vivid on the backdrop matting, a whisper over the character, in between over a scene of its own
+    const foilMask = mix(float(1.0), float(0.16), cutout).mul(float(1).sub(this.portraitFill.mul(0.6)));
     const foilAdd = foilCol.mul(foilStrength).mul(foilMask).mul(0.26);
 
     // Foil keyline: a hairline frame stamped 1.6 mm inside the window (the print's own border), in the rarity's
@@ -939,16 +944,16 @@ export class Slab {
     // it. A touch of the case's light catches the outline where the relief turns away (its rim).
     const nXY = relief.rg.mul(2).sub(1).mul(PORTRAIT_NORMALS);
     const nLocal = normalize(vec3(nXY, sqrt(max(float(1).sub(dot(nXY, nXY)), 0.04))));
-    const shaded = normalize(mix(vec3(0, 0, 1), nLocal, cutout));
+    const shaded = normalize(mix(vec3(0, 0, 1), nLocal, solid));
     const rim = smoothstep(0.45, 0.9, float(1).sub(shaded.z)).mul(cutout);
-    const pic = mix(backdrop, portraitRgb, cutout).add(foilAdd).add(keyTint);
+    const pic = mix(backdrop, portraitRgb, solid).add(foilAdd).add(keyTint);
     // `portraitGlow` 1 = at rest: lit by the room with a faint glow of its own; below 1 the print goes dark (a
     // cinematic dims it), above 1 it lights up as it did when the portrait was a screen
     const glow = this.portraitGlow;
     const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
     portraitMat.colorNode = pic.mul(inset).mul(mix(float(0.3), float(1), min(glow, 1))).mul(dimFactor);
     portraitMat.normalNode = transformNormalToView(shaded);
-    portraitMat.roughnessNode = mix(float(0.72), float(0.62), cutout);
+    portraitMat.roughnessNode = mix(float(0.72), float(0.62), solid);
     portraitMat.emissiveNode = pic
       .mul(inset)
       .mul(glow.mul(PORTRAIT_EMIT).add(max(glow.sub(1), 0).mul(0.45)))
@@ -1224,10 +1229,11 @@ export class Slab {
     }
   }
 
-  /** A new portrait and its relief (flat without one). */
-  setPortrait(tex: THREE.Texture, depth: THREE.Texture = flatDepthTexture()): void {
+  /** A new portrait and its relief (flat without one); `whole`: a full art, shown with its scene. */
+  setPortrait(tex: THREE.Texture, depth: THREE.Texture = flatDepthTexture(), whole = false): void {
     this.portraitNode.value = tex;
     this.depthNode.value = depth;
+    this.portraitFill.value = whole ? 1 : 0;
     this.fitPortrait(tex);
   }
 
@@ -1431,7 +1437,7 @@ export class SlabFactory {
     const cached = this.resolved.get(spec.imagePath);
     const slab = new Slab(spec, cached ?? this.blank, this.depthOf(spec.imagePath));
     if (cached) slab.fitPortrait(cached);
-    else slab.ready = this.loadPortrait(spec).then((t) => slab.setPortrait(t, this.depthOf(spec.imagePath)));
+    else slab.ready = this.loadPortrait(spec).then((t) => slab.setPortrait(t, this.depthOf(spec.imagePath), portraitFrame(spec.id)?.bg === 1));
     return slab;
   }
 

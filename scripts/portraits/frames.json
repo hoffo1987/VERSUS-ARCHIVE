@@ -59,5 +59,27 @@
  "peppino-spaghetti": {
   "fit": "whole",
   "_": "faccia enorme da cartone: inquadrato sul volto esce piccolo"
+ },
+ "ares": {
+  "bg": "keep",
+  "_": "il cielo è quasi tutto nero: il test lo prende per un fondo piatto, ma è la sua scena"
+ },
+ "light-yagami": {
+  "face": [
+   520,
+   990,
+   1050,
+   1720
+  ],
+  "_": "la frangia gonfia il riquadro della testa: il volto misurato a mano"
+ },
+ "l-lawliet": {
+  "face": [
+   1190,
+   1130,
+   1750,
+   1840
+  ],
+  "_": "i capelli a punte gonfiano il riquadro della testa: il volto misurato a mano"
  }
 }

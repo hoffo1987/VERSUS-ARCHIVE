@@ -7,12 +7,15 @@ import frames from './portraitFrames.json';
  *    `vfx/cutscene/legacy.ts`);
  *  · `style`: drawn, render or pixel art;
  *  · `face` [cx, cy, size]: the face found in the new file (fractions; size over the height). Without it the
- *    subject was framed whole.
+ *    subject was framed whole;
+ *  · `bg` 1: the picture keeps its scene. The slab shows it whole (a full art); the alpha is still the subject's
+ *    matte, for the relief and for the cinematics that cut the character out. Without it the portrait is a cut-out.
  */
 export interface PortraitFrame {
   m: readonly [number, number, number, number];
   style: 'drawn' | 'render' | 'pixel';
   face?: readonly [number, number, number];
+  bg?: 1;
 }
 
 const FRAMES = frames as unknown as Record<string, PortraitFrame>;

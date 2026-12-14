@@ -81,8 +81,14 @@ WHOLE_H = 0.84
 WHOLE_W = 0.88
 WHOLE_Y = 0.53
 MAX_SCALE = 4.0
-#: how far the frame may run past a side where the subject is cut (fraction of the frame), faded
-SPILL = {'bottom': 0.15, 'left': 0.1, 'right': 0.1, 'top': 0.0}
+#: how far the frame may close in on the subject (its height, against the canonical one) to stay inside the picture
+ZOOM_MIN = 0.55
+#: a background is a scene (kept, the portrait fills the window) unless it is this plain: luminance spread and
+#: mean gradient of what the matte leaves out
+PLAIN_STD = 0.06
+PLAIN_GRAD = 0.012
+#: the background's relief, under the subject's outline (0.22): far at BG_LOW, near at BG_HIGH
+BG_LOW, BG_HIGH = 0.02, 0.2
 FADE = 0.1          # width of the fade where the subject is cut (fraction of the output side)
 FADE_BEND = 0.9     # how far the fade line curves away from the face, in fade widths
 FADE_WANDER = 0.25  # how much it wanders along its length, in fade widths
@@ -226,32 +232,73 @@ def pick_head(heads, a: np.ndarray):
     return best
 
 
-def solve_frame(cx: float, cy: float, want_y: float, h: float, region: Box, cut: dict[str, bool]) -> Box:
+def fit_frame(cx: float, cy: float, want_y: float, h0: float, region: Box, hard: dict[str, bool]) -> tuple[Box, float]:
     """
-    The frame whose point (0.5, want_y) falls on (cx, cy), of height h, closed in as far as the cut sides need: the
-    subject may drift DRIFT_* from its place, the frame may run SPILL past a cut side, never more.
+    The frame whose point (0.5, want_y) falls on (cx, cy), of height h0, kept inside every hard side of the picture
+    (where the subject or the scene is cut): first the subject drifts from its place, up to DRIFT_*, then the
+    frame closes in, down to ZOOM_MIN of h0. Returns the frame and how far it closed in (1: not at all).
     """
-    caps = [h]
-    if cut['bottom']:
-        caps.append((region.b - cy) / max(1 - (want_y + DRIFT_Y) - SPILL['bottom'], 0.05))
-    if cut['top']:
-        caps.append((cy - region.y) / max(want_y - DRIFT_Y, 0.05))
-    if cut['left']:
-        caps.append((cx - region.x) / max(0.5 - DRIFT_X - SPILL['left'], 0.05) / ASPECT)
-    if cut['right']:
-        caps.append((region.r - cx) / max(0.5 - DRIFT_X - SPILL['right'], 0.05) / ASPECT)
-    h = max(min(caps), OUT_H / MAX_SCALE)
+    def place(want: float, size: float, lo: float, hi: float, lo_hard: bool, hi_hard: bool) -> float | None:
+        a = lo if lo_hard else -math.inf
+        b = hi - size if hi_hard else math.inf
+        if a > b + 1e-6:
+            return None
+        return min(max(want, a), b)
+
+    best = None
+    for k in np.linspace(1.0, ZOOM_MIN, 46):
+        h = h0 * k
+        w = h * ASPECT
+        top = place(cy - want_y * h, h, region.y, region.b, hard['top'], hard['bottom'])
+        left = place(cx - 0.5 * w, w, region.x, region.r, hard['left'], hard['right'])
+        if top is None or left is None:
+            continue
+        dx = abs((cx - left) / w - 0.5) / DRIFT_X
+        dy = abs((cy - top) / h - want_y) / DRIFT_Y
+        if dx <= 1 and dy <= 1:
+            return Box(float(left), float(top), float(w), float(h)), float(k)
+        score = max(dx, dy) + 0.5 * (1 - k)
+        if best is None or score < best[0]:
+            best = (score, Box(float(left), float(top), float(w), float(h)), float(k))
+    if best:
+        return best[1], best[2]
+    # not even the closest frame fits between two hard sides: the largest one that does, as near the subject as it goes
+    h = h0 * ZOOM_MIN
+    if hard['top'] and hard['bottom']:
+        h = min(h, region.h)
+    if hard['left'] and hard['right']:
+        h = min(h, region.w / ASPECT)
     w = h * ASPECT
+    top = place(cy - want_y * h, h, region.y, region.b, hard['top'], hard['bottom'])
+    left = place(cx - 0.5 * w, w, region.x, region.r, hard['left'], hard['right'])
+    return Box(float(left if left is not None else cx - 0.5 * w), float(top if top is not None else cy - want_y * h),
+               float(w), float(h)), float(h / h0)
 
-    def place(want: float, lo: float, hi: float) -> float:
-        if lo > hi:
-            return lo
-        return min(max(want, lo), hi)
 
-    top = place(cy - want_y * h, region.y if cut['top'] else -math.inf, region.b + SPILL['bottom'] * h - h if cut['bottom'] else math.inf)
-    left = place(cx - 0.5 * w, region.x - SPILL['left'] * w if cut['left'] else -math.inf,
-                 region.r + SPILL['right'] * w - w if cut['right'] else math.inf)
-    return Box(float(left), float(top), float(w), float(h))
+def straight_cuts(a: np.ndarray) -> dict[str, bool]:
+    """Sides where the subject ends on a straight cut inside the picture: its outermost rows (or columns) are filled
+    across most of its width (a bust cut at the chest), not a few points (feet, a hand, the tip of a sword)."""
+    m = a > 0.5
+    ys, xs = np.nonzero(m)
+    if len(ys) < 100:
+        return {k: False for k in ('top', 'bottom', 'left', 'right')}
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    sub = m[y0:y1, x0:x1]
+    ky, kx = max(2, (y1 - y0) // 100), max(2, (x1 - x0) // 100)
+    return {'top': sub[:ky].mean() > 0.45, 'bottom': sub[-ky:].mean() > 0.45,
+            'left': sub[:, :kx].mean() > 0.45, 'right': sub[:, -kx:].mean() > 0.45}
+
+
+def plain_background(rgb: np.ndarray, a: np.ndarray) -> bool:
+    """What the matte leaves out is a flat backdrop (white, a single colour, a soft gradient), not a scene."""
+    bg = a < 0.1
+    if bg.mean() < 0.04:
+        return False  # the subject fills the picture: whatever is left belongs to it
+    y = rgb @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    small = y[::2, ::2]
+    gy, gx = np.gradient(small)
+    grad = np.hypot(gx, gy)[bg[::2, ::2]]
+    return float(y[bg].std()) < PLAIN_STD and float(grad.mean()) < PLAIN_GRAD
 
 
 def fade_cuts(a: np.ndarray, frame: Box, region: Box, cut: dict[str, bool], scale: float, seed: str,
@@ -346,6 +393,19 @@ def height_field(depth: np.ndarray, a: np.ndarray) -> np.ndarray:
     return np.clip((0.22 + 0.78 * d) * soft, 0, 1)
 
 
+def height_field_scene(depth: np.ndarray, a: np.ndarray) -> np.ndarray:
+    """Depth → height for a portrait that keeps its scene: the subject as `height_field`, the background in relief
+    of its own under it (BG_LOW far, BG_HIGH near)."""
+    subject = height_field(depth, a)
+    bg = a < 0.5
+    if bg.sum() < 100:
+        return subject
+    lo, hi = np.percentile(depth[bg], [2, 98])
+    hb = BG_LOW + (BG_HIGH - BG_LOW) * np.clip((depth - lo) / max(hi - lo, 1e-6), 0, 1)
+    soft = ndimage.gaussian_filter(np.clip(a, 0, 1), 2.0)
+    return np.clip(np.maximum(subject, (1 - soft) * hb), 0, 1)
+
+
 def normals(height: np.ndarray, relief: float) -> np.ndarray:
     """Normals of the height field (x right, y up); `relief`: the height range as a fraction of the image width."""
     hgt = ndimage.gaussian_filter(height, 1.2)
@@ -356,11 +416,11 @@ def normals(height: np.ndarray, relief: float) -> np.ndarray:
     return n / np.linalg.norm(n, axis=-1, keepdims=True)
 
 
-def save_webp(arr: np.ndarray, path: str, quality: int, alpha_quality: int = 100, lossless: bool = False):
+def save_webp(arr: np.ndarray, path: str, quality: int, alpha_quality: int = 100, lossless: bool = False, exact: bool = False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     mode = 'RGBA' if arr.shape[2] == 4 else 'RGB'
     Image.fromarray(np.clip(arr * 255 + 0.5, 0, 255).astype(np.uint8), mode).save(
-        path, 'WEBP', quality=quality, alpha_quality=alpha_quality, method=4, lossless=lossless, exact=False)
+        path, 'WEBP', quality=quality, alpha_quality=alpha_quality, method=4, lossless=lossless, exact=exact)
 
 
 # ── one character ────────────────────────────────────────────────────────────────────────────────────────────
@@ -439,6 +499,27 @@ class Studio:
         cut = touches(a)
         for side in ov.get('uncut', []):
             cut[side] = False
+        # a picture with a scene keeps it: the portrait fills the window, the frame never leaves the picture; a
+        # cut-out (or a flat backdrop) stays a cut-out, its frame kept inside the sides the subject is cut by
+        # (only an opaque picture has a scene: a transparent render the matte ran on anyway has nothing behind it)
+        scene = matted == 'birefnet' and (reg[..., 3] < 0.5).mean() < 0.02 and not plain_background(reg[..., :3], a)
+        if 'bg' in ov:
+            scene = ov['bg'] == 'keep'
+        hard = {k: True for k in cut} if scene else dict(cut)
+        touch = dict(hard)  # the picture's own edges only (a whole figure is framed whole, its straight cuts aside)
+        bounds = region
+        if not scene:
+            # a cut-out may end on a straight cut of its own (a bust rendered to the chest, inside a transparent
+            # picture): that line is as hard as the picture's edge, the frame does not run past it into nothing
+            edge = straight_cuts(a)
+            ys, xs = np.nonzero(a > 0.5)
+            if len(ys):
+                x0, x1, y0, y1 = xs.min() + rx, xs.max() + 1 + rx, ys.min() + ry, ys.max() + 1 + ry
+                lim = {'left': region.x, 'top': region.y, 'right': region.r, 'bottom': region.b}
+                for side, at in (('left', x0), ('top', y0), ('right', x1), ('bottom', y1)):
+                    if edge[side] and not hard[side]:
+                        hard[side], lim[side] = True, at
+                bounds = Box(lim['left'], lim['top'], lim['right'] - lim['left'], lim['bottom'] - lim['top'])
 
         rgb_reg = reg[..., :3]
         style, flat = style_of(rgb_reg, a)
@@ -491,14 +572,15 @@ class Studio:
         if face:
             fx0, fy0, fx1, fy1, _ = face
             fs = math.sqrt((fx1 - fx0) * (fy1 - fy0))
-            frame = solve_frame((fx0 + fx1) / 2 + ov.get('dx', 0) * fs, (fy0 + fy1) / 2 + ov.get('dy', 0) * fs, FACE_Y,
-                                fs / (FACE_SIZE * size_k), region, cut)
+            frame, zoom = fit_frame((fx0 + fx1) / 2 + ov.get('dx', 0) * fs, (fy0 + fy1) / 2 + ov.get('dy', 0) * fs, FACE_Y,
+                                    fs / (FACE_SIZE * size_k), bounds, hard)
         else:
             ys, xs = np.nonzero(a > 0.5)
             bx0, bx1, by0, by1 = xs.min() + rx, xs.max() + rx, ys.min() + ry, ys.max() + ry
             bw, bh = bx1 - bx0, by1 - by0
             h = max(bh / WHOLE_H, bw / (WHOLE_W * ASPECT)) / size_k
-            frame = solve_frame((bx0 + bx1) / 2, (by0 + by1) / 2, WHOLE_Y, h, region, cut)
+            hard, bounds = touch, region
+            frame, zoom = fit_frame((bx0 + bx1) / 2, (by0 + by1) / 2, WHOLE_Y, h, bounds, hard)
         scale = OUT_H / frame.h
 
         # 4. upscale + resample (alpha zero outside the region)
@@ -529,12 +611,14 @@ class Studio:
         rgb = np.clip(rgb, 0, 1)
         alpha = np.clip(alpha, 0, 1)
         face_out = (((face[0] + face[2]) / 2 - frame.x) * scale, ((face[1] + face[3]) / 2 - frame.y) * scale) if face else None
-        alpha = fade_cuts(alpha, frame, region, cut, scale, cid, face_out)
+        past = {'top': hard['top'] and frame.y < bounds.y - 1, 'bottom': hard['bottom'] and frame.b > bounds.b + 1,
+                'left': hard['left'] and frame.x < bounds.x - 1, 'right': hard['right'] and frame.r > bounds.r + 1}
+        alpha = fade_cuts(alpha, frame, bounds, past, scale, cid, face_out)
         alpha[alpha < 2 / 255] = 0
 
         # 5. edges: colours under the matte without the old background
         tick('fade')
-        if style != 'pixel':
+        if style != 'pixel' and not scene:  # a scene keeps its own colours under the matte: it is shown whole
             rgb = np.clip(self.fg(rgb.astype(np.float64), alpha.astype(np.float64)), 0, 1).astype(np.float32)
         tick('edges')
 
@@ -546,22 +630,26 @@ class Studio:
         hw, hh = OUT_W // 2, OUT_H // 2
         small_rgb = np.asarray(Image.fromarray((rgb * 255).astype(np.uint8)).resize((hw, hh), Image.LANCZOS), np.float32) / 255
         small_a = np.asarray(Image.fromarray(alpha, 'F').resize((hw, hh), Image.BILINEAR))
-        comp = Image.fromarray(((small_rgb * small_a[..., None] + 0.5 * (1 - small_a[..., None])) * 255).astype(np.uint8))
-        depth = self.depth(comp)
-        height = height_field(depth, small_a)
+        if scene:
+            depth = self.depth(Image.fromarray((small_rgb * 255).astype(np.uint8)))
+            height = height_field_scene(depth, small_a)
+        else:
+            comp = Image.fromarray(((small_rgb * small_a[..., None] + 0.5 * (1 - small_a[..., None])) * 255).astype(np.uint8))
+            depth = self.depth(comp)
+            height = height_field(depth, small_a)
         n = normals(height, RELIEF)
         packed = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 1] * 0.5 + 0.5, height], -1)
         tick('depth')
 
         # exports
         rgba = np.concatenate([rgb, alpha[..., None]], -1)
-        # transparent pixels carry the nearest colour (no dark halo once mip-mapped or filtered)
-        rgba[..., :3] = bleed(rgba[..., :3], alpha)
-        save_webp(rgba, os.path.join(OUT, f'{cid}.webp'), 90, 100)
-        sd = np.asarray(Image.fromarray((rgba * 255).astype(np.uint8), 'RGBA').resize((LEGACY_W, LEGACY_H), Image.LANCZOS), np.float32) / 255
-        save_webp(sd, os.path.join(OUT, 'sd', f'{cid}.webp'), 88, 100)
-        th = np.asarray(Image.fromarray((rgba * 255).astype(np.uint8), 'RGBA').resize((256, 307), Image.LANCZOS), np.float32) / 255
-        save_webp(th, os.path.join(OUT, 'thumb', f'{cid}.webp'), 86, 100)
+        if not scene:
+            # transparent pixels carry the nearest colour (no dark halo once mip-mapped or filtered)
+            rgba[..., :3] = bleed(rgba[..., :3], alpha)
+        # a scene keeps its colours under the matte (`exact`): the slab shows it whole, the cinematics cut it out
+        save_webp(rgba, os.path.join(OUT, f'{cid}.webp'), 90, 100, exact=scene)
+        save_webp(shrink(rgba, (LEGACY_W, LEGACY_H)), os.path.join(OUT, 'sd', f'{cid}.webp'), 88, 100, exact=scene)
+        save_webp(shrink(rgba, (256, 307)), os.path.join(OUT, 'thumb', f'{cid}.webp'), 86, 100, exact=scene)
         save_webp(packed, os.path.join(OUT, 'depth', f'{cid}.webp'), 92)
         tick('save')
 
@@ -575,15 +663,24 @@ class Studio:
             'm': [round(v, 5) for v in m],
             'style': style,
         }
+        if scene:
+            info['bg'] = 1  # the slab shows the picture whole; the alpha is the subject's matte
         if face:
             fx0, fy0, fx1, fy1, conf = face
             # the face in the new frame: centre (fractions from the top-left) and size (fraction of the height)
             info['face'] = [round(((fx0 + fx1) / 2 - frame.x) / frame.w, 4), round(((fy0 + fy1) / 2 - frame.y) / frame.h, 4),
                             round(math.sqrt((fx1 - fx0) * (fy1 - fy0)) / frame.h, 4)]
-        debug = {'frame': frame.list(), 'scale': round(float(scale), 3), 'matte': matted, 'cut': [k for k, v in cut.items() if v],
+        debug = {'frame': frame.list(), 'scale': round(float(scale), 3), 'matte': matted, 'cut': [k for k, v in past.items() if v], 'bg': 'scene' if scene else 'cutout', 'zoom': round(zoom, 3),
                  'flat': round(flat, 3), 'up': upscaled, 'heads': len(found), 'faces': len(faces), 'conf': round(face[4], 3) if face else 0, 'via': ('face' if face[4] != head[4] * 0.9 else 'head') if head and face else ('face' if face else 'whole'),
                  't': times, 'mb': peak}
         return info, debug, rgba, packed
+
+
+def shrink(rgba: np.ndarray, size: tuple[int, int]) -> np.ndarray:
+    """Colour and alpha resized apart: PIL would premultiply an RGBA picture and lose the colours under alpha 0."""
+    rgb = Image.fromarray((np.clip(rgba[..., :3], 0, 1) * 255 + 0.5).astype(np.uint8)).resize(size, Image.LANCZOS)
+    a = Image.fromarray(rgba[..., 3].astype(np.float32), 'F').resize(size, Image.LANCZOS)
+    return np.concatenate([np.asarray(rgb, np.float32) / 255, np.clip(np.asarray(a), 0, 1)[..., None]], -1)
 
 
 def bleed(rgb: np.ndarray, a: np.ndarray) -> np.ndarray:
@@ -596,10 +693,12 @@ def bleed(rgb: np.ndarray, a: np.ndarray) -> np.ndarray:
     return np.where(solid[..., None], rgb, out)
 
 
-def preview(cid: str, rgba: np.ndarray, packed: np.ndarray, path: str):
+def preview(cid: str, rgba: np.ndarray, packed: np.ndarray, path: str, scene: bool = False):
     """Contact tile: the cut-out on the slab's grey, the height, the cut-out relit from the upper left."""
     h, w = 312, 260
-    img = Image.fromarray((rgba * 255).astype(np.uint8), 'RGBA').resize((w, h), Image.LANCZOS)
+    img = Image.fromarray((shrink(rgba, (w, h)) * 255).astype(np.uint8), 'RGBA')
+    if scene:
+        img.putalpha(255)
     bg = Image.new('RGBA', (w, h), (58, 60, 66, 255))
     bg.alpha_composite(img)
     hgt = Image.fromarray((packed[..., 2] * 255).astype(np.uint8)).resize((w, h)).convert('RGB')
@@ -652,7 +751,7 @@ def main():
         manifest[cid] = info
         log[cid] = debug
         if args.preview:
-            preview(cid, rgba, packed, os.path.join(args.preview, f'{cid}.jpg'))
+            preview(cid, rgba, packed, os.path.join(args.preview, f'{cid}.jpg'), 'bg' in info)
         print(f'[{n}/{len(todo)}] {cid} {time.time() - t:.1f}s {debug}', flush=True)
         if n % 10 == 0 or n == len(todo):
             write_json(MANIFEST, {k: manifest[k] for k in sorted(manifest)})

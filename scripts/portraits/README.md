@@ -12,7 +12,12 @@ Tutti i 602 personaggi passano dallo stesso studio, così le lastre sembrano una
 | `public/assets/portraits/depth/<id>.webp` | 520×624 RGB | R,G = normale (x a destra, y in su) ×0,5+0,5; B = altezza (0 il fondo, ~0,22 il contorno, 1 il punto più vicino) |
 | `src/data/portraitFrames.json` | | per personaggio: `m` = `[sx, ox, sy, oy]` porta una frazione del vecchio ritratto 640×768 (su cui sono calibrate le cinematiche) in quella nuova (`nx = fx·sx + ox`); `face` = centro e misura del volto; `style` |
 
-L'inquadratura è una sola: volto al centro, a 0,36 dell'altezza, grande 0,19 dell'altezza. Le mascotte senza un volto che i rilevatori conoscano (Kirby, GLaDOS, Steve…) sono inquadrate intere. Dove la sorgente taglia il soggetto, l'inquadratura non mostra mai il taglio sopra la testa; ai lati e sotto solo per un tratto breve, sfumato (la linea della sfumatura si piega lontano dal volto e ondeggia un poco: una sfumatura dritta si legge ancora come un taglio); se non c'è spazio, il volto si sposta di poco e poi l'inquadratura stringe.
+L'inquadratura è una sola: volto al centro, a 0,36 dell'altezza, grande 0,19 dell'altezza. Le mascotte senza un volto che i rilevatori conoscano (Kirby, GLaDOS, Steve…) sono inquadrate intere.
+
+Due modi, scelti dalla sorgente (`bg` nel manifesto, `"bg": "keep" | "cut"` in `frames.json` per forzarlo):
+
+- **Scena** (`bg: 1`): un'illustrazione con un vero fondo dipinto lo tiene. Il ritratto è opaco, la finestra della lastra è piena (`SlabFactory.portraitFill`), il rilievo copre anche il fondo (più basso del personaggio, fra 0,02 e 0,2) e lo scontorno resta nei colori sotto l'alfa (WebP `exact`) per chi lo legge. L'inquadratura non esce mai dall'immagine: se non c'entra, il volto si sposta di poco e poi l'inquadratura stringe (fino a 0,55).
+- **Ritaglio**: una sorgente già scontornata o su un fondo piatto resta un ritaglio. L'inquadratura non passa mai un taglio duro: il bordo dell'immagine o un taglio dritto del soggetto (un busto). Così il ritaglio tocca il bordo della finestra invece di sfumare. Solo se non c'è altro modo resta una sfumatura breve (la linea si piega lontano dal volto e ondeggia un poco).
 
 ## Passi
 
