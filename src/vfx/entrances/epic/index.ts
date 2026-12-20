@@ -7,6 +7,7 @@ import { shadows } from './shadows';
 import { machines } from './machines';
 import { arena } from './arena';
 import { thunder } from './thunder';
+import { spirits } from './spirits';
 
 export const OPENINGS: Openings = Object.freeze({
   ...overture,
@@ -17,4 +18,5 @@ export const OPENINGS: Openings = Object.freeze({
   ...machines,
   ...arena,
   ...thunder,
+  ...spirits,
 });

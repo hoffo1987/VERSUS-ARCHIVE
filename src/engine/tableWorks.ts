@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { PLINTH, TABLE, WORKS } from './layout';
 import { blued, brass, graphite, knurled } from '../ui/instruments/finishes';
-import { Assembly, clipped, disc, lieDown, loft, rounded, screw } from '../ui/instruments/machining';
+import { Assembly, clipped, disc, lieDown, loft, rounded, screw, type Outline } from '../ui/instruments/machining';
 
 /** Tapered cheeks extending from the shoe to the underside. Offset both ends of a plate in opposite
  * directions instead of rotating it, so it sits flush top and bottom. */
@@ -80,6 +80,47 @@ function foundation(parts: Assembly): void {
   parts.add(new THREE.BoxGeometry(17.2, 0.048, 0.028), graphite(), 0, -0.925, skirt);
 }
 
+/** End covers follow the break in the apron and the two seams engraved across the top. The
+ * vents clear the knurl below them and leave the full opening behind the central handle. */
+function endCovers(parts: Assembly, s: number, face: number): void {
+  const orient = (g: THREE.BufferGeometry) => g.rotateY(s * Math.PI / 2);
+  const plate = (points: [number, number][]): void => {
+    const shape: Outline = points.map(([z, y]) => ({ x: -s * z, y, r: 0.024 }));
+    if (s > 0) shape.reverse();
+    parts.add(orient(loft(shape, [
+      [0, -0.003, 0.08], [-0.004, 0.014, 0.44], [-0.019, 0.027, 1], [-0.029, 0.027, 0.84],
+      [-0.038, 0.024, 0.52], [-0.052, 0.024, 0.65],
+    ], { cap: true, segs: 3 })), graphite(), s * face);
+  };
+  plate([[-3.43, -0.888], [-2.55, -0.888], [-2.55, -0.026], [-3.35, -0.026], [-3.43, -0.112]]);
+  plate([[2.248, -0.888], [3.28, -0.888], [3.28, -0.405], [2.905, -0.026], [2.248, -0.026]]);
+  for (const z of [-2.717, 2.415]) {
+    for (const y of [-0.16, -0.744]) {
+      const bolt = screw(0.029, z + y);
+      parts.add(orient(bolt.seat), brass(), s * (face + 0.024), y, z);
+      parts.add(orient(bolt.head), blued(), s * (face + 0.024), y, z);
+    }
+    // Break the uniform highlight into a raised rim and a dark recess.
+    const band = z < 0 ? -3.081 : 2.82;
+    for (let i = 0; i < 3; i++) {
+      const rib = loft(rounded(0.418, 0.043, 0.017), [
+        [0, 0.023, 0.3], [-0.004, 0.029, 1], [-0.009, 0.029, 0.42], [-0.013, 0.025, 0.04],
+      ], { cap: true, segs: 2 });
+      parts.add(orient(rib), graphite(), s * face, -0.5 + i * 0.102, band);
+    }
+  }
+  for (const z of [-1.72, 1.59]) {
+    const vent = loft(clipped(0.886, 0.216, 0.03, 0.007), [
+      [0, 0, 0.12], [-0.007, 0.015, 0.78], [-0.018, 0.015], [-0.024, 0.006, 0.05],
+    ], { cap: true, segs: 2 });
+    parts.add(orient(vent), graphite(), s * face, -0.24, z);
+    for (let i = -4; i <= 4; i++) {
+      const vane = new THREE.BoxGeometry(0.041, 0.156, 0.018).rotateY(0.32);
+      parts.add(orient(vane), graphite(), s * (face + 0.015), -0.24, z + i * 0.089);
+    }
+  }
+}
+
 /**
  * The table's load-bearing and handling hardware, cut like the instruments. The knurled bars sit on
  * stand-offs screwed into the end plates. Bolts, flutes and the entire plinth share the same four draws.
@@ -96,6 +137,7 @@ export class TableWorks {
     const y = -0.24;
     const out = 0.13;
     for (const s of [-1, 1]) {
+      endCovers(parts, s, face);
       const back = loft(
         clipped(1.9, 0.24, 0.04, 0.012),
         [
