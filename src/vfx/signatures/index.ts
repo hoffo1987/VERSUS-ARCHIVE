@@ -42,7 +42,7 @@ export function applySignature(ctx: EntranceContext, tl: gsap.core.Timeline, per
       console.error(`[signature] ${ctx.character.id} failed`, err);
     }
   };
-  if (intro) tl.call(() => run(intro), [], 0.01);
+  if (intro) tl.call(() => run(intro), [], (personal ? tl.labels.reveal ?? 0 : 0) + 0.01);
   tl.call(() => run(main), [], at);
   return true;
 }

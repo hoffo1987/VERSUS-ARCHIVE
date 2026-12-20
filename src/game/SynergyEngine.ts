@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { attribute, float, fract, max, mix, normalWorld, sin, smoothstep, step, uniform, uv, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { slotCenter, SLAB, type PlayerId } from '../engine/layout';
+import { slotCenter, SLAB, tablePan, type PlayerId } from '../engine/layout';
 import type { AudioManager } from '../engine/AudioManager';
 import type { SynergyLink, TeamSynergy } from './synergy';
 
@@ -231,6 +231,7 @@ export class SynergyEngine {
     }
     // add new
     let n = 0;
+    const sounded = new Set<string>();
     for (const [key, w] of wanted) {
       if (this.filaments.has(key)) continue;
       const f = this.build(key, player, w.link, w.a, w.b, w.lane, take);
@@ -239,6 +240,17 @@ export class SynergyEngine {
       if (animate && isFresh) {
         const delay = 0.12 * n++;
         const { link, a, b } = w;
+        // Follow the first filament of each new link. The glass note in the
+        // recording lands at 710 ms, just as the far socket lights up at 500 ms.
+        if (this.audio && !sounded.has(link.id) && sounded.size < 3) {
+          const i = sounded.size;
+          const rate = [1, 1.122, 1.335][i]!;
+          sounded.add(link.id);
+          this.audio.play('synergy_link', {
+            volume: 0.72 - i * 0.12, rate, pitchJitter: 0.008, delay, offset: 0.71 - rate * 0.5,
+            pan: tablePan(slotCenter(player, a).x), panEnd: tablePan(slotCenter(player, b).x),
+          });
+        }
         f.tween = gsap
           .timeline({ delay })
           .to(f.opacity, { value: 1, duration: 0.15 }, 0)
@@ -251,11 +263,6 @@ export class SynergyEngine {
         f.progress.value = 1.04;
         f.opacity.value = 1;
       }
-    }
-    if (animate && fresh.length && this.audio) {
-      fresh.slice(0, 3).forEach((_, i) =>
-        this.audio!.play('synergy_link', { volume: 0.75 - i * 0.12, delay: 0.18 + i * 0.16, pan: player === 0 ? -0.45 : 0.45 }),
-      );
     }
     return fresh;
   }

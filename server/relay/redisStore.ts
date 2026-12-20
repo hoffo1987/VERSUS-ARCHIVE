@@ -1,35 +1,41 @@
 import { Redis } from 'ioredis';
-import { LOG_MAX, type LogEntry, type Peers, type RoomMeta, type Seat, type StoredEntry } from '../../src/net/protocol.js';
+import { LOG_MAX, type LogEntry, type Peers, type RoomMeta, type StoredEntry } from '../../src/net/protocol.js';
+import { parseTable } from '../../src/net/tableProtocol.js';
 import { PRESENCE_TTL_MS, ROOM_TTL_MS, parseEvent, type AppendResult, type Heartbeat, type RelayStore, type RoomEvent, type RoomRecord } from './store.js';
 
 /*
  * Redis layout (the {CODE} hash tag keeps a room's keys in one slot, so the scripts stay cluster-safe):
- *   va:{CODE}        HASH    v, seed, created, n0, n1, h0, h1, acts
+ *   va:{CODE}        HASH    v, seed, created, size, table, n0…n9, h0…h9, acts
  *   va:{CODE}:log    LIST    StoredEntry JSON, index = seq
- *   va:{CODE}:on0/1  STRING  connection id owning the seat's presence (PX = presence TTL)
+ *   va:{CODE}:onN    STRING  connection id owning the seat's presence (PX = presence TTL)
  *   va:{CODE}:ch     channel RoomEvent JSON (fan-out between relay instances)
  * Every room key expires ROOM_TTL_MS after the last write.
  */
 const K = {
   room: (c: string) => `va:{${c}}`,
   log: (c: string) => `va:{${c}}:log`,
-  on: (c: string, s: Seat) => `va:{${c}}:on${s}`,
+  on: (c: string, s: number) => `va:{${c}}:on${s}`,
   ch: (c: string) => `va:{${c}}:ch`,
 };
 
 const LUA_CREATE = `
 if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-redis.call('HSET', KEYS[1], 'v', ARGV[1], 'seed', ARGV[2], 'created', ARGV[3], 'n0', ARGV[4], 'h0', ARGV[5], 'acts', 0)
+redis.call('HSET', KEYS[1], 'v', ARGV[1], 'seed', ARGV[2], 'created', ARGV[3], 'n0', ARGV[4], 'h0', ARGV[5], 'acts', 0, 'size', ARGV[7], 'table', ARGV[8])
 redis.call('PEXPIRE', KEYS[1], ARGV[6])
 return 1`;
 
 const LUA_CLAIM = `
 if redis.call('EXISTS', KEYS[1]) == 0 then return -1 end
-if redis.call('HEXISTS', KEYS[1], 'h1') == 1 then return 0 end
-redis.call('HSET', KEYS[1], 'n1', ARGV[1], 'h1', ARGV[2])
-redis.call('PEXPIRE', KEYS[1], ARGV[3])
-if redis.call('EXISTS', KEYS[2]) == 1 then redis.call('PEXPIRE', KEYS[2], ARGV[3]) end
-return 1`;
+local size = tonumber(redis.call('HGET', KEYS[1], 'size') or '2')
+for seat=1,size-1 do
+  if redis.call('HEXISTS', KEYS[1], 'h' .. seat) == 0 then
+    redis.call('HSET', KEYS[1], 'n' .. seat, ARGV[1], 'h' .. seat, ARGV[2])
+    redis.call('PEXPIRE', KEYS[1], ARGV[3])
+    if redis.call('EXISTS', KEYS[2]) == 1 then redis.call('PEXPIRE', KEYS[2], ARGV[3]) end
+    return seat
+  end
+end
+return 0`;
 
 // compare-and-append + publish in one atomic step: every instance sees entries in log order
 const LUA_APPEND = `
@@ -45,23 +51,26 @@ redis.call('PEXPIRE', KEYS[2], ARGV[3])
 redis.call('PUBLISH', ARGV[4], '{"e":"entry","seq":' .. (n - 1) .. ',"entry":' .. ARGV[2] .. '}')
 return {n - 1, acts}`;
 
-// KEYS: room, own presence, other presence, log → {owned, log length, other online} (-1 = no room)
+// Every key is supplied explicitly so this remains safe for a cluster.
 const LUA_HEARTBEAT = `
-if redis.call('EXISTS', KEYS[1]) == 0 then return {-1, 0, 0} end
-local cur = redis.call('GET', KEYS[2])
+if redis.call('EXISTS', KEYS[1]) == 0 then return {-1, 0} end
+local own = KEYS[3 + tonumber(ARGV[3])]
+local cur = redis.call('GET', own)
 local owned = 1
-if cur and cur ~= ARGV[1] then owned = 0 else redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2]) end
-return {owned, redis.call('LLEN', KEYS[4]), redis.call('EXISTS', KEYS[3])}`;
+if cur and cur ~= ARGV[1] then owned = 0 else redis.call('SET', own, ARGV[1], 'PX', ARGV[2]) end
+local result = {owned, redis.call('LLEN', KEYS[2])}
+for i=3,#KEYS do result[#result+1] = redis.call('EXISTS', KEYS[i]) end
+return result`;
 
 const LUA_CLEAR = `
 if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('DEL', KEYS[1]) return 1 end
 return 0`;
 
 interface Scripts {
-  vaCreate(room: string, v: number, seed: number, created: number, n0: string, h0: string, ttl: number): Promise<number>;
+  vaCreate(room: string, v: number, seed: number, created: number, n0: string, h0: string, ttl: number, size: number, table: string): Promise<number>;
   vaClaim(room: string, log: string, n1: string, h1: string, ttl: number): Promise<number>;
   vaAppend(room: string, log: string, expect: string, json: string, ttl: number, ch: string, max: number): Promise<[number, number]>;
-  vaHeartbeat(room: string, on: string, other: string, log: string, conn: string, ttl: number): Promise<[number, number, number]>;
+  vaHeartbeat(count: number, ...args: (string | number)[]): Promise<[number, number, ...number[]]>;
   vaClear(on: string, conn: string): Promise<number>;
 }
 
@@ -80,28 +89,31 @@ export class RedisStore implements RelayStore {
     r.defineCommand('vaCreate', { numberOfKeys: 1, lua: LUA_CREATE });
     r.defineCommand('vaClaim', { numberOfKeys: 2, lua: LUA_CLAIM });
     r.defineCommand('vaAppend', { numberOfKeys: 2, lua: LUA_APPEND });
-    r.defineCommand('vaHeartbeat', { numberOfKeys: 4, lua: LUA_HEARTBEAT });
+    r.defineCommand('vaHeartbeat', { lua: LUA_HEARTBEAT });
     r.defineCommand('vaClear', { numberOfKeys: 1, lua: LUA_CLEAR });
     r.on('error', (err) => console.error('[relay] redis:', err.message));
     this.cmd = r as Redis & Scripts;
   }
 
   async createRoom(meta: RoomMeta, tokenHash0: string): Promise<boolean> {
-    const ok = await this.cmd.vaCreate(K.room(meta.code), meta.v, meta.seed, meta.created, meta.names[0], tokenHash0, ROOM_TTL_MS);
+    const ok = await this.cmd.vaCreate(K.room(meta.code), meta.v, meta.seed, meta.created, meta.names[0], tokenHash0,
+      ROOM_TTL_MS, meta.names.length, JSON.stringify(meta.table ?? null));
     return ok === 1;
   }
 
-  async claimSeat1(code: string, tokenHash1: string, name: string): Promise<'ok' | 'full' | 'missing'> {
-    const r = await this.cmd.vaClaim(K.room(code), K.log(code), name, tokenHash1, ROOM_TTL_MS);
-    return r === 1 ? 'ok' : r === 0 ? 'full' : 'missing';
+  async claimSeat(code: string, tokenHash: string, name: string): Promise<number | 'full' | 'missing'> {
+    const r = await this.cmd.vaClaim(K.room(code), K.log(code), name, tokenHash, ROOM_TTL_MS);
+    return r > 0 ? r : r === 0 ? 'full' : 'missing';
   }
 
   async getRoom(code: string): Promise<RoomRecord | null> {
     const [h, len] = await Promise.all([this.cmd.hgetall(K.room(code)), this.cmd.llen(K.log(code))]);
     if (!h || !h.h0) return null;
+    const table = parseTable(JSON.parse(h.table || 'null')) ?? undefined;
+    const names = Array.from({ length: table?.seats ?? 2 }, (_, i) => h['n' + i] ?? '');
     return {
-      meta: { code, v: Number(h.v), seed: Number(h.seed), created: Number(h.created), names: [h.n0 ?? '', h.n1 ?? ''] },
-      seats: [h.h0 ?? null, h.h1 ?? null],
+      meta: { code, v: Number(h.v), seed: Number(h.seed), created: Number(h.created), names, table },
+      seats: names.map((_, i) => h['h' + i] ?? null),
       acts: Number(h.acts ?? 0),
       length: len,
     };
@@ -126,31 +138,24 @@ export class RedisStore implements RelayStore {
     return raw.map((json, i) => ({ ...(JSON.parse(json) as StoredEntry), seq: from + i }));
   }
 
-  async claimPresence(code: string, seat: Seat, conn: string): Promise<void> {
+  async claimPresence(code: string, seat: number, conn: string): Promise<void> {
     await this.cmd.set(K.on(code, seat), conn, 'PX', PRESENCE_TTL_MS);
   }
 
-  async heartbeat(code: string, seat: Seat, conn: string): Promise<Heartbeat | null> {
-    const other: Seat = seat === 0 ? 1 : 0;
-    const [owned, length, otherOn] = await this.cmd.vaHeartbeat(
-      K.room(code),
-      K.on(code, seat),
-      K.on(code, other),
-      K.log(code),
-      conn,
-      PRESENCE_TTL_MS,
-    );
+  async heartbeat(code: string, seat: number, conn: string, size: number): Promise<Heartbeat | null> {
+    const keys = [K.room(code), K.log(code), ...Array.from({ length: size }, (_, i) => K.on(code, i))];
+    const [owned, length, ...online] = await this.cmd.vaHeartbeat(keys.length, ...keys, conn, PRESENCE_TTL_MS, seat);
     if (owned < 0) return null;
-    return { owned: owned === 1, length, peers: seat === 0 ? [true, otherOn === 1] : [otherOn === 1, true] };
+    return { owned: owned === 1, length, peers: online.map((value) => value === 1) };
   }
 
-  async clearPresence(code: string, seat: Seat, conn: string): Promise<boolean> {
+  async clearPresence(code: string, seat: number, conn: string): Promise<boolean> {
     return (await this.cmd.vaClear(K.on(code, seat), conn)) === 1;
   }
 
-  async presence(code: string): Promise<Peers> {
-    const [a, b] = await this.cmd.mget(K.on(code, 0), K.on(code, 1));
-    return [!!a, !!b];
+  async presence(code: string, size: number): Promise<Peers> {
+    const peers = await this.cmd.mget(...Array.from({ length: size }, (_, i) => K.on(code, i)));
+    return peers.map(Boolean);
   }
 
   async publish(code: string, ev: RoomEvent): Promise<void> {

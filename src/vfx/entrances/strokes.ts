@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { spriteMat } from '../signatures/kit';
 import type { EntranceContext } from '../types';
-import type { Stroke } from './score';
+import { wireSteps, type Stroke } from './score';
 
 /**
  * A stroke is drawn in the room. One indexed strip, with a bright spine and soft penumbra
@@ -14,7 +14,7 @@ const brushes = new Map<Brush, THREE.DataTexture>();
 function brush(style: Brush): THREE.DataTexture {
   const cached = brushes.get(style);
   if (cached) return cached;
-  const w = 128, h = 64;
+  const w = style === 'flame' ? 512 : 128, h = style === 'flame' ? 128 : 64;
   const rgba = new Uint8Array(w * h * 4);
   for (let x = 0; x < w; x++) {
     const t = x / (w - 1);
@@ -40,9 +40,23 @@ function brush(style: Brush): THREE.DataTexture {
         case 'silk':
           a = 0.82 * Math.exp(-d * 12) + 0.32 * edge + 0.32 * Math.exp(-Math.abs(v - curl - 0.28) * 22);
           break;
-        case 'flame':
-          a = edge * (0.62 + 0.36 * Math.sin(24 * v - 38 * t + 6 * curl)) + 0.7 * Math.exp(-Math.abs(v - curl) * 8);
+        case 'flame': {
+          // A narrow hot core sheds tongues which curl back into the slipstream.
+          // The two flanks break at different intervals, leaving little tongues
+          // of negative space and fine, detached threads in the outer third.
+          const off = v - 0.46 * curl;
+          const r = Math.abs(off);
+          const phase = t * (off < 0 ? 29 : 41) + r * 4.8 + 1.4 * Math.sin(14 * t - r * 5);
+          const fold = Math.sin(phase) + 0.46 * Math.sin(phase * 2.61 + 9 * r);
+          const body = 0.29 + fold * 0.146;
+          const lick = Math.abs(r - body - 0.21 - 0.099 * Math.sin(phase * 0.64));
+          const core = Math.exp(-r * 11);
+          a = (1 - 0.86 * d ** 3) * (
+            0.20 * edge + 0.91 * core + 0.59 * THREE.MathUtils.smoothstep(body - r, -0.035, 0.045)
+            + Math.exp(-lick * 31) * Math.max(0, 0.35 + 0.23 * fold)
+          );
           break;
+        }
       }
       const i = (y * w + x) * 4;
       rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
@@ -68,13 +82,15 @@ function vertices(s: Stroke): THREE.Vector3[] {
   const out = [knots[0]!];
   for (let i = 1; i < knots.length; i++) {
     const a = knots[i - 1]!, b = knots[i]!;
-    const n = Math.max(2, Math.ceil(a.distanceTo(b) * 28));
+    const n = wireSteps(s.path[i - 1]!, s.path[i]!);
     for (let j = 1; j <= n; j++) out.push(a.clone().lerp(b, j / n));
   }
   return out;
 }
 
 export function paint(ctx: EntranceContext, tl: gsap.core.Timeline, s: Stroke, color: THREE.Color): void {
+  // Reduced motion gets one continuous trace with no fork or re-illumination.
+  if (ctx.sm.rig.calm && s.electric && s.electric !== 'leader') return;
   const points = vertices(s);
   const n = points.length - 1;
   const at = s.at / 100, span = s.span / 100;
@@ -106,7 +122,7 @@ export function paint(ctx: EntranceContext, tl: gsap.core.Timeline, s: Stroke, c
     if (normal.dot(previous) < 0) normal.negate();
     previous.copy(normal);
     const taper = s.style === 'wire' ? 1 : Math.sin(t * Math.PI) ** (s.style === 'blade' ? 0.56 : 0.4);
-    normal.multiplyScalar(s.width * (s.style === 'blade' ? 0.0069 : 0.005) * taper);
+    normal.multiplyScalar(s.width * (s.style === 'flame' ? 0.009 : s.style === 'blade' ? 0.0069 : 0.005) * taper);
     for (const sign of [-1, 1]) {
       pos.push(p.x + sign * normal.x, p.y + sign * normal.y, p.z + sign * normal.z);
       uv.push(t, sign > 0 ? 1 : 0);

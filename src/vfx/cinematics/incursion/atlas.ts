@@ -33,7 +33,8 @@ function colourMap(name: string, repeat = false) {
 // Shared, mipmapped material maps in this character's lazy-loaded scene.
 export const [
   planetMap, west, faceMap, twill, district, irisMap, tailoring, hands, effortMap, bracer,
-  calmMap, filaments, cyclone, sash, bootMap, tensionMap, shoutMap, collarMap, velvet, fronts, tarmac, weft, profileMap,
+  calmMap, filaments, cyclone, sash, bootMap, tensionMap, shoutMap, collarMap, velvet, fronts, tarmac, weft, profileMap, dictionMap,
+  crownMap, hairlineMap, lockMap, corneaMap,
 ] = await Promise.all([
   loadPortraitImage('/assets/textures/incursion.webp').then(async (map) => {
     await fitDevice(map, true);
@@ -48,7 +49,8 @@ export const [
   colourMap('incursion-sash'), colourMap('incursion-boot'),
   colourMap('incursion-tension'), colourMap('incursion-shout'), colourMap('incursion-collar'),
   colourMap('incursion-velvet', true), colourMap('incursion-fronts'), colourMap('incursion-tarmac', true),
-  colourMap('incursion-weft'), colourMap('incursion-profile'),
+  colourMap('incursion-weft'), colourMap('incursion-profile'), colourMap('incursion-diction'),
+  colourMap('incursion-crown'), colourMap('incursion-hairline'), colourMap('incursion-lock'), colourMap('incursion-cornea'),
 ]);
 filaments.wrapS = filaments.wrapT = THREE.MirroredRepeatWrapping;
 fronts.wrapS = fronts.wrapT = THREE.MirroredRepeatWrapping;

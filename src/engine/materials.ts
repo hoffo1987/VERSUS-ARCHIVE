@@ -8,6 +8,8 @@ import {
   smoothstep,
   step,
   abs,
+  atan,
+  cos,
   fract,
   sin,
   max,
@@ -19,6 +21,7 @@ import {
   instanceIndex,
   uv,
   positionWorld,
+  positionGeometry,
   positionView,
   normalWorld,
   normalView,
@@ -44,11 +47,12 @@ import {
   bitangentView,
   clamp,
 } from 'three/tsl';
-import { n1, n2, fbm, cells, planarUV, shift } from './noise';
+import { n1, n2, fbm, planarUV, shift } from './noise';
+import { VAULT } from './vault';
 import { tableTextures } from './tableTextures';
 import { crisp, pixelScale } from './detail';
 import { MARKS_AREA, WEAR_TILE, tableMarks, tableWear } from './tableGraphics';
-import { PEDESTAL, PLINTH, TABLE, WORKS } from './layout';
+import { PEDESTAL, PLAYER_COLORS, PLINTH, SLOT_WELL, TABLE, WORKS, panelBounds, slotCenter } from './layout';
 import { DEVICE } from './device';
 
 /**
@@ -242,7 +246,7 @@ const KNURL_TILE: readonly [number, number] = [0.8, 0.2875];
  * Lift on the gunmetal's albedo. The pack's base (#2B3036) is the colour the chassis shows in its render; as the
  * reflectance of a 0.88 metal under this vault's dim environment it would read as black plastic.
  */
-const CHASSIS_GAIN = 3.4;
+const CHASSIS_GAIN = 2.95;
 const KNURL_GAIN = 2.0;
 
 /**
@@ -403,20 +407,29 @@ export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.M
   const bare = steel.mul(CHASSIS_GAIN).mul(wear.mul(0.9).add(1.0)).mul(faced.mul(0.16).add(1.0)).mul(used.g.mul(0.22).add(1.0));
   // a milled groove is dark, a laser's mark frosted and pale, enamel its own colour
   const cut = bare.mul(float(1.0).sub(groove.mul(0.66)));
-  const frosted = mix(cut, cut.mul(2.3).add(0.03), etch.mul(0.85));
+  const frosted = mix(cut, cut.mul(2.5).add(0.07), etch);
   const col = mix(frosted, enamelAt(p).mul(0.85), enamel.mul(0.92));
-  m.colorNode = col;
+  // Contact on the fixed chassis. The ring and the step below the plate occlude the light even in MSAA,
+  // where there is no screen-space AO. Keep their penumbra out of the dial itself.
+  const plate = WORKS.plaque;
+  const dPlate = boxDistance(p.xz, 0, plate.z, plate.w * 0.5 + 0.1, plate.d * 0.5 + 0.1);
+  const foot = smoothstep(0.13, -0.035, dPlate).mul(0.52).add(smoothstep(1.63, 1.4, r).mul(0.64));
+  const open = float(1).sub(foot.mul(top));
+  m.colorNode = col.mul(open);
+  m.aoNode = open;
   // satin: the map's roughness streaks at a third of their swing, the unresolved strokes a little rougher
-  const rough = mix(mix(float(0.36), float(0.46), ahr.b), float(0.25), wear)
+  const rough = mix(mix(float(0.29), float(0.45), ahr.b), float(0.21), wear)
     .add(strokes.lost.mul(stroked).mul(0.05))
     .add(used.r.mul(0.2))
     .sub(used.g.mul(0.12))
     .add(groove.mul(0.2));
-  m.roughnessNode = mix(mix(rough, float(0.7), etch.mul(0.9)), float(0.34), enamel).clamp(0.16, 0.9);
+  // Bead blasted slope: it faces the two side spots squarely in the low shots.
+  const apron = smoothstep(2.94, 3.03, p.z).mul(top);
+  m.roughnessNode = mix(mix(rough, float(0.7), etch.mul(0.9)), float(0.34), enamel).add(apron.mul(0.16)).clamp(0.16, 0.9);
   m.metalnessNode = mix(float(0.88), float(0.15), enamel);
   // the relief: the strokes, a whisper of the map's waves and scratches, the grooves cut in them
   m.normalNode = proceduralBump(
-    strokes.height.mul(stroked).add(ahr.g.mul(0.0012)).sub(groove.mul(0.0032)).add(turning.mul(0.0005)).add(etch.mul(0.0003)),
+    strokes.height.mul(stroked).add(ahr.g.mul(0.0012)).sub(groove.mul(0.0032)).add(turning.mul(0.00013)).add(etch.mul(0.0003)),
     1.0,
   );
   if (brushed) {
@@ -428,7 +441,7 @@ export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.M
     const across = normalViewGeometry.cross(cameraViewMatrix.mul(vec4(along, 0.0)).xyz) as unknown as Vec3Node;
     const dir = vec2(dot(across, tangentView as unknown as Vec3Node), dot(across, bitangentView as unknown as Vec3Node));
     const facing = smoothstep(0.1, 0.45, abs(dot(normalViewGeometry, positionViewDirection)));
-    const strength = strokes.lost.mul(0.3).add(0.45).mul(stroked).mul(float(1).sub(max(enamel, etch))).mul(facing);
+    const strength = strokes.lost.mul(0.3).add(0.45).mul(stroked).mul(float(1).sub(max(enamel, etch))).mul(facing).mul(float(1).sub(apron.mul(0.7)));
     // (meshes without their own tangents stay isotropic: see TangentAnisotropicMaterial)
     (m as THREE.MeshPhysicalNodeMaterial).anisotropyNode = dir.div(max(length(dir), 1e-4)).mul(strength);
   }
@@ -437,6 +450,19 @@ export function gunmetalMaterial(detail: SurfaceDetail = surfaceDetail): THREE.M
   m.emissiveNode = frontFill(col, 0.9).add(wave);
   m.name = 'gunmetal';
   return m;
+}
+
+/** Fold the mirrored decks and find the nearest collar in each row. Limit the repeat at the outermost
+ * centre so the empty shoulders take no phantom shadow. Distances include the collar's rounded shoulder. */
+function collarDistance(p: Vec3Node, first: number, last: number): FloatNode {
+  const a = slotCenter(1, first);
+  const b = slotCenter(1, last);
+  const pitch = (a.x - b.x) / (last - first);
+  const x = abs(p.x);
+  const i = x.sub(b.x).div(pitch).round().clamp(0, last - first);
+  const q = vec2(x.sub(i.mul(pitch)), p.z);
+  const radius = 0.096;
+  return boxDistance(q, b.x, b.z, SLOT_WELL.W * 0.5 - 0.038, SLOT_WELL.H * 0.5 - 0.038).sub(radius);
 }
 
 /**
@@ -451,7 +477,13 @@ export function creamCompositeMaterial(seamZ: number, detail: SurfaceDetail = su
   const albedo = tiled(t.creamAlbedo, q, CREAM_TILE, detail);
   const ahr = tiled(t.creamAhr, q, CREAM_TILE, detail);
   const face = step(0.5, normalWorld.y);
-  const seam = aaLine(abs(p.z.sub(seamZ)), 0.007).mul(face);
+  const seam = aaLine(abs(p.z.sub(seamZ)), 0.012).mul(face);
+  const b = panelBounds(1);
+  const deckEdge = min(min(abs(p.x).sub(b.x0), float(b.x1).sub(abs(p.x))), float(b.z1).sub(abs(p.z)));
+  const d = min(collarDistance(p, 0, 3), collarDistance(p, 4, 6));
+  const shadow = exp(d.max(0).mul(-19)).mul(0.36).add(smoothstep(0.018, 0.0, d).mul(0.27));
+  const gasket = smoothstep(0.06, 0.0, deckEdge).mul(0.23);
+  const open = float(1).sub(shadow.add(gasket).mul(face));
   // the arrises of the plates and of the wells cut in them are handled smooth: a shade lighter, a little glossier
   const wear = smoothstep(0.08, 0.4, length(fwidth(normalWorld)));
   // silk-screened on the plates: graphite ink for the measures and the legends, the seat's colour for its marks;
@@ -459,10 +491,11 @@ export function creamCompositeMaterial(seamZ: number, detail: SurfaceDetail = su
   const marks = marksAt(p).mul(face);
   const used = wearAt(q);
   const plain = albedo.rgb.mul(ahr.r).mul(float(1).sub(seam.mul(0.62))).mul(wear.mul(0.16).add(1.0)).mul(float(1.0).sub(used.b.mul(0.05)));
-  const printed = mix(plain, vec3(0.085, 0.082, 0.08), marks.g.mul(0.8));
+  const printed = mix(plain, vec3(0.043, 0.038, 0.035), marks.g);
   const col = mix(printed, enamelAt(p).mul(0.9), marks.b.mul(0.92)).mul(float(1.0).sub(marks.r.mul(0.5)));
   const inked = max(marks.g, marks.b);
-  m.colorNode = col;
+  m.colorNode = col.mul(open);
+  m.aoNode = open;
   // matte composite; the ink is a shade glossier, and so is wherever a hand has been
   m.roughnessNode = mix(float(0.68), float(0.82), ahr.b).add(seam.mul(0.1)).sub(wear.mul(0.22)).sub(inked.mul(0.16)).sub(used.r.mul(0.14)).clamp(0.3, 0.95);
   m.normalNode = proceduralBump(ahr.g.mul(0.006).sub(seam.mul(0.004)).sub(marks.r.mul(0.003)).add(inked.mul(0.0004)), 1.0);
@@ -500,8 +533,9 @@ export function darkSteelMaterial(): THREE.MeshStandardNodeMaterial {
   const grain = n2(q.mul(90.0)).mul(detailFade(pixelFootprint(p), 90.0));
   const cloud = n1(q.mul(2.6));
   const col = color('#565A62').mul(float(1.0).add(grain.mul(0.05)).add(cloud.mul(0.06)));
-  m.colorNode = col;
-  m.roughnessNode = float(0.42).add(grain.mul(0.05)).add(cloud.mul(0.05)).clamp(0.3, 0.6);
+  const apron = smoothstep(TABLE.chamferZ, TABLE.chamferZ + 0.08, p.z).mul(smoothstep(-0.49, -0.37, p.y));
+  m.colorNode = col.mul(float(1).sub(apron.mul(0.53)));
+  m.roughnessNode = float(0.42).add(grain.mul(0.05)).add(cloud.mul(0.05)).add(apron.mul(0.21)).clamp(0.3, 0.7);
   m.emissiveNode = frontFill(col, 0.7);
   m.name = 'dark-steel';
   return m;
@@ -518,10 +552,16 @@ export function brassPlaqueMaterial(overlay: THREE.Texture): THREE.MeshPhysicalN
   const albedo = crisp(texture(t.plaqueAlbedo));
   const orm = crisp(texture(t.plaqueOrm));
   const ink = crisp(texture(overlay));
-  m.colorNode = mix(albedo.rgb.mul(orm.r), ink.rgb, ink.a);
-  m.roughnessNode = mix(mix(float(0.24), float(0.68), orm.g), float(0.7), ink.a);
+  const field = smoothstep(0.38, 0.82, orm.b);
+  const brush = brushStrokes(positionWorld.xz, pixelFootprint());
+  m.colorNode = mix(albedo.rgb.mul(orm.r).mul(vec3(1.26, 1.32, 1.48)), ink.rgb, ink.a);
+  m.roughnessNode = mix(mix(float(0.24), float(0.55), orm.g), float(0.72), ink.a);
   m.metalnessNode = mix(orm.b.mul(0.95), float(0.45), ink.a);
-  m.normalNode = normalMap(crisp(texture(t.plaqueNormal)), vec2(0.7, 0.7));
+  // The deep cut belongs to the lettering. The same normal strength on the surrounding brass made every
+  // hairline scratch a gouge. Let the brushed field catch the box as a single satin reflection.
+  const strength = mix(float(0.6), float(0.16), field);
+  const struck = normalMap(crisp(texture(t.plaqueNormal)), vec2(strength));
+  m.normalNode = struck.add(proceduralBump(brush.height.mul(field).sub(ink.a.mul(0.0009))).sub(normalView)).normalize();
   m.name = 'brass-plaque';
   return m;
 }
@@ -542,10 +582,12 @@ export function dialDiscMaterial(legend: THREE.Texture): THREE.MeshPhysicalNodeM
   const orm = crisp(texture(t.dialOrm, q));
   const ink = crisp(texture(legend));
   // the key spot sits right above the disc: its albedo is held under paper white so the steel never clips
-  m.colorNode = mix(albedo.rgb.mul(orm.r).mul(0.7), ink.rgb, ink.a);
-  m.roughnessNode = mix(orm.g.clamp(0.22, 0.55), float(0.6), ink.a);
+  m.colorNode = mix(albedo.rgb.mul(orm.r).mul(0.94), ink.rgb, ink.a);
+  m.roughnessNode = mix(orm.g.clamp(0.29, 0.53), float(0.68), ink.a);
   m.metalnessNode = mix(orm.b.mul(0.92), float(0.5), ink.a);
-  m.normalNode = normalMap(crisp(texture(t.dialNormal, q)), vec2(0.9, 0.9));
+  const steel = smoothstep(0.5, 0.9, orm.b);
+  const strength = mix(float(0.46), float(0.065), steel);
+  m.normalNode = normalMap(crisp(texture(t.dialNormal, q)), vec2(strength));
   m.name = 'dial-disc';
   return m;
 }
@@ -556,10 +598,10 @@ const GLASS_VIAS = 16;
 
 /** Region of a well's pane kept clear for its legend, in world units from the pane's centre (z < 0 = back). */
 export interface GlassQuietZone {
-  /** The dial ring around the key digit. */
-  ring: { z: number; r: number };
-  /** The category code's plate (half width, half height). */
-  plate: { z: number; hw: number; hh: number };
+  /** Dial centre z and radius, in the coordinates of the pane. */
+  ring: Vec2Node;
+  /** Category plate centre z, half width, half height. */
+  plate: Vec3Node;
 }
 
 /**
@@ -615,8 +657,8 @@ export function circuitGlassMaterial(
   const e = abs(u.sub(0.5)).mul(2.0);
   const toEdge = min(float(1).sub(e.x).mul(size.w / 2), float(1).sub(e.y).mul(size.h / 2));
   // the legend's quiet zone: a disc for the dial ring, a rounded box for the code plate
-  const ringD = length(vec2(px, pz.sub(quiet.ring.z))).sub(quiet.ring.r);
-  const plateQ = abs(vec2(px, pz.sub(quiet.plate.z))).sub(vec2(quiet.plate.hw, quiet.plate.hh));
+  const ringD = length(vec2(px, pz.sub(quiet.ring.x))).sub(quiet.ring.y);
+  const plateQ = abs(vec2(px, pz.sub(quiet.plate.x))).sub(quiet.plate.yz);
   const plateD = length(max(plateQ, 0.0)).add(min(max(plateQ.x, plateQ.y), 0.0));
   const clear = smoothstep(0.0, 0.07, min(ringD, plateD));
   // traces: full in a band along the rim, a whisper in the field, almost nothing behind the legend
@@ -628,12 +670,15 @@ export function circuitGlassMaterial(
   const cornerX = smoothstep(0.26, 0.2, float(1).sub(e.x).mul(size.w / 2));
   const cornerZ = smoothstep(0.26, 0.2, float(1).sub(e.y).mul(size.h / 2));
   const corners = cornerX.mul(cornerZ);
-  const rim = outer.mul(corners.mul(0.9).add(0.55)).add(inner);
-  const body = exp(toEdge.mul(-9.0)).mul(0.2).add(0.035);
+  const rim = outer.mul(corners.mul(1.1).add(0.88)).add(inner);
+  // Light through a ground edge: a bright narrow bevel, then a soft coloured pool in the glass.
+  // A second falloff at the very lip puts it under the steel throat.
+  const bevel = smoothstep(0.022, 0.041, toEdge).mul(smoothstep(0.095, 0.04, toEdge));
+  const body = exp(toEdge.mul(-10.0)).mul(0.36).add(0.049).add(bevel.mul(0.19));
   const breath = mix(float(1.0), sin(time.mul(pulse)).mul(0.3).add(0.7), step(0.001, pulse));
   const lvl = level.mul(breath);
   const frame = traces.rgb.mul(traceGain);
-  const glow = frame.add(hue.mul(rim.add(body))).add(hue.mul(via).mul(clear).mul(0.05));
+  const glow = frame.mul(0.87).add(hue.mul(rim.add(body))).add(hue.mul(via).mul(clear).mul(0.065));
   const hot = vec3(1.0, 0.93, 0.86).mul(luminance(frame).add(rim.mul(0.25))).mul(lvl.sub(2.2).max(0.0).mul(0.3));
   // the pointer over the table: the circuit wakes in a pool under it, traces first
   const reach = positionWorld.xz.sub(TABLE_POINTER.at);
@@ -647,13 +692,16 @@ export function circuitGlassMaterial(
   // the pack's albedo draws the circuit already lit: under the smoked pane a trace is plated metal, dark and nearly
   // grey. Its light is the emissive's alone, and follows the slot's state (a free well at rest stays dark)
   const raw = albedo.rgb.mul(orm.r).mul(field);
-  m.colorNode = mix(vec3(luminance(raw)), raw, 0.22).mul(0.32);
-  m.roughnessNode = orm.g.clamp(0.1, 0.28);
+  const tint = color(player === 0 ? '#491311' : '#102A4F');
+  m.colorNode = mix(vec3(luminance(raw)), raw, 0.38).mul(0.35).add(tint.mul(band.mul(0.5).add(0.26)));
+  m.roughnessNode = orm.g.clamp(0.13, 0.28).add(bevel.mul(0.16));
+  m.aoNode = smoothstep(0.012, 0.052, toEdge).mul(0.76).add(0.24);
   m.emissiveNode = glow.mul(lvl).add(hot).add(woken).add(surge).mul(ambient);
-  m.normalNode = normalMap(crisp(texture(maps.normal, q)), vec2(0.5, 0.5));
+  m.normalNode = normalMap(crisp(texture(maps.normal, q)), vec2(0.23, 0.23));
   // the pane has been touched: smears and a fingerprint or two dull its polish, hairlines catch the lamp
   const used = wearAt(positionWorld.xz.mul(1.35));
-  m.clearcoatRoughnessNode = float(0.05).add(used.r.mul(0.42)).add(used.g.mul(0.16)).clamp(0.04, 0.5);
+  m.clearcoatRoughnessNode = float(0.085).add(used.r.mul(0.42)).add(used.g.mul(0.16)).clamp(0.04, 0.5);
+  m.clearcoatNormalNode = proceduralBump(bevel.mul(0.0024));
   m.name = 'circuit-glass';
   return m;
 }
@@ -739,7 +787,7 @@ export function brassMaterial(
   let streakCoord: THREE.Node<'vec2'>;
   if (axis === 'x') streakCoord = vec2(p.x.mul(1.4), p.y.add(p.z).mul(185.0));
   else if (axis === 'z') streakCoord = vec2(p.z.mul(1.4), p.y.add(p.x).mul(185.0));
-  else streakCoord = vec2(length(vec2(p.x, p.z)).mul(230.0), p.y.mul(45.0));
+  else streakCoord = vec2(length(vec2(p.x.sub(PEDESTAL.x), p.z.sub(PEDESTAL.z))).mul(230.0), p.y.mul(45.0));
   // band-limited: resolved, the strokes are hairlines; unresolved they would beat into coarse zebra bands
   const streak = n2(streakCoord).mul(detailFade(fp, 185.0));
   const fineStreak = n2(shift(streakCoord, 0.41, 0.17).mul(2.3)).mul(detailFade(fp, 420.0));
@@ -755,10 +803,13 @@ export function brassMaterial(
   const wearTone = mix(vec3(1.0, 1.0, 1.0), aged.rgb.mul(vec3(1 / ref.r, 1 / ref.g, 1 / ref.b)), 0.5);
   const baseCol = wearTone.mul(vec3(own.r, own.g, own.b));
   const warmEdge = color('#DEC089').mul(fres.mul(0.16));
-  m.colorNode = baseCol.mul(float(1.04).add(streak.mul(0.04)).add(fineStreak.mul(0.02)).sub(patina)).add(warmEdge);
+  m.colorNode = baseCol.mul(vec3(1.32, 1.36, 1.48)).mul(float(1.04).add(streak.mul(0.04)).add(fineStreak.mul(0.02)).sub(patina)).add(warmEdge);
   // handled brass: grease where it was touched, hairlines where something slid over it
   const used = wearAt(planarUV(p));
-  m.roughnessNode = float(0.2).add(agedAhr.b.mul(0.14)).add(streak.mul(0.03)).add(patina).add(used.r.mul(0.16)).sub(used.g.mul(0.06)).clamp(0.12, 0.6);
+  const splay = smoothstep(TABLE.chamferZ, TABLE.chamferZ + 0.08, p.z).mul(smoothstep(-0.49, -0.37, p.y));
+  m.colorNode = m.colorNode.mul(float(1).sub(splay.mul(0.44)));
+  m.roughnessNode = float(0.2).add(agedAhr.b.mul(0.14)).add(streak.mul(0.03)).add(patina).add(used.r.mul(0.16)).sub(used.g.mul(0.06)).add(splay.mul(0.31)).clamp(0.12, 0.7);
+  m.clearcoatRoughnessNode = float(0.24).add(splay.mul(0.37));
   m.normalNode = proceduralBump(streak.mul(0.0004).add(fineStreak.mul(0.00012)).add(agedAhr.g.mul(0.0014)), 1.0);
   m.name = 'brass';
   return m;
@@ -786,17 +837,38 @@ export function milledSteelMaterial(center: readonly [number, number] = [0, 0]):
   const fineRings = mix(float(0.5), sin(r.mul(1100.0)).mul(0.5).add(0.5), fineFade);
   const n = n1(planarUV(p).mul(32.0));
   const fres = float(1.0).sub(abs(dot(normalView, positionViewDirection))).pow(3.0);
+  // Only the moving land between the tooth roots and the light guide is graduated. The angle belongs
+  // to the stock itself, so the scale and the teeth can never slide out of register. A cosine repeats
+  // across the atan seam. Fade the two scales independently once their pitch becomes sub-pixel.
+  const phi = atan(positionGeometry.z, positionGeometry.x);
+  const land = smoothstep(1.02, 1.032, r).mul(smoothstep(1.109, 1.1, r)).mul(smoothstep(0.91, 1, normalWorld.y));
+  const small = smoothstep(0.69, 0.96, cos(phi.mul(144))).mul(smoothstep(1.065, 1.075, r)).mul(detailFade(fp, 22));
+  const major = smoothstep(0.944, 0.995, cos(phi.mul(36))).mul(detailFade(fp, 5.5));
+  const line = max(small, major).mul(land);
+  const ink = max(line, aaLine(abs(r.sub(1.104)), 0.0068));
   m.colorNode = color('#9498A0')
     .mul(float(0.92).add(rings.mul(0.08)).add(fineRings.mul(0.03)).add(n.mul(0.03)))
-    .add(color('#C8D0DC').mul(fres.mul(0.1)));
+    .add(color('#C8D0DC').mul(fres.mul(0.1))).mul(float(1).sub(ink.mul(0.97)));
   m.roughnessNode = float(0.16)
     .add(rings.mul(0.09))
     .add(n.mul(0.03))
     .add(float(1.0).sub(ringFade).mul(0.05))
-    .clamp(0.09, 0.42);
-  m.normalNode = proceduralBump(rings.mul(0.0008).add(fineRings.mul(0.00025)).add(n.mul(0.0006)), 1.0);
+    .add(ink.mul(0.45)).clamp(0.09, 0.8);
+  m.clearcoatNode = float(0.23).mul(float(1).sub(ink));
+  m.normalNode = proceduralBump(rings.mul(0.00027).add(fineRings.mul(0.00009)).add(n.mul(0.00038)).sub(ink.mul(0.001)), 1.0);
   m.name = 'milled-steel';
   return m;
+}
+
+/**
+ * Mineral variation shared by the slab floor, wall and plinth. The scan is linear data with its mean removed.
+ * The second read is rotated and at a different scale, so a dark pore never repeats in adjacent panels.
+ */
+function aggregate(q: Vec2Node, detail: SurfaceDetail): FloatNode {
+  const map = tableTextures().concrete;
+  const coarse = texture(map, q.mul(0.135)).r.sub(0.476);
+  if (detail === 'lite') return coarse;
+  return coarse.add(texture(map, vec2(q.y, q.x.negate()).mul(0.39).add(0.36)).r.sub(0.476).mul(0.65));
 }
 
 /**
@@ -823,27 +895,35 @@ export function andoConcreteMaterial(tint = '#5C5A55'): THREE.MeshStandardNodeMa
   const hole = smoothstep(0.035, 0.02, hd);
   const holeRim = smoothstep(0.052, 0.035, hd).sub(hole).mul(0.55);
   const q = vec2(pu, pv);
-  const blotch = fbm(q.mul(0.7));
-  const grain = n2(vec2(pu.mul(6.0), pv.mul(38.0))).mul(0.04);
-  const pores = smoothstep(0.13, 0.05, cells(shift(q, 0.21, 0.63).mul(22.0)));
+  const blotch = n1(q.mul(0.64));
+  const grain = aggregate(q, surfaceDetail);
+  const pores = smoothstep(-0.06, -0.18, grain);
   const base = color(tint);
   const shade = float(1.0)
-    .add(blotch.mul(0.13))
-    .add(grain)
+    .add(blotch.mul(0.25))
+    .add(grain.mul(3.2))
     .sub(seam.mul(0.38))
     .sub(hole.mul(0.78))
     .add(holeRim.mul(0.09))
-    .sub(pores.mul(0.18));
+    .sub(pores.mul(0.18)).max(0.04);
   m.colorNode = base.mul(shade);
   m.roughnessNode = float(0.87).add(pores.mul(0.1)).sub(holeRim.mul(0.28)).clamp(0.45, 0.98);
   const height = blotch
     .mul(0.018)
-    .add(grain.mul(0.08))
+    .add(grain.mul(0.014))
     .sub(seam.mul(0.0042))
     .sub(hole.mul(0.006))
     .add(holeRim.mul(0.0018))
     .sub(pores.mul(0.005));
   m.normalNode = proceduralBump(height, 1.0);
+  // The foot strip faces the plinth. Light gathers in the two free lengths between the sloping stays
+  // and the return grille, then falls off under the overhang.
+  const y = max(p.y.sub(TABLE.floorY + PLINTH.footH), 0);
+  const plinth = smoothstep(PLINTH.w / 2 + 0.1, PLINTH.w / 2, abs(p.x))
+    .mul(smoothstep(PLINTH.d / 2 + 0.1, PLINTH.d / 2, abs(p.z.sub(PLINTH.z))));
+  const pool = exp(abs(p.x).sub(2.83).div(y.mul(0.9).add(0.71)).pow2().negate());
+  const rise = exp(y.mul(-2.75)).mul(pool.mul(10.6).add(1.42)).mul(plinth);
+  m.emissiveNode = base.mul(shade).mul(color('#FFBC72')).mul(rise).mul(TABLE_LIGHT.foot);
   m.name = 'ando-concrete';
   return m;
 }
@@ -869,7 +949,7 @@ function floorOcclusion(q: Vec2Node): FloatNode {
   const walls = float(1)
     .sub(exp(max(q.y.add(16.64), 0.0).div(-0.6)).mul(0.45))
     .mul(float(1).sub(exp(max(float(25.14).sub(ax), 0.0).div(-0.6)).mul(0.45)));
-  const back = min(boxDistance(vec2(ax, q.y), 8.5, -11.5, 0.87, 0.87), boxDistance(vec2(ax, q.y), 16, -11.5, 0.87, 0.87));
+  const back = min(boxDistance(vec2(ax, q.y), VAULT.pierX[0], VAULT.pierZ, 0.87, 0.87), boxDistance(vec2(ax, q.y), VAULT.pierX[1], VAULT.pierZ, 0.87, 0.87));
   const pillars = float(1)
     .sub(exp(max(back, 0.0).div(-0.45)).mul(0.5))
     .mul(float(1).sub(exp(max(boxDistance(vec2(ax, q.y), 19, 1.5, 0.75, 0.75), 0.0).div(-0.45)).mul(0.5)));
@@ -884,7 +964,8 @@ function footSpill(q: Vec2Node): FloatNode {
   const d = max(boxDistance(q, 0, PLINTH.z, PLINTH.footW / 2, PLINTH.footD / 2), 0.0);
   const backEdge = PLINTH.z - PLINTH.d / 2;
   const lit = smoothstep(backEdge - 0.3, backEdge + 0.6, q.y);
-  return smoothstep(0.0, 0.3, d).mul(exp(d.div(-0.65))).mul(lit).mul(TABLE_LIGHT.foot) as unknown as FloatNode;
+  const pools = exp(abs(q.x).sub(2.83).div(d.mul(0.48).add(0.65)).pow2().negate());
+  return smoothstep(0.0, 0.21, d).mul(exp(d.div(-0.77))).mul(lit).mul(pools.mul(1.9).add(1)).mul(TABLE_LIGHT.foot) as unknown as FloatNode;
 }
 
 /**
@@ -914,8 +995,50 @@ function fasciaMirror(rough: FloatNode): Vec3Node {
   const cos = clamp(v.y.negate(), 0.0, 1.0);
   const fresnel = float(1).sub(cos).pow(5.0).mul(0.96).add(0.04);
   const glossy = smoothstep(0.75, 0.3, rough);
-  return color('#FFD9AE')
-    .mul(wash.mul(span).mul(heading).mul(fresnel).mul(glossy).mul(TABLE_LIGHT.frontFill).mul(0.55)) as unknown as Vec3Node;
+  const cove = color('#FFD4A0').mul(wash.mul(span).mul(heading).mul(fresnel).mul(1.25));
+  // The brass feet and the two coloured nameplates reflected in the sealant. Intersect the ray
+  // with their horizontal planes. In plan the blur grows along the viewer's line of sight.
+  const toEye = max(cameraPosition.y.sub(TABLE.floorY), 0.15);
+  const slope = ray.xz.div(toEye);
+  const foot = p.xz.add(slope.mul(PLINTH.footH + 0.12));
+  const along = foot.y.sub(PLINTH.z + PLINTH.footD / 2);
+  const reach = smoothstep(0.31, 0, cos).mul(1.1).add(1.75);
+  const taper = exp(max(along, 0).div(reach).negate()).mul(smoothstep(-0.65, 0.38, along));
+  const width = max(along, 0).mul(0.075).add(rough.mul(0.78)).add(0.055);
+  const dx = abs(foot.x);
+  const streak = min(dx, min(abs(dx.sub(5.18)), abs(dx.sub(PLINTH.footW / 2 - 0.12))));
+  const gold = color('#FFB35F').mul(taper).mul(exp(streak.div(width).pow2().negate())).mul(0.34);
+  const rail = p.xz.add(slope.mul(WORKS.top - TABLE.floorY));
+  const spot = vec2(abs(rail.x).sub(4.76).div(1.1), rail.y.sub(2.7).div(2.35));
+  const tint = mix(color(PLAYER_COLORS[0]), color(PLAYER_COLORS[1]), step(0, rail.x));
+  const enamel = tint.mul(exp(dot(spot, spot).negate())).mul(smoothstep(0.87, 0.25, cos)).mul(0.145);
+  return cove.add(gold).add(enamel).mul(glossy).mul(TABLE_LIGHT.frontFill) as unknown as Vec3Node;
+}
+
+/** Footlights on the aisle grates and stone piers, and the light of the piers reflected in the floor.
+ * The reflected ray meets the vertical plane of the pier faces. The long streaks follow the viewer,
+ * broken by the roughness of the stone, even with no SSR or when the lamps are out of frame. */
+function floorLamps(q: Vec2Node, grain: FloatNode, rough: FloatNode): Vec3Node {
+  const ax = abs(q.x);
+  const pierX = (x: FloatNode) => min(abs(x.sub(VAULT.pierX[0])), abs(x.sub(VAULT.pierX[1])));
+  const dx = pierX(ax);
+  const dz = q.y.sub(VAULT.pierLightZ);
+  const d2 = dx.mul(dx).add(dz.mul(dz));
+  const pier = float(0.23).div(d2.mul(2.4).add(0.32));
+  const aisle = vec2(ax.sub(VAULT.aisleX), q.y.sub(q.y.div(6).round().clamp(-1, 1).mul(6)).mul(0.66));
+  const side = float(0.28).div(dot(aisle, aisle).add(0.45));
+  const v = positionWorld.sub(cameraPosition).normalize();
+  const z = VAULT.pierZ + 0.75;
+  const t = max(q.y.sub(z), 0).div(max(v.z.negate(), 0.001));
+  const x = abs(q.x.add(v.x.mul(t)));
+  const h = t.mul(v.y.negate());
+  const spread = h.mul(0.16).add(rough.mul(0.85));
+  const cone = exp(pierX(x).div(spread).pow2().negate()).mul(exp(h.mul(-0.57)))
+    .mul(smoothstep(0.2, 1.0, h)).mul(smoothstep(-0.08, -0.3, v.z));
+  const strip = smoothstep(0.26, 0.82, h).mul(exp(h.mul(-0.4))).mul(exp(pierX(x).div(spread.mul(0.43)).pow2().negate()));
+  const reflected = cone.mul(1.08).add(strip.mul(0.83).mul(smoothstep(-0.08, -0.3, v.z)));
+  const lit = pier.add(side).add(reflected).mul(grain.mul(4.3).add(1).clamp(0.28, 1.6));
+  return color('#FFC181').mul(lit).mul(TABLE_LIGHT.foot) as unknown as Vec3Node;
 }
 
 /**
@@ -941,20 +1064,36 @@ export function floorMaterial(detail: SurfaceDetail = surfaceDetail): THREE.Mesh
   const jz = min(tile.y, float(1.0).sub(tile.y));
   const jd = min(jx, jz);
   // 1-2 cm joints seen at grazing distance: pre-filtered so they read as steady hairlines, not dashes
-  const joint = aaLine(jd, 0.0045);
-  const brassInlay = aaLine(jd, 0.0016);
+  const joint = aaLine(jd, 0.006);
   const q = vec2(p.x, p.z);
+  // Two flush elliptical cuts around the table. Divide by the local slope so the inlay is as wide on
+  // the shoulders as at the ends. Pre-filtering keeps the far arc intact on a phone.
+  const axes = vec2(11.45, 6.85);
+  const v = q.div(axes);
+  const r = length(v).max(0.0001);
+  const dist = r.sub(1).mul(r).div(length(v.div(axes)).max(0.001));
+  const band = aaLine(abs(dist), 0.058);
+  const pin = aaLine(abs(dist.sub(0.155)), 0.014);
+  const edge = aaLine(abs(abs(dist).sub(0.052)), 0.02);
+  const cross = aaLine(min(abs(q.x), abs(q.y)), 0.044).mul(smoothstep(0.34, 0.32, abs(dist)));
+  const brassInlay = max(max(band, pin), cross);
   const blotch = fbm(q.mul(0.35));
-  const fine = n2(q.mul(42.0));
-  const stoneCol = color('#363430').mul(float(1.0).add(blotch.mul(0.12)).sub(joint.mul(0.45)));
-  m.colorNode = mix(stoneCol, color('#6E5B3B'), brassInlay.mul(0.55));
-  const rough = mix(float(0.4).add(blotch.mul(0.14)).add(fine.mul(0.05)), float(0.24), brassInlay).clamp(0.18, 0.72);
+  const grain = aggregate(q, detail);
+  const mottling = grain.mul(3.1).add(blotch.mul(0.42)).add(1).clamp(0.33, 1.65);
+  const stoneCol = color('#44464A').mul(mottling).mul(float(1.0).sub(joint.mul(0.57)).sub(edge.mul(0.35)));
+  const brass = color('#AA8150');
+  m.colorNode = mix(stoneCol, brass, brassInlay);
+  const rough = mix(float(0.335).add(blotch.mul(0.18)).sub(grain.mul(1.05)).add(joint.mul(0.4)), float(0.24), brassInlay).clamp(0.19, 0.74);
   m.roughnessNode = rough;
-  m.metalnessNode = mix(float(0.06), float(0.85), brassInlay.mul(0.6));
-  const height = blotch.mul(0.01).add(fine.mul(0.0008)).sub(joint.mul(0.0025));
+  m.metalnessNode = mix(float(0.06), float(0.85), brassInlay);
+  const height = blotch.mul(0.018).add(grain.mul(0.009)).sub(joint.mul(0.004)).sub(edge.mul(0.003));
   m.normalNode = proceduralBump(height, 1.0);
-  m.aoNode = floorOcclusion(q);
-  m.emissiveNode = stoneCol.mul(color('#FFE0B5')).mul(footSpill(q).mul(3.2)).add(fasciaMirror(rough as unknown as FloatNode));
+  const open = floorOcclusion(q);
+  m.aoNode = open;
+  const foot = stoneCol.mul(color('#FFC682')).mul(footSpill(q).mul(1.94));
+  const mirror = fasciaMirror(rough as unknown as FloatNode).mul(mottling);
+  const bounce = stoneCol.mul(color('#ADC5E3')).mul(0.48).add(brass.mul(brassInlay).mul(0.57)).mul(TABLE_LIGHT.foot);
+  m.emissiveNode = foot.add(mirror).add(bounce.add(floorLamps(q, grain, rough)).mul(open));
   m.name = 'floor';
   return m;
 }

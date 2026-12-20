@@ -15,6 +15,7 @@ import {
   presentationPose,
   pedestalAnchor,
   slotCenter,
+  tablePan,
   type PlayerId,
 } from '../engine/layout';
 import { ROSTER, getCharacter, type CharacterEntry } from '../data/roster';
@@ -39,6 +40,7 @@ import { OnlineSession, type ActEntry } from '../net/OnlineSession';
 import type { SeatTicket } from '../net/RelayClient';
 import type { GameAction } from '../net/protocol';
 import { roomLink } from '../ui/OnlineLobby';
+import type { ModeApp } from '../ui/modes/ModeApp';
 import type { MatchMode, PlacementDecision, StatLine, SwapDecision } from './types';
 
 export interface DirectorDeps {
@@ -94,6 +96,7 @@ const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const FATAL_TEXT: Record<string, string> = {
+  wrong_table: 'Questo codice è per un tavolo speciale. Apri Modalità e scegli «Entra con codice».',
   not_found: 'Stanza inesistente o scaduta: controlla il codice.',
   full: 'Stanza piena: ci stanno già due giocatori.',
   unauthorized: 'Questo posto nella stanza non è più tuo (stanza scaduta o chiusa).',
@@ -123,6 +126,7 @@ export class MatchDirector {
   private readonly galleryMotion = new GalleryMotion();
   private galleryProps: Slab[] = [];
   private session = 0;
+  formats: ModeApp | null = null;
   private input: InputMode = { kind: 'none' };
   private hovered: SlotAnchor | null = null;
   /** The hover comes from a dossier column (pointer over the HUD, not over the canvas). */
@@ -226,6 +230,7 @@ export class MatchDirector {
     };
     d.hud.handlers = {
       start: (mode) => void this.startMatch(mode),
+      formats: () => void this.openFormats(),
       online: () => this.openOnline(),
       gallery: () => this.openGallery(),
       galleryClose: () => this.toTitle(),
@@ -249,7 +254,7 @@ export class MatchDirector {
       slotKey: (i) => this.slotKey(i),
       slotHover: (i) => this.hoverFromHud(i),
       // the HUD's menu button opens the same dialog as Esc (touch screens have no Esc)
-      pause: () => this.openPause(),
+      pause: (settings) => this.openPause(settings),
     };
   }
 
@@ -364,7 +369,7 @@ export class MatchDirector {
     if (this.clock - this.lastKnock < 0.16) return;
     this.lastKnock = this.clock;
     const at = this.tablePoint;
-    const pan = THREE.MathUtils.clamp(at.x / 8, -0.7, 0.7);
+    const pan = tablePan(at.x);
     if (Math.hypot(at.x - PEDESTAL.x, at.z - PEDESTAL.z) < PEDESTAL.baseR) {
       this.sm.pedestal.kick(7, 1.6);
       this.d.audio.play('stat_tick', { volume: 0.4, rate: 0.62, pan });
@@ -384,25 +389,26 @@ export class MatchDirector {
   }
 
   private onKey(e: KeyboardEvent): void {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || this.pauseOpen) return;
     // text fields own their keys; the volume slider must not swallow the hotkeys
     if (e.target instanceof HTMLInputElement && e.target.type !== 'range') {
       if (e.key === 'Escape') e.target.blur();
       return;
     }
     const k = e.key.toLowerCase();
+    if (k === 'm') {
+      if (!e.repeat) this.d.audio.toggleMute();
+      return;
+    }
+    if (this.formats) return;
     // a slab is held up to the camera: it owns the keys (Esc / I put it back); only the mute stays reachable
     if (this.inspect.active) {
-      if (k === 'm') this.d.audio.toggleMute();
-      else if (!e.repeat || k.startsWith('arrow') || k === '+' || k === '-' || k === '=') this.inspect.handleKey(e);
+      if (!e.repeat || k.startsWith('arrow') || k === '+' || k === '-' || k === '=') this.inspect.handleKey(e);
       return;
     }
     // a key held down acts once: its auto-repeat never reaches the next decision, the next entrance or the other
     // seat's turn (§8.3 «armatura», §11.12); Esc is safe (the pause opens once and ignores repeats itself)
     if (e.repeat && k !== 'escape') return;
-    if (k === 'm') {
-      this.d.audio.toggleMute();
-      return;
-    }
     if (k === ' ' || k === 'enter') {
       const active = this.d.entrance.active;
       if (active) {
@@ -445,17 +451,17 @@ export class MatchDirector {
    * Esc in a match (or the HUD's menu button): the quit dialog doubles as a pause, so choreography, CPU and
    * showdown freeze until it closes. Ignored on the title and while the dialog is already open.
    */
-  private openPause(): void {
+  private openPause(settings = false): void {
     if (this.inGallery || this.gs.phase === 'TITLE' || this.pauseOpen) return;
     this.pauseOpen = true;
     this.d.audio.setPaused(true);
-    this.d.audio.play('ui_panel_open', { volume: 0.75 });
+    if (!settings) this.d.audio.play('ui_panel_open', { volume: 0.75 });
     const scale = gsap.globalTimeline.timeScale();
     gsap.globalTimeline.timeScale(0);
-    void this.d.hud.confirmQuit().then((yes) => {
+    void this.d.hud.confirmQuit(settings).then((yes) => {
       this.pauseOpen = false;
       this.d.audio.setPaused(false);
-      if (!yes) this.d.audio.play('ui_panel_close', { volume: 0.75 });
+      if (!yes && !settings) this.d.audio.play('ui_panel_close', { volume: 0.75 });
       if (gsap.globalTimeline.timeScale() === 0) gsap.globalTimeline.timeScale(scale);
       if (yes) this.toTitle();
     });
@@ -517,7 +523,10 @@ export class MatchDirector {
       if (picks.length >= 2) picks.shift();
       picks.push(i);
     }
-    this.d.audio.play('ui_select_pick', { volume: 0.8, rate: picks.length === 2 ? 1.12 : 1 });
+    this.d.audio.play('ui_select_pick', {
+      volume: at >= 0 ? 0.6 : 0.8, rate: at >= 0 ? 0.83 : picks.length === 2 ? 1.12 : 1,
+      pan: tablePan(slotCenter(this.input.player, i).x),
+    });
     this.refreshSwapSlots();
     this.d.hud.swapPicks(this.input.player, picks.slice(), this.gs);
   }
@@ -613,7 +622,7 @@ export class MatchDirector {
       const picked = this.input.kind === 'swap' && this.input.picks.includes(slot.index);
       if (!picked) slot.setState('hover');
       this.slabs[slot.player][slot.index]?.setHover(true);
-      if (!silent) this.d.audio.play('ui_hover', { volume: 0.45 });
+      if (!silent) this.d.audio.play('ui_hover', { volume: 0.45, pan: tablePan(slot.center.x), rate: 0.88 + 0.04 * slot.index });
       this.synergy.highlight(slot.player, slot.index);
       this.d.hud.previewSlot(slot.index);
     } else {
@@ -689,6 +698,7 @@ export class MatchDirector {
      Table housekeeping
      ────────────────────────────────────────────────────────────── */
   private clearTable(): void {
+    this.d.audio.stopEffects(0.08, true);
     this.galleryMotion.clear();
     if (this.galleryBusy) this.setGalleryBusy(false);
     this.inspect.abort();
@@ -760,9 +770,30 @@ export class MatchDirector {
     gsap.delayedCall(1.6, () => fx.dispose());
   }
 
+  async openFormats(invitation?: string | SeatTicket): Promise<void> {
+    const { token } = this.beginSession('pvp');
+    try {
+      const { ModeApp } = await import('../ui/modes/ModeApp');
+      if (token !== this.session) return;
+      this.formats = new ModeApp(this.d, this.synergy, () => this.toTitle(), () => void this.startMatch('pvp'), invitation);
+    } catch (e) {
+      if (token !== this.session) return;
+      console.error('[Modalità]', e);
+      this.toTitle();
+      this.d.hud.toast('Impossibile aprire le modalità. Ricarica la pagina.', '#FFB483');
+    }
+  }
+
+  private closeFormats(): void {
+    this.formats?.destroy();
+    this.formats = null;
+  }
+
   /** Back to the title screen (cancels any match in progress). */
   toTitle(): void {
+    this.closeFormats();
     this.session++;
+    if (this.inGallery) this.d.audio.play('ui_panel_close', { volume: 0.72 });
     this.leaveOnline();
     gsap.globalTimeline.timeScale(1);
     this.d.audio.setPaused(false);
@@ -790,6 +821,7 @@ export class MatchDirector {
      Archive Gallery: browse the roster and play any entrance on the table
      ────────────────────────────────────────────────────────────── */
   openGallery(): void {
+    this.closeFormats();
     this.session++;
     this.leaveOnline();
     this.cancelInput();
@@ -802,7 +834,7 @@ export class MatchDirector {
     // the archive shows every entrance in the vault's own light (the draft's look)
     this.d.vfx.rm.grading.set('draft', 1);
     this.d.audio.play('ui_panel_open', { volume: 0.8 });
-    this.d.music?.stopPhase(0.45);
+    // Keep the archive's music running while browsing, until a theme takes over.
     this.d.music?.stopCharacter(0.35);
     this.sm.rig.sway = 0;
     void this.sm.rig.goTo('gallery', {
@@ -856,6 +888,7 @@ export class MatchDirector {
     const c = getCharacter(id);
     if (!c || !this.inGallery) return;
     const token = ++this.session;
+    this.d.music?.prefetchCharacter(id);
     // The grid becomes clickable while the previous slab is still travelling back.
     this.inspect.abort();
     const previous = this.pedestalSlab;
@@ -872,7 +905,10 @@ export class MatchDirector {
       }
       slab.setSealed(!isUnsealed(c.id));
       const cinematic = EntranceDirector.resolve(c).cinematic;
-      if (previous) this.galleryMotion.leave(previous, direction, cinematic ? 0.34 : 0.24);
+      if (previous) {
+        this.galleryMotion.leave(previous, direction, cinematic ? 0.34 : 0.24);
+        this.d.audio.play('card_inspect_flip', { volume: 0.33, rate: 1.1, pan: 0, panEnd: -direction * 0.45 });
+      }
       this.pedestalSlab = slab;
       const keep = this.galleryProps.map((s) => s.spec.imagePath);
       keep.push(c.imagePath);
@@ -915,6 +951,7 @@ export class MatchDirector {
 
   /** A new match session: everything else (title, gallery, a running match, an online room) is dropped. */
   private beginSession(mode: MatchMode): { live: () => void; token: number } {
+    this.closeFormats();
     this.session++;
     const token = this.session;
     const live = () => {
@@ -1235,7 +1272,6 @@ export class MatchDirector {
     anchor.setState('hover');
     this.d.music?.stopCharacter(0.7);
     this.d.hud.placed(player, slot, c, this.gs);
-    this.d.audio.play('card_whoosh', { volume: 0.5, pan: player === 0 ? -0.3 : 0.3 });
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
     const heavy = c.rarity === 'mythic' ? 1.35 : c.rarity === 'epic' ? 1.12 : 1;
     const flight = this.d.vfx.scope();
@@ -1249,6 +1285,7 @@ export class MatchDirector {
       catch: true,
       duration: 0.66,
       onLaunch: () => {
+        flight.sfx('card_whoosh', { volume: 0.54, rate: 1.05 / Math.sqrt(heavy), pan: 0, panEnd: tablePan(anchor.center.x) });
         // the stage kicks it off, and the lamp glances after it
         this.sm.pedestal.launch(heavy);
         this.sm.key.aimAt(pedestalAnchor().lerp(anchor.center, 0.3).setY(PEDESTAL.discTopY));
@@ -1271,7 +1308,7 @@ export class MatchDirector {
         // the magnets take hold: the well's light gathers under it, the lamp goes home
         anchor.flare(1.1, 0.3);
         this.sm.key.resetAim();
-        this.d.audio.play('ui_click', { volume: 0.34, rate: 1.5, pan: side * 0.5 });
+        flight.sfx('ui_select_pick', { volume: 0.36, rate: 1.36, pan: tablePan(anchor.center.x), duration: 0.14 });
       },
       onLand: () => {
         // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
@@ -1370,13 +1407,13 @@ export class MatchDirector {
   private async animateSwap(p: PlayerId, a: number, b: number, live: () => void): Promise<void> {
     const sa = this.slabs[p][a]!;
     const sb = this.slabs[p][b]!;
-    this.d.audio.play('ui_swap', { volume: 0.9, pan: p === 0 ? -0.4 : 0.4 });
+    this.d.audio.play('ui_swap', { volume: 0.9, pan: tablePan(sa.group.position.x), panEnd: tablePan(sb.group.position.x) });
     for (const s of [sa, sb]) s.setHover(false);
     this.sm.slots[p][a]!.release();
     this.sm.slots[p][b]!.release();
     await Promise.all([
       flyToSlot(sa, p, b, { duration: 0.75, apex: 1.7, spin: 0.5, onLand: () => landingFx(this.d.vfx, p, b, '#E6B84C', 0.8) }),
-      flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, '#E6B84C', 0.8) }),
+      flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, '#E6B84C', 0.8, 0.048) }),
     ]);
     live();
     this.slabs[p][a] = sb;

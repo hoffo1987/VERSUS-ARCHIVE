@@ -4,6 +4,7 @@ import { abs, float, smoothstep, texture, uniform, uv } from 'three/tsl';
 import { PEDESTAL } from './layout';
 import { poseProjection, type PoseName } from './CameraRig';
 import { ensureFonts } from './textures';
+import { isReducedMotion } from './preferences';
 
 export interface LightLine {
   /** the word, set in capitals */
@@ -115,8 +116,7 @@ export class LightType {
       this.mesh.visible = true;
       this.level.value = st.level;
       this.open.value = 0;
-      const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-      this.tween = gsap.timeline().to(this.open, { value: 1, duration: calm ? 0.01 : 0.62, ease: 'power3.out' });
+      this.tween = gsap.timeline().to(this.open, { value: 1, duration: isReducedMotion() ? 0.01 : 0.62, ease: 'power3.out' });
     });
   }
 

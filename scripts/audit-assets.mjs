@@ -16,7 +16,17 @@ const manifestSrc = readFileSync(resolve(root, 'src/config/sfxManifest.ts'), 'ut
 const groupsBlock = manifestSrc.slice(manifestSrc.indexOf('SFX_GROUPS'), manifestSrc.indexOf('} as const'));
 const sfxKeys = [...groupsBlock.matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]);
 const loudnessBlock = manifestSrc.slice(manifestSrc.indexOf('const LOUDNESS'), manifestSrc.indexOf('const VARIANT_KEYS'));
-const allSfxFiles = [...loudnessBlock.matchAll(/^\s*([a-z0-9_]+):/gm)].map((m) => m[1]);
+const commonSfx = [...loudnessBlock.matchAll(/^\s*([a-z0-9_]+):/gm)].map((m) => m[1]);
+// Tra due mondi loads its own bank on demand. Check its recordings and credits too.
+const foleySrc = readFileSync(resolve(root, 'src/vfx/cinematics/incursion/foley.ts'), 'utf8');
+const sounds = foleySrc.match(/const sounds\s*=\s*\[([^\]]+)\]/)?.[1] ?? '';
+const foley = [...sounds.matchAll(/['"]([a-z0-9_]+)['"]/g)].map(m => m[1]);
+const foleyDir = 'public/assets/cinematics/golden-void';
+sfxKeys.push(...foley.map(name => 'incursion_' + name));
+const allSfxFiles = [
+  ...commonSfx.map(name => ({ dir: 'public/assets/sfx', name, credit: name })),
+  ...foley.map(name => ({ dir: foleyDir, name, credit: name + '.mp3' })),
+];
 const hasProbe = spawnSync('ffprobe', ['-version']).status === 0;
 
 const problems = [];
@@ -57,9 +67,12 @@ for (const c of roster) {
 }
 
 let sfxOk = 0;
-const durations = {};
-for (const k of allSfxFiles) {
-  const p = resolve(root, 'public/assets/sfx', `${k}.mp3`);
+const credits = new Map();
+for (const { dir, name: k, credit } of allSfxFiles) {
+  const p = resolve(root, dir, `${k}.mp3`);
+  const creditsPath = resolve(root, dir, 'CREDITS.md');
+  if (!credits.has(dir)) credits.set(dir, existsSync(creditsPath) ? readFileSync(creditsPath, 'utf8') : '');
+  if (!credits.get(dir).includes(`| ${credit} |`)) problems.push(`sfx not credited in ${dir}/CREDITS.md: ${k}`);
   if (!existsSync(p)) {
     problems.push(`sfx missing: ${k}`);
     continue;
@@ -73,7 +86,6 @@ for (const k of allSfxFiles) {
     try {
       const j = JSON.parse(r.stdout);
       const d = parseFloat(j.format.duration);
-      durations[k] = Math.round(d * 100) / 100;
       if (!(d > 0.02 && d < 6.5)) throw new Error(`duration ${d}s outside 0.02–6.5s (SFX only)`);
     } catch (e) {
       problems.push(`sfx invalid: ${k} (${e.message})`);
@@ -94,19 +106,17 @@ const walk = (d) => {
 };
 walk(resolve(root, 'src'));
 const played = new Set(roster.map((c) => c.vfx.sfxKey));
-const SFX_LITERAL = /['"`]((?:ui|card|rarity|vfx|mythic|stat|clash|synergy|round|match|sudden)_[a-z0-9_]+)['"`]/g;
+const SFX_LITERAL = /['"`]((?:ui|card|rarity|vfx|mythic|stat|clash|synergy|round|match|sudden|incursion)_[a-z0-9_]+)['"`]/g;
 for (const f of srcFiles) for (const m of readFileSync(f, 'utf8').matchAll(SFX_LITERAL)) played.add(m[1]);
 for (const k of played) if (!sfxKeys.includes(k)) problems.push(`sfx key used but not in manifest: ${k}`);
 const neverPlayed = sfxKeys.filter((k) => !played.has(k));
-const creditsPath = resolve(root, 'public/assets/sfx/CREDITS.md');
-const credits = existsSync(creditsPath) ? readFileSync(creditsPath, 'utf8') : '';
-for (const k of allSfxFiles) if (!credits.includes(`| ${k} |`)) problems.push(`sfx not credited in public/assets/sfx/CREDITS.md: ${k}`);
 
 const portraitSources = JSON.parse(readFileSync(resolve(root, 'scripts/portrait-sources.json'), 'utf8'));
 for (const c of roster) if (!portraitSources[c.id]?.url) problems.push(`portrait without recorded source: ${c.id}`);
 const rosterFiles = new Set(roster.map((c) => c.imagePath.split('/').pop()));
 const extraPortraits = readdirSync(resolve(root, 'public/assets/portraits')).filter((f) => f.endsWith('.webp') && !rosterFiles.has(f));
-const extraSfx = readdirSync(resolve(root, 'public/assets/sfx')).filter((f) => f.endsWith('.mp3') && !allSfxFiles.includes(f.slice(0, -4)));
+const extraSfx = [...credits.keys()].flatMap(dir => readdirSync(resolve(root, dir))
+  .filter(f => f.endsWith('.mp3') && !allSfxFiles.some(clip => clip.dir === dir && clip.name + '.mp3' === f)));
 
 // Music phase beds & 14 fallback moods + 332 character theme mappings
 const musicSources = JSON.parse(readFileSync(resolve(root, 'scripts/music-sources.json'), 'utf8'));

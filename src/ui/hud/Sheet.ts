@@ -1,7 +1,5 @@
-import type { AudioManager } from '../../engine/AudioManager';
 import type { ModifierDef } from '../../game/types';
-import type { AudioControl, FullscreenControl, GraphicsControl } from './Chrome';
-import { bindMusicRange, bindRange } from './Chrome';
+import type { Settings } from './Settings';
 import { flag, h, setText, setVar } from './dom';
 import { icon, modIcon } from './glyphs';
 import { buildHowTo } from './HowTo';
@@ -19,7 +17,7 @@ const SPRING = 'cubic-bezier(0.2, 0.9, 0.25, 1.06)';
 /**
  * One centred ivory card (`.va-modal > .va-card[data-kind]`) for three mutually exclusive moments:
  * - `modifier`: the match rule, announced once, then it flies into the masthead chip;
- * - `pause`: «Partita in pausa» with big keys Riprendi / Come si gioca / Audio / Musica / Abbandona. The card *is*
+ * - `pause`: «Partita in pausa» with keys Riprendi / Impostazioni / Come si gioca / Abbandona. The card *is*
  *   the confirmation: «Abbandona» (`[data-yes]`) quits, «Riprendi» (`[data-no]`) or Esc resumes;
  * - `notice`: online disconnects and closed rooms (`[data-ok]`).
  */
@@ -37,14 +35,6 @@ export class Sheet {
   private readonly yesBtn: HTMLButtonElement;
   private readonly noBtn: HTMLButtonElement;
   private readonly helpBtn: HTMLButtonElement;
-  private readonly audioBtn: HTMLButtonElement;
-  private readonly audioWord: HTMLSpanElement;
-  private readonly volRow: HTMLDivElement;
-  private readonly volSlider: HTMLInputElement;
-  private readonly musicBtn: HTMLButtonElement;
-  private readonly musicWord: HTMLSpanElement;
-  private readonly musicVolRow: HTMLDivElement;
-  private readonly musicVolSlider: HTMLInputElement;
   private readonly okBtn: HTMLButtonElement;
 
   private kind: SheetKind = 'none';
@@ -59,10 +49,8 @@ export class Sheet {
   constructor(
     private readonly hudRoot: HTMLElement,
     private readonly onClickSfx: () => void,
-    audioControl: AudioControl,
-    audio: AudioManager,
-    graphics: GraphicsControl,
-    fullscreen?: FullscreenControl,
+    private readonly settings: Settings,
+    private readonly toggleMute: () => void,
   ) {
     this.seal = h('span', 'va-card__seal');
     this.titleEl = h('h2', 'va-card__title');
@@ -86,51 +74,10 @@ export class Sheet {
       h('kbd', '', { text: 'Esc' }),
     );
     this.helpBtn = h('button', 'va-key va-key--tall', { type: 'button', 'data-help': '' }, icon('help'), h('span', '', { text: 'Come si gioca' }));
-    this.audioWord = h('span', '', { text: 'Audio attivo' });
-    this.audioBtn = h(
-      'button',
-      'va-key va-key--tall va-card__audio',
-      { type: 'button', 'data-audio': '', role: 'switch', 'aria-checked': 'true' },
-      icon('soundOn', 'va-ico va-card__on'),
-      icon('soundOff', 'va-ico va-card__off'),
-      this.audioWord,
-    );
-    this.volSlider = h('input', 'va-range', { type: 'range', min: 0, max: 100, 'aria-label': 'Volume effetti sonori' });
-    this.volRow = h('div', 'va-card__vol', null, icon('soundOff', 'va-ico'), this.volSlider, icon('soundOn', 'va-ico'));
-
-    this.musicWord = h('span', '', { text: 'Musica attiva' });
-    this.musicBtn = h(
-      'button',
-      'va-key va-key--tall va-card__music',
-      { type: 'button', 'data-music': '', role: 'switch', 'aria-checked': 'true' },
-      icon('musicOn', 'va-ico va-card__mon'),
-      icon('musicOff', 'va-ico va-card__moff'),
-      this.musicWord,
-    );
-    this.musicVolSlider = h('input', 'va-range', { type: 'range', min: 0, max: 100, 'data-music-vol': '', 'aria-label': 'Volume musica' });
-    this.musicVolRow = h('div', 'va-card__vol va-card__mvol', null, icon('musicOff', 'va-ico'), this.musicVolSlider, icon('musicOn', 'va-ico'));
-
-    const gfxWord = h('span', '', { text: 'Grafica ULTRA spenta' });
-    const gfxBtn = h(
-      'button',
-      'va-key va-key--tall va-card__gfx',
-      { type: 'button', 'data-gfx': '', role: 'switch', 'aria-checked': 'false' },
-      icon('ultra'),
-      gfxWord,
-    );
-    graphics.bind(gfxBtn, gfxWord);
-
-    const fsWord = h('span', '', { text: 'Schermo intero' });
-    const fsBtn = h(
-      'button',
-      'va-key va-key--tall va-card__fs',
-      { type: 'button', 'aria-checked': 'false' },
-      icon('expand', 'va-ico va-fs__on'),
-      icon('collapse', 'va-ico va-fs__off'),
-      fsWord,
-    );
-    if (fullscreen) fullscreen.bind(fsBtn, fsWord);
-    else fsBtn.classList.add('va-hidden');
+    const settingsBtn = h('button', 'va-key va-key--tall', {
+      type: 'button', 'data-open-settings': '', 'aria-haspopup': 'dialog', 'aria-controls': 'va-settings',
+    }, icon('settings'), 'Impostazioni');
+    settingsBtn.addEventListener('click', () => this.settings.open());
 
     this.yesBtn = h(
       'button',
@@ -141,12 +88,9 @@ export class Sheet {
     );
     this.okBtn = h('button', 'va-key va-key--brass va-key--wide va-hidden', { type: 'button', 'data-ok': '', text: 'Ok' });
 
-    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, this.audioBtn, this.musicBtn, this.volRow, this.musicVolRow, gfxBtn, fsBtn, this.helpBtn, this.yesBtn);
+    this.keys = h('div', 'va-card__keys va-hidden', null, this.noBtn, settingsBtn, this.helpBtn, this.yesBtn);
 
-    this.noBtn.addEventListener('click', () => {
-      this.onClickSfx();
-      this.resolveQuit(false);
-    });
+    this.noBtn.addEventListener('click', () => this.resolveQuit(false));
     this.yesBtn.addEventListener('click', () => {
       this.onClickSfx();
       this.resolveQuit(true);
@@ -155,34 +99,12 @@ export class Sheet {
       this.onClickSfx();
       this.setView('howto');
     });
-    this.audioBtn.addEventListener('click', () => {
-      audioControl.toggleMute();
-    });
-    this.musicBtn.addEventListener('click', () => {
-      audioControl.toggleMusicMute();
-    });
     this.okBtn.addEventListener('click', () => {
       this.onClickSfx();
       const fn = this.noticeDone;
       this.closeAll(false);
       fn?.();
     });
-
-    audioControl.onState((muted, volume, musicMuted, musicVolume) => {
-      this.audioBtn.setAttribute('aria-checked', String(!muted));
-      flag(this.audioBtn, 'is-muted', muted);
-      setText(this.audioWord, muted ? 'Audio spento' : 'Audio attivo');
-      this.volSlider.value = String(Math.round(volume * 100));
-      setVar(this.volSlider, '--pct', `${Math.round(volume * 100)}%`);
-
-      this.musicBtn.setAttribute('aria-checked', String(!musicMuted));
-      flag(this.musicBtn, 'is-muted', musicMuted);
-      setText(this.musicWord, musicMuted ? 'Musica spenta' : 'Musica attiva');
-      this.musicVolSlider.value = String(Math.round(musicVolume * 100));
-      setVar(this.musicVolSlider, '--pct', `${Math.round(musicVolume * 100)}%`);
-    });
-    bindRange(this.volSlider, audio);
-    bindMusicRange(this.musicVolSlider, audio);
 
     this.mainView = h(
       'div',
@@ -214,7 +136,6 @@ export class Sheet {
 
     this.el.addEventListener('click', (e) => {
       if (e.target === this.el && this.kind === 'pause') {
-        this.onClickSfx();
         this.resolveQuit(false);
       }
     });
@@ -229,6 +150,7 @@ export class Sheet {
   }
 
   private setKind(kind: SheetKind): void {
+    if (kind !== 'none') this.settings.close();
     this.kind = kind;
     this.card.dataset.kind = kind;
     if (kind === 'none') delete this.el.dataset.sheet;
@@ -274,21 +196,20 @@ export class Sheet {
         if (list.length > 1) {
           const idx = list.indexOf(document.activeElement as HTMLElement);
           e.preventDefault();
-          list[(idx + (e.shiftKey ? -1 : 1) + list.length) % list.length]!.focus({ preventScroll: true });
+          list[(idx + (e.shiftKey ? -1 : 1) + list.length) % list.length]!.focus();
         }
         e.stopImmediatePropagation();
         return;
       }
       const inCard = this.card.contains(e.target as Node);
-      if (inCard && (e.key === 'Enter' || e.key === ' ')) return;
-      if (inCard && (e.target as HTMLElement).tagName === 'INPUT' && /^(Arrow|Home|End|Page)/.test(e.key)) {
-        e.stopImmediatePropagation();
+      if (inCard && (e.key === 'Enter' || e.key === ' ')) {
+        if (e.key === 'Enter' && e.repeat) e.preventDefault();
         return;
       }
-      if (this.kind === 'pause' && (e.key === 'm' || e.key === 'M') && !e.repeat) {
+      if (this.kind === 'pause' && (e.key === 'm' || e.key === 'M') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        this.audioBtn.click();
+        this.toggleMute();
         return;
       }
       e.preventDefault();

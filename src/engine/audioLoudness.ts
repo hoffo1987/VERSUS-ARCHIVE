@@ -6,12 +6,10 @@ export interface AudioBufferLike {
 }
 
 /**
- * Compute a ReplayGain-style linear gain multiplier so tracks with wildly varying
- * mastering loudness (−24 LUFS orchestral to −4 LUFS modern rock) play evenly
- * without clipping or drowning out game SFX.
+ * Estimate a linear trim for themes with different mastering levels.
  *
  * Uses gated 400 ms active RMS windows (skipping silent blocks below −38 dBFS)
- * and clamps by both a dB adjustment window `[minDb, maxDb]` and peak headroom `peakCeiling`.
+ * and clamps by both a dB adjustment window `[minDb, maxDb]` and sampled peak headroom.
  */
 export function computeTrackNormalizeGain(
   buf: AudioBufferLike,
@@ -20,44 +18,44 @@ export function computeTrackNormalizeGain(
   maxDb = 8,
   peakCeiling = 0.88,
 ): number {
-  const nCh = Math.max(1, buf.numberOfChannels);
-  const len = buf.length;
-  if (len <= 0) return 1;
+  const { numberOfChannels: nCh, length: len } = buf;
+  if (len <= 0 || !nCh) return 1;
 
   const channels: Float32Array[] = [];
   for (let c = 0; c < nCh; c++) channels.push(buf.getChannelData(c));
 
   const win = Math.max(1, Math.floor(buf.sampleRate * 0.4));
   const gateSq = 10 ** (-38 / 10);
-  const allBlocks: number[] = [];
-  const activeBlocks: number[] = [];
+  // Keep the main-thread work bounded even for full-length local overrides.
+  const step = Math.max(4, Math.ceil(len / 360000));
+  let totalSq = 0;
+  let activeSq = 0;
+  let totalCount = 0;
+  let activeCount = 0;
   let maxAbs = 0;
 
   for (let start = 0; start < len; start += win) {
     const end = Math.min(len, start + win);
     let blockSum = 0;
-    let blockCount = 0;
-    for (let i = start; i < end; i += 4) {
-      for (let c = 0; c < nCh; c++) {
-        const s = channels[c]![i]!;
-        const a = s < 0 ? -s : s;
+    for (const data of channels) {
+      for (let i = start; i < end; i += step) {
+        const s = data[i]!;
+        const a = Math.abs(s);
         if (a > maxAbs) maxAbs = a;
         blockSum += s * s;
-        blockCount++;
       }
     }
-    if (blockCount > 0) {
-      const sq = blockSum / blockCount;
-      allBlocks.push(sq);
-      if (sq >= gateSq) activeBlocks.push(sq);
+    // A final partial window contributes only for its actual duration.
+    const count = nCh * Math.ceil((end - start) / step);
+    totalSq += blockSum;
+    totalCount += count;
+    if (blockSum >= gateSq * count) {
+      activeSq += blockSum;
+      activeCount += count;
     }
   }
 
-  const chosen = activeBlocks.length > 0 ? activeBlocks : allBlocks;
-  if (chosen.length === 0) return 1;
-  let totalSq = 0;
-  for (const sq of chosen) totalSq += sq;
-  const avgSq = totalSq / chosen.length;
+  const avgSq = activeCount ? activeSq / activeCount : totalSq / totalCount;
   if (avgSq <= 1e-10) return 1;
 
   const rmsDb = 10 * Math.log10(avgSq);

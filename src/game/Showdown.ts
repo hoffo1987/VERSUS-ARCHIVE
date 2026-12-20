@@ -13,6 +13,7 @@ import {
   duelAnchor,
   panelBounds,
   slotCenter,
+  tablePan,
   type PlayerId,
 } from '../engine/layout';
 import { physics } from '../engine/Physics';
@@ -69,6 +70,10 @@ export class Showdown {
   private readonly aim = new THREE.Vector3();
   /** The last pair on its way back to its seats: the next round does not wait for it. */
   private homecoming: Promise<void> = Promise.resolve();
+  /** One-off table duels can release their slabs as soon as the return flight lands. */
+  settled(): Promise<void> {
+    return this.homecoming;
+  }
   /** Cuts the champion's close-up short, while it lasts (`skip`). */
   private hurry: (() => void) | null = null;
   /**
@@ -171,7 +176,6 @@ export class Showdown {
     if (!a || !b) throw new Error(`showdown: empty slot ${index}`);
     const pair: [Slab, Slab] = [a, b];
     const fx = this.scope();
-    fx.sfx('card_whoosh', { volume: 0.55 });
     await Promise.all(
       pair.map((slab, i) => {
         const p = i as PlayerId;
@@ -179,6 +183,10 @@ export class Showdown {
         const to = duelAnchor(p);
         const g = slab.group;
         const from = g.position.clone();
+        fx.sfx('card_whoosh', {
+          volume: 0.38, delay: p * 0.07, pan: tablePan(from.x), panEnd: tablePan(to.x),
+          rate: p === 0 ? 1.02 : 1.09,
+        });
         const ctrl = from.clone().lerp(to, 0.5).setY(2.4);
         const st = { t: 0 };
         const yaw = p === 0 ? FACE_YAW : -FACE_YAW;
@@ -245,7 +253,7 @@ export class Showdown {
           // the beaten slab goes home without the celebratory glint (it is dimmed on arrival)
           glint: winner === null || winner === p,
           onLand: () => {
-            if (this.alive()) landingFx(this.vfx, p, index, PLAYER_COLORS[p], 0.55);
+            if (this.alive()) landingFx(this.vfx, p, index, PLAYER_COLORS[p], 0.55, p * 0.042);
           },
         }).then(() => {
           if (!this.alive()) return;
@@ -295,7 +303,12 @@ export class Showdown {
     tl.to(w.group.rotation, { z: sign * 0.16, y: (winner === 0 ? FACE_YAW : -FACE_YAW) + sign * 0.18, duration: 0.2, ease: 'power2.out' }, 0);
     tl.to(l.group.position, { x: lAt.x + sign * 0.06, duration: 0.2, ease: 'power1.out' }, 0);
     tl.call(() => {
-      fx.sfx('card_whoosh', { volume: 0.7, rate: 1.15, pan: sign * 0.3 });
+      // The charge covers the whole stage in 210 ms. The crest of the
+      // recording is near 460 ms, so enter late and cross the centreline.
+      fx.sfx('card_whoosh', {
+        volume: heavy ? 0.72 : 0.6, rate: 1.15, offset: 0.27, duration: 0.25,
+        pan: -sign * 0.36, panEnd: sign * 0.4,
+      });
       w.pulse(heavy ? 3.2 : 2.4, 0.5);
       stopTrail = fx.trail(w.body, { color: wCol, width: 0.3, length: 14, intensity: 1.7 });
       // charge-up: the air is pulled into the winner
@@ -324,8 +337,8 @@ export class Showdown {
     // impact
     tl.call(() => {
       stopTrail?.(0.22);
-      fx.sfx('clash_hit', { volume: big ? 1 : 0.9, pan: lAt.x > 0 ? 0.4 : -0.4 });
-      fx.sfx('clash_crack', { volume: 0.75, delay: 0.05 });
+      fx.sfx('clash_hit', { volume: big ? 1 : heavy ? 0.94 : 0.84, rate: big ? 0.8 : heavy ? 0.91 : 1, pan: sign * 0.26 });
+      fx.sfx('clash_crack', { volume: heavy ? 0.78 : 0.66, delay: 0.045, pan: sign * 0.34, panEnd: sign * 0.57 });
       fx.burst({
         count: big ? 76 : heavy ? 56 : 40,
         at: contact,
@@ -457,7 +470,7 @@ export class Showdown {
       this.hud.hushWord();
     }, [], after - 0.07);
     tl.call(() => {
-      fx.sfx('round_win', { volume: 0.8, pan: winner === 0 ? -0.5 : 0.5 });
+      fx.sfx('round_win', { volume: heavy ? 0.78 : 0.64, rate: heavy ? 0.95 : 1.05, pan: -sign * 0.38 });
       w.sweep(0.7, 1.8);
       w.pulse(heavy ? 3.4 : 2.6, 0.9);
       // embers lift off the winner
@@ -551,7 +564,7 @@ export class Showdown {
   /** A slab thrown in a duel runs into the table, into another slab, or (the first time) into the backboard. */
   private thud(fx: FxScope, at: THREE.Vector3, speed: number, color: string, board = false): void {
     const k = Math.min(1, speed / 14);
-    fx.sfx('card_place', { volume: 0.2 + 0.7 * k, rate: 1 - 0.2 * k, pan: THREE.MathUtils.clamp(at.x / 6, -0.6, 0.6) });
+    fx.sfx('card_place', { volume: 0.2 + 0.7 * k, rate: 1 - 0.2 * k, pan: tablePan(at.x) });
     fx.burst({
       count: Math.round(5 + 26 * k),
       at,
@@ -715,7 +728,11 @@ export class Showdown {
     const decisive = r.winner !== null && (r.index === CAPTAIN_SLOT || (scores[r.winner] >= 4 && scores[r.winner] - r.points < 4));
     // the closer it is, the longer the vault holds its breath
     const tense = decisive || (r.winner !== null && r.margin <= 3);
-    if (tense) rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
+    if (tense) {
+      rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
+      // Pull the room back for the short intake of breath before the decisive hit.
+      this.vfx.audio.duckMusic(0.52, 0.78, 0.22, 0.35);
+    }
     // the operator's hands go with the stakes
     if (tense) rig.handheld = decisive ? HANDS.decisive : HANDS.tense;
     await wait(tense ? 0.5 : 0.18);
@@ -813,6 +830,7 @@ export class Showdown {
     this.hud.setDuelAnchors(duelAnchor(0), duelAnchor(1));
     await this.hud.suddenDeathCount(r);
     this.live();
+    if (r.coin) fx.sfx('mythic_coin', { volume: 0.5, pitchJitter: 0 });
     rig.frame(BREATH, { duration: 0.6, ease: 'power2.inOut' });
     rig.handheld = HANDS.decisive;
     await wait(0.55);
@@ -996,7 +1014,7 @@ export class Showdown {
     rise.to(slab.group.position, { y: CHAMPION_Y, duration: 0.95, ease: 'power3.out' }, 0);
     rise.to(slab.group.rotation, { x: -0.05, z: 0, duration: 0.8, ease: 'power2.out' }, 0);
     rise.fromTo(slab.group.rotation, { y: slab.group.rotation.y - inwards * Math.PI * 2 }, { y: inwards * 0.3, duration: 1.15, ease: 'power3.out' }, 0);
-    fx.sfx('card_whoosh', { volume: 0.7, rate: 0.9, pan: -inwards * 0.4 });
+    fx.sfx('card_whoosh', { volume: 0.62, rate: 0.9, pan: -inwards * 0.42, panEnd: 0 });
     fx.shockwave([seat.x, 0.07, seat.z], { color: GOLD, radius: 1.8, duration: 0.8, facing: 'y', intensity: 2, thickness: 0.05 });
     fx.light([seat.x + inwards * 0.9, 1.5, seat.z + 1.3], { color: '#FFE7A8', intensity: 20, duration: 1.8, attack: 0.3, distance: 6 });
     fx.burst({

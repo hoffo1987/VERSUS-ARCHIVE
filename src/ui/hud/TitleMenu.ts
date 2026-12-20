@@ -1,4 +1,5 @@
-import { ROSTER } from '../../data/roster';
+import { getCharacter, portraitSrc, ROSTER } from '../../data/roster';
+import './css/formats.css';
 import { formFactor } from '../../engine/formFactor';
 import type { MatchMode } from '../../game/types';
 import { h } from './dom';
@@ -32,6 +33,8 @@ export interface TitleCallbacks {
   onStart: (mode: MatchMode) => void;
   onOnline: () => void;
   onGallery: () => void;
+  onFormats: () => void;
+  onManual?: (open: boolean) => void;
   onCue?: (cue: TitleCue | null, button: HTMLButtonElement | null) => void;
 }
 
@@ -74,7 +77,7 @@ export class TitleMenu {
           h('span', '', { text: 'ARCHIVE' }),
         ),
       ),
-      h('p', 'va-title__sub', { text: `Draft 1 contro 1 tra ${ROSTER.length} leggende` }),
+      h('p', 'va-title__sub', { text: `${ROSTER.length} leggende · da 1 a 10 giocatori` }),
     );
 
     const mkItem = (
@@ -102,7 +105,7 @@ export class TitleMenu {
       );
       btn.addEventListener('click', () => {
         btn.blur();
-        this.onClickSfx();
+        if (cue !== 'gallery') this.onClickSfx();
         onClick();
       });
       this.watch({ button: btn, cue });
@@ -145,23 +148,27 @@ export class TitleMenu {
     );
     this.howtoBtn.addEventListener('click', () => {
       this.howtoBtn.blur();
-      this.onClickSfx();
       this.openHowTo();
     });
     this.watch({ button: this.howtoBtn, cue: null });
     this.footEl = h('div', 'va-title__foot', null, this.howtoBtn);
     this.plaqued = [...this.menuItems, this.howtoBtn];
 
-    this.el = h('div', 'va-title va-hidden', { 'aria-hidden': 'true' }, this.brandEl, this.menuEl, this.footEl);
+    const formats = h('button', 'va-formats-key', { type: 'button', 'data-formats': '', 'aria-label': 'Modalità di gioco · da 1 a 10 giocatori' },
+      h('span', 'va-formats-key__fan', { 'aria-hidden': 'true' }, ...['goku', 'popeye', 'vergil'].map((id) =>
+        h('span', '', null, h('img', '', { src: portraitSrc(getCharacter(id)!), alt: '', draggable: 'false' })))),
+      h('span', 'va-formats-key__text', null, h('small', '', null, 'VERSUS · PARTY · CO-OP · CAMPAGNA'), h('b', '', null, 'Modalità di gioco')),
+      icon('chevron'));
+    formats.addEventListener('click', () => {
+      formats.blur();
+      this.onClickSfx();
+      this.cb.onFormats();
+    });
+    this.el = h('div', 'va-title va-hidden', { 'aria-hidden': 'true' }, this.brandEl, formats, this.menuEl, this.footEl);
     this.el.inert = true;
 
     const card = h('div', 'va-howto__card va-plaque va-plaque--rule', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Come si gioca' });
-    card.appendChild(
-      buildHowTo(() => {
-        this.onClickSfx();
-        this.closeHowTo();
-      }),
-    );
+    card.appendChild(buildHowTo(() => this.closeHowTo()));
     this.howtoEl = h('div', 'va-howto va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, card);
     this.howtoEl.inert = true;
     this.howtoEl.addEventListener('click', (e) => {
@@ -213,7 +220,9 @@ export class TitleMenu {
   }
 
   openHowTo(): void {
+    if (this.howtoOpen) return;
     this.howtoOpen = true;
+    this.cb.onManual?.(true);
     present(this.howtoEl, 'fade', { duration: 180 });
     const card = this.howtoEl.firstElementChild as HTMLElement | null;
     if (card && !isCalm()) {
@@ -232,6 +241,7 @@ export class TitleMenu {
   closeHowTo(): void {
     if (!this.howtoOpen) return;
     this.howtoOpen = false;
+    this.cb.onManual?.(false);
     void dismiss(this.howtoEl, 'fade', { duration: 150 });
   }
 

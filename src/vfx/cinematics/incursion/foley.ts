@@ -1,7 +1,7 @@
 import type { AudioManager, SfxManifest } from '../../../engine/AudioManager';
 
 // Kept out of the global sound bank. Only staging this performance
-// requests the seven original recordings made by incursion-foley.mjs.
+// requests these seven CC0 recordings. See assets/cinematics/golden-void/CREDITS.md.
 const sounds = ['avenue', 'pulse', 'cloth', 'water', 'leather', 'corona', 'pressure'] as const;
 export const FOLEY: SfxManifest = Object.fromEntries(sounds.map((name) => [
   'incursion_' + name,

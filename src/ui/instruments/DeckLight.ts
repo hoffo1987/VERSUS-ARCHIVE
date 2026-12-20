@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
+import { isReducedMotion as calmMotion } from '../../engine/preferences';
 
-/** The deck keeps still for a player who asked the system for less motion. */
-export const calmMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export { calmMotion };
 
 const HOT_WHITE = new THREE.Color('#FFEBD0');
 const tmp = new THREE.Color();

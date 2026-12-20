@@ -10,9 +10,9 @@ import {
   type LogEntry,
   type Peers,
   type RoomMeta,
-  type Seat,
   type ServerMsg,
 } from './protocol';
+import type { TableAction, TableOptions } from './tableProtocol';
 
 /**
  * Browser side of the online relay.
@@ -32,7 +32,7 @@ export type RelayStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'c
 /** Everything needed to resume a seat (e.g. after a page reload): keep it in sessionStorage. */
 export interface SeatTicket {
   room: string;
-  seat: Seat;
+  seat: number;
   token: string;
 }
 
@@ -67,7 +67,7 @@ const PING_MS = 15_000;
 const WATCHDOG_MS = 40_000;
 /** connection attempts before a create / join gives up (resumes retry forever) */
 const FIRST_ATTEMPTS = 4;
-const FATAL_CODES: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['bad_version', 'bad_message', 'not_found', 'full', 'unauthorized', 'rate_limited']);
+const FATAL_CODES: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['bad_version', 'bad_message', 'not_found', 'full', 'wrong_table', 'unauthorized', 'rate_limited']);
 
 export function defaultRelayUrl(): string {
   const override = import.meta.env?.VITE_RELAY_URL as string | undefined;
@@ -117,13 +117,13 @@ export class RelayClient {
   }
 
   /** Open a new room (seat 0). The code arrives with `welcome`. */
-  create(name: string): void {
-    this.start({ type: 'create', v: PROTOCOL, name });
+  create(name: string, table?: TableOptions): void {
+    this.start({ type: 'create', v: PROTOCOL, name, table });
   }
 
   /** Join a room by code (seat 1). */
-  join(room: string, name: string): void {
-    this.start({ type: 'join', v: PROTOCOL, room: normalizeRoomCode(room), name });
+  join(room: string, name: string, table = false): void {
+    this.start({ type: 'join', v: PROTOCOL, room: normalizeRoomCode(room), name, table });
   }
 
   /** Take a seat back with its ticket; the whole log is replayed from `since` (0 = rebuild the match). */
@@ -133,7 +133,7 @@ export class RelayClient {
     this.start(null);
   }
 
-  get seat(): Seat | null {
+  get seat(): number | null {
     return this.ticket?.seat ?? null;
   }
 
@@ -147,6 +147,10 @@ export class RelayClient {
     let inFlight = 0;
     for (const m of this.outbox.values()) if (m.body.k === 'act') inFlight++;
     return this.append({ k: 'act', a }, this.acts + inFlight);
+  }
+
+  turn(action: TableAction): string {
+    return this.append({ k: 'turn', action }, this.acts);
   }
 
   /** Report the state hash after the first `n` actions (desync detection). */
@@ -283,7 +287,7 @@ export class RelayClient {
             return;
           }
           this.length++;
-          if (e.body.k === 'act') this.acts++;
+          if (e.body.k === 'act' || e.body.k === 'turn') this.acts++;
           if (e.seat === this.seat) this.outbox.delete(e.cid);
           this.emit('entry', e);
         }

@@ -169,6 +169,22 @@ export class Duel {
     }
   }
 
+  /** One ratchet for both readouts. Steps spread out as the counters slow,
+   * on their own timeline so the pause sheet stops the sound too. */
+  private countSound(tl: gsap.core.Timeline, duration: number, sudden = false): void {
+    const steps = sudden ? 11 : 8;
+    for (let i = 1; i <= steps; i++) {
+      const progress = i / steps;
+      const at = duration * (0.62 * progress + 0.38 * progress ** 2);
+      tl.call(() => {
+        this.audio.play('stat_tick', {
+          volume: (sudden ? 0.38 : 0.3) + progress * 0.17, pitchJitter: 0.012,
+          rate: (sudden ? 0.66 : 0.8) + progress * (sudden ? 0.68 : 0.35),
+        });
+      }, [], at);
+    }
+  }
+
   async duelCount(
     r: RoundResult,
     onPart: (side: PlayerId, part: 'synergy' | 'captain' | 'modifier') => void,
@@ -192,14 +208,7 @@ export class Duel {
     const vals = [{ v: 0 }, { v: 0 }];
     const tl = gsap.timeline();
     this.scope.trackTween(tl);
-    let lastTick = 0;
-    const tick = () => {
-      const now = tl.time();
-      if (now - lastTick > 0.055) {
-        lastTick = now;
-        this.audio.play('stat_tick', { volume: 0.45 });
-      }
-    };
+    this.countSound(tl, 0.62);
 
     ([0, 1] as PlayerId[]).forEach((p) => {
       tl.to(
@@ -210,7 +219,6 @@ export class Duel {
           ease: 'power2.out',
           onUpdate: () => {
             setText(this.cards[p].num, String(Math.round(vals[p]!.v)));
-            tick();
           },
         },
         0,
@@ -226,7 +234,8 @@ export class Duel {
       ([0, 1] as PlayerId[]).forEach((p) => {
         const add = r.lines[p][part];
         if (!add) return;
-        const rate = 1 + bonusIdx * 0.08;
+        const both = !!r.lines[0][part] && !!r.lines[1][part];
+        const rate = add < 0 ? 0.8 : 1 + bonusIdx * 0.06;
         bonusIdx++;
         tl.call(
           () => {
@@ -242,7 +251,10 @@ export class Duel {
               );
             }
             pulseNum(this.cards[p].num, { scale: 1.16, y: -4, duration: 220, scope: this.scope });
-            this.audio.play('stat_bonus', { volume: 0.78, rate });
+            this.audio.play('stat_bonus', {
+              volume: both ? 0.57 : 0.74, rate, pitchJitter: 0.012,
+              delay: both && p === 1 ? 0.064 : 0, pan: p === 0 ? -0.44 : 0.44,
+            });
             onPart(p, part);
           },
           [],
@@ -311,6 +323,7 @@ export class Duel {
     const vals = [{ v: 0 }, { v: 0 }];
     const tl = gsap.timeline();
     this.scope.trackTween(tl);
+    this.countSound(tl, 0.9, true);
     ([0, 1] as PlayerId[]).forEach((p) => {
       tl.to(
         vals[p]!,

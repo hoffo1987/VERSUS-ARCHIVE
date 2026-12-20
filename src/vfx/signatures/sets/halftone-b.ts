@@ -722,13 +722,13 @@ const SET: SignatureSet = {
     const defl = new THREE.Vector3().addScaledVector(s.right, -0.7).addScaledVector(s.up, 0.35).addScaledVector(s.toCam, 0.6).normalize();
     [0.17, 0.23, 0.29].forEach((t, i) => {
       s.at(t, () => {
-        const p = s.p(-0.95 + (i - 1) * 0.09, -0.2 + ((i * 2) % 3 - 1) * 0.08, 0.3);
+        const p = s.p(-1.10 + i * 0.14, -0.20 + [0.09, 0.19, 0.12][i]!, 0.30);
         sparks(s, p, { color: ['#FFF4E0', '#FFD58A'], count: 10, dir: defl, cone: 0.8, speed: [3, 6], gravity: 4 });
-        glint(s, p, { size: 0.24 });
+        glint(s, p, { size: 0.16, life: 0.12 });
       });
       s.tl.fromTo(shield.position, { x: -0.99 }, { x: -0.95, duration: 0.06, ease: 'power2.out', immediateRender: false }, t);
     });
-    s.at(0.17, () => s.fx.light(s.p(-0.95, -0.2, 0.5), { color: '#E8F0FF', intensity: 4, duration: 0.3 }));
+    s.at(0.17, () => s.fx.light(s.p(-1.32, 0.22, 0.69), { color: '#E8F0FF', intensity: 1.8, duration: 0.22 }));
     sfx(s, 0.17, 'clash_hit', 0.35, 1.7);
     // beat 2: Mjolnir — whirls in and lands the way it rests: head down on the pedestal top, handle up.
     const HAM_X = 0.7;

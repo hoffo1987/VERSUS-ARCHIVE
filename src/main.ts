@@ -18,6 +18,7 @@ import { ensureFonts } from './engine/textures';
 import { fitText, refit, refitAll } from './ui/hud/fit';
 import { setSurfaceDetail } from './engine/materials';
 import { preloadTableTextures } from './engine/tableTextures';
+import { preloadSlabMaterials } from './engine/slabMaterials';
 import { SFX_MANIFEST } from './config/sfxManifest';
 import { VFXManager } from './vfx/VFXManager';
 import { EntranceDirector } from './vfx/EntranceDirector';
@@ -25,9 +26,11 @@ import { HUDController } from './ui/HUDController';
 import { GALLERY_PROPS, MatchDirector } from './game/MatchDirector';
 import { portraitSrc } from './data/portraitPaths';
 import { OnlineSession } from './net/OnlineSession';
+import { savedTableTicket } from './net/tableTicket';
 import { installFormFactor } from './engine/formFactor';
 import { installFullscreen } from './engine/fullscreen';
 import { DEVICE } from './engine/device';
+import { preferences } from './engine/preferences';
 import { ShaderGate } from './engine/ShaderGate';
 import { turnShadowDither } from './engine/shadows';
 
@@ -39,8 +42,7 @@ import { turnShadowDither } from './engine/shadows';
  *     &speed=3          global time scale for autoplay
  *     &skip             skip every entrance after a beat
  *   ?seed=1234          reproducible match deck
- *   ?q=low|high|ultra   pin the render quality tier (default: high, steps down by itself on slow machines;
- *                       ULTRA is otherwise the player's switch in the sound popover / pause sheet, remembered)
+ *   ?q=low|medium|high|ultra   override the saved profile for this run
  *   ?room=K7Q2M         online invite link: opens the lobby with the room code filled in
  *   ?netbot             online test bot: the CPU plays this screen's seat (with &speed / &skip)
  *   ?device=phone|desktop  pin the device profile (render budget, 60 fps cap, caches: engine/device.ts)
@@ -107,7 +109,7 @@ async function boot(): Promise<void> {
   curtain.set(0.08, 'tipografia');
   // These have no dependency on one another. Keep the scene construction barrier below.
   const fonts = ensureFonts().then(() => curtain.set(0.22, 'renderer'));
-  const surfaces = preloadTableTextures();
+  const surfaces = Promise.all([preloadTableTextures(), preloadSlabMaterials()]);
   const rm = new RendererManager(stage);
   const [backend] = await Promise.all([rm.init(), fonts]);
   // GPU reset / driver crash / context loss: keep three's bookkeeping, then tell the players instead of freezing
@@ -120,7 +122,9 @@ async function boot(): Promise<void> {
   // surface tier, fixed before any material is built: lite if pinned ?q=low, or on WebGL2 unless pinned ?q=high;
   // a boot in ULTRA always gets the full surfaces
   // handhelds too: the procedural grain of the big stone surfaces is fill rate a phone screen cannot show
-  setSurfaceDetail(!rm.ultra && (rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2' || DEVICE.handheld) ? 'lite' : 'full');
+  const liteSurface = rm.quality === 'low' ||
+    (!rm.ultra && !(rm.isQualityPinned && rm.quality === 'high') && (rm.backend === 'webgl2' || DEVICE.handheld));
+  setSurfaceDetail(liteSurface ? 'lite' : 'full');
   // the slabs' crystal bends what is behind its edge where a copy of the frame is cheap: WebGPU, under TRAA
   setSlabGlass(rm.backend === 'webgpu' && rm.temporal ? 'refract' : 'lite');
 
@@ -169,9 +173,14 @@ async function boot(): Promise<void> {
   });
   // quality tier: fewer atmospheric layers and particles when the machine cannot hold the frame rate; ULTRA adds
   // larger shadow maps and the finely tessellated slab set (the render graph itself lives in the RendererManager)
+  const updateDensity = (percent: number): void => {
+    const tier = rm.quality;
+    const density = tier === 'low' ? 0.6 : tier === 'medium' ? 0.75 : DEVICE.phone && tier === 'high' ? 0.8 : 1;
+    vfx.density = density * percent / 100;
+  };
   rm.onQuality((q) => {
-    sm.setQuality(q);
-    vfx.density = q === 'low' ? 0.6 : DEVICE.phone && q === 'high' ? 0.8 : 1;
+    sm.setQuality(q, preferences.graphics.shadows);
+    updateDensity(preferences.graphics.particles);
     setSlabTessellation(q === 'ultra' ? 'fine' : 'standard');
   });
   // ?gfxdiag=a,b — diagnostics for faults seen on one GPU only, each switch turns one suspect subsystem off:
@@ -190,19 +199,23 @@ async function boot(): Promise<void> {
   }
   const entrance = new EntranceDirector(vfx);
   const hud = new HUDController(document.getElementById('hud')!, audio, music);
+  let framesDrawn = 0;
   // the HUD lays out from the camera's destination pose and drives the table's diegetic labels
   hud.attach({
     rig: sm.rig,
     table: sm,
     graphics: {
-      get ultra() {
-        return rm.ultra;
-      },
-      async setUltra(on) {
-        await rm.setUltra(on);
-        if (rm.sharedScenePass) return;
-        // the scene now draws into other attachments: what was compiled for the old graph is unknown to the new
-        // one, except the scene itself, which setUltra compiled before switching
+      backend: backend === 'webgpu' ? 'WebGPU' : 'WebGL 2',
+      supportsBlur: rm.temporal && params.get('mblur') !== '0',
+      get frames() { return framesDrawn; },
+      get resolution() { return rm.sceneResolution; },
+      async apply(next) {
+        const wasUltra = rm.ultra;
+        await rm.applyGraphics(next);
+        updateDensity(next.particles);
+        if (next.shadows !== preferences.graphics.shadows) sm.setShadows(rm.quality, next.shadows);
+        if (wasUltra === rm.ultra || rm.sharedScenePass) return;
+        // A graph with different attachments needs fresh effect shaders.
         gate.reset();
         gate.prime(sm.scene);
       },
@@ -242,17 +255,17 @@ async function boot(): Promise<void> {
 
   let last = performance.now();
   let t = 0;
-  let framesDrawn = 0;
-  // handhelds: at most 60 frames a second. A 90 / 120 Hz phone would otherwise draw every frame twice as often for
-  // a difference nobody sees on a table game, and throttle itself (heat) within minutes. The slack absorbs the
-  // jitter of a 60 Hz vsync, so a 60 Hz panel never drops frames to the cap; a 90 Hz panel draws two vsyncs in three.
-  const capped = DEVICE.handheld && !new URLSearchParams(location.search).has('uncapped');
-  const FRAME_MS = 1000 / 60;
+  // Keep the cadence across uneven vsyncs. A changed cap takes effect on the next frame.
+  let limit = preferences.graphics.fps;
   let due = 0;
   rm.setAnimationLoop((now) => {
-    if (capped) {
+    if (limit !== preferences.graphics.fps) {
+      limit = preferences.graphics.fps;
+      due = 0;
+    }
+    if (limit) {
       if (now < due - 2.5) return;
-      due = now - due > 50 ? now + FRAME_MS : due + FRAME_MS;
+      due = (now - due > 50 ? now : due) + 1000 / limit;
     }
     // the frame clock follows gsap's global time scale (autoplay demo speed)
     const raw = now - last;
@@ -306,7 +319,11 @@ async function boot(): Promise<void> {
     // online: a reload of this tab goes back into its room; an invite link opens the lobby
     const ticket = OnlineSession.savedTicket();
     const room = params.get('room');
-    if (ticket) director.resumeOnline(ticket);
+    const table = params.get('table');
+    const saved = savedTableTicket();
+    if (table !== null) void director.openFormats(saved?.room === table.toUpperCase() ? saved : table);
+    else if (saved && room === null) void director.openFormats(saved);
+    else if (ticket) director.resumeOnline(ticket);
     else if (room !== null) director.openOnline(room);
   }
   probe.ready = true;

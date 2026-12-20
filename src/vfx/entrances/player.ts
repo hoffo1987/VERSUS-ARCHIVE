@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { SLAB } from '../../engine/layout';
+import { accentOffset } from '../../config/sfxManifest';
 import type { EntranceShot } from '../entranceShots';
 import type { EntranceContext, EntranceFn } from '../types';
 import type { Point, Pose, Take, Tone, View } from './score';
@@ -7,6 +8,7 @@ import { paint } from './strokes';
 import { turnDial, volley } from './accents';
 import { project, stage } from './stage';
 import { reflect } from './reflection';
+import { rig, sequence, type Opening } from './epic/rig';
 import { emblem, makeSig, poly, starPts, text } from '../signatures/kit';
 
 type Tier = 'common' | 'rare' | 'epic';
@@ -14,7 +16,7 @@ const DEG = Math.PI / 180;
 const LIMITS = {
   common: { tail: 59, rest: 22, dolly: 0.15, fill: 0.74, backlight: 5, gain: 0.65 },
   rare:   { tail: 76, rest: 26, dolly: 0.19, fill: 0.58, backlight: 8, gain: 0.79 },
-  epic:   { tail: 98, rest: 31, dolly: 0.22, fill: 0.43, backlight: 11, gain: 0.89 },
+  epic:   { tail: 124, rest: 36, dolly: 0.22, fill: 0.43, backlight: 11, gain: 0.89 },
 };
 
 function frame(v: View) {
@@ -58,7 +60,7 @@ function camera(take: Take, tier: Tier): EntranceShot {
  * thickness, against the disc on every sample. Rolling a corner through the table loses
  * the impression of weight even when both endpoint poses are valid.
  */
-function perform(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take, tier: Tier): void {
+function perform(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take, tier: Tier, reveal: number): void {
   const { rest, slab, sm, pedestalTop } = ctx;
   const g = slab.group;
   const travel = sm.rig.calm ? 0.22 : 1;
@@ -78,9 +80,10 @@ function perform(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take, tier:
     g.position.set(state.x, Math.max(state.y, pedestalTop.y + h + 0.008), state.z);
     g.scale.setScalar(state.size);
   };
-  tl.call(update, [], 0);
-  tl.set(g, { visible: true }, 0);
-  let prev = 0;
+  tl.addLabel('reveal', reveal / 100);
+  tl.call(update, [], reveal / 100);
+  tl.set(g, { visible: true }, reveal / 100);
+  let prev = reveal;
   for (const k of take.keys) {
     tl.to(state, { ...pose(k.pose), ease: k.ease, duration: (k.at - prev) / 100, onUpdate: update }, prev / 100);
     prev = k.at;
@@ -106,11 +109,19 @@ function lightAndSound(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take,
       fx.post('vignette', 0.76, 0.32);
     }
   }, [], 0);
+  const sound = character.vfx.sfxKey;
+  const offset = accentOffset(sound);
+  // The swells need a little room before the flash. Leave sharp attacks on the beat.
+  tl.call(() => {
+    fx.sfx(sound, {
+      volume: gain, rate: THREE.MathUtils.clamp(1.13 - take.beat * 0.002 + z * 0.0006, 0.8, 1.22),
+      offset, pan: THREE.MathUtils.clamp(x / 300, -0.28, 0.28), panEnd: 0,
+    });
+  }, [], Math.max(0, take.beat / 100 - (offset ? Math.min(0.11, offset / 2) : 0)));
   tl.call(() => {
     fx.key({ color: key, intensity: 1.13, duration: 0.24 });
     fx.light(rim, { color: colors.primary, intensity: backlight, duration: 0.49 });
     fx.pedestalGlow(wash, 2.2, 0.16);
-    fx.sfx(character.vfx.sfxKey, { volume: gain, rate: THREE.MathUtils.clamp(1.13 - take.beat * 0.002 + z * 0.0006, 0.8, 1.22) });
     if (tier === 'epic') fx.edgeGlow(wash, 0, 0.58);
   }, [], take.beat / 100);
 }
@@ -265,11 +276,13 @@ function accents(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take): void
   }
 }
 
-export function production(take: Take, tier: Tier): { fn: EntranceFn; shot: EntranceShot } {
+export function production(score: Take, tier: Tier, opening?: Opening): { fn: EntranceFn; shot: EntranceShot } {
+  const take = opening ? sequence(score, opening) : score;
   const fn: EntranceFn = (ctx, tl) => {
     // Keep the portrait legible under the signature's original full-screen flashes.
     ctx.fx.flashGain = ctx.sm.rig.calm ? 0 : tier === 'epic' ? 0.38 : tier === 'rare' ? 0.28 : 0.2;
-    perform(ctx, tl, take, tier);
+    opening?.build(rig(ctx, tl));
+    perform(ctx, tl, take, tier, opening?.lead ?? 0);
     lightAndSound(ctx, tl, take, tier);
     accents(ctx, tl, take);
   };

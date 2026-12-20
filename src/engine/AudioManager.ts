@@ -1,14 +1,10 @@
-/**
- * Real-SFX & Dual-Bus Audio Player (no procedural synthesis).
- * Decodes local SFX + round-robin variants into AudioBuffers and plays them with
- * per-play pitch jitter, gain, delay, stereo pan, and automatic music ducking through:
- *   SFX Bus (0.79 trim) → SFX Volume → SFX Limiter (−4 dB) ──┐
- *   Music Input → Pause LP Filter → Duck Gain → Music Vol → Music Limiter (−2 dB) ─┴→ Master Mute → Out
- */
+import { MusicDucking } from './musicDucking';
 
 export interface SfxVariant {
   url: string;
   volume?: number;
+  /** Skip a recording's lead-in to keep the attack aligned across takes. */
+  offset?: number;
 }
 
 export interface SfxDuck {
@@ -18,11 +14,7 @@ export interface SfxDuck {
   hold: number;
 }
 
-export interface SfxDefinition {
-  /** Local URL, e.g. "/assets/sfx/ui_click.mp3". */
-  url: string;
-  /** Base linear gain (loudness-normalised mix level; may exceed 1 for quiet files). */
-  volume?: number;
+export interface SfxDefinition extends SfxVariant {
   /** Optional alternate recordings (round-robin non-repeating pool with own mix gain). */
   variants?: readonly SfxVariant[];
   /** Default ± pitch jitter ratio (0.04 = ±4%). */
@@ -48,18 +40,29 @@ export interface PlayOptions {
   delay?: number;
   /** Stereo pan −1..1 (P1 left, P2 right). */
   pan?: number;
+  /** End position for a moving source. Travel lasts for the audible clip. */
+  panEnd?: number;
   /** Start offset into the buffer (seconds). */
   offset?: number;
-  /** Fade-out over the last N seconds of `duration`. */
+  /** Maximum audible time, in seconds after pitch changes, including a soft release. */
   duration?: number;
 }
 
 export interface Voice {
   stop(fade?: number): void;
+  onended?: () => void;
+}
+
+interface ActiveVoice extends Voice {
+  key: string;
+  start: number;
+  end: number;
 }
 
 export interface AudioState {
   muted: boolean;
+  masterVolume: number;
+  sfxMuted: boolean;
   volume: number;
   musicMuted: boolean;
   musicVolume: number;
@@ -68,14 +71,17 @@ export interface AudioState {
 type Listener = (state: AudioState) => void;
 
 const LS_KEY = 'versus-archive.audio';
+const DEFAULT_LEVELS = { masterVolume: 1, volume: 0.9, musicVolume: 0.72 };
 /** Ceiling of the audio context's sample rate, Hz (see `ensureContext`). */
 const MAX_SAMPLE_RATE = 48000;
 
 interface LoadedVariant {
   buf: AudioBuffer;
   volume: number;
+  offset: number;
 }
 
+/** Recorded one-shots and streaming cues share independent SFX/music faders and a master fader. */
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private bus: GainNode | null = null;
@@ -85,31 +91,30 @@ export class AudioManager {
   private musicIn: GainNode | null = null;
   private musicFilter: BiquadFilterNode | null = null;
   private musicPauseGain: GainNode | null = null;
-  private musicDuck: GainNode | null = null;
+  private ducking: MusicDucking | null = null;
   private musicVolGain: GainNode | null = null;
   private musicCompressor: DynamicsCompressorNode | null = null;
 
   private master: GainNode | null = null;
   private visGain: GainNode | null = null;
 
-  private readonly buffers = new Map<string, AudioBuffer>();
   private readonly pools = new Map<string, LoadedVariant[]>();
   private readonly lastPoolIdx = new Map<string, number>();
   private manifest: SfxManifest = {};
-  private readonly lastPlayed = new Map<string, number>();
-  private readonly voices = new Map<string, number>();
+  private readonly voices = new Set<ActiveVoice>();
+  private readonly cooldownUntil = new Map<string, number>();
   private readonly listeners = new Set<Listener>();
   private readonly unlockListeners = new Set<() => void>();
 
   private unlocked = false;
   private _muted = false;
+  private _masterVolume = DEFAULT_LEVELS.masterVolume;
+  private _sfxMuted = false;
   /** Slider position 0..1; the applied gain is volume². */
-  private _volume = 0.9;
+  private _volume = DEFAULT_LEVELS.volume;
   private _musicMuted = false;
-  private _musicVolume = 0.72;
+  private _musicVolume = DEFAULT_LEVELS.musicVolume;
   private _paused = false;
-  private duckLevel = 1;
-  private duckReleaseAt = 0;
 
   readonly missing: string[] = [];
 
@@ -118,6 +123,8 @@ export class AudioManager {
       const saved = JSON.parse(localStorage.getItem(LS_KEY) ?? 'null') as Partial<AudioState> | null;
       if (saved) {
         this._muted = !!saved.muted;
+        if (typeof saved.masterVolume === 'number') this._masterVolume = Math.max(0, Math.min(1, saved.masterVolume));
+        this._sfxMuted = !!saved.sfxMuted;
         if (typeof saved.volume === 'number') this._volume = Math.max(0, Math.min(1, saved.volume));
         this._musicMuted = !!saved.musicMuted;
         if (typeof saved.musicVolume === 'number') this._musicVolume = Math.max(0, Math.min(1, saved.musicVolume));
@@ -130,9 +137,9 @@ export class AudioManager {
       document.addEventListener('visibilitychange', () => {
         if (!this.visGain || !this.ctx) return;
         const t = this.ctx.currentTime;
-        const target = document.hidden ? 0.0001 : 1;
+        if (document.hidden) this.stopEffects(0.035);
         this.visGain.gain.cancelScheduledValues(t);
-        this.visGain.gain.setTargetAtTime(target, t, 0.06);
+        this.visGain.gain.setTargetAtTime(document.hidden ? 0 : 1, t, document.hidden ? 0.012 : 0.06);
       });
     }
   }
@@ -141,7 +148,13 @@ export class AudioManager {
     if (this.ctx) return this.ctx;
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
-    let ctx = new Ctor({ latencyHint: 'interactive' });
+    let ctx: AudioContext;
+    try {
+      ctx = new Ctor({ latencyHint: 'interactive' });
+    } catch {
+      // Some mobile browsers temporarily run out of output devices/contexts.
+      return null;
+    }
     // The context follows the output device, and decoded audio follows the context: on a 192 or 384 kHz DAC a 30 s
     // theme took 92 MB instead of 11, and reading its loudness froze a frame for 200 ms. Nothing here is recorded
     // above 48 kHz.
@@ -155,16 +168,16 @@ export class AudioManager {
       }
     }
 
-    // Final master safety brickwall limiter → Master mute → Tab visibility gate → Destination
+    // Keep headroom after summing music and effects, including wide stereo hits.
     const visGain = ctx.createGain();
-    visGain.gain.value = typeof document !== 'undefined' && document.hidden ? 0.0001 : 1;
+    visGain.gain.value = typeof document !== 'undefined' && document.hidden ? 0 : 1;
     const master = ctx.createGain();
-    master.gain.value = this._muted ? 0 : 1;
+    master.gain.value = this.effectiveMasterGain;
     const masterLimiter = ctx.createDynamicsCompressor();
-    masterLimiter.threshold.value = -1.5;
+    masterLimiter.threshold.value = -2.5;
     masterLimiter.knee.value = 0;
     masterLimiter.ratio.value = 20;
-    masterLimiter.attack.value = 0.001;
+    masterLimiter.attack.value = 0;
     masterLimiter.release.value = 0.08;
     masterLimiter.connect(master);
     master.connect(visGain);
@@ -174,7 +187,7 @@ export class AudioManager {
     const bus = ctx.createGain();
     bus.gain.value = 0.79;
     const sfxVolGain = ctx.createGain();
-    sfxVolGain.gain.value = this._volume * this._volume;
+    sfxVolGain.gain.value = this.effectiveSfxGain;
     const limiter = ctx.createDynamicsCompressor();
     limiter.threshold.value = -4;
     limiter.knee.value = 0;
@@ -223,11 +236,15 @@ export class AudioManager {
     this.musicIn = musicIn;
     this.musicFilter = musicFilter;
     this.musicPauseGain = musicPauseGain;
-    this.musicDuck = musicDuck;
+    this.ducking = new MusicDucking(musicDuck);
+    this.ducking.setDepth(this.duckDepth);
     this.musicVolGain = musicVolGain;
     this.musicCompressor = musicLimiter;
     this.master = master;
     this.visGain = visGain;
+    ctx.addEventListener('statechange', () => {
+      if (ctx.state !== 'running') this.unlocked = false;
+    });
     return ctx;
   }
 
@@ -255,16 +272,14 @@ export class AudioManager {
         return;
       }
       void ctx.resume().then(() => {
-        if (ctx.state === 'running') fireUnlock();
-      });
+        if (ctx.state === 'running' && !this.unlocked) fireUnlock();
+      }).catch(() => { /* retry on the next gesture */ });
     };
     // iOS Safari resumes a context only from the end of a touch (touchend / click), Chrome from pointerdown: listen
     // to both ends, for good (a call or the lock screen suspends the context again later)
-    target.addEventListener('pointerdown', unlock);
-    target.addEventListener('keydown', unlock);
-    target.addEventListener('touchstart', unlock, { passive: true });
-    target.addEventListener('touchend', unlock, { passive: true });
-    target.addEventListener('click', unlock);
+    for (const event of ['pointerdown', 'keydown', 'touchstart', 'touchend', 'click']) {
+      target.addEventListener(event, unlock, { capture: true, passive: true });
+    }
   }
 
   onUnlock(cb: () => void): () => void {
@@ -291,106 +306,57 @@ export class AudioManager {
     const entries = Object.entries(manifest);
     let done = 0;
 
-    const decodeUrl = async (url: string): Promise<AudioBuffer> => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.arrayBuffer();
-      return ctx.decodeAudioData(data);
-    };
-
-    await Promise.all(
-      entries.map(async ([key, def]) => {
+    await Promise.all(entries.map(async ([key, def]) => {
+      const takes = [def, ...(def.variants ?? [])];
+      const loaded = await Promise.all(takes.map(async (take): Promise<LoadedVariant | null> => {
         try {
-          const baseBuf = await decodeUrl(def.url);
-          this.buffers.set(key, baseBuf);
-          const pool: LoadedVariant[] = [{ buf: baseBuf, volume: def.volume ?? 1 }];
-          if (def.variants?.length) {
-            const extra = await Promise.all(
-              def.variants.map(async (v) => {
-                try {
-                  const buf = await decodeUrl(v.url);
-                  return { buf, volume: v.volume ?? def.volume ?? 1 };
-                } catch (err) {
-                  console.warn(`[AudioManager] variant failed for "${key}" (${v.url}):`, err);
-                  return null;
-                }
-              }),
-            );
-            for (const item of extra) if (item) pool.push(item);
-          }
-          this.pools.set(key, pool);
+          const res = await fetch(take.url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+          return { buf, volume: take.volume ?? def.volume ?? 1, offset: take.offset ?? 0 };
         } catch (err) {
-          this.missing.push(key);
-          console.warn(`[AudioManager] could not load "${key}" (${def.url}):`, err);
-        } finally {
-          done++;
-          onProgress?.(done, entries.length);
+          console.warn(`[AudioManager] could not load "${key}" (${take.url}):`, err);
+          return null;
         }
-      }),
-    );
+      }));
+      const pool = loaded.filter((take): take is LoadedVariant => take !== null);
+      if (pool.length) this.pools.set(key, pool);
+      else this.missing.push(key);
+      done++;
+      onProgress?.(done, entries.length);
+    }));
   }
 
   has(key: string): boolean {
-    return this.buffers.has(key);
+    return this.pools.has(key);
   }
 
   duration(key: string): number {
-    return this.buffers.get(key)?.duration ?? 0;
+    return this.pools.get(key)?.[0]?.buf.duration ?? 0;
   }
 
-  private pickVariant(key: string, def: SfxDefinition): LoadedVariant | null {
-    const pool = this.pools.get(key);
-    if (pool && pool.length > 0) {
-      if (pool.length === 1) return pool[0]!;
-      const prev = this.lastPoolIdx.get(key) ?? -1;
-      let idx = Math.floor(Math.random() * pool.length);
-      if (idx === prev) idx = (idx + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
-      this.lastPoolIdx.set(key, idx);
-      return pool[idx]!;
-    }
-    const buf = this.buffers.get(key);
-    return buf ? { buf, volume: def.volume ?? 1 } : null;
+  private pickVariant(key: string, pool: LoadedVariant[]): number {
+    if (pool.length === 1) return 0;
+    const prev = this.lastPoolIdx.get(key);
+    const count = prev === undefined ? pool.length : pool.length - 1;
+    let idx = Math.floor(Math.random() * count);
+    if (prev !== undefined && idx >= prev) idx++;
+    return idx;
   }
 
-  /**
-   * Smoothly dip the music bus to `level` (0..1) for `holdSec` seconds, then recover.
-   * Respects deeper ongoing ducks and prevents premature releases or pause-state corruption.
-   */
+  /** Cinematic direction. A level of one releases all pending dips on skip. */
   duckMusic(level: number, holdSec: number, attackSec = 0.04, releaseSec = 0.55): void {
-    const ctx = this.ctx;
-    const node = this.musicDuck;
-    if (!ctx || !node || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    if (now >= this.duckReleaseAt) this.duckLevel = 1;
-
-    if (level >= 0.99) {
-      this.duckLevel = 1;
-      this.duckReleaseAt = now;
-      node.gain.cancelScheduledValues(now);
-      node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
-      node.gain.linearRampToValueAtTime(1, now + Math.max(0.05, releaseSec));
-      return;
+    if (level >= 0.99) this.ducking?.clear(releaseSec);
+    else if (this.ctx?.state === 'running' && this.duckDepth > 0 && !this._paused && !document.hidden) {
+      this.ducking?.add(this.ctx.currentTime, Math.max(0.08, level), holdSec, attackSec, releaseSec);
     }
-
-    const target = Math.max(0.08, Math.min(1, level));
-    const holdEnd = now + Math.max(0.05, holdSec);
-    const inActiveDuck = now < this.duckReleaseAt;
-    const nextLevel = inActiveDuck ? Math.min(this.duckLevel, target) : target;
-    const nextEnd = inActiveDuck ? Math.max(this.duckReleaseAt, holdEnd) : holdEnd;
-
-    this.duckLevel = nextLevel;
-    this.duckReleaseAt = nextEnd;
-
-    node.gain.cancelScheduledValues(now);
-    node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), now);
-    node.gain.linearRampToValueAtTime(nextLevel, now + Math.max(0.015, attackSec));
-    node.gain.setValueAtTime(nextLevel, nextEnd);
-    node.gain.linearRampToValueAtTime(1, nextEnd + Math.max(0.12, releaseSec));
   }
 
   /** Apply muffled low-pass filter + pause dip on dedicated nodes decoupled from musicDuck. */
   setPaused(paused: boolean): void {
+    if (paused === this._paused) return;
     this._paused = paused;
+    if (paused) this.stopEffects(0.1, true);
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -404,110 +370,136 @@ export class AudioManager {
     }
   }
 
+  /** Cancel in-flight and future cues together when the table is cleared. */
+  stopEffects(fade = 0.06, keepUi = false): void {
+    this.ducking?.clear();
+    this.cooldownUntil.clear();
+    for (const voice of this.voices) {
+      if (!keepUi || !voice.key.startsWith('ui_')) voice.stop(fade);
+    }
+  }
+
   play(key: string, opts: PlayOptions = {}): Voice | null {
     const ctx = this.ctx;
-    const def = this.manifest[key] ?? { url: '' };
-    const picked = this.pickVariant(key, def);
-    if (!ctx || !picked || !this.bus) return null;
-    if (ctx.state !== 'running') return null;
-
-    const now = ctx.currentTime;
-    const minI = def.minInterval ?? 0.03;
-    const last = this.lastPlayed.get(key) ?? -Infinity;
-    if (now - last < minI && !opts.delay) return null;
-    const maxV = def.maxVoices ?? 6;
-    const active = this.voices.get(key) ?? 0;
-    if (active >= maxV) return null;
-    this.lastPlayed.set(key, now);
-
-    let duckTimer: number | null = null;
+    const def = this.manifest[key];
+    const pool = this.pools.get(key);
     const callVol = opts.volume ?? 1;
-    if (def.duck && callVol >= 0.65 && !this._muted && !this._musicMuted) {
-      const delay = Math.max(0, opts.delay ?? 0);
-      if (delay === 0) {
-        this.duckMusic(def.duck.level, def.duck.hold);
-      } else {
-        const d = def.duck;
-        duckTimer = window.setTimeout(() => {
-          duckTimer = null;
-          this.duckMusic(d.level, d.hold);
-        }, delay * 1000);
-      }
-    }
+    if (!ctx || !def || !pool || !this.bus || ctx.state !== 'running') return null;
+    if (this.muted || this.sfxMuted || callVol <= 0 || document.hidden) return null;
+    if (this._paused && !key.startsWith('ui_')) return null;
 
+    // Compare actual onsets. Reserving a delayed tick mustn't swallow a click now.
+    const start = ctx.currentTime + Math.max(0, opts.delay ?? 0);
+    const minInterval = def.minInterval ?? 0.03;
+    if (start < (this.cooldownUntil.get(key) ?? 0)) return null;
+
+    const index = this.pickVariant(key, pool);
+    const picked = pool[index]!;
+    const jitter = opts.pitchJitter ?? def.pitchJitter ?? 0.04;
+    const rate = Math.max(0.05, (opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * jitter));
+    const offset = Math.max(0, opts.offset ?? picked.offset);
+    const available = (picked.buf.duration - offset) / rate;
+    const length = Math.min(available, opts.duration ?? Infinity);
+    if (!(length > 0)) return null;
+    const end = start + length;
+    let active = 0;
+    for (const other of this.voices) {
+      if (other.key !== key) continue;
+      if (Math.abs(other.start - start) < minInterval) return null;
+      if (other.end > start && other.start < end) active++;
+    }
+    if (active >= (def.maxVoices ?? 6)) return null;
+    this.lastPoolIdx.set(key, index);
     const src = ctx.createBufferSource();
     src.buffer = picked.buf;
-    const jitter = opts.pitchJitter ?? def.pitchJitter ?? 0.04;
-    const rate = (opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * jitter);
     src.playbackRate.value = rate;
 
+    // Preserve the transient on intact samples. Feather cuts on both sides, in
+    // audio-clock seconds (the duration argument of start() is in buffer time).
     const gain = ctx.createGain();
     const vol = picked.volume * callVol;
-    gain.gain.value = vol;
-
+    if (offset > 0) {
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(vol, start + Math.min(0.006, length * 0.1));
+    } else gain.gain.value = vol;
+    if (length < available) {
+      gain.gain.setValueAtTime(vol, end - Math.min(0.12, length * 0.28));
+      gain.gain.linearRampToValueAtTime(0, end);
+    }
+    src.connect(gain);
     let tail: AudioNode = gain;
-    if (opts.pan !== undefined && ctx.createStereoPanner) {
+    if ((opts.pan !== undefined || opts.panEnd !== undefined) && ctx.createStereoPanner) {
       const panner = ctx.createStereoPanner();
-      panner.pan.value = Math.max(-1, Math.min(1, opts.pan));
+      panner.pan.setValueAtTime(Math.max(-1, Math.min(1, opts.pan ?? 0)), start);
+      if (opts.panEnd !== undefined) panner.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, opts.panEnd)), end);
       gain.connect(panner);
       tail = panner;
     }
-    src.connect(gain);
     tail.connect(this.bus);
 
-    const startAt = now + Math.max(0, opts.delay ?? 0);
-    const offset = opts.offset ?? 0;
-    if (opts.duration !== undefined) {
-      const end = startAt + opts.duration;
-      gain.gain.setValueAtTime(vol, Math.max(startAt, end - 0.12));
-      gain.gain.linearRampToValueAtTime(0.0001, end);
-      src.start(startAt, offset, opts.duration + 0.02);
-    } else {
-      src.start(startAt, offset);
-    }
-
-    this.voices.set(key, active + 1);
-    src.onended = () => {
-      if (duckTimer !== null) {
-        window.clearTimeout(duckTimer);
-        duckTimer = null;
-      }
-      this.voices.set(key, Math.max(0, (this.voices.get(key) ?? 1) - 1));
-      src.disconnect();
-      gain.disconnect();
-      tail.disconnect();
-    };
-
-    return {
-      stop: (fade = 0.08) => {
-        if (duckTimer !== null) {
-          window.clearTimeout(duckTimer);
-          duckTimer = null;
-        }
+    const duck = def.duck;
+    const releaseDip = duck && callVol >= 0.65 && this.duckDepth > 0
+      ? this.ducking?.add(start, duck.level, Math.min(length, duck.hold))
+      : undefined;
+    const voice: ActiveVoice = {
+      key, start, end,
+      stop: (fade = 0.06) => {
+        if (!this.voices.delete(voice)) return;
+        releaseDip?.();
         const t = ctx.currentTime;
-        gain.gain.cancelScheduledValues(t);
-        gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
-        gain.gain.linearRampToValueAtTime(0.0001, t + fade);
-        try {
-          src.stop(t + fade + 0.01);
-        } catch {
-          /* already stopped */
+        // A cancelled delayed accent must never start inside its own release.
+        if (t <= start || fade <= 0) {
+          src.stop(t);
+          return;
         }
+        const stopAt = Math.min(end, t + fade);
+        if (stopAt >= end) return;
+        const level = gain.gain;
+        if (level.cancelAndHoldAtTime) level.cancelAndHoldAtTime(t);
+        else {
+          const value = level.value;
+          level.cancelScheduledValues(t);
+          level.setValueAtTime(value, t);
+        }
+        level.linearRampToValueAtTime(0, stopAt);
+        src.stop(stopAt);
       },
     };
+    this.voices.add(voice);
+    src.onended = () => {
+      // Short taps can finish before their minimum interval expires.
+      if (this.voices.delete(voice) && start + minInterval > ctx.currentTime) {
+        this.cooldownUntil.set(key, start + minInterval);
+      }
+      src.disconnect();
+      gain.disconnect();
+      if (tail !== gain) tail.disconnect();
+      voice.onended?.();
+    };
+    src.start(start, offset);
+    if (length < available) src.stop(end);
+    return voice;
   }
 
   /* ── master & music controls ────────────────────────────── */
   get muted(): boolean {
-    return this._muted;
+    return this._muted || this._masterVolume === 0;
+  }
+
+  get masterVolume(): number {
+    return this._masterVolume;
   }
 
   get volume(): number {
     return this._volume;
   }
 
+  get sfxMuted(): boolean {
+    return this._sfxMuted || this._volume === 0;
+  }
+
   get musicMuted(): boolean {
-    return this._musicMuted;
+    return this._musicMuted || this._musicVolume === 0;
   }
 
   get musicVolume(): number {
@@ -515,22 +507,43 @@ export class AudioManager {
   }
 
   setVolume(v: number): void {
+    if (!Number.isFinite(v)) return;
     this._volume = Math.max(0, Math.min(1, v));
-    if (this._volume > 0 && this._muted) this._muted = false;
+    if (this._volume > 0) this._sfxMuted = false;
+    this.applyLevels();
+  }
+
+  setSfxMuted(m: boolean): void {
+    this._sfxMuted = m;
+    if (!m && !this._volume) this._volume = 0.5;
+    this.applyLevels();
+  }
+
+  toggleSfxMute(): boolean {
+    this.setSfxMuted(!this.sfxMuted);
+    return this.sfxMuted;
+  }
+
+  setMasterVolume(v: number): void {
+    if (!Number.isFinite(v)) return;
+    this._masterVolume = Math.max(0, Math.min(1, v));
+    if (this._masterVolume > 0) this._muted = false;
     this.applyLevels();
   }
 
   setMuted(m: boolean): void {
     this._muted = m;
+    if (!m && !this._masterVolume) this._masterVolume = 0.5;
     this.applyLevels();
   }
 
   toggleMute(): boolean {
-    this.setMuted(!this._muted);
-    return this._muted;
+    this.setMuted(!this.muted);
+    return this.muted;
   }
 
   setMusicVolume(v: number): void {
+    if (!Number.isFinite(v)) return;
     this._musicVolume = Math.max(0, Math.min(1, v));
     if (this._musicVolume > 0 && this._musicMuted) this._musicMuted = false;
     this.applyLevels();
@@ -538,34 +551,62 @@ export class AudioManager {
 
   setMusicMuted(m: boolean): void {
     this._musicMuted = m;
+    if (!m && !this._musicVolume) this._musicVolume = 0.5;
     this.applyLevels();
   }
 
   toggleMusicMute(): boolean {
-    this.setMusicMuted(!this._musicMuted);
-    return this._musicMuted;
+    this.setMusicMuted(!this.musicMuted);
+    return this.musicMuted;
+  }
+
+  resetSettings(): void {
+    this._muted = this._sfxMuted = this._musicMuted = false;
+    this._masterVolume = DEFAULT_LEVELS.masterVolume;
+    this._volume = DEFAULT_LEVELS.volume;
+    this._musicVolume = DEFAULT_LEVELS.musicVolume;
+    this.applyLevels();
+  }
+
+  private get effectiveMasterGain(): number {
+    return this.muted ? 0 : this._masterVolume * this._masterVolume;
   }
 
   private get effectiveSfxGain(): number {
-    return this._volume * this._volume;
+    return this.sfxMuted ? 0 : this._volume * this._volume;
   }
 
   private get effectiveMusicGain(): number {
-    return this._musicMuted ? 0 : this._musicVolume * this._musicVolume;
+    return this.musicMuted ? 0 : this._musicVolume * this._musicVolume;
+  }
+
+  private get duckDepth(): number {
+    if (this.muted || this.musicMuted || this.sfxMuted) return 0;
+    return Math.min(1, this.effectiveSfxGain / 0.81);
+  }
+
+  private snapshot(): AudioState {
+    return {
+      muted: this.muted, masterVolume: this.masterVolume,
+      sfxMuted: this.sfxMuted, volume: this.volume,
+      musicMuted: this.musicMuted, musicVolume: this.musicVolume,
+    };
   }
 
   onChange(l: Listener): () => void {
     this.listeners.add(l);
-    l({ muted: this._muted, volume: this._volume, musicMuted: this._musicMuted, musicVolume: this._musicVolume });
+    l(this.snapshot());
     return () => this.listeners.delete(l);
   }
 
   private applyLevels(): void {
     if (this.ctx) {
+      if (this.muted || this.sfxMuted) this.stopEffects(0.025);
+      this.ducking?.setDepth(this.duckDepth);
       const t = this.ctx.currentTime;
       if (this.master) {
         this.master.gain.cancelScheduledValues(t);
-        this.master.gain.setTargetAtTime(this._muted ? 0 : 1, t, 0.03);
+        this.master.gain.setTargetAtTime(this.effectiveMasterGain, t, this.muted ? 0.009 : 0.025);
       }
       if (this.sfxVolGain) {
         this.sfxVolGain.gain.cancelScheduledValues(t);
@@ -576,25 +617,12 @@ export class AudioManager {
         this.musicVolGain.gain.setTargetAtTime(this.effectiveMusicGain, t, 0.04);
       }
     }
+    const snapshot = this.snapshot();
     try {
-      localStorage.setItem(
-        LS_KEY,
-        JSON.stringify({
-          muted: this._muted,
-          volume: this._volume,
-          musicMuted: this._musicMuted,
-          musicVolume: this._musicVolume,
-        }),
-      );
+      localStorage.setItem(LS_KEY, JSON.stringify(snapshot));
     } catch {
       /* ignore */
     }
-    const snapshot: AudioState = {
-      muted: this._muted,
-      volume: this._volume,
-      musicMuted: this._musicMuted,
-      musicVolume: this._musicVolume,
-    };
     for (const l of this.listeners) l(snapshot);
   }
 

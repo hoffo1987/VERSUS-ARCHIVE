@@ -55,7 +55,9 @@ export const WORKS = {
   /** The etched centre plaque: a 16:9 plate between the pedestal and the front rail. */
   plaque: { w: 2.44, d: (2.44 * 9) / 16, z: 1.9 },
   /** Slatted vents behind the decks. */
-  vent: { x: 6.3, z: -2.86, w: 1.5, d: 0.34 },
+  vent: { x: 6.3, z: -2.86, w: 1.5, d: 0.34, slats: 15 },
+  /** Joint and register between the two rows of wells. */
+  seamZ: 0.04,
 } as const;
 
 /** Raised travertine inlay height above the basalt. */
@@ -74,6 +76,11 @@ const BACK_ROW_Z = -1.22;
 const FRONT_ROW_Z = 1.12;
 const COLS_BACK = [6.73, 5.31, 3.89, 2.47];
 const COLS_FRONT = [6.02, 4.6, 3.18];
+
+/** Project the table onto the stereo field. Keep edge impacts audible in both ears. */
+export function tablePan(x: number): number {
+  return THREE.MathUtils.clamp(x / TABLE.maxX, -1, 1) * 0.78;
+}
 
 /** Resting centre of a slab lying in slot `index` (0..6) of `player`. */
 export function slotCenter(player: PlayerId, index: number, out = new THREE.Vector3()): THREE.Vector3 {

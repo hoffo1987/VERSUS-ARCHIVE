@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { type Sig, type Draw, canvasTex, glowMat, popIn, shapeGeo, solidMat, spriteMat } from '../kit';
 
-type XYZ = [x: number, y: number, z: number];
+export type XYZ = [x: number, y: number, z: number];
 
 /** A small, lit model with its own pivot. The scope owns the assembly as one tree.
  * Local x/y follow the shot at lift-off. Rotations on the pivot expose the sides. */
@@ -11,13 +11,23 @@ export function miniature(s: Sig, at: THREE.Vector3) {
   carrier.quaternion.copy(s.fx.camera.quaternion);
   const pivot = new THREE.Group();
   carrier.add(pivot);
+  function show(t = 0, end = 0.68, duration = 0.16) {
+    popIn(s, pivot, t, duration);
+    s.drop(carrier, end, 0.2);
+  }
+  return { carrier, pivot, show, ...parts(s, pivot) };
+}
+
+/** Reuse the same lit materials, texture ownership and bevels for both scales of model.
+ * A leading * denotes metal. A leading + denotes a self-lit surface. */
+export function parts(s: Pick<Sig, 'fx'>, pivot: THREE.Group, units = 1) {
   const paints = new Map<string, THREE.Material>();
   function paint(color: string) {
     const cached = paints.get(color);
     if (cached) return cached;
     const c = color.replace(/^[+*]/, '');
     const metal = color.startsWith('*');
-    const material = color.startsWith('+') ? glowMat(s, c, { intensity: 2.45 }).material
+    const material = color.startsWith('+') ? glowMat(s, c, { intensity: units === 1 ? 2.45 : 1.65 }).material
       : solidMat(s, c, { metal: metal ? 0.83 : 0.14, rough: metal ? 0.28 : 0.51, emissive: c, emissiveIntensity: metal ? 0.32 : 0.58 });
     paints.set(color, material);
     return material;
@@ -43,17 +53,13 @@ export function miniature(s: Sig, at: THREE.Vector3) {
   }
   const ring = (c: string, p: XYZ, r: number, tube: number, parent?: THREE.Object3D) =>
     part(new THREE.TorusGeometry(r, tube, 7, 40), c, p, parent);
-  const cut = (c: string, p: XYZ, pts: [number, number][], depth = 0.04, parent?: THREE.Object3D) =>
-    part(shapeGeo(pts, depth, 0.004), c, p, parent);
+  const cut = (c: string, p: XYZ, pts: [number, number][], depth = units * 0.04, parent?: THREE.Object3D) =>
+    part(shapeGeo(pts, depth, 0.004 * units), c, p, parent);
   function print(draw: Draw, p: XYZ, w: number, h: number, parent?: THREE.Object3D) {
     const ink = spriteMat(s, canvasTex(s, draw, 256, h / w), { blend: 'alpha' });
     const m = part(new THREE.PlaneGeometry(w, h), ink, p, parent);
     m.renderOrder = 30;
     return m;
   }
-  function show(t = 0, end = 0.68, duration = 0.16) {
-    popIn(s, pivot, t, duration);
-    s.drop(carrier, end, 0.2);
-  }
-  return { carrier, pivot, part, box, ball, rod, ring, cut, print, show };
+  return { part, box, ball, rod, ring, cut, print };
 }

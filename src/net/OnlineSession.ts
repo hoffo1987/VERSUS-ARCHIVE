@@ -121,7 +121,8 @@ export class OnlineSession {
     return this.client.status;
   }
   get seat(): Seat | null {
-    return this.client.seat;
+    const seat = this.client.seat;
+    return seat === 0 || seat === 1 ? seat : null;
   }
   get meta(): RoomMeta | null {
     return this.client.meta;
@@ -201,6 +202,7 @@ export class OnlineSession {
 
   /* ── inbound ─────────────────────────────────────────────── */
   private onEntry(e: LogEntry): void {
+    if (e.seat !== 0 && e.seat !== 1) return;
     const body = e.body;
     if (body.k === 'act') {
       const entry: ActEntry = { seq: e.seq, seat: e.seat, cid: e.cid, a: body.a };

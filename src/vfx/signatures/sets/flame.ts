@@ -842,7 +842,7 @@ const SET: SignatureSet = {
     const steel = solidMat(s, '#DCE0E6', { metal: 0.95, rough: 0.16, emissive: '#FF7A1A', emissiveIntensity: 0.3 });
     // the sword rides the outer part of the arc (hilt ~0.85, guard ~0.98 from the pivot), so the hilt and the flame
     // guard clear the slab outline instead of hiding behind it; the tip carves the crescent
-    const blade = prop(s, new THREE.BoxGeometry(0.05, 0.68, 0.012), steel, [0, 1.34, 0], arm);
+    const blade = prop(s, shapeGeo([[-0.038, -0.36], [0.038, -0.36], [0.034, 0.22], [-0.027, 0.36], [-0.043, 0.18]], 0.016, 0.003), steel, [0, 1.34, 0], arm);
     prop(s, new THREE.CylinderGeometry(0.026, 0.026, 0.26, 8), solidMat(s, '#2B1C14', { metal: 0.1, rough: 0.8 }), [0, 0.84, 0], arm);
     const tongues: [number, number][] = [];
     for (let i = 0; i < 16; i++) {
@@ -861,8 +861,11 @@ const SET: SignatureSet = {
     tsuba.rotation.x = 1.05;
     // the sweep: lower-left → over the top → upper-right, the blade tip trailing a sheet of flame
     arm.rotation.z = 2.5;
-    const stopTrail = s.fx.trail(blade, { offset: [0, 0.3, 0], color: '#FF8A1F', width: 0.2, length: 22, intensity: 2.6 });
-    s.tl.to(arm.rotation, { z: -0.75, duration: 0.26, ease: 'power3.out' }, 0);
+    // The full crescent is drawn by distance in the score. This short white
+    // edge stays on the steel, even when only a few frames sample the swing.
+    const stopTrail = s.fx.trail(blade, { offset: [0, 0.3, 0], color: '#FFCF58', width: 0.041, length: 6, intensity: 1.7 });
+    s.tl.to(arm.rotation, { z: -0.73, duration: 0.25, ease: 'none' }, 0);
+    s.tl.to(arm.rotation, { z: -0.95, duration: 0.14, ease: 'power2.out' }, 0.25);
     s.at(0, () => {
       s.fx.sfx('mythic_sword_draw', { volume: 0.4, rate: 1.1 });
       s.fx.fov(1.5);
@@ -887,30 +890,30 @@ const SET: SignatureSet = {
     const dir = sdir(s, 1, -0.12);
     s.at(0, () => {
       s.fx.sfx('vfx_flame', { volume: 0.45, rate: 0.78 });
-      // the jet's body: a fiery beam blasting across behind the slab (a mesh, so it always reads)...
-      s.fx.beam(mouth, s.p(1.4, 0.4, -0.4), { color: '#FF5A14', width: 0.16, duration: 0.36, intensity: 2.2, attack: 0.05 });
+      // The score carries the moving flame front. Keep the roar's root in
+      // shadow here so individual plumes still read through the bloom.
       sparks(s, mouth, { dir, cone: 0.25, count: 14, speed: [5, 8], gravity: 1, color: ['#FFE0B2', '#FFB347'] });
-      s.fx.light(s.p(-0.9, 0.45, -0.3), { color: '#FF7A2A', intensity: 12, duration: 0.45, distance: 3.5 });
+      s.fx.light(s.p(-0.9, 0.45, -0.3), { color: '#FF7A2A', intensity: 5.2, duration: 0.43, distance: 3.5 });
       s.fx.shake(0.12);
     });
     // ...wrapped in billowing fire: staggered gouts, big enough to read as a roar
     for (let i = 0; i < 6; i++) {
       s.at(i * 0.04, () =>
         burst(s, {
-          count: 15,
+          count: 11,
           at: mouth,
-          spread: 0.06,
-          velocity: { dir, cone: 0.16, speed: [8, 11] },
+          spread: 0.13,
+          velocity: { dir, cone: 0.27, speed: [8, 11] },
           life: [0.35, 0.5],
-          size: [0.2, 0.32],
-          endScale: 2.4,
-          color: ['#FFF1C4', '#FFC46B', '#FF5722', '#FF5722'],
+          size: [0.16, 0.26],
+          endScale: 1.82,
+          color: ['#FFA23F', '#FF4620', '#D62C12', '#FF620F'],
           gravity: -1.2,
           drag: 2,
           shape: 'smoke',
           stretch: 0.08,
-          hot: 0.6,
-          intensity: [1.4, 2.2],
+          hot: 0.28,
+          intensity: [0.46, 0.83],
         }),
       );
     }
@@ -1054,7 +1057,7 @@ const SET: SignatureSet = {
       s.at(0.3 + i * 0.08, () => {
         // a short white-hot fireball, torn open by tongues of flame, with a blast ring
         s.fx.sphere(b, { radius: 0.13 - i * 0.01, color: '#FF9A3C', duration: 0.2, intensity: 2.2 });
-        glint(s, b, { color: '#FFF6E0', size: 0.42, life: 0.22 });
+        glint(s, b, { color: '#FFF6E0', size: 0.26, life: 0.18 });
         s.fx.shockwave(b, { facing: 'camera', radius: 0.6, color: '#FFB060', duration: 0.3, thickness: 0.1, intensity: 2.6 });
         burst(s, {
           count: 22,
@@ -1072,7 +1075,7 @@ const SET: SignatureSet = {
           intensity: [1.6, 2.4],
         });
         sparks(s, b, { count: 8, color: ['#FFE7A8', '#FF9A3C'] });
-        s.fx.light(b, { color: '#FF8A3D', intensity: 12, duration: 0.3, distance: 3 });
+        s.fx.light(b, { color: '#FF8A3D', intensity: 6.3, duration: 0.25, distance: 3 });
         s.fx.shake(0.1);
         if (i === 0) s.fx.sfx('mythic_explosion', { volume: 0.35, rate: 1.25 });
       }),
@@ -1090,10 +1093,10 @@ const SET: SignatureSet = {
     const yaw = floorYaw(s) + Math.atan2(-DX, -DZ);
     for (let i = 0; i < 4; i++) {
       const side = i % 2 ? 1 : -1;
-      const x = -0.56 + DX * 0.22 * i - side * 0.06 * DZ;
-      const z = 0.42 + DZ * 0.22 * i + side * 0.06 * DX;
+      const x = -0.87 + DX * 0.34 * i - side * 0.106 * DZ;
+      const z = 0.78 + DZ * 0.34 * i + side * 0.106 * DX;
       // alpha-blended (charred sole + glowing rim) so the prints read on the pale disc; HDR at first, then they cool to ember
-      const h = quad(s, tex, 0.24, 1.7, floorPt(s, x, z, 0.022), { floor: true, yaw, blend: 'alpha', opacity: 0, parent: group });
+      const h = quad(s, tex, 0.27, 1.7, floorPt(s, x, z, 0.022), { floor: true, yaw, blend: 'alpha', opacity: 0, parent: group });
       if (side < 0) h.mesh.scale.x = -1;
       h.mat.color.setScalar(1.6);
       const t = i * 0.06;
@@ -1120,7 +1123,7 @@ const SET: SignatureSet = {
     const sq = 0.92;
     const tip = prop(s, new THREE.SphereGeometry(0.035, 10, 8), glowMat(s, '#FFE3A8', { intensity: 3 }).material);
     tip.position.copy(C).addScaledVector(s.right, Math.cos(phase) * r0).addScaledVector(s.up, Math.sin(phase) * r0 * sq);
-    const stop = s.fx.trail(tip, { color: '#FF8A1F', width: 0.26, length: 26, intensity: 2.5 });
+    const stop = s.fx.trail(tip, { color: '#FFB126', width: 0.054, length: 9, intensity: 1.95 });
     orbit(s, [tip], { center: C, radius: [r0, 0.98], speed: -TAU / 0.32, dur: 0.32, phase, squash: sq });
     s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.4, rate: 1.15 }));
     s.at(0.3, () => {
@@ -1145,7 +1148,7 @@ const SET: SignatureSet = {
     s.drop(tip, 0.32, 0.02);
     const card = canvasTex(s, drawHanafuda, 128, 1.75);
     for (const side of [-1, 1]) {
-      const h = quad(s, card, 0.15, 1.75, s.p(side * 0.66, 0.58, 0.06), { blend: 'alpha', opacity: 0, anchor: 'top' });
+      const h = quad(s, card, 0.217, 1.75, s.p(side * 0.74, 0.67, 0.06), { blend: 'alpha', opacity: 0, anchor: 'top' });
       pop(s, h, 0.3, { from: 0.3, dur: 0.18 });
       s.tl.fromTo(h.mesh.rotation, { z: side * 0.7 }, { z: 0, duration: 0.7, ease: 'elastic.out(1, 0.32)', immediateRender: false }, 0.3);
       s.drop(h.obj, 0.95, 0.2);
@@ -1167,13 +1170,13 @@ const SET: SignatureSet = {
   // Vash the Stampede — his $$60,000,000,000 WANTED poster flutters down, one silver-gun shot punches through it: LOVE & PEACE!
   'vash-the-stampede': (s) => {
     const start = s.p(-0.98, 1.45, -0.18);
-    const poster = sprite(s, { draw: drawWanted, w: 0.52, aspect: 1.3, px: 256, at: start, blend: 'alpha' });
+    const poster = sprite(s, { draw: drawWanted, w: 0.67, aspect: 1.3, px: 384, at: start, blend: 'alpha' });
     fly(s, poster.obj, { from: start, to: s.p(-0.98, 0.34, -0.18), t: 0, dur: 0.4, ease: 'sine.out' });
     s.tl.fromTo(poster.mesh.rotation, { z: 0.45 }, { z: -0.08, duration: 0.4, ease: 'sine.inOut' }, 0);
     const H = s.p(-0.98, 0.42, -0.14);
     s.at(0.42, () => {
       s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.9 });
-      s.fx.beam(s.p(1.2, 1.15, 0.25), H, { color: '#FFF2C0', width: 0.02, duration: 0.08, intensity: 5, attack: 0.01 });
+      s.fx.beam(s.p(1.2, 1.15, 0.25), H, { color: '#FFF2C0', width: 0.014, duration: 0.07, intensity: 2.45, attack: 0.01 });
       s.fx.burst({ count: 1, at: H, life: 0.6, size: 0.06, endScale: 1, color: '#24160C', shape: 'ring', blend: 'alpha', intensity: 1 });
       sparks(s, H, { count: 10, dir: s.right.clone().negate(), cone: 0.6, color: ['#FFF4D6', '#F2C94C'] });
       flakes(s, H, { color: ['#E9DBB8', '#CDB98F'], count: 6, shape: 'square', size: [0.02, 0.035], speed: [0.6, 1.4], spread: 0.03 });
@@ -1181,7 +1184,7 @@ const SET: SignatureSet = {
     });
     s.tl.to(poster.mesh.rotation, { z: -0.22, duration: 0.05, ease: 'power2.out' }, 0.42);
     s.tl.to(poster.mesh.rotation, { z: -0.08, duration: 0.3, ease: 'elastic.out(1, 0.4)' }, 0.47);
-    word(s, 'LOVE & PEACE!', { t: 0.5, fill: '#F2C94C', stroke: '#8E0A1E', halo: '#FF5A4A', w: 1.55, hold: 0.36 });
+    word(s, 'LOVE & PEACE!', { t: 0.5, fill: '#F2C94C', stroke: '#8E0A1E', halo: '#FF5A4A', w: 1.78, hold: 0.43 });
     s.at(0.5, () => s.fx.sfx('rarity_rare', { volume: 0.25, rate: 1.2 }));
     s.drop(poster.obj, 0.98, 0.22);
   },
@@ -1328,7 +1331,7 @@ const SET: SignatureSet = {
       s.fx.fov(2.5);
       s.fx.shake(0.22);
       s.fx.shock(F, { strength: 0.022, radius: 0.35, duration: 0.4 });
-      s.fx.light(F, { color: '#FFB300', intensity: 14, duration: 0.35, distance: 3.5 });
+      s.fx.light(F, { color: '#FFB300', intensity: 6.8, duration: 0.35, distance: 3.5 });
       sparks(s, F, { dir: s.right, cone: 0.5, count: 24, speed: [5, 9], gravity: 1, color: ['#FFF3C4', '#FBC02D'] });
       streaks(s, s.p(1.0, 0.05, 0.1), s.right, { count: 12, spread: [0.2, 0.25, 0.1], color: ['#FFE08A', '#FFFFFF'] });
       licks(s, F, { count: 10, dir: s.right, cone: 0.5, speed: [2.5, 4], size: [0.1, 0.18] });
@@ -1366,7 +1369,7 @@ const SET: SignatureSet = {
       s.fx.sphere(P2, { radius: 0.42, color: '#EC407A', duration: 0.4, intensity: 3 });
       flakes(s, P2, { shape: 'square', color: ['#EC407A', '#29B6F6', '#F8BBD0', '#7E57C2'], count: 30, spread: 0.12, speed: [1.5, 3.2], cone: Math.PI, gravity: 2.4, size: [0.03, 0.055] });
       sparks(s, P2, { count: 14, color: ['#B3E5FC', '#29B6F6', '#FFFFFF'] });
-      s.fx.light(P2, { color: '#FF5FA2', intensity: 12, duration: 0.4, distance: 3.5 });
+      s.fx.light(P2, { color: '#FF5FA2', intensity: 5.9, duration: 0.4, distance: 3.5 });
       s.fx.shake(0.15);
     });
     emblem(s, drawGraffiti, { t: 0.33, at: s.p(0.62, 0.98, -0.55), w: 1.1, blend: 'alpha', hold: 0.45, drift: 1.06, pop: 0.14 });
@@ -1563,7 +1566,7 @@ const SET: SignatureSet = {
   scorpion: (s) => {
     const kunai = s.fx.add(new THREE.Group());
     kunai.quaternion.copy(s.fx.camera.quaternion);
-    const steel = solidMat(s, '#C9CDD3', { metal: 0.95, rough: 0.22 });
+    const steel = solidMat(s, '#C9CDD3', { metal: 0.81, rough: 0.26, emissive: '#907358', emissiveIntensity: 0.6 });
     prop(
       s,
       shapeGeo(
@@ -1743,7 +1746,7 @@ const SET: SignatureSet = {
     const phase = 0.4;
     const r1 = 1.04;
     const orbs = [0, 1, 2].map((i) => {
-      const h = quad(s, atlas, 0.34, 1, C, { cell: [i, 3] as const });
+      const h = quad(s, atlas, 0.457, 1, C, { cell: [i, 3] as const });
       pop(s, h, i * 0.05, { from: 0.2, dur: 0.18 });
       return h;
     });
@@ -1762,7 +1765,7 @@ const SET: SignatureSet = {
       glint(s, sink, { color: '#FFF3B0', size: 0.4 });
       s.fx.shockwave(s.p(0, 0, -0.1), { facing: 'camera', radius: 0.95, color: '#F2C14E', duration: 0.4, thickness: 0.06 });
       motes(s, s.center, { count: 20, spread: 0.5, color: ['#FFE14D', '#F2C14E', '#FFFFFF'], shape: 'star' });
-      s.fx.light(sink, { color: '#FFE14D', intensity: 8, duration: 0.35, distance: 2.5 });
+      s.fx.light(sink, { color: '#FFE14D', intensity: 3.2, duration: 0.27, distance: 2.5 });
     });
   },
 
@@ -1860,19 +1863,38 @@ const SET: SignatureSet = {
 
   // Hellboy — the Right Hand of Doom punches up through the pedestal beside the slab... and a stack of pancakes turns up on the other side.
   hellboy: (s) => {
-    const B = floorPt(s, 0.74, 0.12, 0);
+    const B = floorPt(s, 0.94, 0.12, 0);
     const fist = facingGroup(s, B.clone().setY(B.y - 0.7));
-    // big enough to read as a fist: 1.8×, knuckles and thumb in a lighter stone with a faint ember rim
-    fist.scale.setScalar(1.8);
-    const stone = solidMat(s, '#9E2A1E', { metal: 0.08, rough: 0.85 });
-    const knuckle = solidMat(s, '#C9503E', { metal: 0.08, rough: 0.75, emissive: '#FF8A3D', emissiveIntensity: 0.35 });
-    prop(s, new THREE.BoxGeometry(0.28, 0.24, 0.2), stone, [0, 0, 0], fist);
-    // four curled fingers side by side on the front, the thumb folded across them
-    for (let i = 0; i < 4; i++) prop(s, new THREE.BoxGeometry(0.058, 0.17, 0.07), knuckle, [-0.099 + i * 0.066, 0.02, 0.125], fist);
-    const thumb = prop(s, new THREE.BoxGeometry(0.16, 0.055, 0.06), knuckle, [-0.03, -0.07, 0.175], fist);
-    thumb.rotation.z = 0.12;
-    prop(s, new THREE.CylinderGeometry(0.1, 0.12, 0.4, 10), stone, [0, -0.3, 0], fist);
-    s.tl.to(fist.position, { y: B.y + 0.5, duration: 0.13, ease: 'power4.out' }, 0);
+    fist.scale.setScalar(2.06);
+    const stone = solidMat(s, '#9C271D', { metal: 0.11, rough: 0.73, emissive: '#742314', emissiveIntensity: 0.16 });
+    const knuckle = solidMat(s, '#C64A30', { metal: 0.09, rough: 0.69, emissive: '#92320E', emissiveIntensity: 0.23 });
+    const seam = solidMat(s, '#341415', { metal: 0.22, rough: 0.68 });
+    const palm = shapeGeo([[-0.107, -0.126], [-0.155, 0.015], [-0.137, 0.098], [0.104, 0.109], [0.14, 0.052], [0.094, -0.125]], 0.136, 0.021);
+    prop(s, palm, stone, [0, 0, 0], fist);
+    // Knuckles step down to the little finger. Recess each folded middle
+    // phalanx to leave a distinct joint in the grazing light of the plinth.
+    const block = shapeGeo([[-0.03, -0.039], [-0.027, 0.038], [0.011, 0.044], [0.027, 0.026], [0.026, -0.039]], 0.083, 0.007);
+    for (const [i, lift] of [0.076, 0.086, 0.072, 0.046].entries()) {
+      const x = -0.116 + i * 0.076;
+      const finger = prop(s, block, knuckle, [x, lift, 0.095], fist);
+      finger.rotation.x = -0.24;
+      finger.rotation.z = (i - 1) * 0.055;
+      const curl = prop(s, block, stone, [x, lift - 0.092, 0.1], fist);
+      curl.rotation.x = 0.46;
+      curl.scale.y = 0.83;
+    }
+    const thumb = prop(s, block, knuckle, [0.058, -0.042, 0.157], fist);
+    thumb.rotation.z = 1.22;
+    thumb.scale.set(1.3, 1.79, 0.73);
+    const heel = prop(s, block, knuckle, [0.139, -0.007, 0.102], fist);
+    heel.rotation.y = 0.59;
+    heel.scale.set(1.22, 1.38, 1.13);
+    prop(s, new THREE.CylinderGeometry(0.102, 0.141, 0.4, 10), stone, [0, -0.302, 0], fist);
+    for (const y of [-0.154, -0.213]) prop(s, new THREE.CylinderGeometry(0.124, 0.127, 0.013, 10), seam, [0, y, 0], fist);
+    fist.rotateY(-0.74);
+    s.tl.to(fist.rotation, { y: '+=0.57', z: '+=0.13', duration: 0.26, ease: 'power2.out' }, 0);
+    s.tl.to(fist.position, { y: B.y + 0.77, duration: 0.147, ease: 'power3.out' }, 0);
+    s.tl.to(fist.position, { y: B.y + 0.64, duration: 0.17, ease: 'sine.inOut' }, 0.147);
     s.at(0, () => {
       s.fx.sfx('vfx_impact', { volume: 0.45, rate: 0.85 });
       shards(s, B, { color: ['#6E625A', '#8B7F75', '#9E2A1E'], count: 18, speed: [1.5, 3.5], size: [0.035, 0.07] });
@@ -1885,9 +1907,10 @@ const SET: SignatureSet = {
     s.drop(fist, 0.66, 0.02);
     // breakfast: a proper stack (1.6×) with a fat pat of butter
     const stack = s.fx.add(new THREE.Group());
-    floorPt(s, -0.66, 0.28, 0, stack.position);
+    floorPt(s, -0.78, 0.28, 0, stack.position);
+    prop(s, new THREE.CylinderGeometry(0.166, 0.119, 0.019, 32), solidMat(s, '#EFE9DE', { rough: 0.25 }), [0, 0.009, 0], stack);
     const cake = solidMat(s, '#C98B3C', { metal: 0, rough: 0.7 });
-    for (let i = 0; i < 4; i++) prop(s, new THREE.CylinderGeometry(0.12 - (i % 2) * 0.006, 0.115, 0.032, 22), cake, [0, 0.016 + i * 0.034, 0], stack);
+    for (let i = 0; i < 4; i++) prop(s, new THREE.CylinderGeometry(0.12 - (i % 2) * 0.006, 0.115, 0.032, 22), cake, [0, 0.035 + i * 0.034, 0], stack);
     prop(s, new THREE.BoxGeometry(0.075, 0.036, 0.075), solidMat(s, '#FFE58A', { metal: 0, rough: 0.35, emissive: '#FFE58A', emissiveIntensity: 0.15 }), [0, 0.168, 0], stack);
     popIn(s, stack, 0.38, 0.2, 1.6, 'back.out(3)');
     const top = stack.position.clone().setY(stack.position.y + 0.32);
@@ -2024,7 +2047,7 @@ const SET: SignatureSet = {
   zuko: (s) => {
     s.at(0, () => {
       s.fx.sfx('card_whoosh', { volume: 0.4, rate: 0.95 });
-      s.fx.slash(s.p(0, -0.66, -0.3), { facing: 'camera', angle: 0.12, length: 2.5, width: 0.14, curve: -0.28, color: '#FF7A1A', duration: 0.3, intensity: 4.2 });
+      s.fx.slash(s.p(0, -0.66, -0.3), { facing: 'camera', angle: 0.12, length: 2.5, width: 0.11, curve: -0.28, color: '#FF7A1A', duration: 0.29, intensity: 2.1 });
     });
     [-0.9, -0.45, 0.45, 0.9].forEach((x, i) => {
       const at = s.p(x, -0.72 + Math.abs(x) * 0.12, -0.25);
@@ -2065,8 +2088,10 @@ const SET: SignatureSet = {
     prop(s, new THREE.CylinderGeometry(0.067, 0.067, 0.004, 20), solidMat(s, '#A8641E', { metal: 0, rough: 0.15, emissive: '#5A3008', emissiveIntensity: 0.4 }), [0, 0.085, 0], cup);
     const handle = prop(s, new THREE.TorusGeometry(0.026, 0.007, 6, 12, Math.PI), porcelain, [0.075, 0.058, 0], cup);
     handle.rotation.z = -Math.PI / 2;
-    popIn(s, cup, 0.44, 0.2, 1, 'back.out(2.4)');
-    const steamAt = cup.position.clone().setY(cup.position.y + 0.12);
+    const lip = prop(s, new THREE.TorusGeometry(0.072, 0.004, 6, 32), solidMat(s, '#BE812C', { metal: 0.52, rough: 0.24 }), [0, 0.096, 0], cup);
+    lip.rotation.x = Math.PI / 2;
+    popIn(s, cup, 0.44, 0.2, 2.12, 'back.out(2.4)');
+    const steamAt = cup.position.clone().setY(cup.position.y + 0.22);
     s.at(0.46, () => {
       s.fx.sfx('mythic_coin', { volume: 0.18, rate: 2.3 });
       s.fx.stream({

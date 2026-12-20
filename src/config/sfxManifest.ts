@@ -186,6 +186,24 @@ const VARIANT_KEYS: Partial<Record<SfxKey, readonly LoudnessKey[]>> = {
   clash_hit: ['clash_hit_2', 'clash_hit_3'],
 };
 
+// Seconds into the individual takes. Align the latch, stone and drum with
+// their visual contacts while keeping the short rise into each transient.
+const ATTACK_OFFSETS: Partial<Record<LoudnessKey, number>> = {
+  ui_click_3: 0.036,
+  card_place_3: 0.324,
+  clash_hit: 0.318,
+};
+
+/** For point accents only. A cinematic sweep still gets the entire recording. */
+const ACCENTS: Readonly<Record<string, number>> = {
+  vfx_slash: 0.12, vfx_impact: 0.77, vfx_flame: 0.46,
+  vfx_shadow: 0.7, vfx_cosmic: 0.52, vfx_mech: 0.035,
+};
+
+export function accentOffset(key: string): number | undefined {
+  return ACCENTS[key];
+}
+
 /** No single play at call volume 1 may exceed this true peak (the bus limiter handles stacks). */
 const TP_CEILING = -1;
 
@@ -204,12 +222,14 @@ const f = (
   const variants: SfxVariant[] | undefined = varKeys?.map((vk) => ({
     url: `${BASE}${vk}.mp3`,
     volume: linearGain(vk, level),
+    offset: ATTACK_OFFSETS[vk],
   }));
   return [
     key,
     {
       url: `${BASE}${key}.mp3`,
       volume: linearGain(key, level),
+      offset: ATTACK_OFFSETS[key],
       ...(variants ? { variants } : {}),
       pitchJitter: 0.04,
       ...extra,
@@ -217,13 +237,13 @@ const f = (
   ];
 };
 
-const DUCK_SOFT: SfxDuck = { level: 0.58, hold: 0.5 };
-const DUCK_MED: SfxDuck = { level: 0.42, hold: 0.9 };
-const DUCK_HEAVY: SfxDuck = { level: 0.3, hold: 1.5 };
+const DUCK_SOFT: SfxDuck = { level: 0.72, hold: 0.32 };
+const DUCK_MED: SfxDuck = { level: 0.54, hold: 0.65 };
+const DUCK_HEAVY: SfxDuck = { level: 0.36, hold: 1.25 };
 
 export const SFX_MANIFEST: SfxManifest = Object.fromEntries([
   // UI & table
-  f('ui_hover', -23, { pitchJitter: 0.06, minInterval: 0.045, maxVoices: 3 }),
+  f('ui_hover', -23, { pitchJitter: 0.035, minInterval: 0.085, maxVoices: 2 }),
   // The cut points follow the icon choreography. Keep the rate fixed and the music unducked.
   f('ui_title_duel', -22, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
   f('ui_title_cpu', -25, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
@@ -237,35 +257,35 @@ export const SFX_MANIFEST: SfxManifest = Object.fromEntries([
   f('ui_panel_open', -20),
   f('ui_panel_close', -20.5),
   f('ui_select_pick', -20),
-  f('ui_net_event', -18.5),
+  f('ui_net_event', -20, { minInterval: 0.2, maxVoices: 1 }),
   // draw, slabs & rarities
-  f('card_draw', -17),
-  f('card_place', -13.5, { pitchJitter: 0.05 }),
-  f('card_whoosh', -14.5, { pitchJitter: 0.08 }),
+  f('card_draw', -18.5, { pitchJitter: 0.025 }),
+  f('card_place', -14, { pitchJitter: 0.035 }),
+  f('card_whoosh', -15, { pitchJitter: 0.045 }),
   f('card_inspect_open', -16),
   f('card_inspect_close', -17),
   f('card_inspect_flip', -17),
   f('rarity_rare', -14, { pitchJitter: 0.02 }),
   f('rarity_epic', -12.5, { pitchJitter: 0.02, duck: DUCK_SOFT }),
-  f('rarity_mythic_alert', -8, { pitchJitter: 0, duck: DUCK_HEAVY }),
+  f('rarity_mythic_alert', -11.5, { pitchJitter: 0, duck: DUCK_HEAVY }),
   // entrance archetypes: balanced equally at −13 LUFS-eq with subtle music duck
   ...SFX_GROUPS.vfx.map((k) => f(k, -13, { duck: DUCK_SOFT })),
   // mythic cinematic layers
-  ...SFX_GROUPS.mythic.map((k) => f(k, -11, { pitchJitter: 0.02, duck: DUCK_MED })),
+  ...SFX_GROUPS.mythic.map((k) => f(k, -12, { pitchJitter: 0.02, duck: DUCK_MED })),
   // showdown & match stingers
   f('stat_tick', -21, { pitchJitter: 0.07, minInterval: 0.022, maxVoices: 4 }),
   f('stat_bonus', -16.5, { pitchJitter: 0.03 }),
   f('match_modifier', -13, { pitchJitter: 0, duck: DUCK_MED }),
   f('match_swap_intro', -13.5, { pitchJitter: 0, duck: DUCK_MED }),
-  f('match_showdown_intro', -10.5, { pitchJitter: 0, duck: DUCK_HEAVY }),
-  f('round_plate', -15.5, { pitchJitter: 0.03 }),
-  f('clash_hit', -10, { pitchJitter: 0.05, duck: DUCK_MED }),
-  f('clash_crack', -12.5, { duck: DUCK_SOFT }),
+  f('match_showdown_intro', -12, { pitchJitter: 0, duck: DUCK_HEAVY }),
+  f('round_plate', -16.5, { pitchJitter: 0.025 }),
+  f('clash_hit', -10.5, { pitchJitter: 0.035, duck: DUCK_MED }),
+  f('clash_crack', -14, { duck: DUCK_SOFT }),
   f('clash_standoff', -11, { pitchJitter: 0.04, duck: DUCK_MED }),
   f('synergy_link', -14.5, { pitchJitter: 0.05 }),
   f('round_win', -11.5, { pitchJitter: 0.02, duck: DUCK_SOFT }),
-  f('match_victory', -8, { pitchJitter: 0, duck: DUCK_HEAVY }),
-  f('sudden_death', -10, { pitchJitter: 0, duck: DUCK_HEAVY }),
+  f('match_victory', -11, { pitchJitter: 0, duck: DUCK_HEAVY }),
+  f('sudden_death', -11.5, { pitchJitter: 0, duck: DUCK_HEAVY }),
 ]);
 
 export const SFX_KEYS = Object.keys(SFX_MANIFEST) as SfxKey[];

@@ -1,0 +1,101 @@
+@media (max-width: 930px) {
+  .mx-plate__seal > span { display: none; }
+  .mx-plate__seal { justify-content: center; }
+  .mx-hand.mx-many .mx-plate__foot small { display: none; }
+  .mx-toolbar { gap: 7px; }
+  .mx-state { justify-content: center; }
+}
+@media (max-width: 740px), (max-height: 530px) {
+  .mx-toolbar { padding-bottom: 8px; gap: 6px; }
+  .mx-breadcrumb b { font-size: 1.05em; }
+  .mx-breadcrumb { margin-left: 0; }
+  .mx-breadcrumb .mx-over { font-size: 10px; }
+  .mx-turn b { font-size: 1.12em; }
+  .mx-score, .mx-strip { gap: .36em; font-size: .92em; }
+  .mx-score { padding: .3em .53em; }
+  .mx-ticker, .mx-net { font: 520 12px/1.26 var(--ff); }
+  .mx-ticker .va-ico { display: none; }
+  .mx-hand { --w: clamp(95px, 28vw, 147px); gap: 9px; }
+  .mx-hand .mx-plate { flex-shrink: 1; }
+  .mx-plate.is-large { width: min(39vw, 25dvh, 185px); }
+  .mx-plate__seal { padding: .27em .1em; margin: 3px 3px 0; }
+  .mx-plate__art { margin-inline: 3px; }
+  .mx-plate__foot { margin: 4px 2px; padding-inline: 2px; }
+  .mx-plate__badge { padding: .27em .4em; font-size: clamp(10px, 9.8cqw, 16px); }
+  .mx-plate__check { padding: 3px; }
+  .mx-plate__check .va-ico { width: 12px; height: 12px; }
+  .mx-plate.is-picked { box-shadow: 0 0 0 2px var(--accent), 0 4px 0 var(--tone), inset 0 0 0 1px var(--accent); translate: 0 -3px; }
+  .mx-plate__foot b { font-size: clamp(11px, 9.7cqw, 16px); }
+  .mx-plate__foot small { font-size: clamp(10px, 7.6cqw, 13px); }
+  .mx-vs { margin-inline: 0; }
+  .mx-fullname { font-size: 1em; }
+  .mx-identity { gap: 4px; }
+  .mx-identity .mx-pill { padding: .2em .48em; font-size: .83em; }
+  .mx-specimen { gap: 14px; }
+  .mx-specimen .mx-plate { width: clamp(118px, min(36vw, 30dvh), 196px); }
+  .mx-quote { font-size: .96em; }
+  .mx-boss { flex-wrap: wrap; gap: 6px; padding: 7px; }
+  .mx-boss .mx-face { width: 2.92em; }
+  .mx-boss .mx-info { text-align: center; font-size: .91em; }
+  .mx-boss .mx-profile b { font-size: 1em; }
+  .mx-train .mx-btn { flex-basis: 21%; }
+  .mx-train .mx-cat > span { display: none; }
+  .mx-train .mx-cat abbr { display: block; }
+  .mx-tags .mx-btn { font-size: .91em; }
+  .mx-prize { padding: .8em; }
+  .mx-prize b { font-size: 1.1em; }
+  .mx-expedition { gap: 2px; }
+}
+@media (max-width: 580px) {
+  .mx-toolbar .mx-speed { min-width: 0; flex: none; width: var(--hit); padding: 0; }
+  .mx-speed > span { display: none; }
+  .mx-hand.mx-many {
+    --w: min(22vw, 14dvh);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 9px 6px;
+  }
+  .mx-hand.mx-many .mx-plate { max-width: calc(25% - 5px); }
+  .mx-hand.mx-many .mx-plate__seal { display: none; }
+  .mx-hand.mx-many .mx-plate__art { margin-top: 3px; }
+  .mx-hand.mx-many .mx-plate__foot b { font-size: 10px; }
+  .mx-hand:not(.mx-many) .mx-plate__foot small { display: none; }
+  .mx-decision :is(.mx-row,.mx-actions) .mx-identity { flex: 1; }
+  .mx-decision .mx-actions > .mx-input { width: 43%; }
+  .mx-decision button[data-bank] .mx-cat { flex-direction: column; font-size: .9em; }
+  .mx-decision button[data-bank] { flex: 1; padding-inline: .5em; }
+  .mx-decision:has(button[data-bank]) .mx-actions { width: 100%; }
+  .mx-decision .mx-copy:not(.mx-dial) .mx-identity > .mx-fullname { width: 100%; }
+  .mx-decision .mx-copy:not(.mx-dial) .mx-head p { font-size: .9em; }
+  .mx-decision .mx-copy:not(.mx-dial) .mx-actions { justify-content: start; }
+  .mx-decision .mx-copy:not(.mx-dial) .mx-actions button[data-mx='reroll'] { flex: 1; }
+  .mx-decision .mx-copy:not(.mx-dial) .mx-actions button[data-mx='reroll'] .va-ico { display: none; }
+  .mx-profile { gap: .45em; }
+  .mx-profile > .mx-pill { max-width: 48%; }
+  .mx-prizes { grid-template-columns: 1fr; gap: 7px; margin-block: 0; }
+  .mx-prize { display: grid; grid-template-columns: 40px 1fr; text-align: left; gap: 4px 10px; border-top-width: 1px; border-left: 3px solid var(--accent); }
+  .mx-prize .va-ico { grid-row: span 2; }
+  .mx-prize span { font-size: .94em; }
+  .mx-specimen:has(.mx-dial) { display: grid; grid-template-columns: 35% 1fr; width: 100%; }
+  .mx-specimen:has(.mx-dial) > .mx-plate { width: 100%; grid-row: 1/5; }
+  .mx-dial { display: contents; }
+  .mx-dial .mx-row, .mx-dial .mx-actions, .mx-dial .mx-info, .mx-dial .mx-slider { grid-column: 1/-1; justify-self: center; text-align: center; }
+  .mx-dial .mx-row:has(.mx-identity) { grid-column: 2; justify-content: center; }
+  .mx-dial .mx-row:has(.mx-identity) .mx-identity { flex-basis: 100%; }
+  .mx-dial .mx-price, .mx-dial .mx-over, .mx-dial .mx-auction-status { text-align: center; }
+  .mx-specimen:has(.mx-dial) { gap: .52em .9em; }
+  .mx-train .mx-btn { font-size: .91em; }
+}
+@media (max-height: 530px) and (min-width: 581px) {
+  .mx-play { --space: 7px; }
+  .mx-toolbar { padding-right: 55px; }
+  .mx-toolbar .mx-btn { min-height: 36px; }
+  .mx-state { justify-content: space-between; }
+  .mx-hand { --w: 95px; }
+  .mx-hand .mx-plate.is-large { width: clamp(105px, 31dvh, 152px); }
+  .mx-hand .mx-plate__foot small { display: none; }
+  .mx-rail .mx-cell { height: 71px; }
+  .mx-decision > .mx-head h2 { font-size: 19px; }
+  .mx-decision > .mx-head { gap: 3px; }
+}

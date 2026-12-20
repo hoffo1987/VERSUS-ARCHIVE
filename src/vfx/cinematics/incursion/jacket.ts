@@ -14,7 +14,7 @@ interface Arm {
 /** Sweep each sleeve out of a hole in the bodice. All three pieces share
  * vertices, rest coordinates, deformation and normals at the armhole. */
 export function fitJacket(fx: FxScope, material: THREE.Material, body: THREE.BufferGeometry,
-  trunk: THREE.Bone, arms: Arm[], dye: string) {
+  trunk: THREE.Bone, arms: Arm[], dye: string, neck: THREE.Bone) {
   const pos = Array.from(body.attributes.position.array);
   const idx: number[] = [];
   const bottom = 47, top = 83, half = 17;
@@ -123,6 +123,11 @@ export function fitJacket(fx: FxScope, material: THREE.Material, body: THREE.Buf
       last = ring;
     }
   }
+  // A sixth joint sits inside the skull just behind the ear canal.
+  // The neckline stays with the sternum. Progressively attach the skin
+  // above it to this joint so the back of the neck follows the occiput.
+  const atlas = joints.push(neck) - 1;
+  inverses.push(new THREE.Matrix4().makeTranslation(0, -0.488, 0));
   // Discard the unused armhole interiors and keep the original normal
   // interpolation through every welded seam, even when both elbows bend.
   const geo = new THREE.BufferGeometry();
@@ -142,8 +147,9 @@ export function fitJacket(fx: FxScope, material: THREE.Material, body: THREE.Buf
       const distal = smooth(x, 0.468, 0.588);
       const twist = lerp(0.146, 0.186, smooth(y, 0.17, 0.29));
       const sleeve = smooth(x, twist - 0.039, 0.326) * Math.max(hole, smooth(x, 0.174, 0.228));
-      bones.push(0, s < 0 ? 1 : 3, s < 0 ? 2 : 4, 0);
-      weights.push(1 - sleeve, sleeve * (1 - distal), sleeve * distal, 0);
+      const throat = smooth(y, 0.354 + 0.118 * x, 0.487) * (1 - sleeve);
+      bones.push(0, s < 0 ? 1 : 3, s < 0 ? 2 : 4, atlas);
+      weights.push(1 - sleeve - throat, sleeve * (1 - distal), sleeve * distal, throat);
       const seam = Math.max(0, x - 0.157);
       const u = 895 + s * (x * 1932 - seam * (481 + 163 * smooth(x, 0.29, 0.47)));
       const v = 750 - y * 1610 - (64 + y * 90) * raised;

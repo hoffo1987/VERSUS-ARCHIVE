@@ -96,14 +96,22 @@ const goldenVoid: CinematicDef = {
     const playhead = { t: 0 };
     const { rig } = ctx.sm;
     const oldFocus = rig.focusDistance, oldAperture = rig.aperture;
+    const shutter = ctx.vfx.rm.shutter;
+    const exposure = shutter.strength;
     let refocus = false;
-    fx.onDispose(() => ctx.vfx.rm.setLens(oldFocus, 2, oldAperture));
+    fx.onDispose(() => {
+      shutter.strength = exposure;
+      ctx.vfx.rm.setLens(oldFocus, 2, oldAperture);
+    });
     tl.set(room, { visible: true }, 0);
     tl.to(playhead, { t: RETURN, duration: RETURN, ease: 'none' }, 0);
     tl.set(room, { visible: false }, RETURN);
     fx.onUpdate((dt) => {
       const t = playhead.t;
       if (t <= 0) return;
+      // Shorten the exposure as the fingertips enter the foreground.
+      // Preserve the player's blur setting, including a disabled shutter.
+      shutter.strength = t >= WEIGHT && t < RELEASE ? exposure * 0.43 : exposure;
       // The game also drives this lens after the frame. Snap focus at the
       // edit itself, then follow the dolly as the subject changes distance.
       if (!refocus) ctx.vfx.rm.setLens(rig.focusDistance, dt, rig.aperture);
@@ -193,8 +201,8 @@ const goldenVoid: CinematicDef = {
     cut(STREET, shot(1.16, 26 / portraitFit, -0.215, -24, 6, 0.123, -0.06, 0.963),
       shot(0.97, 20 / portraitFit, -0.19, 9, -4, 0.13, 0, 1.26), FIST, 0.038, -0.025);
     tl.call(() => fx.sfx('mythic_timestop', { rate: 0.64, volume: 0.22, duration: 2.19 }), [], STREET + 0.27);
-    cut(FIST, shot(0.983, 24.2 / portraitFit, -1.014, -27, 5, 0.224, -0.219, 1.1),
-      shot(0.849, 17.6 / portraitFit, -0.845, -44, -8, 0.214, -0.151, 1.41), BOOTS - 0.29, -0.079, 0.018);
+    cut(FIST, shot(0.983, 24.2 / portraitFit, -1.014, -31, 4, 0.224, -0.219, 1.1),
+      shot(0.826, 17.7 / portraitFit, -0.845, -43, -14.2, 0.141, -0.117, 1.32), BOOTS - 0.22, -0.079, 0.063);
     tl.call(() => fx.sfx('incursion_leather', { volume: 0.58 }), [], FIST + 0.16);
     tl.call(() => {
       fx.sfx('mythic_sword_draw', { rate: 0.48, volume: 0.14, duration: 1.16 });
@@ -203,8 +211,11 @@ const goldenVoid: CinematicDef = {
     tl.call(() => fx.sfx('clash_crack', { rate: 0.59, volume: 0.23 }), [], BOOTS - 0.4);
 
     // Keep the eye just above the puddle. The boots and their contact shadows separate first.
-    cut(BOOTS, shot(1.46 / narrow, 28, -1.692, 14, -1.1, 0.045, 0, 0.87),
-      shot(2.77 / narrow, 32, -1.448, -3.4, -5.3, 0.06, -0.162, 0.56), REVERSE, 0.029, -0.026);
+    // Pulling back in portrait must not lower the lens through the road.
+    // Keep the vertical component of the orbit independent of the gate.
+    const lowAngle = (deg: number) => THREE.MathUtils.radToDeg(Math.asin(narrow * Math.sin(THREE.MathUtils.degToRad(deg))));
+    cut(BOOTS, shot(1.46 / narrow, 28, -1.692, 14, lowAngle(-1.1), 0.045, 0, 0.87),
+      shot(2.77 / narrow, 32, -1.448, -3.4, lowAngle(-5.3), 0.06, -0.162, 0.56), REVERSE, 0.029, -0.026);
     tl.call(() => {
       fx.shake(0.11);
       fx.sfx('mythic_wings', { volume: 0.24, rate: 0.68 });

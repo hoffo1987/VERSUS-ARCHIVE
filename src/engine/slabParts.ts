@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Rarity } from '../config/rarity';
+import { RARITY, type Rarity } from '../config/rarity';
 import { SLAB } from './layout';
+import { STAT_KEYS } from '../config/categories';
+import { BRUSH_SHEAR, NAMEPLATE, REVERSE, STAT_STRIP, statCell, traceInsert } from './slabDesign';
 
 /**
  * Geometry of the collector slab, one build per rarity.
@@ -28,17 +30,25 @@ export const W = SLAB.W;
 export const H = SLAB.H;
 export const D = SLAB.D;
 export const FACE_Z = D / 2;
+export const BACK_Z = -FACE_Z - 0.0012;
+export const BACK_W = W - 0.11;
+export const BACK_H = H - 0.11;
+/** Mill the reverse into the core to accommodate a deep relief without
+ * raising its nose or wing tips above the case's rear bearing surfaces. */
+export const DIE_RECESS = 0.021;
 export const FIELD_DEPTH = 0.014;
 export const Z_F = FACE_Z - FIELD_DEPTH;
 export const LAYER_Z = Z_F + 0.0018;
 export const PLATE_TOP = FACE_Z - 0.0015;
 export const RIM_TOP = FACE_Z + 0.0155;
 export const GLASS_Z = FACE_Z + 0.0095;
-// ExtrudeGeometry adds the bevel on both ends. The rear plane is at -GLASS_BEVEL in pane space.
+// The rear plane is at -GLASS_BEVEL in pane space.
 export const GLASS_THICKNESS = 0.01;
 export const GLASS_BEVEL = 0.0036;
 
 export const WINDOW = { w: 0.88, h: 1.03, y: -0.085 };
+/** Maximum cast resin height. The carrier keeps a flat margin under the clips. */
+export const RESIN_RISE = 0.0092;
 export const PLAQUE = { w: 0.88, h: 0.258, y: 0.592 };
 export const FOOTER = { w: 0.88, h: 0.104, y: -0.672 };
 
@@ -46,8 +56,8 @@ export const FOOTER = { w: 0.88, h: 0.104, y: -0.672 };
 type Corner = { kind: 'round'; r: number } | { kind: 'cut'; c: number } | { kind: 'step'; c: number };
 
 const CORNER: Record<Rarity, Corner> = {
-  common: { kind: 'round', r: 0.052 },
-  rare: { kind: 'round', r: 0.03 },
+  common: { kind: 'round', r: 0.064 },
+  rare: { kind: 'round', r: 0.04 },
   epic: { kind: 'cut', c: 0.09 },
   mythic: { kind: 'step', c: 0.075 },
 };
@@ -56,15 +66,15 @@ const CORNER: Record<Rarity, Corner> = {
  * Crown of the silhouette: the top edge of the frame (and of the rim, the rim line and the rear rim that follow it)
  * rises in an ogee to a low dome. It is the frame itself, same material and same bevel, so nothing is set on it.
  */
-type Crest = { half: number; flat: number; rise: number; dome: number };
+type Crest = { half: number; flat: number; rise: number; dome: number; cut: 'ogee' | 'blade' | 'pediment' };
 
 type CutCrest = Crest & { segments: number };
 
 const CREST: Record<Rarity, Crest | null> = {
   common: null,
-  rare: { half: 0.15, flat: 0.055, rise: 0.012, dome: 0.003 },
-  epic: { half: 0.17, flat: 0.07, rise: 0.016, dome: 0.004 },
-  mythic: { half: 0.2, flat: 0.08, rise: 0.021, dome: 0.004 },
+  rare: { half: 0.15, flat: 0.055, rise: 0.012, dome: 0.003, cut: 'ogee' },
+  epic: { half: 0.18, flat: 0.06, rise: 0.016, dome: 0.004, cut: 'blade' },
+  mythic: { half: 0.2, flat: 0.08, rise: 0.021, dome: 0.004, cut: 'pediment' },
 };
 
 /**
@@ -96,16 +106,20 @@ function profile(fine: boolean) {
 type Profile = ReturnType<typeof profile>;
 const PROFILES = { standard: profile(false), fine: profile(true) };
 
-/** Height of the crest above the straight top edge at `x` (0 outside it; tangent to the edge where it starts). */
+/** Height of the crest above the straight top edge at `x`, also used for the VFX track. */
 function crestRise(c: Crest | null, x: number): number {
   if (!c) return 0;
   const ax = Math.abs(x);
   if (ax >= c.half) return 0;
+  if (c.cut === 'blade') return ax < c.flat
+    ? c.rise + c.dome * (1 - ax / c.flat)
+    : c.rise * (c.half - ax) / (c.half - c.flat);
   if (ax <= c.flat) {
     const q = 1 - (ax / c.flat) ** 2;
     return c.rise + c.dome * q * q;
   }
   const t = (c.half - ax) / (c.half - c.flat);
+  if (c.cut === 'pediment') return c.rise * (Math.min(1, t * 3) + Math.max(0, t * 3 - 2)) / 2;
   return c.rise * t * t * (3 - 2 * t);
 }
 
@@ -117,7 +131,9 @@ function inset(k: Corner, d: number): Corner {
     case 'cut':
       return { kind: 'cut', c: Math.max(0.012, k.c - d * 0.586) };
     default:
-      return { kind: 'step', c: Math.max(0.02, k.c - d) };
+      // Move the returns of the stair as well. Subtracting the full inset
+      // leaves them at a constant x or y and collapses the flat bands.
+      return { kind: 'step', c: Math.max(0.02, k.c - d * 0.62) };
   }
 }
 
@@ -202,7 +218,7 @@ function layer(cut: Profile, shape: THREE.Shape, base: number, top: number, bt: 
     bevelThickness: bt,
     bevelSize: bs,
     bevelSegments: cut.bevelSegs(segs),
-    curveSegments: cut.seg(16, 36),
+    curveSegments: cut.seg(6, 14),
   });
   g.translate(0, 0, base);
   const creased = toCreasedNormals(g, crease);
@@ -210,6 +226,22 @@ function layer(cut: Profile, shape: THREE.Shape, base: number, top: number, bt: 
   const out = clean(creased);
   creased.dispose();
   return out;
+}
+
+/** A solid button ending at radius zero. Keep a single fan at the pole:
+ * the other triangle of each final quad would have two identical vertices. */
+function solidButton(profile: THREE.Vector2[], segments: number): THREE.BufferGeometry {
+  const g = new THREE.LatheGeometry(profile, segments);
+  const indices: number[] = [];
+  const n = profile.length;
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < n - 1; j++) {
+      const a = i * n + j;
+      indices.push(a, a + n, a + 1);
+      if (j < n - 2) indices.push(a + n + 1, a + 1, a + n);
+    }
+  }
+  return g.setIndex(indices);
 }
 
 /** Domed rivet / boss, facing +z (front) or −z. */
@@ -221,11 +253,14 @@ function rivet(cut: Profile, x: number, y: number, z: number, r: number, face: 1
     new THREE.Vector2(0, r * hMul),
   ];
   // fine: the dome is a spline through the same four points instead of three flat bands
-  const prof = [new THREE.Vector2(r, -0.004), ...(cut.fine ? new THREE.SplineCurve(dome).getPoints(12) : dome)];
-  const g = new THREE.LatheGeometry(prof, cut.seg(20, 48));
+  const small = r < 0.006;
+  const prof = [new THREE.Vector2(r, -0.004), ...(cut.fine ? new THREE.SplineCurve(dome).getPoints(small ? 6 : 9) : dome)];
+  const g = solidButton(prof, small ? cut.seg(10, 20) : cut.seg(16, 32));
   g.rotateX((face * Math.PI) / 2);
   g.translate(x, y, z);
-  return clean(g);
+  const out = clean(g);
+  g.dispose();
+  return out;
 }
 
 function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
@@ -244,8 +279,8 @@ export interface SlabGeometry<G = THREE.BufferGeometry> {
   frame: G;
   /** dark rubber ledge between the web plate and the crystal */
   gasket: G;
-  /** contrasting ornaments (bronze brackets, steel blades, gilt crown), or null */
-  trim: G | null;
+  /** Contrasting metal on the front, the grip and the medallion. */
+  trim: G;
   /** emissive stones (prism crest, gold bosses), or null */
   gems: G | null;
   /** brass pin heads (4 front, 4 back) */
@@ -254,6 +289,9 @@ export interface SlabGeometry<G = THREE.BufferGeometry> {
   /** light pipe: a hairline ring on the gasket's inner edge, under the crystal (the case's own light) */
   pipe: G;
   glass: G;
+  /** Raised name, grade and stat inserts. Positions are local to each opening. */
+  plaque: G;
+  footer: G;
   /** y of the top of the highest ornament (bounding helpers) */
   crestTop: number;
 }
@@ -263,22 +301,22 @@ export function mapSlabGeometry<A, B>(set: SlabGeometry<A>, convert: (part: A) =
   return {
     frame: convert(set.frame),
     gasket: convert(set.gasket),
-    trim: set.trim === null ? null : convert(set.trim),
+    trim: convert(set.trim),
     gems: set.gems === null ? null : convert(set.gems),
     fasteners: convert(set.fasteners),
     rimLine: convert(set.rimLine),
     pipe: convert(set.pipe),
     glass: convert(set.glass),
+    plaque: convert(set.plaque),
+    footer: convert(set.footer),
     crestTop: set.crestTop,
   };
 }
 
 export interface SharedGeometry {
   backing: THREE.BufferGeometry;
-  backplate: THREE.BufferGeometry;
   window: THREE.BufferGeometry;
-  plaque: THREE.BufferGeometry;
-  footer: THREE.BufferGeometry;
+  heldWindow: THREE.BufferGeometry;
 }
 
 let SHARED: SharedGeometry | null = null;
@@ -286,14 +324,10 @@ const SETS: Record<SlabDetail, Map<Rarity, SlabGeometry>> = { standard: new Map(
 
 export function sharedGeometry(): SharedGeometry {
   if (SHARED) return SHARED;
-  const backplate = new THREE.PlaneGeometry(W - 0.11, H - 0.11);
-  backplate.rotateY(Math.PI);
   SHARED = {
     backing: new THREE.PlaneGeometry(W - 0.1, H - 0.1),
-    backplate,
-    window: new THREE.PlaneGeometry(WINDOW.w, WINDOW.h),
-    plaque: new THREE.PlaneGeometry(PLAQUE.w, PLAQUE.h),
-    footer: new THREE.PlaneGeometry(FOOTER.w, FOOTER.h),
+    window: new THREE.PlaneGeometry(WINDOW.w, WINDOW.h, 16, 20),
+    heldWindow: new THREE.PlaneGeometry(WINDOW.w, WINDOW.h, 80, 96),
   };
   return SHARED;
 }
@@ -315,87 +349,343 @@ export function slabGeometry(rarity: Rarity, detail: SlabDetail = DETAIL): SlabG
   return set;
 }
 
+type Section = readonly [inset: number, height: number][];
+
+/**
+ * Cut a narrow V groove into the upper face of the crystal, returning to a
+ * flat optical window. The crystal stays one continuous manifold. A pair of
+ * opposed facets reflect opposite sides of the room and have different paths
+ * through the glass. The label and the strip remain under the uncut face.
+ */
+function lensCut(
+  cut: Profile, corner: Corner, outer: THREE.Vector2[], start: number, z: number, pos: number[], idx: number[],
+): void {
+  const k: Corner = corner.kind === 'round'
+    ? { kind: 'round', r: corner.r > 0.05 ? 0.029 : 0.054 }
+    : { kind: corner.kind, c: corner.kind === 'step' ? 0.041 : 0.053 };
+  const stations: Section = [[0.0058, 0], [0.0092, 0.0032], [0.01, 0.0032], [0.0165, 0]];
+  let prev = start;
+  for (const [j, [d, depth]] of stations.entries()) {
+    const path = new THREE.Path();
+    trace(path, WINDOW.w - 2 * d, WINDOW.h - 2 * d, inset(k, d), 0, WINDOW.y);
+    const plan = path.getPoints(cut.seg(7, 16));
+    if (plan[0]!.distanceToSquared(plan[plan.length - 1]!) < 1e-14) plan.pop();
+    const at = pos.length / 3;
+    for (const v of plan) pos.push(v.x, v.y, z - depth);
+    if (j === 0) {
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(outer, [plan])) idx.push(start + a!, start + b!, start + c!);
+    } else {
+      for (let i = 0; i < plan.length; i++) {
+        const next = (i + 1) % plan.length;
+        idx.push(prev + i, prev + next, at + next, prev + i, at + next, at + i);
+      }
+    }
+    if (j === stations.length - 1) {
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(plan, [])) idx.push(at + a!, at + b!, at + c!);
+    }
+    prev = at;
+  }
+}
+
+/**
+ * Sweep a cutter around the case. Each station is a complete outline at a
+ * different depth. Sharing the same stations at every corner keeps the grazing
+ * highlights continuous, including where a ridge runs up the crown. Unlike a
+ * stack of extrusions, this has no overlapping faces or concealed end caps.
+ */
+function turnedShell(
+  cut: Profile, k: Corner, crest: CutCrest | null, section: Section, crease: number, crystal = false,
+): THREE.BufferGeometry {
+  const pos: number[] = [], idx: number[] = [];
+  let count = 0;
+  for (const [j, [d, z]] of section.entries()) {
+    // Drop the crown at the level of the glass seat, on both sides.
+    const gain = Math.max(0, Math.min(1, (0.05 - d) / 0.023));
+    const rise = crest && { ...crest, rise: crest.rise * gain, dome: crest.dome * gain };
+    const plan = shapeOf(W - 2 * d, H - 2 * d, inset(k, d), rise).getPoints(cut.seg(7, 16));
+    // trace() can end on the starting point at a rounded corner.
+    if (plan.length > 1 && plan[0]!.distanceToSquared(plan[plan.length - 1]!) < 1e-14) plan.pop();
+    if (j === 0) count = plan.length;
+    else if (count !== plan.length) throw new Error('Unmatched case contours');
+    for (const p of plan) pos.push(p.x, p.y, z);
+    const start = j * count;
+    if (j) {
+      for (let i = 0; i < count; i++) {
+        const a = start + i;
+        const b = start + (i + 1) % count;
+        idx.push(a - count, b - count, b, a - count, b, a);
+      }
+    }
+    if (crystal && !j) {
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(plan, [])) idx.push(start + a!, start + c!, start + b!);
+    }
+    if (crystal && j === section.length - 1) lensCut(cut, k, plan, start, z, pos, idx);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  geo.setIndex(idx);
+  const shaded = toCreasedNormals(geo, crease);
+  geo.dispose();
+  return shaded;
+}
+
+/** Outside section, beginning inside the rear recess and finishing under the crystal.
+ * Three different cuts meet on the flank – the back, a recessed grip and the front
+ * retaining ring. The middle of the back rail is sunk to take the enamel band. */
+function caseSection(rarity: Rarity): Section {
+  const top = rarityRimTop(rarity);
+  const shoulders: Record<Rarity, Section> = {
+    common: [[0.008, -0.07], [0.004, -0.069], [0.001, -0.066], [0, -0.062]],
+    rare: [[0.01, -0.07], [0.006, -0.069], [0.001, -0.064], [0, -0.061]],
+    epic: [[0.012, -0.07], [0, -0.058]],
+    mythic: [[0.01, -0.07], [0.006, -0.067], [0.006, -0.063], [0.002, -0.063], [0, -0.061]],
+  };
+  return [
+    [0.057, -0.044], [0.057, -0.0625], [0.054, -0.0665], [0.049, -0.0665],
+    [0.045, -0.07], [0.038, -0.07], [0.034, -0.067], [0.017, -0.067], [0.014, -0.07],
+    ...shoulders[rarity],
+    [0, -0.043], [0.003, -0.04], [0.003, -0.034], [0.008, -0.029],
+    [0.008, 0.029], [0.003, 0.034], [0.003, 0.04], [0, 0.043],
+    [0, top - 0.009], [0.002, top - 0.004], [0.006, top], [0.012, top],
+    [0.016, top - 0.003], [0.026, top - 0.003], [0.03, top],
+    [0.039, top], [0.043, top + 0.0026], [0.047, top + 0.0026],
+    [0.05, top - 0.0007], [0.05, Z_F - 0.004], [0.056, Z_F - 0.009],
+  ];
+}
+
+/** The grade and the two rings of the rear seal are turned from the same
+ * alloy. Match their pitch to the print on the plane immediately below. */
+function dialRing(cut: Profile, ring: 'grade' | 'inner' | 'outer'): THREE.BufferGeometry {
+  const front = ring === 'grade';
+  const sx = front ? PLAQUE.w / NAMEPLATE.w : BACK_W / REVERSE.w;
+  const sy = front ? PLAQUE.h / NAMEPLATE.h : BACK_H / REVERSE.h;
+  const r = front ? NAMEPLATE.dialRadius : REVERSE[ring];
+  const points: Section = front
+    ? [[-5, -1], [-5, 4], [-3, 7], [0, 7], [3, 5], [6, 1], [6, -1]]
+    : ring === 'outer'
+      ? [[-6, -1], [-6, 2], [-3, 5], [0, 5], [3, 3], [3, -1]]
+      : [[-5, -1], [-5, 2], [-2, 4], [1, 4], [3, 2], [3, -1]];
+  const profile = points.map(([d, z]) => new THREE.Vector2((r + d) * sx, z * sx));
+  const metal = new THREE.LatheGeometry(profile.reverse(), front ? cut.seg(72, 144) : cut.seg(112, 224));
+  metal.rotateX(front ? Math.PI / 2 : -Math.PI / 2);
+  metal.scale(1, sy / sx, 1);
+  if (front) metal.translate((NAMEPLATE.dialX - NAMEPLATE.w / 2) * sx,
+    PLAQUE.y + (NAMEPLATE.h / 2 - NAMEPLATE.dialY) * sy, LAYER_Z);
+  else metal.translate(0, (REVERSE.h / 2 - REVERSE.cy) * sy, BACK_Z);
+  const out = clean(metal);
+  metal.dispose();
+  return out;
+}
+
+/** Flank engraving: tapered end guards and a centre grip, down in the case
+ * waist. Everything is under the lip, even on the Epic's single-plane bevel. */
+function grips(cut: Profile, rarity: Rarity, trim: THREE.BufferGeometry[], dark: THREE.BufferGeometry[]): void {
+  for (const sx of [-1, 1]) {
+    const mount = (g: THREE.BufferGeometry) => g.rotateY(sx * Math.PI / 2).translate(sx * W * 0.5, 0, 0);
+    const seat = shapeOf(0.048, 1.306, { kind: 'cut', c: 0.014 });
+    dark.push(mount(layer(cut, seat, -0.009, -0.0058, 0.001, 0.001, 1, 0.4)));
+    const ridges = { common: 5, rare: 7, epic: 3, mythic: 6 }[rarity];
+    const raised = (pts: [number, number][]) => {
+      trim.push(mount(layer(cut, shapeFrom(pts), -0.0061, 0.0018, 0.0016, 0.0012, 1, 0.4)));
+    };
+    for (const sy of [-1, 1]) {
+      const point = (x: number, y: number): [number, number] => [x, sy * y];
+      for (const s of [-1, 1]) {
+        raised([point(s * 0.007, 0.269), point(s * 0.019, 0.247), point(s * 0.019, 0.61), point(s * 0.007, 0.628)]);
+      }
+      for (let i = 0; i < ridges; i++) {
+        const y = 0.05 + 0.176 * i / ridges;
+        const h = 0.083 / ridges;
+        const corner = rarity === 'epic' ? 0.026 : rarity === 'rare' ? 0.011 : rarity === 'mythic' ? 0.017 : 0;
+        const w = rarity === 'mythic' ? 0.019 - (i % 3) * 0.003 : 0.018;
+        const lower = corner ? [point(0, y + corner)] : [];
+        const upper = corner ? [point(0, y + h + corner)] : [];
+        raised([point(-w, y), ...lower, point(w, y), point(w, y + h), ...upper, point(-w, y + h)]);
+      }
+    }
+    raised([[-0.017, 0], [0, -0.032], [0.017, 0], [0, 0.032]]);
+  }
+}
+
+/** The shallow rear hardware is flush with the pins: the case still rests flat on the docks. */
+function rearHardware(cut: Profile, rarity: Rarity, crest: CutCrest | null, trim: THREE.BufferGeometry[], dark: THREE.BufferGeometry[]): void {
+  const corner = CORNER[rarity];
+  dark.push(turnedShell(cut, corner, crest, [[0.0338, -0.0676], [0.0172, -0.0676]], 0.52));
+  trim.push(turnedShell(cut, corner, crest, [
+    [0.047, -0.067], [0.044, -0.0708], [0.041, -0.0708], [0.039, -0.069],
+  ], 0.32));
+  trim.push(dialRing(cut, 'outer'), dialRing(cut, 'inner'));
+
+  // Return the corners down the back, inside the outline of each casting. The
+  // facets get wider on the diagonal corners where the screw has moved inward.
+  const rivetPlate: Record<Rarity, [number, number][]> = {
+    common: [[0.016, 0.052], [0.052, 0.016], [0.123, 0.016], [0.102, 0.033], [0.055, 0.033],
+      [0.033, 0.055], [0.033, 0.102], [0.016, 0.123]],
+    rare: [[0.013, 0.036], [0.036, 0.013], [0.194, 0.013], [0.17, 0.036], [0.083, 0.036],
+      [0.036, 0.083], [0.036, 0.17], [0.013, 0.194]],
+    epic: [[0.014, 0.165], [0.014, 0.106], [0.106, 0.014], [0.165, 0.014],
+      [0.11, 0.038], [0.038, 0.11]],
+    mythic: [[0.013, 0.081], [0.046, 0.081], [0.046, 0.046], [0.081, 0.046], [0.081, 0.013],
+      [0.218, 0.013], [0.197, 0.034], [0.12, 0.034], [0.12, 0.058], [0.058, 0.058],
+      [0.058, 0.12], [0.034, 0.12], [0.034, 0.197], [0.013, 0.218]],
+  };
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const points = rivetPlate[rarity].map(([x, y]): [number, number] => [sx * (W / 2 - x), sy * (H / 2 - y)]);
+      const clip = layer(cut, shapeFrom(points), FACE_Z + 0.006, FACE_Z + 0.0106, 0.0016, 0.0013, 1, 0.5);
+      trim.push(clip.rotateY(Math.PI));
+    }
+  }
+}
+
+/** Four retainers grip the tips of the print. Their seating
+ * plates tuck under the web; even the highest polished facet clears the glass. */
+function windowClips(cut: Profile, rarity: Rarity, trim: THREE.BufferGeometry[], dark: THREE.BufferGeometry[]): void {
+  // One quadrant in mm from the window corner. Use the same cutting angles as
+  // the grade inserts: registration mark, ticket, split blade or stepped fan.
+  type Points = [number, number][];
+  const profiles: Record<Rarity, Points> = {
+    common: [[0, 0], [9, 0], [7, 1.1], [3.2, 1.1], [1.1, 3.2], [1.1, 7], [0, 9]],
+    rare: [[0, 0], [13, 0], [11, 1.2], [7.6, 1.2], [5.8, 1.7], [4, 2.6], [2.6, 4],
+      [1.7, 5.8], [1.2, 7.6], [1.2, 11], [0, 13]],
+    epic: [[0, 0], [15, 0], [11, 1.3], [6.9, 1.3], [1.3, 6.9], [1.3, 11], [0, 15]],
+    mythic: [[0, 0], [15, 0], [12, 1.3], [8, 1.3], [8, 2.4], [5.7, 2.4],
+      [4.1, 4.1], [2.4, 5.7], [2.4, 8], [1.3, 8], [1.3, 12], [0, 15]],
+  };
+  const accent: Record<Rarity, Points> = {
+    common: [[0.35, 0.35], [5.3, 0.35], [2.85, 0.94], [0.94, 2.85], [0.35, 5.3]],
+    rare: [[0.32, 0.32], [10.4, 0.32], [6.3, 0.92], [4.1, 1.66], [2.55, 2.55], [1.66, 4.1], [0.92, 6.3], [0.32, 10.4]],
+    epic: [[0.35, 0.35], [9.6, 0.35], [6.1, 1.02], [1.02, 6.1], [0.35, 9.6]],
+    mythic: [[0.35, 0.35], [11.4, 0.35], [7.15, 0.98], [7.15, 1.73],
+      [5.2, 1.73], [1.73, 5.2], [1.73, 7.15], [0.98, 7.15], [0.35, 11.4]],
+  };
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    const x = (mm: number) => sx * (WINDOW.w / 2 - mm * 0.01);
+    const y = (mm: number) => WINDOW.y + sy * (WINDOW.h / 2 - mm * 0.01);
+    const plan = (pts: Points) => shapeFrom(pts.map(([u, v]) => [x(u), y(v)]));
+    dark.push(layer(cut, plan(profiles[rarity]), LAYER_Z + 0.001, PLATE_TOP + 0.0007, 0.0017, 0.0014, 1, 0.45));
+    trim.push(layer(cut, plan(accent[rarity]), PLATE_TOP + 0.0002, PLATE_TOP + 0.0032, 0.0016, 0.0011, 1, 0.42));
+    if (rarity === 'rare') {
+      trim.push(rivet(cut, x(1.33), y(1.33), PLATE_TOP + 0.003, 0.0061, 1, 0.39));
+    } else if (rarity === 'epic' || rarity === 'mythic') {
+      const spear: Points = rarity === 'epic' ? [[1.5, 1.5], [4.8, 1.5], [1.5, 4.8]]
+        : [[1, 1.92], [1.92, 1], [4.43, 4.43]];
+      trim.push(layer(cut, plan(spear), PLATE_TOP + 0.002, PLATE_TOP + 0.0054, 0.0014, 0.0006, 1, 0.45));
+    }
+  }
+}
+
+/** Index bridge between print and portrait, protected by the same pane. */
+function indexBridge(cut: Profile, rarity: Rarity, trim: THREE.BufferGeometry[], dark: THREE.BufferGeometry[]): void {
+  const y = (PLAQUE.y - PLAQUE.h / 2 + WINDOW.y + WINDOW.h / 2) / 2;
+  const count = RARITY[rarity].tier + 1;
+  const base = PLATE_TOP + 0.0007;
+  const key = shapeOf(0.846, 0.012, { kind: 'cut', c: 0.004 });
+  dark.push(layer(cut, key, PLATE_TOP - 0.0004, base, 0.0004, 0.0005, 1, 0.6).translate(0, y, 0));
+  for (let i = 0; i < count; i++) {
+    const x = (i - (count - 1) / 2) * 0.029;
+    const diamond = shapeFrom([[x, y - 0.007], [x + 0.011, y], [x, y + 0.007], [x - 0.011, y]]);
+    trim.push(layer(cut, diamond, base - 0.0006, base + 0.003, 0.0018, 0.001, 1, 0.4));
+  }
+  for (const s of [-1, 1]) {
+    const end = s * (0.0145 * count + 0.006);
+    const wing = shapeFrom([[end, y], [end + s * 0.031, y + 0.0038], [0.395 * s, y + 0.001],
+      [0.407 * s, y], [0.395 * s, y - 0.001], [end + s * 0.031, y - 0.0038]]);
+    trim.push(layer(cut, wing, base - 0.0004, base + 0.0016, 0.0007, 0.0004, 1, 0.4));
+  }
+}
+
+/** A pressed carrier and its raised inserts share one print and one draw.
+ * Project the UVs after beveling so a tilted card never slips out of register
+ * with the engraved rules, the grade bezel or the seven enamel keys. */
+function pressInserts(cut: Profile, rarity: Rarity, strip: boolean): THREE.BufferGeometry {
+  const size = strip ? FOOTER : PLAQUE;
+  const print = strip ? STAT_STRIP : NAMEPLATE;
+  const carrier = new THREE.PlaneGeometry(size.w, size.h);
+  const parts = [clean(carrier)];
+  carrier.dispose();
+  const press = (outline: readonly [number, number, number, number, number], bottom: number, top: number, bevel: number) => {
+    const path = new THREE.Path();
+    traceInsert(path, rarity, ...outline);
+    const contour = path.getPoints(strip ? cut.seg(2, 4) : cut.seg(5, 10));
+    const shape = shapeFrom(contour.map(({ x, y }) => [(x / print.w - 0.5) * size.w, (0.5 - y / print.h) * size.h]));
+    parts.push(layer(cut, shape, bottom, top, bevel, bevel * 0.78, 1, 0.5));
+  };
+  if (strip) {
+    const cell = statCell(STAT_KEYS.length);
+    for (let i = 0; i < STAT_KEYS.length; i++) {
+      press([STAT_STRIP.pad + i * cell + 3, 5, cell - 6, STAT_STRIP.h - 10, 7], -0.00015, 0.0032, 0.0011);
+    }
+  } else {
+    press(NAMEPLATE.paper, -0.00015, 0.0034, 0.0016);
+    press(NAMEPLATE.grade, -0.00015, 0.0026, 0.0012);
+    press(NAMEPLATE.tab, 0.0024, 0.0045, 0.0011);
+  }
+  const geo = merged(parts)!;
+  const position = geo.getAttribute('position'), uv = geo.getAttribute('uv');
+  for (let i = 0; i < position.count; i++) {
+    uv.setXY(i, position.getX(i) / size.w + 0.5, position.getY(i) / size.h + 0.5);
+  }
+  return geo;
+}
+
+/** Follow the same brush stroke over the faces, shoulders and flanks.
+ * The individual extrusions have unrelated UV islands, so the atlas's
+ * constant-v tangent is more reliable than an automatic UV tangent. */
+function brushedCase(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const normal = geometry.getAttribute('normal');
+  const tangent = new THREE.Float32BufferAttribute(new Float32Array(normal.count * 4), 4);
+  const brush = new THREE.Vector3(0, 1, BRUSH_SHEAR);
+  const n = new THREE.Vector3(), t = new THREE.Vector3();
+  for (let i = 0; i < normal.count; i++) {
+    n.fromBufferAttribute(normal, i);
+    t.crossVectors(brush, n);
+    if (t.lengthSq() < 1e-8) t.set(1, 0, 0).addScaledVector(n, -n.x);
+    t.normalize();
+    tangent.setXYZW(i, t.x, t.y, t.z, 1);
+  }
+  geometry.setAttribute('tangent', tangent);
+  return geometry;
+}
+
 function build(rarity: Rarity, cut: Profile): SlabGeometry {
-  const { seg, bevelSegs } = cut;
+  const { seg } = cut;
   const k = CORNER[rarity];
   const crown = CREST[rarity];
-  const crest = crown && { ...crown, segments: seg(48, 112) };
+  const crest = crown && { ...crown, segments: seg(30, 72) };
   const casing: THREE.BufferGeometry[] = [];
   const trim: THREE.BufferGeometry[] = [];
+  const dark: THREE.BufferGeometry[] = [];
   const gems: THREE.BufferGeometry[] = [];
 
-  /* 1 · monolith block ------------------------------------------------- */
-  const prof = {
-    common: { b: 0.04, segs: 5, crease: 0.9 },
-    rare: { b: 0.032, segs: 2, crease: 0.7 },
-    epic: { b: 0.036, segs: 1, crease: 0.35 },
-    mythic: { b: 0.03, segs: 3, crease: 0.7 },
-  }[rarity];
-  const frame = layer(
-    cut,
-    shapeOf(W - 2 * prof.b, H - 2 * prof.b, inset(k, prof.b), crest),
-    -FACE_Z + prof.b,
-    Z_F,
-    prof.b,
-    prof.b,
-    prof.segs,
-    prof.crease,
-  );
-
-  /* 2 · outer vault rim: tall chamfered ring, stepped inside ---------------- */
-  {
-    const outer = W - 0.012;
-    const ringTop = rarityRimTop(rarity);
-    const rimShape = shapeOf(outer, H - 0.012, inset(k, 0.006), crest);
-    rimShape.holes.push(holeOfStyle(W - 0.098, H - 0.098, inset(k, 0.049)));
-    casing.push(layer(cut, rimShape, Z_F - prof.b, ringTop, 0.004, 0.004, 2, 0.6));
-  }
-
-  /* 2b · bezel lip: a raised bead round the crystal's opening, the last step down to the glass ---- */
-  {
-    const ringTop = rarityRimTop(rarity);
-    const lip = shapeOf(W - 0.086, H - 0.086, inset(k, 0.043));
-    lip.holes.push(holeOfStyle(W - 0.098, H - 0.098, inset(k, 0.049)));
-    casing.push(layer(cut, lip, ringTop - 0.0012, ringTop + 0.0026, 0.0012, 0.0011, 2, 0.6));
-  }
+  // A single machined section from back to front. The core closes the faces
+  // under the printed insert and casts the slab's solid shadow.
+  const frame = turnedShell(cut, k, crest, caseSection(rarity), rarity === 'common' ? 0.72 : 0.38);
+  const coreBack = BACK_Z + DIE_RECESS + 0.001;
+  const core = new THREE.ExtrudeGeometry(shapeOf(W - 0.108, H - 0.108, inset(k, 0.054)), {
+    depth: Z_F - coreBack, bevelEnabled: false, curveSegments: seg(5, 12),
+  });
+  core.translate(0, 0, coreBack);
+  casing.push(clean(core));
+  core.dispose();
 
   /* 3 · web plate: chamfered bars between plaque, portrait and stats strip ---- */
   {
-    // The Epic rim hides this plate's corners. Following the rim's full diagonal here
-    // would cut across the footer hole and make the triangulator cap it with steel.
-    const corner: Corner = k.kind === 'cut' ? { kind: 'cut', c: 0.014 } : inset(k, 0.056);
+    // The rim hides this plate's corners. Following the full diagonal or step
+    // here would cross the footer hole and cap the opening with steel.
+    const corner: Corner = k.kind === 'round' ? inset(k, 0.056) : { kind: 'cut', c: 0.014 };
     const plate = shapeOf(W - 0.112, H - 0.112, corner);
     // holes are the cap outline; the straight section is 0.006 narrower, so it lands on the printed plane
     plate.holes.push(holeOf(PLAQUE.w + 0.006, PLAQUE.h + 0.006, PLAQUE.y), holeOf(WINDOW.w + 0.006, WINDOW.h + 0.006, WINDOW.y), holeOf(FOOTER.w + 0.006, FOOTER.h + 0.006, FOOTER.y));
     casing.push(layer(cut, plate, Z_F - 0.002, PLATE_TOP, 0.003, 0.003, 1, 0.6));
   }
 
-  /* 4 · flank rails + grip flutes + crown bar (machined side details) --------- */
-  const seat = (outer: number): [number, number] => [outer - (W / 2 - 0.006), (outer + (W / 2 - 0.006)) / 2];
-  const [railW, railX] = seat(W / 2 + 0.0042);
-  const [notchW, notchX] = seat(W / 2 + 0.0049);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const rail = new THREE.BoxGeometry(railW, H * 0.72, 0.012);
-      rail.translate(sx * railX, 0, sz * 0.024);
-      casing.push(clean(rail));
-      rail.dispose();
-    }
-    const flutes = { common: 5, rare: 7, epic: 3, mythic: 9 }[rarity];
-    const pitch = { common: 0.045, rare: 0.04, epic: 0.14, mythic: 0.034 }[rarity];
-    for (let i = 0; i < flutes; i++) {
-      const notch = new THREE.BoxGeometry(notchW, rarity === 'epic' ? 0.05 : 0.014, D * (rarity === 'epic' ? 0.3 : 0.56));
-      notch.translate(sx * notchX, (i - (flutes - 1) / 2) * pitch - 0.08, 0);
-      casing.push(clean(notch));
-      notch.dispose();
-    }
-  }
-  if (rarity === 'common') {
-    const crown = new THREE.BoxGeometry(0.36, 0.0105, D * 0.54);
-    crown.translate(0, H / 2 - 0.0007, 0);
-    casing.push(clean(crown));
-    crown.dispose();
-  }
+  grips(cut, rarity, trim, dark);
+  rearHardware(cut, rarity, crest, trim, dark);
+  trim.push(dialRing(cut, 'grade'));
+  windowClips(cut, rarity, trim, dark);
+  indexBridge(cut, rarity, trim, dark);
 
   /* 5 · rarity ornaments ---------------------------------------------------
    * Corner ornaments are two-tier reliefs: the base tier is cast in the frame's own material, so the ornament grows
@@ -428,7 +718,9 @@ function build(rarity: Rarity, cut: Profile): SlabGeometry {
     gems.push(brilliant(r, x, y, RT + 0.0014 + 0.1 * r));
   };
 
-  if (rarity === 'rare') {
+  if (rarity === 'common') {
+    trim.push(...inlayLines(cut, 0.0028, PLATE_TOP + 0.0006));
+  } else if (rarity === 'rare') {
     // cast bronze brackets with domed rivets, a domed boss on the crown, copper fillets on the field
     const L: [number, number][] = [
       [0, 0.03], [0.03, 0], [0.22, 0], [0.22, 0.034], [0.062, 0.034], [0.034, 0.062], [0.034, 0.22], [0, 0.22],
@@ -510,7 +802,7 @@ function build(rarity: Rarity, cut: Profile): SlabGeometry {
         [-1, -FACE_Z - 0.01],
       ] as const) {
         if (face === 1 && rarity !== 'common') continue;
-        const pin = new THREE.LatheGeometry(pinProfile, seg(16, 40));
+        const pin = solidButton(pinProfile, seg(16, 36));
         const pos = pin.getAttribute('position');
         const uvs = pin.getAttribute('uv');
         for (let i = 0; i < pos.count; i++) uvs.setXY(i, pos.getX(i) / pinR, pos.getZ(i) / pinR);
@@ -521,45 +813,32 @@ function build(rarity: Rarity, cut: Profile): SlabGeometry {
     }
   }
 
-  const lineShape = shapeOf(W - 0.034, H - 0.034, inset(k, 0.017), crest);
-  lineShape.holes.push(holeOfStyle(W - 0.05, H - 0.05, inset(k, 0.025), crest));
+  // Join corresponding stations, including on the long straight crown facets.
+  // Triangulating a polygon with a hole here can generate sliver triangles.
+  const rimLine = turnedShell(cut, k, crest, [[0.017, 0], [0.025, 0]], 0.6);
+  const pipe = turnedShell(cut, k, null, [[0.0635, 0], [0.0685, 0]], 0.6);
 
-  const pipeShape = shapeOf(W - 0.127, H - 0.127, inset(k, 0.0635));
-  pipeShape.holes.push(holeOfStyle(W - 0.137, H - 0.137, inset(k, 0.0685)));
-
-  // crystal: a wide, shallow polished edge (a third of its thickness deep, 0.85 mm in from the outline: the band where
-  // the case's thickness shows, bent and green). Same footprint and same top height as ever: the outline is pulled in
-  // by what the bevel adds, and the flat face still ends before the window
-  const GLASS_EDGE = 0.0085;
-  const glassShape = shapeOf(W - 0.0952 - 2 * GLASS_EDGE, H - 0.0952 - 2 * GLASS_EDGE, inset(k, 0.0476 + GLASS_EDGE));
-  const glass = new THREE.ExtrudeGeometry(glassShape, {
-    depth: GLASS_THICKNESS - 2 * GLASS_BEVEL,
-    bevelEnabled: true,
-    bevelThickness: GLASS_BEVEL,
-    bevelSize: GLASS_EDGE,
-    bevelSegments: bevelSegs(3),
-    curveSegments: seg(16, 36),
-  });
-
-  // rear vault rim, framing the engraved backplate (same silhouette as the front)
-  const backRim = shapeOf(W - 0.016, H - 0.016, inset(k, 0.008), crest);
-  backRim.holes.push(holeOfStyle(W - 0.11, H - 0.11, inset(k, 0.055)));
-  const back = new THREE.ExtrudeGeometry(backRim, { depth: 0.01, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: bevelSegs(3), curveSegments: seg(16, 36) });
-  back.translate(0, 0, -FACE_Z - 0.007);
-  casing.push(clean(back));
-  back.dispose();
+  // A double-cut crystal: the steep outer girdle catches the box lights, the
+  // shallower second facet refracts the gasket and the edge of the printed field.
+  const face = GLASS_THICKNESS - GLASS_BEVEL;
+  const glass = turnedShell(cut, k, null, [
+    [0.055, -GLASS_BEVEL], [0.051, -0.0025], [0.05, 0.0002],
+    [0.05, 0.0019], [0.0525, 0.0043], [0.0598, face - 0.0009], [0.0614, face],
+  ], 0.12, true);
 
   const fasteners = merged(pins) ?? new THREE.BufferGeometry();
   return {
     // Same local coordinates, shader and shadow flags. One submission per slab in every pass.
-    frame: merged([frame, ...casing])!,
-    gasket,
-    trim: merged(trim),
+    frame: brushedCase(merged([frame, ...casing])!),
+    gasket: merged([gasket, ...dark])!,
+    trim: merged(trim)!,
     gems: merged(gems),
     fasteners,
-    rimLine: new THREE.ShapeGeometry(lineShape, seg(8, 24)),
-    pipe: new THREE.ShapeGeometry(pipeShape, seg(8, 24)),
+    rimLine,
+    pipe,
     glass,
+    plaque: pressInserts(cut, rarity, false),
+    footer: pressInserts(cut, rarity, true),
     crestTop,
   };
 }
@@ -673,7 +952,7 @@ function bezel(cut: Profile, r: number, x: number, y: number, z: number, milgrai
     const br = Math.max(0.0011, r * 0.11);
     for (let i = 0; i < beads; i++) {
       const a = (i / beads) * Math.PI * 2;
-      const b = new THREE.IcosahedronGeometry(br, cut.seg(1, 2));
+      const b = new THREE.IcosahedronGeometry(br, cut.seg(0, 1));
       b.translate(x + Math.cos(a) * 1.52 * r, y + Math.sin(a) * 1.52 * r, z + 0.0002);
       parts.push(clean(b));
       b.dispose();

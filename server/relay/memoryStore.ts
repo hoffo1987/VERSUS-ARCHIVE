@@ -1,15 +1,15 @@
 import { EventEmitter } from 'node:events';
-import { LOG_MAX, type LogEntry, type Peers, type RoomMeta, type Seat, type StoredEntry } from '../../src/net/protocol.js';
+import { LOG_MAX, type LogEntry, type Peers, type RoomMeta, type StoredEntry } from '../../src/net/protocol.js';
 import { PRESENCE_TTL_MS, ROOM_TTL_MS, parseEvent, type AppendResult, type Heartbeat, type RelayStore, type RoomEvent, type RoomRecord } from './store.js';
 
 interface MemRoom {
   meta: RoomMeta;
-  seats: [string | null, string | null];
+  seats: (string | null)[];
   acts: number;
   /** entries as JSON, exactly like the Redis list */
   log: string[];
   expires: number;
-  online: [{ conn: string; until: number } | null, { conn: string; until: number } | null];
+  online: ({ conn: string; until: number } | null)[];
 }
 
 /**
@@ -38,24 +38,25 @@ export class MemoryStore implements RelayStore {
   async createRoom(meta: RoomMeta, tokenHash0: string): Promise<boolean> {
     if (this.room(meta.code)) return false;
     this.rooms.set(meta.code, {
-      meta: { ...meta, names: [meta.names[0], ''] },
-      seats: [tokenHash0, null],
+      meta: { ...meta, names: meta.names.slice() },
+      seats: meta.names.map((_, i) => i ? null : tokenHash0),
       acts: 0,
       log: [],
       expires: Date.now() + ROOM_TTL_MS,
-      online: [null, null],
+      online: meta.names.map(() => null),
     });
     return true;
   }
 
-  async claimSeat1(code: string, tokenHash1: string, name: string): Promise<'ok' | 'full' | 'missing'> {
+  async claimSeat(code: string, tokenHash: string, name: string): Promise<number | 'full' | 'missing'> {
     const r = this.room(code);
     if (!r) return 'missing';
-    if (r.seats[1]) return 'full';
-    r.seats[1] = tokenHash1;
-    r.meta.names = [r.meta.names[0], name];
+    const i = r.seats.indexOf(null);
+    if (i < 0) return 'full';
+    r.seats[i] = tokenHash;
+    r.meta.names[i] = name;
     r.expires = Date.now() + ROOM_TTL_MS;
-    return 'ok';
+    return i;
   }
 
   async getRoom(code: string): Promise<RoomRecord | null> {
@@ -84,24 +85,22 @@ export class MemoryStore implements RelayStore {
     return r.log.slice(from).map((json, i) => ({ ...(JSON.parse(json) as StoredEntry), seq: from + i }));
   }
 
-  async claimPresence(code: string, seat: Seat, conn: string): Promise<void> {
+  async claimPresence(code: string, seat: number, conn: string): Promise<void> {
     const r = this.room(code);
     if (r) r.online[seat] = { conn, until: Date.now() + PRESENCE_TTL_MS };
   }
 
-  async heartbeat(code: string, seat: Seat, conn: string): Promise<Heartbeat | null> {
+  async heartbeat(code: string, seat: number, conn: string): Promise<Heartbeat | null> {
     const r = this.room(code);
     if (!r) return null;
     const now = Date.now();
     const cur = r.online[seat];
     const owned = !(cur && cur.until >= now && cur.conn !== conn);
     if (owned) r.online[seat] = { conn, until: now + PRESENCE_TTL_MS };
-    const other = r.online[seat === 0 ? 1 : 0];
-    const otherOn = !!other && other.until >= now;
-    return { owned, length: r.log.length, peers: seat === 0 ? [true, otherOn] : [otherOn, true] };
+    return { owned, length: r.log.length, peers: r.online.map((other) => !!other && other.until >= now) };
   }
 
-  async clearPresence(code: string, seat: Seat, conn: string): Promise<boolean> {
+  async clearPresence(code: string, seat: number, conn: string): Promise<boolean> {
     const r = this.room(code);
     if (!r || r.online[seat]?.conn !== conn) return false;
     r.online[seat] = null;
@@ -111,7 +110,7 @@ export class MemoryStore implements RelayStore {
   async presence(code: string): Promise<Peers> {
     const r = this.room(code);
     const now = Date.now();
-    return [!!r?.online[0] && r.online[0].until >= now, !!r?.online[1] && r.online[1].until >= now];
+    return r?.online.map((peer) => !!peer && peer.until >= now) ?? [];
   }
 
   async publish(code: string, ev: RoomEvent): Promise<void> {

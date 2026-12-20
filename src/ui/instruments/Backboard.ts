@@ -4,6 +4,7 @@ import { float, max, min, mix, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import { ensureFonts } from '../../engine/textures';
 import { BOARD } from '../../engine/layout';
 import { renews } from '../../engine/Temporal';
+import { isReducedMotion } from '../../engine/preferences';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
 import { BoardWave, type WaveSpec } from './BoardWave';
@@ -211,7 +212,7 @@ export class Backboard {
 
   /** Something ran into the board at `at` (world): it rocks on its struts, and the display rings from that point. */
   hit(at: THREE.Vector3, tint: string): void {
-    if (Backboard.calm()) return;
+    if (isReducedMotion()) return;
     const turn = this.group.rotation;
     gsap.killTweensOf(turn);
     gsap.fromTo(turn, { x: -LEAN - 0.03 }, { x: -LEAN, duration: 0.9, ease: 'elastic.out(1, 0.22)' });
@@ -222,10 +223,6 @@ export class Backboard {
     this.wave.play({ kind: 'radial', origin, tint, fill: 1, smear: 0.6, glow: 1.1, duration: 1, struck: true }, this.follow);
   }
 
-  private static calm(): boolean {
-    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
   /** A wave has landed: a state asked for meanwhile comes next. */
   private readonly follow = (): void => {
     if (this.state && this.state !== this.shown) this.start(this.state);
@@ -234,7 +231,7 @@ export class Backboard {
   private flush(): void {
     const st = this.state;
     if (!st || st === this.shown) return;
-    if (!this.animate || Backboard.calm()) {
+    if (!this.animate || isReducedMotion()) {
       this.wave.cut();
       this.paint(st);
       this.wave.land();

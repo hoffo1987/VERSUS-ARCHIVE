@@ -142,7 +142,13 @@ export function dressWaist(fx: FxScope, trunk: THREE.Object3D, hips: THREE.Bone[
     return exp(dot(d, d).mul(-0.88)).mul(into);
   };
   const ambient = eclipse(palms[0]).max(eclipse(palms[1])).mul(-0.86).add(1);
-  const fabric = surface.mul(light).mul(grain).mul(shade).mul(ambient);
+  // Across the bias the bouclé catches the thin skylight. Keep the
+  // dark gaps in the weave and the travelling palm shadow intact.
+  const strip = dot(normalWorld, vec3(-0.965, 0.185, 0.186)).clamp(0, 1);
+  const warp = twill.r.mul(2.81).add(grain.mul(0.29)).clamp(0.11, 1.81);
+  const bounce = vec3(0.92, 0.982, 1.27).mul(strip.pow(2).mul(0.212).add(0.107)).mul(warp);
+  const nap = vec3(0.056, 0.049, 0.057).mul(strip.pow(7)).mul(grain).mul(gold.mul(-0.81).add(1));
+  const fabric = surface.mul(light.add(bounce)).mul(grain).mul(shade).add(nap).mul(ambient);
   const metal = surface.mul(grain).mul(key.add(0.93)).add(vec3(1, 0.739, 0.411).mul(glint.mul(0.49)));
   const lightRim = edge.pow(4).mul(heat.mul(0.66).add(0.14)).add(back.pow(11).mul(0.53));
   mat.colorNode = mix(fabric, metal, brass).add(vec3(1, 0.511, 0.189).mul(lightRim))

@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { attribute, clamp, float, luminance, mix, positionLocal, pow, renderGroup, uniformArray, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PANEL_TOP, PEDESTAL, SLAB, SLOT_WELL } from './layout';
-import { blasted, brass, collarBrass, studio, well, type Lens } from '../ui/instruments/finishes';
-import { arc, disc, finish, lieDown, loft, rounded, type Section } from '../ui/instruments/machining';
+import { blasted, blued, brass, collarBrass, graphite, studio, well, type Lens } from '../ui/instruments/finishes';
+import { Assembly, arc, clipped, disc, finish, lieDown, loft, rounded, type Section } from '../ui/instruments/machining';
 
 /**
  * The table's moving hardware, cut with the instruments' workshop (`ui/instruments/machining.ts`) and finished like
@@ -291,6 +291,50 @@ export class WellHardware {
 
 /* ── the pedestal's stage ────────────────────────────────────────────── */
 
+/** Eight saddle clamps straddle the lower bead. Inside it, four fixed pointers cantilever over the
+ * rotating scale (teeth at 0.235). All measurements are relative to the centre of the pedestal. */
+export function dialMounts(parent: THREE.Object3D): void {
+  const parts = new Assembly(true);
+  const turned = { segs: 28, brush: 'along' } as const;
+  parts.add(loft(disc(1.405), [
+    [0, 0.054, 0.25], [-0.003, 0.074, 0.86], [-0.012, 0.081], [-0.02, 0.081], [-0.025, 0.073, 0.4],
+  ], turned), brass());
+  parts.add(loft(disc(1.296), [
+    [0, 0.142, 0.2], [-0.009, 0.155, 0.82], [-0.024, 0.156], [-0.04, 0.156, 0.76],
+    [-0.082, 0.156, 0.53], [-0.104, 0.156, 0.2], [-0.112, 0.146, 0.1],
+  ], turned), graphite());
+  const bolts: [number, number][] = [];
+  const pins: [number, number][] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const b = a + Math.PI / 8;
+    const x = Math.cos(b) * 1.362, y = Math.sin(b) * 1.362;
+    parts.add(loft(clipped(0.19, 0.134, 0.017, 0.004), [
+      [0, 0.04, 0.28], [0, 0.142, 0.77], [-0.003, 0.169], [-0.013, 0.179], [-0.023, 0.179, 0.88],
+    ], { cap: true, segs: 2 }), brass(), x, y, 0, b);
+    bolts.push([x, y]);
+    pins.push([Math.cos(a) * 1.362, Math.sin(a) * 1.362]);
+    parts.add(loft(disc(0.031), [
+      [0, 0.155, 0.3], [-0.004, 0.161], [-0.01, 0.161, 0.62], [-0.012, 0.156, 0.15],
+    ], { segs: 4, brush: 'along' }), brass(), Math.cos(b) * 1.22, Math.sin(b) * 1.22);
+    parts.add(loft(disc(0.019), [[0, 0.156], [-0.003, 0.162]], { segs: 4, cap: true }),
+      blued(), Math.cos(b) * 1.22, Math.sin(b) * 1.22);
+    if (i % 2 !== 0) continue;
+    const px = Math.cos(a) * 1.238, py = Math.sin(a) * 1.238;
+    const post = loft(clipped(0.084, 0.092, 0.012, 0.003), [
+      [0, 0.15, 0.18], [-0.009, 0.168, 0.8], [-0.009, 0.225, 0.58], [0, 0.249, 0.33],
+    ], { cap: true, segs: 2 });
+    parts.add(post, brass(), px, py, 0, a);
+    const needle = loft([
+      { x: -0.164, y: 0, r: 0.0035 }, { x: 0.05, y: -0.064, r: 0.008 }, { x: 0.05, y: 0.064, r: 0.008 },
+    ], [[0, 0.245, 0.4], [0, 0.259, 0.8], [-0.007, 0.267], [-0.039, 0.291]], { cap: true, segs: 3 });
+    parts.add(needle, brass(), px, py, 0, a);
+  }
+  parts.screws(bolts, 0.031, graphite(), blued(), 0.18);
+  parts.screws(pins, 0.014, brass(), blued(), 0.081);
+  for (const mesh of parts.into(parent, false)) mesh.matrixAutoUpdate = false;
+}
+
 /** Radius of the stage: it comes up through the drum's bezel. */
 const STAGE_R = 0.9;
 /** How far it stands out of the drum while a slab is offered on it. */
@@ -341,17 +385,43 @@ export class DialStage {
     rim[0]![2] = 0.45;
     rim[8]![2] = 0.45;
     const brassParts: THREE.BufferGeometry[] = [lieDown(loft(disc(STAGE_R), rim, { segs: 24, brush: 'along' }))];
+    // Machine the two mouths in register with the slot on the dial print. At macro distance
+    // the bevels catch the sweep of the lamp while the occluded floor remains dark.
+    const pockets = [lieDown(loft(disc(0.065), [
+      [0, 0.004, 0.36], [-0.008, 0.0031, 0.18], [-0.024, 0.0026, 0.04],
+    ], { segs: 12, cap: true }))];
+    for (const sign of [-1, 1]) {
+      const x = sign * 0.341;
+      const opening = rounded(0.516, 0.078, 0.013);
+      const lip = loft(opening, [
+        [0, 0.0015, 0.18], [-0.003, 0.0048, 0.68], [-0.006, 0.0048, 0.55], [-0.011, 0.0025, 0.16],
+      ], { segs: 4, brush: 'along' });
+      brassParts.push(lieDown(lip).translate(x, 0, 0));
+      const inner = loft(opening, [
+        [-0.01, 0.0032, 0.36], [-0.014, 0.0029, 0.12], [-0.02, 0.0028, 0.03],
+      ], { segs: 4, cap: true });
+      pockets.push(lieDown(inner).translate(x, 0, 0));
+      brassParts.push(lieDown(loft(disc(0.009), [
+        [0, 0.0027, 0.18], [-0.002, 0.0048, 0.58], [-0.004, 0.0048, 0.38],
+      ], { segs: 3, cap: true })).translate(sign * 0.57, 0, 0));
+    }
+    this.group.add(new THREE.Mesh(merged(pockets), blasted()));
+    brassParts.push(lieDown(loft(disc(0.079), [
+      [0, 0.001, 0.45], [-0.003, 0.006], [-0.009, 0.006], [-0.015, 0.002, 0.22],
+    ], { segs: 12, brush: 'along' })));
     const tipParts: THREE.BufferGeometry[] = [];
     const turned = [
-      [0.036, 0],
-      [0.036, 0.005],
-      [0.03, 0.011],
-      [0.021, 0.014],
-      [0.017, 0.05],
-      [0.022, 0.055],
-      [0.022, 0.064],
-      [0.014, 0.071],
-      [0, 0.071],
+      [0.041, 0],
+      [0.041, 0.006],
+      [0.035, 0.01],
+      [0.031, 0.01],
+      [0.031, 0.021],
+      [0.024, 0.028],
+      [0.024, 0.038],
+      [0.029, 0.042],
+      [0.029, 0.05],
+      [0.021, 0.055],
+      [0, 0.055],
     ].map(([u, v]) => new THREE.Vector2(u, v));
     for (let i = 0; i < 3; i++) {
       // one behind the slab, two in front of it at its sides
@@ -359,7 +429,7 @@ export class DialStage {
       const x = Math.cos(a) * 0.64;
       const z = Math.sin(a) * 0.64;
       brassParts.push(finish(new THREE.LatheGeometry(turned, 20)).translate(x, 0.001, z));
-      tipParts.push(new THREE.SphereGeometry(0.0125, 14, 10).translate(x, 0.074, z));
+      tipParts.push(new THREE.SphereGeometry(0.017, 16, 10).scale(1, 1.48, 1).translate(x, 0.061, z));
     }
     const hardware = new THREE.Mesh(merged(brassParts), brass());
     hardware.castShadow = hardware.receiveShadow = true;

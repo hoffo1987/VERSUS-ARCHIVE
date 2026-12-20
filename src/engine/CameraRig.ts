@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import { panelBounds, PANEL_TOP, PEDESTAL } from './layout';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
+import { isReducedMotion, preferences } from './preferences';
 
 /** Aspect every pose was framed for; narrower screens widen the vertical FOV to keep the same horizontal field. */
 const FRAME_ASPECT = 16 / 9;
@@ -20,8 +21,8 @@ export const fitWeight = (p: PoseName): number => (p === 'idle' || p === 'swap' 
  * left/top edge moves the camera by (−x, +y), at the right/bottom edge by (+x, −y); the target never moves.
  */
 export const PARALLAX = { x: 0.22, y: 0.11 } as const;
-/** prefers-reduced-motion: camera shake is toned down. */
-const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Time to reach the static opening shot on the title screen. */
+const ATTRACT_OPEN = 1.8;
 
 function handWave(t: number, f: number, o: number): number {
   return Math.sin(t * f + o) * 0.55 + Math.sin(t * f * 1.93 + o * 2.1) * 0.3 + Math.sin(t * f * 3.71 + o * 0.7) * 0.15;
@@ -317,7 +318,9 @@ export class CameraRig {
   /** Pointer parallax amplitude multiplier. */
   parallax = 1;
   /** The player asked for reduced motion: shots that only exist to move are left out. */
-  readonly calm = CALM;
+  get calm(): boolean {
+    return isReducedMotion();
+  }
 
   /** Slow swing around the subject, radians to either side (0 = none): a resting shot that never quite stops. */
   sway = 0;
@@ -543,7 +546,7 @@ export class CameraRig {
     };
     const tl = gsap.timeline();
     // opening: an ordinary move to the first shot, which then plays without a dip
-    tl.to(s, { ...vars(shots[0]!.from), duration: 1.8, ease: 'power3.inOut' });
+    tl.to(s, { ...vars(shots[0]!.from), duration: ATTRACT_OPEN, ease: 'power3.inOut' });
     tl.to(s, { ...vars(shots[0]!.to), duration: shots[0]!.hold, ease: 'sine.inOut' });
     if (shots.length > 1) fadeOut(tl);
     // then the programme loops: 2nd … last shot, back to the first
@@ -558,8 +561,8 @@ export class CameraRig {
     if (order.length) tl.add(loop);
     this.attractTl = tl;
     this.attractProgramme = programme;
-    // the opening move above takes 1.8 s
-    this.emitPose(1.8);
+    if (this.calm) tl.pause(ATTRACT_OPEN);
+    this.emitPose(this.calm ? 0 : ATTRACT_OPEN);
   }
 
   stopAttract(): void {
@@ -578,7 +581,7 @@ export class CameraRig {
     const duration = o.duration ?? 0.6;
     const ease = o.ease ?? 'power2.inOut';
     if (f.roll !== undefined) this.dutch(f.roll, duration, ease);
-    return gsap.to(this.lay, { ...framingState(f, CALM ? 0.25 : 1), duration, ease, overwrite: 'auto' });
+    return gsap.to(this.lay, { ...framingState(f, this.calm ? 0.25 : 1), duration, ease, overwrite: 'auto' });
   }
 
   /** Hard cut to a pose, framed. */
@@ -597,7 +600,7 @@ export class CameraRig {
 
   /** Dutch angle: roll the camera to `angle` radians (0 = level). */
   dutch(angle: number, duration = 0.4, ease = 'power2.out'): void {
-    gsap.to(this, { roll: CALM ? angle * 0.3 : angle, duration, ease, overwrite: 'auto' });
+    gsap.to(this, { roll: this.calm ? angle * 0.3 : angle, duration, ease, overwrite: 'auto' });
   }
 
   /** Push in: dolly towards the target by `amount` of the distance (0 = back to the authored pose). */
@@ -607,7 +610,7 @@ export class CameraRig {
 
   /** Positional impulse in world units (decays through a damped spring): the table kicks the camera. */
   kick(x: number, y: number, z: number): void {
-    const k = CALM ? 3 : 9;
+    const k = this.calm ? 3 : 9;
     this.kickVel.x += x * k;
     this.kickVel.y += y * k;
     this.kickVel.z += z * k;
@@ -615,7 +618,7 @@ export class CameraRig {
 
   /** Add camera shake trauma (0..1). Shake magnitude scales with trauma². */
   addTrauma(amount: number): void {
-    this.trauma = Math.min(1, this.trauma + amount * (CALM ? 0.35 : 1));
+    this.trauma = Math.min(1, this.trauma + amount * (this.calm ? 0.35 : 1));
   }
 
   /** Brief FOV kick (positive = wider), decays automatically. */
@@ -624,6 +627,14 @@ export class CameraRig {
   }
 
   update(dt: number, t: number): void {
+    const calm = this.calm;
+    // Keep the title still even if reduced motion is enabled halfway through a cut.
+    if (this.attractTl && this.attractTl.paused() !== calm) {
+      if (calm) this.attractTl.pause(ATTRACT_OPEN);
+      else this.attractTl.resume();
+    }
+    // Scale the final displacement so the slider is linear and affects impacts already in progress.
+    const shake = preferences.shake / 100;
     const s = this.state;
     this.pointerSmooth.lerp(this.pointer, 1 - Math.exp(-dt * 3));
 
@@ -633,7 +644,7 @@ export class CameraRig {
     const l = this.lay;
 
     // around the subject
-    this.swayCur += ((CALM ? 0 : this.sway) - this.swayCur) * (1 - Math.exp(-dt * 0.6));
+    this.swayCur += ((calm ? 0 : this.sway) - this.swayCur) * (1 - Math.exp(-dt * 0.6));
     const yaw = l.yaw + Math.sin(t * 0.17) * this.swayCur;
     if (yaw !== 0 || l.pitch !== 0) {
       const dx = px - s.tx;
@@ -648,8 +659,8 @@ export class CameraRig {
     }
 
     // the operator's hands: slow and uneven, in where the camera stands and where it looks
-    this.handCur += ((CALM ? 0 : this.handheld) - this.handCur) * (1 - Math.exp(-dt * 2.5));
-    const hand = this.handCur * 0.024;
+    this.handCur += ((calm ? 0 : this.handheld) - this.handCur) * (1 - Math.exp(-dt * 2.5));
+    const hand = this.handCur * 0.024 * shake;
 
     // what the lens looks at, then towards it, or away from it as the lens narrows
     let tx = s.tx + l.ax;
@@ -673,9 +684,9 @@ export class CameraRig {
       kv.y += (-150 * kp.y - 17 * kv.y) * h;
       kv.z += (-150 * kp.z - 17 * kv.z) * h;
       kp.addScaledVector(kv, h);
-      px += kp.x;
-      py += kp.y;
-      pz += kp.z;
+      px += kp.x * shake;
+      py += kp.y * shake;
+      pz += kp.z * shake;
     }
 
     if (hand !== 0) {
@@ -685,7 +696,7 @@ export class CameraRig {
     }
 
     // breathing: two incommensurate sines, tiny amplitude
-    const b = this.breathing * 0.035;
+    const b = calm ? 0 : this.breathing * 0.035;
     if (b !== 0) {
       px += Math.sin(t * 0.31) * b;
       py += Math.sin(t * 0.23 + 1.3) * b * 0.8;
@@ -693,13 +704,15 @@ export class CameraRig {
     }
 
     // pointer parallax
-    px += this.pointerSmooth.x * PARALLAX.x * this.parallax;
-    py -= this.pointerSmooth.y * PARALLAX.y * this.parallax;
+    if (!calm) {
+      px += this.pointerSmooth.x * PARALLAX.x * this.parallax;
+      py -= this.pointerSmooth.y * PARALLAX.y * this.parallax;
+    }
 
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
-    const sh = this.trauma * this.trauma;
-    this.tmpTarget.set(tx + l.kx + kp.x, ty + l.ky + kp.y, tz + l.kz + kp.z);
+    const sh = this.trauma * this.trauma * shake;
+    this.tmpTarget.set(tx + l.kx, ty + l.ky, tz + l.kz).addScaledVector(kp, shake);
     let roll = this.roll;
     if (sh !== 0) {
       const shakeAmp = 0.28 * sh;
@@ -723,7 +736,7 @@ export class CameraRig {
     this.fovPunch *= Math.exp(-dt * 5);
     let fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame);
     if (l.lens !== 0) fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) / (1 + l.lens)));
-    fov += this.fovPunch;
+    fov += this.fovPunch * shake * (calm ? 0.3 : 1);
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();

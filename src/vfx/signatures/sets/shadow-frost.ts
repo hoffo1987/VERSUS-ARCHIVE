@@ -1503,7 +1503,7 @@ const SET: SignatureSet = {
       s.at(0.14, () => {
         flakes(s, to, { shape: 'shard', color: ['#FFFFFF', '#CFF3FF'], count: 18, spread: [0.45, 0.75, 0.05], speed: [0.05, 0.2], gravity: 0, life: [0.25, 0.45], blend: 'add' });
         motes(s, to, { color: ['#FFFFFF', '#CFF3FF', '#2C6BD8'], count: 16, spread: 0.6 });
-        s.fx.light(to, { color: '#7FB8FF', intensity: 7, duration: 0.5, attack: 0.1 });
+        s.fx.light(to, { color: '#7FB8FF', intensity: 4.1, duration: 0.54, attack: 0.15 });
       });
       s.tl.to(gh.opacity, { value: 1, duration: 0.25, ease: 'power1.in' }, 0.15);
       const g1 = to.clone().addScaledVector(s.up, 0.5).addScaledVector(s.right, -0.3);
@@ -1609,10 +1609,10 @@ const SET: SignatureSet = {
       const fp = floorPt(s, 0.95, 0.18);
       const g = rig(s, fp);
       const tri = s.fx.add(new THREE.Group(), g);
-      const gold = solidMat(s, '#FFB300', { metal: 0.95, rough: 0.2, emissive: '#6A3A00', emissiveIntensity: 0.6 });
-      prop(s, new THREE.CylinderGeometry(0.018, 0.018, 1.25, 8), gold, [0, 0.62, 0], tri);
-      prop(s, new THREE.BoxGeometry(0.26, 0.03, 0.03), gold, [0, 1.25, 0], tri);
-      for (const x of [-0.115, 0, 0.115]) prop(s, new THREE.ConeGeometry(0.022, x ? 0.18 : 0.24, 6), gold, [x, x ? 1.34 : 1.37, 0], tri);
+      const gold = solidMat(s, '#FFB300', { metal: 0.83, rough: 0.24, emissive: '#D48613', emissiveIntensity: 0.5 });
+      prop(s, new THREE.CylinderGeometry(0.024, 0.024, 1.25, 10), gold, [0, 0.62, 0], tri);
+      prop(s, new THREE.BoxGeometry(0.29, 0.046, 0.042), gold, [0, 1.25, 0], tri);
+      for (const x of [-0.115, 0, 0.115]) prop(s, new THREE.ConeGeometry(0.039, x ? 0.2 : 0.27, 8), gold, [x, x ? 1.34 : 1.37, 0], tri);
       tri.rotation.z = -0.08;
       tri.position.y = -1.5;
       s.tl.to(tri.position, { y: 0, duration: 0.2, ease: 'back.out(1.6)' }, 0);
@@ -1628,15 +1628,15 @@ const SET: SignatureSet = {
         glint(s, tip, { color: '#FFF3C0', size: 0.36 });
       });
 
-      const school = planes(s, canvasTex(s, drawFish, 128, 0.5), 8, 0.19, { aspect: 0.5, blend: 'alpha', opacity: 0 });
+      const school = planes(s, canvasTex(s, drawFish, 128, 0.5), 8, 0.264, { aspect: 0.5, blend: 'alpha', opacity: 0 });
       const st = { u: 0 };
       const place = () => {
         for (let i = 0; i < school.length; i++) {
           const f = school[i]!;
           const a = 0.9 + st.u * 5.2 - i * 0.2;
-          const rx = 0.98 + (i % 3) * 0.05;
-          const ry = 1.3 + (i % 2) * 0.06;
-          s.p(Math.cos(a) * rx, 0.05 + Math.sin(a) * ry, -0.14 + (i % 2) * 0.05, f.obj.position);
+          const rx = 1.28 + (i % 3) * 0.085;
+          const ry = 0.957 + (i % 2) * 0.084;
+          s.p(Math.cos(a) * rx, 0.13 + Math.sin(a) * ry, -0.17 + (i % 2) * 0.08, f.obj.position);
           f.mesh.rotation.z = Math.atan2(Math.cos(a) * ry, -Math.sin(a) * rx);
         }
       };

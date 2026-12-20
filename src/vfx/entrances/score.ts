@@ -38,6 +38,7 @@ export interface Stroke {
   width: number;
   path: Point[];
   style: 'silk' | 'wire' | 'blade' | 'smoke' | 'flame';
+  electric?: 'leader' | 'branch' | 'return';
 }
 
 interface Scatter {
@@ -77,7 +78,7 @@ export interface Fan {
 export interface Setting {
   kind: 'setting';
   at: number;
-  sky: 'moon' | 'sun' | 'eclipse' | 'stars' | 'storm' | 'dawn' | 'code' | 'ink' | 'rift';
+  sky: 'moon' | 'sun' | 'binary' | 'eclipse' | 'stars' | 'storm' | 'dawn' | 'code' | 'ink' | 'rift';
   ground: 'spire' | 'city' | 'works' | 'forest' | 'sea' | 'peaks' | 'shrine' | 'ruins' | 'arena' | 'lava'
     | 'grid' | 'debris' | 'rays' | 'orbit' | 'clouds' | 'hall';
   dusk: `#${string}`;
@@ -168,6 +169,30 @@ export const wire = stroke('wire');
 export const blade = stroke('blade');
 export const vapor = stroke('smoke');
 export const fire = stroke('flame');
+
+/** Match the tessellation of a hard corner to the clock that draws it. */
+export function wireSteps([ax, ay, az = -32]: Point, [bx, by, bz = -32]: Point): number {
+  return Math.max(2, Math.ceil(Math.hypot(ax - bx, ay - by, az - bz) * 0.28));
+}
+
+/** A stepped leader searches for contact. Each fork opens when its knot is
+ * reached. Only the connected path carries the faster, brighter return stroke. */
+export function discharge(at: number, span: number, tone: Tone, power: number, path: [Point, Point, ...Point[]],
+  ...branches: [knot: number, tip: Point, ...rest: Point[]][]): Stroke[] {
+  const steps = [0];
+  for (let i = 1; i < path.length; i++) steps.push(steps[i - 1]! + wireSteps(path[i - 1]!, path[i]!));
+  const channel = wire(at, span, tone, 3.5 * power, ...path);
+  const back = { ...channel, at: at + span, span: Math.max(4, span * 0.31), path: [...path].reverse() };
+  const forks = branches.map(([i, tip, ...rest]): Stroke => {
+    const offset = span * steps[i]! / steps[steps.length - 1]!;
+    return { ...wire(at + offset, Math.max(5, span - offset + 2), tone, 2.2 * power, path[i]!, tip, ...rest), electric: 'branch' };
+  });
+  return [
+    { ...channel, electric: 'leader' }, ...forks,
+    { ...back, electric: 'return', width: 9.5 * power },
+    { ...back, electric: 'return', width: 3.2 * power, tone: '#FFF8F2' },
+  ];
+}
 
 /** An elliptical path, tilted in depth. From and to are angles, so the path can wind either way. */
 export function orbit(at: number, span: number, tone: Tone, width: number, radius: number, y: number, lift: number, from: number, to: number, slope = 0, x = 0): Stroke {

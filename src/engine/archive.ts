@@ -49,12 +49,16 @@ export class ArchiveWall {
     const p = positionWorld;
     const fromTop = float(yTop).sub(p.y).max(0);
     const scallop = sin(p.x.mul((2 * Math.PI) / (COL_W * 3))).mul(0.12).add(0.88);
-    const wash = exp(fromTop.mul(-1 / 2.1)).mul(1.35).add(exp(fromTop.mul(-1 / 0.45)).mul(0.9)).mul(scallop);
+    // The second bronze rail divides the bank in two, with a much dimmer wash underneath.
+    const rail = p.y.sub(yBot + bankH / 2);
+    const lower = exp(rail.min(0).mul(1.08)).mul(smoothstep(0.08, -0.07, rail));
+    const wash = exp(fromTop.mul(-1 / 2.75)).mul(1.55).add(exp(fromTop.mul(-1 / 0.45)).mul(1.2))
+      .add(lower.mul(0.76)).mul(scallop);
     const facing = max(normalWorld.z, float(0)).mul(0.85).add(0.15);
     const warm = color('#FFD6A0');
 
     // per-drawer identity from its cell (no instance attribute needed in the fragment stage)
-    const cellId = vec2(floor(p.x.div(COL_W)), floor(p.y.sub(yBot).div(ROW_H)));
+    const cellId = vec2(floor(abs(p.x).sub(o.x0).div(COL_W)).mul(p.x.sign()), floor(p.y.sub(yBot).div(ROW_H)));
     const cellHash = hash(cellId.x.mul(37.0).add(cellId.y.mul(113.0)).add(7.0));
 
     // ── drawer fronts: blackened steel, each panel a touch different, fine vertical brushing
@@ -62,31 +66,31 @@ export class ArchiveWall {
     {
       const brush = n2(vec2(p.x.mul(1.2), p.y.mul(60.0))).mul(0.05);
       const blotch = n1(vec2(p.x, p.y).mul(1.7)).mul(0.06);
-      const albedo = color('#3B352E').mul(cellHash.mul(0.24).add(0.88).add(brush).add(blotch));
+      const albedo = color('#46433F').mul(cellHash.mul(0.38).add(0.81).add(brush).add(blotch));
       frontMat.colorNode = albedo;
       frontMat.roughnessNode = float(0.42).add(cellHash.mul(0.12)).add(brush);
-      frontMat.emissiveNode = albedo.mul(warm).mul(wash).mul(facing).mul(this.level).mul(0.9);
+      frontMat.emissiveNode = albedo.mul(warm.mul(wash).add(color('#ACC1D6').mul(0.24))).mul(facing).mul(this.level);
       frontMat.name = 'archive-front';
     }
     // ── label holders: small paper cards in brass frames; a few drawers are "open files", their label lit warm
     const labelMat = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.75 });
     {
-      const lit = smoothstep(0.955, 0.975, cellHash);
+      const lit = smoothstep(0.943, 0.995, cellHash);
       const lineY = fract(p.y.mul(1 / 0.016)); // faint typed lines on the card
       const ink = smoothstep(0.55, 0.5, abs(lineY.sub(0.5))).mul(0.12);
       const paper = color('#CFC5B2').mul(float(1).sub(ink));
       labelMat.colorNode = paper;
       labelMat.emissiveNode = paper
         .mul(warm)
-        .mul(wash.mul(0.8).add(lit.mul(1.6)))
-        .mul(this.level.mul(0.75).add(0.25));
+        .mul(wash.mul(0.38).add(lit.mul(1.4)))
+        .mul(this.level);
       labelMat.name = 'archive-label';
     }
     const pullMat = new THREE.MeshStandardNodeMaterial({ metalness: 1, roughness: 0.32 });
     {
       const brass = color('#B2925E');
       pullMat.colorNode = brass;
-      pullMat.emissiveNode = brass.mul(wash).mul(this.level).mul(0.35);
+      pullMat.emissiveNode = brass.mul(wash.add(0.11)).mul(this.level).mul(0.58);
       pullMat.name = 'archive-pull';
     }
     const carcassMat = new THREE.MeshStandardNodeMaterial({ metalness: 0.4, roughness: 0.7 });
@@ -98,8 +102,8 @@ export class ArchiveWall {
     }
 
     const frontGeo = new THREE.BoxGeometry(COL_W - GAP, ROW_H - GAP, FRONT_D);
-    const labelGeo = new THREE.BoxGeometry(0.2, 0.075, 0.012);
-    const pullGeo = new THREE.BoxGeometry(0.2, 0.026, 0.035);
+    const labelGeo = new THREE.BoxGeometry(0.25, 0.085, 0.012);
+    const pullGeo = new THREE.BoxGeometry(0.32, 0.048, 0.062);
     const total = cols * rows * 2;
     const fronts = new THREE.InstancedMesh(frontGeo, frontMat, total);
     const labels = new THREE.InstancedMesh(labelGeo, labelMat, total);
@@ -119,7 +123,7 @@ export class ArchiveWall {
           fronts.setMatrixAt(i, m);
           m.makeTranslation(cx, cy + 0.11, z + FRONT_D / 2 + 0.006);
           labels.setMatrixAt(i, m);
-          m.makeTranslation(cx, cy - 0.1, z + FRONT_D / 2 + 0.018);
+          m.makeTranslation(cx, cy - 0.09, z + FRONT_D / 2 + 0.031);
           pulls.setMatrixAt(i, m);
           i++;
         }
@@ -131,7 +135,7 @@ export class ArchiveWall {
     }
     for (const im of [fronts, labels, pulls]) {
       im.instanceMatrix.needsUpdate = true;
-      im.frustumCulled = false;
+      im.computeBoundingSphere();
       im.castShadow = false;
       im.receiveShadow = false;
       this.group.add(im);
@@ -170,14 +174,14 @@ export function applyUplightWash(
   let dx = abs(p.x.sub(pillarX[0]!));
   for (const x of pillarX.slice(1)) dx = min(dx, abs(p.x.sub(x)));
   const h = p.y.sub(floorY + 0.15).max(0);
-  const width = h.mul(0.26).add(0.12);
-  const across = smoothstep(width, width.mul(0.15), dx);
+  const width = h.mul(0.3).add(0.18);
+  const across = exp(dx.div(width).pow2().mul(-1.6));
   const rise = smoothstep(0.05, 0.9, h);
   const fall = float(1).div(h.div(3.4).pow(2).add(1));
   const facing = max(normalWorld.z, float(0)).add(abs(normalWorld.x).mul(0.18));
   const albedo = (m.colorNode ?? color('#5C5A55')) as THREE.Node<'vec3'>;
-  const light = across.mul(rise).mul(fall).mul(facing).mul(3.2).mul(level);
-  m.emissiveNode = albedo.mul(light).mul(color('#FFD8A6'));
+  const light = across.mul(rise).mul(fall).mul(facing).mul(4.2);
+  m.emissiveNode = albedo.mul(color('#FFD8A6').mul(light).add(color('#9FBDDD').mul(0.25))).mul(level);
 }
 
 function hash01(x: number): number {

@@ -28,9 +28,9 @@ import {
   normalView,
   fwidth,
   positionLocal,
+  positionPrevious,
   positionViewDirection,
   mx_noise_float,
-  mx_hsvtorgb,
   exp,
   output,
   Fn,
@@ -57,7 +57,7 @@ import {
   materialEnvIntensity,
   normalize,
 } from 'three/tsl';
-import { RARITY, type Rarity } from '../config/rarity';
+import { RARITY, RARITY_ORDER, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail, whenVisible } from './materials';
 import { batchSolids } from './SceneDrawingPipeline';
@@ -65,15 +65,19 @@ import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type 
 import { dropPixels, loadPortraitImage } from './portraitImage';
 import { printSlab, tryPrintSlab } from './slabPrint';
 import { portraitUrl } from '../data/portraitPaths';
+import type { EntranceArchetype } from '../data/roster';
 import { CANONICAL_FACE, portraitFrame } from '../data/portraitFrames';
 import { tableTextures } from './tableTextures';
 import { crisp, mipBias, pixelScale } from './detail';
 import { ENV_INTENSITY, studioMap } from './studio';
-import { foilSpectrum, printFinish, printLight, shadowOffset } from './slabFinish';
-import { GLASS_IOR, crystalTransmission, crystalWear } from './slabGlass';
+import { foilSpectrum, printFinish, printLight, shadowOffset, stockScreen } from './slabFinish';
+import { GLASS_IOR, crystalCoating, crystalTransmission, crystalWear } from './slabGlass';
 import { reflectionPrint } from './reflectionPrint';
 import { BACKDROP } from './portraitGrid';
-import { FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
+import { EDITION } from './slabDesign';
+import { backplateGeometry, caseMetal, struckMetal } from './slabMaterials';
+import { scatter } from './slabScattering';
+import { BACK_W, BACK_H, BACK_Z, FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RESIN_RISE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
 export interface SlabSpec {
@@ -83,7 +87,7 @@ export interface SlabSpec {
   medium?: string;
   rarity: Rarity;
   stats: Record<StatKey, number>;
-  vfx: { primaryColor: string; secondaryColor: string };
+  vfx: { primaryColor: string; secondaryColor: string; archetype?: EntranceArchetype };
   imagePath: string;
   serial?: number;
   /** roster short form of the name: the plaque prints it only when the full name cannot fit legibly */
@@ -103,6 +107,21 @@ function fresnelNode(power = 3.0) {
  */
 function edgeFade() {
   return float(1).sub(smoothstep(0.35, 1.0, length(fwidth(normalView))));
+}
+
+/** A thin protective clear lacquer pools in the cuts and recedes at the
+ * polished edge. The underlying conductor retains its physical specular. */
+function coatedAlloy(material: THREE.MeshSSSNodeMaterialParameters): THREE.MeshSSSNodeMaterial {
+  const m = new THREE.MeshSSSNodeMaterial(material);
+  const coat = float(1).sub(chamferMask().mul(0.82));
+  scatter(m, 'lacquer', vec3(0.84, 0.9, 1), coat.mul(0.046).add(0.008), coat.mul(0.16));
+  return m;
+}
+
+/** Keep the moving facets of the titanium within the ink's cyan–violet gamut. */
+function prism(phase: THREE.Node<'float'>) {
+  const [violet, teal] = EDITION.epic.foil;
+  return mix(color(violet), color(teal), sin(phase).mul(0.5).add(0.5));
 }
 
 /**
@@ -126,6 +145,16 @@ function glassShoulder(lit: THREE.Node<'vec3'>, ceil: THREE.Node<'float'>, knee 
   const head = ceil.sub(knee);
   const over = max(lit.sub(knee), 0.0).div(head);
   return min(lit, knee).add(float(1).sub(exp(over.negate())).mul(head));
+}
+
+/** Roll the brightest lamp reflections off by luminance. Preserve metallic
+ * colour in the highlight and leave enough headroom for the reveal pulse. */
+function metalHighlight(peak: THREE.Node<'float'>) {
+  const c = output.rgb;
+  const level = max(max(c.r, c.g), c.b);
+  const excess = max(level.sub(1.05), 0);
+  const mapped = min(level, 1.05).add(peak.mul(excess).div(peak.add(excess)));
+  return vec4(c.mul(mapped.div(level.max(0.00001))), output.a);
 }
 
 /**
@@ -238,13 +267,17 @@ export function setSlabGlass(path: SlabGlass): void {
 function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMaterial {
   const p = positionLocal;
   const fp = pixelFootprint(p);
+  const alloy = caseMetal(rarity);
+  const relief = luminance(alloy).mul(detailFade(fp, 92));
   switch (rarity) {
     case 'common': {
       // Anodized satin brushed aluminium with fine CNC hairline relief: a wide lobe mirroring the studio's boxes,
       // the oxide layer keeps a diffuse share
-      const m = new THREE.MeshPhysicalNodeMaterial({
+      const m = coatedAlloy({
         metalness: 0.74,
         roughness: 0.44,
+        anisotropy: 0.54,
+        anisotropyRotation: Math.PI / 2,
         clearcoat: 0.22,
         clearcoatRoughness: 0.32,
       });
@@ -254,13 +287,13 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const ch = chamferMask();
       // graduation: cut through the anodised skin, filled with black lacquer
       const grad = rimGraduation();
-      m.colorNode = color('#BEC1C7')
+      m.colorNode = mix(color('#BEC1C7'), alloy, 0.78)
         .mul(n.mul(0.026).add(fine.mul(0.014)).add(1.0))
         .mul(ch.mul(0.12).add(1.0))
         .mul(float(1).sub(grad.mul(0.82)));
       m.roughnessNode = float(0.44).add(n.mul(0.04)).add(float(1).sub(nFade).mul(0.04)).mul(ch.mul(-0.55).add(1.0)).add(grad.mul(0.3)).clamp(0.16, 0.8);
       m.metalnessNode = mix(mix(float(0.74), float(0.95), ch), float(0.1), grad);
-      m.normalNode = proceduralBump(n.mul(0.7).add(fine.mul(0.3)).mul(0.00032).sub(grad.mul(0.0007)), 1.0);
+      m.normalNode = proceduralBump(n.mul(0.5).add(fine.mul(0.2)).add(relief.mul(2.4)).mul(0.00032).sub(grad.mul(0.0007)), 1.0);
       m.envNode = studioEnv(0.65);
       // a pulse lights the anodised skin from its edges; at rest it only mirrors
       m.emissiveNode = color('#D2D6DC').mul(fresnelNode(3.2).mul(edgeFade()).mul(0.1)).mul(surge(boost));
@@ -268,9 +301,11 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
     }
     case 'rare': {
       // Dark brushed architectural bronze with directional grain relief & warm amber rim
-      const m = new THREE.MeshPhysicalNodeMaterial({
+      const m = coatedAlloy({
         metalness: 1,
         roughness: 0.27,
+        anisotropy: 0.39,
+        anisotropyRotation: Math.PI / 2,
         clearcoat: 0.42,
         clearcoatRoughness: 0.2,
       });
@@ -280,7 +315,8 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       const patina = smoothstep(0.42, 0.9, mx_noise_float(p.mul(6.0))).mul(0.14);
       // graduation: engraved through the patina, the bare cut dark with oxide
       const grad = rimGraduation();
-      m.colorNode = mix(color('#78542E').mul(float(1.04).add(streak.mul(0.065)).add(fine.mul(0.025)).sub(patina)), color('#A87A48'), chamferMask().mul(0.6)).mul(
+      const copper = mix(color('#6A381F'), alloy, 0.79);
+      m.colorNode = mix(copper.mul(float(1.04).add(streak.mul(0.065)).add(fine.mul(0.025)).sub(patina)), color('#CF855A'), chamferMask().mul(0.6)).mul(
         float(1).sub(grad.mul(0.78)),
       );
       // polished bronze arrises: the patina and the brushing are worn off the chamfers
@@ -288,41 +324,44 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       m.roughnessNode = mix(float(0.25).add(streak.mul(0.065)).add(patina).add(float(1).sub(streakFade).mul(0.05)), float(0.12), ch)
         .add(grad.mul(0.3))
         .clamp(0.1, 0.7);
-      m.normalNode = proceduralBump(streak.mul(0.75).add(fine.mul(0.25)).sub(patina.mul(1.2)).mul(0.00048).sub(grad.mul(0.0007)), 1.0);
+      m.normalNode = proceduralBump(streak.mul(0.6).add(fine.mul(0.24)).sub(patina.mul(1.2)).mul(0.00021)
+        .add(relief.mul(0.0026)).sub(grad.mul(0.0007)), 1.0);
       m.envNode = studioEnv(0.9);
       m.emissiveNode = color('#EEA65B').mul(fresnelNode(2.8).mul(edgeFade()).mul(0.2)).mul(surge(boost));
       return m;
     }
     case 'epic': {
       // Burnished titanium-steel with 3D machined grain & animated dichroic thin-film iridescence
-      const m = new THREE.MeshPhysicalNodeMaterial({
+      const m = coatedAlloy({
         metalness: 1,
         roughness: 0.18,
-        iridescence: 1,
-        iridescenceIOR: 1.78,
-        clearcoat: 0.68,
-        clearcoatRoughness: 0.08,
+        anisotropy: 0.29,
+        anisotropyRotation: Math.PI / 2,
+        iridescence: 0.58,
+        iridescenceIOR: 1.65,
+        clearcoat: 0.54,
+        clearcoatRoughness: 0.13,
       });
       const nFade = detailFade(fp, 110.0);
       const n = mx_noise_float(p.mul(vec3(3.5, 110.0, 3.5))).mul(nFade);
       // graduation: laser-etched, a matte frost on the mirror finish
       const grad = rimGraduation();
-      m.colorNode = color('#5E6470').mul(n.mul(0.055).add(1.0)).mul(grad.mul(0.55).add(1.0));
-      m.roughnessNode = float(0.16).add(n.mul(0.05)).add(float(1).sub(nFade).mul(0.04)).mul(chamferMask().mul(-0.5).add(1.0)).add(grad.mul(0.45)).clamp(0.06, 0.7);
-      m.normalNode = proceduralBump(n.mul(0.0007).sub(grad.mul(0.0005)), 1.0);
+      const phase = p.y.mul(4.5).add(p.x.mul(3.2)).add(time.mul(0.35));
+      const titanium = mix(color('#505B75'), alloy.mul(2.2), 0.78);
+      m.colorNode = mix(titanium, prism(phase), 0.15).mul(n.mul(0.045).add(1)).mul(grad.mul(0.55).add(1));
+      m.roughnessNode = float(0.235).add(n.mul(0.025)).add(float(1).sub(nFade).mul(0.04)).mul(chamferMask().mul(-0.5).add(1.0)).add(grad.mul(0.45)).clamp(0.09, 0.7);
+      m.normalNode = proceduralBump(n.mul(0.00011).add(relief.mul(0.0032)).sub(grad.mul(0.0005)), 1.0);
       m.iridescenceThicknessNode = mix(
-        float(190),
-        float(860),
-        sin(time.mul(0.9).add(p.y.mul(5.0)).add(p.x.mul(3.0))).mul(0.5).add(0.5),
+        float(260), float(430), sin(phase).mul(0.5).add(0.5),
       );
       // the dichroic colour is the film's, on what the coated titanium mirrors (the studio's boxes slide across
       // every facet as the slab turns, the film's thickness breathes); a pulse adds a prism flare of its own
       m.envNode = studioEnv(0.9);
       const fres = fresnelNode(2.6);
-      const hue = fract(time.mul(0.06).add(p.y.mul(0.45)).add(fres.mul(0.5)));
+      const hue = phase.add(fres.mul(3.1));
       const drift = smoothstep(0.16, 0.0, abs(fract(p.y.mul(0.32).add(p.x.mul(0.21)).sub(time.mul(0.09))).sub(0.5)));
-      const sheen = mx_hsvtorgb(vec3(fract(hue.add(0.33)), 0.58, 1.0)).mul(drift).mul(0.18);
-      m.emissiveNode = mx_hsvtorgb(vec3(hue, 0.55, 1.0))
+      const sheen = prism(hue.add(2.1)).mul(drift).mul(0.18);
+      m.emissiveNode = prism(hue)
         .mul(fres.mul(edgeFade()).mul(0.42).add(0.03))
         .add(sheen)
         .mul(surge(boost));
@@ -331,20 +370,20 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
     case 'mythic':
     default: {
       // Mirror-polished volcanic obsidian with 3D relief Kintsugi gold seams & fine capillary fractures
-      const m = new THREE.MeshPhysicalNodeMaterial({
+      const m = coatedAlloy({
         metalness: 0.22,
         roughness: 0.055,
         clearcoat: 1,
         clearcoatRoughness: 0.018,
       });
-      const q = p.mul(2.6);
+      const q = p.mul(1.93);
       const v1 = abs(mx_noise_float(q));
       const v2 = abs(mx_noise_float(q.mul(2.3).add(11.7)));
       // Seams are pre-filtered lines: crisp up close, and once thinner than a pixel they widen and dim
       // together, so the web fades into a faint continuous crackle instead of dotted glitter. Few, deliberate
       // veins: the obsidian stays dark so the gilt ornaments read as the jewellery they are.
-      const mainVein = aaLine(v1, 0.034);
-      const subVein = aaLine(v2, 0.017).mul(0.5);
+      const mainVein = max(aaLine(v1, 0.012), smoothstep(0.02, 0.14, alloy.r));
+      const subVein = aaLine(v2, 0.007).mul(0.24);
       const vein = max(mainVein, subVein);
       // Obsidian fissure groove around each raised hammered-gold Kintsugi repair seam
       const v1Step = length(vec2(v1.dFdx(), v1.dFdy()));
@@ -357,7 +396,7 @@ function frameMaterial(rarity: Rarity, boost: BoostU): THREE.MeshStandardNodeMat
       // graduation: cut into the obsidian and gilded, like the seams
       const grad = rimGraduation();
       const gilt = max(vein, grad);
-      m.colorNode = mix(color('#050508'), color('#E8BC52'), gilt);
+      m.colorNode = mix(alloy.mul(1.32), color('#E8BC52'), gilt);
       m.metalnessNode = mix(float(0.22), float(1.0), gilt);
       m.roughnessNode = mix(float(0.055), float(0.2), gilt);
       m.normalNode = proceduralBump(bumpH.sub(grad.mul(0.0006)), 1.0);
@@ -387,7 +426,7 @@ let FASTENER_MAT: THREE.MeshPhysicalNodeMaterial | null = null;
  */
 function fastenerMaterial(): THREE.MeshPhysicalNodeMaterial {
   if (FASTENER_MAT) return FASTENER_MAT;
-  const m = new THREE.MeshPhysicalNodeMaterial({
+  const m = coatedAlloy({
     metalness: 1,
     roughness: 0.28,
     clearcoat: 0.4,
@@ -407,13 +446,14 @@ function fastenerMaterial(): THREE.MeshPhysicalNodeMaterial {
 }
 
 /* ── rarity ornaments: contrasting metals, rubber ledge, stones ───────────── */
-let GASKET_MAT: THREE.MeshStandardNodeMaterial | null = null;
+let GASKET_MAT: THREE.MeshSSSNodeMaterial | null = null;
 const TRIM_MATS = new Map<Rarity, THREE.MeshPhysicalNodeMaterial>();
 
-/** Black rubber seat of the crystal. Shared by every slab, never disposed. */
-function gasketMaterial(): THREE.MeshStandardNodeMaterial {
+/** Dark ceramic seats, grips and undercuts. Shared by every slab. */
+function gasketMaterial(): THREE.MeshSSSNodeMaterial {
   if (!GASKET_MAT) {
-    GASKET_MAT = new THREE.MeshStandardNodeMaterial({ color: '#08090B', roughness: 0.82, metalness: 0 });
+    GASKET_MAT = new THREE.MeshSSSNodeMaterial({ color: '#0A0D16', roughness: 0.48, clearcoat: 0.12, clearcoatRoughness: 0.31 });
+    scatter(GASKET_MAT, 'enamel', color('#23304A').rgb, float(0.55), float(0.68));
     GASKET_MAT.name = 'slab-gasket';
   }
   return GASKET_MAT;
@@ -424,38 +464,42 @@ function gasketMaterial(): THREE.MeshStandardNodeMaterial {
  * gold leaf on obsidian. Lit, never glowing: their highlights are the studio's boxes mirrored on every tier edge.
  * One shared material per rarity (no per-slab uniforms), never disposed.
  */
-function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial | null {
-  if (rarity === 'common') return null;
+function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial {
   const hit = TRIM_MATS.get(rarity);
   if (hit) return hit;
   const p = positionLocal;
   const fp = pixelFootprint(p);
   let m: THREE.MeshPhysicalNodeMaterial;
-  if (rarity === 'rare') {
+  if (rarity === 'common') {
+    m = coatedAlloy({ metalness: 0.88, roughness: 0.2, clearcoat: 0.45, clearcoatRoughness: 0.15 });
+    m.colorNode = color('#A9C6E2');
+    m.envNode = studioEnv(0.94);
+  } else if (rarity === 'rare') {
     // polished cast copper-bronze: fine directional polish lines
-    m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.1 });
+    m = coatedAlloy({ metalness: 0.88, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.1 });
     const n = mx_noise_float(vec3(p.x.mul(6.0), p.y.mul(260.0), p.z.mul(260.0))).mul(detailFade(fp, 260));
-    m.colorNode = color('#CF8A52').mul(n.mul(0.035).add(1.0));
+    m.colorNode = color('#EB9D5E').mul(n.mul(0.035).add(1.0));
     m.roughnessNode = float(0.2).add(n.mul(0.04)).clamp(0.12, 0.32);
-    m.normalNode = proceduralBump(n, 0.00022);
+    m.normalNode = proceduralBump(n, 0.00012);
     m.envNode = studioEnv(1.0);
   } else if (rarity === 'epic') {
     // mirror-polished steel with a thin-film bloom: a dichroic tint walking on the facets
-    m = new THREE.MeshPhysicalNodeMaterial({
-      metalness: 1,
-      roughness: 0.07,
-      iridescence: 0.85,
+    m = coatedAlloy({
+      metalness: 0.9,
+      roughness: 0.14,
+      iridescence: 0.58,
       iridescenceIOR: 1.7,
       clearcoat: 1,
       clearcoatRoughness: 0.03,
     });
-    m.colorNode = color('#CDD6E4');
-    m.iridescenceThicknessNode = mix(float(260), float(700), sin(p.x.mul(9).add(p.y.mul(6)).add(time.mul(0.5))).mul(0.5).add(0.5));
+    const phase = p.x.mul(7).add(p.y.mul(5)).add(time.mul(0.32));
+    m.colorNode = mix(color('#C3EBFF'), prism(phase), 0.46);
+    m.iridescenceThicknessNode = mix(float(265), float(445), sin(phase).mul(0.5).add(0.5));
     m.envNode = studioEnv(1.0);
   } else {
     // polished 22k gold leaf on cast brass: smooth (no hammered dimples that glitter at distance), very fine
     // burnishing lines
-    m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.15, clearcoat: 0.45, clearcoatRoughness: 0.08 });
+    m = coatedAlloy({ metalness: 0.91, roughness: 0.15, clearcoat: 0.45, clearcoatRoughness: 0.08 });
     const n = mx_noise_float(vec3(p.x.mul(220.0), p.y.mul(8.0), p.z.mul(220.0))).mul(detailFade(fp, 220));
     m.colorNode = color('#E8BC5E').mul(n.mul(0.03).add(1.0));
     m.roughnessNode = float(0.15).add(n.mul(0.035)).clamp(0.08, 0.26);
@@ -463,6 +507,7 @@ function trimMaterial(rarity: Rarity): THREE.MeshPhysicalNodeMaterial | null {
     m.envNode = studioEnv(1.0);
   }
   m.name = `slab-trim-${rarity}`;
+  m.outputNode = metalHighlight(float(2.7));
   TRIM_MATS.set(rarity, m);
   return m;
 }
@@ -482,9 +527,10 @@ function gemMaterial(rarity: Rarity, boost: BoostU, dimFactor: THREE.Node<'float
   if (rarity === 'common' || rarity === 'rare') return null;
   const epic = rarity === 'epic';
   const ior = epic ? 1.77 : 1.63;
-  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.035, ior, specularIntensity: 1 });
-  const tint = color(epic ? '#2C6BD8' : '#E8781E');
-  m.colorNode = tint.mul(0.06);
+  const m = new THREE.MeshSSSNodeMaterial({ metalness: 0, roughness: 0.035, ior, specularIntensity: 1 });
+  const tint = color(epic ? '#2DE1D6' : '#FC8D20');
+  scatter(m, 'mineral', tint.rgb, abs(normalLocal.z).mul(1.05).add(0.17), dimFactor);
+  m.colorNode = tint.mul(0.24);
   m.envNode = studioEnv(1.0);
   let through: THREE.Node<'vec3'> = vec3(0, 0, 0);
   const map = studioMap();
@@ -523,7 +569,7 @@ export function flatDepthTexture(): THREE.DataTexture {
 }
 
 /* ── slab ───────────────────────────────────────────────────────────────── */
-type SlabGeoPart = 'frame' | 'fasteners' | 'gasket' | 'trim' | 'gems' | 'rimLine' | 'pipe' | 'glass';
+type SlabGeoPart = Exclude<keyof SlabGeometry, 'crestTop'>;
 // every part is a geometry (or null) of the set: a renamed field fails here, not at run time
 const _partCheck: SlabGeometry[SlabGeoPart] | undefined = undefined;
 void _partCheck;
@@ -576,6 +622,8 @@ export class Slab {
   private readonly plaqueNode: THREE.TextureNode;
   private readonly footerNode: THREE.TextureNode;
   private readonly backNode: THREE.TextureNode;
+  private readonly backMesh: THREE.Mesh;
+  private readonly portraitMesh: THREE.Mesh;
   private readonly baseTex: { plaque: THREE.Texture; footer: THREE.Texture; back: THREE.Texture };
   /** Close-up textures while the slab is held up to the camera (see `setDetail`). */
   private detailTex: THREE.Texture[] | null = null;
@@ -603,6 +651,7 @@ export class Slab {
 
     // 1. Main monolith block + merged 3D casing details (front/back bevel rims, 3-bay inner divider bezel, flank flutes, crown)
     const frameMat = frameMaterial(rarity, this.boost);
+    frameMat.outputNode = metalHighlight(this.boost.mul(1.8).add(0.7));
     this.frame = new THREE.Mesh(g.frame, frameMat);
     this.setParts.push([this.frame, 'frame']);
     this.frame.castShadow = true;
@@ -620,15 +669,11 @@ export class Slab {
     this.setParts.push([gasket, 'gasket']);
     gasket.receiveShadow = true;
     this.body.add(gasket);
-    const trimMat = trimMaterial(rarity);
-    if (g.trim && trimMat) {
-      const trim = new THREE.Mesh(g.trim, trimMat);
-      this.setParts.push([trim, 'trim']);
-      // casts onto the frame; does not receive: millimetre tiers under a table-sized shadow map only show acne
-      trim.castShadow = true;
-      trim.receiveShadow = false;
-      this.body.add(trim);
-    }
+    const trim = new THREE.Mesh(g.trim, trimMaterial(rarity));
+    this.setParts.push([trim, 'trim']);
+    // Casts onto the frame; does not receive: millimetre tiers under a table-sized shadow map only show acne.
+    trim.castShadow = true;
+    this.body.add(trim);
     const gemMat = gemMaterial(rarity, this.boost, dimFactor);
     if (g.gems && gemMat) {
       const gems = new THREE.Mesh(g.gems, gemMat);
@@ -652,8 +697,8 @@ export class Slab {
         const breathe = sin(time.mul(1.1)).mul(0.5).add(0.5);
         lineCol = color('#EEA65B').mul(breathe.mul(0.22).add(0.42));
       } else if (rarity === 'epic') {
-        const hue = fract(time.mul(0.08).add(perim.mul(2.0)));
-        lineCol = mx_hsvtorgb(vec3(hue, 0.55, 1.0)).mul(comet(0.16, 0).mul(1.7).add(0.3));
+        const hue = time.mul(0.48).add(perim.mul(4 * Math.PI));
+        lineCol = prism(hue).mul(comet(0.16, 0).mul(1.7).add(0.38));
       } else {
         lineCol = mix(color('#E6B84C'), color('#FFF0C8'), comet(0.12, 0).add(comet(0.12, 0.5)).clamp(0, 1)).mul(
           comet(0.12, 0).add(comet(0.12, 0.5)).mul(1.6).add(0.34),
@@ -662,7 +707,7 @@ export class Slab {
       lineMat.colorNode = lineCol.mul(this.boost).mul(dimFactor);
       const line = new THREE.Mesh(g.rimLine, lineMat);
       this.setParts.push([line, 'rimLine']);
-      line.position.z = FACE_Z + 0.0162;
+      line.position.z = RIM_TOP - 0.0016;
       this.body.add(line);
       this.disposables.push(lineMat);
     }
@@ -684,35 +729,49 @@ export class Slab {
     }
 
     // 3. Dark inner chamber backing + Engraved 3D Archive Backplate on the reverse side (-FACE_Z)
-    const backingMat = new THREE.MeshStandardNodeMaterial({ color: '#0C0D10', roughness: 0.9, metalness: 0 });
+    const backingMat = new THREE.MeshSSSNodeMaterial({ color: '#0C0D10', roughness: 0.9, metalness: 0 });
+    scatter(backingMat, 'fibre', color('#0C0D10').rgb, float(0.24), dimFactor);
     const backing = new THREE.Mesh(sg.backing, backingMat);
     backing.position.z = Z_F + 0.0008;
     this.body.add(backing);
 
-    const bpTex = backplateTexture();
-    const bpAccent = uniform(new THREE.Color(RARITY[rarity].accent));
-    const bpGlow = uniform(rarity === 'mythic' ? 0.42 : rarity === 'epic' ? 0.24 : 0.14);
-    // Card back (MAT_08): charcoal fibrous cardstock in a gold-foil Art Deco frame, from the pack's maps; the
-    // backplate canvas is stamped on it as foil. Only its ink is kept (everything brighter than its dark ground),
-    // so the seal, the docking pads and the certificate catch the light like the frame does.
-    const card = tableTextures();
-    const stock = crisp(texture(card.cardbackAlbedo));
-    const stockOrm = crisp(texture(card.cardbackOrm));
-    const backMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0 });
+    const bpTex = backplateTexture(rarity);
     const bpt = crisp(texture(bpTex));
     this.backNode = bpt;
-    const ink = smoothstep(0.012, 0.09, luminance(bpt.rgb));
-    backMat.colorNode = mix(stock.rgb.mul(stockOrm.r).mul(1.35), bpt.rgb, ink).mul(dimFactor);
-    backMat.roughnessNode = mix(stockOrm.g, float(0.3), ink);
-    backMat.metalnessNode = max(stockOrm.b, ink.mul(0.85));
-    backMat.normalNode = normalMap(crisp(texture(card.cardbackNormal)), vec2(0.75, 0.75));
-    // pulse peaks (boost 3+) stay off the reverse: a slab spun in a cinematic must not bloom from its back
-    // the foil frame keeps a faint gilt gleam of its own: a slab turned away from every lamp still shows its back
-    const foilGleam = color('#C8A458').mul(stockOrm.b).mul(float(1).sub(ink)).mul(0.09);
-    backMat.emissiveNode = bpt.rgb.mul(ink).mul(bpAccent).mul(bpGlow).mul(min(this.boost, 1.5)).add(foilGleam).mul(dimFactor);
-    const backMesh = new THREE.Mesh(sg.backplate, backMat);
-    backMesh.position.z = -FACE_Z - 0.0012;
-    this.body.add(backMesh);
+    // Only the blind centre of the stock supplies the leather grain. The old map's
+    // perimeter would put a second, gold border across the new silver/copper dies.
+    const card = tableTextures();
+    const grainUv = uv().sub(0.5).mul(vec2(0.66, 0.76)).add(0.5);
+    const stock = crisp(texture(card.cardbackAlbedo, grainUv));
+    const stockOrm = crisp(texture(card.cardbackOrm, grainUv));
+    const light = printLight(this.inspectionKey);
+    const strike = struckMetal(rarity, bpt.rgb, light);
+    const ink = max(smoothstep(0.024, 0.24, luminance(strike.albedo)), strike.metal);
+    const backMat = new THREE.MeshSSSNodeMaterial({ clearcoat: 0.16, clearcoatRoughness: 0.25 });
+    backMat.name = 'slab-struck-relief';
+    const shade = recessShade(BACK_W, BACK_H, 0.6);
+    const grain = luminance(stock.rgb).mul(1.7).add(0.94);
+    const enamel = strike.albedo.mul(grain).mul(stockOrm.r).mul(1.26);
+    backMat.colorNode = mix(enamel, strike.albedo, ink).mul(shade).mul(dimFactor);
+    backMat.metalnessNode = ink.mul(0.64).add(0.06).add(strike.metal.mul(0.16));
+    backMat.roughnessNode = mix(stockOrm.g.mul(0.78), float(0.26), ink)
+      .add(strike.metal.mul(0.085)).add(strike.cavity.mul(0.22));
+    const grainNormal = normalMap(crisp(texture(card.cardbackNormal, grainUv)), vec2(0.24).mul(float(1).sub(ink.mul(0.88))));
+    const pressure = proceduralBump(ink.mul(detailFade(pixelFootprint(positionLocal), 68)), 0.00068);
+    backMat.normalNode = normalize(mix(pressure.add(grainNormal.sub(normalView)), strike.normal, strike.metal));
+    backMat.clearcoatNormalNode = backMat.normalNode;
+    backMat.envNode = studioEnv(0.94);
+    backMat.aoNode = float(1).sub(strike.cavity.mul(0.62));
+    scatter(backMat, 'enamel', strike.albedo, float(0.13).add(strike.height.mul(0.75)),
+      float(1).sub(ink.mul(0.74)).mul(dimFactor));
+    // A diffuse return from the foil keeps even the microtype readable when the
+    // medallion turns out of the key. It cannot flare up during an entrance pulse.
+    backMat.emissiveNode = strike.albedo.mul(ink.mul(0.24).add(0.21)).mul(float(1).sub(strike.metal.mul(0.96)))
+      .mul(min(this.boost, 1.15)).mul(shade).mul(dimFactor);
+    backMat.outputNode = metalHighlight(float(0.85));
+    this.backMesh = new THREE.Mesh(backplateGeometry(rarity), backMat);
+    this.backMesh.position.z = BACK_Z;
+    this.body.add(this.backMesh);
 
     // 4. Portrait Vault Window. Every portrait is a cut-out (scripts/portraits/) with a height map: the character
     //    stands in relief in front of a printed backdrop sunk deeper into the case. One ray per fragment is marched
@@ -722,7 +781,6 @@ export class Slab {
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.sub(positionLocal);
     const eyeDir = eye.div(length(eye));
     const lean = eyeDir.xy.div(max(eyeDir.z, float(0.35)));
-    const u = uv();
     const portraitBase = texture(portrait);
     const depthBase = texture(depth);
     this.portraitNode = portraitBase;
@@ -730,14 +788,21 @@ export class Slab {
     this.depthReady.value = depth === flatDepth ? 0 : 1;
     /** window uv → portrait uv: the print is cover-fitted with an 8 % bleed under the web plate */
     const toPortrait = (w: THREE.Node<'vec2'>) => w.sub(0.5).div(1.08).add(0.5).mul(this.portraitRepeat).add(this.portraitOffset);
+    // Cast the broad forms in resin. Only the close-up uses the dense grid.
+    // A low mip makes the shoulders continuous, even at alpha-cut hair.
+    const border = min(uv(), vec2(1).sub(uv()));
+    const poured = smoothstep(0.012, 0.075, min(border.x, border.y)).mul(this.depthReady);
+    const castZ = depthBase.sample(toPortrait(uv())).level(float(3)).b.mul(poured).mul(RESIN_RISE);
+    // Start the parallax ray at the reference plane, removing the part
+    // already travelled through the carrier by the displaced vertices.
+    const reach = lean.mul(-PORTRAIT_RELIEF).div(vec2(WINDOW.w, WINDOW.h)).clamp(-PORTRAIT_REACH, PORTRAIT_REACH);
+    const u = uv().add(reach.mul(positionLocal.z.div(PORTRAIT_RELIEF)));
     const base = toPortrait(u);
     // the gradients of the flat print, for every read along the ray (a ray that jumps at the outline would otherwise
     // pick a blurred mip there), sharpened as `crisp` does under temporal anti-aliasing
     const sharpen = exp2(mipBias);
     const gx = dFdx(base).mul(sharpen);
     const gy = dFdy(base).mul(sharpen);
-    // where the ray through this fragment reaches the backdrop, in window uv (relief depth over the window size)
-    const reach = lean.mul(-PORTRAIT_RELIEF).div(vec2(WINDOW.w, WINDOW.h)).clamp(-PORTRAIT_REACH, PORTRAIT_REACH);
     const heightAt = (w: THREE.Node<'vec2'>) => depthBase.sample(toPortrait(w)).grad(gx, gy).b;
     const steps = DEVICE.handheld ? 6 : getSurfaceDetail() === 'full' ? 18 : 12;
     // The first crossing fixes the answer. Keep the same layer spacing and interpolation, and stop sampling
@@ -809,17 +874,16 @@ export class Slab {
     const foilKind = uniform(rarity === 'mythic' ? 3 : rarity === 'epic' ? 2 : rarity === 'rare' ? 1 : 0);
 
     // Backdrop: the rarity's card stock washed with the character's colours, a studio light behind the head, the
-    // archive target rings and halftone weave, the vignette of a print under a bezel, and the character's own
+    // archive target rings and the medium's screen, the vignette of a print under a bezel, and the character's own
     // shadow cast on it along the dominant light.
     const top = mix(paper, primary, tintAmount);
     const bottom = mix(paper.mul(0.45), secondary, tintAmount.mul(0.55)).mul(0.6);
     const grad = mix(bottom, top, deepU.y.clamp(0, 1).pow(1.2));
-    const spot = smoothstep(0.66, 0.0, length(deepU.sub(faceAt).add(vec2(0, 0.02)).mul(vec2(1.0, 1.15))));
+    const ffp = pixelFootprint(positionLocal);
     const ringDist = length(deepU.sub(faceAt).add(vec2(0, 0.02)).mul(vec2(1.0, 1.18)));
-    const targetRings = aaLine(abs(fract(ringDist.mul(4.5)).sub(0.5)), 0.012).mul(0.04);
-    const cell = fract(deepU.mul(vec2(34.0, 40.0))).sub(0.5);
-    const dotR = mix(float(0.06), float(0.36), float(1).sub(deepU.y));
-    const dots = smoothstep(dotR, dotR.sub(0.06), length(cell)).mul(0.05);
+    const spot = smoothstep(0.66, 0.0, ringDist);
+    const targetRings = aaLine(abs(fract(ringDist.mul(4.5)).sub(0.5)), 0.012).mul(0.026);
+    const screen = stockScreen(spec.medium, deepU, ringDist, ffp);
     const vignette = smoothstep(0.78, 0.22, length(deepU.sub(vec2(0.5, 0.55)).mul(vec2(1.15, 0.92))));
     // Mid layer: character aura halo + rising energy wisps behind the cutout
     const aura = smoothstep(0.74, 0.0, length(midU.sub(faceAt).mul(vec2(1.0, 1.28)))).mul(0.5);
@@ -830,7 +894,6 @@ export class Slab {
         : float(0);
     // A close contact shadow under the die-cut (height starts at .22) and a softer penumbra
     // for the highest relief. Full-art scenes have their own depth below .20.
-    const light = printLight(this.inspectionKey);
     const delta = shadowOffset(light, PORTRAIT_RELIEF);
     const caster = (t: number, mip: number) => depthBase.sample(toPortrait(deepU.add(delta.mul(t)))).level(float(mip)).b;
     const contact = smoothstep(0.19, 0.42, caster(0.28, 2));
@@ -839,7 +902,7 @@ export class Slab {
     const backdrop = grad
       .mul(spot.mul(0.75).add(0.5))
       .add(top.mul(aura.add(wisps)).mul(0.6))
-      .add(vec3(dots.add(targetRings)))
+      .add(mix(foilTint, vec3(1), 0.62).mul(screen).add(vec3(targetRings)))
       .mul(mix(float(0.55), float(1), vignette));
 
     // View-reactive collector foil, one print technique per rarity (vivid on the backdrop matting, a whisper over
@@ -852,7 +915,6 @@ export class Slab {
     const tiltPhase = lean.x.mul(2.4).add(lean.y.mul(1.5)).add(time.mul(0.07));
     const foilBandA = smoothstep(0.24, 0.0, abs(fract(deepU.x.mul(1.15).add(deepU.y.mul(0.72)).sub(tiltPhase)).sub(0.5)));
     const foilBandB = smoothstep(0.12, 0.0, abs(fract(deepU.x.mul(-0.85).add(deepU.y.mul(1.1)).add(tiltPhase.mul(0.7))).sub(0.5))).mul(0.6);
-    const ffp = pixelFootprint(positionLocal);
     const finish = printFinish(portraitRgb, relief.rgb, cutout, pUv.sub(faceUv), measured?.[2] ?? 0, ffp, this.depthReady);
     const solid = max(cutout, this.portraitFill);
     const shaded = normalize(mix(vec3(0, 0, 1), finish.normal, solid));
@@ -907,12 +969,6 @@ export class Slab {
     const spectral = mix(vec3(1), film, mix(float(0.8), float(0.24), step(2.5, foilKind)));
     const foilAdd = foilCol.mul(spectral).mul(foilStrength).mul(matting).mul(0.33);
 
-    // Foil keyline: a hairline frame stamped 1.6 mm inside the window (the print's own border), in the rarity's
-    // foil. It rides the same tilt band as the foil, so it runs with light as the slab leans.
-    const keyEdge = min(min(u.x, float(1).sub(u.x)).mul(WINDOW.w), min(u.y, float(1).sub(u.y)).mul(WINDOW.h));
-    const keyline = aaLine(abs(keyEdge.sub(0.016)), 0.0017).mul(detailFade(ffp, 85.0));
-    const keyTint = mix(foilTint, vec3(1.0, 0.97, 0.9), 0.35).mul(keyline).mul(foilBandA.mul(0.9).add(0.3));
-
     // Light: the relief's normals on the character (x right, y up, as the window's own axes), the flat print around
     // it. A touch of the case's light catches the outline where the relief turns away (its rim).
     const rim = smoothstep(0.45, 0.9, float(1).sub(shaded.z)).mul(cutout);
@@ -925,11 +981,25 @@ export class Slab {
     const plated = mix(foilTint, vec3(1.0, 0.95, 0.82), 0.34).mul(spectral).mul(stamp);
     const lacquer = mix(vec3(1), spectral, 0.58).mul(highlight).mul(finish.polish).mul(0.17);
     const shadow = dropShadow.mul(matting);
-    const pic = mix(backdrop, portraitRgb, solid).add(foilAdd).mul(float(1).sub(shadow)).add(plated).add(keyTint);
+    const pic = mix(backdrop, portraitRgb, solid).add(foilAdd).mul(float(1).sub(shadow)).add(plated);
     // `portraitGlow` 1 = at rest: lit by the room with a faint glow of its own; below 1 the print goes dark (a
     // cinematic dims it), above 1 it lights up as it did when the portrait was a screen
     const glow = this.portraitGlow;
-    const portraitMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.6, metalness: 0 });
+    const portraitMat = new THREE.MeshSSSNodeMaterial({ roughness: 0.6, metalness: 0 });
+    portraitMat.name = 'slab-pigmented-resin';
+    portraitMat.positionNode = Fn(() => {
+      // The resin is rigid. Give the temporal pass the same local surface
+      // on both frames, or it sees phantom motion along every raised edge.
+      const surface = positionLocal.add(vec3(0, 0, castZ)).toVar();
+      positionPrevious.assign(surface);
+      return surface;
+    })();
+    const resin = relief.b.mul(this.depthReady).mul(0.56).add(0.105);
+    // Broad diffusion borrows colour from neighbouring pigment without
+    // blurring the visible ink or ever crossing into the other inserts.
+    const pigment = getSurfaceDetail() === 'full'
+      ? mix(pic, portraitBase.sample(pUv).level(float(2.7)).rgb, solid.mul(0.46)) : pic;
+    scatter(portraitMat, 'resin', pigment, resin, dimFactor.mul(inset).mul(solid.mul(0.8).add(0.2)));
     portraitMat.colorNode = pic.add(lacquer).mul(inset).mul(mix(float(0.3), float(1), min(glow, 1))).mul(dimFactor);
     portraitMat.normalNode = transformNormalToView(shaded);
     portraitMat.roughnessNode = finish.roughness;
@@ -940,35 +1010,61 @@ export class Slab {
       .mul(dimFactor)
       .add(windowWash);
     portraitMat.outputNode = printShoulder();
-    const win = new THREE.Mesh(sg.window, portraitMat);
-    win.position.set(0, WINDOW.y, LAYER_Z);
-    this.body.add(win);
+    this.portraitMesh = new THREE.Mesh(sg.window, portraitMat);
+    this.portraitMesh.position.set(0, WINDOW.y, LAYER_Z);
+    this.body.add(this.portraitMesh);
 
     // 5. Header Plaque
     const pTex = plaquePrint ?? plaqueTexture(plaqueSpec(spec));
-    const plaqueMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.68, metalness: 0 });
+    const plaqueMat = new THREE.MeshSSSNodeMaterial({ roughness: 0.68, metalness: 0 });
+    plaqueMat.name = 'slab-pressed-fibre';
     const pt = crisp(texture(pTex));
     this.plaqueNode = pt;
-    const plaqueShade = recessShade(PLAQUE.w, PLAQUE.h, 0.6);
+    const plaqueShade = recessShade(PLAQUE.w, PLAQUE.h, 0.52);
+    // Cold-pressed ink on bright stock, hot foil on dark enamel and on the grade.
+    // Infer the height of the cut from the same texel as the ink. No second atlas
+    // or program is needed when a different edition replaces the one in hand.
+    const darkStock = uniform(rarity === 'epic' || rarity === 'mythic' ? 1 : 0);
+    const metal = max(darkStock, smoothstep(0.726, 0.744, uv().x));
+    const bright = smoothstep(0.065, 0.48, luminance(pt.rgb));
+    const gilding = bright.mul(metal);
+    scatter(plaqueMat, 'fibre', pt.rgb, bright.mul(0.14).add(0.12), float(1).sub(gilding.mul(0.85)).mul(dimFactor));
+    const reliefH = bright.sub(float(1).sub(metal)).mul(detailFade(pixelFootprint(positionLocal), 98));
+    plaqueMat.normalNode = proceduralBump(reliefH, 0.00052);
+    plaqueMat.metalnessNode = gilding.mul(0.38);
+    plaqueMat.roughnessNode = metal.mul(-0.15).add(0.71).sub(gilding.mul(0.26));
+    plaqueMat.clearcoatNode = metal.mul(0.11).add(gilding.mul(0.22));
+    plaqueMat.clearcoatRoughnessNode = float(0.32).sub(gilding.mul(0.16));
+    plaqueMat.clearcoatNormalNode = plaqueMat.normalNode;
+    plaqueMat.envNode = studioEnv(0.56);
     plaqueMat.colorNode = pt.rgb.mul(plaqueShade).mul(dimFactor);
     plaqueMat.emissiveNode = pt.rgb
-      .mul(uniform(rarity === 'mythic' ? 0.5 : 0.16))
+      .mul(metal.mul(0.24).add(0.18))
       .mul(plaqueShade)
       .mul(dimFactor)
-      .add(pipeTint.mul(pipeWash(PLAQUE.w, PLAQUE.h, 0.03)).mul(pipeLevel).mul(0.12));
+      .add(pipeTint.mul(pipeWash(PLAQUE.w, PLAQUE.h, 0.022)).mul(pipeLevel).mul(0.055));
     plaqueMat.outputNode = printShoulder();
-    const plaque = new THREE.Mesh(sg.plaque, plaqueMat);
+    const plaque = new THREE.Mesh(g.plaque, plaqueMat);
+    this.setParts.push([plaque, 'plaque']);
     plaque.position.set(0, PLAQUE.y, LAYER_Z);
     this.body.add(plaque);
 
     // 6. Footer Stat Strip
-    const fTex = footerTexture({ stats: null, keys: STAT_KEYS, accent: RARITY[rarity].accent });
+    const fTex = footerTexture({ stats: null, keys: STAT_KEYS, rarity });
     this.sealedFooter = fTex;
-    const footerMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.58, metalness: 0 });
+    const footerMat = new THREE.MeshSSSNodeMaterial({ roughness: 0.58, metalness: 0 });
+    footerMat.name = 'slab-enamel-inlay';
     const ft = crisp(texture(fTex));
     this.footerNode = ft;
     this.baseTex = { plaque: pTex, footer: fTex, back: bpTex };
     const footerShade = recessShade(FOOTER.w, FOOTER.h, 0.4);
+    const inlay = smoothstep(0.065, 0.58, luminance(ft.rgb));
+    scatter(footerMat, 'enamel', ft.rgb, inlay.mul(0.19).add(0.16), dimFactor.mul(footerShade));
+    footerMat.normalNode = proceduralBump(inlay.mul(detailFade(pixelFootprint(positionLocal), 90)), 0.00048);
+    footerMat.roughnessNode = inlay.mul(-0.2).add(0.62);
+    footerMat.clearcoatNode = inlay.mul(0.12).add(0.14);
+    footerMat.clearcoatRoughnessNode = float(0.23);
+    footerMat.clearcoatNormalNode = footerMat.normalNode;
     footerMat.colorNode = ft.rgb.mul(footerShade).mul(dimFactor);
     footerMat.emissiveNode = ft.rgb
       .mul(0.3)
@@ -976,7 +1072,8 @@ export class Slab {
       .mul(dimFactor)
       .add(pipeTint.mul(pipeWash(FOOTER.w, FOOTER.h, 0.02)).mul(pipeLevel).mul(0.1));
     footerMat.outputNode = printShoulder();
-    const footer = new THREE.Mesh(sg.footer, footerMat);
+    const footer = new THREE.Mesh(g.footer, footerMat);
+    this.setParts.push([footer, 'footer']);
     footer.position.set(0, FOOTER.y, LAYER_Z);
     this.body.add(footer);
 
@@ -987,7 +1084,7 @@ export class Slab {
     //    greened by the light's path in the glass (`setSlabGlass`); on 'lite' they only absorb. Drawn premultiplied
     //    (ONE, ONE_MINUS_SRC_ALPHA): on the faces (alpha 0) the mirrored light is added to what is behind, on the
     //    chamfer what the glass lets through takes its place.
-    const glassMat = new THREE.MeshPhysicalNodeMaterial({
+    const glassMat = new THREE.MeshSSSNodeMaterial({
       color: 0x000000,
       metalness: 0,
       roughness: 0.03,
@@ -1021,11 +1118,14 @@ export class Slab {
     glassMat.roughnessNode = float(0.03).add(smudge.mul(0.14)).add(scratches.mul(0.12)).add(dust.mul(0.6)).min(0.7);
 
     // chamfer and edge: 0 on the two faces, 1 where the pane turns (geometry normal)
-    const edge = smoothstep(0.995, 0.82, abs(normalLocal.z));
+    const coat = crystalCoating(rarity, this.inspectionKey.w, smudge);
+    const { edge } = coat;
+    glassMat.name = 'slab-cut-crystal';
+    scatter(glassMat, 'crystal', coat.tint.rgb, float(1).add(edge.mul(0.52)), edge.add(smudge.mul(0.08)).mul(dimFactor));
     const holeR = this.crackHole.z;
     const inHole = smoothstep(holeR.add(0.0001), holeR.mul(0.8), length(positionLocal.xy.sub(this.crackHole.xy))).mul(step(0.002, holeR));
     const keep = float(1).sub(inHole);
-    const sweepGlow = vec3(1.0, 0.96, 0.88)
+    const sweepGlow = mix(vec3(1.0, 0.96, 0.88), coat.tint, 0.22)
       .mul(band.add(band2).mul(this.sweepIntensity).mul(smudge.mul(0.6).add(1.0)))
       .mul(keep);
     glassMat.emissiveNode = sweepGlow;
@@ -1034,8 +1134,8 @@ export class Slab {
     const through = GLASS === 'refract' ? crystalTransmission().mul(cover) : vec3(0, 0, 0);
     // the mirror is softened on the faces (a lamp's spike on a near-perfect pane would bloom into a white disc over
     // the portrait), much less on the chamfer, whose lines of light are what says "glass"; the sweep keeps its flare
-    const mirrored = glassShoulder(max(output.rgb.sub(sweepGlow), 0.0), mix(float(0.26), float(1.2), edge));
-    glassMat.outputNode = vec4(mirrored.mul(keep).add(sweepGlow).add(through), cover);
+    const mirrored = glassShoulder(max(output.rgb.sub(sweepGlow), 0.0), coat.ceiling, 0.009);
+    glassMat.outputNode = vec4(mirrored.add(coat.reflected).mul(keep).add(sweepGlow).add(through), cover);
     const glass = new THREE.Mesh(g.glass, glassMat);
     this.setParts.push([glass, 'glass']);
     glass.position.z = GLASS_Z;
@@ -1057,6 +1157,7 @@ export class Slab {
   /** Re-points the slab's meshes at the geometry set of the current detail level (see `setSlabDetail`). */
   retessellate(): void {
     const g = slabGeometry(this.spec.rarity);
+    this.backMesh.geometry = backplateGeometry(this.spec.rarity);
     for (const [mesh, part] of this.setParts) {
       const geo = g[part];
       if (geo) mesh.geometry = geo;
@@ -1110,7 +1211,7 @@ export class Slab {
     this.printingFooter = true;
     try {
       const { stats, rarity } = this.spec;
-      const footer = await tryPrintSlab({ kind: 'footer', spec: { stats, keys: STAT_KEYS, accent: RARITY[rarity].accent }, scale: 1 });
+      const footer = await tryPrintSlab({ kind: 'footer', spec: { stats, keys: STAT_KEYS, rarity }, scale: 1 });
       if (!footer) return;
       if (this.openFooter || !LIVE_SLABS.has(this)) {
         footer.dispose();
@@ -1129,7 +1230,7 @@ export class Slab {
     if (on === this.sealedFlag) return;
     this.sealedFlag = on;
     if (!on && !this.openFooter) {
-      this.openFooter = footerTexture({ stats: this.spec.stats, keys: STAT_KEYS, accent: RARITY[this.spec.rarity].accent });
+      this.openFooter = footerTexture({ stats: this.spec.stats, keys: STAT_KEYS, rarity: this.spec.rarity });
     }
     this.baseTex.footer = on ? this.sealedFooter : this.openFooter!;
     if (this.detailTex) {
@@ -1145,6 +1246,8 @@ export class Slab {
    */
   setDetail(high: boolean): void {
     if (high === (this.detailTex !== null)) return;
+    const sg = sharedGeometry();
+    this.portraitMesh.geometry = high ? sg.heldWindow : sg.window;
     const job = ++this.detailJob;
     if (!high) {
       this.plaqueNode.value = this.baseTex.plaque;
@@ -1162,7 +1265,7 @@ export class Slab {
     const label = plaqueSpec(spec);
     const steps: [THREE.TextureNode, SlabPrint][] = [
       [this.plaqueNode, { kind: 'plaque', spec: label, scale: 3 }],
-      [this.footerNode, { kind: 'footer', spec: { stats: sealed ? null : spec.stats, keys: STAT_KEYS, accent: RARITY[spec.rarity].accent }, scale: 3 }],
+      [this.footerNode, { kind: 'footer', spec: { stats: sealed ? null : spec.stats, keys: STAT_KEYS, rarity: spec.rarity }, scale: 3 }],
       [this.backNode, { kind: 'back', spec: { ...label, overall }, scale: 2 }],
     ];
     const next = async (): Promise<void> => {
@@ -1516,7 +1619,7 @@ export class SlabFactory {
   async warmup(specimens: readonly SlabSpec[] = []): Promise<THREE.Group | null> {
     if (!this.warm || this.anchors.size) return null;
     try {
-      this.warm.upload(backplateTexture());
+      for (const rarity of RARITY_ORDER) this.warm.upload(backplateTexture(rarity));
     } catch {
       /* optional early upload */
     }
@@ -1590,7 +1693,7 @@ function idle(timeout = 200): Promise<void> {
 
 function plaqueSpec(spec: SlabSpec): PlaqueSpec {
   const { id, name, series, rarity, medium, short } = spec;
-  return { id, name, series, rarity, medium, short, serial: spec.serial ?? serialFromId(id) };
+  return { id, name, series, rarity, medium, short, archetype: spec.vfx.archetype, serial: spec.serial ?? serialFromId(id) };
 }
 
 function serialFromId(id: string): number {

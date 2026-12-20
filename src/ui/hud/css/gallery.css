@@ -564,10 +564,6 @@
     left: auto;
     right: var(--edge);
   }
-  &[data-gallery='1'] .va-audio__pop {
-    left: auto;
-    right: 0;
-  }
   &:has(.va-gallery[data-view='browse']:not(.va-hidden)) .va-audio {
     top: 18px;
     right: 20px;

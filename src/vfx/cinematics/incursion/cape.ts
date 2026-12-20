@@ -168,8 +168,66 @@ function drapeLight(count: number) {
   };
 }
 
+type Limb = { shoulder: THREE.Bone; elbow: THREE.Bone; hand: THREE.Object3D };
+
+// Work in the actor's frame. Sweep a sphere of changing radius between
+// two joints. At a given (x,y) the squared remaining depth is a parabola
+// in the sweep parameter. Its minimum back surface can be solved directly,
+// including the case of a bracer pointing almost straight at the camera.
+function sleeve() {
+  let x = 0, y = 0, z = 0, dx = 0, dy = 0, dz = 0, r = 0, dr = 0;
+  let left = 0, right = 0, top = 0, bottom = 0, back = 0, span2 = 0, tilt = 0;
+  function fit(a: THREE.Vector3, b: THREE.Vector3, start: number, end: number) {
+    x = a.x; y = a.y; z = a.z;
+    dx = b.x - x; dy = b.y - y; dz = b.z - z;
+    r = start; dr = end - start;
+    left = Math.min(x - r, b.x - end); right = Math.max(x + r, b.x + end);
+    bottom = Math.min(y - r, b.y - end); top = Math.max(y + r, b.y + end);
+    back = Math.min(z - r, b.z - end);
+    span2 = dx * dx + dy * dy - dr * dr;
+    tilt = span2 > 1e-8 ? dz / Math.sqrt(span2 + dz * dz) : 0;
+  }
+  function limit(px: number, py: number, pz: number) {
+    if (pz < back || px < left || px > right || py < bottom || py > top) return pz;
+    const u = px - x, v = py - y;
+    const c = r * r - u * u - v * v, b = u * dx + v * dy + r * dr;
+    if (span2 < 1e-8) {
+      const end = c + 2 * b - span2;
+      if (c > 0) pz = Math.min(pz, z - Math.sqrt(c));
+      if (end > 0) pz = Math.min(pz, z + dz - Math.sqrt(end));
+      return pz;
+    }
+    const apex = b / span2, h2 = c + apex * b;
+    if (h2 <= 0) return pz;
+    const t = Math.max(0, Math.min(1, apex - tilt * Math.sqrt(h2 / span2)));
+    const square = c + t * (2 * b - t * span2);
+    return square > 0 ? Math.min(pz, z + t * dz - Math.sqrt(square)) : pz;
+  }
+  return { fit, limit };
+}
+
+function armContacts() {
+  const arms = [sleeve(), sleeve(), sleeve(), sleeve()];
+  const hinge = new THREE.Vector3(), wrist = new THREE.Vector3();
+  function pose(limbs: Limb[]) {
+    for (let i = 0; i < limbs.length; i++) {
+      const { shoulder, elbow, hand } = limbs[i];
+      hinge.copy(elbow.position).applyQuaternion(shoulder.quaternion).add(shoulder.position);
+      wrist.copy(hand.position).applyQuaternion(elbow.quaternion).applyQuaternion(shoulder.quaternion).add(hinge);
+      arms[i * 2].fit(shoulder.position, hinge, 0.109, 0.074);
+      arms[i * 2 + 1].fit(hinge, wrist, 0.079, 0.058);
+    }
+  }
+  function limit(x: number, y: number, z: number) {
+    if (y < -0.5 || Math.abs(x) > 0.89 || z < -0.51) return z;
+    const k = x < 0 ? 0 : 2;
+    return arms[k].limit(x, y, arms[k + 1].limit(x, y, z));
+  }
+  return { pose, limit };
+}
+
 /** Interpolate the simulation mesh at half cells with a separable cubic filter. */
-function surface(parent: THREE.Group, mat: THREE.Material) {
+function surface(parent: THREE.Group, mat: THREE.Material, contact: ReturnType<typeof armContacts>) {
   const geo = new THREE.PlaneGeometry(1, 1, W * 2, H * 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const norm = geo.attributes.normal as THREE.BufferAttribute;
@@ -231,6 +289,8 @@ function surface(parent: THREE.Group, mat: THREE.Material) {
           for (let i = 0; i <= 2 * W; i++) {
             const k = j * row + i * 3;
             if (i && pass < 5) relax(k, k - 3, dx);
+            // Settle contact and the length constraints together.
+            if (pass > 1) out[k + 2] = contact.limit(out[k], out[k + 1], out[k + 2]);
             relax(k, k - row, LENGTH / (2 * H), pass === 5);
           }
         }
@@ -247,6 +307,9 @@ function surface(parent: THREE.Group, mat: THREE.Material) {
         out[k + 1] += fade * 0.0039 * ridge;
       }
     }
+    // The cubic surface adds small folds between the physical rows.
+    // Re-check the lining on the final mesh so a fold cannot cut the sleeve.
+    for (let k = row; k < out.length; k += 3) out[k + 2] = contact.limit(out[k], out[k + 1], out[k + 2]);
     if (reset) last.array.set(out);
     // Centred tangents avoid a diagonal shading bias on the ridges of the folds.
     for (let k = 0; k < out.length; k += 3) {
@@ -328,7 +391,8 @@ function selfContact() {
 
 export function createCape(fx: FxScope, parent: THREE.Group) {
   const { mat, heat, light } = cloth(fx);
-  const draw = surface(parent, mat);
+  const contact = armContacts();
+  const draw = surface(parent, mat, contact);
   const links = weave();
   const separate = selfContact();
   const p = new Float32Array(ROW * (H + 1));
@@ -371,11 +435,18 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
     const sweep = THREE.MathUtils.smoothstep(t, SHOT_TIME.REVERSE - 0.37, SHOT_TIME.REVERSE + 0.96)
       * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.IRIS - 0.23, SHOT_TIME.EYES));
     const kick = Math.exp(-(((t - SHOT_TIME.RISE - 0.691) / 0.618) ** 2));
-    const crosswind = 2.87 * kick - 8.86 * sweep;
+    // The returning blast reaches his right shoulder first. For a beat
+    // it takes the whole train to screen left. The air reflected by the
+    // opposite buildings only fills the far pleats on the last extension.
+    const dt = t - SHOT_TIME.RELEASE;
+    const jet = THREE.MathUtils.smoothstep(dt, -0.24, 0.59) * (1 - 0.89 * THREE.MathUtils.smoothstep(dt, 1.18, 2.32));
+    const retreat = THREE.MathUtils.smoothstep(dt, 1.259, 1.971);
+    const crosswind = 2.87 * kick - 8.86 * sweep + 5.03 * jet;
     const gustFront = t - SHOT_TIME.CONTACT;
     const floor = parent.matrix.elements;
     for (let j = 1; j <= H; j++) {
       const v = j / H;
+      const rollOff = 4.25 * Math.exp(-(((dt - 1.52 - v * 0.47) / 0.23) ** 2));
       const shock = 3.32 * Math.exp(-(((gustFront - v * 0.41) / 0.197) ** 2));
       for (let i = 0; i <= W; i++) {
         const k = j * ROW + i * 3, u = i * 2 / W - 1;
@@ -397,26 +468,28 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
         const roll = (arms * (0.32 + 0.68 * release) + 0.284 * kick + 0.28 * sweep) * (0.32 + 0.68 * v)
           * Math.sin(14.1 * u + 5.2 * v - 4.7 * t + Math.sin(5.3 * u + t * 1.9) * 0.74);
         const eddy = Math.sin(t * 4.493 - v * 11.84 - 6.46 * u + 0.81 * curl);
+        const trail = 0.5 + 0.5 * u;
+        const upwash = jet * (-0.18 - 2.75 * u + 1.72 * curl) + retreat * (1.76 * eddy - 1.53 * u);
         const liftEdge = edge * (3.17 * eddy - 1.9 * u * Math.cos(t * 4.8 + v * 2.67));
-        const rx = -4.1 * wind * (1 - open) * gust - crosswind + u * (1.5 + open * 6.8 - 1.98 * sag + 3.92 * edge * release + shock * 0.43) + wind * wave - 0.83 * eddy * open - vx;
+        const rx = -4.1 * wind * (1 - open) * gust - crosswind + u * (1.5 + open * 6.8 - 1.98 * sag + 3.92 * edge * release + shock * 0.43 - 3.36 * jet) + trail * rollOff + wind * wave - 0.83 * eddy * open - vx;
         const ry = 0.65 * wind + open * (0.33 + 0.63 * v) + wave * (wind + open * 1.53)
           - sag * (2.54 - 0.88 * edge) + release * (6.43 * edge + 1.36 + liftEdge) + curl * arms * (2.91 + edge * 2.17)
           + kick * (0.73 - u + 2.17 * curl + eddy * 1.62) * v
-          + sweep * (2.63 + 2.52 * u + curl * 2.84 + wave + eddy * 1.76) + shock * edge - vy;
+          + sweep * (2.63 + 2.52 * u + curl * 2.84 + wave + eddy * 1.76) + shock * edge + upwash * (0.46 + 0.54 * v) - vy;
         const rz = -0.48 - wind * 1.45 - open * 2.43 + wave * wind * 0.87
           + kick * (wave * 1.31 + v * curl * 2.29)
-          + release * (9.1 * edge - liftEdge * 1.19 + 1.37) + arms * curl * 2.08 - shock - vz;
+          + release * (5.16 * edge - liftEdge * 1.38 + 1.01 - 1.69 * trail) + arms * curl * 2.08 - shock - vz;
         const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-15);
         const speed = (nx * rx + ny * ry + nz * rz) * inv;
         const pressure = 0.41 * speed * Math.min(Math.abs(speed), 11) * inv;
         old[k] = x; old[k + 1] = y; old[k + 2] = z;
         p[k] += DT * (0.995 * vx + DT * (1.86 * rx + pressure * nx));
         // A pocket of still air below the arms damps the rising centre panel.
-        const pocket = surge * ((0.173 - v * (1.19 - edge * 1.13) + 0.121 * eddy - y) * 33 - vy * 4.1)
+        const pocket = surge * ((0.094 - v * (1.32 - edge * 0.96 + 0.22 * u) + 0.155 * eddy - y) * 33 - vy * 4.1)
           - sweep * (Math.max(0, y - 0.215 + v * 0.41) * 24 + vy * 1.55);
-        p[k + 1] += DT * (0.995 * vy + DT * (1.86 * ry + pressure * ny - 9.81 + roll * 49 + pocket));
+        p[k + 1] += DT * (0.995 * vy + DT * (1.86 * ry + pressure * ny - 9.81 + roll * 49 + pocket - jet * (28 * Math.max(0, y - 0.018) + 2.194 * vy)));
         // The last pressure wave curls the outside corners back towards camera.
-        p[k + 2] += DT * (0.995 * vz + DT * (1.86 * rz + pressure * nz + surge * edge * 12 - roll * 21));
+        p[k + 2] += DT * (0.995 * vz + DT * (1.86 * rz + pressure * nz + surge * edge * 5 - roll * 25 + upwash * (eddy - 0.97)));
       }
     }
     for (let pass = 0; pass < 5; pass++) {
@@ -460,6 +533,7 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
           const rear = y > -0.21 ? Math.max(back, shoulder) : 0.016 - leg * leg;
           if (rear > 0) p[k + 2] = Math.min(p[k + 2], -Math.sqrt(rear) - Math.max(0, -y - 0.55) * 0.28);
         }
+        if (pass >= 2) p[k + 2] = contact.limit(p[k], y, p[k + 2]);
         const above = floor[1] * p[k] + floor[5] * y + floor[9] * p[k + 2] + floor[13] + 1.84;
         if (above < 0) p[k + 1] -= above / floor[5];
       }
@@ -469,11 +543,13 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
   let last = -1, remainder = 0, displayed = false;
   reset();
   draw(p, true);
-  return (time: number, fire: number, wind: number, lift: number, strain: number, visible: boolean) => {
+  return (time: number, fire: number, wind: number, lift: number, strain: number, visible: boolean, limbs: Limb[]) => {
+    contact.pose(limbs);
     parent.updateMatrix();
     heat.value = fire;
     light.value = THREE.MathUtils.smoothstep(time, SHOT_TIME.BOOTS - 0.48, SHOT_TIME.RISE + 0.48)
-      * (1 - THREE.MathUtils.smoothstep(time, SHOT_TIME.IRIS, SHOT_TIME.EYES));
+      * (1 - THREE.MathUtils.smoothstep(time, SHOT_TIME.IRIS, SHOT_TIME.EYES))
+      + 0.86 * THREE.MathUtils.smoothstep(time, SHOT_TIME.RELEASE - 0.17, SHOT_TIME.RELEASE + 0.92);
     const start = last < 0 || time < last || time - last > 0.25;
     if (start) {
       reset();

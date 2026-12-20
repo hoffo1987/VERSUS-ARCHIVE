@@ -70,9 +70,11 @@
   .va-toast {
     font-size: 13px;
   }
-  /* pause: ULTRA and full screen side by side (ULTRA keeps the whole row where full screen is not offered) */
-  .va-card__keys:not(:has(.va-card__fs.va-hidden)) > [data-gfx] {
-    grid-column: auto;
+  @media (max-height: 600px) {
+    .va-card__keys {
+      margin-top: 12px;
+      gap: 8px;
+    }
   }
   .va-howto__steps {
     grid-template-columns: 1fr;
@@ -1150,53 +1152,18 @@
   .va-card {
     padding: 14px 16px;
   }
-  .va-card__keys {
-    margin-top: 12px;
-    gap: 8px;
-  }
-  /* pause: wider and paired, so the whole sheet fits a phone held sideways without scrolling */
+  /* Two rows keep all four pause actions in reach on a short screen. */
   .va-card:has(.va-card__keys:not(.va-hidden)) {
-    width: min(620px, 100%);
+    width: min(560px, 100%);
   }
   .va-card__keys {
-    grid-template-areas:
-      'no no'
-      'audio music'
-      'vol mvol'
-      'gfx fs'
-      'help yes';
-    > * {
-      grid-column: auto;
-    }
-    > [data-no] {
-      grid-area: no;
-    }
-    > .va-card__audio {
-      grid-area: audio;
-    }
-    > .va-card__music {
-      grid-area: music;
-    }
-    > .va-card__vol:not(.va-card__mvol) {
-      grid-area: vol;
-    }
-    > .va-card__mvol {
-      grid-area: mvol;
-    }
-    > [data-gfx] {
-      grid-area: gfx;
-    }
-    > .va-card__fs {
-      grid-area: fs;
-    }
-    > [data-help] {
-      grid-area: help;
-    }
-    > [data-yes] {
-      grid-area: yes;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    .va-key {
+      min-height: var(--hit);
+      padding-inline: 8px;
+      white-space: normal;
     }
   }
-
 }
 
 /* short phones held sideways (iPhone SE 667 × 375, 740 × 360 Androids): the brand shrinks so the lobby and the menu

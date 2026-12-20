@@ -10,7 +10,6 @@ import {
   type LogEntry,
   type Peers,
   type RoomMeta,
-  type Seat,
   type ServerMsg,
   type StoredEntry,
 } from '../../src/net/protocol.js';
@@ -41,7 +40,7 @@ const RATE_MAX = 120;
 const CHUNK = 200;
 
 const pathOf = (url: string | undefined): string => (url ?? '/').split('?')[0]!.replace(/\/+$/, '') || '/';
-const peersKey = (p: Peers): string => `${+p[0]}${+p[1]}`;
+const peersKey = (p: Peers): string => p.map(Number).join('');
 
 /**
  * Attach the VERSUS // ARCHIVE relay to an HTTP server (Vercel Function, Vite dev/preview, plain Node).
@@ -88,11 +87,12 @@ class Session {
   readonly conn = newConnId();
   lastSeen = Date.now();
   private code: string | null = null;
-  private seat: Seat | null = null;
+  private seat: number | null = null;
+  private table = false;
   /** next log index this socket has not received yet */
   private next = 0;
   private peers = '';
-  private names: [string, string] = ['', ''];
+  private names: string[] = ['', ''];
   private unsub: (() => void) | null = null;
   private chain: Promise<void> = Promise.resolve();
   private closed = false;
@@ -171,7 +171,8 @@ class Session {
     if (msg.type === 'create') {
       const token = newToken();
       for (let attempt = 0; attempt < 8; attempt++) {
-        const meta: RoomMeta = { code: newRoomCode(), v: PROTOCOL, seed: newSeed(), created: Date.now(), names: [msg.name, ''] };
+        const names = Array.from({ length: msg.table?.seats ?? 2 }, (_, i) => i ? '' : msg.name);
+        const meta: RoomMeta = { code: newRoomCode(), v: PROTOCOL, seed: newSeed(), created: Date.now(), names, table: msg.table };
         if (await this.store.createRoom(meta, hashToken(token))) return this.bind(meta.code, 0, token, 0);
       }
       return this.fail('server', 'no free room code, retry');
@@ -182,30 +183,33 @@ class Session {
     if (room.meta.v !== PROTOCOL) return this.fail('bad_version', 'room was created by another protocol version');
 
     if (msg.type === 'join') {
+      if (!!room.meta.table !== !!msg.table) return this.fail('wrong_table', 'different room format');
       const token = newToken();
-      const r = await this.store.claimSeat1(msg.room, hashToken(token), msg.name);
+      const r = await this.store.claimSeat(msg.room, hashToken(token), msg.name);
       if (r === 'missing') return this.fail('not_found', `room ${msg.room} does not exist or expired`);
-      if (r === 'full') return this.fail('full', `room ${msg.room} already has two players`);
-      return this.bind(msg.room, 1, token, 0);
+      if (r === 'full') return this.fail('full', `room ${msg.room} has no free seats`);
+      return this.bind(msg.room, r, token, 0);
     }
 
     // hello: resume a seat with its token
     const hash = hashToken(msg.token);
-    const seat = room.seats[0] === hash ? 0 : room.seats[1] === hash ? 1 : null;
-    if (seat === null) return this.fail('unauthorized', 'invalid seat token');
+    const seat = room.seats.indexOf(hash);
+    if (seat < 0) return this.fail('unauthorized', 'invalid seat token');
     return this.bind(msg.room, seat, msg.token, Math.min(msg.since, room.length));
   }
 
   /** Take `seat` of room `code` on this socket, then replay the log from `since`. */
-  private async bind(code: string, seat: Seat, token: string, since: number): Promise<void> {
+  private async bind(code: string, seat: number, token: string, since: number): Promise<void> {
     clearTimeout(this.handshake);
     this.code = code;
     this.seat = seat;
     // subscribe first: everything appended from now on is either in the read below or delivered live
     this.unsub = await this.store.subscribe(code, (ev) => this.onEvent(ev));
     await this.store.claimPresence(code, seat, this.conn);
-    const [room, peers] = await Promise.all([this.store.getRoom(code), this.store.presence(code)]);
+    const room = await this.store.getRoom(code);
     if (!room) return this.fail('not_found', `room ${code} expired`);
+    this.table = !!room.meta.table;
+    const peers = await this.store.presence(code, room.meta.names.length);
     this.peers = peersKey(peers);
     this.names = room.meta.names;
     this.send({ type: 'welcome', seat, token, meta: room.meta, peers, acts: room.acts, length: room.length });
@@ -218,6 +222,10 @@ class Session {
   }
 
   private async append(cid: string, expect: number | null, body: StoredEntry['body']): Promise<void> {
+    if ((body.k === 'act' && this.table) || (body.k === 'turn' && !this.table)) {
+      this.send({ type: 'nack', cid, reason: 'invalid', acts: -1 });
+      return;
+    }
     const entry: StoredEntry = { seat: this.seat!, ts: Date.now(), cid, body };
     const r = await this.store.append(this.code!, entry, expect);
     if (r.ok) return this.send({ type: 'ack', cid, seq: r.seq });
@@ -227,7 +235,7 @@ class Session {
 
   private async ping(): Promise<void> {
     if (this.code === null) return this.send({ type: 'pong' });
-    const hb = await this.store.heartbeat(this.code, this.seat!, this.conn);
+    const hb = await this.store.heartbeat(this.code, this.seat!, this.conn, this.names.length);
     if (!hb) return this.fail('not_found', 'room expired');
     if (!hb.owned) return this.end(CLOSE.replaced, 'seat taken by a newer connection');
     if (hb.length > this.next) await this.catchUp(); // a pub/sub message was lost: heal from the log
@@ -244,7 +252,7 @@ class Session {
       case 'presence':
         // presence changes are rare (join / leave): re-read the names too, the guest's arrives this way
         return this.enqueue(async () => {
-          const [peers, room] = await Promise.all([this.store.presence(this.code!), this.store.getRoom(this.code!)]);
+          const [peers, room] = await Promise.all([this.store.presence(this.code!, this.names.length), this.store.getRoom(this.code!)]);
           this.sendPresence(peers, room?.meta.names);
         });
       case 'claim':
@@ -271,7 +279,7 @@ class Session {
 
   private sendPresence(peers: Peers, names = this.names): void {
     const key = peersKey(peers);
-    if (key === this.peers && names[0] === this.names[0] && names[1] === this.names[1]) return;
+    if (key === this.peers && names.every((name, i) => name === this.names[i])) return;
     this.peers = key;
     this.names = names;
     this.send({ type: 'presence', peers, names });

@@ -1,0 +1,20 @@
+import type { Openings } from './rig';
+import { overture } from './overture';
+import { blades } from './blades';
+import { horizons } from './horizons';
+import { panels } from './panels';
+import { shadows } from './shadows';
+import { machines } from './machines';
+import { arena } from './arena';
+import { thunder } from './thunder';
+
+export const OPENINGS: Openings = Object.freeze({
+  ...overture,
+  ...blades,
+  ...horizons,
+  ...panels,
+  ...shadows,
+  ...machines,
+  ...arena,
+  ...thunder,
+});

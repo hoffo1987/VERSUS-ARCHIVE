@@ -1,4 +1,4 @@
-import type { LogEntry, Peers, RoomMeta, Seat, StoredEntry } from '../../src/net/protocol.js';
+import type { LogEntry, Peers, RoomMeta, StoredEntry } from '../../src/net/protocol.js';
 
 /** Room lifetime, refreshed by every append / seat claim. */
 export const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
@@ -13,12 +13,12 @@ export type RoomEvent =
   | { e: 'entry'; seq: number; entry: StoredEntry }
   | { e: 'presence' }
   /** a seat was bound by connection `conn`: older sockets of that seat close themselves */
-  | { e: 'claim'; seat: Seat; conn: string };
+  | { e: 'claim'; seat: number; conn: string };
 
 export interface RoomRecord {
   meta: RoomMeta;
   /** sha256 of each seat's token (null = seat free) */
-  seats: [string | null, string | null];
+  seats: (string | null)[];
   /** number of `act` entries in the log */
   acts: number;
   /** number of entries in the log */
@@ -45,8 +45,8 @@ export type AppendResult =
 export interface RelayStore {
   /** Create a room with seat 0 bound to `tokenHash0`. False if the code is already taken. */
   createRoom(meta: RoomMeta, tokenHash0: string): Promise<boolean>;
-  /** Bind seat 1. */
-  claimSeat1(code: string, tokenHash1: string, name: string): Promise<'ok' | 'full' | 'missing'>;
+  /** Atomically take the next free seat. */
+  claimSeat(code: string, tokenHash: string, name: string): Promise<number | 'full' | 'missing'>;
   getRoom(code: string): Promise<RoomRecord | null>;
   /**
    * Append one entry and publish it on the room channel, atomically. `expect` (actions only) must equal
@@ -56,15 +56,15 @@ export interface RelayStore {
   /** Log entries from index `from` to the end. */
   read(code: string, from: number): Promise<LogEntry[]>;
   /** Mark `seat` online, owned by connection `conn` (overwrites: the newest socket of a seat wins). */
-  claimPresence(code: string, seat: Seat, conn: string): Promise<void>;
+  claimPresence(code: string, seat: number, conn: string): Promise<void>;
   /**
    * Refresh the presence TTL if `conn` still owns the seat (or nobody does), in one round trip that
    * also reports the log length and both seats' presence. Null if the room is gone.
    */
-  heartbeat(code: string, seat: Seat, conn: string): Promise<Heartbeat | null>;
+  heartbeat(code: string, seat: number, conn: string, size: number): Promise<Heartbeat | null>;
   /** Clear presence if `conn` still owns it. True if it was cleared. */
-  clearPresence(code: string, seat: Seat, conn: string): Promise<boolean>;
-  presence(code: string): Promise<Peers>;
+  clearPresence(code: string, seat: number, conn: string): Promise<boolean>;
+  presence(code: string, size: number): Promise<Peers>;
   publish(code: string, ev: RoomEvent): Promise<void>;
   /**
    * Listen to a room's channel on this instance. Resolves once the subscription is live, so a log read

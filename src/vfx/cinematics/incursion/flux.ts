@@ -122,17 +122,36 @@ function prominences(fx: FxScope, parent: THREE.Group, time: F) {
   };
 }
 
-const SEGMENTS = 86, PATHS = 42;
+const SEGMENTS = 128, PATHS = 42;
+
+// Midpoint displacement at seven scales. Interpolate two independent
+// profiles so small kinks travel with a streamer rather than boiling
+// randomly every frame. Endpoints remain locked to the same phalanx.
+function arcDetail(random: () => number) {
+  const data = new Float32Array(SEGMENTS + 1);
+  let spread = 0.493;
+  for (let step = SEGMENTS; step >= 2; step /= 2) {
+    for (let i = 0; i < SEGMENTS; i += step) {
+      data[i + step / 2] = 0.5 * (data[i] + data[i + step]) + (random() - 0.5) * spread;
+    }
+    spread *= 0.653;
+  }
+  return data;
+}
+
 function discharge(fx: FxScope, parent: THREE.Group, clock: F) {
   const count = PATHS * (SEGMENTS + 1) * 2;
   const pos = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const st = new Float32Array(count * 2), life = new Float32Array(count * 3);
   const random = mulberry32(8612);
+  const detail = mulberry32(1971);
+  const taper = Float32Array.from({ length: SEGMENTS + 1 }, (_, j) => Math.sin(j * Math.PI / SEGMENTS));
   const seeds = Array.from({ length: PATHS }, (_, i) => ({
     side: i & 1, digit: Math.floor(i / 2) % 5, captured: i < 20,
     phase: random() * Math.PI * 2, speed: 6 + random() * 4.7, chaos: random(),
     bend: (random() - 0.5) * 0.071,
     width: (0.0013 + random() * 0.0023) * (i < 10 ? 1.33 : 1),
+    a: arcDetail(detail), b: arcDetail(detail), c: arcDetail(detail), d: arcDetail(detail),
   }));
   const index: number[] = [];
   for (let i = 0; i < PATHS; i++) {
@@ -160,11 +179,12 @@ function discharge(fx: FxScope, parent: THREE.Group, clock: F) {
   const advance = uv().x, across = abs(uv().y);
   const pulse = clock.mul(layer.y).add(layer.x).sub(advance.mul(9));
   const fleck = sin(pulse).mul(0.39).add(sin(pulse.mul(0.63)).mul(0.24)).add(0.48);
-  const stroke = exp(across.mul(-11.5)).mul(2.21);
-  const haze = exp(across.mul(-3.2)).mul(0.82);
+  const bead = sin(pulse.mul(0.88).sub(advance.mul(9))).mul(0.5).add(0.5).pow(23);
+  const stroke = exp(across.mul(-14.8)).mul(2.61);
+  const haze = exp(across.mul(-3.6)).mul(0.68);
   const width = smoothstep(0.98, 0.56, across);
   const colour = vec3(1.09, 0.394, 0.075).mul(haze).add(vec3(1.63, 1.31, 0.68).mul(stroke));
-  mat.colorNode = colour.mul(fleck.max(0.085)).mul(width).mul(power)
+  mat.colorNode = colour.mul(fleck.max(0.084).add(bead.mul(0.42))).mul(width).mul(power)
     .mul(mix(1, smoothstep(1, 0.32, advance), layer.z));
   renews(mat, float(1));
   const tendrils = new THREE.Mesh(geo, mat);
@@ -191,7 +211,7 @@ function discharge(fx: FxScope, parent: THREE.Group, clock: F) {
     const charge = 0.81 + 0.19 * Math.cos(t * 21);
     power.value = level * (0.58 + 0.39 * charge + close * 0.239);
     for (let i = 0; i < PATHS; i++) {
-      const { phase, speed, side, digit, chaos, captured, width, bend } = seeds[i];
+      const { phase, speed, side, digit, chaos, captured, width, bend, a, b, c, d } = seeds[i];
       const root = sources[side];
       const angle = phase + 0.34 * Math.sin(speed * t);
       const pulse = phase - speed * t;
@@ -202,24 +222,28 @@ function discharge(fx: FxScope, parent: THREE.Group, clock: F) {
         radius * (0.66 + 0.83 * Math.sin(angle) + lift * 0.28),
         radius * (-0.48 + 0.26 * Math.cos(phase * 2.67))));
       const amplitude = captured ? 0.0077 + 0.0058 * chaos : 0.126 * radius;
+      const ripple = 0.5 + 0.5 * Math.sin(pulse * 1.714);
+      const S = Math.sin(pulse), C = Math.cos(pulse);
       for (let j = 0; j <= SEGMENTS; j++) {
         const u = j / SEGMENTS;
         const p = points[j].lerpVectors(root, endpoint, u);
         const wave = pulse + u * (7.5 + 6 * chaos);
-        const taper = Math.sin(Math.PI * u);
-        const noise = amplitude * taper;
-        p.x += noise * (0.62 * Math.sin(wave) + 0.14 * Math.cos(wave * 2.71) + 0.091 * Math.sin(u * 103 + phase) + 0.038 * Math.sin(u * 195 + chaos * 7));
-        p.y += noise * (0.4 * Math.cos(wave) + 0.13 * Math.sin(wave * 3.18) + 0.09 * Math.cos(u * 72 + phase) + 0.049 * Math.cos(u * 193 + phase))
-          + bend * taper;
-        p.z += noise * (0.42 * Math.cos(wave * 1.6) + 0.61);
+        const noise = amplitude * taper[j];
+        const sharp = (0.13 + 0.87 * taper[j]) * amplitude;
+        const swirl = C * c[j] - S * d[j];
+        p.x += noise * (0.62 * Math.sin(wave) + 0.14 * Math.cos(wave * 2.71))
+          + sharp * ((a[j] + (b[j] - a[j]) * ripple) * 1.46 + 0.49 * swirl);
+        p.y += noise * (0.4 * Math.cos(wave) + 0.13 * Math.sin(wave * 3.18)) + bend * taper[j]
+          + sharp * (swirl * 1.23 + b[j] * 0.37);
+        p.z += noise * (0.42 * Math.cos(wave * 1.6) + 0.61) + sharp * (S * c[j] + C * d[j]);
       }
       for (let j = 0; j <= SEGMENTS; j++) {
         const k = (i * (SEGMENTS + 1) + j) * 2;
         const p = points[j];
         tangent.subVectors(points[Math.min(j + 1, SEGMENTS)], points[Math.max(j - 1, 0)]);
         toEye.subVectors(camera, p);
-        offset.crossVectors(tangent, toEye).setLength(width * (captured ? 0.976 : 1.612 - 1.141 * close)
-          * (1 + 0.4 * Math.sin(pulse + j * 0.53)) * (1 - 0.41 * j / SEGMENTS));
+        offset.crossVectors(tangent, toEye).setLength(width * (captured ? 0.979 : 1.612 - 1.141 * close)
+          * (1 + 0.43 * Math.sin(pulse + j * 0.39)) * (1 - 0.41 * j / SEGMENTS));
         pos.setXYZ(k, p.x - offset.x, p.y - offset.y, p.z - offset.z);
         pos.setXYZ(k + 1, p.x + offset.x, p.y + offset.y, p.z + offset.z);
       }

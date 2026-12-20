@@ -9,6 +9,7 @@ import './hud/css/phone.css';
 import './hud/css/rotate.css';
 import './hud/css/archivio.css';
 import './hud/css/gallery.css';
+import './hud/css/settings.css';
 import type { AudioManager, Voice } from '../engine/AudioManager';
 import type { SfxKey } from '../config/sfxManifest';
 import type { MusicManager } from '../engine/MusicManager';
@@ -38,7 +39,8 @@ import { TeamSheet } from './hud/TeamSheet';
 import { Duel } from './hud/Duel';
 import { VictoryBoard } from './hud/VictoryBoard';
 import { Sheet } from './hud/Sheet';
-import { AudioControl, FullscreenControl, GraphicsControl, NetLine, NowPlayingBadge, SystemCorner, Ticker, type GraphicsHost } from './hud/Chrome';
+import { FullscreenControl, NetLine, NowPlayingBadge, SystemCorner, Ticker } from './hud/Chrome';
+import { Settings, type GraphicsHost } from './hud/Settings';
 import { TitleMenu, type TitleCue } from './hud/TitleMenu';
 import { Tether } from './spatial/Tether';
 import { isCalm } from './hud/motion';
@@ -62,6 +64,7 @@ const TITLE_SOUNDS = {
 
 export interface HudHandlers {
   start(mode: MatchMode): void;
+  formats?(): void;
   online(): void;
   gallery(): void;
   galleryClose(): void;
@@ -76,7 +79,7 @@ export interface HudHandlers {
   slotKey(i: number): void;
   /** Pointer entered (index) / left (null) a dossier column. */
   slotHover(i: number | null): void;
-  pause?(): void;
+  pause?(settings?: boolean): void;
 }
 
 const noop = () => {};
@@ -134,8 +137,7 @@ export class HUDController {
   private readonly netLine: NetLine;
   private readonly ticker: Ticker;
   private readonly sysCorner: SystemCorner;
-  private readonly audioControl: AudioControl;
-  private readonly graphics: GraphicsControl;
+  private readonly settings: Settings;
   private readonly fullscreen: FullscreenControl;
   private readonly nowPlayingBadge: NowPlayingBadge;
   private readonly titleMenu: TitleMenu;
@@ -165,7 +167,6 @@ export class HUDController {
    */
   private staged: Standing | null = null;
   private onlineRoom: string | null = null;
-  private lastHoverBtn: HTMLButtonElement | null = null;
   private soundingIcon: keyof typeof TITLE_SOUNDS | null = null;
   private iconDue: number | null = null;
   private iconVoice: Voice | null = null;
@@ -183,10 +184,7 @@ export class HUDController {
     this.live = new LiveAnnouncer();
     this.hints = new HintStore();
 
-    this.masthead = new Masthead(this.root, (p) => {
-      this.click();
-      this.toggleTeamSheet(p);
-    });
+    this.masthead = new Masthead(this.root, (p) => this.toggleTeamSheet(p));
 
     this.targa = new Targa(this.root);
 
@@ -238,12 +236,7 @@ export class HUDController {
       });
       return true;
     };
-    this.sysCorner = new SystemCorner(() => {
-      this.click();
-      this.handlers.pause?.();
-    });
-    this.graphics = new GraphicsControl(() => this.click());
-    this.audioControl = new AudioControl(this.audio, this.graphics);
+    this.sysCorner = new SystemCorner(() => this.handlers.pause?.());
     this.fullscreen = new FullscreenControl(
       () => this.click(),
       () =>
@@ -254,14 +247,20 @@ export class HUDController {
           noop,
         ),
     );
-    this.sheet = new Sheet(this.root, () => this.click(), this.audioControl, this.audio, this.graphics, this.fullscreen);
+    this.settings = new Settings(audio, this.fullscreen, () => {
+      if (this.gs && this.gs.phase !== 'TITLE' && this.handlers.pause) this.handlers.pause(true);
+      else this.settings.open();
+    });
+    this.sheet = new Sheet(this.root, () => this.click(), this.settings, () => this.audio.toggleMute());
     this.nowPlayingBadge = new NowPlayingBadge(this.audio, music);
 
     this.titleMenu = new TitleMenu(
       {
         onStart: (m) => this.handlers.start(m),
+        onFormats: () => this.handlers.formats?.(),
         onOnline: () => this.handlers.online(),
         onGallery: () => this.handlers.gallery(),
+        onManual: (open) => this.audio.play(open ? 'ui_panel_open' : 'ui_panel_close', { volume: 0.72, rate: 1.1 }),
         onCue: (cue, button) => {
           if (this.instruments) this.instruments.plaques.selected = button;
           this.titleCue(cue);
@@ -277,7 +276,11 @@ export class HUDController {
       (id, dir) => this.handlers.galleryPlay(id, dir),
       () => this.click(),
       () => this.handlers.galleryInspect?.(),
-      music ? (id) => music.prefetchCharacter(id) : undefined,
+      (id) => {
+        // The grid already debounces a focused thumbnail. Stay quiet while scrolling past.
+        this.audio.play('ui_hover', { volume: 0.32, rate: 0.85, pan: 0.22 });
+        music?.prefetchCharacter(id);
+      },
     );
 
     this.rotateHint = new RotateHint(this.root, { click: () => this.click() });
@@ -311,7 +314,8 @@ export class HUDController {
       this.gallery.el,
       this.sysCorner.el,
       this.fullscreen.corner,
-      this.audioControl.el,
+      this.settings.corner,
+      this.settings.dialog,
       this.nowPlayingBadge.el,
       this.sheet.el,
       this.live.el,
@@ -329,12 +333,17 @@ export class HUDController {
       true,
     );
 
-    this.root.addEventListener('mouseover', (e) => {
-      const b = (e.target as HTMLElement | null)?.closest('button') as HTMLButtonElement | null;
-      if (b && !b.disabled && b !== this.lastHoverBtn && !this.titleMenu.items.includes(b)) {
-        this.audio.play('ui_hover', { volume: 0.35 });
-      }
-      this.lastHoverBtn = b;
+    const hover = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLButtonElement) || target.disabled || this.titleMenu.items.includes(target)) return;
+      // The grid, title plaques and table slots have their own cues. Keep the mixer quiet.
+      if (target.closest('.va-audio, .va-settings, .va-thumb, [data-col]')) return;
+      this.audio.play('ui_hover', { volume: 0.35 });
+    };
+    this.root.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'touch') hover(e.target);
+    }, true);
+    this.root.addEventListener('focusin', (e) => {
+      if (inputModality() === 'keyboard') hover(e.target);
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.iconVoice?.stop(0.025);
@@ -357,8 +366,7 @@ export class HUDController {
         if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           e.stopPropagation();
-          this.click();
-          this.toggleTeamSheet();
+          if (!e.repeat) this.toggleTeamSheet();
         }
       },
       true,
@@ -375,7 +383,7 @@ export class HUDController {
 
   /** A rubber stamp on the acting player's half of the table (rare events only: a discard, a swap). */
   private stamp(word: string, sub: string, p: PlayerId): void {
-    this.audio.play('card_place', { volume: 0.32, rate: 1.55 });
+    this.audio.play('card_place', { volume: 0.32, rate: 1.55, pan: p === 0 ? -0.36 : 0.36 });
     void stampOver(this.root, { text: word.toUpperCase(), sub, color: PLAYER_COLORS[p], at: p === 0 ? 'left' : 'right', tilt: p === 0 ? -7 : 6 });
   }
 
@@ -528,7 +536,7 @@ export class HUDController {
     });
     this.syncBoard(false);
     this.zonesSolver.attach(deps.rig);
-    if (deps.graphics) this.graphics.attach(deps.graphics);
+    if (deps.graphics) this.settings.attach(deps.graphics);
   }
 
   warmPrints(curtain: HTMLElement, portrait: string): (() => void) | undefined {
@@ -553,9 +561,21 @@ export class HUDController {
   }
 
   hideTitle(): void {
+    this.soundIcon(null);
     this.fullscreen.showCorner(false);
     this.rotateHint.off();
     this.titleMenu.hide();
+  }
+
+  /** The other tables share the safe area, instrument backboard, settings and live announcer. */
+  mountFormats(el: HTMLElement): void {
+    this.hideMatch();
+    this.root.appendChild(el);
+  }
+
+  formatTitle(text: string, kicker: string, color: string): void {
+    this.setBoardTitle({ text, kicker, color });
+    this.live.polite(kicker + ' · ' + text);
   }
 
   openGallery(): void {
@@ -577,6 +597,7 @@ export class HUDController {
 
   /** A slab is held up to the camera: every other panel steps aside. */
   inspectOpen(c: Pick<CharacterEntry, 'name' | 'series' | 'rarity' | 'short'> & { serial?: number }): void {
+    this.settings.close();
     this.inspectUi.open(c);
   }
 
@@ -608,6 +629,7 @@ export class HUDController {
      Match lifecycle
      ────────────────────────────────────────────────────────────── */
   hideMatch(): void {
+    this.settings.close();
     this.gs = null;
     this.staged = null;
     this.lastChar = null;
@@ -674,7 +696,8 @@ export class HUDController {
     return this.sheet.showModifier(def, seed, this.masthead.modEl());
   }
 
-  confirmQuit(): Promise<boolean> {
+  confirmQuit(settings = false): Promise<boolean> {
+    if (settings) return new Promise((resolve) => this.settings.open(() => resolve(false)));
     return this.sheet.confirmQuit(this.onlineRoom !== null);
   }
 
@@ -1017,9 +1040,7 @@ export class HUDController {
     }
     if (!icon || this.iconDue === null || performance.now() < this.iconDue) return;
     this.iconDue = null;
-    if (!document.hidden && !this.audio.muted && this.audio.volume > 0) {
-      this.iconVoice = this.audio.play(TITLE_SOUNDS[icon]);
-    }
+    this.iconVoice = this.audio.play(TITLE_SOUNDS[icon]);
   }
 
   /**

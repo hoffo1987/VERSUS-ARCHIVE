@@ -72,6 +72,6 @@ export async function printSlab(job: SlabPrint): Promise<CanvasTexture> {
   switch (job.kind) {
     case 'plaque': return plaqueTexture(job.spec, job.scale);
     case 'footer': return footerTexture(job.spec, job.scale);
-    case 'back': return backplateTexture(job.scale, job.spec);
+    case 'back': return backplateTexture(job.spec.rarity, job.spec);
   }
 }

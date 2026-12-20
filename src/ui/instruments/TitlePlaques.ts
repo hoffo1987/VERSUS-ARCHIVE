@@ -36,13 +36,16 @@ const STEP = 0.085;
 const LEAVE = 0.42;
 /** how far open a plaque is when it starts: swung out past the lens' left */
 const OPEN = 1.72;
-/** how far it slides out of the case under the pointer, how much of that a press takes back */
+/** Maximum hover stroke, and the fraction a press takes back. */
 const REACH = 0.15;
-const PUSH = 0.1;
+const PUSH = 2 / 3;
 
 /** The elbow stays with the carriage. The steel fork swings from elbow to wrist, carrying the shade. */
-const TRACK = { x: CASE.right + 0.02, z: -0.075, r: 0.0062 };
-const ELBOW = new THREE.Vector3(0.153, -0.022, 0.16);
+const TRACK = { x: CASE.right + 0.08, z: -0.18, r: 0.0062, sleeve: 0.017 };
+// Leave room for the back corner of a tilted drawer and the spring's overshoot.
+const SLEEVE_EDGE = TRACK.x - TRACK.sleeve;
+const SIDE_TRAVEL = SLEEVE_EDGE - (1 + RIM) - 0.03;
+const ELBOW = new THREE.Vector3(0.153, -0.022, 0.085 - TRACK.z);
 const WRIST = new THREE.Vector3(-0.027, 0.099, 0.2);
 /** its light comes from further out along the same line, or the plates' near end would burn and their far end starve */
 const THROW = 1.35;
@@ -158,6 +161,7 @@ export class TitlePlaques {
   private readonly b = new THREE.Vector3();
   private readonly look = new THREE.Vector2();
   private readonly eye = new THREE.Vector3();
+  private drawerReach = REACH;
   private readonly turn = new THREE.Quaternion();
   private readonly inverse = new THREE.Matrix4();
   private readonly watched = new WeakSet<HTMLElement>();
@@ -451,11 +455,13 @@ export class TitlePlaques {
     parts.add(finial(), f.brass, POST.x, this.top + 0.004, POST.z);
     parts.add(finial().rotateX(Math.PI), f.brass, POST.x, this.foot - 0.004, POST.z);
     for (const v of [this.top, this.foot]) parts.add(loft(rounded(0.034, 0.02, 0.004), [[0, lip - 0.01, 0.6], [0, 0.006, 1], [-0.0015, 0.0075, 1]], { cap: true }), f.graphite, POST.x, v - Math.sign(v - y) * 0.006, 0);
-    // Rail sockets bolt through the front casting. End stops keep the sliding sleeve off the brackets.
-    parts.add(finish(new THREE.CylinderGeometry(TRACK.r, TRACK.r, high - 0.05, 20)), f.steel, TRACK.x, y, TRACK.z);
+    // Mount the rail on the back shell, with its brackets above and below the moving drawers.
+    const root = CASE.right - 0.027;
+    const span = TRACK.x + 0.01 - root;
+    parts.add(finish(new THREE.CylinderGeometry(TRACK.r, TRACK.r, high, 20)), f.steel, TRACK.x, y, TRACK.z);
     for (const s of [-1, 1]) {
-      const v = y + s * (high / 2 - 0.04);
-      parts.add(loft(clipped(0.042, 0.026, 0.006, 0.002), [[0, -0.01, 0.4], [0, 0.021, 0.7], [-0.003, 0.024, 1]], { cap: true, segs: 2 }), f.graphite, TRACK.x - 0.011, v, TRACK.z);
+      const v = y + s * (high / 2 - 0.013);
+      parts.add(loft(clipped(span, 0.022, 0.006, 0.002), [[0, -0.01, 0.4], [0, 0.021, 0.7], [-0.003, 0.024, 1]], { cap: true, segs: 2 }), f.graphite, root + span / 2, v, TRACK.z);
       parts.add(new THREE.CylinderGeometry(0.012, 0.012, 0.031, 18), f.brass, TRACK.x, v, TRACK.z);
       parts.screws([[TRACK.x, v]], 0.006, f.brass, f.steel, TRACK.z + 0.024);
     }
@@ -476,7 +482,7 @@ export class TitlePlaques {
     // Two links terminate at a socket pivot. The slide itself stays square to the rail.
     body.add(new THREE.CylinderGeometry(0.015, 0.015, 0.049, 20), f.graphite);
     for (const s of [-1, 1]) {
-      body.add(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 20), f.brass, 0, s * 0.019);
+      body.add(new THREE.CylinderGeometry(TRACK.sleeve, TRACK.sleeve, 0.008, 20), f.brass, 0, s * 0.019);
       body.add(rod(ELBOW, 0.0042), f.brass, 0, s * 0.009);
     }
     const { x, y, z } = ELBOW;
@@ -747,6 +753,13 @@ export class TitlePlaques {
     this.rack.updateMatrix();
     this.inverse.copy(this.rack.matrix).invert();
     this.eye.set(0, 0, 0).applyMatrix4(this.inverse);
+    // Keep the stroke on the left edge's sight line. On wide screens limit its
+    // sideways travel. Up close, also keep the rim clear of the projected sleeve:
+    // at a fraction k of the eye distance, the front spans (1 + RIM) / (1 - k).
+    const { x, z } = this.eye;
+    const limit = (SLEEVE_EDGE * z - x * TRACK.z) / (z - TRACK.z) - 0.022;
+    const kMax = Math.min(SIDE_TRAVEL / Math.max(x, 0.01), 1 - (1 + RIM) / limit);
+    this.drawerReach = THREE.MathUtils.clamp(kMax * z, 0, REACH);
 
     const active = here && this.selected ? buttons.indexOf(this.selected) : -1;
     this.lead(camera, active, dt, calm, here);
@@ -900,7 +913,7 @@ export class TitlePlaques {
 
     /* the pose: the hinge turns about the post, the plaque slides out along the line of sight to its left end */
     hinge.rotation.y = calm ? 0 : -(1 - home) * OPEN;
-    const d = calm ? 0 : REACH * h + 0.016 * p.awake * (1 - h) - PUSH * press - 0.014 * back;
+    const d = calm ? 0 : this.drawerReach * (h - PUSH * press) + 0.016 * p.awake * (1 - h) - 0.014 * back;
     const k = d / (this.eye.z || 1);
     body.position.set(0.5 - POST.x + this.eye.x * k, (this.eye.y - p.y) * k, -POST.z + d);
     body.rotation.set(calm ? 0 : tx * h, calm ? 0 : ty * h, 0);
@@ -999,7 +1012,7 @@ export class TitlePlaques {
         best = p;
       }
     }
-    if (best) this.a.set(0.5, best.y - best.ratio / 2 - 0.03, 0.03 + REACH * 0.6 * Math.max(0, best.hot.x));
+    if (best) this.a.set(0.5, best.y - best.ratio / 2 - 0.03, 0.03 + this.drawerReach * 0.6 * Math.max(0, best.hot.x));
     lights.glow(rack, s, this.a, most * this.level);
   }
 }

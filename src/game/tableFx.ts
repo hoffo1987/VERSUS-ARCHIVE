@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import type { Slab } from '../engine/SlabFactory';
 import { physics } from '../engine/Physics';
-import { REST_TILT, SLOT_WELL, slotCenter, pedestalAnchor, type PlayerId } from '../engine/layout';
+import { REST_TILT, SLOT_WELL, slotCenter, pedestalAnchor, tablePan, type PlayerId } from '../engine/layout';
 import { crumble } from '../vfx/crumble';
 import type { FxScope, VFXManager } from '../vfx/VFXManager';
 
@@ -193,11 +193,17 @@ export function flyToSlot(
 }
 
 /** Thud effects when a slab lands in a slot. */
-export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color: string, strength = 1): void {
+export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color: string, strength = 1, delay = 0): void {
   const fx = vfx.scope();
   const c = slotCenter(player, slot);
-  const pan = player === 0 ? -0.55 : 0.55;
-  fx.sfx('card_place', { volume: 0.85 * strength, pan });
+  const pan = tablePan(c.x);
+  // Two slabs return together after a duel or a swap. Stagger the contacts
+  // and give each just one latch click, keeping the longer ratchet for the draft.
+  const returning = strength < 1;
+  fx.sfx('card_place', {
+    volume: Math.min(1, 0.85 * strength), pan, delay,
+    rate: returning ? 1.08 : 1 / Math.sqrt(strength),
+  });
   fx.shockwave([c.x, 0.07, c.z], { color, radius: 1.25 * strength, duration: 0.45, facing: 'y', intensity: 1.6 });
   fx.burst({
     count: Math.round(22 * strength),
@@ -262,7 +268,9 @@ export function landingFx(vfx: VFXManager, player: PlayerId, slot: number, color
   // the dock takes it: jaws up round its corners, the ring flashes, a wave of light runs through the table
   vfx.sm.dock(player, slot, color, strength);
   // the jaws clack home one after the other, each a little higher than the last
-  for (let k = 0; k < 4; k++) fx.sfx('stat_tick', { volume: 0.16 * strength, rate: 0.72 + k * 0.07, delay: 0.09 + k * 0.045, pan });
+  for (let k = 0; k < (returning ? 1 : 4); k++) {
+    fx.sfx('stat_tick', { volume: 0.18 * strength, rate: 0.72 + k * 0.07, pitchJitter: 0.01, delay: delay + 0.09 + k * 0.045, pan });
+  }
   gsap.delayedCall(2, () => fx.dispose());
 }
 

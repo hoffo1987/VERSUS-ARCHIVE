@@ -16,6 +16,8 @@ const DIR = '/assets/textures/table/';
 type Wrap = 'repeat' | 'mirror' | 'clamp';
 
 const DEFS = {
+  // Grayscale aggregate and pores, shared by the polished floor and the unfinished concrete.
+  concrete: ['honed_concrete', false, 'mirror'],
   chassisAlbedo: ['chassis_albedo', true, 'repeat'],
   chassisAhr: ['chassis_ahr', false, 'repeat'],
   creamAlbedo: ['cream_albedo', true, 'repeat'],

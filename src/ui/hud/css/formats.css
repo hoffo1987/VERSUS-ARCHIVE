@@ -1,0 +1,64 @@
+/* A pack resting by the pedestal. It does not change the five 3D drawers or their anchors. */
+.va-formats-key {
+  --w: clamp(335px, 30vw, 490px);
+  position: fixed;
+  bottom: max(4.5vh, 24px);
+  right: max(3.2vw, 24px);
+  width: var(--w);
+  display: flex;
+  align-items: center;
+  gap: calc(.036 * var(--w));
+  min-height: calc(.236 * var(--w));
+  border-radius: 9px;
+  padding: 8px calc(.036 * var(--w));
+  color: #fff3da;
+  background: var(--grain-paper), linear-gradient(112deg, #162e2c, #204138 80%, #12332c);
+  border: 2px solid #d6af6b;
+  box-shadow: inset 0 0 0 3px #162221, inset 0 0 0 4px #907444, 0 4px #593c1c, 0 8px #170f08, 0 18px 22px #0009;
+  transition: filter .2s, translate .2s;
+  z-index: 4;
+}
+.va-formats-key__fan { display: flex; position: relative; width: calc(.2 * var(--w)); height: calc(.15 * var(--w)); }
+.va-formats-key__fan span {
+  width: 57%; height: 100%; background: radial-gradient(ellipse at top, #9e3b27, #421b12);
+  box-shadow: 0 2px 6px #0009, inset 0 0 0 1px #684a26;
+  border: 2px solid #ebd8af;
+  border-radius: 4px;
+  overflow: hidden;
+  position: absolute;
+  bottom: 1%;
+  rotate: -14deg;
+  transition: rotate .3s var(--ease-spring), translate .23s;
+}
+.va-formats-key__fan span:nth-child(2) { z-index: 1; bottom: 9%; left: 22%; rotate: 0deg; background: #d3a657; }
+.va-formats-key__fan span:nth-child(3) { right: 0; rotate: 14deg; background: #234465; }
+.va-formats-key__fan img { width: 100%; height: 100%; object-fit: cover; scale: 1.28; transform-origin: 50% 25%; }
+.va-formats-key__text { text-align: left; flex: 1; display: grid; gap: 3px; }
+.va-formats-key__text small { font: 700 calc(.025 * var(--w))/1.2 var(--ff-mono, monospace); color: #f0c987; letter-spacing: .045em; }
+.va-formats-key__text b { font-size: calc(.062 * var(--w)); line-height: 1.06; font-stretch: 110%; font-weight: 850; }
+.va-formats-key .va-ico { width: 20px; height: 20px; color: #f8d999; }
+.va-formats-key:is(:hover, :focus-visible) { filter: brightness(1.16); translate: 0 -3px; }
+.va-formats-key:is(:hover, :focus-visible) span span:nth-child(1) { rotate: -21deg; translate: -5% -5%; }
+.va-formats-key:is(:hover, :focus-visible) span span:nth-child(2) { translate: 0 -10%; }
+.va-formats-key:is(:hover, :focus-visible) span span:nth-child(3) { rotate: 21deg; translate: 5% -5%; }
+.va-formats-key:active { translate: 0 3px; }
+.va-title--lobby .va-formats-key { display: none; }
+:root[data-form='phone-portrait'] .va-formats-key {
+  --w: clamp(226px, 78vw, 340px);
+  position: relative;
+  inset: auto;
+  width: 100%;
+  flex-shrink: 0;
+  min-height: 48px;
+  padding-block: 5px;
+}
+:root[data-form='phone-portrait'] .va-formats-key__text b { font-size: clamp(17px, 5vw, 21px); }
+:root[data-form='phone-portrait'] .va-formats-key__text small { font-size: clamp(8px, 2.45vw, 11px); }
+:root[data-form='phone-landscape'] .va-formats-key { --w: clamp(230px, 42vw, 315px); right: 16px; bottom: 18px; }
+@media (max-height: 690px) {
+  :root[data-form='phone-portrait'] .va-title:not(.va-title--lobby) { gap: 7px; }
+  :root[data-form='phone-portrait'] .va-title:not(.va-title--lobby) .va-title__sub { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va-formats-key, .va-formats-key__fan span { transition: none; }
+}

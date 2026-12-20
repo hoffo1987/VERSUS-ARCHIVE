@@ -1687,16 +1687,28 @@ const SET: SignatureSet = {
   thor: (s) => {
     const ham = group(s);
     const inner = new THREE.Group();
-    inner.position.y = -0.2;
+    inner.position.y = -0.24;
+    inner.scale.setScalar(1.24);
     ham.add(inner);
     const steel = solidMat(s, '#A7AFB8', { metal: 0.92, rough: 0.28, emissive: '#1A2633', emissiveIntensity: 0.5 });
     const leather = solidMat(s, '#5B3A22', { metal: 0.05, rough: 0.8, emissive: '#1E120A', emissiveIntensity: 0.4 });
     part(inner, new THREE.BoxGeometry(0.32, 0.18, 0.18), steel, 0, 0.09, 0);
+    const trim = solidMat(s, '#BFD4E7', { metal: 0.67, rough: 0.36, emissive: '#273542', emissiveIntensity: 0.92 });
+    for (const side of [-1, 1]) {
+      part(inner, new THREE.BoxGeometry(0.041, 0.2, 0.197), trim, side * 0.159, 0.091, 0);
+      part(inner, new THREE.BoxGeometry(0.015, 0.164, 0.189), trim, side * 0.12, 0.09, 0);
+    }
+    const rune = glowMat(s, '#61C4FF', { intensity: 1.24 });
+    for (let j = 0; j < 3; j++) {
+      const t = j * TAU / 3;
+      part(inner, new THREE.TorusGeometry(0.03, 0.004, 5, 18), rune.material, 0.02 * Math.sin(t), 0.09 + 0.02 * Math.cos(t), 0.093);
+    }
+    for (let j = 0; j < 5; j++) part(inner, new THREE.CylinderGeometry(0.027, 0.027, 0.013, 9), trim, 0, 0.23 + j * 0.065, 0);
     part(inner, new THREE.CylinderGeometry(0.024, 0.028, 0.36, 12), leather, 0, 0.36, 0);
     part(inner, new THREE.CylinderGeometry(0.034, 0.03, 0.05, 12), steel, 0, 0.565, 0);
     part(inner, new THREE.TorusGeometry(0.035, 0.008, 6, 16), leather, 0, 0.625, 0);
-    const base = onDisc(s, 0.74, 0.22, 0);
-    const land = base.clone().setY(base.y + 0.2);
+    const base = onDisc(s, 0.88, 0.17, 0);
+    const land = base.clone().setY(base.y + 0.25);
     const D = 0.28;
     fly(s, ham, { from: s.p(1.9, 1.35, 0.3), to: land, dur: D, arc: 0.12, ease: 'power2.in', spin: [0, 0, (2 * TAU) / D], trail: { color: '#9FD8FF', width: 0.07, length: 12 } });
     s.at(D, () => {
@@ -1704,17 +1716,17 @@ const SET: SignatureSet = {
       shards(s, base, { color: ['#A39C90', '#6E685F'], count: 10, cone: 1.1 });
       smoke(s, base, { count: 6, size: [0.16, 0.3], color: ['#9A9388', '#7A746A'] });
       s.fx.crack(base.clone().setY(base.y + 0.004), { color: '#7FC8FF', radius: 0.42, duration: 0.9, intensity: 2 });
-      s.fx.light(land, { color: '#BFE6FF', intensity: 12, duration: 0.4, distance: 4 });
+      s.fx.light(land, { color: '#BFE6FF', intensity: 7, duration: 0.4, distance: 4 });
       s.fx.shake(0.24);
       s.fx.fov(2.5);
       s.fx.shock(base, { strength: 0.025, duration: 0.4, radius: 0.5 });
     });
     // the storm answers the worthy
-    const top = base.clone().setY(base.y + 0.65);
+    const top = base.clone().setY(base.y + 0.8);
     s.at(D + 0.12, () => {
-      s.fx.bolt(s.p(0.95, 2.7, 0), top, { color: '#CFEFFF', width: 0.016, jitter: 0.1, segments: 12, branches: 2, duration: 0.22, intensity: 6 });
+      s.fx.bolt(s.p(1.36, 2.7, -0.18), top, { color: '#CFEFFF', width: 0.016, jitter: 0.1, segments: 12, branches: 2, duration: 0.22, intensity: 4.1 });
       glint(s, top, { color: '#DDF2FF', size: 0.45 });
-      s.fx.light(top, { color: '#9FD8FF', intensity: 14, duration: 0.45, distance: 4 });
+      s.fx.light(top, { color: '#9FD8FF', intensity: 8, duration: 0.36, distance: 4 });
       s.fx.flash('#E6F4FF', 0.12, 0.18);
     });
     const head = base.clone().setY(base.y + 0.1);

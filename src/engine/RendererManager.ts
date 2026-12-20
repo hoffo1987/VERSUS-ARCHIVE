@@ -52,6 +52,7 @@ import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { DEVICE } from './device';
+import { isReducedMotion, preferences, type GraphicsSettings } from './preferences';
 import { Grade } from './grade/Grade';
 import { AGX_EXPOSURE } from './grade/looks';
 import { Shafts, type ShaftLights } from './Shafts';
@@ -82,11 +83,12 @@ function finiteColor(c: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
 
 export type BackendKind = 'webgpu' | 'webgl2';
 /**
- * Render quality tier. 'low' trades resolution and a few atmospheric layers for frame rate; 'ultra' is the opt-in
- * showcase mode (see `setUltra`): ambient occlusion, screen-space reflections, depth of field, a scene drawn with
- * more pixels, larger shadow maps and finer slab geometry.
+ * The active tier. Auto starts at high. Medium preserves the lens and atmospheric layers at reduced
+ * resolution, with fewer light samples and no contact AO. Low also strips back the lens and atmosphere.
+ * Ultra adds occlusion, reflections, larger shadow maps and finer slab geometry.
  */
-export type QualityTier = 'ultra' | 'high' | 'low';
+export type QualityTier = Exclude<GraphicsSettings['profile'], 'auto'>;
+const SHAFT_QUALITY: Record<QualityTier, number> = { low: 0.5, medium: 0.75, high: 1, ultra: 1 };
 
 /**
  * Uniform post-processing "knobs" exposed to the rest of the game (VFX, camera, game state).
@@ -138,8 +140,6 @@ type ResizeListener = (width: number, height: number) => void;
 
 /** Height of one cinemascope bar (fraction of the frame) at `letterbox` = 1: ≈ 2.39:1 inside a 16:9 frame. */
 const LETTERBOX_BAR = 0.128;
-/** Full-screen flash gain; prefers-reduced-motion players get a much softer flash (photosensitivity). */
-const FLASH_GAIN = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1.1 : 3.0;
 /**
  * Fill-rate budget for the MSAA HalfFloat scene pass + bloom chain: ≈ 2560×1600 device pixels on a computer.
  * Handhelds draw a 3× DPR panel with a fraction of the bandwidth and heat up within minutes: a phone gets
@@ -184,16 +184,6 @@ const SCENE_PIXELS_ULTRA = 2560 * 1440;
 /** Sides of the scene over the image's, rung by rung (rung 1 is where every machine starts; the last is the low tier). */
 const SCENE_LADDER = [1, 1, 0.84, 0.7, 0.58] as const;
 const SCENE_STEPS_ULTRA = [1, 0.84, 0.7] as const;
-/** Where the player's choice is remembered. */
-const ULTRA_KEY = 'va.gfx';
-
-function storedUltra(): boolean {
-  try {
-    return localStorage.getItem(ULTRA_KEY) === 'ultra';
-  } catch {
-    return false;
-  }
-}
 
 // GTAO and SSR in r187 rebuild their internal quad materials (with fresh TSL
 // function names) whenever another consumer builds the same pass texture.
@@ -275,7 +265,9 @@ export class RendererManager {
   private width = 1;
   private height = 1;
   private readonly aspect = uniform(16 / 9);
-  /** Current quality tier (see `sample()` for the automatic downgrade, `?q=low|high` to pin it). */
+  /** The selected profile stays unchanged when the adaptive ladder lowers the active tier. */
+  private graphics: GraphicsSettings = { ...preferences.graphics };
+  private readonly flashGain = uniform(3);
   quality: QualityTier = 'high';
   private qualityPinned = false;
   private readonly qualityListeners = new Set<(q: QualityTier) => void>();
@@ -340,8 +332,6 @@ export class RendererManager {
     this.temporal = aa === 'msaa' ? false : aa === 'traa' ? true : !DEVICE.handheld && !forceWebGL;
     this.volumetric = this.temporal && params.get('shafts') !== '0';
     if (params.get('mblur') === '0') this.shutter.strength = 0;
-    // nothing to probe: the history already gives every pixel of the screen more samples than supersampling would
-    if (this.temporal) this.perf.probeLocked = true;
 
     this.renderer = new THREE.WebGPURenderer({
       // under TRAA nothing is drawn multisampled: the canvas only takes the finished frame
@@ -373,14 +363,8 @@ export class RendererManager {
       sharpen: uniform(0.3),
       texel: uniform(new THREE.Vector2(1 / 1920, 1 / 1080)),
     };
-    const q = params.get('q');
-    if (q === 'low' || q === 'high' || q === 'ultra') {
-      this.quality = q;
-      this.rung = q === 'low' ? this.ladder.length - 1 : START_RUNG;
-      this.qualityPinned = true;
-    } else if (storedUltra()) {
-      this.quality = 'ultra';
-    }
+    this.quality = this.startProfile();
+    if (params.get('q') === 'ultra') this.qualityPinned = true; // benchmarks also pin Ultra's supersampling
   }
 
   async init(): Promise<BackendKind> {
@@ -407,8 +391,18 @@ export class RendererManager {
       // sizes its texture here. Real frames, including those between compiler slices, copy as usual.
       const raw = r as unknown as PrecompileInternals;
       const copy = r.copyFramebufferToTexture.bind(r);
+      const gpu = r.backend as unknown as { get(t: THREE.Texture): { texture?: { format: string } } };
       r.copyFramebufferToTexture = (texture, rectangle) => {
-        if (raw._precompilationState == null) copy(texture, rectangle);
+        if (raw._precompilationState != null) return;
+        // The shared glass texture can already be allocated in the canvas
+        // format when the slab returns to the HDR pass. If the dimensions
+        // match, three otherwise reuses that allocation for every copy.
+        const source = r.getRenderTarget()?.texture;
+        if (source && !('isDepthTexture' in texture)) {
+          const from = gpu.get(source).texture, to = gpu.get(texture).texture;
+          if (from && to && from.format !== to.format) texture.needsUpdate = true;
+        }
+        copy(texture, rectangle);
       };
     }
 
@@ -638,7 +632,7 @@ export class RendererManager {
     const motion = scenePass.getTextureNode('velocity');
     const shafts = this.volumetric && this.lights ? new Shafts(depth, camera, this.lights) : null;
     if (shafts) {
-      shafts.quality.value = this.quality === 'low' ? 0.5 : 1;
+      shafts.quality.value = SHAFT_QUALITY[this.quality];
       this.shafts.push(shafts);
     }
     const swapHistory = this.backend === 'webgpu' && !DEVICE.handheld && !this.diag.has('copyhistory');
@@ -955,7 +949,7 @@ export class RendererManager {
       const inv = vec3(1.0).sub(soft).mul(1.6);
       base.assign(mix(base, inv, p.invert));
       // flash
-      base.addAssign(p.flashColor.mul(p.flash).mul(FLASH_GAIN));
+      base.addAssign(p.flashColor.mul(p.flash).mul(this.flashGain));
       // vignette (elliptical, editorial)
       const d = length(screenUV.sub(0.5).mul(vec2(1.0, 0.82)));
       const vig = smoothstep(0.82, 0.18, d);
@@ -1125,8 +1119,11 @@ export class RendererManager {
       return;
     }
     this.gateContact(camera);
+    this.flashGain.value = (isReducedMotion() ? 1.1 : 3) * this.graphics.flashes / 100;
     // the shutter follows the time the frame covers; at a cut the trail is off and TRAA starts a new history
     if (this.active?.taa && (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.shutter.frame(camera as THREE.PerspectiveCamera, this.frameMs)) this.active.taa.restart();
+    // Cinematics animate strength directly. Gate the final exposure so their cleanup cannot undo this choice.
+    if (!this.graphics.motionBlur) this.shutter.scale.value = 0;
     // A background compileAsync (entrance warm-ups, the ShaderGate, the ULTRA switch) can leave the renderer's
     // pre-compile state applied when a frame comes due: three only lifts it around its own time slices, so an
     // await that escapes them, or a compile that throws, hands the frame the compiler's render target, MRT,
@@ -1193,7 +1190,7 @@ export class RendererManager {
     return this.backgroundFrame;
   }
 
-  /** True when `?q=low|high|ultra` pinned the tier (the automatic downgrade is off). */
+  /** True when the manual profile or a diagnostic override disabled adaptive resolution. */
   get isQualityPinned(): boolean {
     return this.qualityPinned;
   }
@@ -1213,7 +1210,7 @@ export class RendererManager {
       this.pipeline.outputNode = this.outputOf(g);
       this.pipeline.needsUpdate = true;
     }
-    for (const s of this.shafts) s.quality.value = q === 'low' ? 0.5 : 1;
+    for (const s of this.shafts) s.quality.value = SHAFT_QUALITY[q];
     this.applySize(true);
     for (const l of this.qualityListeners) l(q);
   }
@@ -1222,37 +1219,55 @@ export class RendererManager {
     return this.quality === 'ultra';
   }
 
+  private startProfile(): QualityTier {
+    const profile = this.graphics.profile;
+    this.qualityPinned = profile !== 'auto' && profile !== 'ultra';
+    this.rung = profile === 'low' ? this.ladder.length - 1 : profile === 'medium' ? 2 : START_RUNG;
+    this.ultraStep = 0;
+    // A profile change starts a fresh sampling window. TRAA already resolves at the panel's resolution.
+    this.perf.settle = this.perf.acc = this.perf.frames = this.perf.slowWindows = this.perf.fastWindows = 0;
+    this.perf.probeLocked = DEVICE.handheld || this.temporal;
+    return profile === 'auto' ? 'high' : profile;
+  }
+
   /**
-   * Keep rendering during the tier change. Only compile the scene again if the destination needs
-   * different attachments. Each post chain builds its own fullscreen shaders on first use.
-   * Listeners (`onQuality`) get the new tier first, so shadow maps and slab geometry are already in place.
+   * Keep rendering the active profile while preparing a different scene graph. Only commit the
+   * new settings after preparation succeeds. Adjustments to a single option keep Auto's current rung.
    */
-  async setUltra(on: boolean): Promise<void> {
-    if (on === this.ultra || this.switching || !this.scene || !this.camera) return;
-    this.switching = on ? 'ultra' : 'standard';
-    try {
+  async applyGraphics(settings: GraphicsSettings): Promise<void> {
+    if (this.switching) throw new Error('Cambio di qualità già in corso.');
+    const previous = this.graphics;
+    const next = { ...settings };
+    const ultra = next.profile === 'ultra';
+    const changeGraph = ultra !== this.ultra;
+    if (changeGraph && this.scene && this.camera) {
+      this.switching = ultra ? 'ultra' : 'standard';
       try {
-        localStorage.setItem(ULTRA_KEY, on ? 'ultra' : 'standard');
-      } catch {
-        // private mode: the choice lasts for this session
+        if (ultra) this.ultraGraph ??= this.buildUltra();
+        await Promise.all([
+          prepareSlabDetail(ultra ? 'fine' : 'standard'),
+          this.sharedAO ? undefined : this.precompile(this.scene, this.scene, this.camera, this.switching, true),
+        ]);
+      } finally {
+        this.switching = null;
       }
-      const geometry = prepareSlabDetail(on ? 'fine' : 'standard');
-      if (on) this.ultraGraph ??= this.buildUltra();
-      else this.rung = START_RUNG;
-      this.ultraStep = 0;
-      this.perf.acc = this.perf.frames = this.perf.slowWindows = this.perf.fastWindows = 0;
-      this.qualityPinned = false;
-      const scene = this.scene;
-      const camera = this.camera;
-      // Leave the active scene and its shadow maps untouched while the new meshes and
-      // shaders are prepared. Both geometry sets have the same vertex layout.
-      const compiled = this.sharedAO ? Promise.resolve() : this.precompile(scene, scene, camera, this.switching, true);
-      await Promise.all([geometry, compiled.catch(() => undefined)]);
-      this.setQuality(on ? 'ultra' : 'high');
-      this.useGraph(on);
-    } finally {
-      this.switching = null;
     }
+
+    this.graphics = next;
+    if (next.profile !== previous.profile) {
+      const tier = this.startProfile();
+      if (tier !== this.quality) this.setQuality(tier);
+      else this.applySize(true); // switching from Auto to High also restores native resolution
+      if (changeGraph) this.useGraph(ultra);
+    } else if (next.scale !== previous.scale || next.fps !== previous.fps) {
+      this.perf.acc = this.perf.frames = this.perf.slowWindows = this.perf.fastWindows = 0;
+      if (next.scale !== previous.scale) this.applySize(true);
+    }
+  }
+
+  /** Programmatic switch used by the renderer benchmark, independent of stored preferences. */
+  async setUltra(on: boolean): Promise<void> {
+    if (on !== this.ultra) await this.applyGraphics({ ...this.graphics, profile: on ? 'ultra' : 'auto' });
   }
 
   /**
@@ -1307,9 +1322,11 @@ export class RendererManager {
     const avg = f.acc / f.frames;
     f.acc = 0;
     f.frames = 0;
+    // A deliberate 30 fps cap must not look like a slow GPU. Allow for vsync jitter around the cap.
+    const slow = this.graphics.fps ? Math.max(SLOW_FRAME_MS, 1100 / this.graphics.fps) : SLOW_FRAME_MS;
+    f.slowWindows = avg > slow ? f.slowWindows + 1 : 0;
     if (this.ultra) {
       // ULTRA is the player's call: it never switches itself off, it only gives back its supersampling
-      f.slowWindows = avg > SLOW_FRAME_MS ? f.slowWindows + 1 : 0;
       if (f.slowWindows >= 2 && this.ultraStep < (this.temporal ? SCENE_STEPS_ULTRA : ULTRA_SCALES).length - 1) {
         f.slowWindows = 0;
         this.ultraStep++;
@@ -1324,7 +1341,6 @@ export class RendererManager {
       }
       return;
     }
-    f.slowWindows = avg > SLOW_FRAME_MS ? f.slowWindows + 1 : 0;
     f.fastWindows = avg < STEADY_FRAME_MS ? f.fastWindows + 1 : 0;
     if (f.slowWindows >= 2 && this.rung < this.ladder.length - 1) {
       f.slowWindows = 0;
@@ -1417,6 +1433,13 @@ export class RendererManager {
     return this.renderer.domElement;
   }
 
+  /** Scene pixels before temporal reconstruction, using PassNode's rounding convention. */
+  get sceneResolution(): string {
+    const { width, height } = this.canvas;
+    const scale = this.diag.has('nopost') ? 1 : this.sceneScale;
+    return `${Math.floor(width * scale)} × ${Math.floor(height * scale)}`;
+  }
+
   private handleResize(): void {
     this.applySize(false);
   }
@@ -1431,17 +1454,23 @@ export class RendererManager {
     this.aspect.value = w / h;
     // A 4K / Retina laptop panel at full DPR is 6–8 MP through MSAA + bloom: cap the device pixels instead, then
     // apply the ladder's rung (supersampled, native, or one of two reduced scales).
-    // Under TRAA the image keeps the panel's pixels and the ladder sizes the scene it is gathered from.
+    // The user's scale multiplies the profile budget, including in inspect mode.
+    const renderScale = this.graphics.scale / 100;
     let dpr: number;
     if (this.temporal) {
       dpr = this.imageDpr();
-      this.sceneScale = this.fitScene(dpr);
+      // Keep the output sharp while TRAA can reconstruct up to 2×. Below half resolution
+      // shrink the output too, so every slider step still cuts the intended number of pixels.
+      const requested = this.fitScene(dpr) * renderScale;
+      this.sceneScale = Math.max(0.5, requested);
+      dpr *= requested / this.sceneScale;
       this.active?.setScale?.(this.sceneScale);
       setDetail(this.sceneScale);
     } else {
       const scale = SCALE_LADDER[this.rung] ?? 1;
       dpr = this.ultra ? this.ultraDpr() : this.rung === 0 ? this.supersampleDpr() : Math.max(0.6, this.baseDpr() * scale);
       if (this.focus) dpr = Math.max(dpr, this.focusDpr());
+      dpr *= renderScale;
     }
     if (resized || dpr !== this.renderer.getPixelRatio()) {
       this.renderer.setPixelRatio(dpr);

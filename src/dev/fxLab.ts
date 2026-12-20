@@ -9,6 +9,7 @@ import { MusicManager } from '../engine/MusicManager';
 import { ensureFonts } from '../engine/textures';
 import { setSurfaceDetail } from '../engine/materials';
 import { preloadTableTextures } from '../engine/tableTextures';
+import { preloadSlabMaterials } from '../engine/slabMaterials';
 import { slotCenter, pedestalAnchor } from '../engine/layout';
 import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
@@ -117,7 +118,7 @@ export async function runLab(): Promise<void> {
   setSurfaceDetail((rm.isQualityPinned ? rm.quality === 'low' : rm.backend === 'webgl2') ? 'lite' : 'full');
   // the slabs' crystal bends what is behind its edge where a copy of the frame is cheap: WebGPU, under TRAA
   setSlabGlass(rm.backend === 'webgpu' && rm.temporal ? 'refract' : 'lite');
-  await preloadTableTextures();
+  await Promise.all([preloadTableTextures(), preloadSlabMaterials()]);
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
   rm.setupPipeline(sm.scene, sm.rig.camera, sm.shaftLights);
   sm.setVolumetric(rm.volumetric);

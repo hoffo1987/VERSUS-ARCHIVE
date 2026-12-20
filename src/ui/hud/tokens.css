@@ -169,3 +169,25 @@
     --paper-line: rgb(242 237 228 / 0.45);
   }
 }
+
+/* Manual accessibility options add to the operating system defaults. */
+:root[data-reduce-motion] {
+  --dur-press: 0ms;
+  --dur-state: 0ms;
+  --dur-lift: 0ms;
+}
+:root[data-reduce-motion] .va-hud *,
+:root[data-reduce-motion] .va-hud *::before,
+:root[data-reduce-motion] .va-hud *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+:root[data-high-contrast] {
+  --ink-2: #252528;
+  --ink-3: #3F3E3A;
+  --paper-2: #FFFDF8;
+  --paper-3: #E4DFD6;
+  --ink-line: rgb(23 24 28 / 0.4);
+  --paper-line: rgb(242 237 228 / 0.45);
+}

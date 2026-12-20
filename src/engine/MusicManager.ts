@@ -1,7 +1,7 @@
 import { DEVICE } from './device';
 import type { AudioManager } from './AudioManager';
 import { computeTrackNormalizeGain } from './audioLoudness';
-import { FALLBACK_MOODS, PHASE_BEDS, getCharacterTheme, type MoodId, type PhaseBedId } from '../config/musicManifest';
+import { FALLBACK_MOODS, PHASE_BEDS, getCharacterTheme, type CharacterThemeSpec, type PhaseBedId } from '../config/musicManifest';
 
 export interface NowPlaying {
   characterId: string;
@@ -16,11 +16,15 @@ interface CustomManifestEntry {
   artist?: string;
 }
 
-interface DecodedTrack {
+interface Clip {
   buf: AudioBuffer;
-  title: string;
-  artist: string;
-  source: 'custom' | 'itunes' | 'fallback';
+  loopStart: number;
+  loopEnd: number;
+  gain: number;
+}
+
+interface DecodedTrack extends NowPlaying {
+  clip: Clip;
   startOffset: number;
   volume: number;
 }
@@ -28,267 +32,274 @@ interface DecodedTrack {
 interface ActiveVoice {
   src: AudioBufferSourceNode;
   gain: GainNode;
-  stopTimer: number | null;
+}
+
+interface MusicRequest {
+  id: string;
+  /** A request can wait for the user gesture, or for the music to be unmuted. */
+  pending?: () => void;
 }
 
 type TrackListener = (track: NowPlaying | null) => void;
 
 const CUSTOM_MANIFEST_URL = '/assets/themes/custom/manifest.json';
-/** Decoded themes kept (≈10 MB of PCM each): phones keep few, iOS kills tabs that hoard memory. */
-const LRU_LIMIT = DEVICE.handheld ? 6 : 28;
-const CHAR_PLAY_VOLUME = 0.72;
+const THEME_CACHE_BYTES = (DEVICE.handheld ? 48 : 160) * 1024 * 1024;
+const CHAR_PLAY_VOLUME = 0.66;
 
 /**
- * Dual-layer music engine for VERSUS // ARCHIVE:
- *  - Phase ambience beds (`title`, `draft`, `showdown`, `sudden_death`, `victory`) from local CC0 files.
- *  - Character entrance/reveal themes: custom local MP3 overrides -> official 30s Apple/iTunes previews ->
- *    local CC0 mood fallback tracks, with LRU caching, ReplayGain loudness normalization, hover prefetching,
- *    smooth crossfades, seamless bed looping, and automatic phase-bed ducking.
+ * Overlap the outro and intro once, in the private decoded PCM. At loopEnd the
+ * last sample is now the one just before loopStart, in both channels. The audio
+ * thread can repeat that passage even if the tab sleeps or a frame takes 200 ms.
+ * Only the overlap is touched. One-shots retain the recording's natural ending.
+ */
+function prepareClip(buf: AudioBuffer, gain: number, loop: boolean, period?: number): Clip {
+  const { sampleRate, length } = buf;
+  const clip = { buf, gain, loopStart: 0, loopEnd: buf.duration };
+  if (!loop || length < 8) return clip;
+
+  const fallback = length - Math.min(Math.round(1.8 * sampleRate), Math.floor(length / 4));
+  let frames = period ? Math.round(period * sampleRate) : fallback;
+  if (frames < length / 2 || frames >= length - 1) frames = fallback;
+  const overlap = Math.min(length - frames, Math.round(1.6 * sampleRate));
+  // Skip the soft lead of the locally faded beds before bringing the new phrase in.
+  const lead = Math.floor(overlap * 0.2);
+  const span = overlap - lead - 1;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const data = buf.getChannelData(c);
+    for (let i = lead; i < overlap; i++) {
+      const t = (i - lead) / span;
+      const mix = t * t * (3 - 2 * t);
+      data[frames + i] = data[frames + i]! * Math.sqrt(1 - mix) + data[i]! * Math.sqrt(mix);
+    }
+  }
+  clip.loopStart = overlap / sampleRate;
+  clip.loopEnd = (frames + overlap) / sampleRate;
+  return clip;
+}
+
+/** Short equal-power transitions, interruptible at any point in the envelope. */
+function fade(param: AudioParam, to: number, now: number, seconds: number, delay = 0): void {
+  const from = param.value;
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(from, now);
+  if (from === to) return;
+  if (delay > 0) param.setValueAtTime(from, now + delay);
+  // Piecewise ramps also let Safari cancel a partial fade on the next selection.
+  const duration = Math.max(0.03, seconds);
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8;
+    const w = Math.sin(t * Math.PI / 2);
+    const value = Math.sqrt(from * from * (1 - w * w) + to * to * w * w);
+    param.linearRampToValueAtTime(value, now + delay + t * duration);
+  }
+}
+
+function waitForCue(seconds = 0): Promise<void> {
+  return seconds > 0 ? new Promise((resolve) => window.setTimeout(resolve, seconds * 1000)) : Promise.resolve();
+}
+
+/**
+ * Phase beds and character themes share the music bus. A pending selection
+ * only takes over the mix once its recording is decoded and can be heard.
  */
 export class MusicManager {
   private readonly audio: AudioManager;
   private bedDuck: GainNode | null = null;
-  private readonly phaseBuffers = new Map<PhaseBedId, AudioBuffer>();
-  private readonly moodBuffers = new Map<MoodId, AudioBuffer>();
-  private readonly moodGains = new WeakMap<AudioBuffer, number>();
-  private readonly moodLoads = new Map<MoodId, Promise<AudioBuffer | null>>();
-  private readonly charCache = new Map<string, DecodedTrack>();
-  private readonly charLoads = new Map<string, Promise<DecodedTrack | null>>();
+  private readonly phaseLoads = new Map<string, Promise<Clip | null>>();
+  private readonly themeCache = new Map<string, Clip>();
+  private readonly themeLoads = new Map<string, Promise<Clip | null>>();
+  private readonly retryAfter = new Map<string, number>();
+  private cacheBytes = 0;
   private customManifest: Record<string, CustomManifestEntry> = {};
+  private customReady?: Promise<void>;
 
-  private desiredPhase: PhaseBedId | null = null;
-  private desiredPhaseLoop: boolean | undefined = undefined;
+  private phase: (MusicRequest & { id: PhaseBedId; loop: boolean }) | null = null;
+  private character: MusicRequest | null = null;
   private activePhaseVoice: ActiveVoice | null = null;
-  private phaseToken = 0;
-  private phaseStartTimer: number | null = null;
-  private phaseLoopTimer: number | null = null;
-  private bedRestoreTimer: number | null = null;
-
-  private activeCharId: string | null = null;
   private activeCharVoice: ActiveVoice | null = null;
-  private charStartTimer: number | null = null;
-  private charLoopTimer: number | null = null;
-  private playToken = 0;
-  private pendingChar: { id: string; track: DecodedTrack; token: number; fadeIn: number } | null = null;
-
   private nowPlaying: NowPlaying | null = null;
   private readonly trackListeners = new Set<TrackListener>();
-  private initialized = false;
 
   constructor(audio: AudioManager) {
     this.audio = audio;
-    audio.onUnlock(() => this.handleUnlock());
+    const resume = () => {
+      if (!this.audible || this.audio.context?.state !== 'running') return;
+      for (const request of [this.phase, this.character]) {
+        if (!request?.pending) continue;
+        const launch = request.pending;
+        request.pending = undefined;
+        launch();
+      }
+    };
+    audio.onUnlock(resume);
+    audio.onChange(resume);
+  }
+
+  private get audible(): boolean {
+    return !this.audio.muted && !this.audio.musicMuted && this.audio.musicVolume > 0;
+  }
+
+  private whenAudible(request: MusicRequest, action: () => void): void {
+    if (this.audible && this.audio.context?.state === 'running') action();
+    else request.pending = action;
   }
 
   private ensureBedDuck(): GainNode | null {
-    const ctx = this.audio.context;
+    if (this.bedDuck) return this.bedDuck;
     const input = this.audio.musicInput;
+    const ctx = this.audio.context;
     if (!ctx || !input) return null;
-    if (!this.bedDuck) {
-      const g = ctx.createGain();
-      g.gain.value = this.activeCharId ? 0.0001 : 1;
-      g.connect(input);
-      this.bedDuck = g;
-    }
+    this.bedDuck = ctx.createGain();
+    this.bedDuck.connect(input);
     return this.bedDuck;
   }
 
-  /** Load custom theme index + 5 local phase beds. Non-blocking for remote character themes. */
+  /** Warm the menu first. The other beds are requested as the match progresses. */
   async init(): Promise<void> {
-    if (this.initialized) return;
-    this.initialized = true;
-    this.ensureBedDuck();
+    if (!this.ensureBedDuck()) return;
+    this.customReady ??= this.loadCustomManifest();
+    await Promise.all([this.customReady, this.audible ? this.getPhase('title') : null]);
+  }
 
-    const loadCustom = fetch(CUSTOM_MANIFEST_URL)
-      .then(async (r) => {
-        if (!r.ok) return;
-        const json = (await r.json()) as Record<string, CustomManifestEntry>;
-        if (json && typeof json === 'object') this.customManifest = json;
-      })
-      .catch(() => {
-        /* ignore missing custom manifest */
-      });
-
-    const loadBeds = Promise.all(
-      (Object.keys(PHASE_BEDS) as PhaseBedId[]).map(async (id) => {
-        const buf = await this.fetchAndDecode(PHASE_BEDS[id].url);
-        if (buf) this.phaseBuffers.set(id, buf);
-      }),
-    );
-
-    await Promise.all([loadCustom, loadBeds]);
-    // If playPhase was requested before the buffer finished decoding, start it now
-    if (
-      this.desiredPhase &&
-      !this.activePhaseVoice &&
-      this.phaseStartTimer === null &&
-      this.audio.context?.state === 'running'
-    ) {
-      this.startPhaseInternal(this.desiredPhase, 0.9, this.desiredPhaseLoop, this.phaseToken);
+  private async loadCustomManifest(): Promise<void> {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 2500);
+    try {
+      const res = await fetch(CUSTOM_MANIFEST_URL, { signal: controller.signal });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json && typeof json === 'object') this.customManifest = json;
+    } catch {
+      /* optional local overrides */
+    } finally {
+      window.clearTimeout(timer);
     }
   }
 
-  private handleUnlock(): void {
-    if (this.desiredPhase && !this.activePhaseVoice && this.phaseStartTimer === null) {
-      this.startPhaseInternal(this.desiredPhase, 1.0, this.desiredPhaseLoop, this.phaseToken);
-    }
-    if (
-      this.pendingChar &&
-      this.pendingChar.token === this.playToken &&
-      this.pendingChar.id === this.activeCharId
-    ) {
-      const pending = this.pendingChar;
-      this.pendingChar = null;
-      this.startCharacterVoice(pending.id, pending.track, pending.token, pending.fadeIn);
-      this.emitTrack({
-        characterId: pending.id,
-        title: pending.track.title,
-        artist: pending.track.artist,
-        source: pending.track.source,
-      });
-    }
-  }
-
-  private async fetchAndDecode(url: string): Promise<AudioBuffer | null> {
-    this.audio.musicInput; // ensure AudioContext exists
+  /** The preview and any URL refresh share a single deadline. Local files get more time. */
+  private async fetchAndDecode(url: string, preview?: CharacterThemeSpec): Promise<AudioBuffer | null> {
     const ctx = this.audio.context;
     if (!ctx) return null;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(() => controller.abort(), preview ? 1650 : 10000);
+    const decode = async (path: string) => {
+      try {
+        const res = await fetch(path, { signal });
+        if (!res.ok) return null;
+        return await ctx.decodeAudioData(await res.arrayBuffer());
+      } catch {
+        return null;
+      }
+    };
     try {
-      const res = await fetch(url);
-      if (!res.ok) return null;
-      const arr = await res.arrayBuffer();
-      return await ctx.decodeAudioData(arr);
-    } catch {
-      return null;
-    }
-  }
-
-  private async getMoodBuffer(mood: MoodId): Promise<AudioBuffer | null> {
-    const cached = this.moodBuffers.get(mood);
-    if (cached) return cached;
-    const inflight = this.moodLoads.get(mood);
-    if (inflight) return inflight;
-    const p = this.fetchAndDecode(FALLBACK_MOODS[mood].url).then((buf) => {
-      this.moodLoads.delete(mood);
-      if (buf) this.moodBuffers.set(mood, buf);
-      return buf;
-    });
-    this.moodLoads.set(mood, p);
-    return p;
-  }
-
-  private async refreshItunesPreview(trackId: number, country?: string): Promise<string | null> {
-    try {
-      const qs = country ? `&country=${encodeURIComponent(country)}` : '';
-      const res = await fetch(`https://itunes.apple.com/lookup?id=${trackId}${qs}`);
+      const buf = await decode(url);
+      if (buf || !preview?.trackId || signal.aborted) return buf;
+      const qs = preview.country ? `&country=${encodeURIComponent(preview.country)}` : '';
+      const res = await fetch(`https://itunes.apple.com/lookup?id=${preview.trackId}${qs}`, { signal });
       if (!res.ok) return null;
       const json = (await res.json()) as { results?: { previewUrl?: string }[] };
-      const url = json.results?.[0]?.previewUrl;
-      return typeof url === 'string' && url.startsWith('https://') ? url : null;
+      const fresh = json.results?.[0]?.previewUrl;
+      if (!fresh?.startsWith('https://') || fresh === url) return null;
+      return await decode(fresh);
     } catch {
       return null;
+    } finally {
+      window.clearTimeout(timer);
     }
   }
 
-  private cacheSet(id: string, track: DecodedTrack): void {
-    if (this.charCache.has(id)) this.charCache.delete(id);
-    this.charCache.set(id, track);
-    while (this.charCache.size > LRU_LIMIT) {
-      const oldest = this.charCache.keys().next().value;
-      if (!oldest) break;
-      this.charCache.delete(oldest);
-    }
-  }
-
-  private async loadCharacterTrack(id: string): Promise<DecodedTrack | null> {
-    const cached = this.charCache.get(id);
+  private getPhase(id: PhaseBedId, loop = PHASE_BEDS[id].loop): Promise<Clip | null> {
+    const key = `${id}:${loop}`;
+    const cached = this.phaseLoads.get(key);
     if (cached) {
-      // refresh LRU position
-      this.charCache.delete(id);
-      this.charCache.set(id, cached);
+      this.phaseLoads.delete(key);
+      this.phaseLoads.set(key, cached);
       return cached;
     }
-    const inflight = this.charLoads.get(id);
-    if (inflight) return inflight;
-
-    const task = (async (): Promise<DecodedTrack | null> => {
-      try {
-        const spec = await getCharacterTheme(id);
-        const custom = this.customManifest[id];
-        if (custom?.url) {
-          const buf = await this.fetchAndDecode(custom.url);
-          if (buf) {
-            const normGain = computeTrackNormalizeGain(buf);
-            const tr: DecodedTrack = {
-              buf,
-              title: custom.title || spec.title || id,
-              artist: custom.artist || 'Traccia locale',
-              source: 'custom',
-              startOffset: spec.startOffset ?? 0,
-              volume: CHAR_PLAY_VOLUME * normGain,
-            };
-            this.cacheSet(id, tr);
-            return tr;
-          }
-        }
-
-        if (spec.previewUrl) {
-          let buf = await this.fetchAndDecode(spec.previewUrl);
-          if (!buf && spec.trackId) {
-            const freshUrl = await this.refreshItunesPreview(spec.trackId, spec.country);
-            if (freshUrl) buf = await this.fetchAndDecode(freshUrl);
-          }
-          if (buf) {
-            const normGain = computeTrackNormalizeGain(buf);
-            const tr: DecodedTrack = {
-              buf,
-              title: spec.title || 'Tema Personaggio',
-              artist: spec.artist || 'Soundtrack',
-              source: 'itunes',
-              startOffset: spec.startOffset ?? 0,
-              volume: CHAR_PLAY_VOLUME * normGain,
-            };
-            this.cacheSet(id, tr);
-            return tr;
-          }
-        }
-
-        const mood = FALLBACK_MOODS[spec.mood] ? spec.mood : 'epic_boss';
-        const fallbackBuf = await this.getMoodBuffer(mood);
-        if (fallbackBuf) {
-          const moodDef = FALLBACK_MOODS[mood];
-          // Several characters can share the same decoded recording.
-          const normGain = this.moodGains.get(fallbackBuf) ?? computeTrackNormalizeGain(fallbackBuf);
-          this.moodGains.set(fallbackBuf, normGain);
-          const tr: DecodedTrack = {
-            buf: fallbackBuf,
-            title: moodDef.label,
-            artist: 'Archivio Cinetico',
-            source: 'fallback',
-            startOffset: 0,
-            volume: moodDef.volume * normGain,
-          };
-          this.cacheSet(id, tr);
-          return tr;
-        }
-        return null;
-      } finally {
-        this.charLoads.delete(id);
-      }
-    })();
-
-    this.charLoads.set(id, task);
+    const def = PHASE_BEDS[id];
+    const task: Promise<Clip | null> = this.fetchAndDecode(def.url).then((buf) => {
+      if (buf) return prepareClip(buf, 1, loop, def.period);
+      if (this.phaseLoads.get(key) === task) this.phaseLoads.delete(key);
+      return null;
+    });
+    this.phaseLoads.set(key, task);
+    // On a phone, keep at most the current bed plus the two possible endings.
+    if (DEVICE.handheld && this.phaseLoads.size > 3) {
+      const oldest = this.phaseLoads.keys().next().value;
+      if (oldest) this.phaseLoads.delete(oldest);
+    }
     return task;
   }
 
-  /** Warm cache in background before a character card appears. */
+  /** Shared previews and local fallback recordings each occupy one LRU entry, keyed by URL. */
+  private async getTheme(url: string, period?: number, preview?: CharacterThemeSpec): Promise<Clip | null> {
+    const cached = this.themeCache.get(url);
+    if (cached) {
+      this.themeCache.delete(url);
+      this.themeCache.set(url, cached);
+      return cached;
+    }
+    const inflight = this.themeLoads.get(url);
+    if (inflight) return inflight;
+    if ((this.retryAfter.get(url) ?? 0) > Date.now()) return null;
+
+    const task = this.fetchAndDecode(url, preview).then((buf) => {
+      this.themeLoads.delete(url);
+      if (!buf) {
+        this.retryAfter.set(url, Date.now() + 30000);
+        return null;
+      }
+      this.retryAfter.delete(url);
+      const clip = prepareClip(buf, computeTrackNormalizeGain(buf), true, period);
+      const bytes = buf.length * buf.numberOfChannels * 4;
+      if (bytes <= THEME_CACHE_BYTES) {
+        this.themeCache.set(url, clip);
+        this.cacheBytes += bytes;
+        for (const [key, old] of this.themeCache) {
+          if (this.cacheBytes <= THEME_CACHE_BYTES) break;
+          this.cacheBytes -= old.buf.length * old.buf.numberOfChannels * 4;
+          this.themeCache.delete(key);
+        }
+      }
+      return clip;
+    });
+    this.themeLoads.set(url, task);
+    return task;
+  }
+
+  private async loadCharacterTrack(id: string): Promise<DecodedTrack | null> {
+    const [spec] = await Promise.all([getCharacterTheme(id), this.customReady]);
+    const custom = this.customManifest[id];
+    if (custom?.url) {
+      const clip = await this.getTheme(custom.url);
+      if (clip) return {
+        characterId: id, clip, source: 'custom', title: custom.title || spec.title || id,
+        artist: custom.artist || 'Traccia locale', startOffset: spec.startOffset ?? 0, volume: CHAR_PLAY_VOLUME,
+      };
+    }
+    if (spec.previewUrl) {
+      const clip = await this.getTheme(spec.previewUrl, undefined, spec);
+      if (clip) return {
+        characterId: id, clip, source: 'itunes', title: spec.title || 'Tema Personaggio',
+        artist: spec.artist || 'Soundtrack', startOffset: spec.startOffset ?? 0, volume: CHAR_PLAY_VOLUME,
+      };
+    }
+    const mood = FALLBACK_MOODS[spec.mood] ?? FALLBACK_MOODS.epic_boss;
+    const clip = await this.getTheme(mood.url, mood.period);
+    return clip && {
+      characterId: id, clip, source: 'fallback', title: mood.label, artist: 'Archivio Cinetico',
+      startOffset: 0, volume: mood.volume,
+    };
+  }
+
   prefetchCharacter(id: string): void {
-    if (!id || this.charCache.has(id) || this.charLoads.has(id)) return;
+    if (!id || !this.audible || this.themeLoads.size >= (DEVICE.handheld ? 2 : 4)) return;
     void this.loadCharacterTrack(id);
   }
 
   get currentCharacterId(): string | null {
-    return this.activeCharId;
+    return this.character?.id ?? null;
   }
 
   get currentTrack(): NowPlaying | null {
@@ -306,315 +317,146 @@ export class MusicManager {
     for (const l of this.trackListeners) l(track);
   }
 
-  private stopVoice(voice: ActiveVoice | null, fadeSec: number): void {
-    if (!voice) return;
-    if (voice.stopTimer !== null) {
-      window.clearTimeout(voice.stopTimer);
-      voice.stopTimer = null;
-    }
-    const ctx = this.audio.context;
-    if (!ctx) return;
-    const t = ctx.currentTime;
-    const fade = Math.max(0.03, fadeSec);
-    voice.gain.gain.cancelScheduledValues(t);
-    voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), t);
-    voice.gain.gain.linearRampToValueAtTime(0.0001, t + fade);
-    try {
-      voice.src.stop(t + fade + 0.02);
-    } catch {
-      /* already stopped */
-    }
-  }
-
-  private setBedDuck(target: number, durationSec: number): void {
-    const ctx = this.audio.context;
-    const node = this.ensureBedDuck();
-    if (!ctx || !node) return;
-    const t = ctx.currentTime;
-    node.gain.cancelScheduledValues(t);
-    node.gain.setValueAtTime(Math.max(0.0001, node.gain.value), t);
-    node.gain.linearRampToValueAtTime(Math.max(0.0001, target), t + Math.max(0.05, durationSec));
-  }
-
-  /* ── Character Theme Playback ────────────────────────────── */
-
-  playCharacter(
-    id: string,
-    opts: { delay?: number; fadeIn?: number; duck?: number; duckHold?: number } = {},
-  ): void {
-    if (id === this.activeCharId && (this.activeCharVoice || this.charStartTimer !== null)) {
-      return;
-    }
-
-    if (this.charStartTimer !== null) {
-      window.clearTimeout(this.charStartTimer);
-      this.charStartTimer = null;
-    }
-    if (this.charLoopTimer !== null) {
-      window.clearTimeout(this.charLoopTimer);
-      this.charLoopTimer = null;
-    }
-    if (this.bedRestoreTimer !== null) {
-      window.clearTimeout(this.bedRestoreTimer);
-      this.bedRestoreTimer = null;
-    }
-
-    const token = ++this.playToken;
-    this.activeCharId = id;
-    this.pendingChar = null;
-
-    // Fade previous character theme cleanly & lower background phase bed
-    if (this.activeCharVoice) {
-      this.stopVoice(this.activeCharVoice, 0.35);
-      this.activeCharVoice = null;
-    }
-    this.setBedDuck(0.0001, 0.45);
-
-    if (opts.duck !== undefined && opts.duck < 1) {
-      this.audio.duckMusic(opts.duck, opts.duckHold ?? 0.85, 0.04, 0.65);
-    }
-
-    const delayMs = Math.max(0, (opts.delay ?? 0) * 1000);
-    const trackPromise = this.loadCharacterTrack(id);
-
-    const launch = async () => {
-      this.charStartTimer = null;
-      const track = await trackPromise;
-      if (token !== this.playToken || this.activeCharId !== id) return;
-      if (!track) {
-        this.emitTrack(null);
-        return;
-      }
-      const ctx = this.audio.context;
-      const input = this.audio.musicInput;
-      if (!ctx || !input || ctx.state !== 'running') {
-        this.pendingChar = { id, track, token, fadeIn: opts.fadeIn ?? 0.35 };
-        return;
-      }
-      this.pendingChar = null;
-      this.startCharacterVoice(id, track, token, opts.fadeIn ?? 0.35);
-      this.emitTrack({
-        characterId: id,
-        title: track.title,
-        artist: track.artist,
-        source: track.source,
-      });
-    };
-
-    if (delayMs > 0) {
-      this.charStartTimer = window.setTimeout(() => void launch(), delayMs);
-    } else {
-      void launch();
-    }
-  }
-
-  private startCharacterVoice(id: string, track: DecodedTrack, token: number, fadeIn: number): void {
-    const ctx = this.audio.context;
-    const input = this.audio.musicInput;
-    if (!ctx || !input || token !== this.playToken) return;
-
+  private startVoice(
+    ctx: AudioContext, input: AudioNode, clip: Clip, volume: number, fadeIn: number, loop: boolean, offset = 0,
+  ): ActiveVoice {
     const src = ctx.createBufferSource();
-    src.buffer = track.buf;
-    const gain = ctx.createGain();
-    const now = ctx.currentTime;
-    const offset = Math.max(0, Math.min(Math.max(0, track.buf.duration - 2), track.startOffset));
-    const playDur = Math.max(1, track.buf.duration - offset);
-    const fadeOutTail = Math.min(1.6, playDur * 0.25);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(track.volume, now + Math.max(0.05, fadeIn));
-    if (playDur > fadeIn + fadeOutTail + 0.2) {
-      gain.gain.setValueAtTime(track.volume, now + playDur - fadeOutTail);
-      gain.gain.linearRampToValueAtTime(0.0001, now + playDur);
+    src.buffer = clip.buf;
+    src.loop = loop;
+    if (loop) {
+      src.loopStart = clip.loopStart;
+      src.loopEnd = clip.loopEnd;
     }
-
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    fade(gain.gain, clip.gain * volume, ctx.currentTime, fadeIn);
     src.connect(gain);
     gain.connect(input);
-    src.start(now, offset);
-
-    const voice: ActiveVoice = { src, gain, stopTimer: null };
-    this.activeCharVoice = voice;
-    src.onended = () => {
-      src.disconnect();
-      gain.disconnect();
-      if (this.activeCharVoice === voice) this.activeCharVoice = null;
-    };
-
-    // Seamless self-crossfade loop if the player lingers longer than the 30s preview
-    const loopAfterMs = Math.max(2000, (playDur - 1.6) * 1000);
-    this.charLoopTimer = window.setTimeout(() => {
-      if (token !== this.playToken || this.activeCharId !== id) return;
-      this.stopVoice(voice, 1.4);
-      this.startCharacterVoice(id, { ...track, startOffset: 0 }, token, 1.4);
-    }, loopAfterMs);
-  }
-
-  stopCharacter(fadeSec = 0.65, restoreBedDelaySec?: number): void {
-    this.playToken++;
-    if (this.charStartTimer !== null) {
-      window.clearTimeout(this.charStartTimer);
-      this.charStartTimer = null;
-    }
-    if (this.charLoopTimer !== null) {
-      window.clearTimeout(this.charLoopTimer);
-      this.charLoopTimer = null;
-    }
-    if (this.bedRestoreTimer !== null) {
-      window.clearTimeout(this.bedRestoreTimer);
-      this.bedRestoreTimer = null;
-    }
-    this.activeCharId = null;
-    this.pendingChar = null;
-    if (this.activeCharVoice) {
-      this.stopVoice(this.activeCharVoice, fadeSec);
-      this.activeCharVoice = null;
-    }
-    this.emitTrack(null);
-    if (this.desiredPhase) {
-      const restoreDelay = restoreBedDelaySec ?? (this.desiredPhase === 'draft' ? 1.25 : 0.1);
-      if (restoreDelay <= 0) {
-        this.setBedDuck(1, 0.9);
-      } else {
-        this.bedRestoreTimer = window.setTimeout(() => {
-          this.bedRestoreTimer = null;
-          if (!this.activeCharId && this.desiredPhase) this.setBedDuck(1, 1.0);
-        }, restoreDelay * 1000);
-      }
-    }
-  }
-
-  /* ── Phase Ambience Beds ─────────────────────────────────── */
-
-  playPhase(phase: PhaseBedId, opts: { fadeIn?: number; loop?: boolean; delay?: number } = {}): void {
-    const delaySec = Math.max(0, opts.delay ?? 0);
-    if (
-      this.desiredPhase === phase &&
-      this.desiredPhaseLoop === opts.loop &&
-      (this.activePhaseVoice || this.phaseStartTimer !== null) &&
-      delaySec === 0
-    ) {
-      return;
-    }
-
-    if (this.phaseStartTimer !== null) {
-      window.clearTimeout(this.phaseStartTimer);
-      this.phaseStartTimer = null;
-    }
-    if (this.phaseLoopTimer !== null) {
-      window.clearTimeout(this.phaseLoopTimer);
-      this.phaseLoopTimer = null;
-    }
-
-    const token = ++this.phaseToken;
-    this.desiredPhase = phase;
-    this.desiredPhaseLoop = opts.loop;
-
-    if (delaySec > 0) {
-      if (this.activePhaseVoice) {
-        this.stopVoice(this.activePhaseVoice, Math.min(0.65, delaySec));
-        this.activePhaseVoice = null;
-      }
-      this.phaseStartTimer = window.setTimeout(() => {
-        this.phaseStartTimer = null;
-        if (token !== this.phaseToken || this.desiredPhase !== phase) return;
-        if (this.audio.context?.state === 'running') {
-          this.startPhaseInternal(phase, opts.fadeIn ?? 0.9, opts.loop, token);
-        }
-      }, delaySec * 1000);
-      return;
-    }
-
-    if (this.audio.context?.state !== 'running') return;
-    this.startPhaseInternal(phase, opts.fadeIn ?? 0.9, opts.loop, token);
-  }
-
-  private startPhaseInternal(
-    phase: PhaseBedId,
-    fadeIn: number,
-    loopOverride: boolean | undefined,
-    token: number,
-    startOffset = 0,
-  ): void {
-    if (token !== this.phaseToken) return;
-    const ctx = this.audio.context;
-    const bedDuck = this.ensureBedDuck();
-    const buf = this.phaseBuffers.get(phase);
-    if (!ctx || !bedDuck || !buf || ctx.state !== 'running') return;
-
-    if (this.phaseLoopTimer !== null) {
-      window.clearTimeout(this.phaseLoopTimer);
-      this.phaseLoopTimer = null;
-    }
-    if (this.activePhaseVoice) {
-      this.stopVoice(this.activePhaseVoice, Math.max(0.65, fadeIn));
-      this.activePhaseVoice = null;
-    }
-
-    const def = PHASE_BEDS[phase];
-    const shouldLoop = loopOverride ?? def.loop;
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = false;
-
-    const gain = ctx.createGain();
-    const now = ctx.currentTime;
-    const effectiveOffset = startOffset > 0 && buf.duration > startOffset + 2 ? startOffset : 0;
-    const playDur = Math.max(1, buf.duration - effectiveOffset);
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(def.volume, now + Math.max(0.08, fadeIn));
-    if (!shouldLoop) {
-      const fadeOutTail = Math.min(1.6, playDur * 0.25);
-      if (playDur > fadeIn + fadeOutTail + 0.2) {
-        gain.gain.setValueAtTime(def.volume, now + playDur - fadeOutTail);
-        gain.gain.linearRampToValueAtTime(0.0001, now + playDur);
-      }
-    }
-
-    src.connect(gain);
-    gain.connect(bedDuck);
-    if (effectiveOffset > 0) src.start(now, effectiveOffset);
-    else src.start(now);
-
-    const voice: ActiveVoice = { src, gain, stopTimer: null };
-    this.activePhaseVoice = voice;
+    const voice = { src, gain };
+    const phase = this.phase;
     src.onended = () => {
       src.disconnect();
       gain.disconnect();
       if (this.activePhaseVoice === voice) {
         this.activePhaseVoice = null;
-        if (!shouldLoop && this.desiredPhase === phase && token === this.phaseToken) {
-          this.desiredPhase = null;
-        }
+        if (phase === this.phase) this.phase = null;
       }
     };
+    src.start(ctx.currentTime, Math.max(0, Math.min(clip.loopEnd - 2, offset)));
+    return voice;
+  }
 
-    if (shouldLoop) {
-      const xfade = Math.min(2.0, playDur * 0.18);
-      const nextAfterMs = Math.max(2000, (playDur - xfade) * 1000);
-      this.phaseLoopTimer = window.setTimeout(() => {
-        this.phaseLoopTimer = null;
-        if (token !== this.phaseToken || this.desiredPhase !== phase) return;
-        this.startPhaseInternal(phase, xfade, loopOverride, token, 0.06);
-      }, nextAfterMs);
+  private stopVoice(voice: ActiveVoice | null, seconds: number): void {
+    const ctx = this.audio.context;
+    if (!voice || !ctx) return;
+    const t = ctx.currentTime;
+    const duration = Math.max(0.03, seconds);
+    fade(voice.gain.gain, 0, t, duration);
+    voice.src.stop(t + duration + 0.01);
+  }
+
+  playCharacter(
+    id: string,
+    opts: { delay?: number; fadeIn?: number; duck?: number; duckHold?: number } = {},
+  ): void {
+    if (id === this.character?.id) return;
+    // A previous selection must not resurface while unmuting on a different card.
+    if (!this.audible && this.activeCharVoice) this.stopCharacter(0.08);
+    const request: MusicRequest = { id };
+    this.character = request;
+    if (opts.duck !== undefined && opts.duck < 1) {
+      this.audio.duckMusic(opts.duck, opts.duckHold ?? 0.85, 0.04, 0.65);
+    }
+
+    // Leave the bed (or the preceding theme) up until the replacement is ready.
+    const cue = waitForCue(opts.delay);
+    this.whenAudible(request, () => {
+      void Promise.all([this.loadCharacterTrack(id), cue]).then(([track]) => {
+        if (request !== this.character) return;
+        if (!track) {
+          this.stopCharacter(0.35, 0);
+          return;
+        }
+        this.whenAudible(request, () => this.startCharacterVoice(track, opts.fadeIn ?? 0.35));
+      });
+    });
+  }
+
+  private startCharacterVoice(track: DecodedTrack, fadeIn: number): void {
+    const ctx = this.audio.context;
+    const input = this.audio.musicInput;
+    const bed = this.ensureBedDuck();
+    if (!ctx || !input || !bed) return;
+
+    // Consecutive characters can share a recording: carry its phrase through the cut.
+    if (this.activeCharVoice?.src.buffer !== track.clip.buf) {
+      this.stopVoice(this.activeCharVoice, fadeIn);
+      fade(bed.gain, 0, ctx.currentTime, fadeIn);
+      this.activeCharVoice = this.startVoice(ctx, input, track.clip, track.volume, fadeIn, true, track.startOffset);
+    }
+    const { characterId, title, artist, source } = track;
+    this.emitTrack({ characterId, title, artist, source });
+  }
+
+  stopCharacter(fadeSec = 0.65, restoreBedDelaySec = 0): void {
+    this.character = null;
+    this.stopVoice(this.activeCharVoice, fadeSec);
+    this.activeCharVoice = null;
+    this.emitTrack(null);
+    const ctx = this.audio.context;
+    if (ctx && this.bedDuck) {
+      // Reset even with no phase selected: the next visit to the menu must be audible.
+      const duration = this.phase?.id === 'draft' ? Math.max(fadeSec, 1.15) : fadeSec;
+      fade(this.bedDuck.gain, 1, ctx.currentTime, duration, Math.max(0, restoreBedDelaySec));
+    }
+  }
+
+  playPhase(phase: PhaseBedId, opts: { fadeIn?: number; loop?: boolean; delay?: number } = {}): void {
+    const def = PHASE_BEDS[phase];
+    const loop = opts.loop ?? def.loop;
+    if (this.phase?.id === phase && this.phase.loop === loop && !opts.delay) return;
+
+    // The lead-in makes room for the phase stinger. With music alone, crossfade straight through.
+    const delay = this.audio.sfxMuted ? 0 : Math.max(0, opts.delay ?? 0);
+    const fadeIn = opts.fadeIn ?? 0.9;
+    const request = { id: phase, loop };
+    this.phase = request;
+    if (delay > 0 || !this.audible) {
+      this.stopVoice(this.activePhaseVoice, this.audible ? Math.min(0.65, delay) : 0.08);
+      this.activePhaseVoice = null;
+    }
+
+    const cue = waitForCue(delay);
+    this.whenAudible(request, () => {
+      void Promise.all([this.getPhase(phase, loop), cue]).then(([clip]) => {
+        if (request !== this.phase) return;
+        if (!clip) {
+          this.stopPhase();
+          return;
+        }
+        this.whenAudible(request, () => this.startPhaseVoice(phase, clip, fadeIn, loop));
+      });
+    });
+  }
+
+  private startPhaseVoice(phase: PhaseBedId, clip: Clip, fadeIn: number, loop: boolean): void {
+    const ctx = this.audio.context;
+    const bed = this.ensureBedDuck();
+    if (!ctx || !bed) return;
+    this.stopVoice(this.activePhaseVoice, fadeIn);
+    if (!this.activeCharVoice) fade(bed.gain, 1, ctx.currentTime, 0.15);
+    this.activePhaseVoice = this.startVoice(ctx, bed, clip, PHASE_BEDS[phase].volume, fadeIn, loop);
+    if (phase === 'title') void this.getPhase('draft');
+    if (phase === 'draft') void this.getPhase('showdown');
+    if (phase === 'showdown') {
+      void this.getPhase('sudden_death');
+      void this.getPhase('victory');
     }
   }
 
   stopPhase(fadeOut = 0.55): void {
-    this.phaseToken++;
-    if (this.phaseStartTimer !== null) {
-      window.clearTimeout(this.phaseStartTimer);
-      this.phaseStartTimer = null;
-    }
-    if (this.phaseLoopTimer !== null) {
-      window.clearTimeout(this.phaseLoopTimer);
-      this.phaseLoopTimer = null;
-    }
-    this.desiredPhase = null;
-    this.desiredPhaseLoop = undefined;
-    if (this.activePhaseVoice) {
-      this.stopVoice(this.activePhaseVoice, fadeOut);
-      this.activePhaseVoice = null;
-    }
+    this.phase = null;
+    this.stopVoice(this.activePhaseVoice, fadeOut);
+    this.activePhaseVoice = null;
   }
 }

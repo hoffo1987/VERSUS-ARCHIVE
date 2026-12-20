@@ -1,14 +1,57 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, cos, dot, float, length, luminance, max, mix, modelPosition, modelWorldMatrixInverse, normalize,
+  Fn, If, abs, cos, dot, float, fract, length, luminance, max, min, mix, modelPosition, modelWorldMatrixInverse, normalize,
   positionLocal, renderGroup, smoothstep, sqrt, step, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
-import { detailFade, getSurfaceDetail } from './materials';
+import { aaLine, detailFade, getSurfaceDetail } from './materials';
 import { WINDOW } from './slabParts';
 
 type F = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
+
+/** A different screen is cut into the paper for each medium. Distances are
+ * measured on the print, so dots stay circular and the tracks turn at 45°.
+ * The choice is uniform across a draw. No extra texture or shader permutation. */
+export function stockScreen(medium: string | undefined, at: V2, faceDistance: F, footprint: F): F {
+  const kind = uniform(medium === 'anime' ? 1 : medium === 'game' ? 2 : 0);
+  const size = vec2(WINDOW.w, WINDOW.h);
+  const p = at.mul(size);
+  const fade = detailFade(footprint, 50);
+  return Fn(() => {
+    const ink = float(0).toVar();
+    If(kind.equal(1), () => {
+      // Staggered fans. The arc closer to the viewer covers the base of
+      // the fan above it. Five concentric strokes in each scallop.
+      const q = p.mul(vec2(6, 24));
+      const x = abs(fract(q.x.add(q.y.floor().mul(0.5))).sub(0.5));
+      const y = fract(q.y).mul(0.25);
+      const lower = length(vec2(float(0.5).sub(x), y.add(0.25)));
+      const radius = mix(length(vec2(x, y)), lower, step(lower, 0.5));
+      const stroke = aaLine(abs(fract(radius.mul(10).add(0.58)).sub(0.5)), 0.16);
+      ink.assign(stroke.mul(smoothstep(0.16, 0.52, faceDistance)).mul(0.038));
+    }).ElseIf(kind.equal(2), () => {
+      // Four pairs of circuit traces leading to open solder pads. The
+      // negative space between the terminals leaves the sides of the head clear.
+      const q = float(0.5).sub(abs(at.sub(0.5))).mul(size);
+      const rail = min(min(q.x, q.y), q.x.add(q.y).sub(0.11).mul(0.5));
+      const index = rail.sub(0.039).div(0.023).add(0.5).floor().clamp(0, 3);
+      const d = rail.sub(index.mul(0.023).add(0.039));
+      const end = max(q.x, q.y).sub(0.345).add(index.mul(0.033));
+      const trace = aaLine(abs(d), 0.0026).mul(step(end, -0.007));
+      const pad = aaLine(abs(length(vec2(d, end)).sub(0.0065)), 0.0028);
+      ink.assign(max(trace, pad).mul(0.15));
+    }).Else(() => {
+      // Tilt the comic screen away from the straight edges of the print.
+      const grid = vec2(dot(p, vec2(0.866, 0.5)), dot(p, vec2(-0.5, 0.866))).mul(34);
+      const d = length(fract(grid).sub(0.5));
+      const r = smoothstep(0.08, 0.82, faceDistance).mul(0.32).add(0.045);
+      const aa = footprint.mul(19).max(0.025);
+      ink.assign(float(1).sub(smoothstep(r.sub(aa), r.add(aa), d)).mul(0.081));
+    });
+    return ink.mul(fade);
+  })() as F;
+}
 
 /** Live positions of the vault fixtures. These lamps are parented directly to the scene or an identity group. */
 const lamp = () => uniform(new THREE.Vector3()).setGroup(renderGroup);

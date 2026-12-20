@@ -1,6 +1,6 @@
 import type { AudioManager } from '../../engine/AudioManager';
 import type { MusicManager, NowPlaying } from '../../engine/MusicManager';
-import { flag, h, renderRichText, setText, setVar } from './dom';
+import { flag, h, renderRichText, setText } from './dom';
 import { icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
 import { DEVICE } from '../../engine/device';
@@ -124,7 +124,7 @@ export class SystemCorner {
 }
 
 /**
- * «Schermo intero»: one state, any number of switches (the corner key on the title of a handheld, the pause sheet).
+ * «Schermo intero»: one state for the corner key on a handheld and the settings switch.
  * With the Fullscreen API the switch toggles it (and remembers the choice); on the iPhone, where Safari keeps its
  * bars for pages, it explains the home-screen route instead (`onHomescreen`). Installed, it is never shown.
  */
@@ -160,7 +160,6 @@ export class FullscreenControl {
     btn.setAttribute('role', 'switch');
     this.switches.push({ btn, word });
     btn.addEventListener('click', () => {
-      btn.blur();
       this.onClickSfx();
       if (fullscreenMode() === 'homescreen') this.onHomescreen();
       else void toggleFullscreen().then(() => this.sync());
@@ -179,256 +178,10 @@ export class FullscreenControl {
     for (const { btn, word } of this.switches) {
       btn.setAttribute('aria-checked', String(on));
       flag(btn, 'is-on', on);
-      // the pause sheet only offers the real switch (the iPhone explanation is a sheet of its own)
-      if (btn.closest('.va-card')) flag(btn, 'va-hidden', fullscreenMode() !== 'api');
       if (word) setText(word, on ? 'Schermo intero attivo' : 'Schermo intero');
     }
     flag(this.corner, 'is-on', on);
   }
-}
-
-export interface AudioControlSnapshot {
-  muted: boolean;
-  volume: number;
-  musicMuted: boolean;
-  musicVolume: number;
-}
-
-type AudioStateListener = (muted: boolean, volume: number, musicMuted: boolean, musicVolume: number) => void;
-
-/** What the «Grafica ULTRA» switch drives (the renderer, behind the boot's wiring). */
-export interface GraphicsHost {
-  readonly ultra: boolean;
-  setUltra(on: boolean): Promise<void>;
-}
-
-/**
- * «Grafica ULTRA», on or off at the player's discretion: one state, any number of switches (the sound popover,
- * the pause sheet). Turning it on compiles the scene for the richer render graph first, so a switch reads
- * "preparo…" for the moment that takes; the renderer remembers the choice across sessions.
- */
-export class GraphicsControl {
-  private host: GraphicsHost | null = null;
-  private readonly switches: { btn: HTMLButtonElement; word: HTMLElement | null }[] = [];
-  private busy = false;
-
-  constructor(private readonly onClickSfx: () => void) {}
-
-  attach(host: GraphicsHost): void {
-    this.host = host;
-    this.sync();
-  }
-
-  /** Wires a switch (`role="switch"`) to the mode; `word`, if given, spells the state out. */
-  bind(btn: HTMLButtonElement, word: HTMLElement | null = null): void {
-    this.switches.push({ btn, word });
-    btn.addEventListener('click', () => void this.toggle());
-    this.sync();
-  }
-
-  private async toggle(): Promise<void> {
-    const host = this.host;
-    if (!host || this.busy) return;
-    this.onClickSfx();
-    this.busy = true;
-    this.sync();
-    try {
-      await host.setUltra(!host.ultra);
-    } finally {
-      this.busy = false;
-      this.sync();
-    }
-  }
-
-  private sync(): void {
-    const on = this.host?.ultra ?? false;
-    for (const { btn, word } of this.switches) {
-      btn.setAttribute('aria-checked', String(on));
-      btn.setAttribute('aria-busy', String(this.busy));
-      flag(btn, 'is-on', on);
-      flag(btn, 'is-busy', this.busy);
-      if (word) setText(word, this.busy ? 'Grafica: preparo…' : on ? 'Grafica ULTRA attiva' : 'Grafica ULTRA spenta');
-    }
-  }
-}
-
-/**
- * Sound key (`.va-audio`), top right, always there: the icon key mutes (`[data-mute]`, a switch);
- * the dual SFX & Musica controls (`[data-vol]`, `[data-music-mute]`, `[data-music-vol]`) live
- * inside a stacked enamel popover that opens on hover / focus; its last row is the «Grafica ULTRA» switch
- * (`[data-gfx]`).
- */
-export class AudioControl {
-  readonly el: HTMLDivElement;
-  private readonly btn: HTMLButtonElement;
-  private readonly slider: HTMLInputElement;
-  private readonly musicBtn: HTMLButtonElement;
-  private readonly musicSlider: HTMLInputElement;
-  private readonly listeners = new Set<AudioStateListener>();
-  private muted = false;
-  private volume = 1;
-  private musicMuted = false;
-  private musicVolume = 0.72;
-
-  constructor(
-    private readonly audio: AudioManager,
-    graphics?: GraphicsControl,
-  ) {
-    this.btn = h(
-      'button',
-      'va-key va-key--enamel va-key--icon va-audio__mute',
-      {
-        type: 'button',
-        'data-mute': '',
-        role: 'switch',
-        'aria-checked': 'true',
-        'aria-label': 'Audio',
-        title: 'Audio',
-      },
-      icon('soundOn', 'va-ico va-audio__on'),
-      icon('soundOff', 'va-ico va-audio__off'),
-      h('kbd', '', { text: 'M' }),
-    );
-    this.slider = h('input', 'va-range', {
-      type: 'range',
-      min: 0,
-      max: 100,
-      'data-vol': '',
-      'aria-label': 'Volume effetti sonori',
-    });
-
-    this.musicBtn = h(
-      'button',
-      'va-audio__mbtn',
-      {
-        type: 'button',
-        'data-music-mute': '',
-        role: 'switch',
-        'aria-checked': 'true',
-        'aria-label': 'Musica',
-        title: 'Musica on/off',
-      },
-      icon('musicOn', 'va-ico va-audio__mon'),
-      icon('musicOff', 'va-ico va-audio__moff'),
-    );
-    this.musicSlider = h('input', 'va-range', {
-      type: 'range',
-      min: 0,
-      max: 100,
-      'data-music-vol': '',
-      'aria-label': 'Volume musica',
-    });
-
-    const rowSfx = h(
-      'div',
-      'va-audio__row',
-      null,
-      icon('soundOff', 'va-ico va-audio__min'),
-      this.slider,
-      icon('soundOn', 'va-ico va-audio__max'),
-    );
-    const rowMusic = h(
-      'div',
-      'va-audio__row va-audio__row--music',
-      null,
-      this.musicBtn,
-      this.musicSlider,
-      icon('musicOn', 'va-ico va-audio__max'),
-    );
-    const pop = h('div', 'va-audio__pop', null, rowSfx, rowMusic);
-    if (graphics) {
-      const gfx = h(
-        'button',
-        'va-gfx',
-        {
-          type: 'button',
-          'data-gfx': '',
-          role: 'switch',
-          'aria-checked': 'false',
-          'aria-label': 'Grafica ULTRA',
-          title: 'Occlusione ambientale, riflessi, profondità di campo, ombre e lastre più definite. Chiede una scheda video capace.',
-        },
-        icon('ultra'),
-        h('span', 'va-gfx__label', { text: 'Grafica ULTRA' }),
-        h('span', 'va-gfx__track', null, h('i', '')),
-      );
-      graphics.bind(gfx);
-      pop.appendChild(h('div', 'va-audio__row va-audio__row--gfx', null, gfx));
-    }
-    this.el = h('div', 'va-audio', { 'data-interactive': '' }, this.btn, pop);
-
-    audio.onChange(({ muted, volume, musicMuted, musicVolume }) => {
-      this.muted = muted;
-      this.volume = volume;
-      this.musicMuted = musicMuted;
-      this.musicVolume = musicVolume;
-
-      this.btn.setAttribute('aria-checked', String(!muted));
-      flag(this.el, 'is-muted', muted);
-      this.slider.value = String(Math.round(volume * 100));
-      setVar(this.slider, '--pct', `${Math.round(volume * 100)}%`);
-
-      this.musicBtn.setAttribute('aria-checked', String(!musicMuted));
-      flag(this.el, 'is-music-muted', musicMuted);
-      this.musicSlider.value = String(Math.round(musicVolume * 100));
-      setVar(this.musicSlider, '--pct', `${Math.round(musicVolume * 100)}%`);
-
-      for (const cb of this.listeners) cb(muted, volume, musicMuted, musicVolume);
-    });
-
-    this.btn.addEventListener('click', () => {
-      this.btn.blur();
-      audio.toggleMute();
-    });
-    this.musicBtn.addEventListener('click', () => {
-      this.musicBtn.blur();
-      audio.toggleMusicMute();
-    });
-    bindRange(this.slider, audio);
-    bindMusicRange(this.musicSlider, audio);
-  }
-
-  /** Other audio controls (the pause sheet) mirror the state. */
-  onState(cb: AudioStateListener): void {
-    this.listeners.add(cb);
-    cb(this.muted, this.volume, this.musicMuted, this.musicVolume);
-  }
-
-  get state(): AudioControlSnapshot {
-    return {
-      muted: this.muted,
-      volume: this.volume,
-      musicMuted: this.musicMuted,
-      musicVolume: this.musicVolume,
-    };
-  }
-
-  toggleMute(): void {
-    this.audio.toggleMute();
-  }
-
-  toggleMusicMute(): void {
-    this.audio.toggleMusicMute();
-  }
-}
-
-/** A volume range wired to the audio manager (shared by the sound popover and the pause sheet). */
-export function bindRange(slider: HTMLInputElement, audio: AudioManager): void {
-  slider.addEventListener('input', () => {
-    const val = Number(slider.value);
-    setVar(slider, '--pct', `${val}%`);
-    audio.setVolume(val / 100);
-  });
-  slider.addEventListener('change', () => audio.play('card_place', { volume: 0.85 }));
-}
-
-/** Music bus volume range wired to the audio manager (shared by the sound popover and the pause sheet). */
-export function bindMusicRange(slider: HTMLInputElement, audio: AudioManager): void {
-  slider.addEventListener('input', () => {
-    const val = Number(slider.value);
-    setVar(slider, '--pct', `${val}%`);
-    audio.setMusicVolume(val / 100);
-  });
 }
 
 /**
@@ -439,8 +192,6 @@ export class NowPlayingBadge {
   readonly el: HTMLDivElement;
   private readonly titleEl: HTMLSpanElement;
   private readonly artistEl: HTMLSpanElement;
-  private track: NowPlaying | null = null;
-  private muted = false;
   private compactTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(audio: AudioManager, music?: MusicManager) {
@@ -459,31 +210,21 @@ export class NowPlayingBadge {
     this.el.inert = true;
 
     audio.onChange(({ muted, musicMuted }) => {
-      this.muted = muted || musicMuted;
-      this.sync();
+      flag(this.el, 'is-muted', muted || musicMuted);
     });
-
-    music?.onTrackChange((t) => {
-      this.track = t;
-      this.sync();
-    });
+    music?.onTrackChange((t) => this.sync(t));
   }
 
-  private sync(): void {
-    const t = this.track;
+  private sync(t: NowPlaying | null): void {
+    if (this.compactTimer) clearTimeout(this.compactTimer);
     if (!t) {
       void dismiss(this.el, 'fade', { duration: 180 });
       return;
     }
-    if (this.titleEl.textContent !== t.title) {
-      // a new track: spelled out for a moment, then (phones, through CSS) folded down to the bars
-      flag(this.el, 'is-compact', false);
-      if (this.compactTimer) clearTimeout(this.compactTimer);
-      this.compactTimer = setTimeout(() => flag(this.el, 'is-compact', true), 4000);
-    }
+    flag(this.el, 'is-compact', false);
+    this.compactTimer = setTimeout(() => flag(this.el, 'is-compact', true), 4000);
     setText(this.titleEl, t.title);
     setText(this.artistEl, t.artist);
-    flag(this.el, 'is-muted', this.muted);
     present(this.el, 'fade-lift', { duration: 220 });
   }
 }

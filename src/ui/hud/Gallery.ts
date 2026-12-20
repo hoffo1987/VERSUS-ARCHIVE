@@ -105,7 +105,6 @@ export class Gallery {
     );
     closeBtn.addEventListener('click', () => {
       closeBtn.blur();
-      this.onClickSfx();
       this.onClose();
     });
 
@@ -358,7 +357,6 @@ export class Gallery {
       this.setView('browse', true);
       return;
     }
-    this.onClickSfx();
     this.onClose();
   };
 

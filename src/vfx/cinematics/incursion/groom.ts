@@ -5,7 +5,7 @@ import type { FxScope } from '../../VFXManager';
 
 const { smoothstep: smooth, clamp } = THREE.MathUtils;
 const { REVERSE, IRIS, EYES, OPEN, CONTACT, RELEASE } = SHOT_TIME;
-export const GUIDE_POINTS = 23;
+export const GUIDE_POINTS = 31;
 const COUNT = GUIDE_POINTS;
 const DT = 1 / 90;
 
@@ -273,7 +273,7 @@ export function makeGroomSolver(fx: FxScope, guides: Guide[], forehead: Forehead
           now[k + 2] -= dz * error * (1 - back);
           const a = now[k] / 100, b = now[k + 1] / 137, c = now[k + 2] / 128;
           const distance = a * a + b * b + c * c;
-          if (distance < 1 && distance > 0.1 && i > 4) {
+          if (distance < 1 && distance > 0.1 && i > 6) {
             const ratio = 1 / Math.sqrt(distance);
             now[k] *= ratio;
             now[k + 1] *= ratio;

@@ -132,7 +132,8 @@ export class TitleAttract {
     if (prev) {
       // the outgoing slab folds away into the pedestal light
       gsap.killTweensOf(prev.group.scale);
-      gsap.to(prev.group.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.32, ease: 'power3.in', onComplete: () => prev.dispose() });
+      if (this.sm.rig.calm) prev.dispose();
+      else gsap.to(prev.group.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.32, ease: 'power3.in', onComplete: () => prev.dispose() });
       this.factory.trim([c.imagePath]);
     }
     this.present(slab, c, first);
@@ -145,12 +146,17 @@ export class TitleAttract {
     slab.group.position.copy(at);
     slab.group.rotation.set(REST_TILT, 0, 0);
     this.sm.slabRoot.add(slab.group);
-    const delay = first ? 0 : 0.26;
-    slab.group.scale.setScalar(0.001);
-    gsap.to(slab.group.scale, { x: 1, y: 1, z: 1, duration: 0.7, delay, ease: 'back.out(1.5)' });
     this.sm.pedestal.setGlow(meta.accent, 1.6 + meta.lightBoost * 0.4, 0.8);
     this.sm.key.setColor(`#${WARM.clone().lerp(new THREE.Color(c.vfx.primaryColor), 0.16).getHexString()}`, 1);
     this.fx?.dispose();
+    if (this.sm.rig.calm) {
+      this.fx = null;
+      slab.group.scale.setScalar(1);
+      return;
+    }
+    const delay = first ? 0 : 0.26;
+    slab.group.scale.setScalar(0.001);
+    gsap.to(slab.group.scale, { x: 1, y: 1, z: 1, duration: 0.7, delay, ease: 'back.out(1.5)' });
     const fx = (this.fx = this.vfx.scope());
     fx.timeline({ delay }).call(() => {
       slab.sweep(1.2, 1.3);
@@ -184,7 +190,8 @@ export class TitleAttract {
     const eye = this.sm.rig.camera.position;
     const bearing = Math.atan2(eye.x - PEDESTAL.x, eye.z - PEDESTAL.z);
     const tilt = Math.atan2(eye.y - PEDESTAL.slabY, Math.hypot(eye.x - PEDESTAL.x, eye.z - PEDESTAL.z));
-    s.group.rotation.set(-tilt, bearing + Math.sin(t * 0.35) * 0.14, 0, 'YXZ');
-    s.group.position.y = PEDESTAL.slabY + 0.08 + Math.sin(t * 1.1) * 0.04;
+    const phase = this.sm.rig.calm ? 0 : t;
+    s.group.rotation.set(-tilt, bearing + Math.sin(phase * 0.35) * 0.14, 0, 'YXZ');
+    s.group.position.y = PEDESTAL.slabY + 0.08 + Math.sin(phase * 1.1) * 0.04;
   }
 }

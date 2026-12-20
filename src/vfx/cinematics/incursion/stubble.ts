@@ -5,6 +5,7 @@ import {
 import { mulberry32 } from '../../../game/pool';
 import { DEVICE } from '../../../engine/device';
 import { renews } from '../../../engine/Temporal';
+import { trackExpression } from './poseHistory';
 import type { FxScope } from '../../VFXManager';
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -54,7 +55,7 @@ function follicles(source: THREE.BufferGeometry) {
       }
       growth.setLength((brow ? 0.00216 : 0.000673) * (0.71 + random() * 0.98));
       side.crossVectors(normal, growth).setLength((brow ? 0.000143 : 0.000114) * (0.76 + 0.49 * random()));
-      // Same barycentric coordinates on all six expression targets.
+      // Same barycentric coordinates on every expression target.
       for (let k = 0; k < maps.length; k++) {
         const map = maps[k];
         const px = wa * map.getX(ia) + wb * map.getX(ib) + wc * map.getX(ic);
@@ -95,6 +96,7 @@ export function createStubble(fx: FxScope, head: THREE.Mesh, heat: THREE.Node<'f
   renews(mat, fibre.x.mul(0.32).add(0.19));
   const hairs = new THREE.Mesh(follicles(head.geometry), mat);
   hairs.morphTargetInfluences = head.morphTargetInfluences;
+  trackExpression(fx, hairs, mat);
   hairs.frustumCulled = false;
   head.add(hairs);
   return hairs;

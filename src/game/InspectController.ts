@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import type { SceneManager } from '../engine/SceneManager';
 import type { Slab } from '../engine/SlabFactory';
 import type { AudioManager } from '../engine/AudioManager';
-import { SLAB } from '../engine/layout';
+import { SLAB, tablePan } from '../engine/layout';
 import { physics } from '../engine/Physics';
 import { killSlabTweens } from './tableFx';
 
@@ -191,7 +191,7 @@ export class InspectController {
     // maximum quality for the close-up: supersampled frame, reprinted plaque / stats / certificate
     this.focus?.(true);
     slab.setDetail(true);
-    this.audio?.play('card_inspect_open', { volume: 0.8 });
+    this.audio?.play('card_inspect_open', { volume: 0.8, pan: tablePan(pos.x), panEnd: 0 });
     this.onChange(slab);
     return true;
   }
@@ -204,7 +204,7 @@ export class InspectController {
     this.pointers.clear();
     this.anim?.kill();
     this.spinX = this.spinY = 0;
-    this.audio?.play('card_inspect_close', { volume: 0.7, pitchJitter: 0.04 });
+    this.audio?.play('card_inspect_close', { volume: 0.7, delay: 0.21, rate: 0.92, pan: 0, panEnd: tablePan(held.pos.x) });
     this.sm.setAmbience(held.ambience, 0.6);
     this.sm.rig.lensShift = held.lensShift;
     this.onChange(null);
@@ -270,7 +270,8 @@ export class InspectController {
   /** Turn the slab over (about the screen's vertical axis) to see its back, or back to the front. */
   flip(): void {
     if (!this.held || this.closing) return;
-    this.audio?.play('card_inspect_flip', { volume: 0.75 });
+    const side = Math.abs(this.userQ.y) > 0.7 ? -1 : 1;
+    this.audio?.play('card_inspect_flip', { volume: 0.68, delay: 0.12, rate: 0.92, pan: -side * 0.22, panEnd: side * 0.22 });
     const turn = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, Math.PI);
     this.rotateTo(turn.multiply(this.userQ.clone()));
   }

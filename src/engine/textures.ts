@@ -1,5 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { RARITY, type Rarity } from '../config/rarity';
+import type { EntranceArchetype } from '../data/roster';
+import { EDITION, NAMEPLATE, REVERSE, STAT_STRIP, statCell } from './slabDesign';
+import { cartouche, foilGradient, mediumScreen, mediumStamp, polygon, punch, reverseSeal, ring, roseEngine, rule } from './slabEngraving';
 
 /**
  * Canvas-driven editorial textures: slab plaques with guilloché security patterns,
@@ -14,7 +17,7 @@ export const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
 type PrintContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 let fontsReady: Promise<void> | null = null;
-let cachedBackplate: THREE.CanvasTexture | null = null;
+const backplates = new Map<Rarity, THREE.CanvasTexture>();
 
 /** Wait for the bundled webfonts so canvas text never falls back to system fonts. */
 export function ensureFonts(): Promise<void> {
@@ -105,6 +108,10 @@ export interface FittedLines {
 
 /** the ways a name may go to two lines: between words, or right after a hyphen */
 function lineBreaks(text: string): [string, string][] {
+  // Keep the qualifier together. 'LANCER (CÚ' / 'CHULAINN)' both cuts the
+  // name in half and puts the first parenthesis on the next line's capitals.
+  const qualifier = text.lastIndexOf(' (');
+  if (qualifier > 0 && text.endsWith(')')) return [[text.slice(0, qualifier), text.slice(qualifier + 1)]];
   const out: [string, string][] = [];
   for (let i = 1; i < text.length - 1; i++) {
     const ch = text[i]!;
@@ -151,7 +158,11 @@ export function fitLines(ctx: PrintContext, text: string, o: FitLinesOpts): Fitt
       }
     }
     // 3. compression of the smallest layout (the one that needs the least)
-    const one: FittedLines = { lines: [t], size: o.min, sx: o.maxWidth / w(t, o.min) };
+    // A long unbroken word can still use the space between min1 and min.
+    if (!pair) {
+      for (let size = o.min1 - 1; size > o.min; size -= 2) if (w(t, size) <= o.maxWidth) return { lines: [t], size, sx: 1 };
+    }
+    const one: FittedLines = { lines: [t], size: o.min, sx: Math.min(1, o.maxWidth / w(t, o.min)) };
     const two: FittedLines | null = pair
       ? { lines: pair, size: o.min, sx: o.maxWidth / Math.max(w(pair[0]!, o.min), w(pair[1]!, o.min)) }
       : null;
@@ -191,10 +202,11 @@ function rng(seed: string | number): () => number {
 /** Per-pixel grain over the whole canvas (device pixels, whatever the design scale). */
 function paperNoise(ctx: PrintContext, amount = 10): void {
   const { width: w, height: h } = ctx.canvas;
+  const random = rng(w * 31 + h);
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    const n = (Math.random() - 0.5) * amount;
+    const n = (random() - 0.5) * amount;
     d[i] = d[i]! + n;
     d[i + 1] = d[i + 1]! + n;
     d[i + 2] = d[i + 2]! + n;
@@ -340,219 +352,186 @@ export interface PlaqueSpec {
   rarity: Rarity;
   serial: number;
   medium?: string;
+  archetype?: EntranceArchetype;
   /** the short form of the name (roster `short`): printed only if the full name cannot fit legibly */
   short?: string;
 }
 
-const PLAQUE_W = 1024;
-const PLAQUE_H = 300;
+const PLAQUE_W = NAMEPLATE.w;
+const PLAQUE_H = NAMEPLATE.h;
 
-/**
- * PSA-style certificate label printed on cotton archive paper (≈ 0.88 × 0.26 world units). Designed on a 1024×300
- * grid and drawn at `scale` device pixels per unit: 1 on the table, 3 while the slab is held up to the camera, where
- * the microprint border, the rosette, the fibres and the data matrix resolve.
- */
+/** Printed inset under the crystal. The close-up press works on the same grid at 3×. */
 export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture {
   const [c, ctx] = makeScaled(PLAQUE_W, PLAQUE_H, scale, true);
   paintPlaque(ctx, spec);
   return toTexture(c);
 }
 
-function paintPlaque(ctx: PrintContext, spec: PlaqueSpec): void {
-  const W = PLAQUE_W;
-  const H = PLAQUE_H;
-  const meta = RARITY[spec.rarity];
-  const mythic = spec.rarity === 'mythic';
-  const serial = String(spec.serial).padStart(4, '0');
-
-  // paper base + warm tonal falloff toward the edges (the sheet is lit through the crystal)
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  if (mythic) {
-    bg.addColorStop(0, '#1C1812');
-    bg.addColorStop(0.55, '#14110C');
-    bg.addColorStop(1, '#1D1811');
-  } else {
-    bg.addColorStop(0, '#F6F1E8');
-    bg.addColorStop(0.6, '#F2EDE3');
-    bg.addColorStop(1, '#E9E2D5');
-  }
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  const vig = ctx.createRadialGradient(W * 0.42, H * 0.5, H * 0.3, W * 0.5, H * 0.5, W * 0.62);
-  vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, mythic ? 'rgba(0,0,0,0.28)' : 'rgba(90,70,40,0.07)');
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, W, H);
-  paperFibres(ctx, W, H, spec.id, mythic ? 'rgba(230,184,76,0.10)' : 'rgba(120,100,70,0.16)', 420);
-
-  const ink = mythic ? '#E6B84C' : '#121214';
-  const inkDim = mythic ? 'rgba(230,184,76,0.68)' : 'rgba(18,18,20,0.6)';
-  const inkSoft = mythic ? 'rgba(230,184,76,0.34)' : 'rgba(18,18,20,0.3)';
-  const inkFaint = mythic ? 'rgba(230,184,76,0.09)' : 'rgba(18,18,20,0.06)';
-
-  const rightColX = W - 296;
-  drawGuilloche(ctx, 32, 32, rightColX - 34, H - 64, inkFaint, spec.id);
-
-  // border: heavy outer rule, microprint band, fine inner rule
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(12, 12, W - 24, H - 24);
-  ctx.lineWidth = 0.9;
-  ctx.strokeRect(27, 27, W - 54, H - 54);
-  ctx.fillStyle = inkDim;
-  const micro = `VERSUS ARCHIVE · CAVEAU 07 · CERT ${serial} · ${spec.id.toUpperCase()} · `;
-  microLine(ctx, micro, 20, 19.5, W - 40, 0, 6);
-  microLine(ctx, micro, 20, H - 19.5, W - 40, 0, 6);
-  microLine(ctx, micro, 19.5, 22, H - 44, Math.PI / 2, 6);
-  microLine(ctx, micro, W - 19.5, 22, H - 44, Math.PI / 2, 6);
-  // corner registration marks
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.2;
-  for (const [x, y, sx, sy] of [
-    [27, 27, 1, 1],
-    [W - 27, 27, -1, 1],
-    [27, H - 27, 1, -1],
-    [W - 27, H - 27, -1, -1],
-  ] as const) {
-    ctx.beginPath();
-    ctx.moveTo(x + sx * 16, y);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x, y + sy * 16);
-    ctx.stroke();
-  }
-
-  // grade column: tinted field + double divider
-  ctx.fillStyle = mythic ? 'rgba(230,184,76,0.06)' : 'rgba(18,18,20,0.035)';
-  ctx.fillRect(rightColX, 28, W - 28 - rightColX, H - 56);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(rightColX, 27);
-  ctx.lineTo(rightColX, H - 27);
-  ctx.stroke();
-  ctx.strokeStyle = inkSoft;
-  ctx.lineWidth = 0.7;
-  ctx.beginPath();
-  ctx.moveTo(rightColX + 4, 27);
-  ctx.lineTo(rightColX + 4, H - 27);
-  ctx.stroke();
-
-  // header: wordmark left, certificate number right (in the left field)
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = meta.accent;
-  ctx.fillRect(46, 46, 9, 9);
-  ctx.fillStyle = inkDim;
-  ctx.font = `700 19px ${FONT_MONO}`;
-  ctx.fillText('VERSUS // ARCHIVE', 64, 56);
-  ctx.textAlign = 'right';
-  const med = (spec.medium ?? '').toUpperCase();
-  ctx.fillText(`CERT № ${serial}${med ? `  ·  ${med}` : ''}`, rightColX - 26, 56);
-  ctx.textAlign = 'left';
-  ctx.strokeStyle = inkSoft;
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(46, 70);
-  ctx.lineTo(rightColX - 26, 70);
-  ctx.stroke();
-
-  // name: one line as large as it fits (88 → 44), else two balanced lines (64 → 32) centred in the band between
-  // the header rule (y 70) and the «SERIE / ORIGINE» caption (y ≈ 207), else a light compression, else the short
-  ctx.fillStyle = ink;
-  const name = spec.name.toUpperCase();
-  const fit = fitLines(ctx, name, {
-    weight: '800',
-    family: FONT_DISPLAY,
-    max: 88,
-    min1: 44,
-    max2: 64,
-    min: 32,
-    maxWidth: rightColX - 84,
-    short: spec.short?.toUpperCase(),
+/** Measure the visible ink, including diacritics. Oswald's line box includes a lot of
+ * unused space above uppercase, and the shortest and longest names have to sit on
+ * the same optical centre. This is used on both sides, at both print resolutions. */
+function imprintName(g: PrintContext, spec: PlaqueSpec, x: number, y: number, w: number, h: number, centred = false): void {
+  const scale = h / 132;
+  const fit = fitLines(g, spec.name.toUpperCase(), {
+    family: FONT_COND, weight: '600', max: Math.round(139 * scale),
+    min1: Math.round(76 * scale), max2: Math.round(73 * scale), min: Math.round(55 * scale),
+    maxWidth: w, short: spec.short?.toUpperCase(),
   });
-  if (fit.lines.length === 1) {
-    drawFitted(ctx, fit.lines[0]!, 44, Math.min(178, 92 + fit.size * 0.86), fit.sx);
-  } else {
-    const cap = fit.size * 0.7;
-    const pitch = fit.size * 0.98;
-    const b1 = 141 - (cap + pitch) / 2 + cap;
-    drawFitted(ctx, fit.lines[0]!, 44, b1, fit.sx);
-    drawFitted(ctx, fit.lines[1]!, 44, b1 + pitch, fit.sx);
-  }
+  const alias = fit.lines[1]?.startsWith('(');
+  const sizes = alias
+    ? [fitFont(g, fit.lines[0]!, '600', FONT_COND, Math.round(91 * scale), fit.size, w), Math.min(fit.size, Math.round(55 * scale))]
+    : fit.lines.map(() => fit.size);
+  const fonts = sizes.map(size => `600 ${size}px ${FONT_COND}`);
+  const metrics = fit.lines.map((s, i) => {
+    g.font = fonts[i]!;
+    return g.measureText(s);
+  });
+  const ascent = metrics[0]!.actualBoundingBoxAscent;
+  const pitch = metrics[1] ? metrics[0]!.actualBoundingBoxDescent + metrics[1].actualBoundingBoxAscent + 10 * scale : 0;
+  const height = ascent + (metrics.length - 1) * pitch + metrics[metrics.length - 1]!.actualBoundingBoxDescent;
+  const sy = h / Math.max(height, h);
+  g.save();
+  g.textAlign = centred ? 'center' : 'left';
+  g.textBaseline = 'alphabetic';
+  g.translate(centred ? x + w * 0.5 : x, y);
+  g.scale(1, sy);
+  fit.lines.forEach((s, i) => {
+    g.font = fonts[i]!;
+    drawFitted(g, s, 0, ascent - height * 0.5 + pitch * i, fit.sx);
+  });
+  g.restore();
+}
 
-  // series + data matrix on the bottom line
-  const dm = 50;
-  const dmX = rightColX - 26 - dm;
-  const dmY = H - 46 - dm + 6;
-  ctx.fillStyle = inkDim;
-  fitFont(ctx, spec.series.toUpperCase(), '400', FONT_MONO, 24, 14, dmX - 70);
-  ctx.fillText(spec.series.toUpperCase(), 46, H - 50, dmX - 70);
-  ctx.fillStyle = inkSoft;
-  ctx.font = `700 11px ${FONT_MONO}`;
-  ctx.fillText('SERIE / ORIGINE', 46, H - 82);
-  ctx.fillStyle = ink;
-  dataMatrix(ctx, spec.id, dmX, dmY, dm);
+/** Heat-stamped grade to the right of the name. The one to four lozenges remain
+ * countable without colour and repeat in the casting at the foot of the case. */
+function gradeInsert(g: PrintContext, rarity: Rarity): void {
+  const [x, y, w, h, corner] = NAMEPLATE.grade;
+  const meta = RARITY[rarity];
+  const { enamel, foil: [, mid, light] } = EDITION[rarity];
+  const foil = foilGradient(g, rarity, x, y, w, h);
+  g.save();
+  cartouche(g, rarity, x, y, w, h, corner);
+  g.fillStyle = foil;
+  g.fill();
+  cartouche(g, rarity, x + 5, y + 5, w - 10, h - 10, 28);
+  g.fillStyle = enamel;
+  g.fill();
+  g.clip();
+  const { dialX: cx, dialY: cy, dialRadius: radius } = NAMEPLATE;
+  g.save();
+  g.translate(cx, cy);
+  g.globalAlpha = 0.46;
+  roseEngine(g, rarity, 118, 22, foil);
+  const polish = g.createRadialGradient(-28, -62, 1, 0, 0, radius);
+  polish.addColorStop(0, mid);
+  polish.addColorStop(1, enamel);
+  g.globalAlpha = 0.21;
+  g.fillStyle = polish;
+  g.beginPath();
+  g.arc(0, 0, radius, 0, 2 * Math.PI);
+  g.fill();
+  g.globalAlpha = 0.84;
+  ring(g, radius - 9, 1.6, mid);
+  ring(g, radius + 7, 1.5, mid);
+  g.globalAlpha = 0.12;
+  for (let i = 5; i < radius - 12; i += 3) ring(g, i, 0.8, mid);
+  g.restore();
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  // The number and the grade prefix are separate punches. The number can be
+  // substantially larger than a single run of "GEM 10" would permit.
+  const [grade, numeral] = meta.grade.split(' ');
+  g.font = `700 26px ${FONT_MONO}`;
+  g.fillStyle = light;
+  g.fillText(grade!, cx, cy - 48);
+  g.font = `600 113px ${FONT_COND}`;
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = foilGradient(g, rarity, cx - 52, cy - 32, 98, 70);
+  g.fillText(numeral!, cx, cy + 56);
+  cartouche(g, rarity, ...NAMEPLATE.tab);
+  g.fillStyle = foil;
+  g.fill();
+  g.fillStyle = '#090D14';
+  g.font = `700 41px ${FONT_MONO}`;
+  g.fillText(meta.label, cx, 257);
+  g.restore();
+}
 
-  // rarity badge
-  const bx = rightColX + 24;
-  const bw = W - 52 - bx;
-  ctx.fillStyle = meta.accent;
-  if (spec.rarity === 'epic') {
-    const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-    g.addColorStop(0, '#4FA89A');
-    g.addColorStop(0.5, '#C7A6E8');
-    g.addColorStop(1, '#E8C87A');
-    ctx.fillStyle = g;
-  } else if (mythic) {
-    const g = ctx.createLinearGradient(bx, 40, bx + bw, 96);
-    g.addColorStop(0, '#D4A138');
-    g.addColorStop(0.5, '#F5CF70');
-    g.addColorStop(1, '#C9952C');
-    ctx.fillStyle = g;
-  }
-  ctx.fillRect(bx, 40, bw, 52);
-  ctx.strokeStyle = ink;
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(bx, 40, bw, 52);
-  ctx.strokeStyle = mythic ? 'rgba(10,9,7,0.35)' : 'rgba(255,255,255,0.35)';
-  ctx.lineWidth = 0.8;
-  ctx.strokeRect(bx + 4, 44, bw - 8, 44);
-  ctx.fillStyle = mythic ? '#0A0907' : '#F7F3EC';
-  ctx.font = `700 27px ${FONT_MONO}`;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'center';
-  ctx.fillText(meta.label, bx + bw / 2, 67);
+function paintPlaque(g: PrintContext, spec: PlaqueSpec): void {
+  const W = PLAQUE_W, H = PLAQUE_H;
+  const { rarity, medium } = spec;
+  const { text, caption, enamel, paper, foil: [, mid] } = EDITION[rarity];
+  const serial = String(spec.serial).padStart(4, '0');
+  const dark = rarity === 'epic' || rarity === 'mythic';
+  const metallic = foilGradient(g, rarity, 4, 18, W, 224);
+  const bg = g.createLinearGradient(0, H * 0.72, 754, -112);
+  bg.addColorStop(0, paper[0]);
+  bg.addColorStop(0.35, paper[1]);
+  bg.addColorStop(0.72, paper[2]);
+  bg.addColorStop(1, paper[1]);
+  g.fillStyle = enamel;
+  g.fillRect(0, 0, W, H);
+  cartouche(g, rarity, 14, 14, 737, 272, 30);
+  g.fillStyle = bg;
+  g.fill();
+  g.save();
+  g.clip();
+  g.globalAlpha = dark ? 0.105 : 0.085;
+  mediumScreen(g, medium, 665, 140, dark ? mid : caption);
+  g.globalAlpha = 1;
+  drawGuilloche(g, 14, 14, 729, 272, dark ? 'rgba(255,244,211,0.12)' : 'rgba(25,34,41,0.1)', spec.id);
+  paperFibres(g, W, H, spec.id, dark ? 'rgba(255,240,201,0.2)' : 'rgba(54,44,40,0.16)', 280);
+  g.restore();
+  // Outside keyline, inner reveal, proof line in the lower margin.
+  cartouche(g, rarity, ...NAMEPLATE.paper);
+  g.strokeStyle = metallic;
+  g.lineWidth = 4;
+  g.stroke();
+  cartouche(g, rarity, 22, 22, 719, 255, 24);
+  g.strokeStyle = dark ? mid : caption;
+  g.lineWidth = 1.7;
+  g.stroke();
 
-  // grade numeral, with a small caption above
-  ctx.fillStyle = inkSoft;
-  ctx.font = `700 11px ${FONT_MONO}`;
-  ctx.fillText('GRADO ARCHIVIO', bx + bw / 2, 108);
-  ctx.fillStyle = ink;
-  fitFont(ctx, meta.grade, '600', FONT_COND, 60, 30, bw - 10);
-  ctx.fillText(meta.grade, bx + bw / 2, 147, bw - 10);
-  ctx.strokeStyle = inkSoft;
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(bx, 182);
-  ctx.lineTo(bx + bw, 182);
-  ctx.stroke();
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'left';
+  mediumStamp(g, medium, 65, 58, 34, caption);
+  g.fillStyle = caption;
+  g.font = `700 32px ${FONT_MONO}`;
+  const source = medium?.toUpperCase() || 'ARCHIVE';
+  g.fillText(source, 97, 70, 230);
+  const code = `VA  /  ${serial}`;
+  const start = 113 + Math.min(g.measureText(source).width, 230);
+  const end = 699 - g.measureText(code).width;
+  g.textAlign = 'right';
+  g.fillText(code, 714, 70);
+  g.textAlign = 'left';
+  g.save();
+  g.globalAlpha = 0.65;
+  const centre = (start + end) / 2;
+  rule(g, caption, 2, start, 58, centre - 28, 58);
+  rule(g, caption, 2, centre + 28, 58, end, 58);
+  g.restore();
+  if (spec.archetype) punch(g, spec.archetype, centre, 58, 35, caption);
+  else polygon(g, caption, [centre - 11, 58], [centre, 47], [centre + 11, 58], [centre, 69]);
 
-  // barcode + human-readable line
-  ctx.fillStyle = ink;
-  barcode(ctx, spec.id, bx + 6, 192, bw - 12, 40);
-  ctx.fillStyle = inkDim;
-  ctx.font = `400 12px ${FONT_MONO}`;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(`VA-${serial}-${spec.id.slice(0, 8).toUpperCase()}`, bx + bw / 2, H - 38);
-  ctx.textAlign = 'left';
-
-  paperNoise(ctx, mythic ? 5 : 8);
+  // The large, uninterrupted name band is the only type competing with the art.
+  g.fillStyle = rarity === 'mythic' ? foilGradient(g, rarity, 68, 0, 502, 224) : text;
+  imprintName(g, spec, 46, 150, 669, 132);
+  g.fillStyle = caption;
+  const series = spec.series.toUpperCase();
+  fitFont(g, series, '700', FONT_MONO, 35, 25, 663);
+  g.fillText(series, 48, 258, 663);
+  g.fillStyle = mid;
+  microLine(g, `VERSUS // ARCHIVE  ·  CAVEAU 07  ·  ${serial}  ·  `, 36, 293, 690, 0, 7.5);
+  gradeInsert(g, rarity);
+  paperNoise(g, dark ? 4 : 7);
 }
 
 export interface FooterSpec {
-  /** `null`: the values are sealed (draft): redacted cells, a «?» in every rank box, dark gauges. */
+  /** Null until the duel opens the file. */
   stats: Record<string, number> | null;
   keys: readonly string[];
-  accent: string;
+  rarity: Rarity;
 }
 
 /** Archive rank letter of a stat. */
@@ -560,82 +539,11 @@ function rankOf(v: number): string {
   return v >= 90 ? 'S' : v >= 75 ? 'A' : v >= 60 ? 'B' : v >= 40 ? 'C' : 'D';
 }
 
-/**
- * Dark precision stat strip printed under the portrait: 7 calibrated cells with a rank letter and a 20-segment
- * gauge. Designed on 1024×120, drawn at `scale` device pixels per unit.
- */
-/** One sealed stat cell: the key, a «?» rank box, a redaction band with a brass «?», unlit gauge. */
-function drawSealedCell(
-  ctx: PrintContext,
-  spec: FooterSpec,
-  i: number,
-  x: number,
-  cellW: number,
-  H: number,
-  segs: number,
-): void {
-  const key = spec.keys[i]!;
-  const pad = 13;
-  if (i > 0) {
-    ctx.fillStyle = 'rgba(242,237,228,0.16)';
-    ctx.fillRect(x - 0.5, 12, 1.2, H - 24);
-  }
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = 'rgba(242,237,228,0.64)';
-  ctx.font = `700 18px ${FONT_MONO}`;
-  ctx.fillText(key.toUpperCase(), x + pad, 28);
-  const bw = 17;
-  const rx = x + cellW - pad - bw;
-  ctx.strokeStyle = 'rgba(242,237,228,0.3)';
-  ctx.lineWidth = 0.9;
-  ctx.strokeRect(rx, 13, bw, 18);
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(242,237,228,0.55)';
-  ctx.font = `700 14px ${FONT_MONO}`;
-  ctx.fillText('?', rx + bw / 2, 27);
-  // redaction band: archival black tape with a fine hatch in the rarity accent
-  const bx = x + pad;
-  const bwid = cellW - pad * 2;
-  const by = 41;
-  const bh = 44;
-  ctx.fillStyle = '#060709';
-  ctx.fillRect(bx, by, bwid, bh);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bx, by, bwid, bh);
-  ctx.clip();
-  ctx.strokeStyle = spec.accent;
-  ctx.globalAlpha = 0.16;
-  ctx.lineWidth = 1.1;
-  for (let d = -bh; d < bwid + bh; d += 7) {
-    ctx.beginPath();
-    ctx.moveTo(bx + d, by + bh);
-    ctx.lineTo(bx + d + bh, by);
-    ctx.stroke();
-  }
-  ctx.restore();
-  ctx.strokeStyle = 'rgba(166,139,91,0.55)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(bx + 0.5, by + 0.5, bwid - 1, bh - 1);
-  ctx.fillStyle = '#C9A869';
-  ctx.font = `600 38px ${FONT_COND}`;
-  ctx.fillText('?', bx + bwid / 2, by + bh - 9);
-  ctx.textAlign = 'left';
-  // gauge, all segments dark
-  const gy = H - 24;
-  const sw = bwid / segs;
-  ctx.fillStyle = 'rgba(242,237,228,0.08)';
-  for (let k = 0; k < segs; k++) ctx.fillRect(bx + k * sw, gy, sw - 1.3, 7);
-  ctx.fillStyle = 'rgba(242,237,228,0.2)';
-  for (const q of [0, 0.25, 0.5, 0.75, 1]) ctx.fillRect(bx + bwid * q - 0.6, gy + 9, 1.2, q === 0.5 ? 4 : 2.5);
-}
-
 const sealedFooters = new Map<string, THREE.CanvasTexture>();
 
 export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture {
   const sealed = spec.stats === null;
-  const cacheKey = `${spec.accent}|${spec.keys.join(',')}`;
+  const cacheKey = `${spec.rarity}|${spec.keys.join(',')}`;
   if (sealed && scale === 1) {
     const hit = sealedFooters.get(cacheKey);
     if (hit) return hit;
@@ -647,392 +555,278 @@ export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture 
   return tex;
 }
 
-const FOOTER_W = 1024;
-const FOOTER_H = 120;
-function paintFooter(ctx: PrintContext, spec: FooterSpec): void {
-  const W = FOOTER_W;
-  const H = FOOTER_H;
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#16181D');
-  bg.addColorStop(0.5, '#0D0E12');
-  bg.addColorStop(1, '#131419');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  // satin print lines
-  ctx.fillStyle = 'rgba(242,237,228,0.018)';
-  for (let y = 3; y < H; y += 2.2) ctx.fillRect(0, y, W, 0.6);
-
-  ctx.fillStyle = 'rgba(242,237,228,0.26)';
-  ctx.fillRect(0, 0, W, 1.6);
-  ctx.fillStyle = 'rgba(242,237,228,0.12)';
-  ctx.fillRect(0, H - 1.6, W, 1.6);
-
-  const n = spec.keys.length;
-  const cellW = W / n;
-  const segs = 20;
-  if (!spec.stats) {
-    for (let i = 0; i < n; i++) drawSealedCell(ctx, spec, i, i * cellW, cellW, H, segs);
-    paperNoise(ctx, 5);
-    return;
-  }
-  const stats = spec.stats!;
-  for (let i = 0; i < n; i++) {
-    const key = spec.keys[i]!;
-    const v = Math.max(0, Math.min(100, Math.round(stats[key] ?? 0)));
-    const x = i * cellW;
-    const peak = v >= 90;
+const FOOTER_W = STAT_STRIP.w;
+const FOOTER_H = STAT_STRIP.h;
+function paintFooter(g: PrintContext, spec: FooterSpec): void {
+  const { stats, keys, rarity } = spec;
+  const { enamel, foil: [, mid, light] } = EDITION[rarity];
+  const W = FOOTER_W, H = FOOTER_H;
+  const pad = STAT_STRIP.pad, cell = statCell(keys.length);
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, enamel);
+  bg.addColorStop(0.65, '#080B10');
+  bg.addColorStop(1, enamel);
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  for (const [i, key] of keys.entries()) {
+    const x = pad + i * cell;
+    const cx = x + cell * 0.5;
+    const value = stats && Math.max(0, Math.min(100, Math.round(stats[key] ?? 0)));
+    const peak = value !== null && value >= 90;
+    const tint = peak ? '#FFCE63' : mid;
+    if (i) rule(g, '#65616A', 1.5, x, 14, x, H - 14);
     if (peak) {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, 'rgba(230,184,76,0.16)');
-      g.addColorStop(1, 'rgba(230,184,76,0.02)');
-      ctx.fillStyle = g;
-      ctx.fillRect(x + 1, 1.6, cellW - 2, H - 3.2);
-      ctx.fillStyle = '#E6B84C';
-      ctx.fillRect(x + 1, 0, cellW - 2, 2.4);
+      const field = g.createLinearGradient(0, 0, 0, H);
+      field.addColorStop(0, 'rgba(255,182,32,0.28)');
+      field.addColorStop(1, 'rgba(255,182,32,0)');
+      g.fillStyle = field;
+      g.fillRect(x + 2, 0, cell - 4, H);
+      rule(g, tint, 4, x + 3, 5, x + cell - 3, 5);
     }
-    if (i > 0) {
-      ctx.fillStyle = 'rgba(242,237,228,0.16)';
-      ctx.fillRect(x - 0.5, 12, 1.2, H - 24);
+    g.fillStyle = peak ? '#FFE4A0' : light;
+    g.font = `700 28px ${FONT_MONO}`;
+    g.fillText(key.toUpperCase(), cx, 35);
+    if (value === null) {
+      // A sealed strip has neither a rank nor a lit gauge. All seven clasps are alike.
+      g.save();
+      g.translate(cx, 71);
+      g.strokeStyle = g.fillStyle = mid;
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(0, -6, 11, Math.PI, 2 * Math.PI);
+      g.lineTo(11, -1);
+      g.stroke();
+      cartouche(g, rarity, -17, -4, 34, 24, 5);
+      g.fill();
+      g.fillStyle = '#090B10';
+      g.beginPath();
+      g.arc(0, 5, 4, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(-2, 6, 4, 8);
+      g.globalAlpha = 0.62;
+      for (const s of [-1, 1]) rule(g, mid, 2, s * 25, 6, s * 48, 6);
+      g.restore();
+      continue;
     }
-    const pad = 13;
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = peak ? 'rgba(230,184,76,0.95)' : 'rgba(242,237,228,0.64)';
-    ctx.font = `700 18px ${FONT_MONO}`;
-    ctx.fillText(key.toUpperCase(), x + pad, 28);
-    // rank letter in a hairline box
-    const rk = rankOf(v);
-    ctx.font = `700 14px ${FONT_MONO}`;
-    const bw = 17;
-    const rx = x + cellW - pad - bw;
-    ctx.strokeStyle = peak ? 'rgba(230,184,76,0.8)' : 'rgba(242,237,228,0.3)';
-    ctx.lineWidth = 0.9;
-    ctx.strokeRect(rx, 13, bw, 18);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = peak ? '#F5CF70' : 'rgba(242,237,228,0.72)';
-    ctx.fillText(rk, rx + bw / 2, 27);
-    ctx.textAlign = 'left';
-
-    ctx.fillStyle = peak ? '#FFEAB3' : '#F2EDE4';
-    ctx.font = `600 46px ${FONT_COND}`;
-    ctx.fillText(String(v), x + pad - 1, 80);
-
-    // 20-segment gauge + quarter ticks
-    const gx = x + pad;
-    const gw = cellW - pad * 2;
-    const gy = H - 24;
-    const sw = gw / segs;
-    const lit = Math.round((v / 100) * segs);
-    for (let k = 0; k < segs; k++) {
-      ctx.fillStyle = k < lit ? (peak ? '#E6B84C' : spec.accent) : 'rgba(242,237,228,0.1)';
-      ctx.fillRect(gx + k * sw, gy, sw - 1.3, 7);
+    g.fillStyle = peak ? '#FFF0BA' : '#FFF9EF';
+    g.font = `600 58px ${FONT_COND}`;
+    g.fillText(String(value), cx - 14, 90);
+    g.font = `700 25px ${FONT_MONO}`;
+    g.fillStyle = tint;
+    g.fillText(rankOf(value), cx + 42, 87);
+    const step = (cell - 30) / 20;
+    const lit = Math.round(value / 5);
+    for (let k = 0; k < 20; k++) {
+      g.fillStyle = k < lit ? tint : '#413D41';
+      g.fillRect(x + 15 + k * step, 100, step - 1, 6);
     }
-    if (lit > 0) {
-      ctx.fillStyle = peak ? '#FFF6D6' : 'rgba(255,255,255,0.7)';
-      ctx.fillRect(gx + lit * sw - sw, gy, sw - 1.3, 1.6);
-    }
-    ctx.fillStyle = 'rgba(242,237,228,0.24)';
-    for (const q of [0, 0.25, 0.5, 0.75, 1]) ctx.fillRect(gx + gw * q - 0.6, gy + 9, 1.2, q === 0.5 ? 4 : 2.5);
   }
-  paperNoise(ctx, 5);
+  paperNoise(g, 4);
 }
 
-/** Optional per-card certificate printed on the back (inspect close-ups only). */
-export interface BackplateCert {
-  id: string;
-  name: string;
-  series: string;
-  rarity: Rarity;
-  serial: number;
-  medium?: string;
-  /** the short form of the name, as on the plaque */
-  short?: string;
-  /** `null` while the stats are still sealed. */
+/** Only a card in the hand bears a name on its back. Face-down cards in the
+ * vault share one unmarked plate per edition and cannot spoil the next draw. */
+export interface BackplateCert extends PlaqueSpec {
   overall: number | null;
 }
 
-/** Corner docking pads of the backplate: inside the chamfered corners of the card back's foil frame. */
-const PAD = 134;
+const BACK_W = REVERSE.w;
+const BACK_H = REVERSE.h;
 
-/**
- * Stamped backplate of every slab (1 shared texture, cached): a gilt astrolabe seal with microprint rings, docking
- * pads and inscriptions, on a dark ground. The slab's back material (SlabFactory) keeps only the ink: the ground is
- * replaced by the pack's charcoal cardstock and its gold-foil frame (MAT_08), so nothing is drawn where that frame
- * runs (the outer 84 px). With `cert` (inspect only) the lower field also carries the card's own certificate of
- * authenticity. Designed on 768×1280, drawn at `scale` device pixels per unit.
- */
-export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasTexture {
-  if (!cert && scale === 1 && cachedBackplate) return cachedBackplate;
-  const [c, ctx] = makeScaled(BACK_W, BACK_H, scale);
-  paintBack(ctx, cert);
-  const tex = toTexture(c);
-  if (!cert && scale === 1) cachedBackplate = tex;
-  return tex;
+export function backplateTexture(rarity: Rarity, cert?: BackplateCert): THREE.CanvasTexture {
+  if (!cert) {
+    const hit = backplates.get(rarity);
+    if (hit) return hit;
+  }
+  // 4 × 480 × 800 base prints. The large certificate belongs to the held slab alone.
+  const [canvas, g] = makeScaled(BACK_W, BACK_H, cert ? 2 : 0.625);
+  paintBack(g, rarity, cert);
+  const texture = toTexture(canvas);
+  if (!cert) backplates.set(rarity, texture);
+  return texture;
 }
 
-const BACK_W = 768;
-const BACK_H = 1280;
-function paintBack(ctx: PrintContext, cert?: BackplateCert): void {
-  const W = BACK_W;
-  const H = BACK_H;
+/** Facsimile signature, cut from the same stroke for a given archive number. */
+function signCertificate(g: PrintContext, cert: BackplateCert, x: number, y: number): void {
+  const rand = rng(cert.id + ':sig');
+  g.save();
+  g.translate(x, y);
+  g.lineWidth = 2.2;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = EDITION[cert.rarity].foil[2];
+  g.beginPath();
+  g.moveTo(1, -6);
+  g.bezierCurveTo(8, -54, 45, -41, 25, -14);
+  g.bezierCurveTo(0, 17, -8, -5, 37, -8);
+  let u = 25;
+  for (let i = 0; i < 10; i++) {
+    const h = 8 + rand() * (i % 3 === 0 ? 23 : 12);
+    const w = 11 + rand() * 7;
+    g.bezierCurveTo(u + 0.8 * w, -h, u + w, -h - 3, u + 0.57 * w, -4);
+    g.bezierCurveTo(u + 0.4 * w, 5, u + 0.65 * w, 4, u + w, -6);
+    u += w;
+  }
+  g.bezierCurveTo(u + 34, -26, u + 30, 11, 80, 9);
+  g.bezierCurveTo(16, 8, 18, 12, 8, 19);
+  g.stroke();
+  g.restore();
+}
 
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, '#17181D');
-  bg.addColorStop(0.5, '#101115');
-  bg.addColorStop(1, '#16171C');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-  // brushed plate
-  const br = rng('backplate:brush');
-  for (let y = 0; y < H; y += 1.6) {
-    ctx.fillStyle = `rgba(242,237,228,${(0.006 + br() * 0.016).toFixed(3)})`;
-    ctx.fillRect(0, y, W, 0.8);
+function certificate(g: PrintContext, rarity: Rarity, cert?: BackplateCert): void {
+  const meta = RARITY[rarity];
+  const { enamel, foil: [, mid, light] } = EDITION[rarity];
+  const foil = foilGradient(g, rarity, 90, 800, 595, 260);
+  const { cx } = REVERSE;
+  const x = 78, y = 790, w = 612, h = 360;
+  cartouche(g, rarity, x, y, w, h, 32);
+  g.fillStyle = enamel;
+  g.fill();
+  g.strokeStyle = foil;
+  g.lineWidth = 3;
+  g.stroke();
+  cartouche(g, rarity, x + 8, y + 8, w - 16, h - 16, 26);
+  g.lineWidth = 1.2;
+  g.strokeStyle = mid;
+  g.stroke();
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  if (!cert) {
+    g.save();
+    g.globalAlpha = 0.2;
+    drawGuilloche(g, 106, 819, 556, 300, mid, rarity);
+    g.restore();
+    g.fillStyle = mid;
+    g.font = `700 25px ${FONT_MONO}`;
+    g.fillText('ARCHIVIO MULTIVERSALE', cx, 865);
+    g.font = `800 74px ${FONT_DISPLAY}`;
+    g.fillStyle = foil;
+    g.fillText(meta.label, cx, 963, 530);
+    g.font = `600 58px ${FONT_COND}`;
+    g.fillText(meta.grade, cx, 1041);
+    g.font = `700 21px ${FONT_MONO}`;
+    g.fillStyle = light;
+    g.fillText('C A V E A U   /   0 7', cx, 1111);
+    return;
   }
 
-  const gold = 'rgba(202,171,116,0.74)';
-  const goldDim = 'rgba(202,171,116,0.3)';
-  const goldFaint = 'rgba(202,171,116,0.1)';
+  const serial = String(cert.serial).padStart(4, '0');
+  g.fillStyle = mid;
+  g.font = `700 22px ${FONT_MONO}`;
+  g.textAlign = 'left';
+  g.fillText('CERTIFICATO DI AUTENTICITÀ', 110, 843);
+  g.textAlign = 'right';
+  g.fillText(`N° ${serial}`, 655, 843);
+  rule(g, mid, 1.6, 110, 858, 658, 858);
+  g.fillStyle = light;
+  imprintName(g, cert, 111, 912, 546, 79, true);
+  const series = cert.series.toUpperCase();
+  fitFont(g, series, '700', FONT_MONO, 25, 20, 544);
+  g.textAlign = 'center';
+  g.fillStyle = '#F1ECE4';
+  g.fillText(series, cx, 992, 544);
+  rule(g, mid, 1.6, 110, 1011, 658, 1011);
 
-  // diagonal knurl in the recessed field
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(84, 84, W - 168, H - 168);
-  ctx.clip();
-  ctx.strokeStyle = goldFaint;
-  ctx.lineWidth = 0.8;
-  for (let d = -H; d < W + H; d += 22) {
-    ctx.beginPath();
-    ctx.moveTo(d, 0);
-    ctx.lineTo(d - H * 0.5, H);
-    ctx.stroke();
+  mediumStamp(g, cert.medium, 128, 1047, 27, mid);
+  g.font = `700 23px ${FONT_MONO}`;
+  g.textAlign = 'left';
+  g.fillStyle = mid;
+  g.fillText(cert.medium?.toUpperCase() ?? 'ARCHIVE', 156, 1055, 181);
+  g.fillText('OVERALL', 396, 1055);
+  g.font = `600 40px ${FONT_COND}`;
+  g.fillStyle = light;
+  g.fillText(`${meta.label}  /  ${meta.grade}`, 110, 1113, 244);
+  g.fillText(cert.overall === null ? 'SIGILLATO' : cert.overall.toFixed(1), 395, 1113, 152);
+  g.fillStyle = mid;
+  dataMatrix(g, cert.id, 566, 1031, 90, 16);
+
+  g.save();
+  g.fillStyle = light;
+  barcode(g, cert.id, 121, 1172, 182, 28);
+  if (cert.archetype) {
+    g.save();
+    g.translate(cx, 1187);
+    ring(g, 29, 1.8, mid);
+    for (const sx of [-1, 1]) rule(g, mid, 2, 35 * sx, 0, 46 * sx, 0);
+    punch(g, cert.archetype, 0, 0, 36, light);
+    g.restore();
   }
-  ctx.restore();
+  signCertificate(g, cert, 440, 1200);
+  g.restore();
+}
 
-  // corner docking pads (concentric, with a slotted screw)
-  for (const [px, py] of [
-    [PAD, PAD],
-    [W - PAD, PAD],
-    [PAD, H - PAD],
-    [W - PAD, H - PAD],
-  ] as const) {
-    ctx.fillStyle = '#121317';
-    ctx.beginPath();
-    ctx.arc(px, py, 30, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = gold;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(px, py, 26, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = goldDim;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(px, py, 19, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = goldDim;
-    ctx.beginPath();
-    ctx.arc(px, py, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#0B0C0F';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(px - 8, py - 3);
-    ctx.lineTo(px + 8, py + 3);
-    ctx.stroke();
+function paintBack(g: PrintContext, rarity: Rarity, cert?: BackplateCert): void {
+  const { w: W, h: H, cx, cy } = REVERSE;
+  const { enamel, foil: [, mid, light] } = EDITION[rarity];
+  const foil = foilGradient(g, rarity, 0, 190, W, 680);
+  const bg = g.createRadialGradient(cx, cy, 10, cx, cy, 720);
+  bg.addColorStop(0, enamel);
+  bg.addColorStop(1, '#080910');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, W, H);
+  // Fine diagonal machine hatching, clipped at both sides of the mat.
+  g.save();
+  cartouche(g, rarity, 30, 30, W - 60, H - 60, 75);
+  g.clip();
+  g.globalAlpha = 0.12;
+  for (let i = -H; i < W; i += 9) rule(g, mid, 1.2, i, 0, i + H, H);
+  g.restore();
+  for (const [d, width] of [[20, 4], [32, 1.4], [50, 2.4], [56, 1]] as const) {
+    cartouche(g, rarity, d, d, W - 2 * d, H - 2 * d, 99 - d);
+    g.lineWidth = width;
+    g.strokeStyle = foil;
+    g.stroke();
   }
-
-  // central astrolabe seal (raised a little when a certificate shares the plate)
-  const cx = W / 2;
-  const cy = cert ? 430 : H / 2 - 20;
-  ctx.fillStyle = 'rgba(12,13,16,0.85)';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 240, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = gold;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 236, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = goldDim;
-  ctx.lineWidth = 1.2;
-  for (const rad of [196, 168, 134]) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.fillStyle = goldDim;
-  microRing(ctx, 'ARCHIVIO COMPARATIVO MULTIVERSALE · STD-PSA/VA · ', cx, cy, 182, 10);
-  for (let i = 0; i < 120; i++) {
-    const a = (i / 120) * Math.PI * 2;
-    const major = i % 10 === 0;
-    const mid = i % 5 === 0;
-    const r0 = major ? 204 : mid ? 214 : 222;
-    ctx.strokeStyle = major ? gold : goldDim;
-    ctx.lineWidth = major ? 2.4 : 1;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
-    ctx.lineTo(cx + Math.cos(a) * 232, cy + Math.sin(a) * 232);
-    ctx.stroke();
-  }
-  // inner rosette
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, 132, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = goldFaint;
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  const R = 128;
-  const rr = 34;
-  const d = 58;
-  for (let t = 0; t <= Math.PI * 2 * 17; t += 0.01) {
-    const x = cx + (R - rr) * Math.cos(t) + d * Math.cos(((R - rr) / rr) * t);
-    const y = cy + (R - rr) * Math.sin(t) - d * Math.sin(((R - rr) / rr) * t);
-    if (t === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-  ctx.restore();
-
-  // crosshair axes
-  ctx.strokeStyle = goldDim;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(cx - 292, cy);
-  ctx.lineTo(cx - 244, cy);
-  ctx.moveTo(cx + 244, cy);
-  ctx.lineTo(cx + 292, cy);
-  ctx.moveTo(cx, cy - 300);
-  ctx.lineTo(cx, cy - 244);
-  ctx.moveTo(cx, cy + 244);
-  ctx.lineTo(cx, cy + 300);
-  ctx.stroke();
-
-  // central typography
-  ctx.fillStyle = 'rgba(242,237,228,0.9)';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `800 70px ${FONT_DISPLAY}`;
-  ctx.fillText('VERSUS', cx, cy - 22);
-  ctx.fillStyle = gold;
-  ctx.font = `700 24px ${FONT_MONO}`;
-  ctx.fillText('// A R C H I V E', cx, cy + 34);
-
-  ctx.fillStyle = goldDim;
-  ctx.font = `700 18px ${FONT_MONO}`;
-  ctx.fillText('CAVEAU 07 · TECA MONOLITICA SIGILLATA', cx, cert ? 150 : 190);
-
-  if (cert) {
-    const meta = RARITY[cert.rarity];
-    const serial = String(cert.serial).padStart(4, '0');
-    const top = 772;
-    const x0 = 104;
-    const x1 = W - 104;
-    // certificate card
-    ctx.fillStyle = 'rgba(242,237,228,0.035)';
-    ctx.fillRect(x0, top, x1 - x0, 376);
-    ctx.strokeStyle = gold;
-    ctx.lineWidth = 1.6;
-    ctx.strokeRect(x0, top, x1 - x0, 376);
-    ctx.strokeStyle = goldFaint;
-    ctx.lineWidth = 0.8;
-    ctx.strokeRect(x0 + 6, top + 6, x1 - x0 - 12, 364);
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = gold;
-    ctx.font = `700 15px ${FONT_MONO}`;
-    ctx.fillText('CERTIFICATO DI AUTENTICITÀ', x0 + 26, top + 40);
-    ctx.textAlign = 'right';
-    ctx.fillText(`№ ${serial}`, x1 - 26, top + 40);
-    ctx.textAlign = 'left';
-    ctx.fillStyle = goldDim;
-    ctx.fillRect(x0 + 26, top + 54, x1 - x0 - 52, 1);
-
-    // name: one line (46 → 30), else two lines (34 → 24) with the series line moved down under them
-    ctx.fillStyle = 'rgba(242,237,228,0.92)';
-    const fit = fitLines(ctx, cert.name.toUpperCase(), {
-      weight: '800',
-      family: FONT_DISPLAY,
-      max: 46,
-      min1: 30,
-      max2: 34,
-      min: 24,
-      maxWidth: x1 - x0 - 52,
-      short: cert.short?.toUpperCase(),
-    });
-    let seriesY = top + 144;
-    if (fit.lines.length === 1) {
-      drawFitted(ctx, fit.lines[0]!, x0 + 26, top + 112, fit.sx);
-    } else {
-      const b1 = top + 64 + fit.size * 0.7;
-      const b2 = b1 + fit.size * 0.98;
-      drawFitted(ctx, fit.lines[0]!, x0 + 26, b1, fit.sx);
-      drawFitted(ctx, fit.lines[1]!, x0 + 26, b2, fit.sx);
-      seriesY = Math.max(seriesY, b2 + 30);
+  // A pair of engraved leaves either side of the spindle. Their tips follow the
+  // outside of the watch ring and keep the open space above the certificate.
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(s, 1);
+    for (const sy of [-1, 1]) {
+      g.save();
+      g.scale(1, sy);
+      g.globalAlpha = 0.63;
+      for (let k = 0; k < 8; k++) {
+        const d = 6 * k;
+        g.lineWidth = k === 0 ? 3.2 : 1;
+        g.strokeStyle = foil;
+        g.beginPath();
+        g.moveTo(306 - d, 103 - d);
+        if (rarity === 'rare') {
+          g.bezierCurveTo(309 - d, 251, 102, 277 - d, 140, 284 - d);
+        } else {
+          g.lineTo(306 - d, 207 - d * 0.4);
+          g.lineTo(222 - d * 0.4, 291 - d);
+          g.lineTo(134 - d, 291 - d);
+        }
+        g.stroke();
+      }
+      g.restore();
     }
-    ctx.fillStyle = 'rgba(242,237,228,0.6)';
-    fitFont(ctx, cert.series.toUpperCase(), '400', FONT_MONO, 18, 12, x1 - x0 - 52);
-    ctx.fillText(cert.series.toUpperCase(), x0 + 26, seriesY, x1 - x0 - 52);
-
-    const rows: [string, string][] = [
-      ['CLASSE', meta.label],
-      ['GRADO', meta.grade],
-      ['MEDIUM', (cert.medium ?? '—').toUpperCase()],
-      ['OVERALL', cert.overall === null ? 'SIGILLATO' : cert.overall.toFixed(1)],
-    ];
-    ctx.font = `700 13px ${FONT_MONO}`;
-    rows.forEach(([k, v], i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const x = x0 + 26 + col * ((x1 - x0 - 52) / 2);
-      const y = top + 196 + row * 52;
-      ctx.fillStyle = goldDim;
-      ctx.font = `700 12px ${FONT_MONO}`;
-      ctx.fillText(k, x, y);
-      ctx.fillStyle = i === 0 ? meta.accent : 'rgba(242,237,228,0.86)';
-      ctx.font = `600 26px ${FONT_COND}`;
-      ctx.fillText(v, x, y + 28);
-    });
-
-    // archivist's signature over a rule, and a seeded data matrix
-    ctx.strokeStyle = goldDim;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x0 + 26, top + 340);
-    ctx.lineTo(x0 + 290, top + 340);
-    ctx.stroke();
-    // a quick hand: a tall initial, a run of slanted loops of uneven height, a flourish back under the name
-    const sr = rng(`${cert.id}:sig`);
-    ctx.strokeStyle = 'rgba(242,237,228,0.72)';
-    ctx.lineWidth = 1.6;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const base = top + 330;
-    ctx.beginPath();
-    let sx = x0 + 36;
-    ctx.moveTo(sx, base + 4);
-    ctx.bezierCurveTo(sx + 2, base - 30, sx + 22, base - 34, sx + 16, base - 6);
-    ctx.bezierCurveTo(sx + 12, base + 10, sx + 2, base + 2, sx + 18, base - 6);
-    sx += 18;
-    const loops = 7 + Math.floor(sr() * 4);
-    for (let k = 0; k < loops; k++) {
-      const hgt = 6 + sr() * (k % 3 === 0 ? 16 : 9);
-      const wdt = 9 + sr() * 9;
-      ctx.bezierCurveTo(sx + wdt * 0.2, base - hgt, sx + wdt * 0.9, base - hgt * 0.9, sx + wdt * 0.55, base - 2);
-      ctx.bezierCurveTo(sx + wdt * 0.4, base + 4, sx + wdt * 0.8, base + 3, sx + wdt, base - 3);
-      sx += wdt;
-    }
-    ctx.bezierCurveTo(sx + 20, base - 16, sx + 8, base + 14, sx - 60, base + 10);
-    ctx.bezierCurveTo(sx - 130, base + 6, x0 + 60, base + 14, x0 + 44, base + 18);
-    ctx.stroke();
-    ctx.fillStyle = goldDim;
-    ctx.font = `700 11px ${FONT_MONO}`;
-    ctx.fillText("L'ARCHIVISTA", x0 + 26, top + 358);
-    ctx.fillStyle = gold;
-    dataMatrix(ctx, cert.id, x1 - 26 - 84, top + 246, 84, 16);
-  } else {
-    ctx.fillText('ARCHIVIO COMPARATIVO MULTIVERSALE · STD-PSA/VA', cx, H - 180);
+    g.restore();
   }
+  // The text and the physical rings share a centre even as the close-up replaces the base print.
+  reverseSeal(g, rarity, foil);
+  g.fillStyle = light;
+  microRing(g, 'VERSUS // ARCHIVE  ·  CAVEAU 07  ·  ', cx, cy, 187, 14);
+  g.textBaseline = 'alphabetic';
+  g.textAlign = 'center';
+  g.fillStyle = foilGradient(g, rarity, 146, 50, 490, 92);
+  g.font = `800 65px ${FONT_DISPLAY}`;
+  g.fillText('VERSUS', cx, 126, 501);
+  g.fillStyle = light;
+  g.font = `700 26px ${FONT_MONO}`;
+  g.fillText('A R C H I V E', cx, 168);
+  for (const s of [-1, 1]) rule(g, mid, 2.2, cx + s * 122, 159, cx + s * 213, 159);
+  certificate(g, rarity, cert);
+  g.textAlign = 'left';
+  g.fillStyle = mid;
+  const marks = `VERSUS // ARCHIVE  ·  ${RARITY[rarity].label}  ·  ${RARITY[rarity].grade}  ·  `;
+  microLine(g, marks, 41, 186, 903, Math.PI / 2, 10);
+  microLine(g, marks, W - 41, H - 186, 903, -Math.PI / 2, 10);
 }
 
 export type SlabPrint =
@@ -1050,7 +844,7 @@ export function paintOffscreen(job: SlabPrint): ImageBitmap {
   switch (job.kind) {
     case 'plaque': paintPlaque(ctx, job.spec); break;
     case 'footer': paintFooter(ctx, job.spec); break;
-    case 'back': paintBack(ctx, job.spec); break;
+    case 'back': paintBack(ctx, job.spec.rarity, job.spec); break;
   }
   return canvas.transferToImageBitmap();
 }

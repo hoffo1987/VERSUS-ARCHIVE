@@ -915,7 +915,6 @@ function fadeTargets(obj: THREE.Object3D, out: { opacity: number }[], glows: { v
 /** How fast a billboard catches up with the camera (1/s), and past what angle (rad) it snaps instead. */
 const BILLBOARD_FOLLOW = 6;
 const BILLBOARD_SNAP = 0.5;
-const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Build the Sig handed to a signature function (fires now). */
 export function makeSig(ctx: EntranceContext): Sig {
@@ -987,7 +986,7 @@ export function makeSig(ctx: EntranceContext): Sig {
         const k = 1 - Math.exp(-dt * BILLBOARD_FOLLOW);
         for (const b of billboards) {
           if (!b.parent) continue;
-          if (CALM || b.quaternion.angleTo(cam.quaternion) > BILLBOARD_SNAP) b.quaternion.copy(cam.quaternion);
+          if (ctx.sm.rig.calm || b.quaternion.angleTo(cam.quaternion) > BILLBOARD_SNAP) b.quaternion.copy(cam.quaternion);
           else b.quaternion.slerp(cam.quaternion, k);
         }
       });

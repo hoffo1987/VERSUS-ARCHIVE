@@ -8,7 +8,7 @@ import { fbm, n2 } from '../../../engine/noise';
 import { renews } from '../../../engine/Temporal';
 import type { FxScope } from '../../VFXManager';
 import { SHOT_TIME } from './blocking';
-import { irisMap, planetMap } from './atlas';
+import { irisMap, planetMap, corneaMap } from './atlas';
 
 // A separate macro lens. Dimensions here are in thousandths of the eye
 // study's pixels, magnified 31x relative to the figure to clear the near clip.
@@ -257,7 +257,11 @@ export function createEye(fx: FxScope, parent: THREE.Group) {
   const fibres = ring.mul(0.79).add(0.21).mul(164);
   const irisUV = vec2(axis.x, abs(axis.y).negate()).mul(fibres)
     .add(vec2(888, H - 383)).div(vec2(W, H));
-  const scan = texture(irisMap, irisUV).rgb;
+  // The same collarette and pupil as in both sockets of the portrait.
+  // Keep the colour of the macro study in the outer limbal ring.
+  const disc = texture(corneaMap, axis.mul(ring.mul(0.709).add(0.291).mul(0.493)).add(0.5)).rgb;
+  const scan = mix(texture(irisMap, irisUV).rgb, disc.mul(vec3(0.87, 0.963, 1.06)),
+    smoothstep(1, 0.845, r).mul(0.74));
   const outer = smoothstep(0.905, 1.045, r);
   const threads = fbm(axis.mul(91).add(r.mul(4.5)));
   const inner = smoothstep(pupil.sub(0.018), pupil.add(0.061), r.add(threads.mul(0.013)));

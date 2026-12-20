@@ -1,11 +1,8 @@
 import gsap from 'gsap';
+import { isReducedMotion as isCalm } from '../../engine/preferences';
 import { flag, show } from './dom';
 
-const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-
-export function isCalm(): boolean {
-  return mq?.matches ?? false;
-}
+export { isCalm };
 
 export type PresencePreset =
   | 'curtain-x'

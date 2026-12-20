@@ -38,20 +38,32 @@ Requisiti:
 | reroll | pulsante REROLL | `R` |
 | salta l'entrata o la cinematica | clic | `Spazio` / `Invio` |
 | final swap: scegli / conferma / passa | clic su due slot, poi i pulsanti | `1`–`7`, `Invio`, `P` |
-| SFX on/off · volume | angolo SFX | `M` |
+| impostazioni | ingranaggio in alto a destra o menu di pausa | `Tab` sposta il cursore, le frecce cambiano scheda o valore, `Esc` chiude il pannello |
+| audio generale, effetti e musica | Impostazioni → Audio | `M` silenzia o riattiva tutto |
 | menu (pausa + abbandona) / chiudi galleria | — | `Esc` |
+
+### Impostazioni
+
+L’ingranaggio apre le impostazioni anche durante un duello e mette in pausa la partita. Se entri dal menu di pausa, torni allo stesso menu quando chiudi il pannello. Il browser salva le modifiche sul dispositivo. **Ripristina** e poi **Conferma** riportano ai valori iniziali la sola scheda aperta.
+
+- **Grafica** mostra risoluzione della scena e FPS misurati. Auto regola la qualità in base alla fluidità. Bassa, Media e Alta mantengono il livello scelto. Ultra aggiunge riflessi e occlusione ambientale e può adattare la risoluzione. La scala di rendering (60–100%) e la densità delle particelle (25–100%) sono relative al profilo. Puoi regolare separatamente le ombre e il limite FPS, che parte da 60 su telefono e tablet. La sfocatura di movimento è disponibile con antialiasing temporale. Lo schermo intero dipende dal browser.
+- **Audio** regola separatamente volume generale, effetti e musica. Puoi provare un effetto e nascondere il titolo del brano.
+- **Accessibilità** regola le scosse della camera e i lampi a schermo intero. Puoi ridurre il movimento e aumentare il contrasto dell’interfaccia. Le preferenze di accessibilità già attive sul dispositivo restano valide.
 
 ### Parametri URL
 
 | parametro | effetto |
 |---|---|
 | `?webgl` | forza il backend WebGL2 |
+| `?q=low`, `medium`, `high`, `ultra` | imposta il profilo grafico all’avvio senza sovrascrivere quello salvato |
 | `?autoplay&speed=4&skip&seed=7` | partita dimostrativa CPU vs CPU (velocità 0.25–8, salto delle entrate, mazzo riproducibile) |
 | `?seed=1234` | mazzo riproducibile |
 | `?flow=0` | disattiva il campo locale di velocità e calore su WebGPU desktop mantenendo la simulazione delle particelle |
 | `?lab` | FX Lab: `&id=<personaggio>`, `&arch=<archetipo>`, `&cine=<cinematica>`, `&step` per la cattura headless |
 
 L'**Archive Gallery**, dal menu del titolo, permette di sfogliare tutto il roster e riprodurre l'entrata di ogni personaggio sul tavolo.
+
+Il primo tocco, clic o comando da tastiera attiva l'audio. Effetti e musica hanno interruttori e volumi indipendenti, salvati nel browser. Il silenzio generale resta attivo mentre regoli effetti e musica. Riattivando un canale portato a zero, il volume riparte dal 50%.
 
 Per verificare la simulazione su Chrome desktop con WebGPU e Playwright, esegui `npm run build` e poi `node scripts/test-duel-air.cjs`. Il test usa il laboratorio in Ultra e legge i risultati dalla GPU solo durante la verifica.
 
@@ -74,6 +86,8 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `fx:snap` / `fx:audit` | cattura headless e audit di contratto delle entrate, dal FX Lab |
 | `fx:audit:roster` | gioca l'entrata di tutti i personaggi (archetipo + firma, o cinematica) e controlla il contratto a fine animazione e dopo uno skip; `--shots 0.7` salva un fotogramma per entrata |
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
+| `test:audio` | verifica nel browser la decodifica dei campioni, il mixer, la pausa, le transizioni e i temi locali con le anteprime esterne bloccate. Usa il dev server e accetta `--base` |
+| `test:settings` | verifica il pannello su desktop e telefono, la tastiera, il salvataggio e il ripristino per scheda. Usa il dev server e accetta `--base` |
 | `test:perf` | misura FPS, tempi dei fotogrammi e chiamate di disegno per fase sulla build locale |
 | `test:relay` / `test:relay:redis` | test di protocollo del relay online: store in memoria, oppure `redis-server` locale con due istanze relay |
 | `test:relay:client` | `RelayClient` in Chromium contro il relay del dev server: riconnessione, coda offline, resume |
@@ -112,7 +126,10 @@ src/
   dev/fxLab.ts       laboratorio delle coreografie
 public/assets/
   portraits/         602 ritratti WebP locali + SOURCES.md
-  sfx/               45 effetti sonori reali + CREDITS.md
+  sfx/               75 file audio, comprese le varianti + CREDITS.md
+  cinematics/        registrazioni dedicate alle sequenze
+  music/             sottofondi delle fasi e finale
+  themes/            temi locali e personalizzati
 api/relay.ts         Vercel Function del relay WebSocket (+ tsconfig del lato Node)
 server/relay/        relay: sessioni, validazione, store Redis / memoria, plugin Vite
 docs/ONLINE.md       architettura online e deploy
@@ -121,8 +138,8 @@ scripts/             pipeline asset, audit, test headless e test del relay
 
 ## Asset e crediti
 
-- **Effetti sonori**: 45 registrazioni reali in CC0, quasi tutte da Freesound più una da BigSoundBank. Autore e link di ogni file sono in [`public/assets/sfx/CREDITS.md`](public/assets/sfx/CREDITS.md). Nessun suono è sintetizzato.
-- **Musica**: assente di proposito; verrà aggiunta dal creatore. L'audio ha solo il volume master degli SFX e il mute.
+- Gli [effetti sonori](public/assets/sfx/CREDITS.md) usano campioni di Mixkit, Freesound, Kenney e altre raccolte. Le [sette registrazioni di Tra due mondi](public/assets/cinematics/golden-void/CREDITS.md) si caricano solo per la sequenza dedicata.
+- La [musica locale](public/assets/music/CREDITS.md) comprende cinque tracce per le fasi di gioco e quattordici temi di riserva. Per ogni personaggio il gioco cerca prima un brano personalizzato, poi l'anteprima iTunes indicata in `src/data/themes.json`. Se manca o tarda ad arrivare, usa il tema locale associato.
 - **Ritratti**: immagini di personaggi protetti da copyright, © dei rispettivi titolari, prese da wiki pubbliche. La fonte di ogni ritratto è in [`public/assets/portraits/SOURCES.md`](public/assets/portraits/SOURCES.md). Questo è un progetto di fan, non commerciale: sostituisci i ritratti con immagini licenziate prima di qualsiasi distribuzione pubblica.
 - **Font**: Syne, Oswald e JetBrains Mono, tutti con licenza SIL OFL, inclusi tramite `@fontsource`.
 - **Tutto il resto è generato in-engine**: tavolo, lastre, luci, particelle e shader.

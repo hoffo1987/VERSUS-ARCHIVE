@@ -7,6 +7,7 @@ import type { GlowMaterialHandle } from '../vfx/meshFx';
 import { mixHex } from '../vfx/choreo';
 import { canvasTex, glow, glowMat, ngonPts, poly, radial, solidMat, spriteMat, starPts, text, type Draw } from '../vfx/signatures/kit';
 import { ARCHETYPES, getCharacter, type EntranceArchetype } from '../data/roster';
+import { accentOffset } from '../config/sfxManifest';
 
 /**
  * TABLE ACCENTS — the character's own flavour on the two table moments that used to look the same for everyone:
@@ -224,7 +225,7 @@ function ride(h: Hit, obj: THREE.Object3D): void {
 
 /** A quiet flavour layer of the winner's archetype sound under the clash hit. */
 function hitSfx(h: Hit, key: string, volume: number, rate: number, delay = 0): void {
-  h.fx.sfx(key, { volume, rate, delay, pan: h.lc.x > 0 ? 0.35 : -0.35, duration: 0.85 });
+  h.fx.sfx(key, { volume, rate, delay, offset: accentOffset(key), pan: h.lc.x > 0 ? 0.35 : -0.35, duration: 0.85 });
 }
 
 /**

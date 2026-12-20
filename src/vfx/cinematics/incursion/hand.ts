@@ -4,6 +4,7 @@ import {
   positionViewDirection, positionWorld, smoothstep, texture, uniform, vec3, vertexStage,
 } from 'three/tsl';
 import { hands } from './atlas';
+import { trackExpression } from './poseHistory';
 import { n2 } from '../../../engine/noise';
 import type { FxScope } from '../../VFXManager';
 
@@ -310,14 +311,24 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
   const reflected = dot(coat, view.add(dir).normalize()).max(0).pow(46).mul(sheen.add(nail.mul(0.439)).add(0.151));
   const absorbed = dot(dir, normalWorld).mul(0.713).add(0.287).max(0).mul(albedo.r);
   const radiance = vec3(1, 0.452, 0.168).mul(reflected.mul(1.94).add(absorbed.mul(0.789))).mul(pressure).mul(distance);
-  const sunset = dot(normalWorld, vec3(-0.81, 0.17, -0.54)).clamp(0, 1).pow(3.61);
-  const amber = vec3(0.974, 0.476, 0.143).mul(sunset).mul(sheen.add(0.39)).mul(0.704);
+  // A low strip of warm daylight grazes the ulnar edge. Between
+  // knuckles the transmitted light is broader and slightly redder.
+  const rimDir = vec3(-0.397, 0.132, -0.908);
+  const grazing = dot(normalWorld, rimDir).clamp(0, 1);
+  const sunset = dot(coat, rimDir).clamp(0, 1).pow(4.7);
+  const bead = dot(coat, view.add(rimDir).normalize()).clamp(0, 1).pow(48);
+  const amber = vec3(1.0, 0.481, 0.168).mul(sunset.mul(1.08).add(bead.mul(0.779))).mul(sheen.add(0.34))
+    .add(vec3(0.297, 0.074, 0.029).mul(grazing.pow(2.4)).mul(cavity));
+  const sky = dot(normalWorld, vec3(-0.75, -0.08, -0.65)).clamp(0, 1);
+  const edgeLight = vec3(1.61, 0.668, 0.147).mul(sky.pow(4)).mul(rim.pow(1.8))
+    .mul(squeeze).mul(sheen.add(0.69)).mul(cavity);
   const subsurface = mix(vec3(0.004, 0.006, 0.011), vec3(0.033, 0.012, 0.006), key);
-  material.colorNode = skin.mul(vec3(0.94, 0.974, 1.034)).mul(flexion.z.mul(-0.154).add(1)).add(amber)
+  material.colorNode = skin.mul(vec3(0.94, 0.974, 1.034)).mul(flexion.z.mul(-0.154).add(1)).add(amber).add(edgeLight)
     .add(vec3(1, 0.84, 0.559).mul(highlights)).mul(cavity).add(radiance).add(transmitted)
     .add(subsurface.mul(reliefMap.y).mul(cavity).mul(0.65))
     .add(vec3(1, 0.48, 0.19).mul(key.mul(0.278).add(heat.mul(0.56))).mul(rim.pow(4)));
   const hand = new THREE.SkinnedMesh(geo, material);
+  trackExpression(fx, hand, material);
   hand.add(wrist);
   hand.updateMatrixWorld(true);
   hand.bind(fx.track(new THREE.Skeleton(bones)), new THREE.Matrix4());

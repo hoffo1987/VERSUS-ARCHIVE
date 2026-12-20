@@ -220,8 +220,13 @@ function sky(c: Canvas, s: Setting) {
   switch (s.sky) {
     case 'moon':
     case 'sun':
+    case 'binary':
     case 'eclipse': {
-      const r = s.sky === 'sun' ? 84 : s.sky === 'moon' ? 57 : 88;
+      const r = s.sky === 'sun' ? 84 : s.sky === 'moon' ? 57 : s.sky === 'binary' ? 47 : 88;
+      if (s.sky === 'binary') {
+        halo(c, x - 91, y - 59, 87, '#FF9445', 0.9);
+        oval(c, x - 91, y - 59, 27, 27, '#FFD195');
+      }
       halo(c, x, y, r * 2, '#FFF3D2', 0.47);
       oval(c, x, y, r, r, '#FFFBE8');
       if (s.sky === 'eclipse') {
@@ -236,10 +241,12 @@ function sky(c: Canvas, s: Setting) {
         }
         c.restore();
       } else {
+        c.save(); c.clip();
         for (let i = 0; i < 9; i++) {
           c.fillStyle = glow + 'CB';
-          c.fillRect(x - r, y + 10 * i, r * 2, i * 0.7);
+          c.fillRect(x - r, y + r * i / 8, r * 2, i * 0.7);
         }
+        c.restore();
       }
       for (let i = 0; i < 27; i++) {
         const a = i * 95 % 1031, b = 172 + noise(i) * 121;
@@ -615,12 +622,32 @@ function landscape(c: Canvas, s: Setting, near: boolean) {
       c.restore(); break;
     }
     case 'clouds':
-      for (let i = 0; i < 24; i++) {
-        const x = i * 47, y = base + 44 - 87 * noise(i + skip);
-        const r = 37 + 59 * noise(i + 31);
-        oval(c, x, y - 6, r, r * 0.72, light);
-        oval(c, x, y, r, r * 0.72, ink);
-        halo(c, x, y - 21, r, glow, 0.63);
+      // Broken banks with a ragged silver lining. High wisps drift faster
+      // than the low, deep banks and leave a window for the main action.
+      for (let layer = 0; layer < 3; layer++) {
+        const crest: XY[] = [];
+        for (let i = 0; i <= 256; i++) {
+          const x = i * 4, u = x * 0.014 + layer * 7.3 + skip;
+          const y = base + 42 * layer - 54 + Math.sin(u) * 26 + Math.cos(1.7 * u) * 17
+            - 17 * Math.abs(Math.sin(u * 3.2)) - 8 * Math.abs(Math.cos(u * 9.7)) + noise(i + layer) * 4;
+          crest.push([x, y + 66 * Math.exp(-(((x - 512) / 173) ** 2))]);
+        }
+        c.save();
+        c.shadowBlur = 12; c.shadowColor = light + 'B4';
+        path(c, crest, '', light + 'B6', 2);
+        c.restore();
+        const haze = c.createLinearGradient(0, base + 42 * layer - 98, 0, base + 42 * layer + 62);
+        haze.addColorStop(0, light + 'AC');
+        haze.addColorStop(0.34, glow + '70');
+        haze.addColorStop(1, ink + 'EA');
+        path(c, [[0, 512], ...crest, [1024, 512]], '');
+        c.fillStyle = haze; c.fill();
+        for (let j = 0; j < 42; j++) {
+          const [x, y] = crest[(j * 47 + layer * 5) % 256]!;
+          c.save(); c.translate(x, y + (noise(j) - 0.41) * 58); c.scale(1, 0.16);
+          halo(c, 0, 0, 37 + 67 * noise(j - 5), j % 3 ? light : ink, 0.27);
+          c.restore();
+        }
       }
       break;
   }
@@ -666,9 +693,9 @@ export function stage(ctx: EntranceContext, tl: gsap.core.Timeline, s: Setting, 
     const at = start + i * 0.038;
     tl.set(mesh, { visible: true }, at);
     tl.to(mesh.position, { x: ctx.rest.position.x + offset * 0.31, y: ctx.rest.position.y,
-      duration: apex - at + 0.8, ease: 'sine.out' }, at);
+      duration: apex - at + 1.1, ease: 'sine.out' }, at);
     tl.to(mat, { opacity: i === 1 ? 0.8 : 0.94, duration: 0.27, ease: 'sine.inOut' }, at);
-    tl.to(mat, { opacity: 0, duration: 0.56, ease: 'sine.inOut' }, apex + 0.37 - i * 0.07);
-    tl.set(mesh, { visible: false }, apex + 0.94);
+    tl.to(mat, { opacity: 0, duration: 0.6, ease: 'sine.inOut' }, apex + 0.57 - i * 0.07);
+    tl.set(mesh, { visible: false }, apex + 1.18);
   }
 }

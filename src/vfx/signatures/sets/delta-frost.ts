@@ -357,7 +357,7 @@ const SET: SignatureSet = {
     const circAt = s.p(0.86, 0.02, 0.16);
     emblem(s, drawIceMake, { t: 0, w: 0.72, at: circAt, blend: 'add', pop: 0.12, hold: 0.32, spin: 2.2, ease: 'back.out(2.4)' });
     s.at(0.02, () => {
-      s.fx.light(circAt, { color: '#8FD3F4', intensity: 14, duration: 0.5, distance: 2.5 });
+      s.fx.light(circAt, { color: '#8FD3F4', intensity: 7, duration: 0.5, distance: 2.5 });
       motes(s, circAt, { color: ['#FFFFFF', '#8FD3F4'], count: 14, spread: 0.3 });
     });
     sfx(s, 0.02, 'vfx_frost', 0.35, 1.4);
@@ -400,7 +400,7 @@ const SET: SignatureSet = {
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1);
       const h = 0.35 + u * 0.95;
-      const sp = prop(s, spikeGeo(0.07 + u * 0.09, h), ice, floorAt(s, -0.45 - u * 1.35, 0.15 + (i % 2 ? 0.18 : -0.06), 0), holder);
+      const sp = prop(s, spikeGeo(0.07 + u * 0.09, h), ice, floorAt(s, -0.45 - u * 1.14, 0.15 + (i % 2 ? 0.18 : -0.06), 0), holder);
       sp.rotation.set((s.rng() - 0.5) * 0.3, yaw + s.rng(), 0.25 + u * 0.35);
       popIn(s, sp, i * 0.035, 0.12, 1, 'back.out(2.6)');
       if (i % 2 === 0) {
@@ -409,7 +409,7 @@ const SET: SignatureSet = {
     }
     s.at(0.02, () => {
       smoke(s, floorAt(s, -1.0, 0.15, 0.2), { color: ['#F2FAFF', '#D4ECF8'], count: 8, spread: 0.45, opacity: [0.15, 0.25] });
-      s.fx.light(floorAt(s, -0.9, 0.2, 0.5), { color: '#BFE3F5', intensity: 16, duration: 0.6, distance: 3 });
+      s.fx.light(floorAt(s, -0.9, 0.2, 0.5), { color: '#BFE3F5', intensity: 6.5, duration: 0.6, distance: 3 });
       s.fx.shake(0.12);
     });
     sfx(s, 0, 'clash_crack', 0.35, 1.3);
@@ -438,7 +438,7 @@ const SET: SignatureSet = {
     flameBurst(0.4, 0.7);
     s.at(0.3, () => {
       embers(s, fire, { color: ['#FFB347', '#E0452B'], count: 16, spread: 0.35, rise: [0.8, 2] });
-      s.fx.light(fire.clone().setY(fire.y + 0.5), { color: '#FF7A2A', intensity: 24, duration: 0.6, distance: 3.5 });
+      s.fx.light(fire.clone().setY(fire.y + 0.5), { color: '#FF7A2A', intensity: 9, duration: 0.6, distance: 3.5 });
       s.fx.shock(fire, { strength: 0.025, radius: 0.22, duration: 0.35 });
     });
     sfx(s, 0.3, 'vfx_flame', 0.4, 1.1);
@@ -468,13 +468,13 @@ const SET: SignatureSet = {
     fly(s, crown, { from, to: rest, t: 0, dur: 0.32, arc: 0.15, ease: 'power2.out', spin: [0, TAU * 2 / 0.32, 0], trail: { color: '#BFE9FF', width: 0.04, length: 8 } });
     s.at(0.32, () => {
       glint(s, rest.clone().addScaledVector(s.up, 0.12), { color: '#FFF4C8', size: 0.3 });
-      s.fx.light(rest, { color: '#7EC8E3', intensity: 16, duration: 0.5, distance: 3 });
+      s.fx.light(rest, { color: '#7EC8E3', intensity: 6, duration: 0.5, distance: 3 });
     });
     sfx(s, 0.3, 'mythic_coin', 0.3, 1.25);
     // the gems crackle: two forks of ice lightning
     s.at(0.38, () => {
       for (const sd of [-1, 1]) {
-        s.fx.bolt(rest, floorAt(s, sd * 0.95, 0.35, 0.02), { color: '#BFEFFF', width: 0.035, duration: 0.3, jitter: 0.22, branches: 2, intensity: 3 });
+        s.fx.bolt(s.p(sd * 0.2, 1.1, -0.35), floorAt(s, sd * 1.05, -0.31, 0.02), { color: '#BFEFFF', width: 0.019, duration: 0.25, jitter: 0.12, branches: 1, intensity: 1.8 });
         shards(s, floorAt(s, sd * 0.95, 0.35, 0.05), { color: ['#FFFFFF', '#7EC8E3'], count: 8, speed: [0.8, 2.2] });
       }
       s.fx.shake(0.12);
@@ -503,7 +503,7 @@ const SET: SignatureSet = {
         intensity: [1.4, 2],
       });
     });
-    word(s, 'WENK!', { t: 0.62, w: 0.75, at: s.p(0.2, -0.5, 0.6), fill: '#FFFFFF', stroke: '#1B1E26', skew: -0.1, hold: 0.32 });
+    word(s, 'WENK!', { t: 0.62, w: 0.75, at: s.p(0.83, -0.41, 0.37), fill: '#FFFFFF', stroke: '#1B1E26', skew: -0.1, hold: 0.32 });
     sfx(s, 0.62, 'ui_hover', 0.45, 1.4);
     s.drop(gun.obj, 1.08, 0.08);
   },

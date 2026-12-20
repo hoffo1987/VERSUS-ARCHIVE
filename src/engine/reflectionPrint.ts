@@ -4,6 +4,7 @@ import { SLAB } from './layout';
 import { portraitGrid, REFLECTION_GRID } from './portraitGrid';
 import type { Slab } from './SlabFactory';
 import { FOOTER, PLAQUE, WINDOW } from './slabParts';
+import { EDITION } from './slabDesign';
 
 /** A planar reflection proxy: one texel of guard band around the complete slab. */
 const W = Math.round(REFLECTION_GRID.w * SLAB.W / WINDOW.w);
@@ -30,7 +31,7 @@ export function reflectionPrint(slab: Slab): Print {
   const { reflection } = portraitGrid(slab);
   const { w, h } = REFLECTION_GRID;
   const rim = new THREE.Color(RARITY[slab.spec.rarity].accent).multiplyScalar(0.64).toArray();
-  const paper = new THREE.Color(slab.spec.rarity === 'mythic' ? '#9D793B' : '#D9CBB5').toArray();
+  const paper = new THREE.Color(EDITION[slab.spec.rarity].reflected).toArray();
   const dark = new THREE.Color('#25232A').toArray();
   const pixels = new Uint16Array(TILE.w * TILE.h * 4);
   const mean: Print['mean'] = [0, 0, 0];

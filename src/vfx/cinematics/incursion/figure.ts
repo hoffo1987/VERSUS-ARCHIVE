@@ -66,14 +66,22 @@ function torso() {
     [-0.09, 0.145, 0.096], [-0.035, 0.146, 0.095], [0.069, 0.173, 0.107],
     [0.164, 0.212, 0.122], [0.246, 0.223, 0.122], [0.302, 0.213, 0.102],
     [0.327, 0.172, 0.086], [0.362, 0.085, 0.072], [0.389, 0.071, 0.066],
-    [0.414, 0.067, 0.06, -0.006], [0.474, 0.069, 0.058, -0.009],
+    [0.408, 0.068, 0.064, -0.004], [0.433, 0.066, 0.065, -0.003],
+    [0.459, 0.064, 0.063, -0.001], [0.479, 0.059, 0.058, 0],
+    [0.492, 0.053, 0.052, 0],
   ];
   const geo = loft(sections, 128, 10);
   const p = geo.attributes.position;
   const bell = (v: number) => Math.exp(-v * v);
   for (let i = 0; i < p.count; i++) {
     const x = Math.abs(p.getX(i)), y = p.getY(i), z = p.getZ(i);
-    if (z <= 0) continue;
+    if (z <= 0) {
+      // Two extensors at the nape, separated by the spinal groove.
+      const band = bell((x - 0.034 + (y - 0.4) * 0.088) / 0.016);
+      const nape = bell((y - 0.408) / 0.057) * THREE.MathUtils.smoothstep(-z, 0, 0.038);
+      p.setZ(i, z - nape * (0.004 * band - 0.002 * bell(x / 0.013)));
+      continue;
+    }
     const pec = y - 0.222 - 1.9 * (x - 0.082) ** 2;
     const chest = 0.036 * bell((x - 0.103) / 0.118) * bell(pec / (pec < 0 ? 0.059 : 0.096))
       - 0.004 * bell((pec + 0.053) / 0.011) * bell((x - 0.109) / 0.072);
@@ -83,7 +91,7 @@ function torso() {
     const core = bell((x - 0.045) / 0.043) * bell((y - 0.068) / 0.138);
     const abs = core * (0.012 + 0.0039 * Math.cos((y + x * 0.19) * 86));
     const groove = 0.0043 * bell(x / 0.012) * bell((y - 0.137) / 0.179);
-    const tendon = 0.011 * bell((x - 0.015 - (y - 0.338) * 0.41) / 0.012) * bell((y - 0.39) / 0.063);
+    const tendon = 0.01 * bell((x - 0.016 - (y - 0.331) * 0.373) / 0.011) * bell((y - 0.392) / 0.066);
     const throat = 0.008 * bell(x / 0.017) * bell((y - 0.392) / 0.021);
     const ripples = Math.sin(268 * y + x * 50 + 0.5 * Math.sin(x * 66))
       * (0.0016 * bell((y + 0.032) / 0.028) + 0.0014 * bell((x - 0.145) / 0.032) * bell((y - 0.082) / 0.095));
@@ -242,24 +250,39 @@ function costume(fx: FxScope, heat: F, strength: F, palms: THREE.Node<'vec3'>[])
   const spec = dot(normalView, vec3(-0.47, 0.6, 0.648)).max(0);
   const silk = normalWorld.y.abs().pow(5).mul(0.3).add(spec.pow(22).mul(0.78))
     .add(back.pow(14).mul(1.34)).mul(grain);
-  const neckShadow = smoothstep(0.049, 0.149, length(vec2(x, y.sub(0.417)))).mul(0.65).add(0.35);
+  const neckShadow = smoothstep(0.039, 0.148, length(vec2(x, y.sub(0.442)))).mul(0.66).add(0.34);
   const thread = texture(twill, base.xy.mul(3.83).add(base.z.mul(vec2(1.21, 0.79))).add(nap.mul(0.002))).r;
   const weave = mix(1, thread.mul(1.72).add(0.365), metal.max(leather).max(skin).oneMinus());
   const neckline = vec2(base.x.mul(1.63).add(0.501), y.sub(0.296).mul(2.14).add(0.604));
   const pores = texture(collarMap, neckline).rgb;
   const lining = mix(cloth, suede.mul(vec3(1.29, 1.24, 1.33)), covered);
   const dyed = mix(lining, tailored.mul(vec3(0.947, 1.02, 1.38)).add(vec3(0.002, 0.004, 0.011)), printed);
-  const dyedNeck = mix(pores.mul(vec3(1.16, 1.12, 1.09)), vec3(0.282, 0.111, 0.051), nape.mul(0.86));
+  // Sample the uninterrupted central skin of the neckline on the back
+  // and sides. Suppress the fabric grain and metal glints on living skin.
+  const sideSkin = texture(collarMap, vec2(base.x.mul(0.83).add(base.z.mul(0.37)).add(0.49),
+    y.sub(0.31).mul(1.16).add(0.719))).rgb;
+  const dyedNeck = mix(pores.mul(vec3(1.16, 1.12, 1.09)), sideSkin.mul(vec3(1.023, 0.954, 0.932)), nape)
+    .mul(fleck.mul(0.11).add(1));
   const tint = mix(dyed, dyedNeck, skin);
   const direct = key.mul(0.59).add(silk.mul(0.48)).add(0.248).add(heat.mul(0.249));
   const bounce = vec3(0.38, 0.49, 0.83).mul(normalWorld.y.negate().max(0).mul(0.38)).add(vec3(0, 0.012, 0.034));
   const diffuse = tint.mul(vec3(1, 0.89, 0.79).mul(direct).add(bounce))
-    .mul(mix(grain.mul(weave), 1, printed.mul(0.61))).mul(seam.mul(-0.73).add(1));
+    .mul(mix(grain.mul(weave), 1, printed.mul(0.61).max(skin))).mul(seam.mul(skin.oneMinus()).mul(-0.73).add(1));
   const polished = spec.pow(68).add(back.pow(22)).mul(grain);
   const cuffs = smoothstep(0.0026, 0.00068, abs(y.sub(0.244)).min(abs(y.sub(0.206))).min(abs(y.sub(0.058))));
   const pin = cuffs.mul(covered).mul(shoe.oneMinus());
   const etched = suede.r.sub(suede.b).mul(4.4).clamp(0, 1).mul(covered).max(pin);
   const brass = vec3(1, 0.66, 0.35).mul(polished.mul(1.43).add(0.024).add(pin.mul(key.mul(0.42).add(0.134)))).mul(metal.max(etched));
+  // The rolled edges pick up long reflections from the bright windows
+  // across the street. Let the leather and tooling break up the strip.
+  const cuff = covered.mul(shoe.oneMinus());
+  const window = dot(normalWorld, vec3(-0.74, 0.49, -0.459)).clamp(0, 1);
+  const shine = dot(normalWorld, cameraPosition.sub(positionWorld).normalize()
+    .add(vec3(0.176, 0.908, 0.38)).normalize()).clamp(0, 1);
+  const tooling = suede.r.mul(6.31).add(fleck.mul(0.29)).add(0.566).clamp(0.186, 1.67);
+  const cuffLight = vec3(0.647, 0.699, 0.804).mul(shine.pow(19).mul(0.128).add(key.mul(0.038)))
+    .add(vec3(1, 0.614, 0.263).mul(window.pow(11).mul(0.296).add(shine.pow(83).mul(0.319))
+      .add(etched.mul(0.292).mul(key.add(0.344))))).mul(tooling).mul(cuff);
   const scratches = smoothstep(0.4, 0.68, fbm(q.mul(vec2(483, 22)))).mul(fleck.add(0.43).max(0));
   const wear = smoothstep(-0.74, -0.95, y).max(covered);
   const leatherRim = vec3(0.83, 0.41, 0.155).mul(rim.pow(5).mul(0.26).add(back.pow(5).mul(0.17)))
@@ -283,7 +306,7 @@ function costume(fx: FxScope, heat: F, strength: F, palms: THREE.Node<'vec3'>[])
     return tint.mul(incidence.mul(3.21)).add(vec3(1, 0.81, 0.493).mul(glitter)).mul(falloff);
   };
   const palm = scatter(palms[0]).add(scatter(palms[1])).mul(grain).mul(strength).mul(vec3(1.34, 0.847, 0.53));
-  mat.colorNode = diffuse.add(palm).add(brass).add(hide).add(sheen).add(vec3(1, 0.55, 0.19).mul(glint))
+  mat.colorNode = diffuse.add(palm).add(brass).add(hide).add(cuffLight).add(sheen).add(vec3(1, 0.55, 0.19).mul(glint).mul(skin.oneMinus()))
     .add(vec3(0.023, 0.042, 0.073).mul(normalWorld.x.negate().max(0).pow(5)))
     .mul(mix(1, neckShadow, panel.x.max(nape))).mul(panel.w).mul(ambient)
     .mul(shoe.mul(-0.278).add(1));
@@ -390,7 +413,11 @@ export function createFigure(fx: FxScope, parent: THREE.Group) {
     return { s, shoulder, elbow, hand, poseHand, leg, shin, foot, reach, tips, palm: palms[i].value };
   });
 
-  figure.add(fitJacket(fx, suit, torso(), chest, limbs, gold));
+  const neck = new THREE.Bone();
+  neck.position.z = -0.037;
+  neck.scale.setScalar(1 / 0.916);
+  head.add(neck);
+  figure.add(fitJacket(fx, suit, torso(), chest, limbs, gold, neck));
   figure.add(dressWaist(fx, chest, limbs.map(({ leg }) => leg), fire, palms));
 
   // The wrist, elbow and shoulder share a reach angle so that extension
@@ -422,22 +449,23 @@ export function createFigure(fx: FxScope, parent: THREE.Group) {
     head.scale.setScalar(0.916);
     head.rotation.z = Math.sin(time * 1.98) * 0.027 - 0.067 * strain + 0.314 * close + 0.105 * lift;
     // Pivot below the ear. The chin must clear the collar as he bows.
-    head.position.z = 0.034 + 0.072 * Math.sin(head.rotation.x);
+    head.position.x = 0.024 * Math.sin(head.rotation.y);
+    head.position.z = 0.01 + 0.024 * Math.cos(head.rotation.y) + 0.061 * Math.sin(head.rotation.x);
     expression(time, strain, lift);
     hair(time, heat, wind, lift, strain);
-    cape(time, heat, wind, lift, strain, parent.visible);
     const dangle = 1 - THREE.MathUtils.smoothstep(time, SHOT_TIME.REVERSE, SHOT_TIME.EYES);
     for (const { s, shoulder, elbow, hand, poseHand, leg, shin, foot, reach, palm } of limbs) {
       const first = s < 0 ? offer : 0;
       const rest = Math.PI - 0.138 - 0.313 * effort - 0.736 * float - 0.037 * breath;
-      // Bring the working wrist out in front of the buckle before the
-      // thumb crosses the belt. The opposite arm settles behind the hip.
-      shoulder.position.z = (s > 0 ? -0.131 : -0.028) * effort * (1 - float);
-      shoulder.rotation.set(-0.116 + 0.34 * float + 0.097 * effort * (1 - float), 0, -s * rest);
-      elbow.rotation.set((1 - float) * (0.373 + effort * (s < 0 ? 0.493 : -0.163)), 0,
-        s * (-0.15 - (s < 0 ? 1.108 : 0.47) * effort + float * 1.54), 'ZXY');
+      // Draw the forearm in as the digits close, ending just clear of
+      // the outer thigh panel. The opposite arm settles behind the hip.
+      const cock = effort * (1 - float);
+      shoulder.position.z = (s > 0 ? -0.131 : -0.019) * cock;
+      shoulder.rotation.set(-0.116 + 0.34 * float + (s < 0 ? 0.194 : 0.097) * cock, 0, -s * rest);
+      elbow.rotation.set((1 - float) * (0.373 + effort * (s < 0 ? 0.326 : -0.163)), 0,
+        s * (-0.15 - (s < 0 ? 1.061 : 0.47) * effort + float * 1.54), 'ZXY');
       hand.rotation.set(-0.096 + 0.23 * float - 0.14 * effort * (1 - float),
-        -s * (0.67 - 0.16 * float), s * (0.26 - 0.31 * float), 'ZXY');
+        -s * (0.67 - 0.16 * float) + (s < 0 ? 0.181 * cock : 0), s * (0.26 - 0.31 * float), 'ZXY');
       reach(time, pose);
       const grip = (0.26 + 0.74 * effort) * (1 - spread) * (1 - first) + strain * 0.24
         + (s < 0 ? (0.284 + 0.036 * Math.sin(time * 7.3)) * close : 0) + (0.43 - s * 0.025) * lift;
@@ -459,6 +487,7 @@ export function createFigure(fx: FxScope, parent: THREE.Group) {
       foot.position.y = -0.423 - 0.006 * (1 - float);
       foot.rotation.x = float * (0.52 + 0.28 * dangle + 0.08 * Math.cos(2.1 * time + s) + lift * 0.14 + 0.118 * recoil - 0.192 * tuck);
     }
+    cape(time, heat, wind, lift, strain, parent.visible, limbs);
     return limbs;
   };
 }

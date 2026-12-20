@@ -1226,7 +1226,13 @@ const SET: SignatureSet = {
   // then PK Rockin' scatters a spiral of rainbow stars around the slab.
   ness: (s) => {
     const g = rig(s, s.center);
-    const ball = prop(s, new THREE.SphereGeometry(0.045, 16, 12), solidMat(s, '#F4F1EA', { metal: 0, rough: 0.6 }), undefined, g);
+    const ball = prop(s, new THREE.SphereGeometry(0.072, 24, 16), solidMat(s, '#FFF5E3', { metal: 0, rough: 0.58, emissive: '#86593B', emissiveIntensity: 0.26 }), undefined, g);
+    // The seams turn with the ball and give the pitch a readable spin.
+    const thread = solidMat(s, '#C91132', { metal: 0, rough: 0.62 });
+    for (const sign of [-1, 1]) {
+      const seam = prop(s, new THREE.TorusGeometry(0.063, 0.0045, 6, 24), thread, [sign * 0.034, 0, 0], ball);
+      seam.rotation.y = Math.PI / 2;
+    }
     const bp = s.fx.add(new THREE.Group(), g);
     bp.position.set(-1.12, -0.32, 0.2);
     const prof: P2[] = [
@@ -1240,7 +1246,7 @@ const SET: SignatureSet = {
       [0.031, 0.49],
       [0.0001, 0.5],
     ];
-    prop(s, new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 18), solidMat(s, '#C9955A', { metal: 0.05, rough: 0.5 }), undefined, bp);
+    prop(s, new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x * 1.53, y)), 18), solidMat(s, '#D89D59', { metal: 0.05, rough: 0.44 }), undefined, bp);
     bp.rotation.z = 0.7;
     popIn(s, bp, 0, 0.08);
     const contact = new THREE.Vector3(-0.7, -0.32, 0.2);
@@ -1594,21 +1600,27 @@ const SET: SignatureSet = {
   // Zatanna — stage magic spoken backwards: a top hat appears on the pedestal, her wand taps it twice, "!RAEPPA" and
   // a flurry of white dove feathers and stars bursts out of it.
   zatanna: (s) => {
-    const F = floorAt(s, -0.85, 0.3, 0);
+    const F = floorAt(s, -0.93, 0.3, 0);
     const g = upright(s, F);
-    const black = solidMat(s, '#0E0E12', { metal: 0.2, rough: 0.45 });
+    g.scale.setScalar(1.48);
+    const black = solidMat(s, '#171225', { metal: 0.34, rough: 0.27, emissive: '#453376', emissiveIntensity: 0.24 });
     const white = solidMat(s, '#F5F5F5', { metal: 0, rough: 0.4 });
     const hat = s.fx.add(new THREE.Group(), g);
-    prop(s, new THREE.CylinderGeometry(0.17, 0.17, 0.014, 36), black, [0, 0.007, 0], hat);
-    prop(s, new THREE.CylinderGeometry(0.105, 0.11, 0.22, 32), black, [0, 0.124, 0], hat);
-    prop(s, new THREE.CylinderGeometry(0.1125, 0.1135, 0.035, 32, 1, true), white, [0, 0.04, 0], hat);
+    const brim = prop(s, new THREE.RingGeometry(0.102, 0.18, 40), black, [0, 0.24, 0], hat);
+    brim.rotation.x = -Math.PI / 2;
+    const piping = prop(s, new THREE.TorusGeometry(0.18, 0.005, 6, 40), white, [0, 0.24, 0], hat);
+    piping.rotation.x = Math.PI / 2;
+    prop(s, new THREE.CylinderGeometry(0.114, 0.105, 0.24, 32, 1, true), black, [0, 0.12, 0], hat);
+    prop(s, new THREE.CylinderGeometry(0.115, 0.114, 0.039, 32, 1, true), white, [0, 0.197, 0], hat);
+    const lining = solidMat(s, '#211A40', { metal: 0.1, rough: 0.46, emissive: '#885EFF', emissiveIntensity: 1.2 });
+    prop(s, new THREE.CylinderGeometry(0.108, 0.1, 0.021, 32), lining, [0, 0.21, 0], hat);
     popIn(s, hat, 0, 0.16);
 
     const wg = s.fx.add(new THREE.Group(), g);
     wg.position.set(0.12, 0.62, 0.05);
-    prop(s, new THREE.CylinderGeometry(0.009, 0.009, 0.37, 10), black, [0, -0.185, 0], wg);
-    prop(s, new THREE.CylinderGeometry(0.0095, 0.0095, 0.05, 10), white, [0, -0.345, 0], wg);
-    prop(s, new THREE.CylinderGeometry(0.0095, 0.0095, 0.03, 10), white, [0, -0.015, 0], wg);
+    prop(s, new THREE.CylinderGeometry(0.014, 0.014, 0.37, 10), black, [0, -0.185, 0], wg);
+    prop(s, new THREE.CylinderGeometry(0.015, 0.015, 0.055, 10), white, [0, -0.345, 0], wg);
+    prop(s, new THREE.CylinderGeometry(0.015, 0.015, 0.036, 10), white, [0, -0.015, 0], wg);
     wg.rotation.z = 0.25;
     popIn(s, wg, 0.04, 0.12);
     for (const t of [0.12, 0.24]) {

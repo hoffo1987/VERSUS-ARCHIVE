@@ -184,14 +184,39 @@ function chassis(p: Pen): void {
 
   const v = WORKS.vent;
   for (const s of [-1, 1]) {
+    // Return seams continue down the end of the chassis. The inner shoulder has a narrow relieved
+    // land and a witness mark on each end, just like the register around the print on the cream.
+    const end = TABLE.maxX - 0.83;
+    for (const sideZ of [-1, 1]) {
+      const z = sideZ < 0 ? -3.2 : 2.898;
+      p.line(s * end, z, s * end, z - sideZ * 0.4, 0.018, 'cut', 0.96);
+      p.line(s * end, z - sideZ * 0.4, s * (end + 0.25), z - sideZ * 0.65, 0.018, 'cut', 0.96);
+      p.line(s * (end + 0.25), z - sideZ * 0.65, s * 8.36, z - sideZ * 0.65, 0.018, 'cut', 0.96);
+    }
+    p.line(s * 8.265, -2.52, s * 8.265, 2.226, 0.016, 'cut', 0.74);
+    p.line(s * 8.297, -2.52, s * 8.297, 2.226, 0.006, 'etch', 0.55);
     p.text('AERAZIONE', s * v.x, v.z - v.d / 2 - 0.115, 0.055, { v: 0.55, track: 0.2 });
     // the top is made of plates: a joint runs along the back margin and one along the front, which is cut again
     // at either end of the side's name
     const seamBack = v.z + v.d / 2 + 0.115;
-    p.line(s * 1.78, seamBack, s * 7.7, seamBack, 0.011, 'cut', 0.8);
+    p.line(s * 1.78, seamBack, s * 7.7, seamBack, 0.018, 'cut', 0.9);
+    // Vent register, exactly one notch for each of the fifteen vanes.
+    for (let i = 0; i < v.slats; i++) {
+      const x = s * (v.x - v.w / 2 + (i + 0.5) * v.w / v.slats);
+      p.line(x, seamBack - 0.014, x, seamBack + 0.023, 0.014, 'etch', 0.83);
+    }
+    p.box(s * 3.64, -2.884, 3.1, 0.22, 0.032, 0.012, 'cut', 0.96);
+    p.text('CAVEAU   07', s * 3.64, -2.885, 0.105, { v: 0.82, font: FONT_WIDE, weight: 800, track: 0.23 });
+    for (const side of [-1, 1]) {
+      p.line(s * 3.64 + side * 0.71, -2.885, s * 3.64 + side * 1.32, -2.885, 0.01, 'etch', 0.76);
+      p.dot(s * 3.64 + side * 1.44, -2.885, 0.028, 'enamel', 0.98);
+    }
     const seamFront = 2.535;
     p.line(s * 1.78, seamFront, s * 7.7, seamFront, 0.011, 'cut', 0.8);
-    for (const x of [3.2, 6.14]) p.line(s * x, seamFront, s * x, TABLE.chamferZ - 0.06, 0.011, 'cut', 0.8);
+    for (const x of [3.2, 6.14]) {
+      p.line(s * x, seamFront, s * x, TABLE.chamferZ - 0.06, 0.019, 'cut', 0.92);
+      for (const side of [-1, 1]) p.box(s * x + side * 0.074, 2.713, 0.029, 0.185, 0.014, 0, 'cut', 0.97);
+    }
 
     // the flank's margin: a rule in tenths down its length, the side's name along it, a square of its colour
     const side = s < 0 ? 0 : 1;
@@ -222,10 +247,10 @@ function chassis(p: Pen): void {
     // the sloping front: each score module has its number over it (flattened: the slope stretches it back)
     for (let i = 0; i < 7; i++) {
       const at = scoreLedPosition(side as PlayerId, i);
-      p.text(String(i + 1), at.x, TABLE.chamferZ + 0.062, 0.07, { v: 0.6, squash: 0.72, font: FONT_COND, weight: 600 });
+      p.text(String(i + 1), at.x, TABLE.chamferZ + 0.062, 0.089, { v: 0.93, squash: 0.72, font: FONT_COND, weight: 600 });
     }
   }
-  p.text('TURNO', 0, TABLE.chamferZ + 0.062, 0.062, { v: 0.6, squash: 0.72, track: 0.3 });
+  p.text('TURNO', 0, TABLE.chamferZ + 0.062, 0.076, { v: 0.88, squash: 0.72, track: 0.3 });
 }
 
 /* ── the decks ───────────────────────────────────────────────────────── */
@@ -242,10 +267,18 @@ function deck(p: Pen, player: PlayerId): void {
   for (let i = 0; i < 7; i++) {
     const c = slotCenter(player, i);
     for (const sx of [-1, 1]) {
-      p.crop(c.x + sx * (hw + 0.045), c.z - hd - 0.045, sx, -1, 0.045, 0.5);
-      p.line(c.x + sx * (hw + 0.03), c.z, c.x + sx * (hw + 0.085), c.z, 0.007, 'etch', 0.5);
+      p.crop(c.x + sx * (hw + 0.03), c.z - hd - 0.037, sx, -1, 0.048, 0.79);
+      p.line(c.x + sx * (hw + 0.022), c.z, c.x + sx * (hw + 0.064), c.z, 0.012, 'etch', 0.76);
     }
-    p.line(c.x, c.z - hd - 0.03, c.x, c.z - hd - 0.085, 0.007, 'etch', 0.5);
+    p.box(c.x, c.z - hd - 0.049, 0.168, 0.024, 0.004, 0, 'enamel', 0.9);
+    // Cup and countersink revolving around the real indicator. Keep the caption's ink clear of both.
+    p.circle(c.x + SLOT_WELL.W * 0.5 - 0.06, c.z + SLOT_WELL.H * 0.5 + 0.14, 0.061, 0.009, 'cut', 0.78);
+    if (i !== 3 && i !== 6) {
+      const split = c.x - s * 0.71;
+      const z = i < 4 ? WORKS.seamZ : b.z1;
+      p.line(split, z, split, z - 0.224, 0.011, 'cut', 0.74);
+      p.dot(split + s * 0.061, z - 0.087, 0.016, 'etch', 0.71);
+    }
   }
 
   // rules in tenths along the back and the front edge, and the rows' names beside them
@@ -260,17 +293,18 @@ function deck(p: Pen, player: PlayerId): void {
   const lx = inner + s * 0.43;
   CATEGORIES.forEach((cat, i) => {
     const z = 0.52 + i * 0.205;
-    p.text(String(i + 1).padStart(2, '0'), lx - 0.095, z, 0.085, { v: 0.6, font: FONT_COND, weight: 600, align: 'right', track: 0.02 });
-    p.text(cat.code, lx - 0.06, z, 0.066, { v: 0.5, align: 'left', track: 0.1 });
-    p.line(lx - 0.22, z + 0.1, lx + 0.2, z + 0.1, 0.004, 'etch', 0.25);
+    p.text(String(i + 1).padStart(2, '0'), lx - 0.093, z, 0.112, { v: 0.87, font: FONT_COND, weight: 600, align: 'right', track: 0.02 });
+    p.text(cat.code, lx - 0.049, z, 0.094, { v: 0.82, align: 'left', track: 0.11 });
+    p.line(lx - 0.23, z + 0.1, lx + 0.22, z + 0.1, 0.007, 'etch', 0.42);
   });
-  p.box(lx - 0.01, 0.36, 0.42, 0.012, 0, 0, 'enamel', 0.9);
+  p.box(lx - 0.01, 0.36, 0.46, 0.024, 0, 0, 'enamel', 0.93);
 
   // beside it on the other flank: the seat's numeral, in outline, over a bar of its colour
   const ox = outer - s * 0.5;
-  p.text(player === 0 ? '1' : '2', ox, 1.02, 0.9, { v: 0.5, font: FONT_WIDE, weight: '850 expanded', outline: 0.011, track: 0 });
-  p.box(ox, 1.72, 0.46, 0.03, 0, 0, 'enamel', 0.95);
-  p.text(player === 0 ? 'VERMIGLIO' : 'COBALTO', ox, 1.84, 0.062, { v: 0.55, track: 0.18 });
+  p.box(ox, 0.451, 0.098, 0.098, player === 0 ? 0.012 : 0.049, 0, 'enamel', 0.95);
+  p.text(player === 0 ? '1' : '2', ox, 1.065, 0.9, { v: 0.62, font: FONT_WIDE, weight: '850 expanded', outline: 0.016, track: 0 });
+  p.box(ox, 1.68, 0.52, 0.036, 0, 0, 'enamel', 0.95);
+  p.text(player === 0 ? 'VERMIGLIO' : 'COBALTO', ox, 1.82, 0.076, { v: 0.83, track: 0.17 });
   // a field of dots thinning out towards the edge, as on a proof sheet
   for (let iz = 0; iz < 5; iz++) {
     for (let ix = 0; ix < 7; ix++) p.dot(ox - 0.24 + ix * 0.08, 1.99 + iz * 0.07, 0.012 * (1 - iz / 6), 'etch', 0.45);

@@ -239,12 +239,12 @@ export function pedestalSpillMaterial(
   const r = length(q);
   // the plane lies with its +v axis on world −z, so atan(v, u) grows with the ring's rotation.y
   const ang = atan(q.y, q.x);
-  const halo = smoothstep(1.0, 0.4, r).mul(smoothstep(0.35, 0.49, r));
+  const halo = smoothstep(0.89, 0.4, r).mul(smoothstep(0.41, 0.485, r));
   // bright contact line just outside the foot of the stepped foundation (r 1.45 units ≈ 0.44 uv)
   const rimRing = smoothstep(0.028, 0.0, abs(r.sub(0.462))).mul(0.55);
   const spokes = sin(ang.sub(vernierPhase).mul(teeth)).mul(0.08).add(0.92);
   const breathe = n1(uv().mul(5.0).add(vec2(time.mul(0.075), time.mul(0.031)))).mul(0.18).add(0.84);
   m.colorNode = color.mul(float(1.0).add(rimRing));
-  m.opacityNode = halo.pow(1.55).mul(spokes).add(rimRing.mul(0.35)).mul(breathe).mul(intensity.mul(0.09).min(0.65));
+  m.opacityNode = halo.pow(1.55).mul(spokes).add(rimRing.mul(0.35)).mul(breathe).mul(intensity.mul(0.052).min(0.55));
   return m;
 }

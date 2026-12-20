@@ -416,9 +416,9 @@ const SET: SignatureSet = {
   gohan: (s) => {
     const GOLD = '#F4D03F';
     s.at(0, () => {
-      s.fx.pillar(s.disc, { color: GOLD, radius: 0.85, height: 2.4, duration: 0.8, intensity: 0.65, swirl: 1.4 });
+      s.fx.pillar(onDisc(s, 0, -0.56, 0), { color: GOLD, radius: 0.76, height: 2.32, duration: 0.69, intensity: 0.38, swirl: 1.4 });
       burst(s, { count: 28, at: onDisc(s, 0, 0, 0.05), ring: { radius: [0.55, 0.8] }, velocity: { dir: [0, 1, 0], cone: 0.2, speed: [1.5, 3] }, life: [0.35, 0.7], size: [0.02, 0.04], color: [GOLD, '#FFF6C8'], drag: 1, shape: 'spark', stretch: 0.08, intensity: [2.2, 3.2] });
-      s.fx.light(s.p(0, 0, 0.6), { color: GOLD, intensity: 10, duration: 0.8, distance: 5 });
+      s.fx.light(s.p(0, -0.26, -0.36), { color: GOLD, intensity: 6.5, duration: 0.8, distance: 5 });
     });
     // SSJ2 bio-electric sparks hugging the frame
     const edges: readonly Pt[] = [
@@ -440,12 +440,12 @@ const SET: SignatureSet = {
       s.fx.sphere(orb, { color: '#FFE97A', radius: 0.16, duration: 0.42, mode: 'energy', intensity: 4, grow: 0.22 });
       motes(s, orb, { color: [GOLD, '#FFFFFF'], count: 18, spread: 0.35, speed: [0.1, 0.4] });
     });
-    lamp(s, 0.3, orb, GOLD, 10, 0.6);
+    lamp(s, 0.3, orb, GOLD, 5, 0.45);
     const T = 0.62;
     const far = s.p(3.6, 2.2, 0.2);
     s.at(T, () => {
-      s.fx.beam(orb, far, { color: '#FFE45A', width: 0.2, duration: 0.34, intensity: 5, attack: 0.03 });
-      s.fx.beam(orb, far, { color: '#FFFFFF', width: 0.07, duration: 0.3, intensity: 6, attack: 0.03 });
+      s.fx.beam(orb, far, { color: '#FFE45A', width: 0.16, duration: 0.34, intensity: 3.1, attack: 0.03 });
+      s.fx.beam(orb, far, { color: '#FFFFFF', width: 0.05, duration: 0.3, intensity: 4.1, attack: 0.03 });
       s.fx.shockwave(orb, { color: '#FFF3B0', radius: 0.5, duration: 0.3, facing: 'camera', intensity: 3, thickness: 0.1 });
       glint(s, orb, { color: '#E9D5FF', size: 0.55 });
       s.fx.flash('#FFF4C8', 0.15, 0.22);

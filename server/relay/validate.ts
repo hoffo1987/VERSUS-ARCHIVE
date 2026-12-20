@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { parseAction, parseTable } from '../../src/net/tableProtocol.js';
 import {
   NAME_MAX,
   ROOM_CODE_ALPHABET,
@@ -62,6 +63,10 @@ function action(x: unknown): GameAction | null {
 
 export function entryBody(x: unknown): EntryBody | null {
   if (!isObj(x)) return null;
+  if (x.k === 'turn') {
+    const action = parseAction(x.action);
+    return action ? { k: 'turn', action } : null;
+  }
   if (x.k === 'act') {
     const a = action(x.a);
     return a ? { k: 'act', a } : null;
@@ -86,11 +91,16 @@ export function clientMsg(raw: string): ClientMsg | null {
   }
   if (!isObj(x)) return null;
   switch (x.type) {
-    case 'create':
-      return isCount(x.v) ? { type: 'create', v: x.v, name: cleanName(x.name, 'P1') } : null;
+    case 'create': {
+      if (!isCount(x.v)) return null;
+      const name = cleanName(x.name, 'P1');
+      if (x.table === undefined) return { type: 'create', v: x.v, name };
+      const table = parseTable(x.table);
+      return table && table.seats >= 2 ? { type: 'create', v: x.v, name, table } : null;
+    }
     case 'join': {
       const room = typeof x.room === 'string' ? normalizeRoomCode(x.room) : '';
-      return isCount(x.v) && isRoomCode(room) ? { type: 'join', v: x.v, room, name: cleanName(x.name, 'P2') } : null;
+      return isCount(x.v) && isRoomCode(room) ? { type: 'join', v: x.v, room, name: cleanName(x.name, 'P2'), table: x.table === true } : null;
     }
     case 'hello': {
       const room = typeof x.room === 'string' ? normalizeRoomCode(x.room) : '';
@@ -102,7 +112,7 @@ export function clientMsg(raw: string): ClientMsg | null {
       const body = entryBody(x.body);
       if (!body) return null;
       // actions must say how many actions their author had seen; sync / bye are unordered
-      if (body.k === 'act') return isCount(x.expect) ? { type: 'append', cid: x.cid, expect: x.expect, body } : null;
+      if (body.k === 'act' || body.k === 'turn') return isCount(x.expect) ? { type: 'append', cid: x.cid, expect: x.expect, body } : null;
       return { type: 'append', cid: x.cid, body };
     }
     case 'ping':

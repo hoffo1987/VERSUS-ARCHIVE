@@ -43,9 +43,6 @@ import { warmAuraRocks } from './archetypes/aura';
 import { warmSignatureKit } from './signatures/kit';
 import { enableHeatHaze, turnVolumeDither, warmVolumes } from './volume';
 
-/** prefers-reduced-motion: screen-space distortion is toned down. */
-const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 export interface ShockOptions {
   /** Refraction strength in UV units (0.03 = a solid hit). */
   strength?: number;
@@ -252,7 +249,7 @@ export class VFXManager {
     const duration = o.duration ?? 0.5;
     gsap.killTweensOf(p.shock);
     gsap.killTweensOf(p.shockRadius);
-    p.shock.value = (o.strength ?? 0.03) * (CALM ? 0.35 : 1);
+    p.shock.value = (o.strength ?? 0.03) * (this.sm.rig.calm ? 0.35 : 1);
     p.shockRadius.value = 0.03;
     gsap.to(p.shockRadius, { value: o.radius ?? 0.85, duration, ease: 'power2.out' });
     gsap.to(p.shock, { value: 0, duration, ease: 'power1.in' });
@@ -863,8 +860,8 @@ export class FxScope {
     const v = this.vfx.audio.play(key, opts);
     if (v) {
       this.voices.add(v);
-      const life = (this.vfx.audio.duration(key) + (opts?.delay ?? 0)) * 1000 + 200;
-      setTimeout(() => this.voices.delete(v), life);
+      // The selected take, playback rate and offset all affect the actual end.
+      v.onended = () => this.voices.delete(v);
     }
     return v;
   }

@@ -1,17 +1,51 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, cameraProjectionMatrix, dot, exp, float, length, modelViewMatrix, normalLocal, normalView,
-  positionLocal, positionView, positionViewDirection, refract, smoothstep, step, texture, uniform, vec2, vec3, vec4,
+  Fn, If, abs, cameraProjectionMatrix, dot, exp, float, length, materialEnvIntensity, max, mix, modelViewMatrix,
+  normalLocal, normalView, positionLocal, positionView, positionViewDirection, reflect, refract, smoothstep, step,
+  texture, uniform, vec2, vec3, vec4,
   viewportSharedTexture,
 } from 'three/tsl';
 import { crisp } from './detail';
 import { detailFade, pixelFootprint } from './materials';
-import { GLASS_BEVEL, GLASS_THICKNESS, GLASS_Z, LAYER_Z } from './slabParts';
+import { GLASS_BEVEL, GLASS_THICKNESS, GLASS_Z, H, LAYER_Z, W } from './slabParts';
+import { ENV_INTENSITY } from './studio';
+import type { Rarity } from '../config/rarity';
+import { EDITION } from './slabDesign';
 import { tableWear, WEAR_TILE } from './tableGraphics';
 
 export const GLASS_IOR = 1.52;
 const DISPERSION = 0.006;
 const AIR_GAP = GLASS_Z - GLASS_BEVEL - LAYER_Z;
+
+/** Strip lights on the inspection rig. Their reflection depends on the ray,
+ * not the screen position: the highlight travels at twice the angle of a turn.
+ * The broad soft box and its thin return have different colour temperatures.
+ * Suppress the central glare rather than making the entire crystal matt. */
+export function crystalCoating(rarity: Rarity, held: THREE.Node<'float'>, haze: THREE.Node<'float'>) {
+  const tint = uniform(new THREE.Color(EDITION[rarity].edge));
+  const edge = float(1).sub(smoothstep(0.974, 0.998, abs(normalLocal.z)));
+  const ray = reflect(positionViewDirection.negate(), normalView);
+  const incidence = abs(dot(positionViewDirection, normalView)).clamp(0, 1);
+  const grazing = float(1).sub(incidence).pow(3.2);
+  const axis = dot(ray.xy, vec2(0.86, 0.51));
+  const blur = float(1).add(haze.mul(0.9));
+  const strip = (at: number, width: number) => float(1).sub(smoothstep(
+    float(width * 0.24), blur.mul(width), abs(axis.sub(at)),
+  ));
+  const box = strip(0.215, 0.061).mul(0.036).add(strip(0.161, 0.0065).mul(0.019));
+  const bounce = strip(-0.219, 0.031).mul(0.032).add(strip(-0.178, 0.0045).mul(0.014));
+  const q = abs(positionLocal.xy.div(vec2(W - 0.1, H - 0.1)));
+  const border = smoothstep(0.22, 0.5, max(q.x, q.y));
+  const boxes = mix(tint, vec3(1), 0.6).mul(box).add(vec3(0.77, 0.87, 1).mul(bounce));
+  const room = max(materialEnvIntensity.div(ENV_INTENSITY).clamp(0, 1), held);
+  const face = boxes.mul(border.mul(0.92).add(0.08)).mul(smoothstep(0.55, 0.96, ray.z)).div(blur);
+  // Polished girdle and the shallower facet return different bands of the
+  // environment. This also gives the non-refracting WebGL path a cut edge.
+  const sky = smoothstep(-0.76, 0.65, ray.y.add(ray.x.mul(0.43)));
+  const rim = tint.mul(edge).mul(sky.mul(0.17).add(0.025)).mul(grazing.add(0.7));
+  const ceiling = mix(float(0.03).add(grazing.mul(0.47)).add(border.mul(0.045)), float(1.14), edge);
+  return { edge, tint, ceiling, reflected: face.add(rim).mul(room) };
+}
 
 let transmitted: THREE.Node<'vec3'> | null = null;
 
@@ -67,8 +101,8 @@ export function crystalWear(serial: number) {
   const wear = crisp(texture(tableWear(), positionLocal.xy.div(WEAR_TILE).add(offset)));
   const fp = pixelFootprint(positionLocal);
   return {
-    smudge: smoothstep(0.02, 0.38, wear.r).mul(detailFade(fp, 75)).mul(0.6),
-    scratches: smoothstep(0.08, 0.65, wear.g).mul(detailFade(fp, 160)).mul(0.65),
-    dust: smoothstep(0.12, 0.8, wear.b).mul(detailFade(fp, 200)).mul(0.42),
+    smudge: smoothstep(0.02, 0.38, wear.r).mul(detailFade(fp, 75)).mul(0.43),
+    scratches: smoothstep(0.08, 0.65, wear.g).mul(detailFade(fp, 160)).mul(0.4),
+    dust: smoothstep(0.12, 0.8, wear.b).mul(detailFade(fp, 200)).mul(0.18),
   };
 }
