@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, exp, length, mix, normalWorld, positionLocal, positionWorld,
-  sin, smoothstep, texture, uniform, uv, vec2, vec3,
+  abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, exp, length, mix, modelWorldMatrix, normalWorld, positionLocal, positionWorld,
+  sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4,
 } from 'three/tsl';
 import { fbm, n2 } from '../../../engine/noise';
 import { renews } from '../../../engine/Temporal';
@@ -344,13 +344,47 @@ export function sculptFace(fx: FxScope, fire: F, clock: F, energy: F, palms: THR
     .mul(wetSpot.mul(shininess).mul(-0.39).add(1))
     .add(vec3(1.27, 0.84, 0.59).mul(spec).mul(transmission)).mul(ink.mul(-0.36).add(1))
     .mul(interior.mul(0.769).add(0.231)).add(rim).add(radiant).add(glisten.mul(profile.z.oneMinus())).add(film.mul(opening).mul(profile.z.oneMinus()));
-  const shape = smoothstep(68, 23, length(vec2(iris.x, iris.y.sub(5).mul(2.69))));
-  const glint = exp(abs(iris.y).mul(-0.17)).mul(exp(abs(iris.x).mul(-0.008)));
-  const source = vec3(1, 0.438, 0.126).mul(exp(pupil.mul(-0.028)).mul(1.11).add(glint.mul(1.18)))
-    .add(vec3(1, 0.82, 0.42).mul(shape.mul(2.21).add(exp(pupil.mul(-0.08)).mul(4.79))));
+  // Light from each cornea travels to the surrounding skin. The source
+  // is fixed to the socket, not to the camera. The ridge of the nose
+  // shields the far cheek. The lid passes more red light than the bone.
+  const emitter = vec3(extent.sign().mul(0.03961).add(gaze.x.mul(0.000204)),
+    gaze.y.mul(-0.000204).add(0.00083), 0.1056);
+  const delta = emitter.sub(positionLocal);
+  const lightDir = modelWorldMatrix.mul(vec4(delta, 0)).xyz.normalize();
+  const incidence = dot(lightDir, normalWorld);
+  const cosH = dot(coat, lightDir.add(view).normalize()).max(0);
+  const radius = dot(delta, delta);
+  const falloff = radius.mul(2740).add(1).reciprocal();
+  const reflected = incidence.mul(0.89).add(0.403).max(0).mul(falloff).mul(falloff);
+  const shineLid = cosH.pow(19).mul(1.43).add(cosH.pow(63).mul(3.91)).mul(falloff)
+    .mul(wet.mul(0.827).add(0.173)).mul(smoothstep(-0.37, 0.28, incidence));
+
+  // Trace the upper and lower margins of the actual lens, including the
+  // slope at the inner corner and the meniscus across the lower lashes.
+  const axis = local.x.add(2).div(70).clamp(-1, 1);
+  const arc = axis.mul(axis).oneMinus().pow(0.764);
+  const row = local.y.add(axis.mul(9.2)).sub(3);
+  const bottom = row.sub(arc.mul(axis.mul(3.27).add(18.9)));
+  const top = row.add(arc.mul(axis.mul(1.9).add(15.8)));
+  const soft = smoothstep(97, 52, abs(local.x));
+  const strand = sin(local.x.mul(1.7)).mul(sin(local.x.mul(0.531))).mul(0.36).add(0.67);
+  const tear = exp(abs(bottom.sub(1.1)).mul(-0.92)).mul(strand).mul(soft);
+  const blood = exp(abs(bottom.sub(3.68)).mul(-0.081)).add(exp(abs(top.add(3.2)).mul(-0.124)).mul(0.71)).mul(soft);
+  const crease = exp(abs(bottom.sub(19)).mul(-0.143)).mul(soft);
+  const pool = exp(length(vec2(iris.x.mul(0.63), bottom.sub(48).add(local.x.mul(0.159)))).mul(-0.024));
+  const subsurface = vec3(0.407, 0.083, 0.024).mul(blood).add(vec3(0.074, 0.021, 0.008).mul(crease));
+  const wash = vec3(1.37, 0.693, 0.293).mul(reflected.mul(2.94).add(pool.mul(1.097)));
+  const bounceLight = wash.mul(skin.add(vec3(0.027, 0.02, 0.011))).add(subsurface);
+  const moisture = vec3(1, 0.703, 0.414).mul(shineLid.add(tear.mul(1.86)).add(pool.mul(spec).mul(9.63)));
+  const light = bounceLight.add(moisture);
+  // A small residual core lives in the skin shader. At distance this
+  // substitutes for the separate lenses, which leave the frame on the cut.
+  const shape = smoothstep(54, 22, length(vec2(iris.x, iris.y.sub(5).mul(2.31))));
+  const core = vec3(1.07, 0.671, 0.338).mul(shape.mul(2.31).add(exp(pupil.mul(-0.073)).mul(1.78)));
   const glow = fire.mul(fire.mul(0.76).add(0.24)).mul(clench.mul(-0.999).add(1)).add(ignition);
-  mat.colorNode = mix(base.mul(clench.mul(-0.163).add(1)), occiput, scalp)
-    .add(source.mul(glow).mul(interior).mul(blink.oneMinus()).mul(profile.z.oneMinus()));
+  const ignitionLight = light.add(core.mul(diction.visible.mul(-0.936).add(1)))
+    .mul(glow).mul(interior).mul(blink.oneMinus()).mul(profile.z.oneMinus());
+  mat.colorNode = mix(base.mul(clench.mul(-0.163).add(1)), occiput, scalp).add(ignitionLight);
   renews(mat, fire.mul(0.35).add(blink).add(0.18).min(1));
   head.position.y = 0.492;
   ears(fx, head, fire);

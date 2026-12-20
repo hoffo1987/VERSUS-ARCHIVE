@@ -143,10 +143,23 @@ export function addEyes(fx: FxScope, head: THREE.Mesh<THREE.SphereGeometry>, gla
   const drop = smoothstep(0.877, 0.953, down).mul(smoothstep(1, 0.964, down))
     .mul(sin(p.x.mul(0.33)).mul(0.071).add(0.123));
   const wet = sun.add(light).mul(exp(r.mul(r).mul(-0.96))).mul(stress.mul(-0.47).add(1)).add(vec3(0.82, 0.64, 0.441).mul(drop));
-  const ignition = vec3(3.14, 1.72, 0.438).mul(exp(r.mul(-0.319))).add(vec3(7.21, 4.82, 2.67).mul(exp(r.mul(-2.87))));
-  const lit = base.mul(shadow).add(wet).add(ignition.mul(power)).mul(blink.mul(-0.67).add(1));
+  // Light comes through the fibres of the iris before it reaches the
+  // whites. Leave a readable pupil even at the crest of the pulse.
+  const hot = smoothstep(0.64, 1, power);
+  const striae = dot(scan, vec3(0.22, 0.67, 0.11));
+  const opening = smoothstep(pupil.mul(0.73), pupil.add(0.064), r);
+  const ring = exp(abs(r.sub(pupil).sub(0.16)).mul(-3.276));
+  const rays = striae.mul(3.21).add(0.329).mul(opening.mul(0.94).add(0.06));
+  const radiance = rays.mul(0.944).add(ring.mul(2.121)).mul(rim.oneMinus());
+  const through = mix(vec3(1.0, 0.472, 0.204), vec3(1.0, 0.786, 0.578), hot);
+  const irisLight = through.mul(radiance.mul(1.29).add(exp(r.mul(-1.27)).mul(0.211)));
+  const marble = sclera.mul(vec3(5.1, 3.424, 2.691)).mul(corners).mul(rim);
+  const thread = exp(abs(down.sub(0.87)).mul(-43)).mul(corners).mul(1.13);
+  const liquid = vec3(1.0, 0.74, 0.373).mul(thread);
+  const ignition = irisLight.add(marble).add(liquid).mul(power).mul(underLid);
+  const lit = base.mul(shadow).add(wet).add(ignition).mul(blink.mul(-0.67).add(1));
   const shadowLine = smoothstep(0, 0.084, down).mul(smoothstep(1, 0.937, down));
-  const lash = vec3(0.012, 0.006, 0.003).add(vec3(0.19, 0.091, 0.027).mul(power));
+  const lash = vec3(0.012, 0.006, 0.003).add(vec3(0.235, 0.106, 0.037).mul(power).mul(corners));
   mat.colorNode = mix(lash, lit, shadowLine.mul(detail.z.oneMinus()));
   const seal = smoothstep(0.003, 0.112, down).mul(smoothstep(1, 0.863, down))
     .mul(smoothstep(0.985, 0.7, abs(along)));
