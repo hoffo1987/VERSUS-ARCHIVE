@@ -445,6 +445,7 @@ const frost: EntranceFn = (ctx, tl) => {
   // spike ring + outer sprouts
   const spikeMat = iceMaterial(ctx, pal);
   const geos = [crystalGeometry(6), crystalGeometry(6), crystalGeometry(5), crystalGeometry(7)];
+  for (const geo of geos) fx.track(geo);
   const crystals: Crystal[] = [];
   const addCrystal = (base: THREE.Vector3, dir: THREE.Vector3, len: number, thick: number, t: number) => {
     const mesh = new THREE.Mesh(geos[crystals.length % geos.length]!, spikeMat.material);

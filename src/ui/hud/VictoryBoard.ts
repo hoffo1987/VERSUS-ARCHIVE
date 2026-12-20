@@ -2,11 +2,11 @@ import { PLAYER_COLORS } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { Accolade, MatchSummary } from '../../game/types';
 import { flag, h, setText, setVar } from './dom';
-import { FIT, fitPending, fitText } from './fit';
+import { FIT, fitPending, prepareText } from './fit';
 import { catIcon, icon, playerGlyph } from './glyphs';
 import { countUp, dismiss, isCalm, present, pulseNum, staggerIn } from './motion';
 import { CAT_WORDS } from './vocab';
-import { ensureInkDefs, inkBody, slam } from './stamps';
+import { ensureInkDefs, inkBody } from './stamps';
 import { portraitSrc } from '../../data/portraitPaths';
 
 /** Matches registered on this device (the «verbale» number on the champion stamp). */
@@ -66,7 +66,14 @@ export class VictoryBoard {
     for (let i = 0; i < 7; i++) {
       const a = h('span', 'va-num');
       const b = h('span', 'va-num');
-      const el = h('div', 'va-vcell', { title: CAT_WORDS[i]! }, h('span', 'va-vcell__ico', null, catIcon(i)), h('span', 'va-vcell__vals', null, a, h('i', '', { text: '·' }), b));
+      const el = h(
+        'div',
+        'va-vcell',
+        { role: 'group', title: CAT_WORDS[i]! },
+        h('span', 'va-vcell__ico', null, catIcon(i)),
+        h('span', 'va-vcell__label', { text: CAT_WORDS[i]! }),
+        h('span', 'va-vcell__vals', null, a, h('i', '', { text: '·' }), b),
+      );
       this.cells.push({ el, a, b });
       strip.appendChild(el);
     }
@@ -100,7 +107,7 @@ export class VictoryBoard {
       this.rematchLine,
       h('div', 'va-victory__actions', null, this.rematchBtn, this.titleBtn),
     );
-    this.el = h('div', 'va-victory va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, this.card);
+    this.el = h('div', 'va-victory va-hidden', { role: 'group', 'aria-hidden': 'true', 'data-interactive': '' }, this.card);
     this.el.inert = true;
   }
 
@@ -119,17 +126,16 @@ export class VictoryBoard {
     flag(this.el, 'is-p2', s.winner === 1);
 
     this.bandGlyph.replaceChildren(playerGlyph(s.winner));
-    fitText(this.bandName, `Vince ${w.name}`, FIT.line);
+    prepareText(this.bandName, `Vince ${w.name}`, FIT.line);
     const note = s.suddenDeath ? (s.suddenDeath.coin ? 'Decisa dalla moneta' : 'Decisa allo spareggio') : '';
     setText(this.bandNote, note);
     flag(this.bandNote, 'va-hidden', !note);
-    this.el.setAttribute('aria-label', `Vince ${w.name}, ${s.scores[0]} a ${s.scores[1]}`);
+    this.el.setAttribute('aria-label', `Vince ${w.name}, ${s.scores[0]} a ${s.scores[1]}${note ? '. ' + note : ''}`);
 
     // the archive registers the result: CAMPIONE inked in the winner's colour, with this table's match number
     ensureInkDefs();
     setVar(this.champ, '--ink', PLAYER_COLORS[s.winner]);
     this.champ.replaceChildren(inkBody('CAMPIONE', `verbale nº ${nextVerbale()}`));
-    slam(this.champ, 8, 820);
 
     s.rounds.forEach((r, i) => {
       const cell = this.cells[i];
@@ -140,6 +146,7 @@ export class VictoryBoard {
       setText(cell.a, String(r.lines[0].total));
       setText(cell.b, String(r.lines[1].total));
       cell.el.title = `${CAT_WORDS[i]}: ${r.lines[0].total} a ${r.lines[1].total}`;
+      cell.el.setAttribute('aria-label', cell.el.title);
     });
 
     const awards: HTMLElement[] = [];
@@ -176,7 +183,7 @@ export class VictoryBoard {
     present(this.el, 'fade', { duration: 220, force: true });
     for (const [i, a] of [s.mvp, s.clutch].filter((x): x is Accolade => !!x).entries()) {
       const el = awards[i]?.querySelector<HTMLElement>('.va-award__name');
-      if (el) fitText(el, a.character.name, { ...FIT.heading, short: a.character.short });
+      if (el) prepareText(el, a.character.name, { ...FIT.heading, short: a.character.short });
     }
     fitPending(this.el);
     if (document.activeElement && this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -189,6 +196,18 @@ export class VictoryBoard {
         ],
         { duration: 460, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
+      this.champ.animate(
+        [
+          { opacity: 0, transform: 'rotate(3deg) scale(1.14)' },
+          { opacity: 1, transform: 'rotate(9deg) scale(0.96)', offset: 0.62 },
+          { opacity: 1, transform: 'rotate(8deg)' },
+        ],
+        { duration: 280, delay: 620, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)', fill: 'backwards' },
+      );
+      staggerIn(this.cells.map((c) => c.el), { y: 12, duration: 300, step: 30, delay: 320 });
+      staggerIn(awards, { y: 10, duration: 320, step: 60, delay: 520 });
+    }
+    if (!isCalm() && this.band.offsetWidth) {
       this.band.animate([{ transform: 'scaleX(0.6)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], {
         duration: 420,
         delay: 120,
@@ -199,8 +218,6 @@ export class VictoryBoard {
       countUp(this.scoreB, s.scores[1], { duration: 0.7, delay: 0.25 });
       const winEl = s.winner === 0 ? this.scoreA : this.scoreB;
       window.setTimeout(() => pulseNum(winEl, { scale: 1.25, y: -6, duration: 360 }), 1000);
-      staggerIn(this.cells.map((c) => c.el), { y: 12, duration: 300, step: 30, delay: 320 });
-      staggerIn(awards, { y: 10, duration: 320, step: 60, delay: 520 });
     } else {
       setText(this.scoreA, String(s.scores[0]));
       setText(this.scoreB, String(s.scores[1]));

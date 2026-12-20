@@ -249,7 +249,10 @@ export class HUDController {
         onStart: (m) => this.handlers.start(m),
         onOnline: () => this.handlers.online(),
         onGallery: () => this.handlers.gallery(),
-        onCue: (cue) => this.titleCue(cue),
+        onCue: (cue, button) => {
+          if (this.instruments) this.instruments.plaques.selected = button;
+          this.titleCue(cue);
+        },
       },
       () => this.click(),
     );
@@ -509,6 +512,11 @@ export class HUDController {
     if (deps.graphics) this.graphics.attach(deps.graphics);
   }
 
+  warmPrints(curtain: HTMLElement, portrait: string): (() => void) | undefined {
+    if (formFactor() === 'desktop') return this.instruments?.deck.warmPrints(curtain, portrait);
+    return undefined;
+  }
+
   zones(): ZoneSnapshot {
     return this.zonesSolver.inspect();
   }
@@ -697,27 +705,24 @@ export class HUDController {
   }
 
   placePrompt(p: PlayerId, gs: GameState): void {
-    this.gs = gs;
-    this.sysCorner.setMode('menu');
-    if (this.lastChar) {
-      this.scheda.showDraft(this.lastChar, p, this.lastPreviews, gs, 'place', this.hints.showTips);
-    }
+    this.draftPrompt(p, gs, 'place');
   }
 
   cpuThinking(p: PlayerId, gs: GameState): void {
-    this.gs = gs;
-    this.sysCorner.setMode('menu');
-    if (this.lastChar) {
-      this.scheda.showDraft(this.lastChar, p, this.lastPreviews, gs, 'watch', false);
-    }
+    this.draftPrompt(p, gs, 'watch');
   }
 
   remoteThinking(p: PlayerId, gs: GameState): void {
+    this.draftPrompt(p, gs, 'watch');
+  }
+
+  private draftPrompt(p: PlayerId, gs: GameState, mode: 'place' | 'watch'): void {
+    // dossier() already drew the decision panel this turn. A retry after 'sending' still needs its controls back.
+    const c = this.lastChar;
+    if (c && this.gs === gs && this.scheda.showingDraft(c, p, mode)) return;
     this.gs = gs;
     this.sysCorner.setMode('menu');
-    if (this.lastChar) {
-      this.scheda.showDraft(this.lastChar, p, this.lastPreviews, gs, 'watch', false);
-    }
+    if (c) this.scheda.showDraft(c, p, this.lastPreviews, gs, mode, mode === 'place' && this.hints.showTips);
   }
 
   sending(p: PlayerId, _action?: unknown): void {
@@ -918,7 +923,8 @@ export class HUDController {
   verdict(s: MatchSummary, gs: GameState): void {
     this.staged = null;
     this.update(gs);
-    this.setBoardTitle({ text: `Vince ${gs.player(s.winner).name}`, kicker: s.suddenDeath ? 'Decisa allo spareggio' : 'Fine partita', color: SEAT_LIGHT[s.winner] });
+    const kicker = s.suddenDeath?.coin ? 'Decisa dalla moneta' : s.suddenDeath ? 'Decisa allo spareggio' : 'Fine partita';
+    this.setBoardTitle({ text: `Vince ${gs.player(s.winner).name}`, kicker, color: SEAT_LIGHT[s.winner] });
   }
 
   victory(s: MatchSummary, gs: GameState): void {
@@ -983,14 +989,20 @@ export class HUDController {
   pin(camera: THREE.PerspectiveCamera): void {
     const inst = this.instruments;
     if (inst) {
-      // the instruments are the interface on a computer screen; a phone keeps the flat HUD
+      // On phones only the models in the title buttons use the instruments.
       const active = formFactor() === 'desktop';
-      if (active) this.root.dataset.instruments = '1';
-      else delete this.root.dataset.instruments;
+      if (active && !this.root.dataset.instruments) {
+        this.root.dataset.instruments = '1';
+        delete this.root.dataset.miniatures;
+      } else if (!active && !this.root.dataset.miniatures) {
+        this.root.dataset.miniatures = '1';
+        delete this.root.dataset.instruments;
+      }
       const t = this.titleMenu.el.classList;
       inst.frame({
         menu: this.titleMenu.items,
         titleOn: !t.contains('va-hidden') && !t.contains('is-exiting') && !t.contains('va-title--lobby'),
+        boardOn: t.contains('va-hidden') && this.root.dataset.gallery !== '1',
         active,
         aside: this.root.dataset.inspect === '1' || this.root.dataset.cinema === '1' || this.root.dataset.gallery === '1',
       });

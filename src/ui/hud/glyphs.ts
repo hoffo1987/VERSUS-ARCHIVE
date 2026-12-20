@@ -175,7 +175,8 @@ export function inkIcon(name: IconName, cls = 'va-ico'): HTMLElement {
   if (!url) {
     const c = document.createElement('canvas');
     c.width = c.height = 192;
-    const g = c.getContext('2d');
+    // This small mask is read back immediately by toDataURL, including the first time a duel chip appears.
+    const g = c.getContext('2d', { willReadFrequently: true });
     if (g) drawIcon(g, name, 4, 4, 184, '#000', 2.25);
     url = `url(${c.toDataURL()})`;
     inkMasks.set(name, url);

@@ -35,7 +35,7 @@ export class ShaderGate {
   private readonly ready = new Set<string>();
   /** Waiting for the next compile batch. */
   private queue: Parked[] = [];
-  private busy = false;
+  private pending: Parked[] | null = null;
   private readonly compileCam = new THREE.PerspectiveCamera();
   enabled = true;
 
@@ -60,64 +60,77 @@ export class ShaderGate {
    * switch), where each material needs its own pipelines. Follow with `prime()` on what is already compiled.
    */
   reset(): void {
+    // Compilation may finish after a graph switch. Let the new graph classify these
+    // objects again, without ever restoring a stale layer mask on its behalf.
+    for (const batch of [this.queue, this.pending]) {
+      if (batch) for (const b of batch) b.object.layers.mask = b.mask;
+    }
+    this.queue.length = 0;
+    this.pending = null;
     this.seen = new WeakSet<THREE.Object3D>();
     this.ready.clear();
+  }
+
+  private readonly collect = (o: THREE.Object3D): void => {
+    if (this.seen.has(o)) return;
+    this.seen.add(o);
+    const key = drawKey(o);
+    if (!key || this.ready.has(key)) return;
+    this.queue.push({ object: o, mask: o.layers.mask, key });
+    o.layers.set(PARK_LAYER);
+  };
+
+  /** Choreography has just been built. Include the effects hidden until a later beat. */
+  stage(objects: THREE.Object3D[]): void {
+    if (!this.enabled) return;
+    for (const object of objects) object.traverse(this.collect);
+    if (!this.pending && this.queue.length) void this.flush();
   }
 
   /** Call once per frame, right before rendering. */
   scan(): void {
     if (!this.enabled) return;
-    for (const root of this.roots) {
-      if (!root.visible) continue;
-      root.traverseVisible((o) => {
-        if (this.seen.has(o)) return;
-        this.seen.add(o);
-        const key = drawKey(o);
-        if (!key || this.ready.has(key)) return;
-        // unknown shader: park it on the hidden layer, compile it off the frame
-        this.queue.push({ object: o, mask: o.layers.mask, key });
-        o.layers.set(PARK_LAYER);
-      });
-    }
-    if (!this.busy && this.queue.length) void this.flush();
+    for (const root of this.roots) root.traverseVisible(this.collect);
+    if (!this.pending && this.queue.length) void this.flush();
   }
 
   private async flush(): Promise<void> {
-    this.busy = true;
-    try {
-      while (this.queue.length) {
-        const batch = this.queue.splice(0);
-        const cam = this.compileCam;
-        if (this.camera instanceof THREE.PerspectiveCamera) cam.copy(this.camera, false);
-        cam.layers.enableAll();
-        cam.updateMatrixWorld();
-        const inBatch = new Set(batch.map((b) => b.object));
-        for (const b of batch) {
-          // a parked ancestor compiles its whole subtree already
-          let up = b.object.parent;
-          let covered = false;
-          while (up) {
-            if (inBatch.has(up)) {
-              covered = true;
-              break;
-            }
-            up = up.parent;
-          }
-          if (covered || this.ready.has(b.key)) continue;
-          try {
-            await this.compile(b.object, cam);
-          } catch (err) {
-            console.warn('[ShaderGate] async compile failed, drawing anyway', err);
-          }
-          this.ready.add(b.key);
-        }
-        for (const b of batch) {
-          this.ready.add(b.key);
-          b.object.layers.mask = b.mask;
+    while (this.queue.length) {
+      const batch = this.pending = this.queue.splice(0);
+      const cam = this.compileCam;
+      if (this.camera instanceof THREE.PerspectiveCamera) cam.copy(this.camera, false);
+      cam.layers.enableAll();
+      cam.updateMatrixWorld();
+      // One projection, one light list and one parallel compile scheduler per batch.
+      // Borrow references, never reparent live objects or rewrite their world transforms.
+      const stage = new THREE.Group();
+      stage.name = 'effect-shaders';
+      stage.matrixWorldAutoUpdate = false;
+      const keys = new Set<string>();
+      const selected = new Set<THREE.Object3D>();
+      for (const { object, key } of batch) {
+        if (this.ready.has(key) || keys.has(key) || !object.parent) continue;
+        keys.add(key);
+        selected.add(object);
+      }
+      for (const object of selected) {
+        let parent = object.parent;
+        while (parent && !selected.has(parent)) parent = parent.parent;
+        if (!parent) stage.children.push(object);
+      }
+      try {
+        if (stage.children.length) await this.compile(stage, cam);
+        if (this.pending !== batch) return;
+        for (const key of keys) this.ready.add(key);
+      } catch (err) {
+        console.warn('[ShaderGate] async compile failed, drawing anyway', err);
+      } finally {
+        if (this.pending === batch) {
+          for (const b of batch) b.object.layers.mask = b.mask;
+          this.pending = null;
         }
       }
-    } finally {
-      this.busy = false;
+      if (this.pending) return;
     }
   }
 }
@@ -164,7 +177,11 @@ function materialKey(m: THREE.Material): string {
       }
     }
   }
-  for (const k of MAP_SLOTS) if (r[k]) parts.push(k);
+  parts.push(m.forceSinglePass ? 1 : 0, r.fog ? 1 : 0);
+  for (const k of MAP_SLOTS) {
+    const map = r[k] as THREE.Texture | undefined;
+    if (map) parts.push(k, map.channel, map.colorSpace, map.minFilter, map.magFilter);
+  }
   const key = parts.join('|');
   materialKeys.set(m, key);
   return key;

@@ -1,5 +1,6 @@
 import { DEVICE } from './device';
 import type { QualityTier } from './RendererManager';
+import type { DuelFlow } from '../vfx/sim/flow';
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import {
@@ -55,6 +56,9 @@ import {
   andoConcreteMaterial,
   floorMaterial,
   emissiveMaterial,
+  Lamp,
+  lampDrive,
+  ledBankMaterial,
   slotGlowMaterial,
   buildVaultEnvironment,
   PALETTE,
@@ -65,8 +69,6 @@ import {
   detailFade,
   pixelFootprint,
   type EmissiveHandle,
-  type GlowHandle,
-  type CircuitGlassHandle,
   type MeterHandle,
 } from './materials';
 import {
@@ -103,6 +105,7 @@ import { Atmosphere, PanelSweep, RAKE, pedestalSpillMaterial } from './atmospher
 import type { ShaftLights } from './Shafts';
 import { ImpactLight, softenShadow } from './shadows';
 import { BounceLight } from './Bounce';
+import { setPrintLights } from './slabFinish';
 import { ENV_INTENSITY, bakeStudio } from './studio';
 import { n1 } from './noise';
 import { crisp } from './detail';
@@ -138,7 +141,7 @@ const DECK_SEAM_Z = 0.04;
  * it (the pack's 1.6 made the fourteen empty wells the brightest thing on the table, brighter than the slabs): a well
  * lights up only when it can be used (free and yours, under the pointer, picked for the swap) or wins its round.
  */
-const CIRCUIT = { idle: 0.2, docked: 0.35, available: 1.15, hover: 4.2, locked: 0.08, win: 3.6, lose: 0.2, swapPick: 3.4 } as const;
+const CIRCUIT = { idle: 0.2, docked: 0.35, available: 0.66, hover: 3, locked: 0.08, win: 3.6, lose: 0.2, swapPick: 3.4 } as const;
 /**
  * How lit the legend is by slot state: 0 = a screen print on the glass, lit by the room like the deck around it;
  * 1 = lit from inside the glass in the deck's hue, with its halo.
@@ -255,7 +258,6 @@ let SLOT_GEO: {
   glow: THREE.BufferGeometry;
   cap: THREE.BufferGeometry;
   ledDome: THREE.BufferGeometry;
-  hit: THREE.BufferGeometry;
 } | null = null;
 
 function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
@@ -281,9 +283,7 @@ function getSlotGeometries(): NonNullable<typeof SLOT_GEO> {
   cap.rotateX(-Math.PI / 2);
 
   const ledDome = new THREE.SphereGeometry(0.031, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.52);
-  const hit = new THREE.BoxGeometry(W + 0.1, 0.5, H + 0.1);
-
-  SLOT_GEO = { glass, spill, floor, glow, cap, ledDome, hit };
+  SLOT_GEO = { glass, spill, floor, glow, cap, ledDome };
   return SLOT_GEO;
 }
 
@@ -328,7 +328,7 @@ const CAPTION_LIT_GAIN = 1.8;
 const FLOOR_LIT_GAIN = 2.6;
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 /** Level of a dock's light ring by slot state (it frames a docked slab in its seat's colour, quietly). */
-const RING = { off: 0.1, docked: 0.85, available: 1.5, hover: 3.6, locked: 0.05, win: 3.2, lose: 0.22, pick: 3.0 } as const;
+const RING = { off: 0.1, docked: 0.85, available: 0.9, hover: 3.6, locked: 0.05, win: 3.2, lose: 0.22, pick: 3.0 } as const;
 /** The ring of a well nobody can use now: the dark amber of an unlit module. */
 const RING_OFF = '#6B5A44';
 
@@ -352,17 +352,38 @@ interface WellEcho {
   drawn: string | null;
 }
 
+/** Both decks use the very same printed masks. Colour and brightness belong to the well's material. */
+class WellPrint {
+  readonly floor: THREE.CanvasTexture;
+  readonly caption: THREE.CanvasTexture;
+
+  constructor(private readonly index: number) {
+    const canvas = document.createElement('canvas');
+    canvas.width = WELL_TEX_W;
+    canvas.height = WELL_TEX_H;
+    this.floor = toTexture(canvas, false);
+    this.redraw();
+    const cat = CATEGORIES[index]!;
+    this.caption = engravingTexture(String(index + 1).padStart(2, '0'), cat.code, cat.label);
+  }
+
+  redraw(): void {
+    drawWellLegend(this.floor.image.getContext('2d')!, CATEGORIES[this.index]!.code, String(this.index + 1));
+    this.floor.needsUpdate = true;
+  }
+}
+
 export class SlotAnchor {
   readonly player: PlayerId;
   readonly index: number;
   readonly center: THREE.Vector3;
   readonly group = new THREE.Group();
-  readonly hit: THREE.Mesh;
-  readonly led: EmissiveHandle;
-  readonly glow: GlowHandle;
+  readonly hit: THREE.Box3;
+  readonly led = new Lamp('#3A2E22', 0.6);
+  readonly glow: Lamp;
   /** Circuit glass of the well floor: its level follows the slot state (see CIRCUIT). */
-  readonly circuit: CircuitGlassHandle;
-  readonly lip: THREE.Mesh;
+  readonly circuit: Lamp;
+  readonly lip: THREE.Object3D;
   state: SlotState = 'idle';
   occupied = false;
   private glowTween: gsap.core.Tween | null = null;
@@ -374,8 +395,8 @@ export class SlotAnchor {
   private circuitBase: number = CIRCUIT.idle;
   private circuitPulseBase = 0;
   /** Status LED position (x, z), in front of the well's lower-right corner. */
-  private readonly ledX: number;
-  private readonly ledZ: number;
+  readonly ledX: number;
+  readonly ledZ: number;
   /** Pulse speeds the current state asks for (held at 0 under prefers-reduced-motion). */
   private glowPulseBase = 0;
   private ledPulseBase = 0;
@@ -396,7 +417,7 @@ export class SlotAnchor {
    * `hw` is the hardware of all the docks (this well is number `player * 7 + index` in it); `ambient` is the room
    * accent level shared by all wells (the circuits and legends dim with it).
    */
-  constructor(player: PlayerId, index: number, hw: WellHardware, ambient: THREE.UniformNode<'float', number>) {
+  constructor(player: PlayerId, index: number, hw: WellHardware, ambient: THREE.UniformNode<'float', number>, print: WellPrint) {
     this.player = player;
     this.index = index;
     this.hw = hw;
@@ -411,36 +432,19 @@ export class SlotAnchor {
     this.ledX = this.center.x + W / 2 - 0.06;
     this.ledZ = this.center.z + H / 2 + 0.14;
 
-    // the dock's turned brass collar (its own mesh: it springs under the cursor)
-    this.lip = new THREE.Mesh(hw.collar, hw.collarFinish);
-    this.lip.position.set(this.center.x, COLLAR_Y, this.center.z);
-    this.lip.receiveShadow = true;
-    this.lip.castShadow = false;
-    this.group.add(this.lip);
+    // Per-well animation control for the instanced brass collars.
+    this.lip = hw.lips[this.id]!;
 
-    // smoked circuit glass on the well floor, and its light bouncing on the cream deck around the lip
-    this.circuit = circuitGlassMaterial(player, { w: WELL_GLASS.W, h: WELL_GLASS.H }, ambient, WELL_QUIET);
-    this.circuit.level.value = CIRCUIT.idle;
-    const glass = new THREE.Mesh(g.glass, this.circuit.material);
-    glass.position.set(this.center.x, WELL_GLASS.y, this.center.z);
-    glass.receiveShadow = true;
-    this.group.add(glass);
-    const spill = new THREE.Mesh(
-      g.spill,
-      slotSpillMaterial(player, { x: W / 2 + 0.04, z: H / 2 + 0.04 }, SPILL_MARGIN, this.circuit.level, ambient),
-    );
-    spill.position.set(this.center.x, PANEL_TOP + 0.0012, this.center.z);
-    spill.renderOrder = 1;
-    this.group.add(spill);
+    // The glass, spill, glow and LED are instanced by deck in buildPanels.
+    this.circuit = new Lamp(pc, CIRCUIT.idle);
+    this.glow = new Lamp(pc, 0);
 
     // legend on the glass: the key digit large ("3" = key [3]) inside its dial ring, the category code on a plate
     // below. At rest it is a screen print, lit by the room; when the well can be used it lights from inside the glass
     // in the deck's hue, halo and all, and it turns brass for its showdown round
-    const cat = CATEGORIES[index]!;
-    const floorTex = wellFloorTexture(cat.code, String(index + 1));
     const floorMat = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.62, metalness: 0 });
-    // packed masks (see wellFloorTexture): r the figures, g their halo, b the line work
-    const legend = crisp(texture(floorTex));
+    // packed masks (see drawWellLegend): r the figures, g their halo, b the line work
+    const legend = crisp(texture(print.floor));
     const halo = legend.g.mul(this.legendLit);
     const line = legend.b.mul(0.85);
     const alpha = max(max(legend.r, line), halo).clamp(0, 1);
@@ -459,18 +463,10 @@ export class SlotAnchor {
     floor.receiveShadow = true;
     this.group.add(floor);
 
-    // additive glow ring
-    this.glow = slotGlowMaterial(pc);
-    const glowMesh = new THREE.Mesh(g.glow, this.glow.material);
-    glowMesh.position.set(this.center.x, WELL_FLOOR_Y + 0.003, this.center.z);
-    glowMesh.renderOrder = 2;
-    this.group.add(glowMesh);
-
     // engraved caption on the cream deck, below the well (toward camera)
-    const capTex = engravingTexture(String(index + 1).padStart(2, '0'), cat.code, cat.label);
     const capMat = new THREE.MeshStandardNodeMaterial({ transparent: true, roughness: 0.78, depthWrite: false });
     // lit for its showdown round: only the dark incision glows (the pale lip under it stays plain)
-    const capTexel = crisp(texture(capTex));
+    const capTexel = crisp(texture(print.caption));
     capMat.colorNode = capTexel;
     const ink = float(1).sub(dot(capTexel.rgb, LUMA));
     capMat.emissiveNode = ENGRAVE_LIT.mul(ink).mul(this.engraveGlow).mul(CAPTION_LIT_GAIN);
@@ -478,18 +474,17 @@ export class SlotAnchor {
     cap.position.set(this.center.x - 0.04, PANEL_TOP + 0.002, this.center.z + H / 2 + 0.14);
     this.group.add(cap);
 
-    // domed optical lens of the jewel status LED (its steel cup and brass bezel are baked with the well hardware)
-    this.led = emissiveMaterial('#3A2E22', 0.6);
-    const ledMesh = new THREE.Mesh(g.ledDome, this.led.material);
-    ledMesh.scale.set(1, 0.52, 1);
-    ledMesh.position.set(this.ledX, PANEL_TOP + 0.009, this.ledZ);
-    this.group.add(ledMesh);
+    this.group.matrixAutoUpdate = false;
+    for (const mesh of [floor, cap]) {
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
+    }
 
-    // invisible pick volume
-    this.hit = new THREE.Mesh(g.hit, new THREE.MeshBasicNodeMaterial({ visible: false }));
-    this.hit.position.set(this.center.x, 0.25, this.center.z);
-    this.hit.userData.slot = this;
-    this.group.add(this.hit);
+    // Fixed world-space pick volume: no invisible meshes to traverse or triangles to raycast.
+    this.hit = new THREE.Box3().setFromCenterAndSize(
+      new THREE.Vector3(this.center.x, 0.25, this.center.z),
+      new THREE.Vector3(W + 0.1, 0.5, H + 0.1),
+    );
   }
 
   /** Places this well's static hardware (the status LED's cup and bezel) under `parts`. */
@@ -520,10 +515,10 @@ export class SlotAnchor {
         if (this.occupied) ring = [pc, RING.docked, 0];
         break;
       case 'available':
-        glowTarget = 0.36;
+        glowTarget = 0.22;
         pulse = 3.2;
         ledColor = pc;
-        ledIntensity = 2.2;
+        ledIntensity = 1.45;
         ledPulse = 5;
         circuit = CIRCUIT.available;
         circuitPulse = 3.2;
@@ -578,32 +573,32 @@ export class SlotAnchor {
     this.hw.ring(this.id, ring[0], ring[1], ring[2]);
     // an empty well has nothing to hold: its jaws go down (a slab that lands asks for them with `dock`)
     if (!this.occupied) this.hw.grip(this.id, false);
-    this.glow.color.value.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
+    this.glow.color.set(state === 'swapPick' || state === 'win' ? '#E6B84C' : pc);
     this.glowPulseBase = pulse;
     this.ledPulseBase = ledPulse;
     this.circuitBase = circuit;
     this.circuitPulseBase = circuitPulse;
     this.applyMotionPreference();
-    gsap.to(this.circuit.level, { value: circuit, duration: 0.25, ease: 'power2.out', overwrite: true });
+    gsap.to(this.circuit, { level: circuit, duration: 0.25, ease: 'power2.out', overwrite: true });
     gsap.to(this.legendLit, { value: legend, duration: legend ? 0.2 : 0.35, ease: 'power2.out', overwrite: true });
     this.glowBase = glowTarget;
     this.glowTween?.kill();
     if (entering && (state === 'hover' || state === 'swapPick')) {
       // tactile pop: the glow flares past its target and settles
-      this.glow.opacity.value = Math.max(this.glow.opacity.value, glowTarget * 1.7);
-      this.glowTween = gsap.to(this.glow.opacity, { value: glowTarget, duration: 0.4, ease: 'power3.out' });
+      this.glow.level = Math.max(this.glow.level, glowTarget * 1.7);
+      this.glowTween = gsap.to(this.glow, { level: glowTarget, duration: 0.4, ease: 'power3.out' });
     } else {
-      this.glowTween = gsap.to(this.glow.opacity, { value: glowTarget, duration: 0.25, ease: 'power2.out' });
+      this.glowTween = gsap.to(this.glow, { level: glowTarget, duration: 0.25, ease: 'power2.out' });
     }
     // the brass lip springs up a hair under the cursor (and for a swap pick)
     const lift = state === 'hover' ? 1 : state === 'swapPick' ? 0.6 : 0;
     const spring = { duration: lift ? 0.22 : 0.3, ease: lift ? 'back.out(4)' : 'power2.out', overwrite: true };
     gsap.to(this.lip.position, { y: COLLAR_Y + 0.012 * lift, ...spring });
     gsap.to(this.lip.scale, { x: 1 + 0.022 * lift, z: 1 + 0.022 * lift, ...spring });
-    gsap.killTweensOf(this.led.intensity);
+    gsap.killTweensOf(this.led);
     this.ledBase = ledIntensity;
-    this.led.color.value.set(ledColor);
-    this.led.intensity.value = ledIntensity;
+    this.led.color.set(ledColor);
+    this.led.level = ledIntensity;
   }
 
   /**
@@ -612,9 +607,9 @@ export class SlotAnchor {
    */
   applyMotionPreference(): void {
     const still = calm();
-    this.glow.pulse.value = still ? 0 : this.glowPulseBase;
-    this.led.pulse.value = still ? 0 : this.ledPulseBase;
-    this.circuit.pulse.value = still ? 0 : this.circuitPulseBase;
+    this.glow.pulse = still ? 0 : this.glowPulseBase;
+    this.led.pulse = still ? 0 : this.ledPulseBase;
+    this.circuit.pulse = still ? 0 : this.circuitPulseBase;
   }
 
   /** Showdown: this slot's category engravings (caption + well floor) light up in brass, or go back out. */
@@ -663,6 +658,14 @@ export class SlotAnchor {
     gsap.to(this.floorMat, { opacity: 0, ...fade });
   }
 
+  /** The optional echo has an individual canvas per well. */
+  redrawEcho(): void {
+    if (this.echo?.drawn) {
+      drawWellEcho(this.echo.ctx, this.echo.drawn, CATEGORIES[this.index]!.code, this.player);
+      this.echo.texture.needsUpdate = true;
+    }
+  }
+
   /** The echo's unlit paper light dims with the room like the other ambient accents (OP dim-downs). */
   setEchoLevel(level: number, duration: number): void {
     this.echoLevel = level;
@@ -698,11 +701,11 @@ export class SlotAnchor {
   /** The brass-rimmed well and its circuit flare (a slab lands, a winner is crowned) and decay back to the state's levels. */
   flare(peak = 1.8, duration = 0.6): void {
     this.glowTween?.kill();
-    this.glow.opacity.value = Math.max(this.glow.opacity.value, peak);
-    this.glowTween = gsap.to(this.glow.opacity, { value: this.glowBase, duration, ease: 'power2.out' });
+    this.glow.level = Math.max(this.glow.level, peak);
+    this.glowTween = gsap.to(this.glow, { level: this.glowBase, duration, ease: 'power2.out' });
     // the circuit under the glass surges with it
-    this.circuit.level.value = Math.max(this.circuit.level.value, CIRCUIT.hover + peak);
-    gsap.to(this.circuit.level, { value: this.circuitBase, duration, ease: 'power2.out', overwrite: true });
+    this.circuit.level = Math.max(this.circuit.level, CIRCUIT.hover + peak);
+    gsap.to(this.circuit, { level: this.circuitBase, duration, ease: 'power2.out', overwrite: true });
     this.hw.flash(this.id, 2.2 + peak);
   }
 
@@ -731,9 +734,9 @@ export class SlotAnchor {
 
   /** Impact flash of the status LED, decaying back to the current state's level. */
   flashLed(peak = 9, duration = 0.7): void {
-    gsap.killTweensOf(this.led.intensity);
-    this.led.intensity.value = peak;
-    gsap.to(this.led.intensity, { value: this.ledBase, duration, ease: 'power2.out' });
+    gsap.killTweensOf(this.led);
+    this.led.level = peak;
+    gsap.to(this.led, { level: this.ledBase, duration, ease: 'power2.out' });
   }
 }
 
@@ -966,7 +969,8 @@ export class KeyLight {
   readonly group = new THREE.Group();
   readonly coneColor = uniform(new THREE.Color('#FFE9CF'));
   readonly coneOpacity = uniform(0.16);
-  readonly housing = new THREE.Group();
+  readonly fixture = new THREE.Group();
+  private readonly housing = new THREE.Group();
   private cone: THREE.Mesh;
   private lens: EmissiveHandle;
   private baseIntensity = 190;
@@ -1063,10 +1067,10 @@ export class KeyLight {
     this.lens = emissiveMaterial('#FFE9CF', 6);
     addMesh(this.housing, new THREE.CircleGeometry(0.37, 40), this.lens.material, 0, 0, 0.412);
     this.housing.position.copy(this.origin).add(new THREE.Vector3(0, 0.25, 0));
-    this.group.add(this.housing);
-
-    addMesh(this.group, new THREE.CylinderGeometry(0.042, 0.042, 14, 12), bodyMat, this.origin.x, this.origin.y + 7.6, this.origin.z);
-    addMesh(this.group, new THREE.CylinderGeometry(0.11, 0.08, 0.18, 16), brass, this.origin.x, this.origin.y + 0.85, this.origin.z);
+    this.fixture.add(this.housing);
+    addMesh(this.fixture, new THREE.CylinderGeometry(0.042, 0.042, 14, 12), bodyMat, this.origin.x, this.origin.y + 7.6, this.origin.z);
+    addMesh(this.fixture, new THREE.CylinderGeometry(0.11, 0.08, 0.18, 16), brass, this.origin.x, this.origin.y + 0.85, this.origin.z);
+    this.group.add(this.fixture);
 
     this.layoutCone();
   }
@@ -1213,13 +1217,14 @@ export class SceneManager implements DiegeticTable {
   readonly sideLights: [THREE.SpotLight, THREE.SpotLight];
   readonly hemi: THREE.HemisphereLight;
   readonly fog: THREE.FogExp2;
-  readonly scoreLeds: [EmissiveHandle[], EmissiveHandle[]] = [[], []];
+  readonly scoreLeds: [Lamp[], Lamp[]] = [[], []];
   readonly turnBar: EmissiveHandle;
   readonly slits: EmissiveHandle[] = [];
   /** Pillar uplight wash level (follows the room ambience). */
   private readonly washLevel = uniform(1);
   /** Accent level of the wells' circuit glass and legends (follows the room ambience). */
   private readonly circuitAmbient = uniform(1);
+  private readonly wellPrints = CATEGORIES.map((_, i) => new WellPrint(i));
   /** Segmented LED meter on the front fascia: each player's points race from their end towards the centre. */
   private meter!: MeterHandle;
   /** The docks' hardware: collars, light rings, throats, jaws (`tableParts`). */
@@ -1276,7 +1281,7 @@ export class SceneManager implements DiegeticTable {
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly tablePoint = new THREE.Vector3();
-  private readonly hitMeshes: THREE.Mesh[] = [];
+  private readonly pickPoint = new THREE.Vector3();
   private ambienceLevel = 1;
   private readonly baseSide = 430;
   /**
@@ -1293,6 +1298,8 @@ export class SceneManager implements DiegeticTable {
   constructor(renderer: THREE.WebGPURenderer, aspect: number) {
     this.rig = new CameraRig(aspect);
     const scene = this.scene;
+    // The root stays at identity. Rebuilding it would mark every static descendant dirty every frame.
+    scene.matrixAutoUpdate = false;
     scene.background = new THREE.Color('#090A0C');
     this.fog = new THREE.FogExp2(this.fogBase.getHex(), this.baseFogDensity);
     scene.fog = this.fog;
@@ -1342,13 +1349,15 @@ export class SceneManager implements DiegeticTable {
 
     this.key = new KeyLight(this.mats.brass, this.mats.steel);
     scene.add(this.key.group);
-    // phone portrait: the overhead camera looks down past the spot's housing, which would hide the cobalt slots
-    // (the light, its cone and its pool stay)
-    const housing = (form: FormFactor): void => {
-      this.key.housing.visible = form !== 'phone-portrait';
-    };
-    housing(formFactor());
-    onFormFactor(housing);
+    // From overhead the housing and its suspension cover the cobalt wells. Keep the beam and its pool.
+    this.key.fixture.visible = formFactor() !== 'phone-portrait';
+    onFormFactor((form: FormFactor) => {
+      const visible = form !== 'phone-portrait';
+      if (this.key.fixture.visible === visible) return;
+      this.key.fixture.visible = visible;
+      for (const print of this.wellPrints) print.redraw();
+      if (WELL_ECHO) for (const row of this.slots) for (const slot of row) slot.redrawEcho();
+    });
 
     const mkSide = (player: PlayerId): THREE.SpotLight => {
       const sign = player === 0 ? -1 : 1;
@@ -1401,6 +1410,7 @@ export class SceneManager implements DiegeticTable {
     fill.position.set(0, 6, 14);
     scene.add(fill);
     this.fill = fill;
+    setPrintLights(this.key.spot, this.sideLights, fill);
 
     for (const l of Object.values(this.lensLights)) {
       l.name = 'lens-light';
@@ -1688,19 +1698,46 @@ export class SceneManager implements DiegeticTable {
       };
 
       for (let i = 0; i < 7; i++) {
-        const slot = new SlotAnchor(player, i, this.wells, this.circuitAmbient);
+        const slot = new SlotAnchor(player, i, this.wells, this.circuitAmbient, this.wellPrints[i]!);
         slot.addHardware(hardware, hw, this.mats.brass, this.mats.hardware);
         this.slots[player].push(slot);
-        this.hitMeshes.push(slot.hit);
         this.scene.add(slot.group);
         slot.setState('idle');
       }
+      this.buildWellLights(player);
     }
     bakeStatic(trim, this.scene);
     bakeStatic(hardware, this.scene);
     const screws = new Assembly(true);
     screws.screws(deckScrews, 0.027, turnedBrass(), blued(), PANEL_TOP);
     screws.into(this.scene, false);
+  }
+
+  /** One draw per layer per deck, with per-well intensities, pulses and colours. Only the uniforms animate. */
+  private buildWellLights(player: PlayerId): void {
+    const row = this.slots[player];
+    const geo = getSlotGeometries();
+    const ambient = this.circuitAmbient;
+    const drive = lampDrive(row.map((s) => s.circuit));
+    const pane = { w: WELL_GLASS.W, h: WELL_GLASS.H };
+    const half = { x: SLOT_WELL.W / 2 + 0.04, z: SLOT_WELL.H / 2 + 0.04 };
+    const glass = new THREE.InstancedMesh(geo.glass, circuitGlassMaterial(player, pane, ambient, WELL_QUIET, drive), row.length);
+    const spill = new THREE.InstancedMesh(geo.spill, slotSpillMaterial(player, half, SPILL_MARGIN, drive.x, ambient), row.length);
+    const glow = new THREE.InstancedMesh(geo.glow, slotGlowMaterial(row.map((s) => s.glow)), row.length);
+    const leds = new THREE.InstancedMesh(geo.ledDome, ledBankMaterial(row.map((s) => s.led)), row.length);
+    glass.receiveShadow = true;
+    spill.renderOrder = 1;
+    glow.renderOrder = 2;
+    const m = new THREE.Matrix4();
+    for (const { index, center, ledX, ledZ } of row) {
+      const { x, z } = center;
+      glass.setMatrixAt(index, m.makeTranslation(x, WELL_GLASS.y, z));
+      spill.setMatrixAt(index, m.makeTranslation(x, PANEL_TOP + 0.0012, z));
+      glow.setMatrixAt(index, m.makeTranslation(x, WELL_FLOOR_Y + 0.003, z));
+      leds.setMatrixAt(index, m.makeScale(1, 0.52, 1).setPosition(ledX, PANEL_TOP + 0.009, ledZ));
+    }
+    for (const mesh of [glass, spill, glow, leds]) mesh.matrixAutoUpdate = false;
+    this.wells.group.add(glass, spill, glow, leds);
   }
 
   /* ── front chamfer: Dieter Rams recessed console (score LEDs + turn bar) ── */
@@ -1737,17 +1774,21 @@ export class SceneManager implements DiegeticTable {
       put(new RoundedBoxGeometry(railSpan + 0.06, 0.014, 0.26, 2, 0.006), this.mats.brass, railCenter, 0.002);
       put(new RoundedBoxGeometry(railSpan, 0.018, 0.22, 2, 0.006), this.mats.hardware, railCenter, 0.005);
 
+      const lamps = this.scoreLeds[player];
+      for (let i = 0; i < SCORE_LED_COUNT; i++) lamps.push(new Lamp('#2A2018', 0.5));
+      const rail = new THREE.InstancedMesh(ledGeo, ledBankMaterial(lamps), SCORE_LED_COUNT);
+      rail.matrixAutoUpdate = false;
+      const lensPose = new THREE.Object3D();
       for (let i = 0; i < SCORE_LED_COUNT; i++) {
         const p = scoreLedPosition(player, i);
         put(lunetteGeo, this.mats.brass, p, 0.003);
         put(insetGeo, this.mats.hardware, p, 0.013);
 
-        const led = emissiveMaterial('#2A2018', 0.5);
-        const m = new THREE.Mesh(ledGeo, led.material);
-        placeOnChamfer(m, p, 0.016);
-        this.scene.add(m);
-        this.scoreLeds[player].push(led);
+        placeOnChamfer(lensPose, p, 0.016);
+        lensPose.updateMatrix();
+        rail.setMatrixAt(i, lensPose.matrix);
       }
+      this.scene.add(rail);
     }
 
     // turn bar: same recess, its lunette seated straight on the chassis (no backing plate)
@@ -1921,6 +1962,14 @@ export class SceneManager implements DiegeticTable {
   }
 
   /* ── atmospheric dust motes (lit by the key cone) ───────────── */
+  /** Wire the shared motion into the existing dust vertices before the first compile. */
+  coupleDust(air: DuelFlow): void {
+    if (!this.dust) return;
+    const material = this.dust.material as unknown as THREE.SpriteNodeMaterial;
+    const rest = material.positionNode as THREE.Node<'vec3'>;
+    material.positionNode = rest.add(air.sample(rest).xyz.mul(0.16));
+  }
+
   private buildDust(): void {
     const count = 520;
     const mat = new THREE.SpriteNodeMaterial({
@@ -1966,8 +2015,7 @@ export class SceneManager implements DiegeticTable {
     const low = tier === 'low';
     const ultra = tier === 'ultra';
     this.atmosphere.setQuality(low);
-    // ULTRA's screen-space reflections already mirror the slabs in the metals
-    if (this.bounce) this.bounce.gloss.value = ultra ? 0.5 : 1;
+    if (this.bounce) this.bounce.screenReflections = ultra;
     if (this.dust) this.dust.count = low ? 260 : 520;
     const key = this.key.spot.shadow;
     // handhelds: half-size maps (fill rate and memory; on a phone screen the softer edge does not show)
@@ -2002,9 +2050,18 @@ export class SceneManager implements DiegeticTable {
   /** Pick a slot under normalized device coords. */
   pickSlot(ndc: THREE.Vector2): SlotAnchor | null {
     this.raycaster.setFromCamera(ndc, this.rig.camera);
-    const hits = this.raycaster.intersectObjects(this.hitMeshes, false);
-    const h = hits[0];
-    return h ? (h.object.userData.slot as SlotAnchor) : null;
+    const ray = this.raycaster.ray;
+    let best: SlotAnchor | null = null;
+    let nearest = Infinity;
+    for (const row of this.slots) for (const slot of row) {
+      if (!ray.intersectBox(slot.hit, this.pickPoint)) continue;
+      const d = ray.origin.distanceToSquared(this.pickPoint);
+      if (d < nearest) {
+        nearest = d;
+        best = slot;
+      }
+    }
+    return best;
   }
 
   /** Light `count` score modules for a player; the fascia meter advances from that player's end with them. */
@@ -2018,8 +2075,8 @@ export class SceneManager implements DiegeticTable {
     const leds = this.scoreLeds[player];
     leds.forEach((l, i) => {
       const on = i < count;
-      l.color.value.set(on ? PLAYER_COLORS[player] : '#2A2018');
-      gsap.to(l.intensity, { value: on ? 2.2 : 0.5, duration: 0.3 });
+      l.color.set(on ? PLAYER_COLORS[player] : '#2A2018');
+      gsap.to(l, { level: on ? 2.2 : 0.5, duration: 0.3 });
     });
   }
 
@@ -2027,10 +2084,10 @@ export class SceneManager implements DiegeticTable {
   flashScoreLed(player: PlayerId, index: number): void {
     const l = this.scoreLeds[player][index];
     if (!l) return;
-    l.color.value.set('#FFF4E0');
-    l.intensity.value = 14;
-    gsap.to(l.intensity, { value: 2.2, duration: 0.9, ease: 'power2.out' });
-    gsap.delayedCall(0.18, () => l.color.value.set(PLAYER_COLORS[player]));
+    l.color.set('#FFF4E0');
+    l.level = 14;
+    gsap.to(l, { level: 2.2, duration: 0.9, ease: 'power2.out' });
+    gsap.delayedCall(0.18, () => l.color.set(PLAYER_COLORS[player]));
   }
 
   /**
@@ -2044,15 +2101,15 @@ export class SceneManager implements DiegeticTable {
       const l = leds[i];
       if (!l) continue;
       const fresh = i > last - points;
-      gsap.killTweensOf(l.intensity);
+      gsap.killTweensOf(l);
       gsap.fromTo(
-        l.intensity,
-        { value: fresh ? 16 : 7 },
-        { value: 2.2, duration: fresh ? 1.0 : 0.45, delay: i * 0.05, ease: 'power2.out', immediateRender: false },
+        l,
+        { level: fresh ? 16 : 7 },
+        { level: 2.2, duration: fresh ? 1.0 : 0.45, delay: i * 0.05, ease: 'power2.out', immediateRender: false },
       );
       if (fresh) {
-        gsap.delayedCall(i * 0.05, () => l.color.value.set('#FFF4E0'));
-        gsap.delayedCall(i * 0.05 + 0.2, () => l.color.value.set(PLAYER_COLORS[player]));
+        gsap.delayedCall(i * 0.05, () => l.color.set('#FFF4E0'));
+        gsap.delayedCall(i * 0.05 + 0.2, () => l.color.set(PLAYER_COLORS[player]));
       }
     }
   }
@@ -2065,20 +2122,20 @@ export class SceneManager implements DiegeticTable {
     const leds = this.scoreLeds[player];
     const tint = new THREE.Color(hex);
     leds.forEach((l, i) => {
-      const rest = { color: l.color.value.clone(), level: l.color.value.equals(this.tmpColor.set('#2A2018')) ? 0.5 : 2.2 };
-      gsap.killTweensOf(l.intensity);
+      const rest = { color: l.color.clone(), level: l.color.equals(this.tmpColor.set('#2A2018')) ? 0.5 : 2.2 };
+      gsap.killTweensOf(l);
       const tl = gsap.timeline({ delay: i * WAVE_STAGGER });
       for (let k = 0; k < laps; k++) {
-        tl.call(() => l.color.value.copy(tint), [], k * WAVE_LAP);
+        tl.call(() => l.color.copy(tint), [], k * WAVE_LAP);
         tl.fromTo(
-          l.intensity,
-          { value: 9 },
-          { value: 1.2, duration: WAVE_FLASH, ease: 'power2.out', immediateRender: false },
+          l,
+          { level: 9 },
+          { level: 1.2, duration: WAVE_FLASH, ease: 'power2.out', immediateRender: false },
           k * WAVE_LAP,
         );
       }
-      tl.call(() => l.color.value.copy(rest.color));
-      tl.to(l.intensity, { value: rest.level, duration: WAVE_SETTLE });
+      tl.call(() => l.color.copy(rest.color));
+      tl.to(l, { level: rest.level, duration: WAVE_SETTLE });
     });
   }
 
@@ -2102,9 +2159,9 @@ export class SceneManager implements DiegeticTable {
     const tl = gsap.timeline({ repeat: -1, repeatDelay: 2.4 });
     for (const player of [0, 1] as PlayerId[]) {
       this.scoreLeds[player].forEach((l, i) => {
-        tl.call(() => l.color.value.set('#A68B5B'), [], (6 - i) * 0.11);
-        tl.fromTo(l.intensity, { value: 0.5 }, { value: 2.4, duration: 0.5, ease: 'sine.out', immediateRender: false }, (6 - i) * 0.11);
-        tl.to(l.intensity, { value: 0.5, duration: 1.1, ease: 'sine.inOut' }, (6 - i) * 0.11 + 0.5);
+        tl.call(() => l.color.set('#A68B5B'), [], (6 - i) * 0.11);
+        tl.fromTo(l, { level: 0.5 }, { level: 2.4, duration: 0.5, ease: 'sine.out', immediateRender: false }, (6 - i) * 0.11);
+        tl.to(l, { level: 0.5, duration: 1.1, ease: 'sine.inOut' }, (6 - i) * 0.11 + 0.5);
       });
     }
     this.ledIdleTl = tl;
@@ -2112,7 +2169,7 @@ export class SceneManager implements DiegeticTable {
 
   resetScore(): void {
     this.ledIdle(false);
-    for (const row of this.scoreLeds) for (const l of row) gsap.killTweensOf(l.intensity);
+    for (const row of this.scoreLeds) for (const l of row) gsap.killTweensOf(l);
     this.setScore(0, 0);
     this.setScore(1, 0);
   }
@@ -2342,11 +2399,15 @@ export class SceneManager implements DiegeticTable {
     this.key.update(dt);
     this.rig.update(dt, t);
     this.impact?.update();
-    this.bounce?.update(dt);
     // the side lights' soft shadows refresh in turn (30 Hz each at 60 fps): a slab in flight lags one frame
     this.shadowTurn ^= 1;
     this.sideLights[this.shadowTurn as PlayerId].shadow.needsUpdate = true;
     if (this.shadowEveryFrame) this.sideLights[(this.shadowTurn ^ 1) as PlayerId].shadow.needsUpdate = true;
+  }
+
+  /** Inspect places the held slab after the camera update. Reflect this frame's final pose. */
+  updateBounce(dt: number): void {
+    this.bounce?.update(dt, this.rig.camera, this.impact?.light ?? null, this.washLevel.value);
   }
 }
 
@@ -2647,22 +2708,45 @@ function wellFrame(ctx: CanvasRenderingContext2D, code: string, inks: LegendInks
   ctx.restore();
 }
 
+/** In the rotated view the dial and code sit side by side, so both can use the full height of the well. */
+function portraitLegend(ctx: CanvasRenderingContext2D, text: string, code: string, inks: LegendInks): void {
+  ctx.save();
+  ctx.translate(WELL_TEX_W / 2, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.shadowColor = inks.halo(0.9);
+  ctx.shadowBlur = 12;
+  ctx.strokeStyle = inks.ink(0.9);
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(200, 0, 152, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = inks.ink(1);
+  const label = (value: string, x: number, size: number, width: number): void => {
+    ctx.font = `700 ${size}px ${FONT_COND}`;
+    const m = ctx.measureText(value);
+    ctx.fillText(value, x, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, width);
+  };
+  label(text, 200, 268, 236);
+  label(code, 566, 192, 354);
+  ctx.restore();
+}
+
 /**
  * Legend on the glass floor of a well (visible only when the slot is empty): the key digit large ("3" for
  * key [3], which also settles P2's mirrored order) centred in its dial ring, the category code ("HAX") on its plate.
  * Drawn as masks, one per channel, added on black (a linear texture): r the figures, g their halo, b the line work.
  * The material inks them: a screen print at rest, the deck's light when the well can be used (see SlotAnchor).
  */
-function wellFloorTexture(code: string, digit: string): THREE.CanvasTexture {
+function drawWellLegend(ctx: CanvasRenderingContext2D, code: string, digit: string): void {
   const W = WELL_TEX_W;
   const H = WELL_TEX_H;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext('2d')!;
+  ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'lighter';
+  if (formFactor() === 'phone-portrait') return portraitLegend(ctx, digit, code, MASK_INKS);
   wellFrame(ctx, code, MASK_INKS);
   // the digit, centred on the ring by its own ink box (figures differ in width and overshoot)
   ctx.textAlign = 'left';
@@ -2679,7 +2763,6 @@ function wellFloorTexture(code: string, digit: string): THREE.CanvasTexture {
   ctx.shadowBlur = 10;
   ctx.fillText(digit, x, y);
   ctx.shadowBlur = 0;
-  return toTexture(c, false);
 }
 
 /**
@@ -2690,6 +2773,7 @@ function drawWellEcho(ctx: CanvasRenderingContext2D, text: string, code: string,
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   ctx.clearRect(0, 0, W, H);
+  if (formFactor() === 'phone-portrait') return portraitLegend(ctx, text, code, echoInks(player));
   wellFrame(ctx, code, echoInks(player));
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

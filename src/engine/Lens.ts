@@ -70,7 +70,7 @@ export class Bokeh {
       return sign(off).mul(clamp(abs(off).sub(band.dead).div(max(band.range, 0.001)), 0.0, 1.0));
     };
 
-    const pre = rtt(vec4(source.sample(uv()).rgb, defocus(distance)), null, null, { resolutionScale: 0.5 });
+    const pre = rtt(vec4(source.sample(uv()).rgb, defocus(distance)), null, null, { resolutionScale: 0.5, depthBuffer: false });
     pre.name = 'lens-prefilter';
 
     // in pixels of the half-size frame
@@ -99,7 +99,7 @@ export class Bokeh {
       });
       return vec4(acc.div(count), clamp(front.mul(2.5 / TAPS), 0.0, 1.0));
     })();
-    const blurred = rtt(gather, null, null, { resolutionScale: 0.5 });
+    const blurred = rtt(gather, null, null, { resolutionScale: 0.5, depthBuffer: false });
     blurred.name = 'lens-gather';
 
     const composite = Fn(() => {
@@ -116,7 +116,7 @@ export class Bokeh {
       const k = max(smoothstep(0.6, 1.8, own), b.a).mul(step(0.5, this.radius));
       return vec4(mix(sharp.rgb, b.rgb, k), sharp.a);
     })();
-    const out = rtt(composite);
+    const out = rtt(composite, null, null, { depthBuffer: false });
     out.name = 'lens';
     this.frame = out;
     this.targets = [pre.renderTarget!, blurred.renderTarget!, out.renderTarget!];

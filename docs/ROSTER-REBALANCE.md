@@ -1,5 +1,7 @@
 # VERSUS // ARCHIVE — Espansione e ribilanciamento del roster
 
+> Resoconto storico dell'espansione a 332 schede. Per le 602 schede attuali consulta il [registro del bilanciamento](ROSTER-BALANCE.md).
+
 Branch `claude/roster-expansion`. Metro di riferimento: [`docs/ROSTER-RUBRIC.md`](ROSTER-RUBRIC.md).
 
 **In breve.** Il roster passa da 146 a **332 personaggi**: +186, bilanciati tra anime, game e comic.

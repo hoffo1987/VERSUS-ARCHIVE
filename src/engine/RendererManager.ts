@@ -7,6 +7,7 @@ import {
   vec3,
   vec4,
   float,
+  ivec2,
   mix,
   smoothstep,
   length,
@@ -16,6 +17,7 @@ import {
   sin,
   dot,
   Fn,
+  If,
   clamp,
   abs,
   max,
@@ -29,12 +31,13 @@ import {
   unpackRGBToNormal,
   sample as sampleAt,
   sign,
+  normalView,
   normalViewGeometry,
   faceDirection,
-  convertToTexture,
   builtinAOContext,
+  texture,
   passTexture,
-  type rtt,
+  rtt,
   agxToneMapping,
   sRGBTransferOETF,
   interleavedGradientNoise,
@@ -55,6 +58,12 @@ import { Shafts, type ShaftLights } from './Shafts';
 import { Bokeh } from './Lens';
 import { Shutter, TemporalAA, trail, velocityBlend, velocityOut } from './Temporal';
 import { setDetail } from './detail';
+import { SceneDrawingPipeline } from './SceneDrawingPipeline';
+import { prepareSlabDetail } from './slabPrepare';
+import { unveil } from './ShaderGate';
+
+/** Largest per-axis perturbation to retain from a material's engraving or normal map. */
+const SSR_SLOPE = 0.084;
 
 /**
  * Ceiling for scene radiance entering the post chain. Legit highlights (kintsugi, flashes, lamp lens) stay far below.
@@ -186,6 +195,16 @@ function storedUltra(): boolean {
   }
 }
 
+// GTAO and SSR in r187 rebuild their internal quad materials (with fresh TSL
+// function names) whenever another consumer builds the same pass texture.
+// Each instance below belongs to one fixed graph, camera and renderer. Cache
+// only its setup result. updateBefore still draws the pass with live uniforms.
+function reuseScreenPass(node: THREE.Node): void {
+  const setup = node.setup.bind(node);
+  let output: ReturnType<typeof setup>;
+  node.setup = (builder) => (output ??= setup(builder));
+}
+
 /** WebGPURenderer internals that compileAsync() applies while it compiles (three r187). */
 interface PrecompileInternals {
   _precompilationState: unknown;
@@ -277,15 +296,18 @@ export class RendererManager {
   private lights: ShaftLights | null = null;
   private standardGraph: SceneGraph | null = null;
   private ultraGraph: SceneGraph | null = null;
+  private readonly pipelines = new Map<SceneGraph, THREE.RenderPipeline>();
+  private sharedAO?: { input: THREE.TextureNode; white: THREE.DataTexture; ultra?: THREE.Texture };
   /** The graph the pipeline draws. */
   private active: SceneGraph | null = null;
-  /** The renderer's own context node (the standard graph renders with it; the ULTRA scene pass extends it). */
   /** `?gfxdiag=` switches (see main.ts): each turns one suspect subsystem off, to isolate a backend-specific fault. */
   readonly diag = new Set((new URLSearchParams(location.search).get('gfxdiag') ?? '').split(',').filter(Boolean));
+  /** Renderer context before the scene pass applies its ambient term. */
   private homeContext: THREE.WebGPURenderer['contextNode'] | null = null;
   /** Index into ULTRA_SCALES (SCENE_STEPS_ULTRA under TRAA). */
   private ultraStep = 0;
-  private switching = false;
+  private switching: 'ultra' | 'standard' | null = null;
+  private drawing!: SceneDrawingPipeline;
   /** Lens focus (world units along the view direction), eased towards `focusTarget` every frame. */
   private readonly lens = {
     focus: uniform(12),
@@ -379,6 +401,16 @@ export class RendererManager {
 
     const backend = r.backend as unknown as { isWebGPUBackend?: boolean };
     this.backend = backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
+    if (this.backend === 'webgpu') {
+      // three r187 runs viewportSharedTexture's updateBefore during compileAsync, before a frame
+      // exists. Copying the BGRA canvas into the glass's RGBA16F texture is invalid. The node still
+      // sizes its texture here. Real frames, including those between compiler slices, copy as usual.
+      const raw = r as unknown as PrecompileInternals;
+      const copy = r.copyFramebufferToTexture.bind(r);
+      r.copyFramebufferToTexture = (texture, rectangle) => {
+        if (raw._precompilationState == null) copy(texture, rectangle);
+      };
+    }
 
     // out of the Tab order: every game key listens on window, so a focused canvas would only be a stop without a ring
     r.domElement.setAttribute('tabindex', '-1');
@@ -398,32 +430,44 @@ export class RendererManager {
    */
   setupPipeline(scene: THREE.Scene, camera: THREE.PerspectiveCamera, lights: ShaftLights): void {
     this.scene = scene;
+    this.renderer.drawingPipeline = this.drawing = new SceneDrawingPipeline(scene);
     this.camera = camera;
     this.lights = lights;
-    const pipeline = new THREE.RenderPipeline(this.renderer);
-    // the chain ends in AgX, the grade's LUT and the sRGB encoding itself (`grade`)
-    pipeline.outputColorTransform = false;
-    this.pipeline = pipeline;
     this.standardGraph = this.buildStandard();
     this.homeContext = this.renderer.contextNode;
     this.useGraph(this.quality === 'ultra');
   }
 
-  /** Points the pipeline at the standard or the ULTRA graph. */
+  /** Whether a tier switch keeps the same material shaders, including the gate's warm effects. */
+  get sharedScenePass(): boolean {
+    return !!this.sharedAO;
+  }
+
+  /** Retain the output quad and its compiled post-processing nodes for each graph. */
   private useGraph(ultra: boolean): void {
-    const pipeline = this.pipeline;
-    if (!pipeline || !this.standardGraph) return;
+    if (!this.standardGraph) return;
     const g = ultra ? (this.ultraGraph ??= this.buildUltra()) : this.standardGraph;
+    let pipeline = this.pipelines.get(g);
+    if (!pipeline) {
+      pipeline = new THREE.RenderPipeline(this.renderer);
+      pipeline.outputColorTransform = false; // grade already applies AgX, the LUT and sRGB
+      this.pipelines.set(g, pipeline);
+    }
+    this.pipeline = pipeline;
+    if (this.sharedAO) this.sharedAO.input.value = ultra ? this.sharedAO.ultra! : this.sharedAO.white;
     const params = new URLSearchParams(window.location.search);
     const view = params.get('view') ?? params.get('ultraview');
-    pipeline.outputNode = (view && g.views[view]) || this.outputOf(g);
-    pipeline.needsUpdate = true;
+    const output = (view && g.views[view]) || this.outputOf(g);
+    if (pipeline.outputNode !== output) {
+      pipeline.outputNode = output;
+      pipeline.needsUpdate = true;
+    }
     this.active = g;
     g.setScale?.(this.sceneScale);
-    // the graph left behind keeps no GPU memory: its targets are re-allocated if it is used again
+    // Release exclusive targets. Keep the active scene attachments and the cached post shaders.
     const idle = ultra ? this.standardGraph : this.ultraGraph;
     if (idle) {
-      for (const t of idle.targets) t.dispose();
+      for (const t of idle.targets) if (t !== g.pass.renderTarget) t.dispose();
       idle.taa?.release();
     }
   }
@@ -452,9 +496,23 @@ export class RendererManager {
     }
     const scenePass = pass(scene, camera, { samples: 0 });
     scenePass.name = 'scene';
-    const targets = mrt({ output, velocity: velocityOut() });
-    targets.setBlendMode('velocity', velocityBlend());
-    scenePass.setMRT(targets);
+    let targets: ReturnType<typeof mrt>;
+    if (this.backend === 'webgpu' && !DEVICE.handheld) {
+      // Reusing the same MRT and context avoids a second compilation of every scene
+      // material on a live tier switch. The extra surface attachment costs 4 bytes/pixel.
+      // High keeps its own contact shadows and samples unity for the Ultra ambient term.
+      const white = new THREE.DataTexture(new Uint16Array([0x3c00]), 1, 1, THREE.RedFormat, THREE.HalfFloatType);
+      white.minFilter = white.magFilter = THREE.LinearFilter;
+      white.needsUpdate = true;
+      const input = texture(white, screenUV);
+      this.sharedAO = { input, white };
+      scenePass.contextNode = builtinAOContext(input.r);
+      targets = this.surfaceTargets(scenePass);
+    } else {
+      targets = mrt({ output, velocity: velocityOut() });
+      targets.setBlendMode('velocity', velocityBlend());
+      scenePass.setMRT(targets);
+    }
     const color = scenePass.getTextureNode('output');
     const contact = this.contactShadow(color, scenePass.getTextureNode('depth'), camera);
     const chain = this.temporalChain(contact.beauty, scenePass, camera);
@@ -511,6 +569,7 @@ export class RendererManager {
     occlusion.thickness.value = 0.9;
     occlusion.scale.value = 1.4;
     occlusion.samples.value = 8;
+    reuseScreenPass(occlusion);
     const raw = occlusion.getTextureNode();
     const distance = (d: THREE.Node<'float'>): THREE.Node<'float'> => perspectiveDepthToViewZ(d, c.near, c.far).negate();
     const gathered = Fn(() => {
@@ -532,8 +591,7 @@ export class RendererManager {
       const o = sum.div(max(weight, 1e-4));
       return vec4(o, o, o, 1.0);
     })();
-    const blurred = convertToTexture(gathered) as THREE.TextureNode & { autoUpdate: boolean; setResolutionScale(k: number): void; renderTarget: THREE.RenderTarget };
-    blurred.setResolutionScale(0.5);
+    const blurred = rtt(gathered, null, null, { resolutionScale: 0.5, format: THREE.RedFormat, depthBuffer: false });
     c.blurred = blurred;
     const shaded = Fn(() => {
       const lit = beauty.rgb;
@@ -544,7 +602,7 @@ export class RendererManager {
     })();
     return {
       beauty: shaded,
-      targets: [blurred.renderTarget],
+      targets: [blurred.renderTarget!],
       setScale: (k) => {
         occlusion.resolutionScale = 0.5 * k;
         blurred.setResolutionScale(0.5 * k);
@@ -583,7 +641,8 @@ export class RendererManager {
       shafts.quality.value = this.quality === 'low' ? 0.5 : 1;
       this.shafts.push(shafts);
     }
-    const taa = new TemporalAA(shafts ? shafts.over(beauty) : beauty, depth, motion, camera);
+    const swapHistory = this.backend === 'webgpu' && !DEVICE.handheld && !this.diag.has('copyhistory');
+    const taa = new TemporalAA(shafts ? shafts.over(beauty) : beauty, depth, motion, camera, swapHistory);
     const resolved = taa.frame;
     const views = { velocity: vec4(abs(motion.xy).mul(40), 0, 1), taa: resolved, ...(shafts && { shafts: shafts.over(vec4(0, 0, 0, 1)) }) };
     // what the history reads is drawn at the scene's size; with nothing over the scene it is the pass itself
@@ -595,12 +654,38 @@ export class RendererManager {
     };
     if (this.shutter.strength === 0) return { frame: resolved, taa, targets, setScale: scaleInput, views };
     const swept = trail(resolved, motion, depth, camera, this.shutter);
-    const blurred = convertToTexture(swept.frame) as THREE.TextureNode & { renderTarget: THREE.RenderTarget };
+    const blurred = rtt(swept.frame, null, null, { depthBuffer: false });
     const setScale = (k: number): void => {
       scaleInput(k);
       swept.setScale(k);
     };
-    return { frame: blurred, taa, targets: [...targets, blurred.renderTarget, ...swept.targets], setScale, views: { ...views, trail: blurred } };
+    return { frame: blurred, taa, targets: [...targets, blurred.renderTarget!, ...swept.targets], setScale, views: { ...views, trail: blurred } };
+  }
+
+  private surfaceTargets(scenePass: SceneGraph['pass']): ReturnType<typeof mrt> {
+    // 1 on solid materials, 0 on blended ones: with alpha blending on the attachment, a blended draw writes nothing
+    // (a parameterless Fn is called with the node builder of the material being compiled)
+    type Built = { material: THREE.MeshStandardNodeMaterial };
+    const perMaterial = Fn as unknown as (build: (b: Built) => THREE.Node) => () => THREE.Node;
+    // Surface.b is unused. Store two signed four-bit slopes there, in a basis around the
+    // geometric normal. Only the single-sample graph can preserve packed bits through resolve.
+    const packDetail = this.sharedAO !== undefined;
+    const surfaceOut = perMaterial(({ material }) => {
+      if (material.transparent) return vec4(0);
+      if (!material.isMeshStandardNodeMaterial) return vec4(0, 1, 0, 1);
+      if (!packDetail || !(material.normalNode || material.normalMap || material.bumpMap)) return vec4(metalness, roughness, 0, 1);
+      const n = normalViewGeometry.mul(faceDirection);
+      const delta = normalView.sub(n);
+      const slope = delta.xy.sub(n.xy.mul(delta.z.div(n.z.add(1).max(0.5))));
+      const code = slope.mul(7 / SSR_SLOPE).clamp(-7, 7).round().add(8);
+      return vec4(metalness, roughness, dot(code, vec2(1, 16)).div(255), 1);
+    });
+    const targets = mrt(this.temporal ? { output, surface: surfaceOut(), velocity: velocityOut() } : { output, surface: surfaceOut() });
+    targets.setBlendMode('surface', new THREE.BlendMode(THREE.NormalBlending));
+    if (this.temporal) targets.setBlendMode('velocity', velocityBlend());
+    scenePass.setMRT(targets);
+    scenePass.getTexture('surface').type = THREE.UnsignedByteType;
+    return targets;
   }
 
   /**
@@ -631,6 +716,7 @@ export class RendererManager {
     normals.lights = false;
     normals.fragmentNode = vec4(packNormalToRGB(normalViewGeometry.mul(faceDirection)), 1.0);
     prePass.overrideMaterial = normals;
+    this.drawing.normals = normals;
     const depthTex = prePass.getTextureNode('depth');
     const normalTex = prePass.getTextureNode('output');
     const viewNormal = sampleAt((uv) => unpackRGBToNormal(normalTex.sample(uv)));
@@ -641,33 +727,57 @@ export class RendererManager {
     occlusion.thickness.value = 1.2;
     occlusion.scale.value = 1.15;
     occlusion.samples.value = 16;
-    const occlusionTex = convertToTexture(denoise(occlusion.getTextureNode(), depthTex, viewNormal, camera)) as unknown as ReturnType<typeof rtt>;
+    reuseScreenPass(occlusion);
+    // Both the ambient light and the debug view read a scalar. Keep the same half-float precision.
+    const occlusionTex = rtt(denoise(occlusion.getTextureNode(), depthTex, viewNormal, camera), null, null, {
+      format: THREE.RedFormat, depthBuffer: false,
+    });
 
     // under TRAA the pass draws without MSAA and writes its velocities too
-    const scenePass = pass(scene, camera, this.temporal ? { samples: 0 } : undefined);
-    scenePass.name = 'ultra-scene';
-    scenePass.contextNode = builtinAOContext(occlusionTex.sample(screenUV).r);
-    // 1 on solid materials, 0 on blended ones: with alpha blending on the attachment, a blended draw writes nothing
-    // (a parameterless Fn is called with the node builder of the material being compiled)
-    type Built = { material: THREE.Material & { isMeshStandardNodeMaterial?: boolean } };
-    const perMaterial = Fn as unknown as (build: (b: Built) => THREE.Node) => () => THREE.Node;
-    const solid = (b: Built): number => (b.material.transparent ? 0 : 1);
-    const surfaceOut = perMaterial((b) =>
-      // unlit materials carry no PBR data: fully rough, so they neither mirror nor glint
-      b.material.isMeshStandardNodeMaterial ? vec4(metalness, roughness, 0, solid(b)) : vec4(0, 1, 0, solid(b)),
-    );
-    const targets = mrt(this.temporal ? { output, surface: surfaceOut(), velocity: velocityOut() } : { output, surface: surfaceOut() });
-    targets.setBlendMode('surface', new THREE.BlendMode(THREE.NormalBlending));
-    if (this.temporal) targets.setBlendMode('velocity', velocityBlend());
-    scenePass.setMRT(targets);
-    scenePass.getTexture('surface').type = THREE.UnsignedByteType;
+    const shared = this.sharedAO ? this.standardGraph : null;
+    const scenePass = shared?.pass ?? pass(scene, camera, this.temporal ? { samples: 0 } : undefined);
+    if (!shared) scenePass.name = 'ultra-scene';
+    // Let the pass own the AO graph. Referencing the RTT node directly from every material
+    // runs its setup again for each new shader, invalidating the denoiser and GTAO pipelines
+    // in the middle of entrances. Materials only need the resulting texture.
+    const setup = scenePass.setup.bind(scenePass);
+    scenePass.setup = (builder) => {
+      if (this.active === this.ultraGraph) occlusionTex.build(builder);
+      return setup(builder);
+    };
+    if (this.sharedAO) this.sharedAO.ultra = occlusionTex.value;
+    else scenePass.contextNode = builtinAOContext(texture(occlusionTex.value, screenUV).r);
+    const targets = shared?.mrt ?? this.surfaceTargets(scenePass);
     const colorTex = scenePass.getTextureNode('output');
     const surfaceTex = scenePass.getTextureNode('surface');
 
-    const reflections = ssr(colorTex, depthTex, viewNormal, {
+    // Three reads the normal at the ray origin directly and calls sample(uv) at hit points.
+    // Perturb only the former: the depth test, back-face rejection and GTAO stay geometric.
+    const mirrorNormal = sampleAt((uv) => viewNormal.sample(uv));
+    if (shared) {
+      mirrorNormal.setup = () => {
+        const uv = quadUV();
+        const n = viewNormal.sample(uv);
+        // Never filter across packed bytes. Match the depth texel selected by SSRNode.
+        const size = vec2(textureSize(surfaceTex) as unknown as THREE.Node<'ivec2'>);
+        const material = surfaceTex.load(ivec2(uv.mul(size)));
+        const code = material.b.mul(255).round();
+        const high = code.div(16).floor();
+        const slope = vec2(code.sub(high.mul(16)), high).sub(8).mul(SSR_SLOPE / 7);
+        const z = dot(n.xy, slope).negate();
+        const perturbation = vec3(slope.add(n.xy.mul(z.div(n.z.add(1).max(0.5)))), z);
+        // A shorter filtered normal straddles geometry. Keep silhouettes stable as the
+        // colour pass jitters over the unjittered prepass, and damp unresolved rough grain.
+        const weight = smoothstep(0.78, 0.995, dot(n, n)).mul(material.g.oneMinus()).mul(0.52);
+        return n.add(perturbation.mul(weight).mul(code.greaterThan(0).select(1, 0)));
+      };
+    }
+    const reflections = ssr(colorTex, depthTex, mirrorNormal, {
       metalnessNode: surfaceTex.r,
       roughnessNode: surfaceTex.g,
-      reflectNonMetals: true,
+      // r187's mirror path multiplies the hit RGB by metalness before blurring. At zero its
+      // contribution is exactly the clear colour. The composite only reads RGB, never hit distance.
+      reflectNonMetals: false,
       camera,
     });
     reflections.resolutionScale = 0.5;
@@ -676,6 +786,7 @@ export class RendererManager {
     reflections.quality.value = 0.5;
     reflections.maxLuminance.value = 6;
     reflections.screenEdgeFadeBlack = true;
+    reuseScreenPass(reflections);
     const reflectionTex = reflections.getTextureNode();
 
     // The reflection takes the place of the share of light that the surface mirrors (in the metals, mostly the
@@ -707,15 +818,22 @@ export class RendererManager {
       // glitter for ever. It marches over still surfaces, and takes its colours from the last resolved frame
       for (const p of [prePass, occlusion, reflections]) chain.taa.steady(p);
       reflections.colorNode = chain.taa.last;
-      // The scene asks for the occlusion, so for the pre-pass, while it is being drawn; both draw from the one list of
-      // visible objects three keeps per scene and camera, and the two views no longer hold quite the same ones. The
-      // pre-pass goes first
-      const draw = scenePass.updateBefore.bind(scenePass);
-      scenePass.updateBefore = (frame) => {
-        frame.updateBeforeNode(prePass);
-        return draw(frame);
-      };
     }
+    // Three reuses one render list per scene/camera. Finish the solid pass before collecting
+    // the lit list, even without TRAA. World transforms stay valid across the two projections.
+    const draw = scenePass.updateBefore.bind(scenePass);
+    scenePass.updateBefore = (frame) => {
+      if (this.active !== this.ultraGraph) return draw(frame);
+      frame.updateBeforeNode(prePass);
+      frame.updateBeforeNode(occlusionTex);
+      const auto = scene.matrixWorldAutoUpdate;
+      scene.matrixWorldAutoUpdate = false;
+      try {
+        return draw(frame);
+      } finally {
+        scene.matrixWorldAutoUpdate = auto;
+      }
+    };
     const seen = chain ? chain.taa.frame.a : prePass.getViewZNode().negate();
     const fromFocus = seen.sub(lens.focus);
     const outside = sign(fromFocus).mul(max(abs(fromFocus).sub(lens.dead), 0.0));
@@ -724,12 +842,21 @@ export class RendererManager {
 
     // the grade samples the frame at its own UVs (shock ring, chroma, sharpen): a pass texture keeps the
     // depth-of-field node in the graph, so it still renders every frame
-    const focusedRT = (focused as unknown as { _compositeRT: THREE.RenderTarget })._compositeRT;
+    const { _compositeRT: focusedRT, _CoCBlurNode: coc } = focused as unknown as {
+      _compositeRT: THREE.RenderTarget;
+      _CoCBlurNode?: { _horizontalRT?: THREE.RenderTarget; _verticalRT?: THREE.RenderTarget };
+    };
+    // Three's near field starts and ends as R16F. The separable Gaussian between them
+    // operates channel by channel, so keep its two full-size scratch targets R16F too.
+    if (coc?._horizontalRT && coc._verticalRT) {
+      coc._horizontalRT.texture.format = coc._verticalRT.texture.format = THREE.RedFormat;
+    }
     const linkTexture = passTexture as unknown as (owner: THREE.Node, texture: THREE.Texture) => THREE.TextureNode;
     const graded = this.grade(linkTexture(focused, focusedRT.texture), prePass.getViewZNode());
     const views = {
       color: colorTex,
       normal: normalTex,
+      mirrorNormal: vec4(packNormalToRGB(mirrorNormal), 1),
       depth: prePass.getLinearDepthNode(),
       ao: vec4(occlusionTex.r, occlusionTex.r, occlusionTex.r, 1.0),
       surface: surfaceTex,
@@ -744,7 +871,7 @@ export class RendererManager {
       mrt: targets,
       samples: this.temporal ? 0 : this.renderer.samples,
       taa: chain?.taa ?? null,
-      targets: [scenePass.renderTarget, prePass.renderTarget, ...(chain?.targets ?? [])],
+      targets: [scenePass.renderTarget, prePass.renderTarget, occlusionTex.renderTarget!, ...(chain?.targets ?? [])],
       setScale: chain
         ? (k) => {
             for (const p of [prePass, scenePass]) p.setResolutionScale(k);
@@ -780,9 +907,7 @@ export class RendererManager {
       // the ring bends the air: the three channels go together, with a hair of dispersion at its crest (the
       // full prism split read as a cheap rainbow glitch over the Backboard's print)
       const off = dir.mul(p.chroma).add(bend.mul(0.08));
-      const r = sceneTex.sample(uvC.add(off)).r;
       const c = sceneTex.sample(uvC).rgb;
-      const b = sceneTex.sample(uvC.sub(off)).b;
       // Clamped unsharp mask: the 4-neighbour cross gives the local blur and the local range; detail is boosted
       // and the result clamped into that range, so edges, engravings and portraits crisp up without halos or
       // ringing (and an upscaled frame on the lower rungs recovers most of its bite).
@@ -796,8 +921,15 @@ export class RendererManager {
       const blur = n0.add(n1).add(n2).add(n3).mul(0.25);
       const sharp = clamp(c.add(c.sub(blur).mul(p.sharpen)), lo, hi);
       // the fringes keep their own channels (only the green carrier is sharpened where chroma splits them)
-      const split = clamp(length(off).mul(400.0), 0.0, 1.0);
-      return vec3(mix(sharp.r, r, split), sharp.g, mix(sharp.b, b, split));
+      // Outside a shock / chromatic effect both extra full-screen samples would be multiplied by zero.
+      const result = sharp.toVar();
+      If(p.chroma.notEqual(0).or(p.shock.notEqual(0)), () => {
+        const split = clamp(length(off).mul(400.0), 0.0, 1.0);
+        const r = sceneTex.sample(uvC.add(off)).r;
+        const b = sceneTex.sample(uvC.sub(off)).b;
+        result.assign(vec3(mix(result.r, r, split), result.g, mix(result.b, b, split)));
+      });
+      return result;
     })();
 
     const bloomPass = bloom(vec4(finiteColor(sceneTex.rgb), 1.0), 0.62, 0.38, 1.0);
@@ -872,29 +1004,28 @@ export class RendererManager {
   /**
    * Builds node shaders, GPU pipelines and texture uploads for `object` (it need not be in the scene yet)
    * exactly as it will render inside `scene`, sliced by three's compile scheduler (~8 ms per frame) so the
-   * animation keeps flowing. On the standard graph no render target is set on purpose: the renderer's
+   * animation keeps flowing. On the standard MSAA graph no render target is set on purpose: the renderer's
    * framebuffer target has the same attachment state (HalfFloat RGBA, MSAA samples, depth) as the post
-   * pipeline's scene pass, so the render objects built here are the ones the scene pass reuses. On the ULTRA
-   * graph the scene pass has its own attachments, MRT and context: see `compileFor`. Calls are serialized:
+   * pipeline's scene pass, so the render objects built here are the ones the scene pass reuses. For TRAA
+   * or ULTRA, match the pass attachments, MRT and context in `compileFor`. Calls are serialized:
    * concurrent compileAsync() calls would interleave the renderer's shared pre-compile state.
    */
-  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera, graph: 'current' | 'standard' | 'ultra' = 'current'): Promise<void> {
+  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera, graph: 'current' | 'standard' | 'ultra' = 'current', includeHidden = false): Promise<void> {
     if (this.diag.has('nocompile')) return Promise.resolve();
     const run = async (): Promise<void> => {
-      // compile even what the current camera pose would cull (staging slabs sit at the origin)
-      const culled: THREE.Object3D[] = [];
-      object.traverse((o) => {
-        if (o.frustumCulled) {
-          o.frustumCulled = false;
-          culled.push(o);
-        }
-      });
-      const ultra = graph === 'current' ? this.quality === 'ultra' : graph === 'ultra';
+      const target = graph === 'current' ? this.switching : graph;
+      const ultra = target ? target === 'ultra' : this.ultra;
+      const g = (ultra && this.ultraGraph) || this.standardGraph;
+      if (!g) return;
+      // r187 collects the list synchronously, then yields while compiling it. Include staging
+      // meshes here only, so actual frames still cull off-camera objects during a long compile.
+      const hide = includeHidden ? unveil(object) : null;
+      this.drawing.includeOffscreen = true;
       try {
-        const g = (ultra && this.ultraGraph) || this.standardGraph;
-        if (g) await this.compileFor(g, object, camera, scene);
+        return this.compileFor(g, object, camera, scene);
       } finally {
-        for (const o of culled) o.frustumCulled = true;
+        this.drawing.includeOffscreen = false;
+        hide?.();
       }
     };
     this.pendingCompiles++;
@@ -1040,6 +1171,28 @@ export class RendererManager {
     void this.renderer.setAnimationLoop(fn);
   }
 
+  /**
+   * Back pressure for speculative work only. Give the next visible frame its turn
+   * before submitting more uploads. A busy GPU slows the producer, never the game
+   * loop. Coalesce callers to avoid polling the queue once per texture.
+   */
+  private backgroundFrame: Promise<void> | null = null;
+  afterFrame(): Promise<void> {
+    if (!this.backgroundFrame) {
+      this.backgroundFrame = new Promise<void>((resolve) => {
+        requestAnimationFrame(() => {
+          // Leave the animation callbacks before taking a fence, regardless of RAF registration order.
+          setTimeout(() => {
+            const queue = (this.renderer.backend as { device?: GPUDevice }).device?.queue;
+            if (queue) void queue.onSubmittedWorkDone().then(() => resolve(), () => resolve());
+            else resolve();
+          }, 0);
+        });
+      }).finally(() => { this.backgroundFrame = null; });
+    }
+    return this.backgroundFrame;
+  }
+
   /** True when `?q=low|high|ultra` pinned the tier (the automatic downgrade is off). */
   get isQualityPinned(): boolean {
     return this.qualityPinned;
@@ -1056,7 +1209,7 @@ export class RendererManager {
     if (q === this.quality) return;
     this.quality = q;
     const g = this.active;
-    if (g?.plain && this.pipeline && !new URLSearchParams(location.search).get('view')) {
+    if (g?.plain && this.pipeline && this.pipeline.outputNode !== this.outputOf(g) && !new URLSearchParams(location.search).get('view')) {
       this.pipeline.outputNode = this.outputOf(g);
       this.pipeline.needsUpdate = true;
     }
@@ -1070,20 +1223,20 @@ export class RendererManager {
   }
 
   /**
-   * ULTRA on / off, at the player's discretion and remembered across sessions. The scene is compiled for the
-   * graph it is about to be drawn with while the current one keeps rendering, then the pipeline switches: the
-   * only wait left is the post chain's own shaders, the first time ULTRA is turned on.
+   * Keep rendering during the tier change. Only compile the scene again if the destination needs
+   * different attachments. Each post chain builds its own fullscreen shaders on first use.
    * Listeners (`onQuality`) get the new tier first, so shadow maps and slab geometry are already in place.
    */
   async setUltra(on: boolean): Promise<void> {
     if (on === this.ultra || this.switching || !this.scene || !this.camera) return;
-    this.switching = true;
+    this.switching = on ? 'ultra' : 'standard';
     try {
       try {
         localStorage.setItem(ULTRA_KEY, on ? 'ultra' : 'standard');
       } catch {
         // private mode: the choice lasts for this session
       }
+      const geometry = prepareSlabDetail(on ? 'fine' : 'standard');
       if (on) this.ultraGraph ??= this.buildUltra();
       else this.rung = START_RUNG;
       this.ultraStep = 0;
@@ -1091,13 +1244,14 @@ export class RendererManager {
       this.qualityPinned = false;
       const scene = this.scene;
       const camera = this.camera;
-      // the tier changes after the compile is queued: `precompile` calls made meanwhile already target the new graph
-      const compiled = this.precompile(scene, scene, camera, on ? 'ultra' : 'standard');
+      // Leave the active scene and its shadow maps untouched while the new meshes and
+      // shaders are prepared. Both geometry sets have the same vertex layout.
+      const compiled = this.sharedAO ? Promise.resolve() : this.precompile(scene, scene, camera, this.switching, true);
+      await Promise.all([geometry, compiled.catch(() => undefined)]);
       this.setQuality(on ? 'ultra' : 'high');
-      await compiled.catch(() => undefined);
       this.useGraph(on);
     } finally {
-      this.switching = false;
+      this.switching = null;
     }
   }
 
@@ -1310,6 +1464,8 @@ export class RendererManager {
   dispose(): void {
     this.resizeObserver?.disconnect();
     this.renderer.setAnimationLoop(null);
+    for (const pipeline of this.pipelines.values()) pipeline.dispose();
+    this.sharedAO?.white.dispose();
     this.renderer.dispose();
   }
 }

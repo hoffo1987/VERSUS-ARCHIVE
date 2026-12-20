@@ -22,12 +22,13 @@ import { SFX_MANIFEST } from './config/sfxManifest';
 import { VFXManager } from './vfx/VFXManager';
 import { EntranceDirector } from './vfx/EntranceDirector';
 import { HUDController } from './ui/HUDController';
-import { MatchDirector } from './game/MatchDirector';
+import { GALLERY_PROPS, MatchDirector } from './game/MatchDirector';
+import { portraitSrc } from './data/portraitPaths';
 import { OnlineSession } from './net/OnlineSession';
 import { installFormFactor } from './engine/formFactor';
 import { installFullscreen } from './engine/fullscreen';
 import { DEVICE } from './engine/device';
-import { ShaderGate, unveil } from './engine/ShaderGate';
+import { ShaderGate } from './engine/ShaderGate';
 import { turnShadowDither } from './engine/shadows';
 
 /**
@@ -45,15 +46,17 @@ import { turnShadowDither } from './engine/shadows';
  *   ?device=phone|desktop  pin the device profile (render budget, 60 fps cap, caches: engine/device.ts)
  *   ?uncapped           handhelds: no 60 fps cap
  *   ?particles=simple   computers: particles on the CPU pools, as on handhelds (default: simulated on the GPU)
+ *   ?flow=0             keep GPU particles, bypass the local velocity and temperature simulation
  *   ?physics=0          slabs without weight: hops and blows play as plain animations (engine/Physics.ts)
  */
 
 /** The curtain is already on screen: it is part of index.html. */
-function bootCurtain(): { set(p: number, label: string): void; done(): void } {
+function bootCurtain(): { el: HTMLElement; set(p: number, label: string): void; done(): void } {
   const el = document.querySelector<HTMLDivElement>('.boot-curtain')!;
   const bar = el.querySelector<HTMLDivElement>('.boot-bar')!;
   const label = el.querySelector<HTMLDivElement>('[data-label]')!;
   return {
+    el,
     set(p, l) {
       bar.style.transform = `scaleX(${p})`;
       label.textContent = l;
@@ -99,12 +102,14 @@ async function boot(): Promise<void> {
 
   const stage = document.getElementById('stage')!;
   const curtain = bootCurtain();
+  // Start the optional physics module early so the first collision is warm before the curtain lifts.
+  void physics.load();
   curtain.set(0.08, 'tipografia');
-  await ensureFonts();
-
-  curtain.set(0.22, 'renderer');
+  // These have no dependency on one another. Keep the scene construction barrier below.
+  const fonts = ensureFonts().then(() => curtain.set(0.22, 'renderer'));
+  const surfaces = preloadTableTextures();
   const rm = new RendererManager(stage);
-  const backend = await rm.init();
+  const [backend] = await Promise.all([rm.init(), fonts]);
   // GPU reset / driver crash / context loss: keep three's bookkeeping, then tell the players instead of freezing
   const onLost = rm.renderer.onDeviceLost.bind(rm.renderer);
   rm.renderer.onDeviceLost = (info) => {
@@ -121,7 +126,14 @@ async function boot(): Promise<void> {
 
   // the table's PBR maps are decoded before the scene builds its materials: no surface ever shows unmapped
   curtain.set(0.3, 'materiali');
-  await preloadTableTextures();
+  const audio = new AudioManager();
+  audio.attachUnlock();
+  const music = new MusicManager(audio);
+  let showAudio = false;
+  const sounds = audio.load(SFX_MANIFEST, (done, total) => {
+    if (showAudio) curtain.set(0.55 + 0.3 * (done / total), `effetti sonori ${done}/${total}`);
+  });
+  await surfaces;
 
   curtain.set(0.4, 'caveau');
   const sm = new SceneManager(rm.renderer, rm.size.width / rm.size.height);
@@ -132,13 +144,9 @@ async function boot(): Promise<void> {
   sm.rig.setAspect(rm.size.width / rm.size.height);
 
   curtain.set(0.55, 'effetti sonori');
-  const audio = new AudioManager();
-  audio.attachUnlock();
-  const music = new MusicManager(audio);
-  await audio.load(SFX_MANIFEST, (done, total) => curtain.set(0.55 + 0.3 * (done / total), `effetti sonori ${done}/${total}`));
+  showAudio = true;
+  await sounds;
   void music.init();
-  void physics.load();
-
   curtain.set(0.9, 'archivio');
   const factory = new SlabFactory();
   const vfx = new VFXManager(rm, sm, audio, music);
@@ -147,10 +155,13 @@ async function boot(): Promise<void> {
   const gate = new ShaderGate({
     roots: [vfx.root, sm.fxRoot, sm.slabRoot],
     camera: sm.rig.camera,
-    compile: (obj, cam) => rm.precompile(obj, sm.scene, cam),
+    compile: (obj, cam) => rm.precompile(obj, sm.scene, cam, 'current', true),
   });
+  vfx.onStageEffects = (objects) => gate.stage(objects);
   // preloading: portraits decode off-thread + upload when loaded; every slab is precompiled before it is shown
   factory.attachWarmup({
+    reflections: !!sm.bounce,
+    afterFrame: () => rm.afterFrame(),
     compile: (obj) => rm.precompile(obj, sm.scene, sm.rig.camera).then(() => gate.prime(obj)),
     upload: (tex) => {
       if (!rm.diag.has('noupload')) rm.renderer.initTexture(tex);
@@ -165,7 +176,9 @@ async function boot(): Promise<void> {
   });
   // ?gfxdiag=a,b — diagnostics for faults seen on one GPU only, each switch turns one suspect subsystem off:
   //   nocompile (no background shader compiles), nogate (ShaderGate off), noupload (no early portrait uploads),
-  //   noshadow (shadow maps off), shadowsync (both side shadows redrawn every frame), nopost (no post chain);
+  //   noshadow (shadow maps off), shadowsync (both side shadows redrawn every frame), nopost (no post chain),
+  //   copyhistory (copy temporal history instead of swapping targets on desktop WebGPU),
+  //   noprintwarm (leave the deck's compositor effects cold)
   //   every uncaptured WebGPU error is logged with its frame number
   if (rm.diag.size) {
     console.warn('[gfxdiag]', [...rm.diag].join(', '));
@@ -187,6 +200,7 @@ async function boot(): Promise<void> {
       },
       async setUltra(on) {
         await rm.setUltra(on);
+        if (rm.sharedScenePass) return;
         // the scene now draws into other attachments: what was compiled for the old graph is unknown to the new
         // one, except the scene itself, which setUltra compiled before switching
         gate.reset();
@@ -205,15 +219,25 @@ async function boot(): Promise<void> {
   const speed = auto ? Math.max(0.25, Math.min(8, Number(params.get('speed') ?? '1') || 1)) : 1;
   director.demo = { speed, skip: auto && params.has('skip') };
 
-  // shader warm-up behind the curtain: the whole vault (was a multi-second first frame), then one slab per rarity
+  // Warm the vault and the archive specimens behind the curtain.
+  const clearPrints = !rm.diag.has('noprintwarm') && !DEVICE.handheld && rm.quality !== 'low' && GALLERY_PROPS[0]
+    ? hud.warmPrints(curtain.el, portraitSrc(GALLERY_PROPS[0]))
+    : undefined;
   curtain.set(0.93, 'shader');
   const fxWarm = vfx.warmup();
   sm.scene.add(fxWarm);
-  const veil = unveil(sm.scene);
-  await rm.precompile(sm.scene, sm.scene, sm.rig.camera);
-  veil();
-  const warmStage = await factory.warmup();
+  factory.primePrints(GALLERY_PROPS);
+  await rm.precompile(sm.scene, sm.scene, sm.rig.camera, 'current', true);
+  gate.prime(sm.scene);
+  const warmStage = await factory.warmup(GALLERY_PROPS);
   // drawn only in the frames hidden by the curtain (warms the shadow-pass variants too), removed below
+  const restoreCulling: THREE.Object3D[] = [];
+  warmStage?.traverse((o) => {
+    if (o.frustumCulled) {
+      restoreCulling.push(o);
+      o.frustumCulled = false;
+    }
+  });
   if (warmStage) sm.scene.add(warmStage);
 
   let last = performance.now();
@@ -241,6 +265,7 @@ async function boot(): Promise<void> {
     sm.update(dt, t);
     // after the camera rig: a held slab is placed relative to the lens of THIS frame
     director.inspect.update(dt);
+    sm.updateBounce(dt);
     // the HUD's prints are laid on their 3D surfaces with the camera of THIS frame
     hud.pin(sm.rig.camera);
     // depth of field: focus on the slab held up to the lens, else on what the shot is about, with the shot's aperture
@@ -259,11 +284,19 @@ async function boot(): Promise<void> {
     };
     check();
   });
-  // everything drawn behind the curtain is compiled: the gate lets those shaders through at once
-  gate.prime(sm.scene);
+  // Two submitted frames can still be waiting for cold driver pipelines. Keep the title animation and
+  // game clock from starting in that gap. Never wait for the GPU in the playing loop.
+  const device = (rm.renderer.backend as unknown as { device?: GPUDevice }).device;
+  if (backend === 'webgpu' && device) {
+    curtain.set(0.98, 'primo fotogramma');
+    await device.queue.onSubmittedWorkDone();
+  }
   warmStage?.removeFromParent();
+  warmStage?.clear();
+  for (const o of restoreCulling) o.frustumCulled = true;
   fxWarm.removeFromParent();
   vfx.endWarmup();
+  clearPrints?.();
   curtain.set(1, backend === 'webgpu' ? 'pronto · webgpu' : 'pronto · webgl2');
   curtain.done();
   const seed = params.has('seed') ? Number(params.get('seed')) >>> 0 : undefined;

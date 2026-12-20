@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { h, hudOffset } from '../hud/dom';
+import { batchFits } from '../hud/fit';
 import type { Duel } from '../hud/Duel';
-import type { Scheda } from '../hud/Scheda';
+import type { ConsoleState, Scheda } from '../hud/Scheda';
 import { Backboard, type BoardState } from './Backboard';
 import { Caption } from './Caption';
 import { DuelCounters } from './DuelCounters';
@@ -31,6 +32,8 @@ export interface InstrumentsFrame {
   /** the title's menu buttons */
   menu: readonly HTMLElement[];
   titleOn: boolean;
+  /** The menu, lobby and archive keep the backdrop clear of match labels. */
+  boardOn: boolean;
   /** the instruments are the interface in use (a computer screen); on a phone the flat HUD is */
   active: boolean;
   /** a slab is held up to the lens, a cutscene plays: the instruments step aside */
@@ -57,6 +60,7 @@ export class Instruments {
   readonly caption: Caption;
   readonly plaques: TitlePlaques;
   private readonly seatPins: Pin[];
+  private applied: ConsoleState | null = null;
   private last = 0;
 
   constructor(private readonly p: InstrumentParts) {
@@ -97,8 +101,13 @@ export class Instruments {
     // the studio that lights the instruments dims with the room (the blackouts of a mythic, the showdown)
     setRoom(this.p.scene.environmentIntensity / ENV_INTENSITY);
     const s = scheda.snapshot();
-    this.deck.apply(s);
-    this.caption.apply(s);
+    if (s !== this.applied) {
+      batchFits(() => {
+        this.deck.apply(s);
+        this.caption.apply(s);
+      });
+      this.applied = s;
+    }
     this.deck.step(dt, on);
     this.caption.step(dt, on);
     this.counters.step(dt, duel, on);
@@ -107,10 +116,10 @@ export class Instruments {
     this.deck.place(f.active, off.x, off.y);
     this.caption.place(f.active, off.x, off.y);
     this.counters.place(f.active, off.x, off.y);
-    this.plaques.frame(camera, dt, f.menu, f.active && f.titleOn);
-    this.board.group.visible = f.active;
-    if (f.active) {
-      this.board.group.updateMatrixWorld();
+    this.plaques.frame(camera, dt, f.menu, f.titleOn, !f.active);
+    this.board.group.visible = f.active && f.boardOn;
+    if (this.board.group.visible) {
+      this.board.face.updateWorldMatrix(true, false);
       for (const pin of this.seatPins) pin.place(off.x, off.y);
     } else for (const pin of this.seatPins) pin.release();
   }

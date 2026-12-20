@@ -1742,13 +1742,13 @@ const SET: SignatureSet = {
       glint(s, s.p(1.2, 0.68, -0.1), { size: 0.22 });
       glint(s, s.p(0.56, 0.98, 0.1), { size: 0.2 });
     });
-    // ONI GIRI: the side blades swing across behind the slab and three cuts cross through it
+    // ONI GIRI: cross the three cuts just behind the glass, level with the hilts.
     s.tl.to(Lp.rotation, { z: -1.0, duration: 0.12, ease: 'power3.in' }, 0.28);
     s.tl.to(Rp.rotation, { z: 1.0, duration: 0.12, ease: 'power3.in' }, 0.28);
     s.at(0.36, () => {
-      const at = s.p(0, 0.05, 0.3);
+      const at = s.p(0, -0.24, -0.28);
       [0.8, -0.8, 0].forEach((a, i) =>
-        s.fx.slash(at, { angle: a, length: i === 2 ? 2.2 : 2.5, width: 0.04, color: '#C8FFD4', duration: 0.32, intensity: 3.4, delay: i * 0.03 }),
+        s.fx.slash(at, { angle: a, length: i === 2 ? 2.8 : 3.1, width: 0.036, color: '#C8FFD4', duration: 0.32, intensity: 3.1, delay: i * 0.03 }),
       );
       sparks(s, at, { color: ['#FFFFFF', '#7CFF9A'], count: 22, speed: [2.5, 5.5] });
       s.fx.light(at, { color: '#7CFF9A', intensity: 12, duration: 0.35 });

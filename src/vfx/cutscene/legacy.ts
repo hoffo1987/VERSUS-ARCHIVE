@@ -121,8 +121,12 @@ export function prepareLegacyPortrait(c: Framed): Promise<void> {
           imageOrientation: 'flipY',
           premultiplyAlpha: 'none',
           colorSpaceConversion: 'none',
-        });
-        full.close();
+        }).finally(() => full.close());
+        // A later draw may have evicted this job while the bitmap was decoding.
+        if (legacyBitmaps.get(key) !== job) {
+          cut.close();
+          return null;
+        }
         legacyReady.set(key, cut);
         return cut;
       } catch {

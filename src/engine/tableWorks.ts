@@ -12,6 +12,7 @@ export class TableWorks {
 
   constructor() {
     this.group.name = 'table-works';
+    this.group.matrixAutoUpdate = false;
     const parts = new Assembly();
     const face = TABLE.maxX + 0.03;
     const y = -0.24;

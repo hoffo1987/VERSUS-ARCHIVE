@@ -370,19 +370,21 @@ function rotate(v: THREE.Node<'vec3'>, k: THREE.Node<'vec3'>, a: THREE.Node<'flo
 }
 
 export class CrackDecals {
-  /** Parking spot for idle decals (far below the floor: frustum-culled, never drawn). */
+  /** Idle decals keep the real attribute layout for shader warmup but draw no triangles. */
   readonly holder = new THREE.Group();
+  private readonly parked = buildShards(1000, [0, 0.12], 0.03, 0.5).geometry;
   private readonly decals: Decal[] = [];
   private clock = 0;
 
   constructor(parent: THREE.Object3D, count = 8) {
     this.holder.name = 'crack-decals';
     this.holder.position.set(0, -60, 0);
+    this.parked.setDrawRange(0, 0);
     parent.add(this.holder);
-    for (let i = 0; i < count; i++) this.decals.push(this.build(i));
+    for (let i = 0; i < count; i++) this.decals.push(this.build());
   }
 
-  private build(index: number): Decal {
+  private build(): Decal {
     const grow = floatU(0);
     const heat = floatU(0);
     const scar = floatU(0);
@@ -490,11 +492,9 @@ export class CrackDecals {
     mat.colorNode = col;
     mat.opacityNode = clamp(alpha.mul(front).mul(level).mul(vis).mul(borderClip), 0, 1);
 
-    // a dummy field keeps the attribute layout (and so the compiled program) fixed from boot
-    const mesh = new THREE.Mesh(buildShards(1000 + index, [0, 0.12], 0.03, 0.5).geometry, mat);
+    const mesh = new THREE.Mesh(this.parked, mat);
     mesh.renderOrder = 6;
     mesh.name = 'glass-shatter';
-    mesh.frustumCulled = false;
     this.holder.add(mesh);
     return { mesh, grow, heat, scar, fall, color, center, slab: null, tl: null, stamp: 0 };
   }
@@ -518,8 +518,9 @@ export class CrackDecals {
 
     const power = o.power ?? ((o.scar ?? 0.22) > 0.27 ? 1 : 0.5);
     const field = buildShards(hashSeed(slab.spec.id, this.clock), at, CORNER_CUT[slab.spec.rarity] ?? 0.03, power);
-    d.mesh.geometry.dispose();
+    if (d.mesh.geometry !== this.parked) d.mesh.geometry.dispose();
     d.mesh.geometry = field.geometry;
+    d.mesh.frustumCulled = false;
     // the crystal's own sheen is cut away over the crater, where the shards have gone
     slab.crackHole.value.set(at[0], at[1], field.holeR * 0.92);
 
@@ -549,6 +550,11 @@ export class CrackDecals {
       d.heat.value = 0;
       d.scar.value = 0;
       d.fall.value = 0;
+      if (d.mesh.geometry !== this.parked) {
+        d.mesh.geometry.dispose();
+        d.mesh.geometry = this.parked;
+      }
+      d.mesh.frustumCulled = true;
       d.mesh.position.set(0, 0, 0);
       this.holder.add(d.mesh);
     }

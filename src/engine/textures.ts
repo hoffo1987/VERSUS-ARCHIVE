@@ -11,6 +11,8 @@ export const FONT_DISPLAY = "'Syne', 'Oswald', sans-serif";
 export const FONT_COND = "'Oswald', 'Syne', sans-serif";
 export const FONT_MONO = "'JetBrains Mono', ui-monospace, monospace";
 
+type PrintContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 let fontsReady: Promise<void> | null = null;
 let cachedBackplate: THREE.CanvasTexture | null = null;
 
@@ -58,7 +60,7 @@ export function toTexture(canvas: HTMLCanvasElement, srgb = true): THREE.CanvasT
 
 /** Fit a single line of text into maxWidth by shrinking the font size (sets `ctx.font`, returns the size). */
 export function fitFont(
-  ctx: CanvasRenderingContext2D,
+  ctx: PrintContext,
   text: string,
   weight: string,
   family: string,
@@ -123,7 +125,7 @@ function lineBreaks(text: string): [string, string][] {
  * smallest layout (≥ `squeeze`); the short form through the same steps; and only for strings beyond the roster
  * limits, the tightest layout compressed as needed. Leaves `ctx.font` set to the chosen size.
  */
-export function fitLines(ctx: CanvasRenderingContext2D, text: string, o: FitLinesOpts): FittedLines {
+export function fitLines(ctx: PrintContext, text: string, o: FitLinesOpts): FittedLines {
   const squeeze = o.squeeze ?? 0.88;
   const w = (t: string, size: number): number => {
     ctx.font = `${o.weight} ${size}px ${o.family}`;
@@ -163,7 +165,7 @@ export function fitLines(ctx: CanvasRenderingContext2D, text: string, o: FitLine
 }
 
 /** Draw one fitted line at (x, y): compressed to `sx` of its natural width when the fit asked for it. */
-export function drawFitted(ctx: CanvasRenderingContext2D, line: string, x: number, y: number, sx: number): void {
+export function drawFitted(ctx: PrintContext, line: string, x: number, y: number, sx: number): void {
   if (sx >= 1) ctx.fillText(line, x, y);
   else ctx.fillText(line, x, y, ctx.measureText(line).width * sx);
 }
@@ -187,21 +189,21 @@ function rng(seed: string | number): () => number {
 }
 
 /** Per-pixel grain over the whole canvas (device pixels, whatever the design scale). */
-function paperNoise(ctx: CanvasRenderingContext2D, amount = 10): void {
+function paperNoise(ctx: PrintContext, amount = 10): void {
   const { width: w, height: h } = ctx.canvas;
   const img = ctx.getImageData(0, 0, w, h);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     const n = (Math.random() - 0.5) * amount;
-    d[i] = Math.max(0, Math.min(255, d[i]! + n));
-    d[i + 1] = Math.max(0, Math.min(255, d[i + 1]! + n));
-    d[i + 2] = Math.max(0, Math.min(255, d[i + 2]! + n));
+    d[i] = d[i]! + n;
+    d[i + 1] = d[i + 1]! + n;
+    d[i + 2] = d[i + 2]! + n;
   }
   ctx.putImageData(img, 0, 0);
 }
 
 /** Cotton-rag fibres: short curled strokes at low contrast (they read as paper, not as noise, when zoomed in). */
-function paperFibres(ctx: CanvasRenderingContext2D, w: number, h: number, seed: string, tone: string, count: number): void {
+function paperFibres(ctx: PrintContext, w: number, h: number, seed: string, tone: string, count: number): void {
   const r = rng(`${seed}:fibre`);
   ctx.save();
   ctx.strokeStyle = tone;
@@ -228,7 +230,7 @@ function paperFibres(ctx: CanvasRenderingContext2D, w: number, h: number, seed: 
 }
 
 /** Code-128-looking bars seeded by the id; bar widths in design units. */
-function barcode(ctx: CanvasRenderingContext2D, seed: string, x: number, y: number, w: number, h: number): void {
+function barcode(ctx: PrintContext, seed: string, x: number, y: number, w: number, h: number): void {
   const r = rng(`${seed}:bars`);
   let cx = x;
   // quiet-zone guard bars
@@ -245,7 +247,7 @@ function barcode(ctx: CanvasRenderingContext2D, seed: string, x: number, y: numb
 }
 
 /** ECC-200 style data matrix (solid L finder, dashed clock edges, seeded payload). */
-function dataMatrix(ctx: CanvasRenderingContext2D, seed: string, x: number, y: number, size: number, n = 14): void {
+function dataMatrix(ctx: PrintContext, seed: string, x: number, y: number, size: number, n = 14): void {
   const r = rng(`${seed}:dm`);
   const c = size / n;
   for (let j = 0; j < n; j++) {
@@ -258,7 +260,7 @@ function dataMatrix(ctx: CanvasRenderingContext2D, seed: string, x: number, y: n
 }
 
 /** Microprint run along a straight edge: a hairline from afar, legible text under the loupe. */
-function microLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, len: number, angle: number, size: number): void {
+function microLine(ctx: PrintContext, text: string, x: number, y: number, len: number, angle: number, size: number): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -273,7 +275,7 @@ function microLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
 }
 
 /** Microprint around a circle. */
-function microRing(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, radius: number, size: number): void {
+function microRing(ctx: PrintContext, text: string, cx: number, cy: number, radius: number, size: number): void {
   ctx.save();
   ctx.font = `700 ${size}px ${FONT_MONO}`;
   ctx.textAlign = 'center';
@@ -294,7 +296,7 @@ function microRing(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: 
 }
 
 /** Swiss certificate guilloché: a hypotrochoid rosette plus phase-shifted wave bands. */
-function drawGuilloche(ctx: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, stroke: string, seed: string): void {
+function drawGuilloche(ctx: PrintContext, x0: number, y0: number, w: number, h: number, stroke: string, seed: string): void {
   const r = rng(`${seed}:guil`);
   ctx.save();
   ctx.beginPath();
@@ -351,9 +353,14 @@ const PLAQUE_H = 300;
  * the microprint border, the rosette, the fibres and the data matrix resolve.
  */
 export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture {
+  const [c, ctx] = makeScaled(PLAQUE_W, PLAQUE_H, scale, true);
+  paintPlaque(ctx, spec);
+  return toTexture(c);
+}
+
+function paintPlaque(ctx: PrintContext, spec: PlaqueSpec): void {
   const W = PLAQUE_W;
   const H = PLAQUE_H;
-  const [c, ctx] = makeScaled(W, H, scale, true);
   const meta = RARITY[spec.rarity];
   const mythic = spec.rarity === 'mythic';
   const serial = String(spec.serial).padStart(4, '0');
@@ -539,7 +546,6 @@ export function plaqueTexture(spec: PlaqueSpec, scale = 1): THREE.CanvasTexture 
   ctx.textAlign = 'left';
 
   paperNoise(ctx, mythic ? 5 : 8);
-  return toTexture(c);
 }
 
 export interface FooterSpec {
@@ -560,7 +566,7 @@ function rankOf(v: number): string {
  */
 /** One sealed stat cell: the key, a «?» rank box, a redaction band with a brass «?», unlit gauge. */
 function drawSealedCell(
-  ctx: CanvasRenderingContext2D,
+  ctx: PrintContext,
   spec: FooterSpec,
   i: number,
   x: number,
@@ -634,9 +640,18 @@ export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture 
     const hit = sealedFooters.get(cacheKey);
     if (hit) return hit;
   }
-  const W = 1024;
-  const H = 120;
-  const [c, ctx] = makeScaled(W, H, scale, true);
+  const [c, ctx] = makeScaled(FOOTER_W, FOOTER_H, scale, true);
+  paintFooter(ctx, spec);
+  const tex = toTexture(c);
+  if (sealed && scale === 1) sealedFooters.set(cacheKey, tex);
+  return tex;
+}
+
+const FOOTER_W = 1024;
+const FOOTER_H = 120;
+function paintFooter(ctx: PrintContext, spec: FooterSpec): void {
+  const W = FOOTER_W;
+  const H = FOOTER_H;
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#16181D');
   bg.addColorStop(0.5, '#0D0E12');
@@ -655,12 +670,10 @@ export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture 
   const n = spec.keys.length;
   const cellW = W / n;
   const segs = 20;
-  if (sealed) {
+  if (!spec.stats) {
     for (let i = 0; i < n; i++) drawSealedCell(ctx, spec, i, i * cellW, cellW, H, segs);
     paperNoise(ctx, 5);
-    const tex = toTexture(c);
-    if (scale === 1) sealedFooters.set(cacheKey, tex);
-    return tex;
+    return;
   }
   const stats = spec.stats!;
   for (let i = 0; i < n; i++) {
@@ -721,7 +734,6 @@ export function footerTexture(spec: FooterSpec, scale = 1): THREE.CanvasTexture 
     for (const q of [0, 0.25, 0.5, 0.75, 1]) ctx.fillRect(gx + gw * q - 0.6, gy + 9, 1.2, q === 0.5 ? 4 : 2.5);
   }
   paperNoise(ctx, 5);
-  return toTexture(c);
 }
 
 /** Optional per-card certificate printed on the back (inspect close-ups only). */
@@ -750,9 +762,18 @@ const PAD = 134;
  */
 export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasTexture {
   if (!cert && scale === 1 && cachedBackplate) return cachedBackplate;
-  const W = 768;
-  const H = 1280;
-  const [c, ctx] = makeScaled(W, H, scale);
+  const [c, ctx] = makeScaled(BACK_W, BACK_H, scale);
+  paintBack(ctx, cert);
+  const tex = toTexture(c);
+  if (!cert && scale === 1) cachedBackplate = tex;
+  return tex;
+}
+
+const BACK_W = 768;
+const BACK_H = 1280;
+function paintBack(ctx: PrintContext, cert?: BackplateCert): void {
+  const W = BACK_W;
+  const H = BACK_H;
 
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, '#17181D');
@@ -1012,10 +1033,26 @@ export function backplateTexture(scale = 1, cert?: BackplateCert): THREE.CanvasT
   } else {
     ctx.fillText('ARCHIVIO COMPARATIVO MULTIVERSALE · STD-PSA/VA', cx, H - 180);
   }
+}
 
-  const tex = toTexture(c);
-  if (!cert && scale === 1) cachedBackplate = tex;
-  return tex;
+export type SlabPrint =
+  | { kind: 'plaque'; spec: PlaqueSpec; scale: 1 | 3 }
+  | { kind: 'footer'; spec: FooterSpec; scale: 1 | 3 }
+  | { kind: 'back'; spec: BackplateCert; scale: 2 };
+
+/** The worker and the synchronous fallback use exactly the same fonts, drawing commands and pixel grid. */
+export function paintOffscreen(job: SlabPrint): ImageBitmap {
+  const [w, h] = job.kind === 'plaque' ? [PLAQUE_W, PLAQUE_H] : job.kind === 'footer' ? [FOOTER_W, FOOTER_H] : [BACK_W, BACK_H];
+  const canvas = new OffscreenCanvas(w * job.scale, h * job.scale);
+  const ctx = canvas.getContext('2d', { willReadFrequently: job.kind !== 'back' });
+  if (!ctx) throw new Error('Offscreen 2D context unavailable');
+  ctx.scale(job.scale, job.scale);
+  switch (job.kind) {
+    case 'plaque': paintPlaque(ctx, job.spec); break;
+    case 'footer': paintFooter(ctx, job.spec); break;
+    case 'back': paintBack(ctx, job.spec); break;
+  }
+  return canvas.transferToImageBitmap();
 }
 
 /** Engraved caption for a slot on the cream deck (dark incision + light lip). Transparent bg, 2× the 512×96 design grid. */

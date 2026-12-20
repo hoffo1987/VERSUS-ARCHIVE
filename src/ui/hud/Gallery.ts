@@ -5,7 +5,7 @@ import { formFactor } from '../../engine/formFactor';
 import { isUnsealed } from '../../game/archiveRecord';
 import { bioSeal, closeBio } from './Bio';
 import { flag, h, setText, setVar } from './dom';
-import { FIT, fitText } from './fit';
+import { FIT, fitPending, prepareText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, isCalm, present } from './motion';
 import { CAT_WORDS, MEDIUM_WORDS, RARITY_LOOK, catalogNo } from './vocab';
@@ -26,7 +26,7 @@ function panelFootprint(): number {
   const form = formFactor();
   if (form === 'phone-portrait') return 0;
   if (form === 'phone-landscape') return Math.min(400, vw * 0.56) + 8;
-  return Math.min(460, Math.max(320, vw * 0.28)) + 16;
+  return Math.min(760, Math.max(360, vw * 0.44)) + 16;
 }
 
 const onPhone = (): boolean => formFactor() !== 'desktop';
@@ -35,9 +35,9 @@ const onPhone = (): boolean => formFactor() !== 'desktop';
 type GalleryView = 'browse' | 'focus';
 
 /**
- * Archive (`.va-gallery`): an ivory panel on the right. Search, two rows of filter pills, the portrait grid with
- * rarity borders, and the selected character's card with its 7 stat bars and «Guarda l'entrata». The thumbnails are
- * built once and only re-attached by the filter.
+ * Archive (`.va-gallery`): the index stays on the right. On wide screens the character file sits below the 3D
+ * preview, so selecting a portrait never displaces the grid. The thumbnails are built once and only re-attached
+ * by the filter.
  *
  * On a phone the panel has two states (`data-view`): «Sfoglia» gives the grid the screen; a tap on a portrait plays
  * the entrance and turns the panel into «Lastra», a compact card under the slab with previous / next (keys or a
@@ -69,8 +69,9 @@ export class Gallery {
   private readonly navWrap: HTMLDivElement;
 
   private filter: { medium: Medium | 'all'; rarity: Rarity | 'all'; q: string } = { medium: 'all', rarity: 'all', q: '' };
+  private appliedFilter: typeof this.filter | null = null;
   /** the characters the filter shows, in grid order (previous / next walk it) */
-  private list: CharacterEntry[] = [...ROSTER];
+  private list: readonly CharacterEntry[] = ROSTER;
   private selectedId: string | null = null;
   private playingEntry: CharacterEntry | null = null;
   private filterTimer = 0;
@@ -99,7 +100,7 @@ export class Gallery {
     const closeBtn = h(
       'button',
       'va-key va-key--ghost va-key--ink va-gallery__close',
-      { type: 'button', 'data-close': '', 'aria-label': 'Torna al menu' },
+      { type: 'button', 'data-close': '', title: 'Torna al menu (Esc)', 'aria-label': 'Torna al menu' },
       icon('back'),
       h('span', '', { text: 'Menu' }),
       h('kbd', '', { text: 'Esc' }),
@@ -114,7 +115,7 @@ export class Gallery {
     this.searchInput = h('input', 'va-input va-gallery__search', {
       type: 'search',
       'data-q': '',
-      placeholder: 'Cerca nome o serie',
+      placeholder: 'Nome o serie',
       autocomplete: 'off',
       spellcheck: 'false',
       'aria-label': 'Cerca un personaggio',
@@ -170,6 +171,27 @@ export class Gallery {
     this.gridEl = h('div', 'va-grid', { 'data-grid': '' });
     this.emptyEl = h('div', 'va-gallery__empty', { text: 'Nessun personaggio trovato' });
 
+    // One set of listeners for the whole roster, including cards restored by a filter.
+    this.gridEl.addEventListener('click', (e) => {
+      const id = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('.va-thumb')?.dataset.id : undefined;
+      if (!id) return;
+      this.onClickSfx();
+      this.selectCard(id);
+      this.onPlay(id);
+      this.setView('focus');
+    });
+    if (this.onHover) {
+      const scheduleHover = (e: Event) => {
+        const id = e.target instanceof HTMLButtonElement ? e.target.dataset.id : undefined;
+        if (!id) return;
+        window.clearTimeout(this.hoverTimer);
+        this.hoverTimer = window.setTimeout(() => this.onHover?.(id), 90);
+      };
+      // Neither event bubbles. Capture at the grid and ignore each button's image and label.
+      this.gridEl.addEventListener('pointerenter', scheduleHover, true);
+      this.gridEl.addEventListener('focus', scheduleHover, true);
+    }
+
     for (const c of ROSTER) {
       const look = RARITY_LOOK[c.rarity];
       const card = h(
@@ -179,22 +201,10 @@ export class Gallery {
         h('img', 'va-thumb__img', { src: portraitSrc(c), alt: '', loading: 'lazy', decoding: 'async' }),
         h('span', 'va-thumb__name', { text: c.name }),
       );
-      fitText(card.lastElementChild as HTMLElement, c.name, { ...FIT.cell, short: c.short });
-      card.addEventListener('click', () => {
-        this.onClickSfx();
-        this.selectCard(c.id);
-        this.onPlay(c.id);
-        this.setView('focus');
-      });
-      if (this.onHover) {
-        const scheduleHover = () => {
-          window.clearTimeout(this.hoverTimer);
-          this.hoverTimer = window.setTimeout(() => this.onHover?.(c.id), 90);
-        };
-        card.addEventListener('pointerenter', scheduleHover);
-        card.addEventListener('focus', scheduleHover);
-      }
+      // Detached labels already contain the name. The fitter observes their first visible size.
+      prepareText(card.lastElementChild as HTMLElement, c.name, { ...FIT.cell, short: c.short });
       this.cardCache.set(c.id, card);
+      this.gridEl.appendChild(card);
     }
 
     /* selected character */
@@ -212,7 +222,7 @@ export class Gallery {
       const row = h(
         'div',
         'va-gbar',
-        null,
+        { title: CAT_WORDS[i]! },
         h('span', 'va-gbar__ico', null, catIcon(i)),
         h('span', 'va-gbar__word', { text: CAT_WORDS[i]! }),
         h('span', 'va-gbar__track', null, fill),
@@ -222,12 +232,12 @@ export class Gallery {
       bars.appendChild(row);
     }
     this.sealNote = h('p', 'va-gallery__sealed va-hidden', {
-      text: 'Fascicolo sigillato: le statistiche si aprono dopo che il personaggio ha combattuto in uno scontro.',
+      text: 'Le statistiche si sbloccano dopo il primo scontro del personaggio.',
     });
     this.replayBtn = h(
       'button',
       'va-key va-key--brass va-gallery__play',
-      { type: 'button', 'data-replay': '', 'data-play': '', 'aria-label': 'Guarda l’entrata' },
+      { type: 'button', 'data-replay': '', 'data-play': '', title: 'Guarda l’entrata', 'aria-label': 'Guarda l’entrata' },
       icon('play'),
       h('span', '', { text: 'Guarda l’entrata' }),
     );
@@ -311,7 +321,6 @@ export class Gallery {
       'va-gallery va-plaque va-hidden',
       { 'aria-hidden': 'true', 'data-interactive': '', 'data-view': 'browse', role: 'region', 'aria-label': 'Archivio dei personaggi' },
       head,
-      this.gridEl,
       this.detail,
     );
     this.el.inert = true;
@@ -401,9 +410,17 @@ export class Gallery {
     if (this.isOpen) this.setView('browse');
     this.view = 'browse';
     this.el.dataset.view = 'browse';
+    // Reopening starts with an empty pedestal. Keep the filters, not the previous slab's controls.
+    this.playingEntry = null;
+    this.selectCard(null);
+    flag(this.hintEl, 'va-hidden', false);
+    flag(this.detBody, 'va-hidden', true);
     this.gridScroll = 0;
-    this.gridEl.scrollTop = 0;
     this.applyFilter();
+    // The full index was assembled off-document alongside the cards. Attach it as one subtree
+    // on first use, keeping the lazy images out of the landing page until then.
+    if (!this.gridEl.parentNode) this.el.insertBefore(this.gridEl, this.detail);
+    else this.gridEl.scrollTop = 0;
     present(this.el, formFactor() === 'phone-portrait' ? 'dock-up' : 'slide-right', { duration: 340 });
     if (!this.isOpen && onPhone()) {
       window.addEventListener('popstate', this.onPopState);
@@ -445,10 +462,10 @@ export class Gallery {
     this.detFace.src = portraitSrc(c);
     setText(this.detPill, look.label);
     this.detPill.dataset.rarity = c.rarity;
-    fitText(this.detName, c.name, { ...FIT.heading, short: c.short });
+    prepareText(this.detName, c.name, { ...FIT.heading, short: c.short });
     const series = h('span', 'va-gallery__series-name');
     this.detSeries.replaceChildren(h('span', 'va-code', { text: `Nº ${catalogNo(c.id)} ·` }), series);
-    fitText(series, c.series, FIT.cell);
+    prepareText(series, c.series, FIT.cell);
     setText(this.detOvr, sealed ? '?' : String(c.overall));
     flag(this.detOvr, 'is-sealed', sealed);
     this.detOvr.title = sealed ? 'Fascicolo del personaggio (valori sigillati)' : `Fascicolo · valore complessivo ${c.overall}`;
@@ -476,6 +493,7 @@ export class Gallery {
     const wasHidden = this.detBody.classList.contains('va-hidden');
     flag(this.hintEl, 'va-hidden', true);
     flag(this.detBody, 'va-hidden', false);
+    fitPending(this.detBody);
     if (wasHidden && !isCalm()) {
       this.detBody.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], {
         duration: 320,
@@ -484,7 +502,8 @@ export class Gallery {
     }
   }
 
-  private selectCard(id: string): void {
+  private selectCard(id: string | null): void {
+    if (id === this.selectedId) return;
     if (this.selectedId) {
       const prev = this.cardCache.get(this.selectedId);
       if (prev) {
@@ -493,6 +512,7 @@ export class Gallery {
       }
     }
     this.selectedId = id;
+    if (!id) return;
     const next = this.cardCache.get(id);
     if (next) {
       flag(next, 'is-on', true);
@@ -501,17 +521,27 @@ export class Gallery {
   }
 
   private applyFilter(): void {
-    for (const [k, btn] of this.mediumBtns) {
-      flag(btn, 'is-on', k === this.filter.medium);
-      btn.setAttribute('aria-pressed', String(k === this.filter.medium));
+    const prev = this.appliedFilter;
+    const { medium, rarity, q } = this.filter;
+    // Reopening, repeating a click or flushing a pending search must not detach 602 images.
+    if (prev && prev.medium === medium && prev.rarity === rarity && prev.q === q) return;
+    this.appliedFilter = { medium, rarity, q };
+    if (prev?.medium !== medium) {
+      for (const [k, btn] of this.mediumBtns) {
+        flag(btn, 'is-on', k === medium);
+        btn.setAttribute('aria-pressed', String(k === medium));
+      }
     }
-    for (const [k, btn] of this.rarityBtns) {
-      flag(btn, 'is-on', k === this.filter.rarity);
-      btn.setAttribute('aria-pressed', String(k === this.filter.rarity));
+    if (prev?.rarity !== rarity) {
+      for (const [k, btn] of this.rarityBtns) {
+        flag(btn, 'is-on', k === rarity);
+        btn.setAttribute('aria-pressed', String(k === rarity));
+      }
     }
-    const list = searchRoster(this.filter.q).filter(
-      (c) => (this.filter.medium === 'all' || c.medium === this.filter.medium) && (this.filter.rarity === 'all' || c.rarity === this.filter.rarity),
-    );
+    const matches = q.trim() ? searchRoster(q) : ROSTER;
+    const list = medium === 'all' && rarity === 'all' ? matches
+      : matches.filter((c) => (medium === 'all' || c.medium === medium) && (rarity === 'all' || c.rarity === rarity));
+    if (list === this.list || (list.length === this.list.length && list.every((c, i) => c === this.list[i]))) return;
     this.list = list;
     setText(this.countEl, list.length === 1 ? '1 personaggio' : `${list.length} personaggi`);
     if (list.length === 0) {

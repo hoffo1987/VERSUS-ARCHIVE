@@ -3,6 +3,7 @@ import type { BurstOptions, Matter } from '../particles';
 import { SolidFragments } from './solids';
 import { SimulatedSprites } from './sprites';
 import { ParticleWorld, type Well } from './world';
+import { DuelFlow } from './flow';
 
 export type { Well } from './world';
 
@@ -24,12 +25,14 @@ const LONGEST = 1 / 30;
 const MAX_STEPS = 4;
 
 export class ParticleSim {
-  private readonly world = new ParticleWorld();
+  readonly flow = new URLSearchParams(location.search).get('flow') === '0' ? null : new DuelFlow();
+  private readonly world = new ParticleWorld(this.flow);
   private readonly add = new SimulatedSprites(ADDITIVE, 'add', this.world);
   private readonly alpha = new SimulatedSprites(ALPHA, 'alpha', this.world);
   private readonly solid = new SolidFragments(SOLID, this.world, false);
   private readonly glass = new SolidFragments(GLASS, this.world, true);
   private readonly renderer: THREE.WebGPURenderer;
+  private readonly work: THREE.ComputeNode[] = [];
 
   constructor(renderer: THREE.WebGPURenderer, parent: THREE.Object3D) {
     this.renderer = renderer;
@@ -40,6 +43,7 @@ export class ParticleSim {
   warm(): void {
     const all = [this.add, this.alpha, this.solid, this.glass].flatMap((p) => p.shaders);
     for (const s of all) s.count = 1;
+    if (this.flow) all.push(...this.flow.shaders);
     this.renderer.compute(all);
   }
 
@@ -54,6 +58,7 @@ export class ParticleSim {
   /** A blow felt by everything loose within `radius` of `at`, thrown away from it at `speed`. */
   gust(at: THREE.Vector3, speed: number, radius: number): void {
     this.world.gust(at, speed, radius);
+    this.flow?.source(at, radius, 0, 0, speed * 0.72);
   }
 
   /** A pull that lasts until the returned function is called. */
@@ -64,10 +69,17 @@ export class ParticleSim {
   /** Moves everything by `dt` seconds of the particle clock. */
   step(dt: number): void {
     const steps = Math.min(MAX_STEPS, Math.max(1, Math.ceil(dt / LONGEST)));
+    const substep = dt / steps;
+    const work = this.work;
     for (let i = 0; i < steps; i++) {
-      this.world.read(dt / steps);
-      const now = this.world.clock.value;
-      const work = [...this.add.prepare(now), ...this.alpha.prepare(now), ...this.solid.prepare(now, dt / steps), ...this.glass.prepare(now, dt / steps)];
+      const now = this.world.clock.value + substep;
+      work.length = 0;
+      this.add.prepare(now, work);
+      this.alpha.prepare(now, work);
+      this.solid.prepare(now, substep, work);
+      this.glass.prepare(now, substep, work);
+      this.world.read(substep, work.length > 0 || (i === 0 && !!this.flow), i, steps);
+      if (i === 0) this.flow?.prepare(dt, this.world, work);
       if (work.length) this.renderer.compute(work);
     }
   }
@@ -78,6 +90,7 @@ export class ParticleSim {
     this.solid.clear();
     this.glass.clear();
     this.world.clear();
+    this.flow?.clear();
   }
 }
 

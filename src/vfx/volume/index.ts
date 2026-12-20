@@ -6,6 +6,8 @@ import {
   length,
   max,
   mix,
+  modelWorldMatrixInverse,
+  positionWorld,
   screenUV,
   sin,
   smoothstep,
@@ -20,6 +22,7 @@ import {
   select,
 } from 'three/tsl';
 import type { FxScope } from '../VFXManager';
+import type { DuelFlow } from '../sim/flow';
 import { renews } from '../../engine/Temporal';
 import { VolumeHandle, marchMaterial, noiseAt, volumeBox, volumeNoise, type FU, type Float, type V3 } from './march';
 
@@ -43,6 +46,27 @@ function addVolume(fx: FxScope, parent: THREE.Object3D, material: THREE.MeshBasi
   const h = new VolumeHandle(mesh, material, card);
   fx.onUpdate(() => h.update());
   return h;
+}
+
+/** Only live volumes stir the table. Prepared entrances are detached and the warm-up is parked below it. */
+function airSource(fx: FxScope, mesh: THREE.Mesh, swirl: number, fire = false) {
+  const air = fx.vfx.sim?.flow;
+  if (!air) return;
+  const center = new THREE.Vector3();
+  return (level: number, radius: number): void => {
+    if (level <= 0.01 || !mesh.layers.test(fx.camera.layers)) return;
+    for (let p: THREE.Object3D | null = mesh; p; p = p.parent) {
+      if (!p.visible) return;
+      if (!(p as THREE.Scene).isScene) continue;
+      mesh.updateWorldMatrix(true, false);
+      const width = center.setFromMatrixColumn(mesh.matrixWorld, 0).length();
+      center.set(0, fire ? -0.32 : 0, 0).applyMatrix4(mesh.matrixWorld);
+      if (center.y < 0) return;
+      const power = Math.min(1, level);
+      air.source(center, radius * width, fire ? power : 0, swirl * power);
+      return;
+    }
+  };
 }
 
 /* ── fire ───────────────────────────────────────────────────────────────── */
@@ -88,11 +112,14 @@ export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top
   const ember = col(o.ramp.ember);
   const hot = col(o.ramp.hot);
   const core = col(o.ramp.core);
-  const taper = (0.5 * o.top) / o.radius;
+  const taper = uniform((0.5 * o.top) / o.radius);
   const { material, card } = marchMaterial(
     {
+      air: fx.vfx.sim?.flow,
       steps: o.steps ?? 26,
-      sample: (p) => {
+      sample: (point, drift) => {
+        // Anchor the burner. Only the gas above it bends with the draught.
+        const p = drift ? point.sub(drift.xyz.mul(smoothstep(0, 0.35, point.y.add(0.5)))) : point;
         const h = p.y.add(0.5);
         const ang = flow.mul(0.9).add(h.mul(2.4));
         const c = cos(ang);
@@ -102,7 +129,7 @@ export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top
         // tongues: the noise is stretched upward and scrolls faster than the gas turns, so it tears into licks
         const n = noiseAt(vec3(qx.mul(1.7), h.mul(0.62).sub(flow.mul(0.85)), qz.mul(1.7)));
         const nd = noiseAt(vec3(qx.mul(3.4).add(0.37), h.mul(1.5).sub(flow.mul(1.7)), qz.mul(3.4).add(0.71)));
-        const rad = mix(float(0.5), float(taper), h);
+        const rad = mix(float(0.5), taper, h);
         const d = length(vec2(p.x, p.z)).div(rad);
         const edge = d.add(n.a.sub(0.5).mul(1.1)).add(nd.g.sub(0.5).mul(0.5));
         const hollowed = mix(float(1), smoothstep(0.1, 0.65, d), hollow);
@@ -112,7 +139,8 @@ export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top
         const tipH = fuel.mul(0.8);
         const tips = smoothstep(tipH.add(0.02), tipH.sub(0.45), h.add(n.a.sub(0.5).mul(0.7)).add(nd.g.sub(0.5).mul(0.3)));
         const dens = body.mul(torn).mul(tips).mul(smoothstep(0.0, 0.05, h));
-        const heat = dens.mul(1.2).sub(h.mul(0.6)).add(nd.g.sub(0.5).mul(0.4)).add(0.15).clamp(0, 1);
+        const gas = dens.mul(1.2).sub(h.mul(0.6)).add(nd.g.sub(0.5).mul(0.4)).add(0.15);
+        const heat = (drift ? gas.add(drift.w.mul(0.06)) : gas).clamp(0, 1);
         const c1 = mix(deep, ember, smoothstep(0.0, 0.3, heat));
         const c2 = mix(c1, hot, smoothstep(0.3, 0.7, heat));
         const c3 = mix(c2, core, smoothstep(0.8, 1.0, heat));
@@ -133,8 +161,10 @@ export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top
   volume.mesh.scale.set(o.radius * 2, o.height, o.radius * 2);
   volume.mesh.position.y = o.height / 2;
   volume.mesh.renderOrder = 20;
+  const source = airSource(fx, volume.mesh, 0.32, true);
   fx.onUpdate((dt) => {
     flow.value += dt;
+    source?.(amp.value * Math.min(1, fuel.value), 0.7);
   });
   return { obj, volume, fuel, amp, hollow, glow, soot, flow };
 }
@@ -172,8 +202,9 @@ export function smokeVolume(
   const flow = uniform(0);
   const lit = col(o.lit);
   const shade = col(o.shade);
-  const lump = o.lump ?? 0.6;
-  const drift = vec3(o.drift?.x ?? 0, o.drift?.y ?? 0.25, o.drift?.z ?? 0);
+  // Keep the warm-up, stealth and shadow clouds on the same pair of shader pipelines.
+  const lump = uniform(o.lump ?? 0.6);
+  const drift = uniform(new THREE.Vector3(o.drift?.x ?? 0, o.drift?.y ?? 0.25, o.drift?.z ?? 0));
   // the light comes from above (world) and is re-expressed in the cloud's box every frame
   const lightWorld = new THREE.Vector3(o.light?.x ?? 0.15, o.light?.y ?? 1, o.light?.z ?? 0.25).normalize();
   const L = uniform(new THREE.Vector3(0, 1, 0));
@@ -188,8 +219,11 @@ export function smokeVolume(
   };
   const { material, card } = marchMaterial(
     {
+      air: fx.vfx.sim?.flow,
       steps: o.steps ?? 22,
-      sample: (p) => {
+      sample: (point, wind) => {
+        // Move the density and both of its shadow probes together.
+        const p = wind ? point.sub(wind.xyz.mul(grow)) : point;
         const nd = noiseAt(p.mul(3.1).add(vec3(0.31, flow.mul(-0.2), 0.77)));
         const dens = max(body(p).sub(thin.mul(nd.g.mul(0.8).add(0.6))), float(0));
         // light reaching this point: how much of the cloud lies between it and the lamp (two looks toward it)
@@ -210,11 +244,13 @@ export function smokeVolume(
   volume.mesh.scale.set(o.size.x * 2, o.size.y * 2, o.size.z * 2);
   volume.mesh.renderOrder = 21;
   const inv = new THREE.Matrix4();
+  const source = airSource(fx, volume.mesh, 0.2);
   fx.onUpdate((dt) => {
     flow.value += dt;
     volume.mesh.updateWorldMatrix(true, false);
     inv.copy(volume.mesh.matrixWorld).invert();
     L.value.copy(lightWorld).transformDirection(inv);
+    source?.(amp.value * (1 - thin.value), 0.5 * grow.value);
   });
   return { obj, volume, amp, grow, thin, thick, flow };
 }
@@ -245,13 +281,16 @@ export function mistVolume(fx: FxScope, o: { deep: Hex; bright: Hex; steps?: num
   const bright = col(o.bright);
   const { material, card } = marchMaterial(
     {
+      air: fx.vfx.sim?.flow,
       steps: o.steps ?? 24,
-      sample: (p) => {
+      sample: (p, wind) => {
         const r = length(p).mul(2);
         const ang = flow.mul(0.6).add(float(1.1).div(r.add(0.25)));
         const c = cos(ang);
         const s = sin(ang);
-        const q = vec3(p.x.mul(c).sub(p.z.mul(s)), p.y.mul(1.6), p.x.mul(s).add(p.z.mul(c)));
+        // Advect only the wisps. The disc, the luminous rim and the ray stop share the fixed core.
+        const w = wind ? p.sub(wind.xyz) : p;
+        const q = vec3(w.x.mul(c).sub(w.z.mul(s)), w.y.mul(1.6), w.x.mul(s).add(w.z.mul(c)));
         const n = noiseAt(q.mul(1.6).add(vec3(0, flow.mul(0.1), 0)));
         const nd = noiseAt(q.mul(3.5).add(vec3(0.2, flow.mul(-0.3), 0.6)));
         const shell = smoothstep(inner, inner.add(0.08), r).mul(float(1).sub(smoothstep(0.7, 1.0, r.add(n.r.sub(0.5).mul(0.3)))));
@@ -279,8 +318,10 @@ export function mistVolume(fx: FxScope, o: { deep: Hex; bright: Hex; steps?: num
   const obj = fx.add(new THREE.Group());
   const volume = addVolume(fx, obj, material, card);
   volume.mesh.renderOrder = 19;
+  const source = airSource(fx, volume.mesh, 0.26);
   fx.onUpdate((dt) => {
     flow.value += dt;
+    source?.(amp.value, 0.5);
   });
   return { obj, volume, amp, inner, glow, flow };
 }
@@ -325,7 +366,7 @@ export function heatHaze(fx: FxScope, o: { w: number; h: number }): HeatHaze | n
     }),
   );
   material.name = 'vfx-heat-haze';
-  material.outputNode = hazeOutput(amp, strength, flow);
+  material.outputNode = hazeOutput(amp, strength, flow, fx.vfx.sim?.flow);
   renews(material, float(0.3));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.h), material);
   fx.track(mesh.geometry);
@@ -344,15 +385,19 @@ export function heatHaze(fx: FxScope, o: { w: number; h: number }): HeatHaze | n
   return { obj, amp, strength };
 }
 
-function hazeOutput(amp: FU, strength: FU, flow: FU): THREE.Node<'vec4'> {
+function hazeOutput(amp: FU, strength: FU, flow: FU, air?: DuelFlow | null): THREE.Node<'vec4'> {
   const u = uv();
   const mask = smoothstep(0.0, 0.25, u.x)
     .mul(smoothstep(1.0, 0.75, u.x))
     .mul(smoothstep(0.0, 0.18, u.y))
     .mul(smoothstep(1.0, 0.5, u.y))
     .mul(amp);
-  const n = noiseAt(vec3(u.x.mul(1.4), u.y.mul(1.1).sub(flow.mul(0.9)), flow.mul(0.12)));
-  const offset = vec2(n.g.sub(0.5), n.a.sub(0.5)).mul(strength).mul(mask);
+  const wind = air?.sample(positionWorld);
+  const local = wind ? modelWorldMatrixInverse.mul(vec4(wind.xyz, 0)).xy : null;
+  const q = local ? u.sub(local.mul(0.025)) : u;
+  const n = noiseAt(vec3(q.x.mul(1.4), q.y.mul(1.1).sub(flow.mul(0.9)), flow.mul(0.12)));
+  const bend = wind ? strength.mul(wind.w.mul(0.35).add(1)) : strength;
+  const offset = vec2(n.g.sub(0.5), n.a.sub(0.5)).mul(bend).mul(mask);
   const behind = viewportSharedTexture(screenUV.add(offset));
   return vec4(behind.rgb.mul(mask), mask) as THREE.Node<'vec4'>;
 }

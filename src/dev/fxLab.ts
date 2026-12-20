@@ -123,9 +123,9 @@ export async function runLab(): Promise<void> {
   rm.onResize((w, h) => sm.rig.setAspect(w / h));
   const audio = new AudioManager();
   audio.attachUnlock();
-  const music = new MusicManager(audio);
+  const music = params.has('nomusic') ? null : new MusicManager(audio);
   void audio.load(SFX_MANIFEST);
-  void music.init();
+  void music?.init();
   await physics.load();
   const factory = new SlabFactory();
   const vfx = new VFXManager(rm, sm, audio, music);
@@ -182,7 +182,7 @@ export async function runLab(): Promise<void> {
       character: c,
       slab,
       tableSlabs,
-      signature: !params.has('nosig'),
+      signature: !params.has('nosig') && !key.startsWith('arch:'),
       cinematicId,
       cameraAfter: 'reveal',
       onTitle: (card) => {
@@ -191,7 +191,8 @@ export async function runLab(): Promise<void> {
           : '';
       },
     });
-    label.textContent = `${c.name} · ${c.rarity.toUpperCase()} · ${handle.kind === 'mythic' ? handle.cinematic?.id : c.vfx.archetype} · ${handle.duration.toFixed(2)}s`;
+    const sequence = handle.cinematic?.id ?? (handle.kind === 'personal' ? 'PERSONALE' : c.vfx.archetype);
+    label.textContent = `${c.name} · ${c.rarity.toUpperCase()} · ${sequence} · ${handle.duration.toFixed(2)}s`;
     return handle;
   };
 
@@ -281,6 +282,7 @@ export async function runLab(): Promise<void> {
     vfx.update(dt, t);
     sm.update(dt, t);
     inspect.update(dt);
+    sm.updateBounce(dt);
     rm.render(sm.scene, sm.rig.camera);
   };
 
@@ -298,6 +300,7 @@ export async function runLab(): Promise<void> {
         vfx.update(d / 1000, simMs / 1000);
         sm.update(d / 1000, simMs / 1000);
         inspect.update(d / 1000);
+        sm.updateBounce(d / 1000);
       }
     };
     let base = 0;

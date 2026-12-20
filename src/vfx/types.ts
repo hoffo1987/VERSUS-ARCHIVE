@@ -62,5 +62,7 @@ export interface CinematicDef {
    * only steps back for the cinema; omitted, the card shows as soon as the prelude starts.
    */
   titleAt?: number;
+  /** Build only reusable props. Camera, timers, sounds and animation belong in fn. */
+  prepare?: (fx: FxScope) => void;
   fn: EntranceFn;
 }

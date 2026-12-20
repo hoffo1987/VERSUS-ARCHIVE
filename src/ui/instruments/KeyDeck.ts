@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { TABLE, type PlayerId } from '../../engine/layout';
 import { bioSeal, type BioTarget } from '../hud/Bio';
-import { flag, h, setText } from '../hud/dom';
-import { fitText } from '../hud/fit';
+import { flag, h, setText, setVar } from '../hud/dom';
+import { batchFits, fitText, prepareText } from '../hud/fit';
 import { CAT_ICONS, inkIcon } from '../hud/glyphs';
 import type { ConsoleKey, ConsoleState } from '../hud/Scheda';
 import { CAT_WORDS } from '../hud/vocab';
-import { DeckLight, LEAVE_MS, PrintFlux, calmMotion, type FrontSpec, type Pass } from './DeckLight';
+import { ARRIVE_MS, DeckLight, LEAVE_MS, PrintFlux, calmMotion, type FrontSpec, type Pass } from './DeckLight';
 import { Enamel, blasted, brass, graphite, knurled, lens, rubber, steel, well, type Coat, type Lens } from './finishes';
 import { BRASS, COAL, DARK, GOLD, IVORY, Pin, SEAT, SEAT_LIGHT, Spring, approach } from './kit';
 import { Assembly, arc, clipped, grow, lieDown, loft, moulding, pierced, rounded, type Section } from './machining';
@@ -96,6 +96,9 @@ interface KeyPrint {
   flux: PrintFlux;
   /** what the print says (hover aside): a change of it waits for the light */
   csig: string;
+  /** Text actually printed when the wave arrived, independent of pick and enable changes. */
+  fittedWho?: string;
+  fittedVs?: string;
   face: HTMLImageElement;
   who: HTMLSpanElement;
   syn: HTMLSpanElement;
@@ -147,6 +150,7 @@ export class KeyDeck {
   /** the dossier's print (the deck's only print that is not one of the console's controls) */
   readonly ident: HTMLElement;
   private readonly caps: Cap[] = [];
+  private readonly allCaps: readonly Cap[];
   private readonly prints: KeyPrint[] = [];
   private readonly act: Cap;
   private readonly actA: Cap;
@@ -270,6 +274,7 @@ export class KeyDeck {
     this.act = capOf(ACT_X, ROW_Z, ACT_W, KEY_D);
     this.actA = capOf(ACT_X, ROW_Z - KEY_D / 2 + HALF_D / 2, ACT_W, HALF_D, false);
     this.actB = capOf(ACT_X, ROW_Z + KEY_D / 2 - HALF_D / 2, ACT_W, HALF_D, false);
+    this.allCaps = [...this.caps, this.act, this.actA, this.actB];
     // in the final swap the one brass key makes room for two: a bridge closes the well between them
     const bridge = new Assembly(true);
     bridge.add(loft(rounded(ACT_W + 2 * (GAP + CHAMFER), KEY_D - 2 * HALF_D - 2 * (GAP + CHAMFER), 0.004), [[0, -0.1, 0.3], [0, 0, 1]], { cap: true }), blasted());
@@ -364,6 +369,74 @@ export class KeyDeck {
     scene.add(g);
   }
 
+  /**
+   * Exercise the compositor's first projected blur, photo mask and rounded glint
+   * while the scene compiles. One print of each kind suffices. Keep the actual
+   * controls and their animation state out of the loading curtain.
+   */
+  warmPrints(curtain: HTMLElement, portrait: string): (() => void) | undefined {
+    if (calmMotion() || !curtain.animate || !curtain.getAnimations || document.hidden) return;
+    const print = this.prints[0]!.el.querySelector('.vk')!.cloneNode(true) as HTMLElement;
+    print.querySelector('.vk__syn')!.classList.add('va-hidden');
+    print.querySelector('.vk__pick')!.classList.add('va-hidden');
+    print.querySelector('.vk__foot')!.classList.add('is-empty');
+    print.querySelector('.vk__vs')!.textContent = CAT_HINT[0];
+    const pic = this.ident.querySelector('.vid__pic')!.cloneNode(true) as HTMLElement;
+    const column = this.ident.querySelector('.vid__col')!.cloneNode(true) as HTMLElement;
+    pic.querySelector('img')!.src = portrait;
+    column.querySelector('.vid__name')!.textContent = 'Dove lo metti?';
+    column.querySelector('.vid__rarity')!.textContent = 'Archivio';
+    column.querySelector('.va-dots')!.classList.add('va-hidden');
+    const keyLight = glint();
+    const idLight = glint();
+    const key = h('div', 'va-tile vk-on', null, print, keyLight);
+    print.querySelector<HTMLImageElement>('.vk__face')!.src = portrait;
+    const id = h('div', 'va-print vid', null, pic, column, idLight);
+    const sample = h('div', 'va-hud', { 'data-instruments': '1', 'data-deck': 'out' },
+      h('div', 'va-dossier', null, key), id);
+    const stage = h('div', 'va-print-warm', { inert: true, 'aria-hidden': 'true' }, sample);
+    const face = new PrintFlux([pic, column], idLight, ID_PX[0], PX);
+    const cap = new PrintFlux([print], keyLight, KEY_PX[0], PX);
+    curtain.append(stage);
+    const tint = SEAT_LIGHT[0];
+    const arriveDelay = 80;
+    const leaveDelay = 40;
+    face.arrive(0, { dir: 1, speed: 26, tint });
+    cap.arrive(arriveDelay / 1000, { dir: 1, speed: 26, tint });
+    // At boot a single shader compile can outlast the entire animation. Sample
+    // successive filter radii on separate frames, never delaying the curtain.
+    let frame = 0;
+    let elapsed = 0;
+    let leaving = false;
+    let animations = stage.getAnimations({ subtree: true });
+    const clear = (): void => {
+      cancelAnimationFrame(frame);
+      stage.remove();
+      cap.settle();
+      face.settle();
+    };
+    const step = (): void => {
+      if (leaving && elapsed > LEAVE_MS + leaveDelay) return clear();
+      if (!leaving && elapsed > ARRIVE_MS + arriveDelay) {
+        // The next turn also composites a shaded portrait under the moving print.
+        key.classList.replace('vk-on', 'vk-filled');
+        cap.leave(0, { dir: -1, speed: 70, tint });
+        face.leave(leaveDelay / 1000, { dir: -1, speed: 70, tint });
+        animations = stage.getAnimations({ subtree: true });
+        leaving = true;
+        elapsed = 0;
+      }
+      for (const animation of animations) {
+        if (elapsed === 0) animation.pause();
+        animation.currentTime = elapsed;
+      }
+      elapsed += 20;
+      frame = requestAnimationFrame(step);
+    };
+    step();
+    return clear;
+  }
+
   /** Follow the console's state: what each cap says, and whether the drawer is out. */
   apply(s: ConsoleState): void {
     this.state = s;
@@ -374,7 +447,7 @@ export class KeyDeck {
     const seat = SEAT[p];
     const light = SEAT_LIGHT[p];
     const swap = s.mode === 'swap';
-    this.root.style.setProperty('--rival', SEAT_LIGHT[p === 0 ? 1 : 0]);
+    setVar(this.root, '--rival', SEAT_LIGHT[p === 0 ? 1 : 0]);
 
     // what carries this frame's changes: the turn passing, the mode changing, or (null) each part on its own
     const mode = swap ? 'swap' : 'draft';
@@ -410,14 +483,15 @@ export class KeyDeck {
     // «Cambia» stays through the whole draft (dark when it cannot be used), the pair only in the final swap
     const can = !swap && s.reroll;
     const mine = swap && s.actionsShown;
-    this.key(this.act, !swap, can, true, light);
+    this.key(this.act, !swap, can, false, light);
     this.key(this.actA, swap, mine && s.confirm, true, light);
     this.key(this.actB, swap, mine, false, light);
     setText(this.left, s.rerolls > 0 ? `${s.rerolls} disponibile` : 'già usato');
     flag(this.controls.reroll, 'is-idle', !can);
     flag(this.controls.confirm, 'is-idle', !mine || !s.confirm);
     flag(this.controls.pass, 'is-idle', !mine);
-    this.controls.confirm.inert = this.controls.pass.inert = !mine;
+    if (this.controls.confirm.inert !== !mine) this.controls.confirm.inert = !mine;
+    if (this.controls.pass.inert !== !mine) this.controls.pass.inert = !mine;
     if (this.root.dataset.deckMode !== mode) this.root.dataset.deckMode = mode;
     // the action keys' state never waits (it is what a click does): the light only passes over them
     const actSig = `${swap}|${can}|${mine}|${s.confirm}|${s.rerolls}`;
@@ -427,7 +501,7 @@ export class KeyDeck {
       if (!first && this.lit && !this.leaving) {
         const spec = wave ?? this.flashAt(ACT_X, light);
         const at = DeckLight.arrival(spec, ACT_X) ?? 0;
-        for (const f of this.actFlux) f.flash(at, this.passOf(spec, ACT_X));
+        this.actionFlux((f) => f.flash(at, this.passOf(spec, ACT_X)));
       }
     }
 
@@ -486,7 +560,8 @@ export class KeyDeck {
     const spec = wave ?? this.flashAt(x, color);
     if (!wave) this.light.launch(spec);
     const at = DeckLight.arrival(spec, x) ?? 0;
-    flux.change(apply, at, this.passOf(spec, x));
+    // Animation callbacks run after the instrument frame's own layout batch.
+    flux.change(() => batchFits(apply), at, this.passOf(spec, x));
     if (cap && !calmMotion()) cap.at = this.clock + at + GLARE;
   }
 
@@ -507,11 +582,14 @@ export class KeyDeck {
     cap.group.visible = shown;
     cap.pool.visible = shown;
     if (cap !== this.act) this.bridge.visible = shown;
+    const reroll = cap === this.act;
+    const coat = reroll ? { color: '#383A3E', glow: 0.68, metal: 0.25 }
+      : brass ? { color: BRASS, glow: 0.95, metal: 1 } : { color: IVORY, glow: 0.8 };
     this.look(cap, {
       ty: cap.pressed && enabled ? -0.06 : enabled ? 0.02 : -0.08,
-      coat: enabled ? (brass ? { color: BRASS, glow: 0.95, metal: 1 } : { color: IVORY, glow: 0.8 }) : { color: DARK, glow: 0.5 },
-      under: brass ? '#FFD58A' : light,
-      underI: shown && enabled ? 1.7 : 0.1,
+      coat: enabled ? coat : { color: DARK, glow: 0.5 },
+      under: brass || reroll ? '#FFD58A' : light,
+      underI: shown && enabled ? (reroll ? 0.55 : 1.7) : 0.1,
     });
   }
 
@@ -524,13 +602,22 @@ export class KeyDeck {
     c.toggle('vk-picked', picked);
     c.toggle('vk-swap', swap);
     photo(p.face, k.face);
-    if (filled) fitText(p.who, k.who, { lines: 2, min: 0.86, min2: 0.7, minPx: 15 });
+    if (filled && p.fittedWho !== k.who) fitText(p.who, k.who, { lines: 2, min: 0.86, min2: 0.7, minPx: 15 });
+    p.fittedWho = k.who;
     flag(p.syn, 'va-hidden', !k.chip);
     flag(p.syn, 'is-neg', k.neg);
     setText(p.synText, k.chip);
     photo(p.av, k.vsFace);
     flag(p.foot, 'is-empty', !k.vs);
-    fitText(p.vs, k.vs ? `vs ${k.vs}` : CAT_HINT[i]!, { lines: 2, min: 0.9, min2: 0.76, minPx: 15 });
+    const vs = `${filled}|${swap}|${k.vs}`;
+    if (p.fittedVs !== vs) {
+      p.fittedVs = vs;
+      const text = k.vs ? `vs ${k.vs}` : CAT_HINT[i]!;
+      const spec = { lines: 2, min: 0.9, min2: 0.76, minPx: 15 } as const;
+      // Filled keys hide the footer except when they show a rival in the final swap.
+      if (filled && !(swap && k.vs)) prepareText(p.vs, text, spec, true);
+      else fitText(p.vs, text, spec);
+    }
     flag(p.pick, 'va-hidden', !picked);
     if (picked) setText(p.pick, String(k.pick));
   }
@@ -543,7 +630,10 @@ export class KeyDeck {
     const first = !this.idSig;
     this.idSig = sig;
     const tags = s.tags.map((t) => ({ ...t }));
-    const prompt = s.prompt;
+    // The name is on the pedestal during placement. Keep the decision and the remaining room by the keys.
+    const choosing = s.mode === 'place';
+    const free = s.keys.filter((k) => !k.taken).length;
+    const prompt = choosing ? (free === 1 ? '1 posto libero' : `${free} posti liberi`) : s.prompt;
     const seat = s.seat as PlayerId;
     this.change(this.idFlux, null, first, wave, light, () => {
       const { id, ident } = this;
@@ -557,7 +647,8 @@ export class KeyDeck {
         photo(id.photo, c.thumb);
         setText(id.rarity, c.rarity);
         setText(id.series, c.series);
-        fitText(id.name, c.name, { lines: 2, min: 0.74, min2: 0.6, minPx: 22, short: c.short });
+        if (choosing) fitText(id.name, s.prompt, { lines: 1, min: 0.65, minPx: 28 });
+        else fitText(id.name, c.name, { lines: 2, min: 0.74, min2: 0.6, minPx: 22, short: c.short });
       }
       id.tags.replaceChildren(...tags.map((t) => h('span', 'vid__tag', { style: `--sc:${t.color}` }, inkIcon('link'), h('span', '', { text: t.text }))));
       setText(id.ask, prompt);
@@ -595,7 +686,7 @@ export class KeyDeck {
     g.visible = this.out > 0.002;
     g.position.z = this.restZ - TRAVEL * (1 - Math.min(1.02, this.out));
 
-    for (const cap of [...this.caps, this.act, this.actA, this.actB]) {
+    for (const cap of this.allCaps) {
       if (cap.pending && this.clock >= cap.at) this.look(cap, cap.pending);
       // pressed it stops dead, let go it springs back
       cap.group.position.y = cap.y.step(cap.ty, dt);
@@ -658,7 +749,7 @@ export class KeyDeck {
         f.leave(at, this.passOf(front, x));
         if (!calm) this.goneAt = Math.max(this.goneAt, this.clock + at + LEAVE_MS / 1000);
       });
-      for (const cap of [...this.caps, this.act, this.actA, this.actB]) {
+      for (const cap of this.allCaps) {
         cap.at = 0;
         if (cap.pending) this.look(cap, cap.pending);
       }
@@ -666,13 +757,25 @@ export class KeyDeck {
       this.leaving = false;
       this.lit = false;
       delete this.root.dataset.deck;
+      // The parent now hides the print. Drop the forwards-filled filter animations
+      // so their surfaces need not stay attached during the next cinematic.
+      this.everyFlux((f) => f.settle());
     }
   }
 
   private everyFlux(fn: (f: PrintFlux, x: number) => void): void {
     fn(this.idFlux, ID_X);
     this.prints.forEach((p, i) => fn(p.flux, this.caps[i]!.x));
-    for (const f of this.actFlux) fn(f, ACT_X);
+    this.actionFlux(fn);
+  }
+
+  /** One full key in draft, two half keys in swap. Clear the old face's held leave animation. */
+  private actionFlux(fn: (f: PrintFlux, x: number) => void): void {
+    const swap = this.shownMode === 'swap';
+    this.actFlux.forEach((flux, i) => {
+      if ((i > 0) === swap) fn(flux, ACT_X);
+      else flux.settle();
+    });
   }
 
   /** Pin the prints to the surfaces, for the camera given to `setView`. */
@@ -682,7 +785,7 @@ export class KeyDeck {
       return;
     }
     if (!this.group.visible) return;
-    this.group.updateMatrixWorld(true);
+    this.group.updateWorldMatrix(false, false);
     for (const pin of this.pins) pin.place(ox, oy);
   }
 }

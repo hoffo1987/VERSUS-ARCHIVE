@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { TABLE } from '../../engine/layout';
 import { hudOffset } from '../hud/dom';
 import { isCalm } from '../hud/motion';
 
@@ -12,7 +13,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, cls: string): SVGElem
 
 /**
  * A tether: a drafting leader line from a control of the HUD to the thing it acts on in the scene (a key of the
- * console to its slot on the table). It rises from the control, bends once and lands on a ring at the projected
+ * console to its slot on the table). It rises from the control and lands on a ring at the projected
  * point, so the 2D control and the 3D object read as one.
  *
  * One SVG under the panels, two paths (a dark underlay for contrast on the cream deck, the line itself) and the
@@ -91,14 +92,21 @@ export class Tether {
     const fy = Math.round(r.top - off.y);
     const tx = Math.round((this.tmp.x * 0.5 + 0.5) * window.innerWidth - off.x);
     const ty = Math.round((0.5 - this.tmp.y * 0.5) * window.innerHeight - off.y);
-    // one bend: straight up out of the control, then to the ring (which the line stops short of)
-    const knee = Math.min(fy - 14, Math.max(ty + 26, fy - Math.max(22, (fy - ty) * 0.28)));
-    const dx = tx - fx;
-    const dy = ty - knee;
+    let bx = fx;
+    let by = Math.min(fy - 14, Math.max(ty + 26, fy - Math.max(22, (fy - ty) * 0.28)));
+    if (this.root.dataset.instruments === '1') {
+      // Follow the front rail past the nameplate. Project a point in the target's column so
+      // the line to a back slot threads the gap between the staggered slots in front of it.
+      this.tmp.copy(this.world).setZ(TABLE.maxZ).project(camera);
+      bx = Math.round((this.tmp.x * 0.5 + 0.5) * window.innerWidth - off.x);
+      by = Math.min(fy - 14, Math.round((0.5 - this.tmp.y * 0.5) * window.innerHeight - off.y));
+    }
+    const dx = tx - bx;
+    const dy = ty - by;
     const len = Math.hypot(dx, dy) || 1;
     const ex = tx - (dx / len) * 7;
     const ey = ty - (dy / len) * 7;
-    const d = `M${fx} ${fy}V${knee}L${ex.toFixed(1)} ${ey.toFixed(1)}`;
+    const d = `M${fx} ${fy}V${by}H${bx}L${ex.toFixed(1)} ${ey.toFixed(1)}`;
     if (d === this.last) return;
     this.last = d;
     this.el.classList.add('is-on');

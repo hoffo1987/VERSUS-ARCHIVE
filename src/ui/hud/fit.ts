@@ -67,6 +67,7 @@ interface Item {
 }
 
 const states = new WeakMap<HTMLElement, FitState>();
+let batch: Set<HTMLElement> | null = null;
 let ro: ResizeObserver | null = null;
 let probeRoot: HTMLDivElement | null = null;
 let fontHook = false;
@@ -89,16 +90,43 @@ const FONT_PROPS = [
 
 /** Print `text` in `el`, fitted to the element's width (see the module comment for the order of the rules). */
 export function fitText(el: HTMLElement, text: string, spec: FitSpec = {}): void {
+  if (batch) {
+    prepareText(el, text, spec);
+    batch.add(el);
+    return;
+  }
   const prev = states.get(el);
   if (prev && prev.src === text && sameSpec(prev.spec, spec) && prev.w >= 0 && el.isConnected) {
     // same text, same rules: refit only if the room changed (cheap read)
     const st = prev;
     if (Math.abs(contentWidth(el) - st.w) < 0.5) return;
   }
-  states.set(el, { src: text, spec, out: '', w: -1 });
+  prepareText(el, text, spec);
+  if (el.isConnected) run([el]);
+}
+
+/** Fit the synchronous writes of several components in one layout, before returning.
+ * A label changed later by an animation still fits immediately in its own callback. */
+export function batchFits(write: () => void): void {
+  if (batch) return write();
+  const pending = new Set<HTMLElement>();
+  batch = pending;
+  try {
+    write();
+  } finally {
+    batch = null;
+    if (pending.size) run([...pending]);
+  }
+}
+
+/** Stage a group of labels for fitPending. For labels known to be display:none, write the
+ * natural text now and let the existing ResizeObserver fit it when it becomes visible. */
+export function prepareText(el: HTMLElement, text: string, spec: FitSpec, hidden = false): void {
+  const first = !states.has(el);
+  states.set(el, { src: text, spec, out: hidden ? text : '', w: hidden ? 0 : -1 });
   el.classList.add('va-fit');
-  watch(el);
-  run([el]);
+  if (hidden) reset(el, text);
+  if (first) watch(el);
 }
 
 /**
@@ -341,20 +369,18 @@ function run(els: HTMLElement[]): void {
     apply(it.el, it.st, it.layout, it.base);
   }
   // E. verify with real layout (letter-spacing in px, rounding): one corrective step where needed
-  const fix: Item[] = [];
+  const fix: { it: Item; k: number }[] = [];
   const done = over.filter((it) => it.layout);
   for (const it of done) {
     const { el, layout } = it;
     if (!layout || layout.sx < 1) continue;
     const sw = el.scrollWidth - it.pads;
     const cw = el.clientWidth - it.pads;
-    if (sw > cw + 0.5 && sw > 0) fix.push(it);
+    if (sw > cw + 0.5 && sw > 0) fix.push({ it, k: (cw - 1) / sw });
   }
-  for (const it of fix) {
+  // Do not re-read each box here: the preceding correction would force a fresh layout.
+  for (const { it, k } of fix) {
     const layout = it.layout!;
-    const sw = it.el.scrollWidth - it.pads;
-    const cw = it.el.clientWidth - it.pads;
-    const k = (cw - 1) / sw;
     const floor = (it.st.spec.minPx ?? 9) / it.base;
     const next = layout.scale * k;
     if (next >= floor * 0.97) layout.scale = next;

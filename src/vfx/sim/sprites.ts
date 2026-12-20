@@ -8,6 +8,8 @@ import type { ParticleWorld } from './world';
 const HARD: ReadonlySet<ParticleShape> = new Set(['dot', 'spark', 'ember', 'shard', 'square']);
 /** Weight (downward acceleration) from which a particle can land on something. */
 const LANDS = 0.8;
+/** A fast, weightless tracer can still cross the glass. Slower decorative streaks remain free. */
+const TRACER_SPEED = 4;
 /** How much of the air's motion each shape takes; the others are signs of light, which no wind moves. */
 const AIRY: Partial<Record<ParticleShape, number>> = { smoke: 0.4, ember: 0.65, feather: 0.8 };
 const AIR_GRIP = 5;
@@ -79,16 +81,22 @@ export class SimulatedSprites {
         const fallen = fall.add(h).toVar();
         position.y.subAssign(how.x.mul(fallen.mul(fallen).sub(fall.mul(fall))).mul(0.5));
         velocity.mulAssign(kept);
-        If(lands.greaterThan(0.5), () => {
+        const spark = is('spark').toVar();
+        const tracer = spark.greaterThan(0.5).and(dot(velocity, velocity).greaterThanEqual(TRACER_SPEED ** 2));
+        If(lands.greaterThan(0.5).or(tracer), () => {
           const total = velocity.sub(vec3(0, how.x.mul(fallen), 0)).toVar();
-          const spark = is('spark');
+          const incoming = total.toVar();
           const reach = look(i).w.mul(0.3);
-          const out = world.collide(was.xyz as V3, { position, velocity: total }, { reach: F32(reach), bounce: F32(spark.mul(0.14).add(0.3)), slide: F32(spark.mul(0.1).add(0.68)) });
+          const out = world.collide(was.xyz as V3, { position, velocity: total }, {
+            elapsed: F32(h), lands: F32(lands), reach: F32(reach),
+            bounce: F32(spark.mul(0.14).add(0.3)), slide: F32(spark.mul(0.1).add(0.68)),
+          });
           If(dot(out, out).greaterThan(0.1), () => {
             velocity.assign(total);
             fallen.assign(0);
-            // each hit costs a part of what is left to live
-            age.addAssign(life.sub(age).max(0).mul(0.1));
+            // Charge a hit once, not every frame the spark slides across a surface.
+            const impact = step(0.35, dot(total.sub(incoming), out));
+            age.addAssign(life.sub(age).max(0).mul(0.1).mul(impact));
           });
         });
         throwV(i).assign(vec4(velocity, life));
@@ -136,7 +144,7 @@ export class SimulatedSprites {
   }
 
   /** What the GPU has to run for this step: the births, then the motion of the living. */
-  prepare(now: number): THREE.ComputeNode[] {
+  prepare(now: number, work: THREE.ComputeNode[]): void {
     this.ring.retire(now);
     const born = this.births.send(this.ring, now);
     const { live, first } = this.ring;
@@ -144,7 +152,8 @@ export class SimulatedSprites {
     this.move.count = live;
     this.first.value = this.drawn.value = first;
     this.sprite.count = live;
-    return [...(born ? [this.spawn] : []), ...(live ? [this.move] : [])];
+    if (born) work.push(this.spawn);
+    if (live) work.push(this.move);
   }
 
   /** Both shaders, for the boot to compile. */

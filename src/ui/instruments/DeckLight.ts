@@ -114,11 +114,12 @@ export class DeckLight {
 
 const BLUR = (px: number, bright: number): string => `blur(${px}px) brightness(${bright})`;
 
-/** Width of the band of light that crosses a print, in artboard px (`.vk-glint` is three of it wide). */
+/** Width of the lit middle third of the gradient, in artboard px. */
 const BAND = 230;
 
 /** How long a print takes to go back into light (`PrintFlux.leave`), in ms. */
 export const LEAVE_MS = 190;
+export const ARRIVE_MS = 480;
 
 /**
  * How light crosses a print: the way it goes, its colour, and the speed of the front that carries it (deck units
@@ -141,6 +142,7 @@ export interface Pass {
  */
 export class PrintFlux {
   private anims: Animation[] = [];
+  private readonly band: HTMLElement;
   private glintAnim: Animation | null = null;
   private phase: 'idle' | 'out' | 'in' = 'idle';
   private pending: (() => void) | null = null;
@@ -152,10 +154,25 @@ export class PrintFlux {
    */
   constructor(
     private readonly parts: HTMLElement[],
-    private readonly glint: HTMLElement,
+    glint: HTMLElement,
     private readonly width: number,
     private readonly scale: number,
-  ) {}
+  ) {
+    // Keep the rounded clip fixed. Translating its child lets the compositor reuse the painted gradient.
+    this.band = document.createElement('span');
+    this.band.className = 'vk-glint__band';
+    // At 100° with transparent stops at 33/67%, even the tallest print (262px)
+    // only lights x=196..494. Keep the original gradient coordinates and travel,
+    // but exclude the empty margins from the moving layer.
+    const full = 3 * BAND;
+    const trim = Math.floor(full / 4);
+    this.band.style.left = `${trim}px`;
+    this.band.style.width = `${full - 2 * trim}px`;
+    this.band.style.backgroundSize = `${full}px 100%`;
+    this.band.style.backgroundPosition = `-${trim}px 0`;
+    this.band.style.backgroundRepeat = 'no-repeat';
+    glint.append(this.band);
+  }
 
   /** Stop everything; what was waiting for the light is applied at once. */
   settle(): void {
@@ -181,7 +198,7 @@ export class PrintFlux {
           { opacity: 1, filter: BLUR(2.5, 1.45), transform: `translateX(${d * 2}px)`, offset: 0.48 },
           { opacity: 1, filter: BLUR(0, 1), transform: 'translateX(0px)' },
         ],
-        { duration: 480, delay: at * 1000, easing: 'cubic-bezier(0.25, 0.7, 0.25, 1)', fill: 'backwards' },
+        { duration: ARRIVE_MS, delay: at * 1000, easing: 'cubic-bezier(0.25, 0.7, 0.25, 1)', fill: 'backwards' },
       ),
     );
     this.sweep(at, pass, 520);
@@ -274,30 +291,30 @@ export class PrintFlux {
    */
   private sweep(at: number, pass: Pass, ms: number): void {
     this.glintAnim?.cancel();
-    this.glint.style.setProperty('--wave', pass.tint);
+    this.band.style.setProperty('--wave', pass.tint);
     // the band's middle runs from half a band before the print to half a band past it
     const w = this.width;
     const [a, b] = pass.dir >= 0 ? [-2 * BAND, w - BAND] : [w - BAND, -2 * BAND];
-    const from = `${a}px 0px`;
-    const to = `${b}px 0px`;
+    const from = `translateX(${a}px)`;
+    const to = `translateX(${b}px)`;
     if (pass.speed) {
       const pxs = pass.speed * this.scale;
       const start = Math.max(0, at - (w + BAND) / 2 / pxs);
-      this.glintAnim = this.glint.animate(
+      this.glintAnim = this.band.animate(
         [
-          { opacity: 1, backgroundPosition: from },
-          { opacity: 1, backgroundPosition: to },
+          { opacity: 1, transform: from },
+          { opacity: 1, transform: to },
         ],
         { duration: ((w + BAND) / pxs) * 1000, delay: start * 1000, easing: 'linear', fill: 'backwards' },
       );
       return;
     }
-    this.glintAnim = this.glint.animate(
+    this.glintAnim = this.band.animate(
       [
-        { opacity: 0, backgroundPosition: from },
+        { opacity: 0, transform: from },
         { opacity: 1, offset: 0.22 },
         { opacity: 1, offset: 0.7 },
-        { opacity: 0, backgroundPosition: to },
+        { opacity: 0, transform: to },
       ],
       { duration: ms, delay: at * 1000, easing: 'cubic-bezier(0.35, 0, 0.25, 1)', fill: 'backwards' },
     );

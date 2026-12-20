@@ -186,6 +186,7 @@ export class ParticlePool {
   private readonly attrs: THREE.InstancedBufferAttribute[];
   private readonly arrays: Float32Array[];
   private cursor = 0;
+  private drawEnd = 0;
   private dirtyFrom = -1;
   private dirtyCount = 0;
   private readonly simTime: THREE.UniformNode<'float', number>;
@@ -236,7 +237,7 @@ export class ParticlePool {
     });
 
     this.sprite = new THREE.Sprite(mat);
-    this.sprite.count = capacity;
+    this.sprite.count = 0;
     this.sprite.frustumCulled = false;
     this.sprite.renderOrder = blend === 'add' ? 22 : 21;
     this.sprite.name = `particles-${blend}`;
@@ -246,6 +247,7 @@ export class ParticlePool {
   emit(p: ParticleRecord): void {
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % this.capacity;
+    this.drawEnd = Math.max(this.drawEnd, i + 1);
     const o = i * 4;
     const [A, B, C, D, E] = this.arrays as [Float32Array, Float32Array, Float32Array, Float32Array, Float32Array];
     A[o] = p.x;
@@ -273,6 +275,7 @@ export class ParticlePool {
 
   /** Kill every particle immediately. */
   clear(): void {
+    this.drawEnd = this.sprite.count = 0;
     const A = this.arrays[0]!;
     for (let i = 0; i < this.capacity; i++) A[i * 4 + 3] = -1e6;
     this.dirtyFrom = 0;
@@ -296,6 +299,16 @@ export class ParticlePool {
 
   /** Upload the slots written since the last frame (call once per frame). */
   flush(): void {
+    // Drop only the dead suffix: slot numbers seed the rotation and determine alpha blending
+    // order. Use the same float32 age as the shader, keeping delayed births and the last live frame.
+    const now = Math.fround(this.simTime.value);
+    while (this.drawEnd) {
+      const w = this.drawEnd * 4 - 1;
+      if (Math.fround(now - this.arrays[0]![w]!) <= this.arrays[1]![w]!) break;
+      this.drawEnd--;
+    }
+    // Three uses a non-instanced draw for count 1 in WebGL. The spare slot is dead.
+    this.sprite.count = this.drawEnd === 1 ? Math.min(2, this.capacity) : this.drawEnd;
     if (this.dirtyFrom < 0) return;
     const from = this.dirtyFrom;
     const count = this.dirtyCount;
@@ -369,7 +382,9 @@ export interface BurstOptions {
 /** What a solid fragment is made of (`print`: a chip of a portrait, with some light of its own). */
 export type Matter = 'stone' | 'glass' | 'metal' | 'print';
 
-const _c = new THREE.Color();
+const _palette: THREE.Color[] = [];
+const _center = new THREE.Vector3();
+const _dir = new THREE.Vector3();
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _t1 = new THREE.Vector3();
@@ -389,26 +404,31 @@ export function toVec3(v: Vec3In, out = new THREE.Vector3()): THREE.Vector3 {
   return out.set(v[0], v[1], v[2]);
 }
 
-/** Random unit vector inside a cone around `dir`. */
-function coneDir(dir: THREE.Vector3, cone: number, out: THREE.Vector3): THREE.Vector3 {
-  const cosMax = Math.cos(Math.min(Math.PI, cone));
+/** Random unit vector inside a cone around +Y; the burst rotates it to the requested direction. */
+function coneDir(cosMax: number, out: THREE.Vector3): THREE.Vector3 {
   const z = cosMax + Math.random() * (1 - cosMax);
   const phi = Math.random() * Math.PI * 2;
   const s = Math.sqrt(Math.max(0, 1 - z * z));
-  out.set(Math.cos(phi) * s, z, Math.sin(phi) * s); // around +Y
-  _q.setFromUnitVectors(UP, dir);
-  return out.applyQuaternion(_q);
+  return out.set(Math.cos(phi) * s, z, Math.sin(phi) * s);
 }
 
-/** Resolve a burst description into individual records. */
-export function* expandBurst(o: BurstOptions): Generator<ParticleRecord> {
-  const center = toVec3(o.at, new THREE.Vector3());
+/** Expand directly into the analytic pool. emit() copies the record before the next particle. */
+export function emitBurst(pool: ParticlePool, o: BurstOptions, count = o.count): void {
+  const center = toVec3(o.at, _center);
   const colors = Array.isArray(o.color) ? (o.color as THREE.ColorRepresentation[]) : [o.color as THREE.ColorRepresentation];
-  const dir = o.velocity?.dir ? toVec3(o.velocity.dir, new THREE.Vector3()).normalize() : UP.clone();
-  const cone = o.velocity?.cone ?? 0.35;
+  for (let k = 0; k < colors.length; k++) (_palette[k] ??= new THREE.Color()).set(colors[k]!);
+  const dir = o.velocity?.dir ? toVec3(o.velocity.dir, _dir).normalize() : UP;
+  _q.setFromUnitVectors(UP, dir);
+  const cone = Math.cos(Math.min(Math.PI, o.velocity?.cone ?? 0.35));
   const axisName = o.ring?.axis ?? 'y';
   _axis.set(axisName === 'x' ? 1 : 0, axisName === 'y' ? 1 : 0, axisName === 'z' ? 1 : 0);
-  for (let i = 0; i < o.count; i++) {
+  const p: ParticleRecord = {
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, r: 0, g: 0, b: 0,
+    life: 0, size: 0, spin: 0, intensity: 0, delay: 0,
+    endScale: o.endScale ?? 0.25, gravity: o.gravity ?? 0, drag: o.drag ?? 0,
+    shape: o.shape ?? 'dot', stretch: o.stretch ?? 0, hot: o.hot ?? 0,
+  };
+  for (let i = 0; i < count; i++) {
     _v.copy(center);
     if (o.ring) {
       const a = Math.random() * Math.PI * 2;
@@ -420,7 +440,7 @@ export function* expandBurst(o: BurstOptions): Generator<ParticleRecord> {
     }
     if (o.spread !== undefined) {
       if (typeof o.spread === 'number') {
-        coneDir(UP, Math.PI, _t2);
+        coneDir(-1, _t2);
         _v.addScaledVector(_t2, Math.cbrt(Math.random()) * o.spread);
       } else {
         _v.x += (Math.random() * 2 - 1) * o.spread[0];
@@ -431,11 +451,11 @@ export function* expandBurst(o: BurstOptions): Generator<ParticleRecord> {
     // velocity
     _d.set(0, 0, 0);
     const speed = rnd(o.velocity?.speed, 0);
-    if (speed !== 0) _d.add(coneDir(dir, cone, _t2).multiplyScalar(speed));
+    if (speed !== 0) _d.add(coneDir(cone, _t2).applyQuaternion(_q).multiplyScalar(speed));
     const radial = rnd(o.velocity?.radial, 0);
     if (radial !== 0) {
       _t2.subVectors(_v, center);
-      if (_t2.lengthSq() < 1e-8) coneDir(UP, Math.PI, _t2);
+      if (_t2.lengthSq() < 1e-8) coneDir(-1, _t2);
       _d.addScaledVector(_t2.normalize(), radial);
     }
     const swirl = rnd(o.velocity?.swirl, 0);
@@ -444,28 +464,21 @@ export function* expandBurst(o: BurstOptions): Generator<ParticleRecord> {
       _t1.crossVectors(_axis, _t2);
       if (_t1.lengthSq() > 1e-8) _d.addScaledVector(_t1.normalize(), swirl);
     }
-    _c.set(colors[(Math.random() * colors.length) | 0]!);
-    yield {
-      x: _v.x,
-      y: _v.y,
-      z: _v.z,
-      vx: _d.x,
-      vy: _d.y,
-      vz: _d.z,
-      life: Math.max(0.02, rnd(o.life)),
-      r: _c.r,
-      g: _c.g,
-      b: _c.b,
-      size: rnd(o.size),
-      endScale: o.endScale ?? 0.25,
-      gravity: o.gravity ?? 0,
-      drag: o.drag ?? 0,
-      shape: o.shape ?? 'dot',
-      spin: rnd(o.spin, 0),
-      stretch: o.stretch ?? 0,
-      intensity: rnd(o.intensity, (o.blend ?? 'add') === 'add' ? 2 : 1),
-      hot: o.hot ?? 0,
-      delay: rnd(o.delay, 0),
-    };
+    const c = _palette[(Math.random() * colors.length) | 0]!;
+    p.x = _v.x;
+    p.y = _v.y;
+    p.z = _v.z;
+    p.vx = _d.x;
+    p.vy = _d.y;
+    p.vz = _d.z;
+    p.r = c.r;
+    p.g = c.g;
+    p.b = c.b;
+    p.life = Math.max(0.02, rnd(o.life));
+    p.size = rnd(o.size);
+    p.spin = rnd(o.spin, 0);
+    p.intensity = rnd(o.intensity, (o.blend ?? 'add') === 'add' ? 2 : 1);
+    p.delay = rnd(o.delay, 0);
+    pool.emit(p);
   }
 }

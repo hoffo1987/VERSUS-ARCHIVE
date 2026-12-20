@@ -780,6 +780,7 @@
   font-weight: 900;
   font-stretch: 125%;
   line-height: 1;
+  text-wrap: balance;
 }
 .va-lobby__or {
   display: flex;
@@ -1626,9 +1627,6 @@
   height: 5px;
   background: linear-gradient(90deg, #B8862C, var(--gold), #F6D88A, var(--gold), #B8862C);
 }
-.va-hud[data-gallery='1'] .va-mythic {
-  left: calc((var(--hud-w) - (clamp(360px, 34vw, 560px) + 16px)) / 2);
-}
 .va-mythic__seal {
   display: grid;
   place-items: center;
@@ -2366,14 +2364,16 @@
 }
 .va-duel.is-lose {
   transform: scale(0.94);
-  filter: saturate(0.25) brightness(0.55);
+  filter: saturate(0.3) brightness(0.85);
 }
 
 .va-stamp {
   position: absolute;
-  left: 50%;
-  top: calc(var(--va-duel-y) - 6px);
-  translate: -50% 0;
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  bottom: calc(100% - var(--va-duel-y) + 24px);
+  transform-origin: center bottom;
   z-index: 6;
   display: flex;
   flex-direction: column;
@@ -2812,6 +2812,14 @@
 }
 
 /* ══ archive (gallery): ivory panel on the right ═══════════════ */
+.va-hud {
+  /* Gallery.shift() uses this same footprint to centre the pedestal in the remaining space. */
+  --archive-w: clamp(360px, 44vw, 760px);
+  --archive-stage: calc(var(--hud-w) - var(--archive-w) - 16px);
+}
+.va-hud[data-gallery='1'] .va-mythic {
+  left: calc(var(--archive-stage) / 2);
+}
 .va-gallery {
   position: absolute;
   top: 16px;
@@ -2821,13 +2829,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: clamp(360px, 34vw, 560px);
+  width: var(--archive-w);
   padding: 14px 14px 12px;
 }
 .va-gallery__head {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
 }
 .va-gallery__top {
   display: flex;
@@ -2871,7 +2880,8 @@
 .va-gallery__filters {
   display: flex;
   flex-direction: column;
-  gap: inherit;
+  grid-column: 1 / -1;
+  gap: 6px;
 }
 .va-pills {
   display: flex;
@@ -2985,9 +2995,17 @@
   color: var(--ink-3);
 }
 .va-gallery__det {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 10px;
+}
+.va-gallery__bars,
+.va-gallery__sealed {
+  grid-column: 1 / -1;
+}
+.va-gallery__det:has(> .va-gallery__sealed:not(.va-hidden)) > .va-gallery__bars {
+  display: none;
 }
 .va-gallery__id {
   display: grid;
@@ -3043,14 +3061,18 @@
 }
 .va-gallery__bars {
   display: grid;
-  gap: 3px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
 }
 .va-gbar {
   display: grid;
-  grid-template-columns: 18px 96px minmax(0, 1fr) 30px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
-  min-height: 22px;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 3px;
+  border-radius: 6px;
+  background: rgb(23 24 28 / 0.05);
 }
 .va-gbar__ico .va-ico {
   width: 17px;
@@ -3058,12 +3080,14 @@
   color: var(--ink-3);
 }
 .va-gbar__word {
-  font-size: var(--t-small);
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink-2);
 }
 .va-gbar__track {
-  height: 8px;
+  width: 100%;
+  height: 4px;
+  order: 1;
   border-radius: 4px;
   background: rgb(23 24 28 / 0.1);
   box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.15);
@@ -3094,15 +3118,142 @@
 
 .va-gallery__det-act {
   display: flex;
+  grid-area: 1 / 2;
   gap: 8px;
 }
 .va-gallery__det-act .va-gallery__play {
   flex: 1 1 auto;
   width: auto;
 }
-/* previous / «Tutti i personaggi» / next: the «Lastra» state of a phone only (phone.css); here grid and card share the panel */
+/* previous / «Tutti i personaggi» / next: the «Lastra» state of a phone only (phone.css) */
 .va-gallery__nav {
   display: none;
+}
+
+/* Keep the file in the index on very narrow desktops. Phones have two separate views in phone.css. */
+:root:not([data-form^='phone']) .va-gallery {
+  .va-pill {
+    flex: 1;
+    justify-content: center;
+    padding: 0 6px;
+  }
+  .va-grid {
+    grid-template-columns: repeat(auto-fill, minmax(clamp(72px, 9vh, 86px), 1fr));
+    min-height: 0;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding: 6px;
+    margin: 0 -6px;
+    gap: 11px;
+  }
+  .va-thumb__img {
+    aspect-ratio: 5 / 6;
+  }
+  .va-thumb__name {
+    margin-block: auto;
+  }
+  .va-gallery__detail {
+    container-type: inline-size;
+  }
+  .va-gallery__sealed {
+    font-size: var(--t-small);
+    text-align: center;
+    color: var(--ink-2);
+  }
+  .va-gbar__ico {
+    display: none;
+  }
+  @container (max-width: 600px) {
+    .va-gallery__det-act .va-key {
+      width: 48px;
+      height: 48px;
+      padding: 0;
+    }
+    .va-gallery__det-act .va-key > :is(span, kbd) {
+      display: none;
+    }
+    .va-gbar__ico {
+      display: block;
+    }
+    .va-gbar__word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+  @container (max-width: 400px) {
+    .va-gallery__id {
+      gap: 8px;
+    }
+    .va-gallery__series .va-code {
+      display: none;
+    }
+  }
+  @media (max-height: 579px) {
+    .va-thumb__img {
+      aspect-ratio: 1;
+    }
+    .va-gallery__face {
+      width: 42px;
+    }
+    .va-gallery__idtext {
+      gap: 1px;
+    }
+    .va-gbar {
+      padding: 2px;
+      gap: 1px;
+    }
+    .va-gbar__val {
+      line-height: 1;
+    }
+  }
+  @media (max-width: 1119px) {
+    .va-gallery__top {
+      gap: 8px;
+    }
+    .va-gallery__search::placeholder {
+      font-size: 14px;
+    }
+    .va-gallery__close {
+      width: 44px;
+      padding: 0;
+    }
+    .va-gallery__close > :is(span, kbd) {
+      display: none;
+    }
+    .va-gallery__title {
+      font-size: 20px;
+    }
+  }
+  @media (min-width: 760px) {
+    /* A dedicated file below the pedestal. It does not change the grid's height or scroll position. */
+    .va-gallery__detail {
+      position: absolute;
+      bottom: 0;
+      right: calc(100% + var(--archive-stage) / 2);
+      translate: 50% 0;
+      width: min(720px, var(--archive-stage) - 32px);
+      background: var(--surf-ivory);
+      box-shadow: var(--sh-ivory);
+    }
+    .va-gallery__detail:has(.va-gallery__det.va-hidden) {
+      width: min(470px, var(--archive-stage) - 32px);
+      background: var(--surf-enamel);
+      box-shadow: var(--sh-enamel);
+    }
+    .va-gallery__hint {
+      padding: 2px;
+      color: var(--paper);
+    }
+  }
+}
+@media (min-width: 760px) {
+  :root:not([data-form^='phone']) .va-hud[data-cinema='1'] .va-gallery__detail {
+    visibility: hidden;
+  }
 }
 
 /* ══ compact density (short screens: ≤ 780 px tall) ═══════════ */

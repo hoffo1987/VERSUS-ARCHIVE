@@ -1,15 +1,31 @@
 #!/usr/bin/env node
 /**
  * Balance simulation on the pure game logic (no rendering):
- *   node scripts/sim-balance.mjs [matches=2000] [--no-swap]
+ *   node scripts/sim-balance.mjs [matches=2000] [--no-swap] [--details]
  * Plays CPU vs CPU matches through GameState + CpuOpponent and reports first-player
  * advantage, sudden-death rate, ties, reroll / swap usage, modifiers and invariants.
  */
 import { createServer } from 'vite';
 
-const N = Number(process.argv[2] ?? 2000);
+const N = Number(process.argv.slice(2).find((arg) => !arg.startsWith('--')) ?? 2000);
+if (!Number.isSafeInteger(N) || N < 1) throw new Error('Expected a positive match count');
 const NO_SWAP = process.argv.includes('--no-swap');
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const details = process.argv.includes('--details');
+// Each side counts as one appearance, including ties. No weighting by round points.
+const duels = { rarity: {}, medium: {}, rarityByModifier: {}, character: {} };
+function record(group, key, winner, seat) {
+  const row = group[key] ??= { played: 0, wins: 0, ties: 0 };
+  row.played++;
+  if (winner === seat) row.wins++;
+  if (winner === null) row.ties++;
+}
+const server = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+  appType: 'custom',
+  logLevel: 'error',
+});
 try {
   const { GameState } = await server.ssrLoadModule('/src/game/GameState.ts');
   const { CpuOpponent } = await server.ssrLoadModule('/src/game/CpuOpponent.ts');
@@ -65,6 +81,15 @@ try {
     while (!gs.showdownDone) {
       const r = gs.nextRound();
       if (r.winner === null) stats.roundTies++;
+      if (details) {
+        const byRarity = duels.rarityByModifier[gs.modifier] ??= {};
+        r.characters.forEach((c, seat) => {
+          record(duels.rarity, c.rarity, r.winner, seat);
+          record(duels.medium, c.medium, r.winner, seat);
+          record(byRarity, c.rarity, r.winner, seat);
+          record(duels.character, c.id, r.winner, seat);
+        });
+      }
     }
     if (gs.finishShowdown() === 'SUDDEN_DEATH') {
       stats.sudden++;
@@ -105,6 +130,7 @@ try {
         avgWinnerScore: avg(stats.winnerScore),
         clutchFound: pct(stats.clutchFound),
         invariantFailures: stats.invariantFailures.slice(0, 10),
+        ...(details && { duels }),
       },
       null,
       2,

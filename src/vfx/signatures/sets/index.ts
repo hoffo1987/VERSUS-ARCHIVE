@@ -1,4 +1,5 @@
 import type { SignatureSet } from '../kit';
+export { entranceFor } from '../../entrances';
 import halftone from './halftone';
 import halftoneB from './halftone-b';
 import impact from './impact';
@@ -23,6 +24,9 @@ import deltaLightning from './delta-lightning';
 import deltaHalftone from './delta-halftone';
 import deltaFlame from './delta-flame';
 import deltaStealth from './delta-stealth';
+import cult from './cult';
+import rare from './rare';
+import epic from './epic';
 
 /** Every signature of the archive, keyed by roster id (contract and toolkit in ../kit.ts). */
 export const SIGNATURES: Readonly<SignatureSet> = Object.freeze({
@@ -50,4 +54,7 @@ export const SIGNATURES: Readonly<SignatureSet> = Object.freeze({
   ...deltaHalftone,
   ...deltaFlame,
   ...deltaStealth,
+  ...cult,
+  ...rare,
+  ...epic,
 });

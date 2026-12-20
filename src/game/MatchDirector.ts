@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
+import { formFactor, onFormFactor } from '../engine/formFactor';
 import type { RendererManager } from '../engine/RendererManager';
 import type { SceneManager, SlotAnchor } from '../engine/SceneManager';
 import type { SlabFactory, Slab } from '../engine/SlabFactory';
@@ -10,8 +11,8 @@ import {
   PLAYER_COLORS,
   PRESENT_BOB,
   PRESENT_LEAN,
-  PRESENT_LIFT,
-  PRESENT_TILT,
+  PRESENT_SCALE,
+  presentationPose,
   pedestalAnchor,
   slotCenter,
   type PlayerId,
@@ -67,6 +68,8 @@ class Cancelled extends Error {
 }
 
 const emptyRow = (): (Slab | null)[] => [null, null, null, null, null, null, null];
+/** The six specimens that table-wide effects can shake in the archive. */
+export const GALLERY_PROPS = ROSTER.filter((_, i) => i % 23 === 5).slice(0, 6);
 
 /** An online room being played on this screen. */
 interface OnlineRun {
@@ -173,14 +176,25 @@ export class MatchDirector {
         this.preInspectCharId = null;
       }
     };
+    this.inspect.onReturn = (slab) => {
+      // The device may have rotated while inspecting either a slot or the pedestal.
+      if (!this.pedestalSlab || this.input.kind !== 'place') return;
+      this.poseDraftSlab(this.pedestalSlab, null, 0.3);
+      if (slab === this.pedestalSlab) this.bobPedestal(slab, 0);
+    };
     d.hud.inspectUi.onAction = (a) => {
-      if (a === 'close') void this.closeInspect();
+      if (a === 'close') void this.inspect.close();
       else if (a === 'flip') this.inspect.flip();
       else this.inspect.reset();
     };
     // the gallery panel is sized from the UI scale: re-centre the pedestal beside it on resize
     d.rm.onResize(() => {
       if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
+    });
+    onFormFactor(() => {
+      if (this.gs.phase === 'DRAFT_PLACE' && this.pedestalSlab && !this.inspect.active && !d.entrance.active) {
+        this.poseDraftSlab(this.pedestalSlab, this.hovered, 0.35);
+      }
     });
     this.synergy = new SynergyEngine(d.sm.fxRoot, d.audio);
     this.showdown = new Showdown(d.vfx, d.hud, this.synergy, this.slabs);
@@ -554,8 +568,8 @@ export class MatchDirector {
     const ps = this.pedestalSlab;
     if (!ps || this.inspect.active || this.gs.phase !== 'DRAFT_PLACE' || this.input.kind !== 'place') return;
     const k = 1 - Math.exp(-6 * dt);
-    const yaw = hovering ? THREE.MathUtils.clamp(this.ndc.x, -1, 1) * 0.2 : 0;
-    const pitch = hovering ? THREE.MathUtils.clamp(this.ndc.y, -1, 1) * -0.09 : 0;
+    const yaw = hovering ? THREE.MathUtils.clamp(this.ndc.x, -1, 1) * 0.13 : 0;
+    const pitch = hovering ? THREE.MathUtils.clamp(this.ndc.y, -1, 1) * -0.055 : 0;
     const r = ps.body.rotation;
     r.y += (yaw - r.y) * k;
     r.x += (pitch - r.x) * k;
@@ -595,28 +609,12 @@ export class MatchDirector {
       if (!silent) this.d.audio.play('ui_hover', { volume: 0.45 });
       this.synergy.highlight(slot.player, slot.index);
       this.d.hud.previewSlot(slot.index);
-      // the pedestal slab leans towards the hovered slot: faces it, rolls into it, drifts a hair its way
-      const ps = this.pedestalSlab;
-      if (ps && this.gs.phase === 'DRAFT_PLACE') {
-        const base = pedestalAnchor();
-        const dx = slot.center.x - base.x;
-        const dz = slot.center.z - base.z;
-        const L = PRESENT_LEAN;
-        const yaw = THREE.MathUtils.clamp(Math.atan2(dx, L.reach) * L.yawGain, -L.yawMax, L.yawMax);
-        const lean = { duration: 0.35, ease: 'power2.out', overwrite: 'auto' as const };
-        gsap.to(ps.group.rotation, { x: PRESENT_TILT - dz * L.pitch, y: yaw, z: -Math.sign(dx) * L.roll, ...lean });
-        gsap.to(ps.group.position, { x: base.x + dx * L.driftX, z: base.z + dz * L.driftZ, ...lean });
-      }
     } else {
       this.synergy.highlight(null, null);
       this.d.hud.previewSlot(null);
-      const ps = this.pedestalSlab;
-      if (ps && this.gs.phase === 'DRAFT_PLACE') {
-        const base = pedestalAnchor();
-        const back = { duration: 0.4, ease: 'power2.out', overwrite: 'auto' as const };
-        gsap.to(ps.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, ...back });
-        gsap.to(ps.group.position, { x: base.x, z: base.z, ...back });
-      }
+    }
+    if (this.pedestalSlab && this.gs.phase === 'DRAFT_PLACE' && !this.inspect.active) {
+      this.poseDraftSlab(this.pedestalSlab, slot, slot ? 0.35 : 0.4);
     }
   }
 
@@ -680,19 +678,13 @@ export class MatchDirector {
     this.inspect.open(slab);
   }
 
-  private async closeInspect(): Promise<void> {
-    const slab = this.inspect.slab;
-    await this.inspect.close();
-    // the card on the pedestal floats again
-    if (slab && slab === this.pedestalSlab && this.input.kind === 'place') this.bobPedestal(slab, 0);
-  }
-
   /* ──────────────────────────────────────────────────────────────
      Table housekeeping
      ────────────────────────────────────────────────────────────── */
   private clearTable(): void {
     this.inspect.abort();
     this.d.factory.discardPrepared();
+    this.d.entrance.discardPrepared();
     for (const row of this.slabs) {
       row.forEach((s, i) => {
         if (s) {
@@ -807,23 +799,29 @@ export class MatchDirector {
     void this.sm.rig.goTo('gallery', { duration: 1.4, ease: 'power3.inOut' });
     this.d.hud.hideTitle();
     this.d.hud.openGallery();
-    // a few specimens on the table so table-wide effects have something to shake
-    const pick = ROSTER.filter((_, i) => i % 23 === 5).slice(0, 6);
-    void this.d.factory.preload(pick).then(() => {
-      if (!this.inGallery) return;
-      pick.forEach((c, i) => {
-        const s = this.d.factory.create(c);
-        const p = (i % 2) as PlayerId;
-        const slot = [1, 4, 2][Math.floor(i / 2)]!;
-        snapToSlot(s, p, slot);
-        this.sm.slabRoot.add(s.group);
-        this.sm.slots[p][slot]!.occupied = true;
-        this.sm.slots[p][slot]!.setState('filled');
-        this.sm.slots[p][slot]!.dock(0);
-        s.setDim(0.25, 0.01);
-        this.galleryProps.push(s);
-      });
-    });
+    void this.dressGallery(this.galleryProps);
+  }
+
+  /** Spread the six specimens and their texture uploads across the camera move. A reopened gallery owns a new list. */
+  private async dressGallery(props: Slab[]): Promise<void> {
+    for (const [i, c] of GALLERY_PROPS.entries()) {
+      if (props !== this.galleryProps) return;
+      const s = await this.d.factory.createPrinted(c);
+      if (props !== this.galleryProps) {
+        s.dispose();
+        return;
+      }
+      const p = (i % 2) as PlayerId;
+      const slot = [1, 4, 2][Math.floor(i / 2)]!;
+      snapToSlot(s, p, slot);
+      this.sm.slabRoot.add(s.group);
+      const anchor = this.sm.slots[p][slot]!;
+      anchor.occupied = true;
+      anchor.setState('filled');
+      anchor.dock(0);
+      s.setDim(0.25, 0.01);
+      props.push(s);
+    }
   }
 
   async playGallery(id: string): Promise<void> {
@@ -835,11 +833,11 @@ export class MatchDirector {
     this.d.hud.galleryPlaying(c);
     const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
     // the archive shows a file in full only once that character has fought in a showdown on this device
-    slab.setSealed(!isUnsealed(c.id));
     if (token !== this.session || !this.inGallery) {
       slab.dispose();
       return;
     }
+    slab.setSealed(!isUnsealed(c.id));
     if (this.pedestalSlab) this.pedestalSlab.dispose();
     this.pedestalSlab = slab;
     this.d.factory.trim([c.imagePath, ...this.galleryProps.map((s) => s.spec.imagePath)]);
@@ -920,13 +918,16 @@ export class MatchDirector {
     // (idle-paced) so loading never competes with a reveal; the next pedestal slab compiles meanwhile
     await this.d.factory.preload([...onTable, ...(next ? [next] : []), ...deck.main.slice(gs.drawIndex + 1, gs.drawIndex + 2)]);
     live();
-    if (onTable.length) this.restoreTable();
+    if (onTable.length) await this.restoreTable(live);
     if (next && !gs.draftDone) {
       this.d.factory.prepare(next);
+      this.d.entrance.prepare(next);
       this.d.music?.prefetchCharacter(next.id);
     }
     void this.d.factory.stream([...deck.main.slice(gs.drawIndex + 2), ...deck.spares]);
-    for (const c of [...deck.main.slice(gs.drawIndex), ...deck.spares]) void this.d.entrance.load(c);
+    // The shared signatures are one import. Cinematic chunks and portrait crops
+    // follow the upcoming draws instead of competing with the opening camera move.
+    if (!gs.draftDone) void this.d.entrance.loadSignatures();
 
     this.d.music?.stopCharacter(0.3);
     this.d.music?.playPhase('draft');
@@ -948,24 +949,35 @@ export class MatchDirector {
     await this.runShowdown(live);
   }
 
-  /** Put every placed slab back in its slot at once (online match restored after a reload). */
-  private restoreTable(): void {
-    for (const p of [0, 1] as PlayerId[]) {
-      this.gs.player(p).team.forEach((c, i) => {
-        if (!c) return;
-        const s = this.d.factory.create(c);
-        // categories already fought before the reload keep their seal broken
-        if (this.gs.phase === 'VICTORY' || this.gs.phase === 'SUDDEN_DEATH' || i < this.gs.rounds.length) s.setSealed(false);
-        snapToSlot(s, p, i);
-        this.sm.slabRoot.add(s.group);
-        this.slabs[p][i] = s;
-        const anchor = this.sm.slots[p][i]!;
-        anchor.occupied = true;
-        anchor.setState('filled');
-        anchor.dock(0);
-      });
-      this.synergy.sync(p, this.gs.synergy(p), false);
+  /** Stage a reconnect off-scene. Publish both teams in one frame, after their shaders are ready. */
+  private async restoreTable(live: () => void): Promise<void> {
+    const staged: { slab: Slab; p: PlayerId; i: number }[] = [];
+    try {
+      for (const p of [0, 1] as PlayerId[]) {
+        for (const [i, c] of this.gs.player(p).team.entries()) {
+          if (!c) continue;
+          const slab = await this.d.factory.createReady(c);
+          staged.push({ slab, p, i });
+          live();
+          // Categories already fought before the reload keep their seal broken.
+          if (this.gs.phase === 'VICTORY' || this.gs.phase === 'SUDDEN_DEATH' || i < this.gs.rounds.length) slab.setSealed(false);
+          else this.d.factory.primeFooter(slab);
+          snapToSlot(slab, p, i);
+        }
+      }
+    } catch (err) {
+      for (const { slab } of staged) slab.dispose();
+      throw err;
     }
+    for (const { slab, p, i } of staged) {
+      this.sm.slabRoot.add(slab.group);
+      this.slabs[p][i] = slab;
+      const anchor = this.sm.slots[p][i]!;
+      anchor.occupied = true;
+      anchor.setState('filled');
+      anchor.dock(0);
+    }
+    for (const p of [0, 1] as PlayerId[]) this.synergy.sync(p, this.gs.synergy(p), false);
   }
 
   private async announceModifier(): Promise<void> {
@@ -996,7 +1008,13 @@ export class MatchDirector {
 
   private async reveal(c: CharacterEntry, live: () => void): Promise<Slab> {
     const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
-    live();
+    // A cancelled session no longer has a table to own a slab that finished loading late.
+    try {
+      live();
+    } catch (err) {
+      slab.dispose();
+      throw err;
+    }
     if (this.pedestalSlab) this.pedestalSlab.dispose();
     this.pedestalSlab = slab;
     const tableSlabs = this.slabs.flat().filter((s): s is Slab => !!s);
@@ -1015,12 +1033,25 @@ export class MatchDirector {
     return slab;
   }
 
+  /** One rest pose for the entrance, hover, rotation of the device and return from inspection. */
+  private poseDraftSlab(slab: Slab, slot: SlotAnchor | null, duration: number): void {
+    const portrait = formFactor() === 'phone-portrait';
+    const base = presentationPose(portrait);
+    const dx = slot ? slot.center.x - PEDESTAL.x : 0;
+    const dz = slot ? slot.center.z - PEDESTAL.z : 0;
+    const L = PRESENT_LEAN;
+    const yaw = THREE.MathUtils.clamp(Math.atan2(dx, L.reach) * L.yawGain, -L.yawMax, L.yawMax);
+    const move = { duration, ease: 'power2.out', overwrite: 'auto' as const };
+    const g = slab.group;
+    gsap.to(g.position, { x: base.x + dx * L.driftX, y: base.y, z: base.z + dz * L.driftZ, ...move });
+    gsap.to(g.rotation, { x: base.rx - dz * L.pitch, y: base.ry + yaw, z: base.rz - Math.sign(dx) * L.roll, ...move });
+    if (g.scale.x !== PRESENT_SCALE) gsap.to(g.scale, { x: PRESENT_SCALE, y: PRESENT_SCALE, z: PRESENT_SCALE, ...move });
+  }
+
   /** After the entrance: tilt the slab towards the overhead camera and let it float. */
   private presentOnPedestal(slab: Slab): void {
     killSlabTweens(slab);
-    const base = pedestalAnchor();
-    gsap.to(slab.group.position, { x: base.x, y: base.y + PRESENT_LIFT, z: base.z, duration: 0.6, ease: 'power2.out' });
-    gsap.to(slab.group.rotation, { x: PRESENT_TILT, y: 0, z: 0, duration: 0.6, ease: 'power2.out' });
+    this.poseDraftSlab(slab, null, 0.6);
     this.bobPedestal(slab, 0.6);
     // the stage comes up under it
     this.sm.pedestal.present(true);
@@ -1040,7 +1071,7 @@ export class MatchDirector {
     let c = gs.phase === 'DRAFT_DRAW' ? gs.draw() : gs.current!;
     let slab = await this.reveal(c, live);
     if (gs.phase === 'DRAFT_REVEAL') gs.revealDone();
-    this.prepareUpcoming();
+    void this.prepareUpcoming();
 
     for (;;) {
       this.presentOnPedestal(slab);
@@ -1063,15 +1094,27 @@ export class MatchDirector {
       this.d.hud.update(gs);
       slab = await this.reveal(c, live);
       gs.revealDone();
-      this.prepareUpcoming();
+      void this.prepareUpcoming();
     }
   }
 
   /** Build + precompile the next pedestal slabs (next draw, next reroll spare) while the player decides. */
-  private prepareUpcoming(): void {
-    for (const next of this.gs.upcoming(1)) {
+  private async prepareUpcoming(): Promise<void> {
+    const session = this.session;
+    const current = this.pedestalSlab;
+    const upcoming = this.gs.upcoming(1);
+    for (const next of upcoming) this.d.music?.prefetchCharacter(next.id);
+    // Show the controls first. A quick choice, reroll or quit cancels speculative work.
+    // A card requested before its turn here goes straight through createReady().
+    await this.d.rm.afterFrame();
+    if (session !== this.session || current !== this.pedestalSlab) return;
+    for (const candidate of this.gs.upcoming(2)) this.d.entrance.prepare(candidate);
+    for (const [index, next] of upcoming.entries()) {
+      if (index > 0) {
+        await this.d.rm.afterFrame();
+        if (session !== this.session || current !== this.pedestalSlab) return;
+      }
       this.d.factory.prepare(next);
-      this.d.music?.prefetchCharacter(next.id);
     }
   }
 
@@ -1136,6 +1179,7 @@ export class MatchDirector {
     // online: the draft is complete, both screens report the same state (desync check)
     if (this.online && this.gs.phase === 'FINAL_SWAP') this.online.lock.syncPoint('draft');
     this.slabs[player][slot] = slab;
+    this.d.factory.primeFooter(slab);
     const anchor = this.sm.slots[player][slot]!;
     anchor.occupied = true;
     // the landing target stays lit (and flares) while the slab flies in: click, key or CPU alike

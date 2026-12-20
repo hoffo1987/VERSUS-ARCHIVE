@@ -26,6 +26,7 @@ import {
   vec3,
   vec4,
 } from 'three/tsl';
+import type { DuelFlow } from '../sim/flow';
 import { VOLUME_NOISE_SIZE, bakeVolumeNoise } from './noise';
 
 /**
@@ -150,10 +151,29 @@ export interface Sample {
 export interface MarchSpec {
   /** steps across the box (the loop is unrolled by the compiler: keep it modest) */
   steps: number;
-  /** what the field is at a local point (−0.5…0.5 on each axis). */
-  sample: (p: V3) => Sample;
+  air?: DuelFlow | null;
+  /** Local point in the box, with the air's local displacement and heat when simulated. */
+  sample: (p: V3, drift?: V4) => Sample;
   /** optional: a far limit for the ray in local units (e.g. an opaque sphere inside), given eye and direction */
   stop?: (eye: V3, dir: V3) => Float;
+}
+
+/** Backtrace a short distance in the air. Three reads per clipped ray, independent of the march count. */
+function rayFlow(air: DuelFlow, eye: V3, dir: V3, start: Float, span: Float): (k: Float) => V4 {
+  const at = (t: Float): V4 => {
+    const world = modelWorldMatrix.mul(vec4(eye.add(dir.mul(t)), 1)).xyz;
+    const wind = air.sample(world).toVar();
+    // Keep velocity magnitude through non-uniform scale. Limit travel while the box is growing from zero.
+    const local = modelWorldMatrixInverse.mul(vec4(wind.xyz, 0)).xyz;
+    return vec4(local.mul(0.065).clamp(-0.09, 0.09), wind.w).toVar();
+  };
+  const a = at(start);
+  const m = at(start.add(span.mul(0.5)));
+  const b = at(start.add(span));
+  // Two linear segments, k = -1 at entry, 0 in the middle and 1 at the far end.
+  const slope = b.sub(a).mul(0.5).toVar();
+  const bend = a.add(b).mul(0.5).sub(m).toVar();
+  return (k) => m.add(slope.mul(k)).add(bend.mul(abs(k)));
 }
 
 const _m = new THREE.Matrix4();
@@ -256,15 +276,17 @@ export function marchMaterial(spec: MarchSpec, amp: Float): { material: THREE.Me
     // interleaved gradient noise, turned every frame under TRAA
     const ign = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
     const j = fract(ign.add(turn));
+    const drift = spec.air ? rayFlow(spec.air, eye, dir, t0, span) : undefined;
 
     const T = float(1).toVar();
     const C = vec3(0).toVar();
     Loop({ start: 0, end: N, type: 'int', condition: '<' }, ({ i }) => {
-      const t = t0.add(ds.mul(float(i).add(j)));
+      const stepIndex = float(i).add(j);
+      const t = t0.add(ds.mul(stepIndex));
       const p = eye.add(dir.mul(t)).toVar();
       // the field fades out before the box's faces: no volume ever shows the box it is drawn in
       const fade = smoothstep(0.5, 0.43, max(max(abs(p.x), abs(p.y)), abs(p.z)));
-      const s = spec.sample(p);
+      const s = spec.sample(p, drift?.(stepIndex.mul(2 / N).sub(1)));
       const a = float(1).sub(exp(s.sigma.mul(fade).mul(dsW).negate()));
       C.addAssign(s.light.mul(a).mul(T));
       if (s.emit) C.addAssign(s.emit.mul(fade).mul(dsW).mul(T));

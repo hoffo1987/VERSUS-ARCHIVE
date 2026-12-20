@@ -14,6 +14,9 @@ import {
   min,
   length,
   uniform,
+  uniformArray,
+  varying,
+  instanceIndex,
   uv,
   positionWorld,
   positionView,
@@ -161,7 +164,7 @@ export function proceduralBump(height: FloatNode, scale: number | FloatNode = 1)
  * Hot-core tint for a lit colour: the colour itself, bleached toward warm white only as far as its own
  * luminance allows — warm-white lenses go white-hot, vermilion / cobalt stay saturated.
  */
-function hotTint(c: THREE.UniformNode<'color', THREE.Color>) {
+function hotTint(c: THREE.Node<'color'>) {
   return mix(c, vec3(1.0, 0.96, 0.9), luminance(c).mul(0.6).clamp(0.0, 0.6));
 }
 
@@ -551,14 +554,6 @@ export function dialDiscMaterial(legend: THREE.Texture): THREE.MeshPhysicalNodeM
 const GLASS_DEPTH = 0.05;
 const GLASS_VIAS = 16;
 
-export interface CircuitGlassHandle {
-  material: THREE.MeshPhysicalNodeMaterial;
-  /** Emissive level of the circuit: 1.6 idle, 4.2 on the active slot (the pack's values). */
-  level: THREE.UniformNode<'float', number>;
-  /** Breathing speed (rad/s), 0 = steady. */
-  pulse: THREE.UniformNode<'float', number>;
-}
-
 /** Region of a well's pane kept clear for its legend, in world units from the pane's centre (z < 0 = back). */
 export interface GlassQuietZone {
   /** The dial ring around the key digit. */
@@ -585,14 +580,15 @@ export function circuitGlassMaterial(
   size: { w: number; h: number },
   ambient: THREE.UniformNode<'float', number>,
   quiet: GlassQuietZone,
-): CircuitGlassHandle {
+  drive: Vec2Node,
+): THREE.MeshPhysicalNodeMaterial {
   const t = tableTextures();
   const maps =
     player === 0
       ? { albedo: t.glassP1Albedo, normal: t.glassP1Normal, orm: t.glassP1Orm, emissive: t.glassP1Emissive }
       : { albedo: t.glassP2Albedo, normal: t.glassP2Normal, orm: t.glassP2Orm, emissive: t.glassP2Emissive };
-  const level = uniform(1.6);
-  const pulse = uniform(0);
+  const level = drive.x;
+  const pulse = drive.y;
   const m = new THREE.MeshPhysicalNodeMaterial({
     metalness: 0.08,
     roughness: 0.2,
@@ -659,7 +655,7 @@ export function circuitGlassMaterial(
   const used = wearAt(positionWorld.xz.mul(1.35));
   m.clearcoatRoughnessNode = float(0.05).add(used.r.mul(0.42)).add(used.g.mul(0.16)).clamp(0.04, 0.5);
   m.name = 'circuit-glass';
-  return { material: m, level, pulse };
+  return m;
 }
 
 /**
@@ -670,7 +666,7 @@ export function slotSpillMaterial(
   player: 0 | 1,
   half: { x: number; z: number },
   margin: number,
-  level: THREE.UniformNode<'float', number>,
+  level: FloatNode,
   ambient: THREE.UniformNode<'float', number>,
 ): THREE.MeshBasicNodeMaterial {
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -970,6 +966,32 @@ export interface EmissiveHandle {
   pulse: THREE.UniformNode<'float', number>;
 }
 
+/** A bank of identical lamps has one shader. Their independent animation targets remain stable for GSAP. */
+export class Lamp {
+  readonly color: THREE.Color;
+  constructor(hex: string, public level: number, public pulse = 0) {
+    this.color = new THREE.Color(hex);
+  }
+}
+
+/** Read the animation targets directly when three updates the uniform buffer, once per draw. */
+export function lampDrive(lamps: readonly Lamp[]): Vec2Node {
+  const values = lamps.map((lamp) => ({
+    get x() { return lamp.level; },
+    get y() { return lamp.pulse; },
+  }));
+  return varying(uniformArray<'vec2'>(values, 'vec2').element(instanceIndex));
+}
+
+function lampColor(lamps: readonly Lamp[]): THREE.Node<'color'> {
+  return varying(uniformArray<'color'>(lamps.map((lamp) => lamp.color), 'color').element(instanceIndex));
+}
+
+export function ledBankMaterial(lamps: readonly Lamp[]): THREE.MeshPhysicalNodeMaterial {
+  const drive = lampDrive(lamps);
+  return opticalLens(lampColor(lamps), drive.x, drive.y);
+}
+
 /**
  * Diffused optical LED / indicator lens material driven by uniforms (colour, intensity, pulse speed).
  * Unlit modules look like smoked acrylic/glass jewels with specular clearcoat; lit modules gain a hot,
@@ -979,6 +1001,10 @@ export function emissiveMaterial(hex: string, intensity = 1, pulseSpeed = 0): Em
   const cU = uniform(new THREE.Color(hex));
   const iU = uniform(intensity);
   const pU = uniform(pulseSpeed);
+  return { material: opticalLens(cU, iU, pU), color: cU, intensity: iU, pulse: pU };
+}
+
+function opticalLens(cU: THREE.Node<'color'>, iU: FloatNode, pU: FloatNode): THREE.MeshPhysicalNodeMaterial {
   const m = new THREE.MeshPhysicalNodeMaterial({
     metalness: 0.05,
     roughness: 0.22,
@@ -997,21 +1023,15 @@ export function emissiveMaterial(hex: string, intensity = 1, pulseSpeed = 0): Em
     .mul(core.mul(0.32).add(0.82))
     .add(hotTint(cU).mul(core.pow(3.0)).mul(iU.mul(0.14)).mul(active).mul(pulseMix));
   m.name = 'emissive';
-  return { material: m, color: cU, intensity: iU, pulse: pU };
-}
-
-export interface GlowHandle {
-  material: THREE.MeshBasicNodeMaterial;
-  color: THREE.UniformNode<'color', THREE.Color>;
-  opacity: THREE.UniformNode<'float', number>;
-  pulse: THREE.UniformNode<'float', number>;
+  return m;
 }
 
 /** Additive frame glow drawn as a precision rectangular ring + corner brackets (uv-space) — slot highlights. */
-export function slotGlowMaterial(hex: string): GlowHandle {
-  const cU = uniform(new THREE.Color(hex));
-  const oU = uniform(0);
-  const pU = uniform(0);
+export function slotGlowMaterial(lamps: readonly Lamp[]): THREE.MeshBasicNodeMaterial {
+  const cU = lampColor(lamps);
+  const drive = lampDrive(lamps);
+  const oU = drive.x;
+  const pU = drive.y;
   const m = new THREE.MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
@@ -1031,5 +1051,5 @@ export function slotGlowMaterial(hex: string): GlowHandle {
   const hotCore = hairline.add(cornerLine).mul(0.35);
   m.colorNode = cU.mul(total).add(hotTint(cU).mul(hotCore)).mul(oU).mul(pulseMix).mul(2.2);
   m.name = 'slot-glow';
-  return { material: m, color: cU, opacity: oU, pulse: pU };
+  return m;
 }

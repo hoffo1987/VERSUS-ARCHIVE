@@ -1,6 +1,8 @@
 # VERSUS // ARCHIVE
 
-Draft comparativo multiversale in 3D. Due giocatori allo stesso schermo (o 1P contro la CPU) pescano a turno 14 personaggi da un archivio di 332 schede tra anime, videogiochi e fumetti, li incastrano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
+Draft comparativo multiversale in 3D. Due giocatori allo stesso schermo (o 1P contro la CPU) pescano a turno 14 personaggi da un archivio di 602 schede tra anime, videogiochi e fumetti, li incastrano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
+
+Il [registro del bilanciamento](docs/ROSTER-BALANCE.md) raccoglie i sette voti, le motivazioni e le fonti per ogni personaggio, insieme ai risultati delle simulazioni.
 
 Stack: Vite, TypeScript strict, three.js r187 (`three/webgpu` + TSL, fallback automatico a WebGL2), gsap e Tailwind CSS 4.
 
@@ -22,10 +24,10 @@ Requisiti:
 ## Come si gioca
 
 1. **Modificatore di match**: all'inizio esce a sorte uno tra Standard, Overdrive Finale, Cult Chaos e Sinergia Doppia.
-2. **Draft (14 estrazioni alternate)**: il piedistallo rivela il personaggio con la sua entrata. Ci sono 12 archetipi, e ognuno dei 289 personaggi non mythic aggiunge la sua **firma d'archivio**, un dettaglio fatto apposta per lui (il cappello di paglia di Luffy, la scatola di Snake, il bastone di Gandalf...). Ognuno dei 43 mythic ha una cinematica OP esclusiva, che si salta con un clic o Spazio. Il giocatore di turno lo mette in uno slot libero. Il dossier in basso mostra quanto varrebbe in ciascuno slot, sinergie e capitano compresi.
+2. Nel **draft** si alternano 14 estrazioni. Il piedistallo rivela il personaggio con la sua entrata. Le 535 schede Cult, Rare ed Epic combinano 12 archetipi con firme personali come il cappello di Luffy o la scatola di Snake. Le 67 schede Mythic prevedono una cinematica, saltabile con un clic o Spazio. Il giocatore di turno sceglie uno slot libero consultando il fascicolo del personaggio.
    - **Reroll ×1**: scarta la lastra estratta e ne pesca un'altra.
    - **Sinergie**: due o più personaggi con un tag in comune sono collegati da filamenti luminosi e ricevono un bonus.
-3. **Final Swap ×1**: dopo il draft ciascun giocatore può scambiare due dei suoi slot, oppure passare. Scambia per ultima (e quindi vede la mossa avversaria) la squadra più debole per OVERALL totale; a parità, chi ha pescato per secondo.
+3. Nel **Final Swap** ciascun giocatore può scambiare due dei suoi slot una volta, oppure passare. Chi ha pescato per primo decide per ultimo e vede la mossa avversaria. Le statistiche restano nascoste fino allo scontro.
 4. **Showdown**: le categorie PWR, SPD, HAX, DUR, BIQ, SKL e CAP si giocano una per volta. Vince chi conquista più categorie. In caso di parità si va al **Sudden Death** tra i due Capitani. A fine partita vengono assegnati i badge MVP e Clutch Pick.
 
 ### Comandi
@@ -46,9 +48,12 @@ Requisiti:
 | `?webgl` | forza il backend WebGL2 |
 | `?autoplay&speed=4&skip&seed=7` | partita dimostrativa CPU vs CPU (velocità 0.25–8, salto delle entrate, mazzo riproducibile) |
 | `?seed=1234` | mazzo riproducibile |
+| `?flow=0` | disattiva il campo locale di velocità e calore su WebGPU desktop mantenendo la simulazione delle particelle |
 | `?lab` | FX Lab: `&id=<personaggio>`, `&arch=<archetipo>`, `&cine=<cinematica>`, `&step` per la cattura headless |
 
 L'**Archive Gallery**, dal menu del titolo, permette di sfogliare tutto il roster e riprodurre l'entrata di ogni personaggio sul tavolo.
+
+Per verificare la simulazione su Chrome desktop con WebGPU e Playwright, esegui `npm run build` e poi `node scripts/test-duel-air.cjs`. Il test usa il laboratorio in Ultra e legge i risultati dalla GPU solo durante la verifica.
 
 ## Online a distanza (beta)
 
@@ -69,11 +74,28 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `fx:snap` / `fx:audit` | cattura headless e audit di contratto delle entrate, dal FX Lab |
 | `fx:audit:roster` | gioca l'entrata di tutti i personaggi (archetipo + firma, o cinematica) e controlla il contratto a fine animazione e dopo uno skip; `--shots 0.7` salva un fotogramma per entrata |
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
+| `test:perf` | misura FPS, tempi dei fotogrammi e chiamate di disegno per fase sulla build locale |
 | `test:relay` / `test:relay:redis` | test di protocollo del relay online: store in memoria, oppure `redis-server` locale con due istanze relay |
 | `test:relay:client` | `RelayClient` in Chromium contro il relay del dev server: riconnessione, coda offline, resume |
 | `test:online` | due browser giocano una partita online completa: lobby, link d'invito, reload a metà, socket caduto, stato identico a fine match, rivincita, abbandono |
 
-Gli script `fx:*` e `test:*` girano sul dev server (`--base http://127.0.0.1:5173`). Usano Playwright, che non è tra le dipendenze del progetto: installalo a parte (`npm i -g playwright && npx playwright install chromium`) e lancia gli script con `NODE_PATH=$(npm root -g)`.
+Gli script browser usano Playwright, installato a parte (`npm i -g playwright && npx playwright install chromium`). In Bash si lanciano con `NODE_PATH=$(npm root -g)`, in PowerShell si imposta prima `$env:NODE_PATH = npm root -g`. Gli script `fx:*` e i test di flusso usano il dev server (`--base http://127.0.0.1:5173`).
+
+### Confrontare le prestazioni
+
+Dopo `npm run build`, `npm run test:perf` serve `dist` su localhost, apre Chrome in modalità headless e gioca una partita con seed 7. Per una prova fino all'ispezione della prima carta usa `npm run test:perf -- --short`. Sono disponibili anche `--ultra`, `--webgl`, `--mobile` (emulazione), `--channel chromium` e `--speed 2` per accelerare le transizioni della partita. Le soste sulla prima e sulla dodicesima carta restano a velocità normale.
+
+Confronta esecuzioni sullo stesso dispositivo con uguali backend, dimensioni del canvas e velocità. `p95ms` indica il tempo entro cui si completa il 95% dei fotogrammi. `over33ms` conta gli intervalli più lunghi di un trentesimo di secondo. `cpuMs` misura il tempo trascorso nell'aggiornamento e nell'invio dei comandi di disegno, escluso il completamento asincrono sulla GPU.
+
+Con `npm run test:perf -- --short --switch` il test passa da High a Ultra e torna a High dopo la prima ispezione. Aggiungi `--ultra` per partire da Ultra. `syncMs` misura il lavoro iniziale che blocca la pagina, `elapsedMs` arriva al cambio di modalità e `firstFrameMs` include anche il primo rendering con la nuova modalità, senza attendere la presentazione a schermo. Le righe `toUltra` e `toHigh` includono i primi 1,8 secondi di rendering dopo ciascun cambio.
+
+Su WebGPU, `npm run test:perf -- --ultra --shaders` conta per fase le richieste di creazione delle pipeline di rendering e di calcolo. Controlla in particolare `syncRender` durante gli ingressi (`start` e `picks`). Una richiesta sincrona può riusare codice già compilato dal driver. Confronta anche i tempi dei fotogrammi a parità di dispositivo e impostazioni.
+
+Per ripetere soltanto l'avvio della partita e i primi sette ingressi usa `npm run test:perf -- --ultra --transitions --speed 2 --queue --shaders`. Le colonne `over100ms` e `over250ms` contano le pause più lunghe. Su WebGPU `--queue` campiona ogni sei fotogrammi il ritardo fino alla notifica di completamento dei comandi inviati. Le colonne `queue95ms` e `queueMaxMs` includono anche l'attesa del thread JavaScript. La misura avviene in modo asincrono.
+
+Con `--transitions --repeat` la partita riparte con lo stesso seed nella stessa scheda. Confronta `start`, `keys` e `picks` con `restart`, `rekeys` e `repicks` per distinguere le pause al primo utilizzo da quelle ricorrenti. La riga `keys` misura i primi 1,9 secondi dopo la comparsa dei comandi di scelta.
+
+Su desktop esegui `npm run test:perf -- --ultra --transitions --repeat` e ripetilo con `--no-print-warm` per disattivare la preparazione dei filtri dei tasti. Confronta anche `bootMs` e alterna l'ordine delle prove. Il campione viene rimosso prima di mostrare il titolo ed è escluso sui dispositivi mobili, con qualità Low o con movimento ridotto.
 
 ## Struttura
 
@@ -81,15 +103,15 @@ Gli script `fx:*` e `test:*` girano sul dev server (`--base http://127.0.0.1:517
 src/
   main.ts            boot, sipario di caricamento, loop di frame
   config/            categorie, sinergie, rarità, manifest SFX
-  data/              roster.json (332 schede) + tipi e helper
+  data/              roster.json (602 schede) + tipi e helper
   engine/            renderer WebGPU/WebGL2 e post, scena e tavolo, rig camera, lastre, audio
-  vfx/               particelle, luci e shake; 12 archetipi; firme per personaggio (`vfx/signatures`); 43 cinematiche mythic
+  vfx/               particelle, luci e shake, 12 archetipi, firme per personaggio e cinematiche mythic
   game/              state machine, regole, sinergie, CPU, showdown, regia del match, lockstep online
   ui/                HUD editoriale, galleria e lobby online
   net/               protocollo online condiviso, RelayClient (browser), OnlineSession (stanza vista dal gioco)
   dev/fxLab.ts       laboratorio delle coreografie
 public/assets/
-  portraits/         332 ritratti WebP locali + SOURCES.md
+  portraits/         602 ritratti WebP locali + SOURCES.md
   sfx/               45 effetti sonori reali + CREDITS.md
 api/relay.ts         Vercel Function del relay WebSocket (+ tsconfig del lato Node)
 server/relay/        relay: sessioni, validazione, store Redis / memoria, plugin Vite

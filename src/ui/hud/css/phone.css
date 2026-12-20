@@ -3,7 +3,7 @@
    Every rule is gated by the form-factor switch on <html> (src/engine/formFactor.ts):
      data-form="phone-portrait"   the table is rotated (P1 at the bottom); the dock is a bottom sheet, 4 + 3 keys
      data-form="phone-landscape"  desktop poses, a compact masthead and a one-row dock
-   Desktop and tablet never match these selectors. Touch targets ≥ 44 px. Gallery.ts mirrors the panel widths.
+   Portrait tablets share the rotated layout with larger controls. Touch targets ≥ 44 px.
    ─────────────────────────────────────────────────────────────── */
 
 :root:is([data-form='phone-portrait'], [data-form='phone-landscape']) {
@@ -442,6 +442,11 @@
 }
 
 /* ══ phone portrait ═══════════════════════════════════════════ */
+:root[data-form='phone-portrait'] {
+  /* CameraRig adds these to the two bands reserved for the masthead and bottom sheet. */
+  --table-safe-top: env(safe-area-inset-top, 0px);
+  --table-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
 :root[data-form='phone-portrait'] .va-hud {
   /* title: the column fills the width, menu near the thumb */
   .va-title {
@@ -451,6 +456,31 @@
     justify-content: flex-end;
     gap: 14px;
     padding: 64px 0 calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  /* The hint shares the top row with fullscreen and sound, leaving the pedestal unobstructed. */
+  .va-title .va-rotate[data-place='title']:not(.va-hidden) {
+    position: absolute;
+    top: var(--edge);
+    left: 0;
+    gap: 6px;
+    min-height: 44px;
+    max-width: calc(var(--hud-w) - 132px);
+    padding: 5px 7px;
+    .va-rotate__icon {
+      width: 30px;
+      height: 30px;
+    }
+    .va-rotate__ok {
+      width: 26px;
+      height: 26px;
+    }
+    .va-rotate__main {
+      font-size: 13px;
+      font-stretch: 100%;
+    }
+    .va-rotate__sub {
+      display: none;
+    }
   }
   /* the brand rides at the top: the attract shots keep the pedestal slab in the band between it and the menu
      (TITLE_SHOTS_PORTRAIT), so the logo never prints over the slab */
@@ -477,15 +507,24 @@
     width: 40px;
     height: 40px;
   }
+  .va-title__steps {
+    justify-content: space-between;
+    gap: clamp(2px, 10vw - 32px, 8px);
+  }
+  .va-title__step {
+    gap: clamp(3px, 10vw - 32px, 8px);
+  }
   .va-title__stepword {
-    font-size: 15px;
+    font-size: clamp(13px, 3.8vw, 15px);
+    font-stretch: 106%;
   }
   .va-title__stepseal {
-    width: 30px;
-    height: 30px;
+    width: clamp(24px, 7vw, 30px);
+    height: clamp(24px, 7vw, 30px);
   }
 
-  /* masthead: one compact row between the two corner keys */
+  /* At narrow widths the turn tab extends towards its corner to leave room for the tip beside it. */
+  --turn-inset: clamp(-46px, 100vw - 372px, 6px);
   .va-top {
     left: calc(var(--edge) + 50px);
     right: calc(var(--edge) + 50px);
@@ -527,10 +566,11 @@
     padding-inline: 6px;
   }
   .va-seat__tab {
-    left: 6px;
+    left: var(--turn-inset);
   }
   .va-seat--p2 .va-seat__tab {
-    right: 6px;
+    left: auto;
+    right: var(--turn-inset);
   }
   .va-top__mid {
     position: relative;
@@ -569,6 +609,37 @@
     top: calc(var(--va-top-h) + 30px);
     max-width: calc(var(--hud-w) - 2 * var(--edge));
   }
+  /* During a turn even the first few seconds of a new track must leave the cobalt wells clear. */
+  &:is([data-pose='idle'], [data-pose='swap']) .va-nowplaying {
+    padding: 8px 10px;
+    .va-np__text {
+      display: none;
+    }
+  }
+  /* The short local turn tab leaves space for a message beside it. */
+  &:is([data-pose='idle'], [data-pose='swap']):has(.va-seat.is-active .va-seat__tab:not(.is-waiting)) {
+    .va-toasts {
+      top: calc(var(--va-top-h) + 1px);
+      left: calc(142px + var(--turn-inset));
+      right: var(--edge);
+      gap: 1px;
+      translate: none;
+    }
+    &:has(.va-seat--p2.is-active) .va-toasts {
+      left: var(--edge);
+      right: calc(142px + var(--turn-inset));
+    }
+    .va-toast {
+      padding: 1px 8px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.15;
+      text-align: center;
+    }
+    .va-toast__dot {
+      display: none;
+    }
+  }
 
   /* slates */
   .va-banner {
@@ -599,9 +670,7 @@
     font-size: 21px;
   }
 
-  /* the dock: a full-width bottom sheet, 4 + 3 keys (+ Cambia as the 8th). Kept to ≈ 230 px so the idle camera
-     (CameraRig PORTRAIT_POSES) shows both rows of slots above it: short keys, the sealed «?» left out (every free
-     key would say the same), a taken key shows its face and name side by side */
+  /* A full-width sheet with eight keys on two rows. CameraRig reserves 230 px plus the tab. */
   .va-dossier {
     left: 0;
     right: 0;
@@ -697,6 +766,24 @@
     padding: 6px 4px 5px;
     gap: 4px;
   }
+  /* Pair the abbreviation printed on the table with the full category. A rival or occupant uses the
+     second line when present, keeping both rows of keys the same height throughout the draft. */
+  .va-tile__code {
+    font-size: 13px;
+  }
+  @media (min-width: 360px) {
+    .va-tile:has(.va-tile__occ.va-hidden):not(:has(.va-tile__foot > :not(.va-hidden))) .va-tile__head {
+      flex-wrap: wrap;
+      justify-content: center;
+      .va-tile__word {
+        display: block;
+        order: 1;
+        width: 100%;
+        font-size: clamp(12px, 3.25vw, 14px);
+        font-weight: 650;
+      }
+    }
+  }
   .va-tile__val {
     font-size: 22px;
   }
@@ -706,6 +793,17 @@
   .va-dock__reroll {
     min-height: 58px;
     padding: 6px 4px;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-content: center;
+    gap: 3px 4px;
+    .va-key__ico {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: 20px;
+      height: 20px;
+    }
   }
   /* final swap: the two keys stack in the 8th cell */
   .va-dossier[data-mode='swap'] .va-tile {
@@ -895,6 +993,105 @@
   }
 }
 
+/* Portrait tablets use the space alongside the dial codes for words and larger touch targets. */
+@media (min-width: 601px) {
+  :root[data-form='phone-portrait'] .va-hud {
+    .va-rotate[data-place]:not(.va-hidden) {
+      display: none;
+    }
+    .va-title {
+      width: min(86vw, 540px);
+      margin-inline: auto;
+      padding-bottom: 4vh;
+    }
+    .va-title .va-title__logo {
+      font-size: min(8vw, 64px);
+    }
+    .va-title__sub,
+    .va-seat__name {
+      font-size: 18px;
+    }
+    .va-top__phase,
+    .va-dock__prompt-text {
+      font-size: 16px;
+    }
+    .va-seat {
+      min-height: 56px;
+      padding-inline: 14px;
+    }
+    .va-pip {
+      width: 12px;
+      height: 6px;
+    }
+    .va-dossier {
+      padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+    .va-dock__thumb {
+      width: 46px;
+    }
+    .va-dock__name {
+      font-size: 22px;
+    }
+    .va-dock__row {
+      gap: 10px;
+    }
+    .va-tile,
+    .va-dock__reroll {
+      min-height: 74px;
+    }
+    .va-tile__ico {
+      width: 19px;
+      height: 19px;
+    }
+    .va-tile__code,
+    .va-tile__who,
+    .va-tile__vs,
+    .va-tile__chip {
+      font-size: 14px;
+    }
+    .va-team__row {
+      grid-template-columns: minmax(0, 1fr) 110px minmax(0, 1fr);
+    }
+    .va-team__cat span {
+      display: block;
+    }
+    .va-grid {
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    }
+  }
+}
+
+@media (max-width: 359px) {
+  :root[data-form='phone-portrait'] .va-hud {
+    .va-plaque-btn__title {
+      font-size: 15px;
+      font-stretch: 105%;
+    }
+    .va-top__phase {
+      font-size: 12px;
+    }
+    .va-seat {
+      padding-inline: 5px;
+    }
+    .va-pip {
+      width: 3px;
+    }
+    .va-seat__pips {
+      gap: 1px;
+    }
+    .va-dock__reroll {
+      gap: 2px;
+      font-size: 12px;
+      .va-badge {
+        padding-inline: 4px;
+      }
+    }
+    .va-dock__keys [data-confirm] .va-ico {
+      display: none;
+    }
+  }
+}
+
 /* short phones held upright (iPhone SE, 360 × 640 Androids, a browser with both bars shown): the title keeps
    room for the slab between brand and menu */
 @media (max-height: 720px) {
@@ -924,6 +1121,22 @@
       padding: 10px 14px;
     }
     .va-title__steps {
+      display: none;
+    }
+  }
+}
+
+@media (max-height: 640px) {
+  :root[data-form='phone-portrait'] .va-hud {
+    .va-title {
+      gap: 8px;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    }
+    .va-plaque-btn {
+      min-height: 46px;
+      padding-block: 4px;
+    }
+    .va-plaque-btn__sub {
       display: none;
     }
   }
@@ -1360,4 +1573,120 @@
   left: 50%;
   top: calc(var(--edge) + 52px);
   bottom: auto;
+}
+
+/* The five mobile keys stay native buttons. Cut the opening in the finish alone, so the projected
+   model beneath it stays clear and the entire button, including the glass, remains a touch target.
+   The same dimensions position the cut and the element measured by Three. */
+:root:is([data-form='phone-portrait'], [data-form='phone-landscape']) .va-hud[data-miniatures='1'] .va-title:not(.va-title--lobby) {
+  --mini-h: clamp(42px, 11.8vw, 52px);
+  --mini-w: calc(1.6 * var(--mini-h));
+  --mini-left: 8px;
+  --mini-gap: 12px;
+  --mini-margin: 14px;
+  --mini-hole: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50'%3E%3Crect width='80' height='50' rx='5'/%3E%3C/svg%3E");
+  :is(.va-plaque-btn, .va-title__how) {
+    position: relative;
+    isolation: isolate;
+    min-height: calc(var(--mini-h) + var(--mini-margin));
+    padding: 4px 12px 4px calc(var(--mini-left) + var(--mini-w) + var(--mini-gap));
+    background: none;
+  }
+  :is(.va-plaque-btn, .va-title__how)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background: var(--mini-finish);
+    box-shadow: inset 0 1px rgb(255 255 255 / 0.32), inset 0 -1px rgb(0 0 0 / 0.12);
+    --cut: var(--mini-hole) var(--mini-left) center / var(--mini-w) var(--mini-h) no-repeat, linear-gradient(#000 0 0);
+    -webkit-mask: var(--cut);
+    -webkit-mask-composite: xor;
+    mask: var(--cut);
+    mask-composite: exclude;
+  }
+  [data-miniature] {
+    position: absolute;
+    display: block;
+    left: var(--mini-left);
+    inset-block: 0;
+    margin-block: auto;
+    width: var(--mini-w);
+    height: var(--mini-h);
+    border-radius: 6.25% / 10%;
+    background: none;
+    pointer-events: none;
+    box-shadow:
+      0 0 0 1px #101115,
+      0 0 0 2px var(--brass-hi),
+      0 0 0 3px #514431,
+      0 2px 3px 2px rgb(0 0 0 / 0.25),
+      inset 0 1px 3px rgb(0 0 0 / 0.45);
+  }
+  .va-plaque-btn {
+    --mini-finish: var(--surf-ivory);
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .va-plaque-btn.is-primary {
+    --mini-finish: var(--surf-brass);
+  }
+  .va-title__how {
+    --mini-finish: var(--surf-enamel);
+    align-content: center;
+    gap: 3px;
+  }
+  .va-title__steps {
+    justify-content: flex-start;
+  }
+  .va-plaque-btn__seal .va-ico,
+  .va-title__how-head > .va-ico:first-child,
+  .va-title__stepseal {
+    display: none;
+  }
+}
+
+/* Leave the small index number above the chevron clear on narrow keys. */
+@media (max-width: 399px) {
+  :root[data-form='phone-portrait'] .va-hud[data-miniatures='1'] .va-title__menu [data-online] .va-plaque-btn__title {
+    font-size: clamp(14.5px, 5vw - 1.5px, 18px);
+    font-stretch: 104%;
+  }
+}
+@media (max-height: 720px) {
+  :root[data-form='phone-portrait'] .va-hud[data-miniatures='1'] .va-title:not(.va-title--lobby) {
+    --mini-h: 38px;
+  }
+}
+@media (max-height: 640px) {
+  :root[data-form='phone-portrait'] .va-hud[data-miniatures='1'] .va-title:not(.va-title--lobby) {
+    --mini-h: 32px;
+    .va-plaque-btn::after {
+      content: none;
+    }
+  }
+}
+:root[data-form='phone-landscape'] .va-hud[data-miniatures='1'] .va-title:not(.va-title--lobby) {
+  --mini-h: 32px;
+  --mini-left: 7px;
+  --mini-gap: 10px;
+  --mini-margin: 12px;
+  .va-plaque-btn__title {
+    font-size: clamp(14px, 2.4vw, 16px);
+    font-stretch: 106%;
+  }
+  @media (max-width: 680px) {
+    .va-plaque-btn {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-online] .va-plaque-btn__title {
+      font-stretch: 98%;
+    }
+    .va-plaque-btn__chev,
+    .va-title__how-chev {
+      display: none;
+    }
+  }
 }

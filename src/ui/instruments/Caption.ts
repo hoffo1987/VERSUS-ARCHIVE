@@ -22,8 +22,8 @@ const TILT = -0.62;
 
 /**
  * The caption: the label of the piece on show, as in a museum. While a character makes its entrance an ivory plate
- * rises in front of the pedestal: rarity, name, where it comes from, its motto. It sinks back when the camera
- * returns to the table (a mythic has its own cutscene and title card instead).
+ * rises in front of the pedestal: rarity, name, where it comes from, its motto. During placement it folds
+ * down over the table's plaque, keeping just the name and series next to the slab.
  *
  * The plate sits in a gasket inside a half-round brass bezel, in a graphite housing on two turned posts; in each
  * cheek of the housing a light guide burns in the colour of the rarity. It comes up leaning back and swings to face
@@ -43,6 +43,8 @@ export class Caption {
   private readonly line = h('div', 'vc__line');
   private readonly rise = new Spring(0, 1.65, 1);
   private readonly swing = new Spring(1, 1.5, 0.62);
+  private readonly fold = new Spring(0, 1.8, 1);
+  private compact = false;
   private want = 0;
   private lit = false;
   private shown = '';
@@ -90,12 +92,15 @@ export class Caption {
     parts.into(g, true, 2.4);
 
     this.body.position.set(0, y, 0.011);
+    this.body.updateMatrix();
+    this.body.matrixAutoUpdate = false;
     g.add(this.body);
     const plate = new THREE.Mesh(
       loft(grow(pocket, -SEAT_GAP), [[0, -0.01, 0.3], ...arc(-0.009, -0.009, 0.009, 0, 90, 4, 0.92), [-0.03, 0, 0.97], [-0.09, 0, 1]], { cap: true }),
       this.face.material,
     );
     plate.receiveShadow = true;
+    plate.matrixAutoUpdate = false;
     this.body.add(plate);
     scene.add(g);
 
@@ -104,26 +109,30 @@ export class Caption {
   }
 
   apply(s: ConsoleState): void {
-    const r = s.reveal;
+    const compact = s.mode === 'place' || s.mode === 'watch' || s.mode === 'sending';
+    const r = compact ? s.character : s.reveal;
     this.want = r && s.shown ? 1 : 0;
     if (!r) {
       this.shown = '';
       return;
     }
-    if (r.id === this.shown) return;
+    if (r.id === this.shown && compact === this.compact) return;
+    this.compact = compact;
+    this.el.classList.toggle('is-compact', compact);
     this.shown = r.id;
     this.el.style.setProperty('--rc', r.color);
     this.bars.color.value.set(r.color);
     setText(this.rarity, r.rarity);
     setText(this.series, r.series);
-    setText(this.no, `Nº ${r.no}`);
-    setText(this.line, r.line);
-    fitText(this.name, r.name, { lines: 1, min: 0.5, minPx: 30, short: r.short });
+    if (s.reveal) {
+      setText(this.no, `Nº ${s.reveal.no}`);
+      setText(this.line, s.reveal.line);
+    }
+    fitText(this.name, r.name, { lines: 1, min: compact ? 0.62 : 0.5, minPx: 30, short: r.short });
   }
 
   step(dt: number, on: boolean): void {
     const want = on ? this.want : 0;
-    const calm = isCalm();
     const k = this.rise.step(want, dt);
     // it starts leaning back, and swings upright a moment behind the lift
     if (want === 0 && k < 0.02) this.swing.set(1);
@@ -131,8 +140,11 @@ export class Caption {
     const g = this.group;
     g.visible = k > 0.002;
     if (!g.visible) return;
-    g.position.y = DOWN + (UP - DOWN) * k;
-    g.rotation.x = TILT - (calm ? 0 : 0.5 * this.swing.x);
+    const calm = isCalm();
+    const fold = this.fold.step(this.compact ? 1 : 0, dt);
+    g.position.y = DOWN + (UP - DOWN - 0.48 * fold) * k;
+    g.position.z = 2.05 + 0.43 * fold;
+    g.rotation.x = TILT - 0.44 * fold - (calm ? 0 : 0.5 * this.swing.x * (1 - fold));
     // the guides come on as the plate arrives
     this.bars.intensity.value = 0.15 + 2.1 * THREE.MathUtils.smoothstep(k, 0.55, 1);
     const lit = want === 1 && k > 0.9;
@@ -145,7 +157,7 @@ export class Caption {
 
   place(on: boolean, ox: number, oy: number): void {
     if (!on || !this.group.visible) return;
-    this.group.updateMatrixWorld(true);
+    this.group.updateWorldMatrix(false, false);
     this.pin.place(ox, oy);
   }
 }

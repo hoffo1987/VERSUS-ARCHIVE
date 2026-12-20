@@ -572,7 +572,7 @@ function makeBones(fx: FxScope, ped: THREE.Vector3, emberHex: string): Bones {
   const crumble = smoothstep(0.08, 0.0, keep.sub(ash)).mul(step(0.0, ash));
   mat.emissiveNode = boneCol.mul(fresnel(2.2).mul(rim)).add(emberCol.mul(crumble.mul(4.0)));
 
-  const geo = boneGeometry();
+  const geo = fx.track(boneGeometry());
   const group = fx.add(new THREE.Group());
   const list: Bone[] = [];
   const N = 14;

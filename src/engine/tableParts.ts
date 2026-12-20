@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, clamp, float, luminance, mix, positionLocal, pow, renderGroup, uniformArray, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PANEL_TOP, PEDESTAL, SLAB, SLOT_WELL } from './layout';
-import { blasted, brass, studio, well, type Lens } from '../ui/instruments/finishes';
+import { blasted, brass, collarBrass, studio, well, type Lens } from '../ui/instruments/finishes';
 import { arc, disc, finish, lieDown, loft, rounded, type Section } from '../ui/instruments/machining';
 
 /**
@@ -10,8 +10,7 @@ import { arc, disc, finish, lieDown, loft, rounded, type Section } from '../ui/i
  * them (`finishes.ts`): the docks the slabs lie in, and the stage of the pedestal.
  *
  * A dock, from the deck inwards:
- *  - the **collar**: a turned brass frame standing proud of the cream deck (one geometry, a mesh per well: it
- *    springs under the pointer);
+ *  - the **collar**: a turned brass frame standing proud of the cream deck, one spring-loaded instance per well;
  *  - the **ring**: a light guide all round the mouth, the state of the slot at a glance and the seam of light a
  *    docked slab is framed by;
  *  - the **throat**: the blasted wall that steps down to the circuit glass;
@@ -110,10 +109,8 @@ interface JawState {
 
 export class WellHardware {
   readonly group = new THREE.Group();
-  /** The collar of a well, lying on y = 0 around its own middle (the wells share it). */
-  readonly collar: THREE.BufferGeometry;
-  /** The collar's finish. */
-  readonly collarFinish: THREE.Material;
+  readonly lips: THREE.Object3D[];
+  private readonly collars: THREE.InstancedMesh;
   /** The room's accent level: the rings dim with it. */
   ambient = 1;
   private readonly light: THREE.Vector4[];
@@ -126,13 +123,27 @@ export class WellHardware {
     const W = SLOT_WELL.W;
     const H = SLOT_WELL.H;
     this.group.name = 'wells';
+    this.group.matrixAutoUpdate = false;
     this.light = centres.map(() => new THREE.Vector4());
     this.rise = centres.map(() => new THREE.Vector4());
     this.rings = centres.map(() => ({ color: new THREE.Color('#6B5A44'), want: new THREE.Color('#6B5A44'), level: 0.1, base: 0.1, pulse: 0 }));
     this.jaws = centres.map(() => ({ want: 0, at: 0, wait: 0 }));
 
-    this.collar = lieDown(loft(rounded(W, H, 0.038), COLLAR, { segs: 7 }));
-    this.collarFinish = brass();
+    const collar = lieDown(loft(rounded(W, H, 0.038), COLLAR, { segs: 7 }));
+    this.collars = new THREE.InstancedMesh(collar, collarBrass(), centres.length);
+    this.collars.name = 'well-collars';
+    this.collars.matrixAutoUpdate = false;
+    this.collars.receiveShadow = true;
+    this.lips = centres.map(({ x, z }, i) => {
+      const lip = new THREE.Object3D();
+      lip.position.set(x, COLLAR_Y, z);
+      lip.updateMatrix();
+      this.collars.setMatrixAt(i, lip.matrix);
+      return lip;
+    });
+    this.collars.computeBoundingSphere();
+    this.collars.boundingSphere!.radius += 0.1; // allow for hover overshoot and impact
+    this.group.add(this.collars);
 
     const mouth = rounded(W - 0.002, H - 0.002, 0.037);
     const throats: THREE.BufferGeometry[] = [];
@@ -245,22 +256,36 @@ export class WellHardware {
     const follow = 1 - Math.exp(-10 * dt);
     const decay = 1 - Math.exp(-4.2 * dt);
     const tint = 1 - Math.exp(-14 * dt);
-    this.rings.forEach((r, i) => {
+    let frequency = 0;
+    let wave = 1;
+    for (let i = 0; i < this.rings.length; i++) {
+      const lip = this.lips[i]!;
+      const elements = lip.matrix.elements;
+      if (lip.position.y !== elements[13] || lip.scale.x !== elements[0] || lip.scale.z !== elements[10]) {
+        lip.updateMatrix();
+        this.collars.setMatrixAt(i, lip.matrix);
+        this.collars.instanceMatrix.needsUpdate = true;
+      }
+      const r = this.rings[i]!;
       r.color.lerp(r.want, tint);
       r.level += (r.base - r.level) * (r.level > r.base ? decay : follow);
-      const breath = r.pulse > 0 && !calm ? 0.72 + 0.28 * Math.sin(t * r.pulse) : 1;
-      const v = r.level * breath * this.ambient;
+      const pulse = r.pulse > 0 && !calm;
+      if (pulse && frequency !== r.pulse) {
+        frequency = r.pulse;
+        wave = 0.72 + 0.28 * Math.sin(t * frequency);
+      }
+      const v = r.level * (pulse ? wave : 1) * this.ambient;
       this.light[i]!.set(r.color.r * v, r.color.g * v, r.color.b * v, 0);
-    });
-    this.jaws.forEach((j, i) => {
+
+      const j = this.jaws[i]!;
       if (j.wait > 0) j.wait -= dt;
       else if (j.at !== j.want) {
         const step = j.want > j.at ? dt / JAW_UP : -dt / JAW_DOWN;
         j.at = THREE.MathUtils.clamp(j.at + step, 0, 1);
         if (calm) j.at = j.want;
+        this.rise[i]!.x = j.at;
       }
-      this.rise[i]!.x = j.at;
-    });
+    }
   }
 }
 
@@ -339,6 +364,11 @@ export class DialStage {
     const hardware = new THREE.Mesh(merged(brassParts), brass());
     hardware.castShadow = hardware.receiveShadow = true;
     this.group.add(hardware, new THREE.Mesh(merged(tipParts), tips));
+    // The piston moves the whole stage, never the individual pieces.
+    for (const piece of this.group.children) {
+      piece.updateMatrix();
+      piece.matrixAutoUpdate = false;
+    }
   }
 
   /** Stand out of the drum (a slab waits over it), or rest. */

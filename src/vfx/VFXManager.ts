@@ -11,7 +11,7 @@ import { createFlare } from './cutscene/optics';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { DEVICE } from '../engine/device';
 import { physics } from '../engine/Physics';
-import { ParticlePool, expandBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
+import { ParticlePool, emitBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
 import {
   shockwave,
   slash,
@@ -39,6 +39,7 @@ import {
 import { ParticleSim, type Well } from './sim';
 import { CrackDecals } from './crackDecals';
 import { makeCrescentArc, makeSplitHalf, makePedestalBrand } from './archetypes/slash';
+import { warmAuraRocks } from './archetypes/aura';
 import { warmSignatureKit } from './signatures/kit';
 import { enableHeatHaze, turnVolumeDither, warmVolumes } from './volume';
 
@@ -158,6 +159,8 @@ export class VFXManager {
   readonly music: MusicManager | null;
   /** World-space parent of every temporary effect. */
   readonly root = new THREE.Group();
+  /** Optional shader warm-up for effects built before their first visible frame. */
+  onStageEffects?: (objects: THREE.Object3D[]) => void;
   /** Particle simulation clock (affected by timeScale / hit-stop). */
   readonly simTime = uniform(0);
   /** Particles moved by the GPU (computers with WebGPU; `?particles=simple` turns them off)… */
@@ -192,11 +195,13 @@ export class VFXManager {
     sm.scene.add(this.root);
     if (rm.backend === 'webgpu' && !DEVICE.handheld && new URLSearchParams(location.search).get('particles') !== 'simple') {
       this.sim = new ParticleSim(rm.renderer, this.root);
+      if (this.sim.flow) sm.coupleDust(this.sim.flow);
     } else {
       this.pools = { add: new ParticlePool(6000, 'add', this.simTime), alpha: new ParticlePool(2400, 'alpha', this.simTime) };
       this.root.add(this.pools.alpha.sprite, this.pools.add.sprite);
     }
     this.lights = new LightPool(sm.scene, 4);
+    if (sm.bounce) sm.bounce.flashes = this.lights.lights;
     // volumes: their ray dither turns with TRAA, and the heat haze bends the frame where its copy is cheap
     turnVolumeDither(rm.temporal);
     enableHeatHaze(rm.backend === 'webgpu' && rm.temporal && !DEVICE.handheld);
@@ -224,8 +229,8 @@ export class VFXManager {
       return;
     }
     const pool = this.pools[o.blend ?? 'add'];
-    const spec = this.density < 1 && o.count > 1 ? { ...o, count: Math.max(1, Math.round(o.count * this.density)) } : o;
-    for (const rec of expandBurst(spec)) pool.emit(rec);
+    const count = this.density < 1 && o.count > 1 ? Math.max(1, Math.round(o.count * this.density)) : o.count;
+    emitBurst(pool, o, count);
   }
 
   /**
@@ -311,6 +316,7 @@ export class VFXManager {
     fx.track(ghost(park, stand, { opacity: 0 }));
     // the signature kit's few shared programs (sprites, glows, lit props)
     warmSignatureKit(fx, park);
+    if (!DEVICE.handheld) warmAuraRocks(fx, park);
     // the cutscene kit: both apparition programs and the anamorphic flare
     warmApparitions(fx, park, blank);
     park.add(createFlare(fx, [0, 0, 0]).mesh);
@@ -376,8 +382,8 @@ export class VFXManager {
   }
 
   /** Create a scoped toolkit: everything it spawns is cleaned up by `dispose()`. */
-  scope(): FxScope {
-    return new FxScope(this);
+  scope(staging?: THREE.Group): FxScope {
+    return new FxScope(this, staging);
   }
 
   /** Tween every environment knob back to the baseline. */
@@ -467,7 +473,7 @@ export class FxScope {
   private restores: (() => void)[] = [];
   private disposed = false;
 
-  constructor(vfx: VFXManager) {
+  constructor(vfx: VFXManager, private staging?: THREE.Group) {
     this.vfx = vfx;
   }
 
@@ -476,11 +482,35 @@ export class FxScope {
   }
 
   get root(): THREE.Group {
-    return this.vfx.root;
+    return this.staging ?? this.vfx.root;
+  }
+
+  /** A prepared scope owns detached props until the draw is confirmed. */
+  activate(): void {
+    if (!this.staging || this.disposed) return;
+    for (const child of this.staging.children.slice()) this.vfx.root.add(child);
+    this.staging = undefined;
   }
 
   get isDisposed(): boolean {
     return this.disposed;
+  }
+
+  /** Include hidden effects and attachments on the slab. Each parent covers its whole subtree. */
+  stageEffects(firstEffect: number): void {
+    if (this.disposed || !this.vfx.onStageEffects) return;
+    const effects = new Set(this.objects);
+    for (const h of this.handles) effects.add(h.object);
+    // Ribbons and borrowed replicas can be added directly during the synchronous choreography setup.
+    const children = this.root.children;
+    for (let i = firstEffect; i < children.length; i++) effects.add(children[i]);
+    const roots = [...effects].filter((o) => {
+      for (let parent = o.parent; parent; parent = parent.parent) {
+        if (effects.has(parent)) return false;
+      }
+      return true;
+    });
+    if (roots.length) this.vfx.onStageEffects(roots);
   }
 
   private handle<T extends FxHandle>(h: T): T {
@@ -496,7 +526,7 @@ export class FxScope {
   /* ── registration ───────────────────────────────────────────── */
 
   /** Add a custom object to the FX root (or `parent`); removed + geometry disposed on scope dispose. */
-  add<T extends THREE.Object3D>(obj: T, parent: THREE.Object3D = this.vfx.root): T {
+  add<T extends THREE.Object3D>(obj: T, parent: THREE.Object3D = this.root): T {
     parent.add(obj);
     this.objects.add(obj);
     return obj;
@@ -505,7 +535,10 @@ export class FxScope {
   /** Remove (and dispose geometry of) a custom object early. */
   remove(obj: THREE.Object3D): void {
     obj.removeFromParent();
-    obj.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    obj.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (g && !o.userData.sharedGeometry && !this.disposables.has(g)) g.dispose();
+    });
     this.objects.delete(obj);
   }
 
@@ -666,12 +699,16 @@ export class FxScope {
 
   /* ── screen & room ──────────────────────────────────────────── */
 
+  /** Local exposure for compositions with a lit portrait. Only affects this scope. */
+  flashGain = 1;
+
   /** Additive screen flash. */
   flash(color: THREE.ColorRepresentation = '#FFF4E0', strength = 0.8, duration = 0.35): void {
+    if (this.flashGain === 0) return;
     const p = this.vfx.rm.post;
     p.flashColor.value.set(color);
     gsap.killTweensOf(p.flash);
-    p.flash.value = strength;
+    p.flash.value = strength * this.flashGain;
     this.tween(p.flash, { value: 0, duration, ease: 'power2.out' });
   }
 
@@ -847,9 +884,15 @@ export class FxScope {
     this.unsubs.clear();
     for (const h of [...this.handles]) h.dispose();
     this.handles.clear();
+    // Nested groups can share a geometry or be registered themselves. Collect each owned
+    // geometry once. Shared meshes leave disposal to their owner (e.g. the volume box persists).
+    const collect = (o: THREE.Object3D) => {
+      const g = (o as THREE.Mesh).geometry;
+      if (g && !o.userData.sharedGeometry) this.disposables.add(g);
+    };
     for (const o of this.objects) {
       o.removeFromParent();
-      o.traverse((c) => (c as THREE.Mesh).geometry?.dispose());
+      o.traverse(collect);
     }
     this.objects.clear();
     for (const d of this.disposables) d.dispose();

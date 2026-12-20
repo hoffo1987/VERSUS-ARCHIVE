@@ -24,7 +24,8 @@ import type { CameraPose } from '../../engine/CameraRig';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, squash, slabPoint, mixHex } from '../choreo';
 import { _internal } from '../meshFx';
-import { cutscene, orbit, portraitPoint } from '../cutscene';
+import { cinematicProps, cutscene, orbit, portraitPoint } from '../cutscene';
+import { prepareFocusLines, prepareStreaks } from '../cutscene/overlay';
 
 /**
  * PUGNO SERIO — Saitama (One-Punch Man). Mini-cutscene, ~5.7 s of timeline (+0.45 s director prelude;
@@ -653,12 +654,28 @@ const LEAF_ON_SLAB = [0.16, 0.9] as const;
 
 const _right = new THREE.Vector3();
 
+const props = cinematicProps((fx) => ({
+  focus: makeSpeedCone(fx, { length: 3.0, radius: 2.4, lines: 84, seed: 7, density: 0.55 }),
+  blast: makeSpeedCone(fx, { length: 3.1, radius: 2.7, lines: 120, seed: 31, density: 0.72 }),
+  ring: makeTableRing(fx, RING_R),
+  glint: makeGlint(fx),
+  cape: makeCape(fx),
+  ok: makeBalloon(fx),
+  leaf: makeLeaf(fx),
+  deck: makeCloudDeck(fx, 15),
+  shaft: makeSunShaft(fx),
+  lines: prepareFocusLines(fx, '#FFE3A0', 0.42),
+  eyes: prepareStreaks(fx, GOLD, 4),
+  glove: prepareStreaks(fx, RED, 9),
+}));
+
 const onePunch: CinematicDef = {
   id: 'one-punch',
   title: 'PUGNO SERIO',
   subtitle: 'Saitama — Un pugno. Basta.',
   owner: 'saitama',
   titleAt: T_HERO,
+  prepare: props,
   fn: (ctx, tl) => {
     const { fx, slab, character, pedestalTop, tableSlabs, rest } = ctx;
     const rig = ctx.sm.rig;
@@ -669,15 +686,7 @@ const onePunch: CinematicDef = {
     const toCam = new THREE.Vector3();
     const tableC = new THREE.Vector3(pedestalTop.x, 0.07, pedestalTop.z);
 
-    const focus = makeSpeedCone(fx, { length: 3.0, radius: 2.4, lines: 84, seed: 7, density: 0.55 });
-    const blast = makeSpeedCone(fx, { length: 3.1, radius: 2.7, lines: 120, seed: 31, density: 0.72 });
-    const ring = makeTableRing(fx, RING_R);
-    const glint = makeGlint(fx);
-    const cape = makeCape(fx);
-    const ok = makeBalloon(fx);
-    const leaf = makeLeaf(fx);
-    const deck = makeCloudDeck(fx, 15);
-    const shaft = makeSunShaft(fx);
+    const { focus, blast, ring, glint, cape, ok, leaf, deck, shaft, lines, eyes, glove } = props(fx);
     ring.mesh.position.copy(tableC);
     ok.anchor.position.copy(pedestalTop);
     deck.mesh.position.set(pedestalTop.x, 6.1, pedestalTop.z);
@@ -838,7 +847,7 @@ const onePunch: CinematicDef = {
     // the wind rises: the cape whips up
     tl.to(cape.blow, { value: 0.55, duration: 0.2, ease: 'power2.out' }, T_S3);
     tl.to(cape.wind, { value: 0.95, duration: 0.2, ease: 'power2.out' }, T_S3);
-    c.focusLines(T_S3 + 0.07, { color: '#FFE3A0', inner: 0.42, opacity: 0.45, in: 0.06, hold: 0.42, out: 0.12 });
+    c.focusLines(T_S3 + 0.07, { ...lines, opacity: 0.45, in: 0.06, hold: 0.42, out: 0.12 });
 
     // the double super-art cut-in: the eyes, then the glove
     c.cutIn(T_CUTIN_A, {
@@ -851,11 +860,10 @@ const onePunch: CinematicDef = {
       sublabel: 'majime shirīzu',
       labelFont: 'display',
       colorA: RED,
-      colorB: GOLD,
+      ...eyes,
       in: 0.12,
       hold: 0.4,
       out: 0.12,
-      seed: 4,
     });
     c.cutIn(T_CUTIN_B, {
       focus: [0.27, 0.6],
@@ -867,11 +875,10 @@ const onePunch: CinematicDef = {
       sublabel: 'pugno serio',
       labelFont: 'cjk',
       colorA: '#1A1512',
-      colorB: RED,
+      ...glove,
       in: 0.12,
       hold: 0.36,
       out: 0.12,
-      seed: 9,
     });
     tl.call(() => {
       fx.sfx('mythic_charge', { volume: 0.45, rate: 1.1 });

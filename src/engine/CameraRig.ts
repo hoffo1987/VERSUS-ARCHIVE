@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { PEDESTAL } from './layout';
+import { panelBounds, PANEL_TOP, PEDESTAL } from './layout';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 
 /** Aspect every pose was framed for; narrower screens widen the vertical FOV to keep the same horizontal field. */
@@ -22,6 +22,14 @@ export const fitWeight = (p: PoseName): number => (p === 'idle' || p === 'swap' 
 export const PARALLAX = { x: 0.22, y: 0.11 } as const;
 /** prefers-reduced-motion: camera shake is toned down. */
 const CALM = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function handWave(t: number, f: number, o: number): number {
+  return Math.sin(t * f + o) * 0.55 + Math.sin(t * f * 1.93 + o * 2.1) * 0.3 + Math.sin(t * f * 3.71 + o * 0.7) * 0.15;
+}
+
+function shakeWave(t: number, f: number, o: number): number {
+  return Math.sin(t * f + o) * 0.6 + Math.sin(t * f * 2.13 + o * 1.7) * 0.3 + Math.sin(t * f * 4.37 + o * 0.3) * 0.1;
+}
 
 /**
  * Vertical FOV that keeps a pose's authored (16:9) horizontal field on narrower screens, so both rows of
@@ -51,24 +59,11 @@ export interface ResolvedPose {
 export function resolvePose(name: PoseName, form: FormFactor = formFactor(), aspect?: number): ResolvedPose {
   if (form === 'phone-portrait') {
     const base = PORTRAIT_POSES[name];
-    const short = PORTRAIT_SHORT_POSES[name];
-    const t =
-      short && aspect !== undefined
-        ? THREE.MathUtils.clamp((aspect - PORTRAIT_FRAME) / (PORTRAIT_SHORT_FRAME - PORTRAIT_FRAME), 0, 1)
-        : 0;
-    return { pose: short && t > 0 ? blendPose(base, short, t) : base, fit: 1, frame: PORTRAIT_FRAME };
+    const pose = (name === 'idle' || name === 'swap') && aspect ? portraitTablePose(name, aspect) : base;
+    return { pose, fit: 1, frame: PORTRAIT_FRAME };
   }
   const own = form === 'phone-landscape' ? PHONE_LANDSCAPE_POSES[name] : undefined;
   return { pose: own ?? POSES[name], fit: fitWeight(name), frame: FRAME_ASPECT };
-}
-
-function blendPose(a: CameraPose, b: CameraPose, t: number): CameraPose {
-  const l = (x: number, y: number): number => x + (y - x) * t;
-  return {
-    position: [l(a.position[0], b.position[0]), l(a.position[1], b.position[1]), l(a.position[2], b.position[2])],
-    target: [l(a.target[0], b.target[0]), l(a.target[1], b.target[1]), l(a.target[2], b.target[2])],
-    fov: l(a.fov, b.fov),
-  };
 }
 
 /**
@@ -167,7 +162,8 @@ export const POSES: Record<PoseName, CameraPose> = {
  * stands out of the vault, and a shot can pull focus between two subjects (`Framing.focus`).
  */
 export const POSE_APERTURE: Record<PoseName, number> = {
-  title: 1.2,
+  // Keep the plaques nearest the lens in focus alongside the showcased slab.
+  title: 0.62,
   idle: 1,
   reveal: 1.45,
   mythic: 1.6,
@@ -180,8 +176,7 @@ export const POSE_APERTURE: Record<PoseName, number> = {
 /**
  * Phone portrait (docs/UI-DESIGN.md «Telefono»): the table is rotated. The overhead poses look down from P1's end
  * (−x), so world x runs up the screen (P1 at the bottom, P2 at the top) and the front edge (+z, the score console)
- * is on the right. Framed for 390 × 844: idle keeps all fourteen slots between the top bar (≈ 80 px with the turn
- * tab) and the dock with its tab (≈ 250 px, phone.css), swap keeps them above the taller swap sheet (≈ 280 px);
+ * is on the right. The reference poses at 390 × 844 are fitted to the available height by portraitTablePose;
  * victory leaves room for its head and foot. The overhead cameras stay within x ≥ −10.75: further
  * back, the rays to P1's end of the table cross the ceiling purlin at x = −10.5 (y ≈ 18) and it cuts the table off;
  * swap and victory widen the FOV instead of backing away. The close-ups stay front-facing, re-framed for the narrow
@@ -201,16 +196,33 @@ export const PORTRAIT_POSES: Record<PoseName, CameraPose> = {
 };
 
 /**
- * Short portrait phones (375 × 667, and anything between it and 390 × 844): the top bar and the dock keep their size
- * in pixels while the table scales with the screen's height, so the overhead poses would slide under the dock. These
- * variants are framed for 375 × 667 (idle: the fourteen slots between ≈ 95 px and the dock's tab at ≈ 397 px; swap:
- * above the sheet's tab at ≈ 387 px); `resolvePose` blends towards them as the aspect goes from `PORTRAIT_FRAME` to this one.
+ * The masthead and keys have fixed pixel heights. Frame the two outer panel edges in the space between them
+ * (including tabs and safe areas). A tablet can be the same shape as a short phone but has much more room.
+ * Keep the camera clear of the ceiling rails by only changing the aim and field of view.
  */
-const PORTRAIT_SHORT_FRAME = 375 / 667;
-const PORTRAIT_SHORT_POSES: Partial<Record<PoseName, CameraPose>> = {
-  idle: { position: [-10.39, 27.74, 0], target: [-4.6, 0, 0], fov: 56 },
-  swap: { position: [-10.75, 31.3, 0], target: [-5.7, 0, 0], fov: 53 },
-};
+function portraitTablePose(name: 'idle' | 'swap', aspect: number): CameraPose {
+  const { position } = PORTRAIT_POSES[name];
+  const [x, y] = position;
+  const height = typeof window === 'undefined' ? 390 / aspect : window.innerHeight;
+  const tablet = Math.round(height * aspect) > 600;
+  const root = typeof document === 'undefined' ? null : getComputedStyle(document.documentElement);
+  const inset = (side: string): number => parseFloat(root?.getPropertyValue(`--table-safe-${side}`) ?? '') || 0;
+  const top = (tablet ? 96 : 84) + inset('top');
+  const dock = tablet ? 320 : name === 'idle' ? 266 : 304;
+  const bottom = dock + inset('bottom');
+  const h = Math.max(height, top + bottom + 160);
+  const upper = 1 - (2 * top) / h;
+  const lower = 1 - (2 * bottom) / h;
+  const edge = panelBounds(1).x1;
+  const far = Math.atan((edge - x) / (y - PANEL_TOP));
+  const near = Math.atan((-edge - x) / (y - PANEL_TOP));
+  // The rays to the two edges span atan(upper * k) + atan(lower * k), where k = tan(FOV / 2).
+  const span = Math.tan(far - near);
+  const sum = upper + lower;
+  const k = (2 * span) / (sum + Math.sqrt(sum * sum + 4 * upper * lower * span * span));
+  const aim = far - Math.atan(upper * k);
+  return { position, target: [x + y * Math.tan(aim), 0, 0], fov: THREE.MathUtils.radToDeg(2 * Math.atan(k)) };
+}
 
 /**
  * Phone landscape keeps the desktop poses except the final swap: its sheet holds faces, names and matchups and stands
@@ -332,6 +344,7 @@ export class CameraRig {
   private onNamed = true;
   /** a named pose has been asked for (goTo / snap): until then the camera sits on the title framing */
   private posed = false;
+  private viewportHeight = window.innerHeight;
   private readonly poseListeners = new Set<(pose: PoseName, duration: number) => void>();
 
   constructor(aspect: number) {
@@ -400,15 +413,16 @@ export class CameraRig {
    */
   setAspect(aspect: number): void {
     const before = this.camera.aspect;
+    const resized = this.viewportHeight !== window.innerHeight || Math.abs(aspect - before) > 0.004;
+    this.viewportHeight = window.innerHeight;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    // on a portrait phone the overhead poses follow the screen's height (PORTRAIT_SHORT_POSES): the browser bar
-    // folding away, or a different phone, re-aims the named pose the camera is on
+    // The usable height can change even when the aspect stays the same.
     if (
       this.posed &&
-      Math.abs(aspect - before) > 0.004 &&
+      resized &&
       formFactor() === 'phone-portrait' &&
-      PORTRAIT_SHORT_POSES[this.current] !== undefined
+      (this.current === 'idle' || this.current === 'swap')
     ) {
       this.reframe();
     }
@@ -627,11 +641,14 @@ export class CameraRig {
     // the operator's hands: slow and uneven, in where the camera stands and where it looks
     this.handCur += ((CALM ? 0 : this.handheld) - this.handCur) * (1 - Math.exp(-dt * 2.5));
     const hand = this.handCur * 0.024;
-    const sway = (f: number, o: number): number => Math.sin(t * f + o) * 0.55 + Math.sin(t * f * 1.93 + o * 2.1) * 0.3 + Math.sin(t * f * 3.71 + o * 0.7) * 0.15;
 
     // what the lens looks at, then towards it, or away from it as the lens narrows
-    const tx = s.tx + l.ax + sway(1.23, 5.3) * hand * 0.5;
-    const ty = s.ty + l.ay + sway(0.97, 1.1) * hand * 0.45;
+    let tx = s.tx + l.ax;
+    let ty = s.ty + l.ay;
+    if (hand !== 0) {
+      tx += handWave(t, 1.23, 5.3) * hand * 0.5;
+      ty += handWave(t, 0.97, 1.1) * hand * 0.45;
+    }
     const tz = s.tz + l.az;
     const reach = (1 - l.dolly) * (1 + l.lens);
     px = tx + (px - tx) * reach + l.kx;
@@ -652,15 +669,19 @@ export class CameraRig {
       pz += kp.z;
     }
 
-    px += sway(1.1, 0.3) * hand;
-    py += sway(1.37, 2.2) * hand * 0.8;
-    pz += sway(0.83, 4.1) * hand * 0.5;
+    if (hand !== 0) {
+      px += handWave(t, 1.1, 0.3) * hand;
+      py += handWave(t, 1.37, 2.2) * hand * 0.8;
+      pz += handWave(t, 0.83, 4.1) * hand * 0.5;
+    }
 
     // breathing: two incommensurate sines, tiny amplitude
     const b = this.breathing * 0.035;
-    px += Math.sin(t * 0.31) * b;
-    py += Math.sin(t * 0.23 + 1.3) * b * 0.8;
-    pz += Math.sin(t * 0.17 + 2.1) * b * 0.6;
+    if (b !== 0) {
+      px += Math.sin(t * 0.31) * b;
+      py += Math.sin(t * 0.23 + 1.3) * b * 0.8;
+      pz += Math.sin(t * 0.17 + 2.1) * b * 0.6;
+    }
 
     // pointer parallax
     px += this.pointerSmooth.x * PARALLAX.x * this.parallax;
@@ -669,21 +690,26 @@ export class CameraRig {
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     const sh = this.trauma * this.trauma;
-    const n = (f: number, o: number) =>
-      Math.sin(t * f + o) * 0.6 + Math.sin(t * f * 2.13 + o * 1.7) * 0.3 + Math.sin(t * f * 4.37 + o * 0.3) * 0.1;
-    const shakeAmp = 0.28 * sh;
-    px += n(23, 0.1) * shakeAmp;
-    py += n(27, 1.7) * shakeAmp;
-    pz += n(19, 3.3) * shakeAmp * 0.5;
+    this.tmpTarget.set(tx + l.kx + kp.x, ty + l.ky + kp.y, tz + l.kz + kp.z);
+    let roll = this.roll;
+    if (sh !== 0) {
+      const shakeAmp = 0.28 * sh;
+      px += shakeWave(t, 23, 0.1) * shakeAmp;
+      py += shakeWave(t, 27, 1.7) * shakeAmp;
+      pz += shakeWave(t, 19, 3.3) * shakeAmp * 0.5;
+      this.tmpTarget.x += shakeWave(t, 21, 5.1) * shakeAmp * 0.4;
+      this.tmpTarget.y += shakeWave(t, 25, 2.2) * shakeAmp * 0.4;
+      roll += shakeWave(t, 17, 4.4) * sh * 0.03;
+    }
+    if (hand !== 0) roll += handWave(t, 0.71, 3.3) * hand * 0.05;
 
     this.camera.position.set(px, py, pz);
-    this.tmpTarget.set(tx + l.kx + kp.x + n(21, 5.1) * shakeAmp * 0.4, ty + l.ky + kp.y + n(25, 2.2) * shakeAmp * 0.4, tz + l.kz + kp.z);
     this.camera.lookAt(this.tmpTarget);
     // focus: on what the lens looks at, or pulled towards the point the framing names
     const onTarget = this.camera.position.distanceTo(this.tmpTarget);
     this.focusDistance = l.fw > 1e-3 ? onTarget + (this.camera.position.distanceTo(this.focusPoint.set(l.fx, l.fy, l.fz)) - onTarget) * Math.min(1, l.fw) : onTarget;
     this.aperture = Math.max(0.2, s.ap * (1 + l.ap));
-    this.camera.rotateZ(n(17, 4.4) * sh * 0.03 + this.roll + sway(0.71, 3.3) * hand * 0.05);
+    if (roll !== 0) this.camera.rotateZ(roll);
 
     this.fovPunch *= Math.exp(-dt * 5);
     let fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame);

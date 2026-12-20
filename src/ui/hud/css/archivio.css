@@ -91,7 +91,31 @@
 }
 .va-stamp {
   gap: 0;
-  max-width: none;
+  max-width: min(320px, calc(var(--hud-w) - 48px));
+}
+.va-stamp .va-ink {
+  max-width: 100%;
+  mask-image: none;
+}
+.va-stamp .va-ink__word {
+  font-family: 'Oswald', var(--ff-display);
+  font-size: clamp(20px, calc(3.2 * var(--u)), 34px);
+  font-weight: 600;
+}
+/* On the table the counters move with the lens. The verdict takes the round title's place. */
+.va-hud[data-instruments='1'] .va-stamp {
+  top: max(20px, 4vh);
+  bottom: auto;
+  transform-origin: center;
+}
+.vd.is-lose .vd__drum:not(.is-tenths) .vd__digit {
+  color: rgb(242 237 228 / 0.82);
+}
+.vd.is-lose .vd__drum.is-tenths .vd__digit {
+  color: var(--ink);
+}
+.vd.is-lose .vd__id {
+  opacity: 0.8;
 }
 .va-stamp--tie {
   --ink: var(--brass-ink);
@@ -118,10 +142,6 @@
 }
 :root[data-form^='phone'] .va-ink {
   max-width: calc(var(--hud-w) - 72px);
-}
-/* the verdict stamp: the ink stays on its paper slip (the slip is the narrower box on phones) */
-:root[data-form^='phone'] .va-stamp .va-ink {
-  max-width: 100%;
 }
 :root[data-form^='phone'] .va-slip .va-ink__word {
   font-size: 21px;
@@ -517,10 +537,87 @@
 :root:not([data-form^='phone']) .va-victory__score {
   font-size: clamp(44px, calc(7 * var(--u)), 84px);
 }
+.va-vcell__label {
+  display: none;
+}
 
-/* the archive panel */
-:root:not([data-form^='phone']) .va-gallery {
-  width: clamp(320px, 28vw, 460px);
+/* The backboard already carries the winner and the score. Give the seal a column of its own. */
+@media (min-width: 860px) {
+  .va-hud[data-instruments='1'] :is(.va-victory__band, .va-victory__n, .va-victory__dash) {
+    display: none;
+  }
+  .va-hud[data-instruments='1'] .va-victory__champ {
+    position: static;
+    translate: none;
+  }
+  .va-hud[data-instruments='1'] .va-victory__champ .va-ink {
+    mask-image: none;
+  }
+  .va-hud[data-instruments='1'] .va-award:only-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (860px <= width < 1040px) {
+  .va-hud[data-instruments='1'] .va-victory {
+    align-items: end;
+    background: linear-gradient(180deg, transparent 50%, rgb(9 10 13 / 0.6) 100%);
+  }
+  .va-hud[data-instruments='1'] .va-victory__card.va-plaque {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px 18px;
+    width: 100%;
+    padding: 14px 18px;
+  }
+  .va-hud[data-instruments='1'] .va-victory__strip {
+    width: 100%;
+  }
+  .va-hud[data-instruments='1'] .va-awards {
+    grid-column: 1 / 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .va-hud[data-instruments='1'] .va-award__line {
+    white-space: normal;
+  }
+  .va-hud[data-instruments='1'] .va-victory__actions {
+    grid-area: 1 / 3 / 3 / 4;
+    flex-direction: column;
+    padding: 0;
+  }
+  .va-hud[data-instruments='1'] .va-victory__vote {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+}
+@media (min-width: 1040px) {
+  .va-hud[data-instruments='1'] .va-victory__card.va-plaque {
+    grid-template-areas:
+      'score strip actions'
+      'score awards actions'
+      'score vote actions';
+  }
+  .va-hud[data-instruments='1'] .va-victory__champ {
+    margin-inline: 8px;
+  }
+  .va-hud[data-instruments='1'] .va-victory__champ .va-ink {
+    padding: 10px 16px;
+  }
+  .va-hud[data-instruments='1'] .va-victory__champ .va-ink__word {
+    font-size: clamp(22px, calc(3 * var(--u)), 30px);
+  }
+  .va-hud[data-instruments='1'] .va-victory__champ .va-ink__sub {
+    font-size: 11px;
+  }
+  .va-hud[data-instruments='1'] .va-vcell__label {
+    display: block;
+    font-size: clamp(12px, 1vw, 14px);
+    font-weight: 700;
+  }
+  .va-hud[data-instruments='1'] .va-vcell__vals {
+    font-size: 13px;
+    gap: 5px;
+  }
 }
 
 /* a narrower id column: the name shrinks, then breaks between words (fit.ts), never inside one */

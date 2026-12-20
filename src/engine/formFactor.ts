@@ -1,18 +1,19 @@
 /**
  * Form factor switch (docs/UI-DESIGN.md «Telefono»): one value for the whole app, read by the camera (portrait
  * poses), the HUD zone solver and the HUD components, and written as `data-form` on <html> for the CSS.
- * - `phone-portrait`  (orientation: portrait) and (max-width: 600px): the table is rotated (P1 at the bottom).
+ * - `phone-portrait`  phones and tablets in portrait: the table is rotated (P1 at the bottom).
  * - `phone-landscape` (orientation: landscape) and (max-height: 500px): the desktop poses, compact HUD density.
- * - `desktop`         everything else (laptops, desktops, tablets): no attribute, nothing changes.
+ * - `desktop`         everything else, including landscape tablets.
  */
 export type FormFactor = 'desktop' | 'phone-portrait' | 'phone-landscape';
 
-export const PHONE_PORTRAIT_QUERY = '(orientation: portrait) and (max-width: 600px)';
+const PORTRAIT_MAX_WIDTH = 1024;
+export const PHONE_PORTRAIT_QUERY = `(orientation: portrait) and (max-width: ${PORTRAIT_MAX_WIDTH}px)`;
 export const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
 
 /** The form factor of a `w × h` viewport (pure: the same thresholds as the two media queries). */
 export function formFactorFor(w: number, h: number): FormFactor {
-  if (h >= w) return w <= 600 ? 'phone-portrait' : 'desktop';
+  if (h >= w) return w <= PORTRAIT_MAX_WIDTH ? 'phone-portrait' : 'desktop';
   return h <= 500 ? 'phone-landscape' : 'desktop';
 }
 

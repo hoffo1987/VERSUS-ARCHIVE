@@ -26,12 +26,13 @@ function archiveSeal(): HTMLElement {
 
 /** What a menu entry points at: the table answers in 3D while the pointer (or the focus) is on it. */
 export type TitleCue = 'pvp' | 'cpu' | 'online' | 'gallery';
+type Selection = { button: HTMLButtonElement; cue: TitleCue | null };
 
 export interface TitleCallbacks {
   onStart: (mode: MatchMode) => void;
   onOnline: () => void;
   onGallery: () => void;
-  onCue?: (cue: TitleCue | null) => void;
+  onCue?: (cue: TitleCue | null, button: HTMLButtonElement | null) => void;
 }
 
 /**
@@ -50,6 +51,9 @@ export class TitleMenu {
   private readonly howtoBtn: HTMLButtonElement;
   private readonly plaqued: readonly HTMLButtonElement[];
   private howtoOpen = false;
+  private pointer: Selection | null = null;
+  private focus: Selection | null = null;
+  private selected: Selection | null = null;
 
   constructor(private readonly cb: TitleCallbacks, private readonly onClickSfx: () => void) {
     this.brandEl = h(
@@ -91,7 +95,7 @@ export class TitleMenu {
           'span',
           'va-plaque-btn__face',
           { 'data-print': '' },
-          h('span', 'va-plaque-btn__seal', null, inkIcon(ic)),
+          h('span', 'va-plaque-btn__seal', { 'data-miniature': '', 'aria-hidden': 'true' }, inkIcon(ic)),
           h('span', 'va-plaque-btn__text', null, h('span', 'va-plaque-btn__title', { text: title }), h('span', 'va-plaque-btn__sub', { text: sub })),
           inkIcon('chevron', 'va-ico va-plaque-btn__chev'),
         ),
@@ -101,10 +105,7 @@ export class TitleMenu {
         this.onClickSfx();
         onClick();
       });
-      btn.addEventListener('pointerenter', () => this.cb.onCue?.(cue));
-      btn.addEventListener('focus', () => this.cb.onCue?.(cue));
-      btn.addEventListener('pointerleave', () => this.cb.onCue?.(null));
-      btn.addEventListener('blur', () => this.cb.onCue?.(null));
+      this.watch({ button: btn, cue });
       this.menuItems.push(btn);
       return btn;
     };
@@ -137,6 +138,7 @@ export class TitleMenu {
         'span',
         'va-title__how-face',
         { 'data-print': '' },
+        h('span', 'va-title__book', { 'data-miniature': '', 'aria-hidden': 'true' }),
         h('span', 'va-title__how-head', null, icon('help'), h('span', '', { text: 'Come si gioca' }), icon('chevron', 'va-ico va-title__how-chev')),
         steps,
       ),
@@ -146,6 +148,7 @@ export class TitleMenu {
       this.onClickSfx();
       this.openHowTo();
     });
+    this.watch({ button: this.howtoBtn, cue: null });
     this.footEl = h('div', 'va-title__foot', null, this.howtoBtn);
     this.plaqued = [...this.menuItems, this.howtoBtn];
 
@@ -179,6 +182,34 @@ export class TitleMenu {
   /** The index's buttons, then «Come si gioca» (the 3D plaques sit where these are). */
   get items(): readonly HTMLButtonElement[] {
     return this.plaqued;
+  }
+
+  /** One selection for the drawer, lamp and pedestal. The last input takes over,
+   * even when a different key still has focus underneath the pointer. */
+  private watch(item: Selection): void {
+    const { button } = item;
+    button.addEventListener('pointerenter', () => {
+      this.pointer = item;
+      this.select(item);
+    });
+    button.addEventListener('focus', () => {
+      this.focus = item;
+      this.select(item);
+    });
+    button.addEventListener('pointerleave', () => {
+      if (this.pointer === item) this.pointer = null;
+      if (this.selected === item) this.select(this.focus);
+    });
+    button.addEventListener('blur', () => {
+      if (this.focus === item) this.focus = null;
+      if (this.selected === item) this.select(this.pointer);
+    });
+  }
+
+  private select(item: Selection | null): void {
+    if (item === this.selected) return;
+    this.selected = item;
+    this.cb.onCue?.(item?.cue ?? null, item?.button ?? null);
   }
 
   openHowTo(): void {
@@ -223,6 +254,8 @@ export class TitleMenu {
   }
 
   hide(immediate = false): void {
+    this.pointer = this.focus = null;
+    this.select(null);
     this.closeHowTo();
     void dismiss(this.el, 'curtain-x', { immediate, duration: 190 });
   }

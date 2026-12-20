@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { clamp, exp, length, luminance, max, mix, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { Fn, If, clamp, exp, float, length, luminance, max, mix, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { crisp } from '../../engine/detail';
 import { n1 } from '../../engine/noise';
 import type { Screen } from './kit';
@@ -32,12 +32,13 @@ export interface WaveSpec {
   glow: number;
   /** seconds, settle included */
   duration: number;
-  /** the display was struck: the front runs even if the two frames are the same */
+  /** The display was struck. Run the front over the current frame, with no change of print. */
   struck?: boolean;
 }
 
 /** resolution of the change mask (the display is 4096 wide: one cell is 8 × 8 of its pixels) */
 const MW = 512;
+const NEIGHBOURS = [-1, 1, -MW, MW] as const;
 /** a pixel of the low-resolution frames counts as changed past this difference (0..255, any channel) */
 const THRESHOLD = 6;
 /** the changed pixels grow by this much (mask cells) into patches, then soften by about as much */
@@ -79,6 +80,8 @@ export class BoardWave {
   /** each frame is also sketched at the mask's resolution, on the CPU: comparing those reads nothing back from the GPU */
   private sa: CanvasRenderingContext2D;
   private sb: CanvasRenderingContext2D;
+  private readonly samples = new WeakMap<CanvasRenderingContext2D, Uint8ClampedArray>();
+  private cachedMask: { radius: number } | null = null;
   private readonly diff: Uint8Array;
   private readonly region: Uint8Array;
   private readonly tmp8: Uint8Array;
@@ -112,6 +115,7 @@ export class BoardWave {
   private span: [number, number] = [0, 1];
   private tween: gsap.core.Tween | null = null;
   private done: (() => void) | null = null;
+  private struck = false;
 
   constructor(a: Screen, b: Screen, aspect: number) {
     this.a = a;
@@ -137,8 +141,9 @@ export class BoardWave {
     this.queue = new Int32Array(n);
     this.soft = new Float32Array(n);
     this.tmpF = new Float32Array(n);
-    this.maskData = new Uint8Array(n * 4);
-    this.mask = new THREE.DataTexture(this.maskData, MW, mh, THREE.RGBAFormat, THREE.UnsignedByteType);
+    // Only the coverage and distance channels are sampled. Both stay at eight bits.
+    this.maskData = new Uint8Array(n * 2);
+    this.mask = new THREE.DataTexture(this.maskData, MW, mh, THREE.RGFormat, THREE.UnsignedByteType);
     this.mask.magFilter = THREE.LinearFilter;
     this.mask.minFilter = THREE.LinearFilter;
     this.mask.generateMipmaps = false;
@@ -148,6 +153,8 @@ export class BoardWave {
 
     this.curT = crisp(texture(a.map));
     this.nextT = crisp(texture(b.map));
+    // A strike temporarily binds the same screen twice, including during shader warm-up.
+    this.nextT.mergeable = false;
     const U = this.U;
     const A = aspect;
     const u = uv();
@@ -193,7 +200,16 @@ export class BoardWave {
       for (let i = 1; i < TAPS; i++) acc = acc.add(t.sample(u.sub(step.mul(i))).bias(bias).rgb);
       return acc.div(TAPS);
     };
-    const shown = mix(streak(this.curT), streak(this.nextT), swap);
+    // At rest every tap is at the same UV with zero bias and the displayed frame is always curT.
+    const shown = Fn(() => {
+      const rgb = vec3(0).toVar();
+      If(U.live.greaterThan(0), () => {
+        rgb.assign(mix(streak(this.curT), streak(this.nextT), swap));
+      }).Else(() => {
+        rgb.assign(this.curT.sample(u).bias(float(0)).rgb);
+      });
+      return rgb;
+    })();
     const lifted = shown.mul(lit.mul(0.55).add(1));
     this.content = mix(lifted, tint.mul(luminance(lifted).mul(1.5).add(0.05)), lit.mul(0.3)) as V3;
     this.renewed = clamp(lit.mul(3), 0, 1);
@@ -218,6 +234,8 @@ export class BoardWave {
 
   /** draw the next frame here too, in the display's own coordinates (it is scaled down to the mask) */
   get nextSketch(): CanvasRenderingContext2D {
+    this.samples.delete(this.sb);
+    this.cachedMask = null;
     return this.sb;
   }
 
@@ -230,13 +248,20 @@ export class BoardWave {
    * Calls `onDone` once it has landed (at once, without any wave, when nothing visible changed).
    */
   play(spec: WaveSpec, onDone: () => void): void {
-    const patch = this.analyse();
+    this.struck = !!spec.struck;
+    // The absolute difference is symmetric: a return to the preceding frame reuses the same mask.
+    // A non-local mask (radius 0) lacks the distance field needed by a local wave.
+    const local = spec.kind === 'local';
+    if (this.struck) this.cachedMask = null;
+    else if (!this.cachedMask || (local && !this.cachedMask.radius)) this.cachedMask = this.analyse(local);
+    const patch = this.cachedMask;
     if (!patch) {
-      if (!spec.struck) {
+      if (!this.struck) {
         this.land();
         onDone();
         return;
       }
+      this.nextT.value = this.a.map;
       this.maskData.fill(0);
       this.mask.needsUpdate = true;
     }
@@ -330,8 +355,11 @@ export class BoardWave {
 
   /** The frame `next` becomes the one shown: the textures swap roles. */
   land(): void {
-    [this.a, this.b] = [this.b, this.a];
-    [this.sa, this.sb] = [this.sb, this.sa];
+    if (!this.struck) {
+      [this.a, this.b] = [this.b, this.a];
+      [this.sa, this.sb] = [this.sb, this.sa];
+    }
+    this.struck = false;
     this.curT.value = this.a.map;
     this.nextT.value = this.b.map;
     this.U.live.value = 0;
@@ -359,16 +387,26 @@ export class BoardWave {
     return Math.sqrt(d2) + A / MW;
   }
 
+  /** Each painted sketch is read once, even though it participates in two consecutive transitions. */
+  private pixels(ctx: CanvasRenderingContext2D): Uint8ClampedArray {
+    let data = this.samples.get(ctx);
+    if (!data) {
+      data = ctx.getImageData(0, 0, MW, this.mh).data;
+      this.samples.set(ctx, data);
+    }
+    return data;
+  }
+
   /**
    * Compare the two frames: writes the mask (R: soft patches of change, G: each cell's distance from the centre of
    * its patch, 0..1) and returns the largest patch's radius, or null when nothing visible changed.
    */
-  private analyse(): { radius: number } | null {
+  private analyse(local: boolean): { radius: number } | null {
     const { mh, diff, region, tmp8, labels, queue, soft, tmpF, maskData } = this;
     const n = MW * mh;
     const A = this.aspect;
-    const pa = this.sa.getImageData(0, 0, MW, mh).data;
-    const pb = this.sb.getImageData(0, 0, MW, mh).data;
+    const pa = this.pixels(this.sa);
+    const pb = this.pixels(this.sb);
     let any = false;
     for (let i = 0; i < n; i++) {
       const j = i * 4;
@@ -395,6 +433,21 @@ export class BoardWave {
       }
     }
 
+    // All waves use the red coverage channel. Only a local ripple reads the green distance field.
+    soft.set(region);
+    for (let pass = 0; pass < 2; pass++) {
+      blur(soft, tmpF, MW, mh, 2, true);
+      blur(tmpF, soft, MW, mh, 2, false);
+    }
+    this.mask.needsUpdate = true;
+    for (let y = 0; y < mh; y++) {
+      let out = (mh - 1 - y) * MW * 2;
+      for (let i = y * MW; i < (y + 1) * MW; i++, out += 2) {
+        maskData[out] = Math.round(Math.min(1, soft[i]!) * 255);
+      }
+    }
+    if (!local) return { radius: 0 };
+
     // patches: connected regions, each with its centre and radius (board units)
     labels.fill(-1);
     const cx: number[] = [];
@@ -416,8 +469,9 @@ export class BoardWave {
         sx += bx(i);
         sy += by(i);
         const x = i % MW;
-        const nb = [x > 0 ? i - 1 : -1, x < MW - 1 ? i + 1 : -1, i - MW, i + MW];
-        for (const j of nb) {
+        for (let k = 0; k < 4; k++) {
+          if ((k === 0 && x === 0) || (k === 1 && x === MW - 1)) continue;
+          const j = i + NEIGHBOURS[k]!;
           if (j < 0 || j >= n || !region[j] || labels[j]! >= 0) continue;
           labels[j] = id;
           queue[tail++] = j;
@@ -445,20 +499,14 @@ export class BoardWave {
       const step = tmp8[i]!;
       if (step >= HALO) continue;
       const x = i % MW;
-      const nb = [x > 0 ? i - 1 : -1, x < MW - 1 ? i + 1 : -1, i - MW, i + MW];
-      for (const j of nb) {
+      for (let k = 0; k < 4; k++) {
+        if ((k === 0 && x === 0) || (k === 1 && x === MW - 1)) continue;
+        const j = i + NEIGHBOURS[k]!;
         if (j < 0 || j >= n || labels[j]! >= 0) continue;
         labels[j] = labels[i]!;
         tmp8[j] = step + 1;
         queue[tail++] = j;
       }
-    }
-
-    // soft edges: two box blurs of the patches (the changed pixels themselves stay at 1)
-    for (let i = 0; i < n; i++) soft[i] = region[i]!;
-    for (let pass = 0; pass < 2; pass++) {
-      blur(soft, tmpF, MW, mh, 2, true);
-      blur(tmpF, soft, MW, mh, 2, false);
     }
 
     let radius = 0;
@@ -469,14 +517,9 @@ export class BoardWave {
         const i = y * MW + x;
         const id = labels[i]!;
         const dn = id >= 0 ? Math.min(1, Math.hypot(bx(i) - cx[id]!, by(i) - cy[id]!) / rad[id]!) : 1;
-        const o = (row + x) * 4;
-        maskData[o] = Math.round(Math.min(1, soft[i]!) * 255);
-        maskData[o + 1] = Math.round(dn * 255);
-        maskData[o + 2] = 0;
-        maskData[o + 3] = 255;
+        maskData[(row + x) * 2 + 1] = Math.round(dn * 255);
       }
     }
-    this.mask.needsUpdate = true;
     return { radius };
   }
 }

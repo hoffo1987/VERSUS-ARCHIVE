@@ -71,8 +71,8 @@ export function fitFont(text: string, family: string, weight: number, room: numb
   return (room / widest) * 100;
 }
 
-/** Random horizontal speed streaks (canvas → data URL), tiled horizontally. */
-function streakTexture(color: string, seed: number, w = 512, h = 128, count = 70): string {
+/** Random horizontal speed streaks. Keep the pixels in a canvas; never read back or encode a PNG. */
+function streakTexture(color: string, seed: number, w = 512, h = 128, count = 70): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -93,11 +93,33 @@ function streakTexture(color: string, seed: number, w = 512, h = 128, count = 70
     g.fillRect(x, y, len, th);
     if (x + len > w) g.fillRect(x - w, y, len, th);
   }
-  return c.toDataURL();
+  return c;
 }
 
-/** Manga focus lines: thin wedges from the edges towards `cx, cy`, the centre left clear (canvas → data URL). */
-function focusTexture(color: string, seed: number, inner: number, density: number, w = 960, h = 540): string {
+/** A detached strip can be painted along with the other props, before the timeline exists. */
+export function prepareStreaks(fx: FxScope, colorB: string, seed: number) {
+  const tile = streakTexture(colorB, seed);
+  const streaks = document.createElement('canvas');
+  streaks.height = tile.height;
+  // One extra repeat lets the compositor slide the strip at the original 512 px pitch.
+  const fillStrip = () => {
+    const width = Math.ceil(1.4 * window.innerWidth) + tile.width;
+    // Fit exactly when attaching. Once active a narrower window just clips the existing repeats.
+    if (streaks.width === width || (streaks.isConnected && streaks.width > width)) return;
+    streaks.width = width;
+    streaks.style.width = `${width}px`;
+    const ctx = streaks.getContext('2d')!;
+    for (let x = 0; x < width; x += tile.width) ctx.drawImage(tile, x, 0);
+  };
+  fillStrip();
+  fx.onDispose(() => {
+    tile.width = streaks.width = 0;
+  });
+  return { colorB, seed, preparedStreaks: { tile, streaks, fillStrip } };
+}
+
+/** Manga focus lines: thin wedges from the edges towards `cx, cy`, the centre left clear. */
+function focusTexture(color: string, seed: number, inner: number, density: number, w = 960, h = 540): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -121,7 +143,7 @@ function focusTexture(color: string, seed: number, inner: number, density: numbe
     g.closePath();
     g.fill();
   }
-  return c.toDataURL();
+  return c;
 }
 
 export interface CutInOptions {
@@ -174,6 +196,7 @@ export interface CutInOptions {
   out?: number;
   /** Streak seed (vary between cut-ins of the same cutscene). */
   seed?: number;
+  preparedStreaks?: ReturnType<typeof prepareStreaks>['preparedStreaks'];
 }
 
 /** A cut-in band, with its portrait window and art layer (to put glows / marks on the art). */
@@ -233,19 +256,15 @@ export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOp
   gsap.set(band, { rotation: slant, x: `${dir * 140}vw` });
   // darker core so the art reads, then the racing streaks
   el('div', { position: 'absolute', inset: '0', background: 'linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.15) 50%, rgba(0,0,0,0.55))' }, band);
-  const streaks = el(
-    'div',
-    {
-      position: 'absolute',
-      inset: '0',
-      backgroundImage: `url(${streakTexture(B, o.seed ?? 3)})`,
-      backgroundSize: '512px 100%',
-      backgroundRepeat: 'repeat',
-      mixBlendMode: 'screen',
-      opacity: '0.85',
-    },
-    band,
-  );
+  const { tile, streaks, fillStrip } = o.preparedStreaks ?? prepareStreaks(fx, B, o.seed ?? 3).preparedStreaks;
+  Object.assign(streaks.style, {
+    position: 'absolute', top: '0', left: '0', height: '100%', maxWidth: 'none',
+    mixBlendMode: 'screen', opacity: '0.85',
+  });
+  if (o.preparedStreaks) fillStrip(); // the screen may have rotated since preparation
+  band.appendChild(streaks);
+  window.addEventListener('resize', fillStrip);
+  fx.onDispose(() => window.removeEventListener('resize', fillStrip));
 
   // the portrait window: a slanted parallelogram in the middle of the band
   const vw = window.innerWidth;
@@ -359,8 +378,11 @@ export function cutIn(fx: FxScope, tl: gsap.core.Timeline, t: number, o: CutInOp
   tl.fromTo(art, { scale: 1.22 }, { scale: 1.04, duration: tin + hold, ease: 'power2.out', immediateRender: false }, t);
   tl.fromTo(
     streaks,
-    { backgroundPositionX: '0px' },
-    { backgroundPositionX: `${-dir * 4200}px`, duration: tin + hold + tout, ease: 'none', immediateRender: false },
+    { x: 0 },
+    {
+      x: -dir * 4200, duration: tin + hold + tout, ease: 'none', immediateRender: false,
+      modifiers: { x: gsap.utils.unitize(gsap.utils.wrap(-tile.width, 0), 'px') },
+    },
     t,
   );
   if (label) tl.fromTo(label, { x: dir * 120, opacity: 0 }, { x: 0, opacity: 1, duration: tin + 0.12, ease: 'power3.out', immediateRender: false }, t + tin * 0.5);
@@ -562,26 +584,29 @@ export interface FocusLinesOptions {
   out?: number;
   /** 'screen' (default, light lines) / 'multiply' (ink lines on a bright scene) / 'normal'. */
   blend?: string;
+  preparedFrames?: HTMLCanvasElement[];
+}
+
+/** Reuse the same three seeded frames on every swap. No live DOM or global canvas cache. */
+export function prepareFocusLines(fx: FxScope, color: string, inner: number, density = 1) {
+  const preparedFrames = [1, 2, 3].map((seed) => focusTexture(color, seed, inner, density));
+  fx.onDispose(() => {
+    for (const frame of preparedFrames) frame.width = 0;
+  });
+  return { color, inner, density, preparedFrames };
 }
 
 /** Manga focus lines (集中線) closing on the centre of the frame, boiling a few times a second. */
 export function focusLines(fx: FxScope, tl: gsap.core.Timeline, t: number, o: FocusLinesOptions = {}): void {
   const root = overlayRoot(fx);
-  const color = o.color ?? '#F2EDE4';
-  const frames = [1, 2, 3].map((seed) =>
-    el(
-      'div',
-      {
-        position: 'absolute',
-        inset: '-4%',
-        backgroundImage: `url(${focusTexture(color, seed, o.inner ?? 0.32, o.density ?? 1)})`,
-        backgroundSize: '100% 100%',
-        mixBlendMode: o.blend ?? 'screen',
-        opacity: '0',
-      },
-      root,
-    ),
-  );
+  const frames = o.preparedFrames ?? prepareFocusLines(fx, o.color ?? '#F2EDE4', o.inner ?? 0.32, o.density).preparedFrames;
+  for (const frame of frames) {
+    Object.assign(frame.style, {
+      position: 'absolute', left: '-4%', top: '-4%', width: '108%', height: '108%', maxWidth: 'none',
+      mixBlendMode: o.blend ?? 'screen', opacity: '0',
+    });
+    root.appendChild(frame);
+  }
   const tin = o.in ?? 0.08;
   const hold = o.hold ?? 0.6;
   const out = o.out ?? 0.2;

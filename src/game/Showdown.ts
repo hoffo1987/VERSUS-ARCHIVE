@@ -327,16 +327,16 @@ export class Showdown {
       fx.sfx('clash_hit', { volume: big ? 1 : 0.9, pan: lAt.x > 0 ? 0.4 : -0.4 });
       fx.sfx('clash_crack', { volume: 0.75, delay: 0.05 });
       fx.burst({
-        count: big ? 110 : heavy ? 80 : 60,
+        count: big ? 76 : heavy ? 56 : 40,
         at: contact,
         velocity: { dir: [sign, 0.35, 0.4], cone: 1.1, speed: [3, 8.5] },
         life: [0.25, 0.65],
-        size: [0.02, 0.05],
+        size: [0.014, 0.032],
         color: [wCol, '#FFF2DC', '#FFC46B'],
         gravity: 7,
         shape: 'spark',
-        stretch: 5,
-        intensity: [2, 3.2],
+        stretch: 3.4,
+        intensity: [1.35, 2.2],
       });
       // glass shards thrown clear of the loser, tumbling down to the table
       fx.burst({
@@ -387,25 +387,26 @@ export class Showdown {
         blend: 'alpha',
         intensity: [0.14, 0.24],
       });
-      fx.shockwave(contact, { color: wCol, radius: big ? 2.6 : heavy ? 2.1 : 1.7, duration: 0.42, facing: 'camera', intensity: 2.4 });
-      fx.shockwave(contact, { color: '#FFF4E4', radius: big ? 1.3 : 0.9, duration: 0.22, facing: 'camera', intensity: 3, thickness: 0.16 });
+      fx.shockwave(contact, { color: wCol, radius: big ? 2.6 : heavy ? 2.1 : 1.7, duration: 0.42, facing: 'camera', intensity: 1.3 });
+      fx.shockwave(contact, { color: '#FFF4E4', radius: big ? 1.3 : 0.9, duration: 0.22, facing: 'camera', intensity: 1.25, thickness: 0.065 });
       fx.shockwave([contact.x, 0.06, contact.z], { color: wCol, radius: big ? 4.6 : heavy ? 3.8 : 2.9, duration: 0.65, facing: 'y', intensity: 1.3, thickness: 0.05 });
       // razor X-flare & star on the contact point, drawn just in front of the two slabs: at `contact` itself the
       // flare would sit behind both slabs' faces and the depth test would cut away all but the gap between them
       fx.camera.getWorldPosition(flareAt).sub(contact).normalize().multiplyScalar(0.45).add(contact);
-      fx.slash(flareAt, { angle: 0.52 * sign, length: big ? 3.0 : 2.15, width: 0.055, color: '#FFF4E4', duration: 0.22, intensity: 3.8 });
-      fx.slash(flareAt, { angle: -0.68 * sign, length: big ? 2.4 : 1.7, width: 0.04, color: wCol, duration: 0.26, intensity: 3.2 });
-      fx.burst({ count: 1, at: flareAt, life: 0.24, size: big ? 0.72 : 0.52, endScale: 0.15, color: '#FFF4E4', shape: 'star', intensity: 5.5, spin: 3 });
-      fx.light(contact, { color: wCol, intensity: big ? 64 : heavy ? 46 : 36, duration: 0.55, distance: 9 });
-      this.sm.impact?.fire(contact, { color: wCol, intensity: big ? 130 : heavy ? 100 : 75, duration: big ? 0.95 : 0.7 });
-      fx.flash(wCol, big ? 0.38 : heavy ? 0.36 : 0.32, big ? 0.24 : 0.3);
+      // Keep the bright core on the point of contact. The two lights and the screen flash add to the sparks.
+      fx.slash(flareAt, { angle: 0.52 * sign, length: big ? 3.0 : 2.15, width: 0.032, color: '#FFF4E4', duration: 0.22, intensity: 2.2 });
+      fx.slash(flareAt, { angle: -0.68 * sign, length: big ? 2.4 : 1.7, width: 0.026, color: wCol, duration: 0.26, intensity: 1.85 });
+      fx.burst({ count: 1, at: flareAt, life: 0.18, size: big ? 0.38 : 0.26, endScale: 0.15, color: '#FFF4E4', shape: 'star', intensity: 2.6, spin: 3 });
+      fx.light(contact, { color: wCol, intensity: big ? 24 : heavy ? 17 : 12, duration: 0.4, distance: 7 });
+      this.sm.impact?.fire(contact, { color: wCol, intensity: big ? 54 : heavy ? 40 : 30, duration: big ? 0.68 : 0.5 });
+      fx.flash(wCol, big ? 0.13 : heavy ? 0.1 : 0.075, 0.16);
       fx.shake(big ? 0.62 : heavy ? 0.52 : 0.42);
       fx.fov(big ? -3 : heavy ? -2.3 : -1.6);
       fx.hitStop(big ? 0.13 : heavy ? 0.1 : 0.075, 0.04);
       fx.haze(wCol, big ? 1.2 : heavy ? 0.9 : 0.6, 1);
       // the hit bends the air: refraction ring + a blink of chromatic split, camera thrown off level
       fx.shock(contact, { strength: big ? 0.055 : heavy ? 0.042 : 0.03, duration: 0.55, radius: 0.85 });
-      fx.post('chroma', big ? 0.013 : heavy ? 0.01 : 0.007, 0.03, 'none');
+      fx.post('chroma', big ? 0.006 : heavy ? 0.0045 : 0.003, 0.03, 'none');
       rig.dutch(sign * (big ? 0.11 : heavy ? 0.085 : 0.055), 0.05, 'power2.out');
       rig.kick(sign * (heavy ? 0.16 : 0.1), 0.03, 0);
       rig.frame(struck(sign), { duration: 0.07, ease: 'power2.out' });
@@ -414,7 +415,7 @@ export class Showdown {
         fx.ramp(0.34, { in: 0.05, hold: 0.24, out: 0.3 });
         fx.timeline().call(() => void rig.frame(thrown(sign), { duration: 0.5, ease: 'power2.out' }), [], 0.12);
       }
-      key.setIntensity(heavy ? 2.1 : 1.7, 0.04);
+      key.setIntensity(heavy ? 1.5 : 1.3, 0.04);
       this.vfx.cracks.strike(l, { color: '#FFF4E4', at: [0.18 * -sign, 0.07 + high], duration: big ? 2.2 : 1.6, scar: big ? 0.32 : 0.22 });
       // the whole table feels it
       for (const p of [0, 1] as PlayerId[]) {
@@ -453,7 +454,7 @@ export class Showdown {
     }
     tl.call(() => {
       rig.frame(standing(sign, level), { duration: heavy ? 0.8 : 0.6, ease: 'power2.inOut' });
-      if (heavy) this.hud.hushWord();
+      this.hud.hushWord();
     }, [], after - 0.07);
     tl.call(() => {
       fx.sfx('round_win', { volume: 0.8, pan: winner === 0 ? -0.5 : 0.5 });
@@ -649,6 +650,7 @@ export class Showdown {
     tl.call(() => {
       fx.sfx('clash_standoff', { volume: 0.8 });
       fx.sfx('clash_hit', { volume: 0.7, rate: 0.92 });
+      this.hud.hushWord();
       fx.burst({
         count: 70,
         at: mid,
@@ -663,8 +665,8 @@ export class Showdown {
       });
       fx.shockwave(mid, { color: '#FFF2DC', radius: 1.5, duration: 0.4, facing: 'camera', intensity: 2 });
       fx.shockwave([mid.x, 0.06, mid.z], { color: '#FFF2DC', radius: 2.8, duration: 0.6, facing: 'y', intensity: 1.1, thickness: 0.05 });
-      fx.light(mid, { color: '#FFE9CF', intensity: 28, duration: 0.45, distance: 8 });
-      this.sm.impact?.fire(mid, { color: '#FFE9CF', intensity: 70, duration: 0.6 });
+      fx.light(mid, { color: '#FFE9CF', intensity: 12, duration: 0.4, distance: 7 });
+      this.sm.impact?.fire(mid, { color: '#FFE9CF', intensity: 28, duration: 0.5 });
       fx.shake(0.35);
       fx.hitStop(0.06, 0.05);
       fx.shock(mid, { strength: 0.024, duration: 0.5, radius: 0.7 });

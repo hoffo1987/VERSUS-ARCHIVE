@@ -99,6 +99,11 @@ class Handle<T extends THREE.Object3D> implements FxHandle<T> {
 
 const TAU = Math.PI * 2;
 
+// These three shapes never vary. Each effect still owns its material, uniforms and transform.
+let beamShape: THREE.CylinderGeometry | undefined;
+let sphereShape: THREE.SphereGeometry | undefined;
+let ghostShape: THREE.PlaneGeometry | undefined;
+
 const fresnel = (power = 2.5) => float(1).sub(abs(dot(normalView, positionViewDirection))).pow(power);
 const facing = () => abs(dot(normalView, positionViewDirection));
 
@@ -147,6 +152,13 @@ function additive(side: THREE.Side = THREE.DoubleSide): THREE.MeshBasicNodeMater
   });
 }
 
+/** A flat sheet presents only one side to the camera. Skip the empty second transparent pass. */
+function planarAdditive(): THREE.MeshBasicNodeMaterial {
+  const mat = additive();
+  mat.forceSinglePass = true;
+  return mat;
+}
+
 /** Orient a planar effect: 'camera' faces the viewer, axis letters lie flat on that plane, or an explicit normal. */
 export type Facing = 'camera' | 'x' | 'y' | 'z' | THREE.Vector3;
 
@@ -180,7 +192,7 @@ export function shockwave(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3
   const col = uniform(new THREE.Color(o.color ?? '#FFF4E0'));
   const inten = uniform(o.intensity ?? 3);
   const thick = uniform(o.thickness ?? 0.08);
-  const mat = additive();
+  const mat = planarAdditive();
   const q = uv().sub(0.5).mul(2.0);
   const r = length(q);
   const band = smoothstep(thick, 0.0, abs(r.sub(prog)));
@@ -227,7 +239,7 @@ export function slash(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, 
   const tail = uniform(0);
   const col = uniform(new THREE.Color(o.color ?? '#DDEBFF'));
   const inten = uniform(o.intensity ?? 4);
-  const mat = additive();
+  const mat = planarAdditive();
   const u = uv().x;
   const v = uv().y;
   const across = abs(v.sub(0.5)).mul(2.0);
@@ -295,9 +307,9 @@ export function beam(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BeamOp
   const hotSpine = facing().pow(5.5);
   mat.colorNode = col.mul(inten).mul(helix).add(vec3(1, 1, 1).mul(hotSpine).mul(inten.mul(1.1)));
   mat.opacityNode = core.mul(n).mul(helix).min(1.0);
-  const geo = new THREE.CylinderGeometry(1, 1, 1, 24, 1, true);
-  geo.translate(0, 0.5, 0);
-  const mesh = new THREE.Mesh(geo, mat);
+  beamShape ??= new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0);
+  const mesh = new THREE.Mesh(beamShape, mat);
+  mesh.userData.sharedGeometry = true;
   mesh.renderOrder = 25;
   mesh.frustumCulled = false;
   mesh.position.copy(a);
@@ -404,7 +416,9 @@ export function sphere(parent: THREE.Object3D, at: Vec3In, o: SphereOptions = {}
     mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(mode === 'energy' ? facing().pow(4.0).mul(inten.mul(0.55)) : rim.pow(2.0).mul(inten.mul(0.25))));
     mat.opacityNode = (mode === 'energy' ? rim.mul(0.7).add(facing().pow(3.0).mul(0.5)) : rim).mul(n).mul(fade);
   }
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
+  sphereShape ??= new THREE.SphereGeometry(1, 48, 32);
+  const mesh = new THREE.Mesh(sphereShape, mat);
+  mesh.userData.sharedGeometry = true;
   mesh.renderOrder = mode === 'void' ? 18 : 24;
   mesh.frustumCulled = false;
   toVec3(at, mesh.position);
@@ -540,7 +554,7 @@ export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}):
   const col = uniform(new THREE.Color(o.color ?? '#FF5A1F'));
   const inten = uniform(o.intensity ?? 5);
   const scaleU = uniform(o.scale ?? 3.2);
-  const mat = additive();
+  const mat = planarAdditive();
   const p = uv().sub(0.5).mul(2.0);
   const r = length(p);
   const ang = atan(p.y, p.x);
@@ -591,7 +605,7 @@ export function ghost(parent: THREE.Object3D, slab: GhostSource, o: GhostOptions
   const inten = uniform(o.intensity ?? 1.6);
   const opacity = uniform(o.opacity ?? 0.7);
   const portShare = uniform(o.portrait ?? 0.8);
-  const mat = additive();
+  const mat = planarAdditive();
   const q = uv().sub(0.5).mul(vec2(SLAB.W, SLAB.H));
   const halfW = SLAB.W / 2 - 0.04;
   const halfH = SLAB.H / 2 - 0.04;
@@ -606,7 +620,9 @@ export function ghost(parent: THREE.Object3D, slab: GhostSource, o: GhostOptions
   const lum = dot(pix.rgb, vec3(0.3, 0.59, 0.11)).mul(pix.a).mul(inWin).mul(portShare);
   mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(smoothstep(0.012, 0.0, abs(sd))).mul(inten.mul(0.35)));
   mat.opacityNode = rim.add(lum.mul(0.85)).mul(opacity).min(1.0);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SLAB.W, SLAB.H), mat);
+  ghostShape ??= new THREE.PlaneGeometry(SLAB.W, SLAB.H);
+  const mesh = new THREE.Mesh(ghostShape, mat);
+  mesh.userData.sharedGeometry = true;
   mesh.renderOrder = 20;
   mesh.frustumCulled = false;
   slab.group.updateWorldMatrix(true, false);

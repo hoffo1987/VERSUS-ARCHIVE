@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { abs, attribute, clamp, dot, exp, float, fwidth, length, luminance, mix, normalLocal, normalView, positionLocal, positionViewDirection, pow, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { abs, attribute, clamp, dot, float, fwidth, length, luminance, mix, normalGeometry, normalLocal, normalView, positionGeometry, positionLocal, positionViewDirection, pow, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { detailFade, pixelFootprint, proceduralBump } from '../../engine/materials';
 import { crisp, pixelScale } from '../../engine/detail';
 import { cells, n1, n2 } from '../../engine/noise';
@@ -25,11 +25,10 @@ type V3 = THREE.Node<'vec3'>;
 const open = (): F => clamp(attribute<'float'>('ao', 'float'), 0, 1) as unknown as F;
 
 /** Position on the part, unrolled on the plane each face looks along. */
-function partUV(): V2 {
-  const n = abs(normalLocal);
+function partUV(p: V3 = positionLocal, normal: V3 = normalLocal): V2 {
+  const n = abs(normal);
   const useX = step(0.6, n.x);
   const useY = step(0.6, n.y);
-  const p = positionLocal;
   return vec2(mix(mix(p.x, p.z, useX), p.x, useY), mix(p.y, p.z, useY)) as unknown as V2;
 }
 
@@ -105,10 +104,9 @@ export const graphite = once((k) => {
 });
 
 /** Trim: solid brass, brushed along its length, lacquered satin. */
-export const brass = once((k) => {
+function makeBrass(k: number, q = partUV()): THREE.MeshPhysicalNodeMaterial {
   const t = tableTextures();
   const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 1, roughness: 0.3, anisotropy: 0.3, anisotropyRotation: Math.PI / 2 });
-  const q = partUV();
   const tone = crisp(texture(t.brassAlbedo, q.div(vec2(0.9, 0.34)))).rgb;
   const ahr = crisp(texture(t.brassAhr, q.div(vec2(0.9, 0.34))));
   const ao = open();
@@ -118,7 +116,11 @@ export const brass = once((k) => {
   m.aoNode = ao;
   m.name = 'instrument-brass';
   return studio(m, 1.05);
-});
+}
+
+export const brass = once(makeBrass);
+// Instance transforms are already in positionLocal. Sample the same cut, even while a collar springs.
+export const collarBrass = () => makeBrass(1, partUV(positionGeometry, normalGeometry));
 
 /** Beds and inner decks: bead-blasted, black anodised. It swallows the light the polished parts give back. */
 export const blasted = once((k) => {
@@ -272,37 +274,80 @@ export function nameplate(kind: 'brass' | 'dark', lights: Lights): THREE.MeshPhy
 export interface Niche {
   material: THREE.MeshStandardNodeMaterial;
   power: THREE.UniformNode<'float', number>;
-  /** half the window's height and its depth, in the part's own units */
-  half: THREE.UniformNode<'float', number>;
-  deep: THREE.UniformNode<'float', number>;
+  /** centre and extent of the backing in the machined part's coordinates */
+  box: THREE.UniformNode<'vec4', THREE.Vector4>;
 }
 
-/**
- * The inside of a window: plaster ribs on the back wall and a strip of light behind its upper lip, washing down
- * them.
- */
-export function niche(hex: string, lights: Lights): Niche {
+const LININGS = {
+  duel: ['#C6591F', '#300819'],
+  cpu: ['#117DA5', '#041026'],
+  online: ['#244686', '#030921'],
+  archive: ['#863DB8', '#1B0E30'],
+  manual: ['#1D947F', '#031C22'],
+};
+
+/** Printed backlights on the rear walls. The side walls stay dark as the keys open. */
+function backing(kind: keyof typeof LININGS): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 384;
+  canvas.height = 224;
+  const g = canvas.getContext('2d')!;
+  const [centre, edge] = LININGS[kind];
+  const wash = g.createRadialGradient(183, 118, 22, 183, 118, 205);
+  wash.addColorStop(0, centre);
+  wash.addColorStop(1, edge);
+  g.fillStyle = wash;
+  g.fillRect(0, 0, 384, 224);
+  if (kind === 'duel') {
+    // Radial speed lines split at the point of impact.
+    g.translate(192, 106);
+    g.fillStyle = '#FFBB5655';
+    for (let i = 0; i < 32; i++) {
+      g.rotate(Math.PI / 16);
+      g.beginPath();
+      g.moveTo(48, 0);
+      g.lineTo(232, -11);
+      g.lineTo(232, 10);
+      g.fill();
+    }
+  } else if (kind === 'cpu') {
+    g.fillStyle = '#44CBFC80';
+    for (let x = 10; x < 384; x += 22) {
+      for (let y = 12; y < 224; y += 18) g.fillRect(x, y, 10, 4);
+    }
+  } else {
+    // Pinpricks in the night sky, gilt lozenges on the album and manual.
+    const stars = kind === 'online';
+    const count = stars ? 98 : 19;
+    g.fillStyle = stars ? '#A3CBFF' : '#FFC671';
+    for (let i = 1; i <= count; i++) {
+      const size = stars ? 1 + (i % 3) : 3 + (i % 5);
+      g.globalAlpha = 0.26 + (i % 6) / 10;
+      g.save();
+      g.translate((i * 157) % 384, (i * i * 7 + i * 61) % 224);
+      g.rotate(Math.PI / 4);
+      g.fillRect(-size * 0.5, -size * 0.5, size, size);
+      g.restore();
+    }
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
+}
+
+export function niche(kind: keyof typeof LININGS, lights: Lights): Niche {
   const power = uniform(1);
-  const half = uniform(1);
-  const deep = uniform(1);
-  const color = uniform(new THREE.Color(hex));
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.85 });
-  const p = positionLocal;
-  const ao = open();
-  const wall = smoothstep(0.7, 0.95, normalLocal.z) as unknown as F;
-  const ribs = p.x.div(half).mul(Math.PI * 5);
-  const rib = abs(ribs.sin());
-  m.colorNode = vec3(0.3, 0.27, 0.24).mul(mix(float(1), rib.mul(0.7).add(0.3), wall)).mul(mix(float(0.3), float(1), ao));
-  m.normalNode = proceduralBump(rib.mul(wall) as unknown as F, 0.0016);
-  // the strip: how far below it, and how far in front of the wall it washes
-  const down = p.y.div(half).oneMinus().max(0);
-  const wash = exp(down.mul(-1.9)).mul(0.85).add(exp(down.mul(-7)).mul(1.2));
-  const inside = smoothstep(0, deep.mul(0.5), p.z.negate());
-  m.emissiveNode = (color as unknown as V3).mul(wash).mul(mix(inside.mul(0.35), rib.mul(0.75).add(0.25), wall)).mul(power);
-  m.aoNode = ao;
+  const box = uniform(new THREE.Vector4(0, 0, 1, 1));
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0, roughness: 0.92 });
+  const q = positionLocal.xy.sub(box.xy).div(box.zw).add(0.5);
+  const wall = smoothstep(0.7, 0.95, normalLocal.z);
+  const ink = texture(backing(kind), q).rgb;
+  m.colorNode = vec3(0.014, 0.012, 0.024).add(ink.mul(0.04));
+  m.emissiveNode = ink.mul(wall.mul(0.86).add(0.14)).mul(power);
+  m.aoNode = open();
   m.lightsNode = lights;
-  m.name = 'title-niche';
-  return { material: studio(m, 0.35), power, half, deep };
+  m.name = 'title-niche-' + kind;
+  return { material: studio(m, 0.22), power, box };
 }
 
 export interface Pane {

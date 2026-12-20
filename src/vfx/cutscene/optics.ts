@@ -36,6 +36,7 @@ export function createFlare(fx: FxScope, at: Vec3In, o: FlareOptions = {}): Flar
       depthTest: false,
       fog: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       blending: THREE.AdditiveBlending,
     }),
   );

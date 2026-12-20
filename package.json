@@ -22,6 +22,7 @@
     "fx:audit": "node scripts/fx-audit-all.cjs",
     "fx:audit:roster": "node scripts/fx-audit-roster.cjs",
     "test:flow": "node scripts/flow-test.cjs",
+    "test:perf": "node scripts/perf-test.cjs",
     "test:quit": "node scripts/quit-test.cjs",
     "test:relay": "node scripts/relay-test.mjs",
     "test:relay:redis": "node scripts/relay-test.mjs --redis",

@@ -127,6 +127,7 @@ export function flyToSlot(
       windup,
     );
     // settle any idle-bob / hover offset on the body while flying
+    if (g.scale.x !== 1) tl.to(g.scale, { x: 1, y: 1, z: 1, duration: dur * 0.7, ease: 'power2.inOut' }, windup);
     tl.to(slab.body.position, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, windup);
     tl.to(slab.body.rotation, { x: 0, y: 0, z: 0, duration: dur * 0.6, ease: 'power2.out' }, windup);
     tl.to(st, {

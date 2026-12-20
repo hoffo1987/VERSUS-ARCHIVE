@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import {
   LOSER_KNOCK,
   LOSER_REST,
-  PEDESTAL,
   PLAYER_COLORS,
-  PRESENT_LIFT,
+  PRESENT_BOB,
+  PRESENT_SCALE,
+  presentationPose,
   SLAB,
   WINNER_REST,
   duelAnchor,
@@ -12,6 +13,7 @@ import {
   type PlayerId,
 } from '../../engine/layout';
 import { poseProjection, type CameraRig, type PoseName } from '../../engine/CameraRig';
+import { formFactor } from '../../engine/formFactor';
 import { hudOffset, setVar } from './dom';
 
 export interface ZoneSnapshot {
@@ -115,7 +117,9 @@ export class ZoneSolver {
     }
 
     // Also inspect pedestal top / presented slab envelope in idle
-    const pedTop = proj([PEDESTAL.x, PEDESTAL.slabY + PRESENT_LIFT + SLAB.H * 0.45, PEDESTAL.z]);
+    const base = presentationPose(formFactor() === 'phone-portrait');
+    v.set(0, (SLAB.H / 2 + PRESENT_BOB) * PRESENT_SCALE, 0).applyEuler(new THREE.Euler(base.rx, base.ry, base.rz));
+    const pedTop = proj([base.x + v.x, base.y + v.y, base.z + v.z]);
     const topMaxY = Math.round(Math.max(58, Math.min(110, Math.min(backSlotMinY, pedTop.visible ? pedTop.y : backSlotMinY) - 8)));
     const botMinY = Math.round(Math.max(vh * 0.68, Math.min(vh - 135, frontSlotMaxY + 10)));
 

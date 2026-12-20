@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { batchSolids } from '../../engine/SceneDrawingPipeline';
 
 /**
  * The workshop: how the instruments' solids are cut.
@@ -422,6 +423,9 @@ export class Assembly {
       parent.add(m);
       out.push(m);
     }
+    // At seams the front faces can share a depth. Keep the original depth sort for
+    // their normals, but all finishes cast the same solid silhouette.
+    if (shadow === true) batchSolids(out, 'shadows');
     return out;
   }
 }

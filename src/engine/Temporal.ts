@@ -194,9 +194,10 @@ export class TemporalAA extends THREE.Node {
   private readonly motion: THREE.TextureNode;
   private readonly camera: THREE.PerspectiveCamera;
   /** [0] the frame, [1] the folded colour and its age, [2] what is known of the pixel over time */
-  private readonly resolved = new THREE.RenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType, count: 3 });
-  /** [0] and [1]: the last frame's [1] and [2] */
-  private readonly history = new THREE.RenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType, count: 2 });
+  private resolved = new THREE.RenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType, count: 3 });
+  private history: THREE.RenderTarget;
+  private readonly lastColour: THREE.TextureNode;
+  private readonly lastKnown: THREE.TextureNode;
   private readonly material = new THREE.NodeMaterial();
   private readonly quad = new THREE.QuadMesh(this.material);
   private kept: { view: THREE.PerspectiveCamera['view']; aspect: number } | null = null;
@@ -215,19 +216,25 @@ export class TemporalAA extends THREE.Node {
   private readonly unproject = new THREE.Matrix4();
   private rendererState: ReturnType<typeof THREE.RendererUtils.resetRendererState> | undefined;
 
-  constructor(beauty: THREE.Node, depth: THREE.TextureNode, motion: THREE.TextureNode, camera: THREE.PerspectiveCamera) {
+  constructor(beauty: THREE.Node, depth: THREE.TextureNode, motion: THREE.TextureNode, camera: THREE.PerspectiveCamera, private readonly swapHistory = false) {
     super('vec4');
-    this.beauty = convertToTexture(beauty) as Target;
+    this.beauty = convertToTexture(beauty, null, null, { depthBuffer: false }) as Target;
     this.depth = depth;
     this.motion = motion;
     this.camera = camera;
     this.updateBeforeType = THREE.NodeUpdateType.FRAME;
     ['frame', 'colour', 'stats'].forEach((n, i) => (this.resolved.textures[i]!.name = `TemporalAA.${n}`));
-    ['colour', 'stats'].forEach((n, i) => (this.history.textures[i]!.name = `TemporalAA.last.${n}`));
+    // Two complete MRTs allow last frame's colour and statistics to stay in place.
+    // On constrained devices keep the smaller, two-texture history instead.
+    const offset = swapHistory ? 1 : 0;
+    this.history = new THREE.RenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType, count: 2 + offset });
+    ['colour', 'stats'].forEach((n, i) => (this.history.textures[i + offset]!.name = `TemporalAA.last.${n}`));
+    this.lastColour = texture(this.history.textures[offset]!);
+    this.lastKnown = texture(this.history.textures[offset + 1]!);
     this.material.name = this.quad.name = 'TemporalAA';
     const link = passTexture as unknown as (owner: THREE.Node, texture: THREE.Texture) => THREE.TextureNode;
     this.frame = link(this, this.resolved.textures[0]!);
-    this.last = texture(this.resolved.textures[0]!);
+    this.last = texture((swapHistory ? this.history : this.resolved).textures[0]!);
   }
 
   /** Drops the history: the next frame starts a new one (a cut). */
@@ -325,8 +332,19 @@ export class TemporalAA extends THREE.Node {
     renderer.setRenderTarget(this.resolved);
     this.quad.render(renderer);
     renderer.setRenderTarget(null);
-    renderer.copyTextureToTexture(this.resolved.textures[1]!, this.history.textures[0]!);
-    renderer.copyTextureToTexture(this.resolved.textures[2]!, this.history.textures[1]!);
+    if (this.swapHistory) {
+      // SSR has already sampled the previous frame. Publish the new image to the
+      // downstream passes, then keep the other target free for the next resolve.
+      const written = this.resolved;
+      this.resolved = this.history;
+      this.history = written;
+      this.frame.value = this.last.value = written.textures[0]!;
+      this.lastColour.value = written.textures[1]!;
+      this.lastKnown.value = written.textures[2]!;
+    } else {
+      renderer.copyTextureToTexture(this.resolved.textures[1]!, this.history.textures[0]!);
+      renderer.copyTextureToTexture(this.resolved.textures[2]!, this.history.textures[1]!);
+    }
     THREE.RendererUtils.restoreRendererState(renderer, this.rendererState);
     return undefined;
   }
@@ -349,8 +367,7 @@ export class TemporalAA extends THREE.Node {
 
   private resolve([shown, kept, known]: readonly [V4, V4, V4]): V4 {
     const { beauty, depth, motion, jitter, outSize, nearFar } = this;
-    const lastColour = texture(this.history.textures[0]!);
-    const lastKnown = texture(this.history.textures[1]!);
+    const { lastColour, lastKnown } = this;
     const distance = (z: Float): Float => perspectiveDepthToViewZ(z, nearFar.x, nearFar.y).negate() as Float;
 
     return Fn(() => {

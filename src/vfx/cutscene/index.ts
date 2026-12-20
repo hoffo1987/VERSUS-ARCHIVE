@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
 import type { CameraPose } from '../../engine/CameraRig';
 import type { EntranceContext } from '../types';
+import type { FxScope } from '../VFXManager';
 import type { Vec3In } from '../particles';
 import { createApparition, portraitTexture, type Apparition, type ApparitionOptions } from './apparition';
 import { createFlare, type Flare, type FlareOptions } from './optics';
@@ -20,6 +21,19 @@ import {
   type StampOptions,
   type WipeOptions,
 } from './overlay';
+
+/** Reuse the exact meshes and materials prepared for this draw. Direct plays build them on demand. */
+export function cinematicProps<T extends object>(build: (fx: FxScope) => T): (fx: FxScope) => T {
+  const props = new WeakMap<FxScope, T>();
+  return (fx) => {
+    let result = props.get(fx);
+    if (!result) {
+      result = build(fx);
+      props.set(fx, result);
+    }
+    return result;
+  };
+}
 
 export { SHOT, orbit, shift, dollyIn, lerpPose, SLAB_POINT, PEDESTAL_POINT, type OrbitOptions } from './poses';
 export { createApparition, portraitTexture, type Apparition, type ApparitionLook, type ApparitionOptions } from './apparition';

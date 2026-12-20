@@ -138,6 +138,7 @@ export class Births {
 
   /** Sends the frame's bursts; returns how many are born, after giving them their slots in `ring`. */
   send(ring: Ring, now: number): number {
+    if (this.written === 0) return 0;
     const born = Math.min(this.total, ring.capacity);
     if (born) {
       this.attribute.clearUpdateRanges();
@@ -148,7 +149,9 @@ export class Births {
       this.start.value = ring.take(born, now + this.longest + 0.05) % ring.capacity;
     }
     this.written = this.total = this.longest = 0;
-    for (const [o, extra] of this.waiting.splice(0)) this.push(o, extra);
+    if (this.waiting.length) {
+      for (const [o, extra] of this.waiting.splice(0)) this.push(o, extra);
+    }
     return born;
   }
 

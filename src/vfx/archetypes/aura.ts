@@ -435,23 +435,36 @@ function stragglerLanding(d: RockData, cx: number, cz: number): { t: number; at:
   return { t, at };
 }
 
+function rockMesh(fx: EntranceContext['fx'], body: string, glow: FUniform, geometry: THREE.BufferGeometry): THREE.InstancedMesh {
+  const mat = fx.track(new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0.04 }));
+  // undersides catch the aura from below + a thin aura rim on the silhouette (reads on dark basalt)
+  const under = smoothstep(0.35, -0.85, normalWorld.y).mul(0.85).add(0.15);
+  const rimF = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(2.2);
+  mat.emissiveNode = uniform(new THREE.Color(body)).mul(glow).mul(under.add(rimF.mul(0.9)));
+  const mesh = new THREE.InstancedMesh(geometry, mat, ROCKS);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  // real contact cue: the floating rocks drop shadows on the table (vertical separation reads)
+  mesh.castShadow = true;
+  mesh.receiveShadow = false;
+  return fx.track(mesh);
+}
+
+/** The lit, shadow and Ultra normals passes all need the per-instance color and transform layout. */
+export function warmAuraRocks(fx: EntranceContext['fx'], park: THREE.Object3D): void {
+  const mesh = rockMesh(fx, '#FFFFFF', uniform(0), new THREE.IcosahedronGeometry(1, 0));
+  mesh.setColorAt(0, new THREE.Color());
+  mesh.count = 1;
+  fx.add(mesh, park);
+}
+
 function rocks(ctx: EntranceContext, pal: AuraPalette, d: RockData): Rocks {
   const { fx, pedestalTop } = ctx;
   const cx = pedestalTop.x;
   const cz = pedestalTop.z;
   const { sz, ax, asp, spin, vOut, vUp } = d;
   const glow = uniform(0);
-  const mat = fx.track(new THREE.MeshStandardNodeMaterial({ roughness: 0.86, metalness: 0.04 }));
-  // undersides catch the aura from below + a thin aura rim on the silhouette (reads on dark basalt)
-  const under = smoothstep(0.35, -0.85, normalWorld.y).mul(0.85).add(0.15);
-  const rimF = float(1).sub(abs(dot(normalView, positionViewDirection))).pow(2.2);
-  mat.emissiveNode = uniform(new THREE.Color(pal.body)).mul(glow).mul(under.add(rimF.mul(0.9)));
-  const mesh = new THREE.InstancedMesh(rockGeometry(), mat, ROCKS);
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.frustumCulled = false;
-  // real contact cue: the floating rocks drop shadows on the table (vertical separation reads)
-  mesh.castShadow = true;
-  mesh.receiveShadow = false;
+  const mesh = rockMesh(fx, pal.body, glow, rockGeometry());
   const basalt = new THREE.Color('#34353A');
   const trav = new THREE.Color('#B9B1A3');
   const tint = new THREE.Color();
@@ -524,7 +537,6 @@ function rocks(ctx: EntranceContext, pal: AuraPalette, d: RockData): Rocks {
 
   write(0);
   fx.add(mesh);
-  fx.track({ dispose: () => mesh.dispose() });
 
   return {
     mesh,
@@ -609,8 +621,9 @@ const aura: EntranceFn = (ctx, tl) => {
   // ground rings ride just above the raised travertine inlays (else the panels hide them)
   const ground = new THREE.Vector3(pedestalTop.x, PANEL_TOP + 0.012, pedestalTop.z);
   const rd = rockData();
-  let shell: AuraShell | null = null;
-  let rk: Rocks | null = null;
+  const shell = auraShell(ctx, pal);
+  const rk = rocks(ctx, pal, rd);
+  shell.mesh.visible = rk.mesh.visible = false;
   let clock = 0;
   let charging = true;
 
@@ -650,20 +663,17 @@ const aura: EntranceFn = (ctx, tl) => {
     fx.pedestalGlow(pal.body, 1.5, 0.3);
     fx.light([cx, 2.3, cz + 0.35], { color: pal.body, intensity: 10, attack: 0.55, duration: 0.45, distance: 7 });
 
-    shell = auraShell(ctx, pal);
-    const sh = shell;
-    fx.tween(sh.env, { value: 1, duration: 0.16, ease: 'power2.out' });
-    fx.tween(sh.rim, { value: 1, duration: 0.2, ease: 'power2.out' });
-    fx.tween(sh.reach, { value: 0.3, duration: 0.36, ease: 'power2.out' });
+    shell.mesh.visible = rk.mesh.visible = true;
+    fx.tween(shell.env, { value: 1, duration: 0.16, ease: 'power2.out' });
+    fx.tween(shell.rim, { value: 1, duration: 0.2, ease: 'power2.out' });
+    fx.tween(shell.reach, { value: 0.3, duration: 0.36, ease: 'power2.out' });
 
-    rk = rocks(ctx, pal, rd);
-    const r = rk;
-    fx.tween(r.glow, { value: 0.6, duration: 0.7, ease: 'power1.in' });
+    fx.tween(rk.glow, { value: 0.6, duration: 0.7, ease: 'power1.in' });
 
     fx.onUpdate((dt) => {
       clock += dt;
-      sh.time.value += dt;
-      r.write(clock);
+      shell.time.value += dt;
+      rk.write(clock);
       if (charging) fx.fov(-dt * 9);
     });
 
@@ -824,20 +834,15 @@ const aura: EntranceFn = (ctx, tl) => {
     // behind the slab (out of the glass mirror path): back-lights the smoke and the rocks
     fx.light([cx, 0.55, cz - 1.0], { color: pal.body, intensity: 9, duration: 0.3, distance: 6 });
     fx.shake(0.08);
-    if (shell) {
-      const sh = shell;
-      fx.timeline().to(sh.reach, { value: 0.44, duration: 0.07, ease: 'power2.out' }).to(sh.reach, { value: 0.34, duration: 0.16, ease: 'power2.inOut' });
-    }
+    fx.timeline().to(shell.reach, { value: 0.44, duration: 0.07, ease: 'power2.out' }).to(shell.reach, { value: 0.34, duration: 0.16, ease: 'power2.inOut' });
   }, [], T_PULSE2);
 
   /* 0.62 — CLENCH: the aura is sucked in, burns hotter */
   tl.call(() => {
     fx.ambience(0.32, 0.14);
     fx.key({ intensity: 1.6, angle: 0.2, duration: 0.14 });
-    if (shell) {
-      fx.tween(shell.reach, { value: 0.12, duration: 0.17, ease: 'power2.in' });
-      fx.tween(shell.intensity, { value: 1.7, duration: 0.17, ease: 'power2.in' });
-    }
+    fx.tween(shell.reach, { value: 0.12, duration: 0.17, ease: 'power2.in' });
+    fx.tween(shell.intensity, { value: 1.7, duration: 0.17, ease: 'power2.in' });
     fx.burst({
       count: 56,
       at: [cx, center.y - 0.05, cz - 0.12],
@@ -870,20 +875,15 @@ const aura: EntranceFn = (ctx, tl) => {
     fx.haze(pal.body, 0.3, 0.6);
     fx.pedestalKick(10, 1.0);
     fx.light([cx, 1.8, cz - 1.1], { color: pal.core, intensity: 16, duration: 0.38, distance: 8 });
-    if (shell) {
-      const sh = shell;
-      fx.tween(sh.reach, { value: 0.55, duration: 0.16, ease: 'expo.out' });
-      fx.tween(sh.rim, { value: 0, duration: 0.12, ease: 'power2.out' });
-      fx.tween(sh.env, { value: 0, duration: 0.16, ease: 'power1.out' });
-    }
-    if (rk) {
-      rk.flare(clock);
-      // rocks flare, then keep a faint aura rim (the straggler still glows when it lands)
-      fx.timeline()
-        .to(rk.glow, { value: 1.3, duration: 0.04 })
-        .to(rk.glow, { value: 0.45, duration: 0.26, ease: 'power2.out' })
-        .to(rk.glow, { value: 0, duration: 0.5, ease: 'power1.in' }, '+=0.3');
-    }
+    fx.tween(shell.reach, { value: 0.55, duration: 0.16, ease: 'expo.out' });
+    fx.tween(shell.rim, { value: 0, duration: 0.12, ease: 'power2.out' });
+    fx.tween(shell.env, { value: 0, duration: 0.16, ease: 'power1.out' });
+    rk.flare(clock);
+    // rocks flare, then keep a faint aura rim (the straggler still glows when it lands)
+    fx.timeline()
+      .to(rk.glow, { value: 1.3, duration: 0.04 })
+      .to(rk.glow, { value: 0.45, duration: 0.26, ease: 'power2.out' })
+      .to(rk.glow, { value: 0, duration: 0.5, ease: 'power1.in' }, '+=0.3');
     // the aura erupts upward: a short column of the character hue behind the slab
     fx.pillar([cx, pedestalTop.y, cz - 0.95], { color: pal.body, radius: 0.62, height: 5.0, duration: 0.3, intensity: 1.0, swirl: 5 });
     // aura-shaped echo of the slab blown outward from behind the silhouette

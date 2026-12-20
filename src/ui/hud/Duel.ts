@@ -9,7 +9,7 @@ import { playerGlyph } from './glyphs';
 import { formFactor } from '../../engine/formFactor';
 import { MotionScope, dismiss, isCalm, present, pulseNum } from './motion';
 import type { ZoneSolver } from './zones';
-import { ensureInkDefs, inkBody, slam } from './stamps';
+import { ensureInkDefs, inkBody } from './stamps';
 
 interface DuelCardRefs {
   root: HTMLDivElement;
@@ -23,7 +23,7 @@ const PART_WORDS = { synergy: 'sinergia', captain: 'capitano', modifier: 'modifi
 /**
  * Showdown number plates (2 × `.va-duel`): solid player-colour plates under the two slabs, a huge number that
  * counts up, the character's name small, bonus chips («+18 sinergia») popping in. On the outcome the winner pops
- * and the loser dims; the stamp (`.va-stamp`, a sibling under `.va-hud`) lands between them.
+ * and the loser dims. The stamp sits above both readouts, independently of camera motion.
  */
 export class Duel {
   readonly cards: [DuelCardRefs, DuelCardRefs];
@@ -84,7 +84,8 @@ export class Duel {
   }
 
   frame(camera: THREE.PerspectiveCamera): void {
-    if (!this.anchorsOn) return;
+    // The projected 3D counters replace the flat plates entirely while instruments are active.
+    if (!this.anchorsOn || (this.hudRoot.dataset.instruments === '1' && formFactor() === 'desktop')) return;
     const w = window.innerWidth || 1280;
     const xs: [number, number] = [0, 0];
     for (const p of [0, 1] as PlayerId[]) {
@@ -143,21 +144,29 @@ export class Duel {
   }
 
   /**
-   * The round's verdict as a rubber stamp on a paper slip between the two plates: the winner's name inked in
+   * The round's verdict as a rubber stamp on a paper slip: the winner's name inked in
    * their colour (or PARI in brass), with the points in mono underneath.
    */
   private showStamp(text: string, accent: string, kind: 'win' | 'tie' | 'sd', big = ''): void {
     this.removeStamp(false);
     ensureInkDefs();
-    const sub = kind === 'tie' ? 'nessun punto' : kind === 'sd' ? big || 'spareggio' : big ? `${big} punto` : '';
-    const tilt = kind === 'tie' ? -3 : -5;
+    const sub = kind === 'tie' ? 'nessun punto' : kind === 'sd' ? big || 'spareggio' : `${big} ${big === '+1' ? 'punto' : 'punti'}`;
+    const tilt = kind === 'tie' ? -2 : -3;
     const el = h('div', `va-stamp va-stamp--${kind}`, { style: `--ink:${accent};--tilt:${tilt}deg` }, inkBody(text, sub));
     this.stampEl = el;
     this.hudRoot.appendChild(el);
     const word = el.querySelector<HTMLElement>('.va-ink__word');
     if (word) fitText(word, text, FIT.display);
-    const a = slam(el, tilt);
-    if (a) this.scope.trackAnim(a);
+    if (!isCalm()) {
+      this.scope.trackAnim(el.animate(
+        [
+          { opacity: 0, transform: `rotate(${tilt - 2}deg) scale(1.12)` },
+          { opacity: 1, transform: `rotate(${tilt}deg) scale(0.96)`, offset: 0.6 },
+          { transform: `rotate(${tilt}deg)` },
+        ],
+        { duration: 180, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
+      ));
+    }
   }
 
   async duelCount(

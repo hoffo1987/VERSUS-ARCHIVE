@@ -3,7 +3,7 @@ import { abs, color, dot, float, length, mix, mx_noise_float, normalView, positi
 import type { CinematicDef } from '../types';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle } from '../choreo';
-import { cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
+import { cinematicProps, cutscene, SHOT, orbit, el, portraitPoint } from '../cutscene';
 import { canvasTex, spriteMat, radial, glow } from '../signatures/kit';
 
 /**
@@ -308,12 +308,18 @@ function makeOrb(fx: FxScope): { mesh: THREE.Mesh; amp: FU; inten: FU } {
   return { mesh, amp, inten };
 }
 
+const props = cinematicProps((fx) => ({
+  wave: makeWave(fx, 18),
+  orb: makeOrb(fx),
+}));
+
 const ankhseramCurse: CinematicDef = {
   id: 'ankhseram-curse',
   title: 'MAGIA NERA DI ANKHSERAM',
   subtitle: 'Zeref — più amo la vita, più la vita muore.',
   owner: 'zeref-dragneel',
   titleAt: T_HERO,
+  prepare: props,
   fn: (ctx, tl) => {
     const { fx, rest, character } = ctx;
     const c = cutscene(ctx, tl);
@@ -335,7 +341,7 @@ const ankhseramCurse: CinematicDef = {
     const headAt = new THREE.Vector3(disc.x, disc.y + 0.68, disc.z + 0.18);
 
     // S2: the death wave across the table
-    const wave = makeWave(fx, 18);
+    const { wave, orb } = props(fx);
     wave.mesh.position.set(disc.x, 0.08, disc.z);
 
     // S3: the Book of E.N.D. (the cover hinges on its spine)
@@ -377,7 +383,6 @@ const ankhseramCurse: CinematicDef = {
     book.add(pageGlow.mesh);
 
     // S5: the black death orb
-    const orb = makeOrb(fx);
     orb.mesh.position.copy(orbAt);
 
     /* ═════════ I · PRESAGIO ═════════════════════════════════════════════════════════════ */

@@ -125,9 +125,27 @@ export class TablePhysics {
     if (this.world || new URLSearchParams(location.search).get('physics') === '0') return;
     try {
       this.rapier = await import('@dimforge/rapier3d');
+      this.warmContacts();
       this.world = this.buildTable();
     } catch (err) {
       console.warn('[physics] not available, the slabs keep their plain animation', err);
+    }
+  }
+
+  /** Exercise Rapier's lazy WASM collision and CCD paths during boot, away from the first placement. */
+  private warmContacts(): void {
+    const { World, ColliderDesc, RigidBodyDesc } = this.rapier!;
+    const world = new World({ x: 0, y: -GRAVITY, z: 0 });
+    try {
+      world.timestep = STEP;
+      world.createCollider(ColliderDesc.cuboid(2, 0.5, 2).setTranslation(0, -0.5, 0));
+      const body = world.createRigidBody(
+        RigidBodyDesc.dynamic().setTranslation(0, SLAB.D / 2 + 0.01, 0).setLinvel(0, -5, 0).setCcdEnabled(true),
+      );
+      world.createCollider(ColliderDesc.cuboid(SLAB.W / 2, SLAB.D / 2, SLAB.H / 2).setMass(1), body);
+      for (let i = 0; i < 4; i++) world.step();
+    } finally {
+      world.free();
     }
   }
 

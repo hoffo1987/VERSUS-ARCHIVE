@@ -45,6 +45,8 @@ function additive(): THREE.MeshBasicNodeMaterial {
     depthWrite: false,
     fog: false,
     side: THREE.DoubleSide,
+    // Each sheet is a single plane. There is no back layer to sort separately.
+    forceSinglePass: true,
     blending: THREE.AdditiveBlending,
   });
 }
@@ -155,6 +157,12 @@ export class Atmosphere {
       mist.renderOrder = 2;
       this.group.add(mist);
       if (i === 1) this.extras.push(mist);
+    }
+    // Noise, tint and visibility animate, the sheets stay put.
+    this.group.matrixAutoUpdate = false;
+    for (const sheet of this.group.children) {
+      sheet.updateMatrix();
+      sheet.matrixAutoUpdate = false;
     }
   }
 

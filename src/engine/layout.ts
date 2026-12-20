@@ -113,17 +113,23 @@ export const REST_TILT = -0.12;
  * straight into the lens (white veil + glare spot). The environment map (buildVaultEnvironment, materials.ts)
  * keeps that overhead-front mirror angle dark; its dim front fill panel is mirrored at a shallower ~-0.45…-0.52.
  */
-export const PRESENT_TILT = -0.8;
-/** The presented slab floats this far above `pedestalAnchor()`. */
-export const PRESENT_LIFT = 0.18;
+const PRESENT_TILT = -0.82;
+export const PRESENT_SCALE = 1.48;
+/** Move towards the lens to leave the backboard clear. In portrait, screen up is +X and right is +Z. */
+export function presentationPose(portrait: boolean) {
+  const y = PEDESTAL.slabY + 0.18;
+  return portrait
+    ? { x: PEDESTAL.x - 0.48, y, z: PEDESTAL.z, rx: -Math.PI / 2, ry: -0.36, rz: -Math.PI / 2 }
+    : { x: PEDESTAL.x, y, z: PEDESTAL.z + 0.65, rx: PRESENT_TILT, ry: 0, rz: 0 };
+}
 /** …and bobs by this much along its own up axis (body-local y, yoyo). */
-export const PRESENT_BOB = 0.045;
+export const PRESENT_BOB = 0.03;
 /**
  * The presented slab leans towards the hovered slot (dx, dz = slot centre − pedestal anchor):
  * yaw = clamp(atan2(dx, reach) · yawGain, ±yawMax), pitch = PRESENT_TILT − dz · pitch, roll = −sign(dx) · roll,
  * drift x + dx · driftX, z + dz · driftZ.
  */
-export const PRESENT_LEAN = { reach: 9, yawGain: 0.85, yawMax: 0.55, pitch: 0.05, roll: 0.05, driftX: 0.025, driftZ: 0.04 } as const;
+export const PRESENT_LEAN = { reach: 9, yawGain: 0.5, yawMax: 0.32, pitch: 0.028, roll: 0.035, driftX: 0.018, driftZ: 0.025 } as const;
 
 /** Showdown: each duelling slab turns towards its rival by this yaw (P1 +FACE_YAW, P2 −FACE_YAW). */
 export const FACE_YAW = 0.36;

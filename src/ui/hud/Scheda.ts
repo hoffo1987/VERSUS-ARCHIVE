@@ -8,7 +8,7 @@ import { isSynergyTag } from '../../game/synergy';
 import type { Team } from '../../game/types';
 import { bioSeal, closeBio } from './Bio';
 import { flag, h, setText, setVar } from './dom';
-import { FIT, fitPending, fitText } from './fit';
+import { FIT, fitPending, fitText, prepareText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, flip, isCalm, present, staggerIn } from './motion';
 import { CAT_SHORT, CAT_WORDS, RARITY_LOOK, catalogNo, sentence } from './vocab';
@@ -123,6 +123,7 @@ export class Scheda {
   private lastCharId: string | null = null;
   private seat: PlayerId = 0;
   private rerolls = 0;
+  private consoleState: ConsoleState | null = null;
   private rawTags: { text: string; color: string }[] = [];
   private rawReveal: ConsoleState['reveal'] = null;
   private readonly raw: { vs: string; vsFace: string; chip: string; neg: boolean; who: string; face: string }[] = Array.from({ length: 7 }, () => ({
@@ -312,6 +313,10 @@ export class Scheda {
     return this.mode;
   }
 
+  showingDraft(c: CharacterEntry, p: PlayerId, mode: 'place' | 'watch'): boolean {
+    return this.idChar === c && this.seat === p && this.mode === mode;
+  }
+
   /** The key of category `i` (the tether to its slot starts here). */
   tileEl(i: number): HTMLElement | null {
     return this.tiles[i]?.btn ?? null;
@@ -327,12 +332,13 @@ export class Scheda {
     return this.idChar;
   }
 
-  /** What the console shows, for its 3D twin. */
+  /** Shared until a console action changes it. Animating its 3D twin does not change the controls. */
   snapshot(): ConsoleState {
+    if (this.consoleState) return this.consoleState;
     const c = this.idChar;
     const look = c ? RARITY_LOOK[c.rarity] : null;
     const swap = this.mode === 'swap';
-    return {
+    this.consoleState = {
       mode: this.mode,
       shown: this.mode !== 'hidden' && !this.suppressed,
       seat: this.seat,
@@ -363,6 +369,7 @@ export class Scheda {
       rerolls: this.rerolls,
       confirm: !this.swapConfirmBtn.disabled,
     };
+    return this.consoleState;
   }
 
   private focusRelative(from: number, dir: 1 | -1): void {
@@ -378,11 +385,14 @@ export class Scheda {
   }
 
   setHoverCol(col: number | null): void {
+    if (this.hoveredCol === col) return;
+    this.consoleState = null;
     this.hoveredCol = col;
     for (let i = 0; i < 7; i++) flag(this.tiles[i]!.btn, 'is-hover', i === col);
   }
 
   hide(animated = false): void {
+    this.consoleState = null;
     this.mode = 'hidden';
     this.suppressed = false;
     this.hoveredCol = null;
@@ -398,6 +408,7 @@ export class Scheda {
   /** Step aside while the team sheet is open. */
   setSuppressed(on: boolean): void {
     if (this.suppressed === on) return;
+    this.consoleState = null;
     this.suppressed = on;
     if (this.mode === 'hidden') return;
     if (on) void dismiss(this.el, 'dock-up', { duration: 160 });
@@ -413,11 +424,17 @@ export class Scheda {
     this.el.dataset.stage = 'in';
     if (this.suppressed) return;
     present(this.el, 'dock-up', { duration: 380 });
-    if (fresh) staggerIn(this.tiles.map((t) => t.btn), { y: 14, duration: 300, step: 30, delay: 40 });
+    if (fresh && !this.onDeck()) staggerIn(this.tiles.map((t) => t.btn), { y: 14, duration: 300, step: 30, delay: 40 });
+  }
+
+  /** KeyDeck projects and animates each button itself. The flat panel has zero size in this mode. */
+  private onDeck(): boolean {
+    return !!this.el.closest('.va-hud[data-instruments="1"]');
   }
 
   /** The reveal card shown during the entrance. */
   showReveal(c: CharacterEntry, p: PlayerId, cineTitle: string | null): void {
+    this.consoleState = null;
     this.mode = 'reveal';
     this.seat = p;
     this.hoveredCol = null;
@@ -438,14 +455,23 @@ export class Scheda {
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
     this.el.dataset.mode = 'reveal';
     this.el.dataset.rarity = c.rarity;
-    this.el.dataset.code = catalogNo(c.id);
+    this.el.dataset.code = this.rawReveal.no;
 
     setText(this.revPill, look.label);
     setText(this.revSeries, c.series);
-    setText(this.revLine, cineTitle ? `${sentence(cineTitle)} · ${c.tagline}` : c.tagline);
+    setText(this.revLine, this.rawReveal.line);
     flag(this.revealWrap, 'va-hidden', false);
     flag(this.panelWrap, 'va-hidden', true);
-    fitText(this.revName, c.name, { ...FIT.display, short: c.short });
+    // Decode the decision panel's portrait during the entrance. The deck reuses the same URL.
+    // Skipping or replacing a reveal can cancel decode; presenting a card never waits for it.
+    const thumb = portraitSrc(c);
+    if (this.thumbImg.getAttribute('src') !== thumb) {
+      this.thumbImg.setAttribute('src', thumb);
+      void this.thumbImg.decode?.().catch(() => undefined);
+    }
+    const spec = { ...FIT.display, short: c.short };
+    if (this.onDeck()) prepareText(this.revName, c.name, spec, true);
+    else fitText(this.revName, c.name, spec);
 
     this.el.dataset.stage = 'in';
     if (!this.suppressed) present(this.el, 'dock-up', { duration: 360 });
@@ -460,6 +486,7 @@ export class Scheda {
     mode: 'place' | 'watch' | 'sending',
     _showTip: boolean,
   ): void {
+    this.consoleState = null;
     const prevMode = this.mode;
     const fresh = prevMode === 'hidden' || prevMode === 'reveal' || prevMode === 'swap' || this.lastCharId !== c.id;
     this.mode = mode;
@@ -472,6 +499,8 @@ export class Scheda {
     this.rerolls = pl.rerolls;
     const opp = gs.opponent(p);
     const interactive = mode === 'place';
+    // On the 3D deck only the projected copies of these labels participate in layout.
+    const onDeck = this.onDeck();
 
     setVar(this.el, '--rc', look.color);
     setVar(this.el, '--pc', PLAYER_COLORS[p]);
@@ -484,7 +513,7 @@ export class Scheda {
     flag(this.introWrap, 'va-hidden', true);
     const thumb = portraitSrc(c);
     if (this.thumbImg.getAttribute('src') !== thumb) this.thumbImg.setAttribute('src', thumb);
-    fitText(this.idName, c.name, { ...FIT.heading, short: c.short });
+    prepareText(this.idName, c.name, { ...FIT.heading, short: c.short }, onDeck);
     setText(this.idPill, look.label);
     if (this.idChar?.id !== c.id) closeBio();
     this.idChar = c;
@@ -506,7 +535,7 @@ export class Scheda {
     flag(this.idTags, 'va-hidden', pills.length === 0);
     for (const pill of pills) {
       const label = pill.lastElementChild as HTMLElement;
-      fitText(label, label.textContent ?? '', FIT.cell);
+      prepareText(label, label.textContent ?? '', FIT.cell, onDeck);
     }
 
     /* prompt */
@@ -552,7 +581,7 @@ export class Scheda {
         flag(t.chip, 'va-hidden', syn <= 0);
         flag(t.aura, 'va-hidden', true);
         const rival = opp.team[i] ?? null;
-        this.renderVs(t.vs, rival);
+        this.renderVs(t.vs, rival, onDeck);
         this.raw[i] = { vs: rival ? (rival.short ?? rival.name) : '', vsFace: rival ? portraitSrc(rival) : '', chip: syn > 0 ? `+${syn}` : '', neg: false, who: '', face: '' };
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}${rival ? `, contro ${rival.name}` : ''}${syn > 0 ? `, sinergia più ${syn}` : ''}`);
       } else {
@@ -563,14 +592,14 @@ export class Scheda {
         flag(t.vs, 'va-hidden', true);
         flag(t.occ, 'va-hidden', false);
         if (t.face.getAttribute('src') !== portraitSrc(taken)) t.face.setAttribute('src', portraitSrc(taken));
-        fitText(t.who, taken.short ?? taken.name, FIT.cell);
+        prepareText(t.who, taken.short ?? taken.name, FIT.cell, onDeck);
         this.raw[i] = { vs: '', vsFace: '', chip: '', neg: false, who: taken.short ?? taken.name, face: portraitSrc(taken) };
         t.btn.setAttribute('aria-label', `${CAT_WORDS[i]}: occupato da ${taken.name}`);
       }
     }
 
     const morphFromReveal = prevMode === 'reveal' && !this.el.classList.contains('va-hidden') && !this.suppressed;
-    if (morphFromReveal) {
+    if (morphFromReveal && !onDeck) {
       flip(
         this.el,
         () => {
@@ -580,12 +609,13 @@ export class Scheda {
         },
         { duration: 320, scale: true },
       );
-      this.el.dataset.stage = 'in';
+      // Skipping an entrance can leave its fade running. Settle it once the FLIP has measured both panels.
+      this.presentDock(false);
       staggerIn(this.tiles.map((t) => t.btn), { y: 16, duration: 320, step: 30, delay: 60 });
     } else {
       flag(this.revealWrap, 'va-hidden', true);
       flag(this.panelWrap, 'va-hidden', false);
-      fitPending(this.el);
+      if (!onDeck) fitPending(this.el);
       this.presentDock(fresh);
     }
   }
@@ -641,6 +671,7 @@ export class Scheda {
     this.swapConfirmBtn.disabled = picks.length !== 2;
     this.setPrompt(this.swapLine(picks.length), false);
     this.updateSwapTiles(p, picks, gs, true);
+    fitPending(this.el);
   }
 
   /** The two keys trade places in step with the slabs flying across the table. */
@@ -650,11 +681,15 @@ export class Scheda {
     const tb = this.tiles[b]?.btn;
     if (!ta || !tb || isCalm() || !ta.animate) {
       this.updateSwapTiles(p, [], gs, false);
+      fitPending(this.el);
       return;
     }
-    const dx = tb.getBoundingClientRect().left - ta.getBoundingClientRect().left;
-    const dy = tb.getBoundingClientRect().top - ta.getBoundingClientRect().top;
+    const from = ta.getBoundingClientRect();
+    const to = tb.getBoundingClientRect();
+    const dx = to.left - from.left;
+    const dy = to.top - from.top;
     this.updateSwapTiles(p, [], gs, false);
+    fitPending(this.el);
     const ease = 'cubic-bezier(0.2, 0.9, 0.25, 1.06)';
     await Promise.all([
       ta.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, -10px)', offset: 0.6 }, { transform: 'translate(0, 0)' }], { duration: 420, easing: ease }).finished,
@@ -663,6 +698,7 @@ export class Scheda {
   }
 
   private updateSwapTiles(p: PlayerId, picks: number[], gs: GameState, interactive: boolean): void {
+    this.consoleState = null;
     const team = gs.player(p).team;
     const preview: Team = team.slice();
     const pair = picks.length === 2;
@@ -682,6 +718,7 @@ export class Scheda {
       t.btn.tabIndex = interactive && i === 0 ? 0 : -1;
       flag(t.btn, 'is-free', interactive);
       flag(t.btn, 'is-taken', false);
+      flag(t.btn, 'is-hover', i === this.hoveredCol);
       flag(t.btn, 'is-picked', picked);
       flag(t.btn, 'is-best', false);
       flag(t.flagEl, 'va-hidden', true);
@@ -690,7 +727,7 @@ export class Scheda {
 
       flag(t.occ, 'va-hidden', false);
       if (t.face.getAttribute('src') !== portraitSrc(shown)) t.face.setAttribute('src', portraitSrc(shown));
-      fitText(t.who, shown.short ?? shown.name, FIT.cell);
+      prepareText(t.who, shown.short ?? shown.name, FIT.cell);
       setText(t.val, '?');
       flag(t.val, 'is-sealed', true);
       flag(t.val, 'va-hidden', false);
@@ -716,7 +753,7 @@ export class Scheda {
   }
 
   /** «vs <name>»: who the opponent already fields in this category (names only: the values are sealed). */
-  private renderVs(el: HTMLElement, rival: CharacterEntry | null): void {
+  private renderVs(el: HTMLElement, rival: CharacterEntry | null, onDeck = false): void {
     if (!rival) {
       el.replaceChildren();
       flag(el, 'va-hidden', true);
@@ -725,7 +762,7 @@ export class Scheda {
     el.className = 'va-tile__vs is-rival';
     el.title = `L’avversario qui schiera ${rival.name}`;
     flag(el, 'va-hidden', false);
-    fitText(el, `vs ${rival.short ?? rival.name}`, FIT.cell);
+    prepareText(el, `vs ${rival.short ?? rival.name}`, FIT.cell, onDeck);
   }
 
 }

@@ -2,7 +2,7 @@ import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { Phase, RoundResult } from '../../game/types';
 import { flag, h, setText, setVar, hudOffset } from './dom';
-import { FIT, fitText } from './fit';
+import { FIT, fitText, prepareText } from './fit';
 import { icon, modIcon } from './glyphs';
 import { dismiss, flipDigit as flipTo, isCalm, present, pulseNum } from './motion';
 import { MOD_WORDS } from './vocab';
@@ -166,7 +166,7 @@ export class Masthead {
   }
 
   private syncLayout(): void {
-    if (this.el.classList.contains('va-hidden')) return;
+    if (this.hudRoot.dataset.instruments === '1' || this.el.classList.contains('va-hidden')) return;
     const r = this.el.getBoundingClientRect();
     if (r.height > 0) setVar(this.hudRoot, '--va-top-h', `${Math.round(r.bottom - hudOffset(this.hudRoot).y)}px`);
   }
@@ -174,13 +174,18 @@ export class Masthead {
   update(gs: GameState, now: Standing, localSeat: PlayerId | null, rounds: (RoundResult | null)[], activeRound: number | null = null): void {
     const inShowdown = now.phase === 'SHOWDOWN' || now.phase === 'SUDDEN_DEATH' || now.phase === 'VICTORY';
     const active: PlayerId | null = gs.phase.startsWith('DRAFT') ? gs.turn : gs.phase === 'FINAL_SWAP' ? gs.swapTurn : null;
+    const onBoard = this.hudRoot.dataset.instruments === '1';
     flag(this.el, 'is-showdown', inShowdown);
 
     ([0, 1] as PlayerId[]).forEach((p) => {
       const s = this.seats[p];
       const pl = gs.player(p);
-      fitText(s.name, pl.name, FIT.line);
-      s.box.setAttribute('aria-label', `Squadra di ${pl.name}`);
+      // On the backboard the button is a hit target only. Its flat label is hidden.
+      const label = `Squadra di ${pl.name}`;
+      const renamed = s.box.getAttribute('aria-label') !== label;
+      if (!onBoard) fitText(s.name, pl.name, FIT.line);
+      else if (renamed || !s.name.classList.contains('va-fit')) prepareText(s.name, pl.name, FIT.line, true);
+      if (renamed) s.box.setAttribute('aria-label', label);
 
       pl.team.forEach((c, i) => flag(s.pips[i]!, 'is-on', !!c));
       flag(s.pipWrap, 'va-hidden', inShowdown);
@@ -260,7 +265,7 @@ export class Masthead {
       if (this.lastMod) pulseNum(this.modBtn, { scale: 1.2, y: -2, duration: 240 });
       this.lastMod = def.id;
     }
-    requestAnimationFrame(() => this.syncLayout());
+    if (!onBoard) requestAnimationFrame(() => this.syncLayout());
   }
 
   private setModTip(open: boolean): void {

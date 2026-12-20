@@ -50,6 +50,7 @@ export class MusicManager {
   private bedDuck: GainNode | null = null;
   private readonly phaseBuffers = new Map<PhaseBedId, AudioBuffer>();
   private readonly moodBuffers = new Map<MoodId, AudioBuffer>();
+  private readonly moodGains = new WeakMap<AudioBuffer, number>();
   private readonly moodLoads = new Map<MoodId, Promise<AudioBuffer | null>>();
   private readonly charCache = new Map<string, DecodedTrack>();
   private readonly charLoads = new Map<string, Promise<DecodedTrack | null>>();
@@ -256,7 +257,9 @@ export class MusicManager {
         const fallbackBuf = await this.getMoodBuffer(mood);
         if (fallbackBuf) {
           const moodDef = FALLBACK_MOODS[mood];
-          const normGain = computeTrackNormalizeGain(fallbackBuf);
+          // Several characters can share the same decoded recording.
+          const normGain = this.moodGains.get(fallbackBuf) ?? computeTrackNormalizeGain(fallbackBuf);
+          this.moodGains.set(fallbackBuf, normGain);
           const tr: DecodedTrack = {
             buf: fallbackBuf,
             title: moodDef.label,

@@ -955,16 +955,16 @@ const SET: SignatureSet = {
     );
     tomoe.obj.position.copy(s.p(-0.95, 1.25, -0.2));
     // catch and throw
-    const blade = s.p(-0.82, 0.92, 0.2);
+    const blade = s.p(-0.82, 0.92, -0.26);
     s.at(0.34, () => {
       s.fx.bolt(s.p(-0.9, 3.4, 0), blade, { color: '#FFE08A', width: 0.025, jitter: 0.12, segments: 12, branches: 2, duration: 0.2, intensity: 6 });
       s.fx.slash(s.p(-0.82, 0.68, 0.2), { color: '#FFE9B0', angle: Math.PI / 2 - 0.2, length: 0.55, width: 0.03, duration: 0.24, intensity: 5 });
       glint(s, blade, { color: '#FFF2C0', size: 0.45 });
       s.fx.light(blade, { color: '#FFD27A', intensity: 10, duration: 0.3, distance: 4 });
     });
-    const hit = onDisc(s, 0.78, 0.1, 0.02);
+    const hit = onDisc(s, 0.78, -0.17, 0.02);
     s.at(0.52, () => {
-      s.fx.bolt(blade, hit, { color: '#FFE08A', width: 0.03, jitter: 0.14, segments: 12, branches: 3, duration: 0.22, intensity: 6 });
+      s.fx.bolt(blade, hit, { color: '#FFE08A', width: 0.024, jitter: 0.14, segments: 12, branches: 3, duration: 0.22, intensity: 4.1 });
       s.fx.shockwave(hit, { color: '#FFC94A', radius: 0.6, duration: 0.35, facing: 'y', intensity: 2.5, thickness: 0.12 });
       sparks(s, hit, { color: ['#FFE08A', '#FFFFFF'], count: 18, speed: [2, 4.5] });
       s.fx.light(hit, { color: '#FFC94A', intensity: 14, duration: 0.4, distance: 4 });

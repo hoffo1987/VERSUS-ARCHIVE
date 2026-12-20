@@ -12,6 +12,8 @@ stato della partita = f(seed della stanza, registro delle mosse)
 
 Chi si riconnette, o ricarica la pagina, chiede il registro dal punto in cui era rimasto e lo rigioca. Le animazioni, la CPU e gli effetti restano locali, mentre il risultato è identico sui due schermi.
 
+Il [protocollo 3](../src/net/protocol.ts) identifica il roster da 602 schede ribilanciate. Le statistiche cambiano sia l’ordine di estrazione sia il risultato dei duelli. Client e relay devono usare la stessa versione. Una stanza creata con il protocollo 2 richiede una nuova partita dopo l’aggiornamento.
+
 Funziona perché in `GameState` tutto ciò che conta è già deterministico:
 - `newMatch` crea `rng = mulberry32(seed ^ 0x9e3779b9)` e `deck = buildDeck(seed)`;
 - il modificatore e il Sudden Death usano quello stesso `rng`;
@@ -122,7 +124,7 @@ Lato Vercel, un WebSocket aperto tiene viva un'istanza della funzione, quindi co
    ```js
    const ws = new WebSocket(`wss://${location.host}/api/relay`);
    ws.onmessage = (e) => console.log(e.data);
-   ws.onopen = () => ws.send(JSON.stringify({ type: 'create', v: 1, name: 'Test' }));
+   ws.onopen = () => ws.send(JSON.stringify({ type: 'create', v: 3, name: 'Test' }));
    // → {"type":"welcome","seat":0,"token":"…","meta":{"code":"K7Q2M",…}}
    ```
 5. *(opzionale)* Su Pro puoi alzare `maxDuration` in `vercel.json` per avere meno riconnessioni. Il client funziona con qualunque valore.

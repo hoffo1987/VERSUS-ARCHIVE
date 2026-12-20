@@ -5,12 +5,12 @@ import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { PEDESTAL, REST_TILT, pedestalAnchor } from '../engine/layout';
 import { RARITY } from '../config/rarity';
 import type { CharacterData } from '../data/roster';
-import type { VFXManager } from './VFXManager';
+import type { FxScope, VFXManager } from './VFXManager';
 import type { EntranceContext, EntranceFn, CinematicDef } from './types';
 import { ARCHETYPE_ENTRANCES } from './archetypes';
-import { ENTRANCE_SHOTS, HOLD } from './entranceShots';
+import { ENTRANCE_SHOTS, HOLD, type EntranceShot } from './entranceShots';
 import { cinematicCard, cinematicOf, loadCinematic } from './mythicCinematics';
-import { applySignature, loadSignatures } from './signatures';
+import { applySignature, loadSignatures, personalEntrance } from './signatures';
 import { prepareLegacyPortrait } from './cutscene/legacy';
 
 export interface EntranceRequest {
@@ -28,7 +28,7 @@ export interface EntranceRequest {
    * (the chrome steps back); the same card follows without `pending` when the cutscene reaches its title beat.
    */
   onTitle?: (card: MythicCard | null) => void;
-  /** Layer the character's own signature flourish on its archetype entrance (default true). */
+  /** Use the personal choreography and props (default true). False shows the bare archetype. */
   signature?: boolean;
   /** Dev (FX lab): play this mythic cinematic instead of the character's own. */
   cinematicId?: string;
@@ -42,7 +42,7 @@ export interface MythicCard {
 }
 
 export interface EntranceHandle {
-  readonly kind: 'archetype' | 'mythic';
+  readonly kind: 'archetype' | 'personal' | 'mythic';
   readonly cinematic: CinematicDef | null;
   /** Total seconds (prelude, choreography, hold). */
   readonly duration: number;
@@ -64,13 +64,14 @@ function ownCinematic(c: CharacterData): string | undefined {
 
 /**
  * Plays a character's reveal: rarity prelude (pedestal, key light, chimes) →
- * archetype micro-animation (with the camera of its archetype, `entranceShots`) or mythic cinematic → a held beat on
+ * personal choreography (archetype fallback) or mythic cinematic → a held beat on
  * the character → settle + environment restore.
  * Every effect lives in an FxScope, so `skip()` always leaves a clean table.
  */
 export class EntranceDirector {
   private readonly vfx: VFXManager;
   private current: InternalHandle | null = null;
+  private readonly upcoming = new Map<string, { id: string; fx?: FxScope }>();
 
   constructor(vfx: VFXManager) {
     this.vfx = vfx;
@@ -97,20 +98,53 @@ export class EntranceDirector {
     return loadSignatures().catch(missed);
   }
 
+  /** Only upcoming draws and the spare are candidates. Never run the timeline speculatively. */
+  prepare(character: CharacterData): void {
+    const id = ownCinematic(character);
+    if (!id || this.upcoming.has(character.id)) return;
+    const slot: { id: string; fx?: FxScope } = { id };
+    this.upcoming.set(character.id, slot);
+    void prepareLegacyPortrait(character);
+    void loadCinematic(id).then((def) => {
+      if (!def?.prepare || this.upcoming.get(character.id) !== slot) return;
+      const fx = this.vfx.scope(new THREE.Group());
+      try {
+        def.prepare(fx);
+        fx.stageEffects(0);
+        slot.fx = fx;
+      } catch (err) {
+        fx.dispose();
+        console.warn('[EntranceDirector] prop preparation skipped', err);
+      }
+    }, missed);
+  }
+
+  discardPrepared(): void {
+    for (const slot of this.upcoming.values()) slot.fx?.dispose();
+    this.upcoming.clear();
+  }
+
   /** Resolve which choreography a character uses, among those already fetched. */
   static resolve(
     character: CharacterData,
     mode: 'auto' | 'archetype' = 'auto',
     override?: string,
-  ): { fn: EntranceFn; cinematic: CinematicDef | null } {
+    personal = true,
+  ): { fn: EntranceFn; cinematic: CinematicDef | null; shot?: EntranceShot } {
     const def = cinematicOf(override) ?? (mode === 'auto' ? cinematicOf(ownCinematic(character)) : undefined);
     if (def) return { fn: def.fn, cinematic: def };
+    if (mode === 'auto' && personal && character.rarity !== 'mythic') {
+      const entry = personalEntrance(character);
+      if (entry) return { ...entry, cinematic: null };
+    }
     return { fn: ARCHETYPE_ENTRANCES[character.vfx.archetype], cinematic: null };
   }
 
   play(req: EntranceRequest): EntranceHandle {
     this.current?.skip();
-    const h = new InternalHandle(this.vfx, req);
+    const slot = this.upcoming.get(req.character.id);
+    this.upcoming.delete(req.character.id);
+    const h = new InternalHandle(this.vfx, req, slot);
     this.current = h;
     return h;
   }
@@ -121,7 +155,7 @@ export class EntranceDirector {
 }
 
 class InternalHandle implements EntranceHandle {
-  readonly kind: 'archetype' | 'mythic';
+  readonly kind: EntranceHandle['kind'];
   readonly cinematic: CinematicDef | null;
   readonly duration: number;
   readonly done: Promise<void>;
@@ -135,17 +169,20 @@ class InternalHandle implements EntranceHandle {
   private settleTimer: gsap.core.Tween | null = null;
   private unregisterSlow: () => void = () => {};
 
-  constructor(vfx: VFXManager, req: EntranceRequest) {
+  constructor(vfx: VFXManager, req: EntranceRequest, slot?: { id: string; fx?: FxScope }) {
     this.vfx = vfx;
     this.req = req;
     this.done = new Promise((r) => (this.resolveDone = r));
     const { character, slab } = req;
-    const { fn, cinematic } = EntranceDirector.resolve(character, req.mode, req.cinematicId);
+    const { fn, cinematic, shot: personalShot } = EntranceDirector.resolve(character, req.mode, req.cinematicId, req.signature);
     this.cinematic = cinematic;
-    this.kind = cinematic ? 'mythic' : 'archetype';
+    this.kind = cinematic ? 'mythic' : personalShot ? 'personal' : 'archetype';
 
     const rest = req.rest ?? { position: pedestalAnchor(), rotation: new THREE.Euler(REST_TILT, 0, 0) };
-    const fx = vfx.scope();
+    const prepared = slot && slot.id === cinematic?.id ? slot.fx : undefined;
+    if (!prepared) slot?.fx?.dispose();
+    const fx = prepared ?? vfx.scope();
+    fx.activate();
     const primary = new THREE.Color(character.vfx.primaryColor);
     const secondary = new THREE.Color(character.vfx.secondaryColor);
     this.ctx = {
@@ -170,7 +207,16 @@ class InternalHandle implements EntranceHandle {
     const isMythic = this.kind === 'mythic';
     const pre = gsap.timeline();
     const preDur = isMythic ? 0.45 : 0.14;
-    const shot = ENTRANCE_SHOTS[character.vfx.archetype];
+    const shot = personalShot ?? ENTRANCE_SHOTS[character.vfx.archetype];
+    // On a narrow screen keep ~3 card widths for side props. Ease back in for the
+    // unobstructed portrait once the action has cleared. Read aspect again after a turn.
+    const compose = (mark: EntranceShot['open'], closing = false) => {
+      const aspect = vfx.sm.rig.camera.aspect;
+      if (!personalShot || aspect >= 0.76) return mark;
+      const fit = THREE.MathUtils.smoothstep(aspect, 0.46, 0.76);
+      const backing = closing ? 0.17 : 0.51;
+      return { ...mark, dolly: (mark.dolly ?? 0) - (1 - fit) * backing };
+    };
 
     // ── prelude: the vault wakes up ──
     pre.call(() => {
@@ -200,7 +246,7 @@ class InternalHandle implements EntranceHandle {
         req.onTitle?.(cinematic!.titleAt === undefined ? card : { ...card, pending: true });
       } else {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
-        vfx.sm.rig.frame(shot.open, { duration: 0.42, ease: 'power2.out' });
+        vfx.sm.rig.frame(compose(shot.open), { duration: 0.42, ease: 'power2.out' });
       }
       vfx.music?.playCharacter(character.id, {
         delay: isMythic ? 0.52 : 0.08,
@@ -211,14 +257,21 @@ class InternalHandle implements EntranceHandle {
     }, [], 0);
 
     const tl = gsap.timeline({ paused: true });
+    const firstEffect = fx.root.children.length;
     try {
       fn(this.ctx, tl);
-      if (!cinematic && req.signature !== false) applySignature(this.ctx, tl);
+      if (!cinematic && req.signature !== false) applySignature(this.ctx, tl, !!personalShot);
     } catch (err) {
       console.error(`[EntranceDirector] choreography failed for ${character.id}`, err);
       tl.clear();
       tl.set(slab.group, { visible: true }, 0);
       tl.to({}, { duration: 0.3 });
+    }
+    // Let the prelude cover shader preparation, including meshes revealed later by the choreography.
+    try {
+      fx.stageEffects(firstEffect);
+    } catch (err) {
+      console.warn('[EntranceDirector] effects warm-up skipped', err);
     }
     tl.paused(false);
 
@@ -238,7 +291,7 @@ class InternalHandle implements EntranceHandle {
       this.duration = end + HOLD[character.rarity];
       for (const m of shot.moves) {
         const at = preDur + m.at;
-        this.master.call(() => void vfx.sm.rig.frame(m.to, { duration: m.over ?? this.duration - at, ease: m.ease }), [], at);
+        this.master.call(() => void vfx.sm.rig.frame(compose(m.to, m.over === undefined), { duration: m.over ?? this.duration - at, ease: m.ease }), [], at);
       }
       this.master.call(() => this.land(), [], end);
       this.master.to({}, { duration: HOLD[character.rarity] }, end);

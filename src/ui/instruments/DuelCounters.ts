@@ -52,6 +52,7 @@ interface Unit {
   sig: string;
   shownNum: string;
   shownParts: string;
+  lastChip: Element | null;
 }
 
 const PART_ICON: Record<string, IconName> = { 'is-synergy': 'link', 'is-captain': 'crown', 'is-modifier': 'flame' };
@@ -147,7 +148,7 @@ export class DuelCounters {
       );
       const glow = new THREE.Color(SEAT_LIGHT[p]);
       const pin = new Pin(el, body, GW, GH, PX[0], PX[1], 'xy', 0.002);
-      return { group, face, lamp, el, name, drums, digits: [], layout: '', parts, pin, body, shine: 0.3, glow, sig: '', shownNum: '', shownParts: '' };
+      return { group, face, lamp, el, name, drums, digits: [], layout: '', parts, pin, body, shine: 0.3, glow, sig: '', shownNum: '', shownParts: '', lastChip: null };
     };
     this.units = [make(0), make(1)];
     this.prints = this.units.map((u) => u.el);
@@ -171,14 +172,14 @@ export class DuelCounters {
       const card = duel.cards[p];
       const win = card.root.classList.contains('is-win');
       const lose = card.root.classList.contains('is-lose');
-      u.shine = lose ? 0 : win ? 0.55 : 0.3;
-      u.glow.set(win ? GOLD_LAMP : SEAT_LIGHT[p]);
-      u.face.paint({ color: lose ? PLATE.lose : win ? PLATE.win : PLATE.live, glow: win ? 0.2 : 0.12 });
-      u.lamp.color.value.set(win ? GOLD_LAMP : SEAT_LIGHT[p]);
-      u.lamp.intensity.value = win ? 5 : lose ? 0.1 : 2.2;
       const sig = `${duel.names[p]}|${win}|${lose}`;
       if (sig !== u.sig) {
         u.sig = sig;
+        u.shine = lose ? 0 : win ? 0.55 : 0.3;
+        u.glow.set(win ? GOLD_LAMP : SEAT_LIGHT[p]);
+        u.face.paint({ color: lose ? PLATE.lose : win ? PLATE.win : PLATE.live, glow: win ? 0.2 : 0.12 });
+        u.lamp.color.value.set(win ? GOLD_LAMP : SEAT_LIGHT[p]);
+        u.lamp.intensity.value = win ? 5 : lose ? 0.1 : 2.2;
         flag(u.el, 'is-win', win);
         flag(u.el, 'is-lose', lose);
         fitText(u.name, duel.names[p], { lines: 2, min: 0.8, min2: 0.8, minPx: 21 });
@@ -200,6 +201,10 @@ export class DuelCounters {
 
   /** The bonus chips, as the Duel adds them. */
   private bonuses(u: Unit, from: HTMLElement): void {
+    // Duel only appends immutable chips or replaces the entire set between rounds.
+    const last = from.lastElementChild;
+    if (last === u.lastChip) return;
+    u.lastChip = last;
     const list = [...from.children];
     const sig = list.map((c) => c.textContent).join('|');
     if (sig === u.shownParts) return;
@@ -262,7 +267,7 @@ export class DuelCounters {
   place(on: boolean, ox: number, oy: number): void {
     for (const u of this.units) {
       if (!on || !u.group.visible) continue;
-      u.group.updateMatrixWorld(true);
+      u.group.updateWorldMatrix(false, false);
       u.pin.place(ox, oy);
     }
   }

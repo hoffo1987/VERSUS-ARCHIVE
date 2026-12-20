@@ -170,7 +170,9 @@ export class SolidFragments {
         const reach = half.mul(how.w.mul(axis.y.abs()).add(float(1).sub(axis.y.mul(axis.y)).max(0).sqrt().mul(0.75))).toVar();
         If(how.x.greaterThan(LANDS), () => {
           const before = velocity.toVar();
-          const n = world.collide(was.xyz as V3, { position, velocity }, { reach: reach as Float, bounce: byMatter(how.z, BOUNCE), slide: float(0.7) });
+          const n = world.collide(was.xyz as V3, { position, velocity }, {
+            elapsed: h as Float, reach: reach as Float, bounce: byMatter(how.z, BOUNCE), slide: float(0.7),
+          });
           If(dot(n, n).greaterThan(0.1), () => {
             // the hit makes it roll the way it was going; then its widest face pulls it flat
             const hit = length(velocity.sub(before)).toVar();
@@ -270,7 +272,7 @@ export class SolidFragments {
     this.births.push(o, { count, type: MATTER[matter], flag: 0, linger: (o.gravity ?? 0) > LANDS ? (o.linger ?? LINGER) : 0 });
   }
 
-  prepare(now: number, dt: number): THREE.ComputeNode[] {
+  prepare(now: number, dt: number, work: THREE.ComputeNode[]): void {
     this.ring.retire(now);
     const born = this.births.send(this.ring, now);
     const { live, first } = this.ring;
@@ -279,7 +281,8 @@ export class SolidFragments {
     this.first.value = this.drawn.value = first;
     this.elapsed.value = dt;
     (this.mesh as THREE.Mesh & { count: number }).count = live;
-    return [...(born ? [this.spawn] : []), ...(live ? [this.move] : [])];
+    if (born) work.push(this.spawn);
+    if (live) work.push(this.move);
   }
 
   get shaders(): THREE.ComputeNode[] {

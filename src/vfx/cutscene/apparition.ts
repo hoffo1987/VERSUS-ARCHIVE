@@ -142,6 +142,7 @@ export function createApparition(fx: FxScope, tex: THREE.Texture, o: ApparitionO
       depthWrite: false,
       fog: false,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     }),
   );

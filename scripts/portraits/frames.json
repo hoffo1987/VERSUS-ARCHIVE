@@ -1,4 +1,14 @@
 {
+ "popeye": {
+  "bg": "cut",
+  "fit": "whole",
+  "_": "il ritaglio automatico sullo sfondo taglia il volto sopra la pipa"
+ },
+ "dormammu": {
+  "bg": "cut",
+  "fit": "whole",
+  "_": "mantieni visibile il volto fra le fiamme"
+ },
  "inosuke-hashibira": {
   "head": [
    216,

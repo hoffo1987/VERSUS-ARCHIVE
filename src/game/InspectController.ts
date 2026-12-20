@@ -56,6 +56,8 @@ export interface InspectPointerState {
 export class InspectController {
   /** Fired when a slab is picked up (slab) and when it starts to go back (null). */
   onChange: (slab: Slab | null) => void = () => {};
+  /** After a normal return, including the keyboard shortcut. Aborts leave the table to the new session. */
+  onReturn: (slab: Slab) => void = () => {};
 
   private held: Held | null = null;
   private closing = false;
@@ -213,6 +215,7 @@ export class InspectController {
         ease: 'power2.inOut',
         onComplete: () => {
           this.release();
+          this.onReturn(held.slab);
           resolve();
         },
         onInterrupt: () => resolve(),
@@ -245,6 +248,7 @@ export class InspectController {
     slab.body.quaternion.copy(held.bQuat);
     slab.body.scale.copy(held.bScale);
     for (const [o, v] of held.shadows) o.castShadow = v;
+    slab.inspectionKey.value.w = 0;
     slab.setDetail(false);
     this.focus?.(false);
     this.held = null;
@@ -465,6 +469,8 @@ export class InspectController {
     };
     const power = base * base;
     place(this.lights.key, -1.35, 1.5, 1.7, 5.2 * power);
+    const key = this.lights.key.position;
+    held.slab.inspectionKey.value.set(key.x, key.y, key.z, eb);
     place(this.lights.rim, 1.9, 0.6, -0.5, 5.4 * power);
     place(this.lights.fill, 0.9, -1.4, 2.2, 1.8 * power);
   }

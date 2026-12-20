@@ -5,7 +5,7 @@ import { icon as glyph } from './glyphs';
 /**
  * «Ruota il telefono» (docs/UI-DESIGN.md «Telefono»): a small ivory pill, never a wall. A phone outline turns 90° to
  * landscape next to one Italian line; the whole badge is one button (tap = dismiss for the rest of the session).
- * - On the title (phone portrait only): inside the title column, between the brand and the menu.
+ * - On the title (phone portrait only): above the brand, next to the fullscreen and sound controls.
  * - At match start, once per session: in the free bottom band, until the first reveal (or 6 s, or a tap).
  * - Never shown on any other form factor (the CSS hides it too unless `data-form="phone-portrait"`).
  * prefers-reduced-motion: the icon is static (the phone already in landscape, with the turning arrow).

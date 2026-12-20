@@ -167,6 +167,11 @@ let whiteTex: THREE.DataTexture | null = null;
 function WHITE(): THREE.DataTexture {
   if (!whiteTex) {
     whiteTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    // Match the sampling and colour conversion of the canvas sprites used in a real entrance.
+    whiteTex.colorSpace = THREE.SRGBColorSpace;
+    whiteTex.magFilter = THREE.LinearFilter;
+    whiteTex.minFilter = THREE.LinearMipmapLinearFilter;
+    whiteTex.generateMipmaps = true;
     whiteTex.needsUpdate = true;
   }
   return whiteTex;
@@ -198,6 +203,14 @@ export function warmSignatureKit(fx: FxScope, parent: THREE.Object3D): void {
     mesh.userData.sharedGeometry = true;
     mesh.frustumCulled = false;
     parent.add(mesh);
+    // Mirrored sprites (flocks, wings) reverse the front face in WebGPU's pipeline state.
+    if ((m as unknown as Tagged)[MAT_KIND] === 'sprite' && m.blending === THREE.NormalBlending) {
+      const mirrored = new THREE.Mesh(geo, m);
+      mirrored.userData.sharedGeometry = true;
+      mirrored.frustumCulled = false;
+      mirrored.scale.x = -1;
+      parent.add(mirrored);
+    }
   }
   fx.track(geo);
 }
@@ -216,11 +229,12 @@ export const FONTS = {
 export type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 
 /** Canvas texture (sRGB, tracked by the scope). `px` is the canvas width; height follows `aspect` (h / w). */
-export function canvasTex(s: Pick<Sig, 'fx'>, draw: Draw, px = 256, aspect = 1): THREE.CanvasTexture {
+export function canvasTex(s: Pick<Sig, 'fx'>, draw: Draw, px = 256, aspect = 1, readback = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(8, Math.round(px));
   canvas.height = Math.max(8, Math.round(px * aspect));
-  const c = canvas.getContext('2d')!;
+  // isCrisp reads the alpha channel immediately. Request CPU storage on the first context acquisition.
+  const c = canvas.getContext('2d', readback ? { willReadFrequently: true } : undefined)!;
   c.lineJoin = 'round';
   c.lineCap = 'round';
   draw(c, canvas.width, canvas.height);
@@ -414,13 +428,11 @@ export function sprite(
   },
 ): SpriteHandle {
   const aspect = o.aspect ?? 1;
-  const tex = canvasTex(s, o.draw, o.px ?? 256, aspect);
   // a crisp cut-out drawn in ink (not light) stands in the room as a thick card; light and soft shapes stay flat
   const blend = o.blend ?? 'add';
-  const depth =
-    blend === 'alpha' && !DEVICE.handheld && !o.floor && o.where !== 'floor'
-      ? (o.depth ?? (isCrisp(tex.image as HTMLCanvasElement) ? Math.min(0.08, o.w * 0.05) : 0))
-      : 0;
+  const canExtrude = blend === 'alpha' && !DEVICE.handheld && !o.floor && o.where !== 'floor';
+  const tex = canvasTex(s, o.draw, o.px ?? 256, aspect, canExtrude && o.depth === undefined);
+  const depth = canExtrude ? (o.depth ?? (isCrisp(tex.image as HTMLCanvasElement) ? Math.min(0.08, o.w * 0.05) : 0)) : 0;
   let mat: SpriteHandle['mat'];
   if (depth > 0) {
     mat = s.fx.track(plateMaterial(tex, { w: o.w, h: o.w * aspect, depth, opacity: o.opacity ?? 1, glow: 0.7 }));

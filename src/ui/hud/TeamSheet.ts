@@ -2,7 +2,7 @@ import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import { statLine } from '../../game/rules';
 import { flag, h, setText } from './dom';
-import { FIT, fitPending, fitText } from './fit';
+import { FIT, fitPending, prepareText } from './fit';
 import { catIcon, icon } from './glyphs';
 import { dismiss, present, staggerIn } from './motion';
 import { CAT_WORDS, sentence } from './vocab';
@@ -145,16 +145,18 @@ export class TeamSheet {
         flag(cell.cell, 'is-ahead', v !== null && o !== null && v > o);
         if (c) {
           if (cell.face.getAttribute('src') !== portraitSrc(c)) cell.face.setAttribute('src', portraitSrc(c));
-          fitText(cell.name, c.short ?? c.name, FIT.cell);
+          prepareText(cell.name, c.short ?? c.name, FIT.cell);
           setText(cell.val, v === null ? '?' : String(v));
           flag(cell.val, 'is-sealed', v === null);
         } else {
           cell.face.removeAttribute('src');
-          fitText(cell.name, 'Libero', FIT.cell);
+          prepareText(cell.name, 'Libero', FIT.cell);
           setText(cell.val, '—');
           flag(cell.val, 'is-sealed', false);
         }
       });
     }
+    // On first open, toggle() fits the grid just after showing it.
+    if (this.open) fitPending(this.el);
   }
 }

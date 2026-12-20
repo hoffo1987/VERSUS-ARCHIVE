@@ -1061,14 +1061,18 @@ Il nome accessibile è «SFX» e lo stato sta in `aria-checked`, quindi la regol
 
 ## 13. Telefono
 
-`src/engine/formFactor.ts` scrive `data-form` su `<html>`; tutte le regole stanno in `hud/css/phone.css` sotto `:root[data-form=…]`, quindi desktop e tablet non cambiano.
+`src/engine/formFactor.ts` scrive `data-form` su `<html>`. Le regole di `hud/css/phone.css` si applicano ai telefoni e ai tablet in verticale fino a 1024 px di larghezza. I tablet in orizzontale con più di 500 px di altezza usano l’interfaccia desktop.
 
 | `data-form` | Media query | HUD |
 |---|---|---|
-| `phone-portrait` | `(orientation: portrait) and (max-width: 600px)` | tavolo ruotato (P1 in basso) |
+| `phone-portrait` | `(orientation: portrait) and (max-width: 1024px)` | tavolo ruotato (P1 in basso) |
 | `phone-landscape` | `(orientation: landscape) and (max-height: 500px)` | pose desktop, tutto compatto |
 
-**Verticale.** Testata su una riga tra i due tasti d'angolo (nomi corti, tacche, niente gettoni; nel duello il punteggio a palette entra accanto al nome). La Scheda è un foglio a tutta larghezza in basso, tenuto sui ≈ 230 px perché la posa `idle` di `PORTRAIT_POSES` mostri tutti e 14 gli slot sopra di lui (sugli schermi più bassi, fino a 375 × 667, le pose dall'alto `idle` e `swap` sfumano verso `PORTRAIT_SHORT_POSES` in base al rapporto d'aspetto, perché testata e Scheda restano degli stessi pixel mentre il tavolo scala con l'altezza): identità su una riga, poi le tessere **4 + 3** con «Cambia» come ottava. Le tessere sono corte: icona + codice; il «?» sigillato non c'è (ogni tessera libera direbbe lo stesso), restano solo «vs …» e la sinergia; una tessera occupata mostra volto e nome affiancati. Nello scambio finale il titolo sparisce (lo dicono testata e linguetta) e «Scambia» / «Salta» si impilano nell'ottava cella. Titolo: marchio in alto, la lastra dell'attract tra marchio e menu (e sotto i 720 px di altezza tutto più fitto). Reveal in basso; piastre del duello ≤ 44vw; vittoria a tutta larghezza, motivazione dei premi su due righe, cifre della striscia senza il punto (in 46 px non ci stanno); pausa e avvisi ancorati in basso. Il badge del brano sta sotto la linguetta del turno e si nasconde mentre c'è un avviso.
+**Verticale.** La testata occupa una riga fra i due tasti d’angolo. La Scheda in basso mostra l’identità e due file da quattro comandi. «Cambia» è l’ottavo. Le tessere libere mostrano il codice e il nome della categoria oppure l’avversario. Nello scambio finale «Scambia» e «Salta» si dividono l’ottava cella. Sopra i 600 px di larghezza i tasti raggiungono almeno 74 px di altezza.
+
+Per le pose `idle` e `swap`, `portraitTablePose` regola il punto di mira e il campo visivo in base all’altezza disponibile, tenendo conto delle aree sicure in alto e in basso. Le quattordici sedi restano fra la testata e la Scheda. I numeri, le sigle e la lastra sul piedistallo sono orientati verso il giocatore. Le lastre già posate seguono la forma delle sedi. Il sostegno della lampada scompare mentre il fascio continua a illuminare il tavolo.
+
+Nel menu la lastra appare fra il marchio e le voci di gioco. L’invito a ruotare il telefono si trova nella riga dei comandi in alto. Le piastre del duello occupano al massimo il 44% della larghezza ciascuna. La vittoria occupa tutta la larghezza, con la motivazione dei premi su due righe. Durante il turno il badge del brano si riduce all’icona per lasciare libere le sedi di P2.
 
 **Orizzontale.** Testata compatta (44 px; sotto i 720 px di larghezza senza gettoni), Scheda su una riga (7 tessere + Cambia) con le stesse tessere corte e senza la linguetta del numero di catalogo (coprirebbe la fila anteriore degli slot), scambio finale a tutta larghezza senza titolo (la posa `swap` ha una variante, `PHONE_LANDSCAPE_POSES`, che alza e rimpicciolisce un po' il tavolo sopra il foglio più alto), titolo con le sole voci in una colonna stretta a sinistra della lastra Nel duello la targa del round lascia la parola alla scritta di luce (resta per i lettori di schermo); il timbro «Campione» sta alzato accanto al punteggio finale. Sotto i 380 px di altezza titolo e lobby si stringono ancora.
 

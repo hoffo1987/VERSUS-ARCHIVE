@@ -114,24 +114,60 @@
 .va-hud[data-instruments='1'][data-deck='out'] .va-dossier :is(.va-tile, .va-dock__reroll, [data-confirm], [data-pass]) {
   pointer-events: none !important;
 }
-/* the band of light that crosses a print as a front passes (PrintFlux): three bands wide (BAND = 230 px), the
-   light in the middle one, moved along by `background-position` */
+/* Composite a small sample in a blank corner of the boot curtain. A fully
+   transparent or occluded sample can be culled before it reaches the GPU. */
+.va-print-warm {
+  position: absolute;
+  inset: auto auto 0 0;
+  z-index: -1;
+  width: 420px;
+  height: 150px;
+  contain: strict;
+  pointer-events: none;
+}
+.va-print-warm > .va-hud {
+  position: absolute;
+  inset: 0;
+  opacity: 0.01;
+}
+.va-print-warm::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 21;
+  background: var(--color-graphite);
+  opacity: 0.98;
+}
+/* Same flat, projective transform as Pin.place, with the perspective
+   divide and slight skew of a key viewed across the table. */
+.va-print-warm .vid,
+.va-print-warm .va-hud .va-dossier .va-tile {
+  transform: matrix3d(0.44, -0.00045, 0, 0.0000006, -0.119, 0.44, 0, -0.000176, 0, 0, 1, 0, var(--key-x, 14), 12, 0, 1) !important;
+}
+.va-print-warm .va-tile {
+  --key-x: 290;
+}
+/* PrintFlux moves the gradient inside a stationary clip matching each print. */
 .vk-glint {
   position: absolute;
   inset: 0;
   z-index: 3;
   border-radius: inherit;
+  overflow: hidden;
   pointer-events: none;
+}
+.vk-glint__band {
+  position: absolute;
+  inset: 0 auto 0 0;
   opacity: 0;
   background: linear-gradient(
-      100deg,
-      transparent 0% 33%,
-      color-mix(in srgb, var(--wave, #ffe3b8) 34%, transparent) 43%,
-      rgb(255 246 230 / 0.8) 50%,
-      color-mix(in srgb, var(--wave, #ffe3b8) 34%, transparent) 57%,
-      transparent 67% 100%
-    )
-    -460px 0 / 690px 100% no-repeat;
+    100deg,
+    transparent 0% 33%,
+    color-mix(in srgb, var(--wave, #ffe3b8) 34%, transparent) 43%,
+    rgb(255 246 230 / 0.8) 50%,
+    color-mix(in srgb, var(--wave, #ffe3b8) 34%, transparent) 57%,
+    transparent 67% 100%
+  );
 }
 .vid > .vk-glint {
   border-radius: 10px;
@@ -306,8 +342,8 @@
 }
 .vk__foot.is-empty .vk__vs {
   max-height: none;
-  font-size: 24px;
-  font-weight: 580;
+  font-size: 27px;
+  font-weight: 650;
   font-stretch: 92%;
   line-height: 1.14;
   white-space: nowrap;
@@ -448,7 +484,7 @@
   display: none;
 }
 
-/* ── the action keys (brass) ── */
+/* ── the action keys ── */
 .vk-act {
   position: absolute;
   inset: 0;
@@ -463,23 +499,27 @@
   text-shadow: 0 2px 0 rgb(255 240 200 / 0.42);
 }
 .vk-act > .va-ico {
-  width: 92px;
-  height: 92px;
+  width: 68px;
+  height: 68px;
   transition: transform 420ms cubic-bezier(0.2, 0.9, 0.25, 1.1);
 }
 .va-dock__reroll:not(:disabled):hover .vk-act > .va-ico {
   transform: rotate(150deg);
 }
 .vk-act__word {
-  font-size: 41px;
+  font-size: 36px;
   font-weight: 860;
   font-stretch: 110%;
   letter-spacing: -0.02em;
 }
 .vk-act__left {
-  font-size: 23px;
+  font-size: 26px;
   font-weight: 650;
-  color: rgb(23 19 10 / 0.78);
+  color: #e4d7c2;
+}
+.va-dock__reroll:not(.is-idle) .vk-act {
+  color: #fff7e6;
+  text-shadow: 0 2px 2px rgb(0 0 0 / 0.6);
 }
 .vk-act.is-row {
   flex-direction: row;
@@ -1024,6 +1064,28 @@
   text-wrap: pretty;
 }
 
+.vc.is-compact {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.vc.is-compact .vc__top {
+  justify-content: center;
+}
+.vc.is-compact .vc__name {
+  margin: 0;
+  font-size: 110px;
+  font-stretch: 105%;
+}
+.vc.is-compact .vc__series {
+  font-size: 54px;
+}
+.vc.is-compact :is(.vc__rarity, .vc__no, .vc__line) {
+  display: none;
+}
+
 /* ══ the title's menu: the buttons' print goes on the cabinet's name plates ══ */
 .va-title__word {
   white-space: nowrap;
@@ -1054,13 +1116,14 @@
   max-width: none !important;
 }
 .va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn {
-  height: calc(0.176 * var(--mw));
+  height: calc(0.184 * var(--mw));
   min-height: 0;
 }
 .va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn.is-primary {
-  height: calc(0.25 * var(--mw));
+  height: calc(0.218 * var(--mw));
 }
-.va-hud[data-instruments='1'] .va-title :is(.va-plaque-btn, .va-title__how) {
+/* Only the cabinet has a physical backing. The lobby's create-room button keeps its own brass face. */
+.va-hud[data-instruments='1'] :is(.va-title__menu > .va-plaque-btn, .va-title__foot > .va-title__how) {
   position: relative;
   display: block;
   padding: 0;
@@ -1069,8 +1132,8 @@
   transform: none;
   outline: none;
 }
-.va-hud[data-instruments='1'] .va-title :is(.va-plaque-btn, .va-title__how)::before,
-.va-hud[data-instruments='1'] .va-title :is(.va-plaque-btn, .va-title__how)::after {
+.va-hud[data-instruments='1'] :is(.va-title__menu > .va-plaque-btn, .va-title__foot > .va-title__how)::before,
+.va-hud[data-instruments='1'] :is(.va-title__menu > .va-plaque-btn, .va-title__foot > .va-title__how)::after {
   content: none;
 }
 /* `--lit` (0…1, `TitlePlaques`) is how much of the cabinet's lamp is on the plate: its print takes that light */
@@ -1085,7 +1148,7 @@
   width: 100%;
   height: 100%;
   text-align: left;
-  color: color-mix(in srgb, #fff8ea calc(var(--lit) * 100%), #cfc7b8);
+  color: color-mix(in srgb, #fff8ea calc(var(--lit) * 100%), #eee4d3);
   /* raised letters: they throw the lamp's shadow down and to the left */
   text-shadow:
     0 1px 0 rgb(0 0 0 / 0.75),
@@ -1093,10 +1156,8 @@
   transform-origin: 0 0;
   will-change: transform;
   pointer-events: none;
-}
-.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__face {
-  grid-template-columns: calc(0.262 * var(--mw)) minmax(0, 1fr);
-  gap: calc(0.052 * var(--mw));
+  grid-template-columns: calc(0.3 * var(--mw)) minmax(0, 1fr);
+  column-gap: calc(0.041 * var(--mw));
   padding: 0 calc(0.085 * var(--mw)) 0 calc(0.012 * var(--mw));
 }
 /* engraved in the brass: the lower edge of each stroke catches the light */
@@ -1105,11 +1166,12 @@
   text-shadow: 0 1px 0 rgb(255 226 160 / calc(0.26 + 0.24 * var(--lit)));
 }
 /* the seal's box is the window the cabinet cuts (what is in it is a model, not an icon); the pull is the chevron */
-.va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__seal {
+.va-hud[data-instruments='1'] .va-title [data-miniature] {
+  display: block;
   align-self: stretch;
   width: auto;
   height: auto;
-  margin: calc(0.012 * var(--mw)) 0;
+  margin: calc(0.01 * var(--mw)) 0;
   background: none;
   box-shadow: none;
   border: 0;
@@ -1130,12 +1192,16 @@
   font-size: calc(0.074 * var(--mw));
   letter-spacing: -0.025em;
 }
+.va-hud[data-instruments='1'] .va-title__menu [data-online] .va-plaque-btn__title {
+  font-stretch: 100%;
+  font-size: calc(0.049 * var(--mw));
+}
 .va-hud[data-instruments='1'] .va-title__menu .va-plaque-btn__sub {
   margin-top: calc(0.006 * var(--mw));
   font-size: max(13px, calc(0.0345 * var(--mw)));
   font-weight: 560;
   line-height: 1.2;
-  color: color-mix(in srgb, #e6dcc9 calc(var(--lit) * 100%), #aaa396);
+  color: color-mix(in srgb, #e6dcc9 calc(var(--lit) * 100%), #d2c8b7);
 }
 .va-hud[data-instruments='1'] .va-title__menu .is-primary .va-plaque-btn__sub {
   color: #1d1508;
@@ -1151,43 +1217,42 @@
   max-width: none;
   margin-top: calc(0.054 * var(--mw) - clamp(20px, calc(3.4 * var(--u)), 48px));
 }
-/* «Come si gioca»: the plaque without a window, its three seals lit from behind */
+/* The open manual spans the two lines of the help key. */
+.va-title__book {
+  display: none;
+}
 .va-hud[data-instruments='1'] .va-title__how {
   width: 100%;
-  height: calc(0.15 * var(--mw));
+  height: calc(0.166 * var(--mw));
   min-height: 0;
 }
 .va-hud[data-instruments='1'] .va-title__how-face {
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  gap: calc(0.014 * var(--mw));
-  padding: 0 calc(0.04 * var(--mw)) 0 calc(0.034 * var(--mw));
+  grid-template-rows: 1.15fr 1fr;
+}
+.va-hud[data-instruments='1'] .va-title__book {
+  grid-row: 1 / 3;
 }
 .va-hud[data-instruments='1'] .va-title__how-head {
-  font-size: max(13px, calc(0.034 * var(--mw)));
-  font-weight: 640;
-  font-stretch: 104%;
-  letter-spacing: 0;
+  align-self: end;
+  font-size: calc(0.0525 * var(--mw));
+  font-weight: 850;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
   text-transform: none;
-  color: color-mix(in srgb, #e6dcc9 calc(var(--lit) * 100%), #aaa396);
+  color: inherit;
 }
-.va-hud[data-instruments='1'] .va-title__stepseal {
-  width: calc(0.062 * var(--mw));
-  height: calc(0.062 * var(--mw));
-  background: none;
-  box-shadow: none;
-  color: #17130c;
-  text-shadow: none;
+.va-hud[data-instruments='1'] :is(.va-title__how-head .va-ico, .va-title__stepseal) {
+  display: none;
 }
 .va-hud[data-instruments='1'] .va-title__steps {
-  gap: calc(0.018 * var(--mw));
-}
-.va-hud[data-instruments='1'] .va-title__step {
-  gap: calc(0.022 * var(--mw));
+  align-self: start;
+  margin-top: calc(0.004 * var(--mw));
+  gap: calc(0.009 * var(--mw));
 }
 .va-hud[data-instruments='1'] .va-title__stepword {
-  font-size: max(15px, calc(0.042 * var(--mw)));
-  color: inherit;
+  font-size: max(13px, calc(0.0345 * var(--mw)));
+  font-weight: 620;
+  color: var(--paper-2);
 }
 
 /* ══ the masthead is on the backboard: its seats stay as the buttons of their panels ══ */

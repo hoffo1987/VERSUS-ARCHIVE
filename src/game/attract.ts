@@ -19,13 +19,13 @@ import { REST_TILT } from './tableFx';
 /** The table is framed right of centre: the title typography owns the left half of the screen. */
 export const TITLE_SHOTS: AttractShot[] = [
   // three-quarter establishing shot, drifting along the front edge
-  { from: { position: [-8.5, 3.6, 10.5], target: [0, 0.6, -0.4], fov: 30 }, to: { position: [-6.4, 3.25, 11.5], target: [0.2, 0.6, -0.4], fov: 30 }, hold: 13 },
+  { from: { position: [-4.8, 3.35, 7.8], target: [-1.38, 1.08, -1.15], fov: 29 }, to: { position: [-3.4, 3.1, 7.65], target: [-1.36, 1.05, -1], fov: 29 }, hold: 13 },
   // low hero push on the pedestal slab
-  { from: { position: [3.4, 1.35, 5.2], target: [-1.5, 1.3, -0.55], fov: 33 }, to: { position: [2.2, 1.6, 4.3], target: [-1.25, 1.38, -0.55], fov: 33 }, hold: 10 },
+  { from: { position: [3.4, 1.75, 5.8], target: [-0.91, 1.39, -0.06], fov: 34 }, to: { position: [2.2, 1.9, 5], target: [-0.85, 1.4, -0.23], fov: 34 }, hold: 10 },
   // high slow pass over the cobalt panel, light raking across the travertine
-  { from: { position: [9.2, 6.4, 7.4], target: [1.6, 0, -0.5], fov: 34 }, to: { position: [7.4, 5.6, 8.2], target: [1.2, 0, -0.4], fov: 34 }, hold: 11 },
+  { from: { position: [7.5, 5, 6.6], target: [-1.14, 0.86, 0.54], fov: 30 }, to: { position: [6, 4.6, 6.9], target: [-1.1, 0.9, 0.36], fov: 30 }, hold: 11 },
   // skimming the basalt from the vermilion corner towards the fissures of the back wall
-  { from: { position: [-10.4, 1.15, 5.6], target: [1.8, 0.9, -2.6], fov: 29 }, to: { position: [-8.6, 1.35, 6.4], target: [1.4, 0.95, -2.2], fov: 29 }, hold: 11 },
+  { from: { position: [-7.6, 1.8, 5.3], target: [-0.91, 1.24, -1.72], fov: 30 }, to: { position: [-6.3, 1.9, 6.2], target: [-1, 1.25, -1.52], fov: 30 }, hold: 11 },
 ];
 
 /**
@@ -35,13 +35,13 @@ export const TITLE_SHOTS: AttractShot[] = [
  */
 export const TITLE_SHOTS_PORTRAIT: AttractShot[] = [
   // three-quarter view from the vermilion end, the same light as the desktop establishing shot
-  { from: { position: [-6.5, 4.0, 6.5], target: [0, 0.85, -0.55], fov: 36 }, to: { position: [-5.4, 3.6, 7.4], target: [0, 0.85, -0.55], fov: 36 }, hold: 13 },
+  { from: { position: [-4, 3.6, 8.6], target: [0, 0.55, -0.55], fov: 38 }, to: { position: [-3, 3.4, 8.8], target: [0, 0.57, -0.55], fov: 38 }, hold: 13 },
   // low hero push on the pedestal slab
-  { from: { position: [0.6, 1.5, 6.4], target: [0, 1.05, -0.55], fov: 40 }, to: { position: [0.2, 1.65, 5.4], target: [0, 1.12, -0.55], fov: 40 }, hold: 10 },
+  { from: { position: [1.5, 2, 8.3], target: [0, 0.60, -0.55], fov: 40 }, to: { position: [0.3, 2.1, 8.2], target: [0, 0.64, -0.55], fov: 40 }, hold: 10 },
   // high slow pass down the long axis, from the vermilion end towards the cobalt one
-  { from: { position: [-11, 8.5, 2.5], target: [0, 0.25, -0.4], fov: 38 }, to: { position: [-9.5, 7.5, 3.5], target: [0.4, 0.25, -0.4], fov: 38 }, hold: 11 },
+  { from: { position: [-8, 5.5, 3], target: [0, 0.42, -0.55], fov: 39 }, to: { position: [-7.4, 5.4, 4], target: [0, 0.45, -0.55], fov: 39 }, hold: 11 },
   // from the cobalt end, light raking across the travertine
-  { from: { position: [9.5, 5.0, 6.0], target: [0, 0.55, -0.5], fov: 36 }, to: { position: [8.0, 4.4, 7.0], target: [0, 0.55, -0.5], fov: 36 }, hold: 11 },
+  { from: { position: [7, 4.7, 5.5], target: [0, 0.50, -0.55], fov: 38 }, to: { position: [6.2, 4.1, 6.2], target: [0, 0.54, -0.55], fov: 38 }, hold: 11 },
 ];
 
 const SHOWCASE_EVERY = 11;
@@ -172,7 +172,11 @@ export class TitleAttract {
   update(t: number): void {
     const s = this.slab;
     if (!s) return;
-    s.group.rotation.y = Math.sin(t * 0.35) * 0.45;
+    // Keep the illustration facing the viewer even from the far ends of the table.
+    const eye = this.sm.rig.camera.position;
+    const bearing = Math.atan2(eye.x - PEDESTAL.x, eye.z - PEDESTAL.z);
+    const tilt = Math.atan2(eye.y - PEDESTAL.slabY, Math.hypot(eye.x - PEDESTAL.x, eye.z - PEDESTAL.z));
+    s.group.rotation.set(-tilt, bearing + Math.sin(t * 0.35) * 0.14, 0, 'YXZ');
     s.group.position.y = PEDESTAL.slabY + 0.08 + Math.sin(t * 1.1) * 0.04;
   }
 }

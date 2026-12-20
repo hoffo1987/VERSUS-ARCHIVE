@@ -49,6 +49,12 @@ export class TitleLights {
     this.around = lights([this.rim, this.spill]) as unknown as Lights;
   }
 
+  /** The phone shows just the miniature lights, without the overhead lamp or its shadow pass. */
+  cabinet(visible: boolean): void {
+    this.key.shadow.autoUpdate = visible;
+    if (!visible) this.key.intensity = 0;
+  }
+
   /**
    * The lamp at `from` pointing to `at`, both in the cabinet's own space, whose unit is `s` in the world (lights
    * fall off with the true distance: their power goes with its square).

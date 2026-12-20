@@ -113,6 +113,7 @@ export class Backboard {
   static readonly FACE = { w: SW, h: SH, pw: PX_W, ph: PX_H, seat: SEAT_W, pad: PAD } as const;
 
   private readonly wave = new BoardWave(new Screen(PX_W, PX_H, BG), new Screen(PX_W, PX_H, BG), SW / SH);
+  private readonly frames = new WeakMap<Screen, string>();
   private readonly lamps: [Lens, Lens];
   /** the latest state asked for, and the one the display shows (or is turning into) */
   private state: BoardState | null = null;
@@ -217,7 +218,7 @@ export class Backboard {
     if (!this.shown || this.wave.running) return;
     const p = this.face.worldToLocal(at.clone());
     const origin = [THREE.MathUtils.clamp(p.x / SW + 0.5, 0, 1), THREE.MathUtils.clamp(p.y / SH + 0.5, 0, 1)] as const;
-    this.paint(this.shown);
+    // The impact moves light across the existing print. The other screen can keep its last frame.
     this.wave.play({ kind: 'radial', origin, tint, fill: 1, smear: 0.6, glow: 1.1, duration: 1, struck: true }, this.follow);
   }
 
@@ -257,9 +258,14 @@ export class Backboard {
 
   /** Draw `st` as the next frame. */
   private paint(st: BoardState): void {
-    this.draw(this.wave.next.ctx, st);
-    this.draw(this.wave.nextSketch, st);
-    this.wave.next.commit();
+    const next = this.wave.next;
+    // A temporary title or event often returns to the exact print still on the other screen.
+    if (this.frames.get(next) !== this.sig) {
+      this.draw(next.ctx, st);
+      this.draw(this.wave.nextSketch, st);
+      next.commit();
+      this.frames.set(next, this.sig);
+    }
     this.shown = st;
   }
 

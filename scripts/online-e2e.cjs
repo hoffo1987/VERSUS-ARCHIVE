@@ -94,9 +94,22 @@ const query = `webgl&netbot&skip&speed=${speed}`;
     const resumed = await until(B, () => window.__VA.director.onlineProbe(), null, 60000);
     step('B reloaded and resumed', { before, resumed });
     if (resumed.seat !== 1 || resumed.consumed < before.consumed) problems.push(`resume lost progress: ${JSON.stringify({ before, resumed })}`);
-    const slabs = await B.evaluate(() => window.__VA.director.slabs.flat().filter(Boolean).length);
-    const placed = await B.evaluate(() => window.__VA.director.gs.players.reduce((n, p) => n + p.team.filter(Boolean).length, 0));
-    if (slabs !== placed) problems.push(`restored table: ${slabs} slabs for ${placed} placed characters`);
+    // Socket resumption precedes portrait decoding and shader compilation. Check the first published
+    // table against the replayed roster, including position and render layer. Never accept a partial team.
+    const restored = await until(B, () => {
+      const { director, sm } = window.__VA;
+      const slabs = director.slabs.flat();
+      if (!slabs.some(Boolean)) return null;
+      const placed = director.gs.players.flatMap((p) => p.team.map((c) => c?.id ?? null));
+      const actual = slabs.map((s) => s?.spec.id ?? null);
+      const shown = slabs.every((s) => !s || (s.group.parent === sm.slabRoot && s.group.visible &&
+        s.frame.layers.test(sm.rig.camera.layers) && s.body.children.every((o) => !o.visible || o.layers.test(sm.rig.camera.layers))));
+      return { placed, actual, shown };
+    }, null, 30000);
+    if (!restored.shown || JSON.stringify(restored.actual) !== JSON.stringify(restored.placed)) {
+      problems.push(`restored table: ${JSON.stringify(restored)}`);
+    }
+    step('restored table published', { cards: restored.actual.filter(Boolean).length, shown: restored.shown });
     await B.waitForTimeout(1500);
     await shot(B, 'd-B-resumed');
 

@@ -126,7 +126,8 @@ let viewH = 1;
 
 /** Take the camera of this frame (after the rig has moved it) for the pins that follow. */
 export function setView(camera: THREE.PerspectiveCamera): void {
-  camera.updateMatrixWorld();
+  // Only the camera is needed for VP. The cabinet under it updates its own hierarchy after posing.
+  camera.updateWorldMatrix(true, false);
   VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   viewW = window.innerWidth || 1;
   viewH = window.innerHeight || 1;
@@ -159,8 +160,10 @@ export class Pin {
     this.dh = dh;
   }
 
-  /** `ox`, `oy`: window position of the box the element is positioned in. */
+  /** The parent is current. Refresh the surface itself, leaving its meshes to the renderer.
+   * `ox`, `oy`: window position of the box the element is positioned in. */
   place(ox: number, oy: number): void {
+    this.obj.updateWorldMatrix(false, false);
     MVP.multiplyMatrices(VP, this.obj.matrixWorld);
     const m = MVP.elements;
     const { w, h, dw, dh, off } = this;
@@ -220,6 +223,7 @@ export class Spring {
   constructor(public x = 0, private readonly freq = 3, private readonly damp = 1) {}
 
   step(to: number, dt: number): number {
+    if (this.x === to && this.v === 0) return to;
     const w = this.freq * Math.PI * 2;
     const n = Math.max(1, Math.ceil(dt / 0.004));
     const h = dt / n;
