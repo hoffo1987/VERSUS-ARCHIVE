@@ -728,7 +728,7 @@ const SET: SignatureSet = {
       });
       s.tl.fromTo(shield.position, { x: -0.99 }, { x: -0.95, duration: 0.06, ease: 'power2.out', immediateRender: false }, t);
     });
-    s.at(0.17, () => s.fx.light(s.p(-0.95, -0.2, 0.5), { color: '#E8F0FF', intensity: 10, duration: 0.3 }));
+    s.at(0.17, () => s.fx.light(s.p(-0.95, -0.2, 0.5), { color: '#E8F0FF', intensity: 4, duration: 0.3 }));
     sfx(s, 0.17, 'clash_hit', 0.35, 1.7);
     // beat 2: Mjolnir — whirls in and lands the way it rests: head down on the pedestal top, handle up.
     const HAM_X = 0.7;
@@ -754,11 +754,12 @@ const SET: SignatureSet = {
         const pommel = floorPt(s, HAM_X, HAM_Z);
         pommel.y += REST + 0.23;
         const mid = floorPt(s, HAM_X, HAM_Z);
+        s.fx.crack(mid.clone(), { color: '#A6CBFA', radius: 0.54, duration: 0.6, intensity: s.ctx.sm.rig.calm ? 0.89 : 2.45, scale: 2.7 });
         mid.y += 0.2;
         s.fx.bolt(s.p(1.2, 2.3, -0.1), pommel, { color: '#CFE3FF', branches: 2, duration: 0.24, intensity: 4 });
         sparks(s, pommel, { color: ['#E3EEFF', '#9CC3FF'], count: 18, speed: [2, 5] });
-        s.fx.light(mid, { color: '#9CC3FF', intensity: 24, duration: 0.4 });
-        s.fx.flash('#DCE8FF', 0.16, 0.2);
+        s.fx.light(mid, { color: '#9CC3FF', intensity: 8.5, duration: 0.4 });
+        s.fx.flash('#DCE8FF', 0.04, 0.2);
         s.fx.shake(0.16);
       },
     });

@@ -655,18 +655,17 @@ const SET: SignatureSet = {
 
   // T-1000 — chrome droplets on the stone run together into a puddle; an arm-blade rises out of it and stabs, then a chrome finger wags: no, no.
   't-1000': (s) => {
-    const chrome = solidMat(s, '#D6DCE2', { metal: 1, rough: 0.08, emissive: '#2A3038', emissiveIntensity: 0.4 });
+    const chrome = solidMat(s, '#E1EDF9', { metal: 0.93, rough: 0.12, emissive: '#647E9A', emissiveIntensity: 0.53 });
     const pool = floorAt(s, 0.85, 0.45, 0.004);
     const drops: THREE.Mesh[] = [];
-    const dropGeo = new THREE.SphereGeometry(0.055, 12, 8);
+    const dropGeo = new THREE.SphereGeometry(0.07, 16, 10);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * TAU + s.rng();
       const r = 0.45 + s.rng() * 0.3;
       const from = floorAt(s, 0.85 + Math.cos(a) * r, 0.45 + Math.sin(a) * r * 0.6, 0.02);
       const d = prop(s, dropGeo, chrome, from);
-      d.scale.set(1, 0.5, 1);
-      popIn(s, d, i * 0.015, 0.06);
-      d.scale.set(1, 0.5, 1);
+      d.scale.setScalar(0.001);
+      s.tl.to(d.scale, { x: 1, y: 0.56, z: 1, duration: 0.065, ease: 'back.out(1.7)' }, i * 0.015);
       s.tl.to(d.position, { x: pool.x, y: pool.y + 0.01, z: pool.z, duration: 0.24, ease: 'power2.in' }, 0.06 + i * 0.012);
       drops.push(d);
     }
@@ -680,7 +679,6 @@ const SET: SignatureSet = {
     const bladeG = upright(s, pool);
     const blade = prop(s, shapeGeo(BLADE, 0.03, 0.006), chrome, undefined, bladeG);
     blade.geometry.translate(0, 0.36, 0);
-    bladeG.scale.set(1, 0.01, 1);
     bladeG.scale.set(1.7, 0.01, 1.7);
     s.tl.to(bladeG.scale, { y: 1.8, duration: 0.1, ease: 'power4.out' }, 0.42);
     s.at(0.5, () => {
