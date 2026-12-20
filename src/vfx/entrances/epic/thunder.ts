@@ -709,4 +709,86 @@ export const thunder: Openings = {
   }, sound(9, 'mythic_sword_draw', 0.74, 0.19), sound(56, 'clash_hit', 0.83, 0.38), sound(67, 'mythic_glass', 1.25, 0.23),
     fan(58, 'crystal', [0, 19, -12], 91, 67, 111, 'ice', 9), scatter(67, 'shard', [2, 47, 21], 79, '#8ED3FF', 33, 161),
     ...discharge(59, 17, '#6FCBFF', 1.23, [[0, 21, 17], [-31, 90], [4, 91], [-21, 174]], [1, [-73, 93], [-116, 117]]), shock(68, 1.1, '#82BCE7')),
+
+  'jin-kazama': act(89, view(0, -18, -12, 31, 5, 0, 7), ({ model, group, move, turn, spark, trail }) => {
+    // One white and one black pinion pierce the double helix and cut the bloodline.
+    const helix = model(0, 118, [0, -19, -51], [0, 71, -18], 21, 33);
+    for (let j = 0; j < 11; j++) {
+      const rung = group(helix.root, [0, j * 16 - 80, 0], [0, 37 * j, 0]);
+      helix.rod('*#B6A198', [-32, 0, 0], [32, 0, 0], 1.8, 1.8, rung);
+      for (const s of [-1, 1]) {
+        const color = s > 0 ? '#70AFE2' : '#DC282A';
+        helix.gem(color, [s * 31, 0, 0], [9, 8, 8], rung);
+        if (j < 10) helix.rod(color, [s * 31, 0, 0], [s * 24.8, 16, -s * 18.66], 3.2, 3.2, rung);
+      }
+      const t = 57 + 3 * Math.abs(j - 5);
+      move(rung, t, 26, [j % 2 ? 83 : -83, (j - 5) * 28, -109], 'power2.in');
+      turn(rung, t, 27, [89, j * 37 + 139, j * 16]);
+    }
+    move(helix.mount, 0, 31, [0, 0, 0]);
+    turn(helix.mount, 0, 83, [0, 447, 21], 'none');
+    for (const s of [-1, 1]) {
+      const quill = model(s > 0 ? 14 : 21, 136, [s * 167, 107, -71], [6, 51, -s * 9], 16, 23);
+      quill.tube(s > 0 ? '#E1D2B5' : '#553041', 2, [[0, -83, 0], [2, -8, 0], [0, 33, 0], [8, 79, 0]]);
+      for (let j = 0; j < 12; j++) for (const side of [-1, 1]) {
+        const d = 7 + 14 * Math.sin(Math.PI * j / 12);
+        const barb = quill.gem(s > 0 ? '#DED8C5' : '#25182E', [side * d * 0.47 + 2, -49 + 10 * j, 0], [8, 20, 3]);
+        barb.rotation.z = -side * 0.29;
+      }
+      move(quill.mount, 20, 24, [s * 79, 43, 26], 'power3.out');
+      move(quill.mount, 44, 14, [s * 11, 6, s * 9], 'power2.in');
+      turn(quill.mount, 18, 38, [0, 0, -s * 44]);
+      spark(quill.root, 58, [0, -4, 0], s > 0 ? '#56B8FF' : '#FB3535', 0.67);
+      move(quill.mount, 63, 47, [-s * 159, -69, -71], 'power2.out');
+      turn(quill.mount, 61, 58, [36, s * 64, s * 138]);
+      trail(quill.root, 43, 86, s > 0 ? '#5FDCFF' : '#FD301F', 12);
+    }
+  }, sound(8, 'mythic_charge', 0.97, 0.16), sound(56, 'mythic_snap', 0.86, 0.35), sound(67, 'mythic_wings', 1.23, 0.22),
+    ...discharge(52, 13, '#F12F37', 1.21, [[-127, 147], [-57, 48], [-81, 52], [-39, 3], [0, 6, 23]], [1, [-29, 68], [0, 44]]),
+    ...discharge(59, 12, '#5CBAFF', 1.15, [[0, 6, 23], [33, 37], [55, 17], [66, 52], [136, 85]], [2, [94, -4], [124, 32]]),
+    scatter(66, 'feather', [-2, 1, 0], 87, '#321F2F', 26, 142)),
+
+  tempesta: act(103, view(0, -29, -23, 21, -6, -7, -11), ({ model, group, move, turn, size, spark, trail }) => {
+    // The eyewall lifts individual drops on widening orbits; then the diadem parts the storm.
+    const storm = model(0, 174, [-31, -82, -41], [3, 0, -17], 20, 36);
+    for (let i = 0; i < 13; i++) {
+      const radius = 11 + i * 7.5;
+      const wind = group(storm.root, [0, 11 * i, 0], [0, i * 61, i % 2 ? 6 : -4]);
+      const run: [number, number, number][] = [];
+      for (let j = 0; j <= 13; j++) {
+        const a = i * 1.3 + j * 0.31;
+        run.push([radius * Math.cos(a), j * 1.3, radius * Math.sin(a)]);
+      }
+      storm.tube(i % 3 ? '*#9EBCD1' : '+#62A2DA', 1.1 + (i % 3) * 0.42, run, wind);
+      for (let j = 0; j < 3; j++) {
+        const bead = storm.gem('#7CBCE1', run[2 + j * 5]!, [2, 5, 2], wind);
+        bead.rotation.z = 0.59;
+      }
+      turn(wind, 0, 149, [0, i * 61 - 925 + i * 19, 7], 'none');
+      size(wind, 67 + i * 2, 55, [1.71, 1.32, 1.71]);
+      move(wind, 62 + i * 2, 61, [i * 3, 17 * i + 41, -54]);
+    }
+    turn(storm.mount, 1, 52, [2, 0, 8]);
+    move(storm.mount, 0, 43, [0, -86, -7]);
+    move(storm.mount, 74, 64, [39, -33, -174]);
+    const crown = model(26, 142, [-18, -39, -37], [32, 112, 17], 29, 21);
+    for (const s of [-1, 1]) {
+      crown.cut('*#202036', [s * 37, 17, 0], [[0, 0], [s * 74, 56], [s * 49, -10], [s * 39, 9], [0, -23]], 8);
+      crown.tube('*#E1B345', 2, [[0, 0, 6], [s * 74, 56, 6], [s * 50, -9, 5]]);
+      const bangle = group(crown.root, [s * 56, 3, 0]);
+      crown.ring('*#D6A250', [0, -26, 1], 15, 3, bangle);
+      turn(bangle, 33, 32, [0, 0, s * 64]);
+      turn(bangle, 65, 36, [0, 0, -s * 26]);
+      spark(crown.root, 65 + s * 4, [s * 71, 54, 2], '#87CBFF', 0.79);
+    }
+    crown.gem('#B51F38', [0, -3, 6], [9, 13, 5]);
+    move(crown.mount, 28, 37, [0, 6, 38], 'power3.out');
+    turn(crown.mount, 31, 34, [0, -9, 0], 'power2.out');
+    move(crown.mount, 81, 46, [21, 154, -31], 'power2.in');
+    trail(crown.root, 89, 128, '#82B1FF', 18);
+  }, sound(6, 'mythic_wings', 0.76, 0.21), sound(55, 'mythic_thunder', 0.86, 0.3),
+    vapor(1, 83, '#677D9F', 65, [-97, -76], [39, -59], [-87, -13], [71, 23], [-136, 79]),
+    ...discharge(41, 20, '#85AFFF', 0.95, [[-177, 123], [-78, 105], [-119, 81], [-71, 60, 33]], [1, [-39, 81], [-22, 107]]),
+    ...discharge(48, 21, '#91DDFF', 1.13, [[139, 173], [117, 117], [137, 103], [71, 60, 48]], [2, [162, 85], [171, 49]]),
+    scatter(75, 'spark', [0, 57, -22], -88, '#91BDFF', 29, 143)),
 };

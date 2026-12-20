@@ -9,6 +9,7 @@ import type { FxScope } from '../../VFXManager';
 import { faceMap, effortMap, calmMap, tensionMap, shoutMap, profileMap, hairlineMap, crownMap } from './atlas';
 import { SHOT_TIME } from './blocking';
 import { createForeheadLight } from './groom';
+import { scalpSurface } from './scalp';
 import { addEyes } from './gaze';
 import { createStubble } from './stubble';
 import { createDiction, seamHeight, splitLips } from './diction';
@@ -60,14 +61,19 @@ function skull() {
     const x = nx * value(1);
     const d = Math.abs(x);
     const f = (mid: number, row: number, w: number, h: number) => bell((d - mid) / w) * bell((y - row) / h);
-    const nose = 0.0186 * f(0, 596, 55, 166) + 0.016 * f(0, 681, 64, 62)
-      + 0.0105 * f(75, 686, 44, 44) - 0.003 * f(64, 714, 28, 18);
+    // Bridge, paired tip cartilages, alar wings, columella and nostril.
+    // The thin plane below the tip returns to the philtrum at an angle.
+    const nose = 0.0163 * f(0, 603, 59, 161) + 0.0153 * f(11, 684, 62, 68)
+      + 0.0103 * f(76, 694, 43, 42) + 0.0043 * f(0, 732, 39, 39)
+      - 0.0036 * f(66, 717, 28, 17) - 0.00123 * f(109, 704, 23, 36);
     const brow = 0.011 * f(163, 459 - d * 0.19, 136, 49) - 0.0124 * f(176, 483, 98, 53)
       + 0.0056 * f(177, 474, 74, 29) + 0.0017 * f(36, 397, 15, 72);
     const cheek = 0.012 * f(263, 584, 126, 112) - 0.003 * f(223, 739, 68, 87)
       - 0.002 * f(86 + (y - 696) * 0.47, 787, 29, 95);
-    const mouth = 0.009 * f(0, 859, 161, 67) + 0.011 * f(0, 1047, 139, 66)
-      + 0.004 * f(33, 839, 89, 15) + 0.004 * f(0, 911, 100, 21);
+    const muzzle = 0.0048 * f(0, 790, 131, 76) + 0.0013 * f(31, 788, 19, 51)
+      + 0.0047 * f(0, 934, 142, 92);
+    const mouth = muzzle + 0.0061 * f(0, 858, 153, 63) + 0.0101 * f(0, 1053, 146, 73)
+      + 0.0032 * f(34, 837, 83, 24) + 0.0046 * f(0, 907, 102, 27);
     const z = THREE.MathUtils.lerp(value(3), value(2), (1 + outward) / 2)
       + (nose + brow + cheek + mouth) * Math.max(0, outward);
     const front = Math.max(0, outward);
@@ -149,34 +155,66 @@ function skull() {
 }
 
 
-function ears(fx: FxScope, head: THREE.Mesh, fire: F) {
-  const geo = new THREE.SphereGeometry(1, 56, 44);
+function ears(fx: FxScope, head: THREE.Mesh<THREE.SphereGeometry>, fire: F) {
+  const geo = new THREE.SphereGeometry(1, 64, 52);
   const p = geo.attributes.position, st = geo.attributes.uv;
+  const join = new THREE.Float32BufferAttribute(new Float32Array(p.count * 3), 3);
+  const { sample } = scalpSurface(head.geometry);
+  const slope = new THREE.Euler(0.022, 1.024, -0.044);
+  const pos = new THREE.Vector3(), skin = new THREE.Vector3();
+  const smooth = THREE.MathUtils.smoothstep;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const outer = Math.hypot(x, y);
-    const rim = Math.exp(-(((outer - 0.843) / 0.104) ** 2));
-    const concha = Math.exp(-((x + 0.169) ** 2 + (y + 0.157) ** 2) / 0.133);
-    const fold = Math.exp(-(((x + 0.17 * y + 0.89 * y * y - 0.477) / 0.153) ** 2) - 3.9 * y * y);
+    const helix = Math.exp(-(((outer - 0.852) / 0.108) ** 2));
+    const concha = Math.exp(-((x + 0.17) ** 2 + (y + 0.157) ** 2) / 0.129);
+    const fold = Math.exp(-(((x + 0.17 * y + 0.89 * y * y - 0.477) / 0.163) ** 2) - 3.9 * y * y);
+    const crus = Math.exp(-(((y + 0.37 * x - 0.217) / 0.116) ** 2) - ((x + 0.15) / 0.52) ** 2);
     const lobe = Math.exp(-((x + 0.12) ** 2 + (y + 0.76) ** 2) / 0.12);
     const tragus = Math.exp(-((x + 0.579) ** 2 + (y + 0.031) ** 2) / 0.042);
-    const relief = (0.0044 * rim - 0.0071 * concha + 0.0029 * fold + 0.0032 * lobe + 0.003 * tragus)
-      * THREE.MathUtils.smoothstep(z, 0, 0.34);
-    const across = x * (1 + y * 0.115) + 0.213 * y;
-    p.setXYZ(i, 0.0204 * across, y * 0.034, z * 0.011 + relief + 0.0024 * lobe + 0.0032 * Math.max(0, -x));
+    const front = smooth(z, 0, 0.34);
+    const raised = 3.76 * helix - 6.33 * concha + 2.8 * fold + 1.49 * crus + 3.71 * lobe + 3.46 * tragus;
+    const across = x * (1 + y * 0.115) + 0.247 * y;
+    const depth = z * 10.77 + front * raised + 2.9 * lobe + 2.2 * Math.max(0, -x);
+    pos.set(21.3 * across, y * 33.65, depth).applyEuler(slope);
+    pos.x += 89.4;
+    pos.y -= 10.4;
+    pos.z += 6.2;
+
+    // Find the cheek directly underneath the tragus and lobe. Roll the
+    // front edge down onto the actual temple, then feather the last few
+    // millimetres. Preserve the thin, backlit edge of the outer helix.
+    let a = 0.76, b = 2.31;
+    for (let j = 0; j < 11; j++) {
+      const t = (a + b) / 2;
+      sample(t, pos.y, skin);
+      if (skin.z < pos.z) b = t;
+      else a = t;
+    }
+    const before = smooth(-across, 0.14, 0.85);
+    const gap = pos.x - skin.x;
+    const slopeIn = before * front * (1 - smooth(gap, 3.7, 9.4));
+    pos.x -= slopeIn * 0.41 * Math.max(0, gap);
+    const attachment = smooth(pos.x - skin.x, -0.092, 2.86 + 1.86 * before);
+    p.setXYZ(i, pos.x * 0.001, pos.y * 0.001, pos.z * 0.001);
     st.setXY(i, (878 + across * 101) / 1254, 1 - (533 - y * 159) / 1254);
+    join.setXYZ(i, attachment, helix * (1 - before), front);
   }
+  geo.setAttribute('auricle', join);
   geo.computeVertexNormals();
-  const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
+  const mat = fx.track(new THREE.MeshBasicNodeMaterial({
+    fog: false, transparent: true, depthWrite: true, alphaTest: 0.024,
+  }));
+  const detail = attribute('auricle', 'vec3');
   const r = dot(normalWorld, vec3(0.69, 0.54, 0.42)).mul(0.48).add(0.52);
   const edge = dot(normalWorld, cameraPosition.sub(positionWorld).normalize()).abs().oneMinus().clamp(0, 1);
-  const backlit = edge.pow(2.6).mul(fire.mul(0.27).add(0.098));
-  mat.colorNode = texture(profileMap, uv()).rgb.mul(vec3(0.781, 0.668, 0.578))
-    .mul(r.mul(0.74).add(0.32).add(fire.mul(0.137))).add(vec3(0.48, 0.097, 0.024).mul(backlit));
+  const backlit = edge.pow(2.6).mul(fire.mul(0.18).add(0.087)).mul(detail.y.mul(0.63).add(0.37));
+  const hue = mix(vec3(0.329, 0.263, 0.24), vec3(0.739, 0.671, 0.608), detail.z);
+  mat.colorNode = texture(profileMap, uv()).rgb.mul(hue)
+    .mul(r.mul(0.639).add(0.32).add(fire.mul(0.137))).add(vec3(0.47, 0.089, 0.021).mul(backlit));
+  mat.opacityNode = detail.x;
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(geo, mat);
-    ear.position.set(s * 0.0898, -0.011, 0.0043);
-    ear.rotation.set(0.022, s * 1.036, s * -0.044);
     ear.scale.x = s;
     head.add(ear);
   }
