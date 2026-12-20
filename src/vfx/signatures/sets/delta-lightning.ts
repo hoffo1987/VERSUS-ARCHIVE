@@ -559,10 +559,10 @@ const SET: SignatureSet = {
         glint(s, at, { color: '#FFF6B8', size: 0.5, life: 0.22 });
         s.fx.sphere(at, { color: Y, radius: 0.16, duration: 0.16, mode: 'energy', intensity: 4, grow: 0.04 });
         streaks(s, at, [0, 1, 0], { color: [Y, '#FFFFFF'], count: 10, spread: [0.12, 0.05, 0.12], speed: [5, 9] });
-        s.fx.light(at, { color: Y, intensity: 12, duration: 0.25, distance: 4 });
+        s.fx.light(at, { color: Y, intensity: 6.7, duration: 0.22, distance: 3.2 });
         if (i > 0) {
           const prev = hops[i - 1]!.clone().setY(hops[i - 1]!.y + 0.2);
-          s.fx.beam(prev, at, { color: '#FFF0A0', width: 0.025, duration: 0.09, intensity: 4, attack: 0.01 });
+          s.fx.beam(prev, at, { color: '#FFF0A0', width: 0.018, duration: 0.09, intensity: 3.1, attack: 0.01 });
         }
       });
     });
@@ -714,7 +714,7 @@ const SET: SignatureSet = {
         sparks(s, at, { color: ['#BFD0FF', '#FFFFFF'], count: 8 });
       });
     });
-    lamp(s, 0.12, s.p(0, -0.2, 0.6), B, 8, 0.5);
+    lamp(s, 0.12, s.p(0.31, -0.2, -0.49), B, 6, 0.5);
     // BURST prompt: an outer timing ring closes on the button
     const pAt = s.p(0.98, 0.72, 0.25);
     const btn = sprite(s, {
@@ -1013,9 +1013,9 @@ const SET: SignatureSet = {
     // Heat Burst
     const HB = 0.24;
     s.at(HB, () => {
-      s.fx.sphere(s.center, { color: B, radius: 1.05, duration: 0.42, mode: 'shell', intensity: 2.2, grow: 0.16 });
+      s.fx.sphere(s.center, { color: B, radius: 1.05, duration: 0.42, mode: 'shell', intensity: 1.45, grow: 0.16 });
       s.fx.shockwave(s.center, { color: '#BFEAFF', radius: 1.6, duration: 0.42, facing: 'camera', intensity: 2.6, thickness: 0.07 });
-      s.fx.light(s.p(0, 0, 0.6), { color: B, intensity: 14, duration: 0.5, distance: 5 });
+      s.fx.light(s.p(0.3, 0, -0.42), { color: B, intensity: 8, duration: 0.5, distance: 5 });
       s.fx.flash('#D8F2FF', 0.14, 0.2);
     });
     for (let i = 0; i < 8; i++) {
@@ -1029,7 +1029,7 @@ const SET: SignatureSet = {
       burst(s, { count: 22, at: hit, spread: 0.03, velocity: { cone: Math.PI, speed: [2, 5] }, life: [0.12, 0.3], size: [0.02, 0.05], color: [B, R, '#FFFFFF'], gravity: 2, drag: 2, shape: 'shard', spin: [-10, 10], intensity: [2.6, 3.6] });
       s.fx.shockwave(hit, { color: '#FFB0A0', radius: 0.5, duration: 0.25, facing: 'camera', intensity: 3, thickness: 0.12 });
       glint(s, hit, { color: '#FFFFFF', size: 0.5 });
-      s.fx.light(hit, { color: R, intensity: 14, duration: 0.35, distance: 4 });
+      s.fx.light(hit, { color: R, intensity: 9, duration: 0.35, distance: 4 });
       s.fx.shake(0.22);
       s.fx.hitStop(0.04);
     });

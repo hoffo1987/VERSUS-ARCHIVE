@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { abs, dot, exp, float, mix, normalView, positionViewDirection, vec3 } from 'three/tsl';
+import { Fn, If, abs, dot, exp, float, mix, normalView, positionViewDirection, sqrt, vec3 } from 'three/tsl';
 import { getSurfaceDetail } from './materials';
 
 type F = THREE.Node<'float'>;
+type V2 = THREE.Node<'vec2'>;
 type V3 = THREE.Node<'vec3'>;
 
 /** Art-directed transport coefficients in inverse millimetres. Materials
@@ -36,7 +37,11 @@ export function scatter(
 ): void {
   const { extinction, spread, power, strength, ambient } = MEDIA[medium];
   const cosine = abs(dot(normalView, positionViewDirection)).clamp(0, 1);
-  const path = thicknessMm.div(cosine.mul(0.37).add(0.63));
+  // Snell's law inside the dielectric, before extinction. At grazing
+  // incidence the internal cosine is still finite.
+  const invIndex = 1 / Math.max(m.ior, 1.01);
+  const inner = sqrt(float(1).sub(float(1).sub(cosine.mul(cosine)).mul(invIndex * invIndex)));
+  const path = thicknessMm.div(inner);
   const tau = vec3(...extinction).mul(path).negate();
   const narrow = exp(tau);
   const returnLight = getSurfaceDetail() === 'full' ? mix(narrow, exp(tau.mul(0.28)), 0.23) : narrow;
@@ -46,4 +51,26 @@ export function scatter(
   m.thicknessAttenuationNode = float(strength);
   m.thicknessAmbientNode = float(ambient);
   m.thicknessScaleNode = float(1);
+}
+
+/** Transport of pigment inside the cast portrait. Gather two prefiltered
+ * footprints in millimetres, offset toward the light along its refracted
+ * path. A wider red tail keeps the return warm. Keep direct ink, the exposed
+ * backing and surface reflections independent of this low-frequency light. */
+export function resinReturn(
+  print: THREE.TextureNode, at: V2, pixelsPerMm: F, uvPerMm: V2, thicknessMm: F, lamp: V3, coverage: F, ink: V3,
+): V3 {
+  if (getSurfaceDetail() !== 'full') return ink;
+  return Fn(() => {
+    const pigment = ink.toVar();
+    If(coverage.greaterThan(0.02), () => {
+      const shift = lamp.xy.mul(uvPerMm).mul(thicknessMm).div(sqrt(lamp.z.mul(lamp.z).add(1.25)));
+      const radius = thicknessMm.mul(pixelsPerMm).max(1);
+      const local = print.sample(at.add(shift.mul(0.35))).level(radius.mul(0.55).max(1).log2());
+      const wide = print.sample(at.add(shift)).level(radius.mul(1.65).log2());
+      pigment.assign(mix(pigment, local.rgb, vec3(0.34, 0.30, 0.26).mul(local.a).mul(coverage)));
+      pigment.assign(mix(pigment, wide.rgb, vec3(0.27, 0.18, 0.12).mul(wide.a).mul(coverage)));
+    });
+    return pigment;
+  })() as V3;
 }

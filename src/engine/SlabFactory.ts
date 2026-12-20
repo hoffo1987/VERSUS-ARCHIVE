@@ -76,7 +76,7 @@ import { reflectionPrint } from './reflectionPrint';
 import { BACKDROP } from './portraitGrid';
 import { EDITION } from './slabDesign';
 import { backplateGeometry, caseMetal, struckMetal } from './slabMaterials';
-import { scatter } from './slabScattering';
+import { resinReturn, scatter } from './slabScattering';
 import { BACK_W, BACK_H, BACK_Z, FACE_Z, FOOTER, GLASS_Z, H, LAYER_Z, PLAQUE, RESIN_RISE, RIM_TOP, W, WINDOW, Z_F, sharedGeometry, slabGeometry, setSlabDetail, type SlabDetail, type SlabGeometry } from './slabParts';
 
 /** Minimal data a slab needs (CharacterData from the roster satisfies it structurally). */
@@ -994,11 +994,10 @@ export class Slab {
       positionPrevious.assign(surface);
       return surface;
     })();
-    const resin = relief.b.mul(this.depthReady).mul(0.56).add(0.105);
-    // Broad diffusion borrows colour from neighbouring pigment without
-    // blurring the visible ink or ever crossing into the other inserts.
-    const pigment = getSurfaceDetail() === 'full'
-      ? mix(pic, portraitBase.sample(pUv).level(float(2.7)).rgb, solid.mul(0.46)) : pic;
+    const resin = relief.b.mul(this.depthReady).mul(RESIN_RISE * 100).add(0.105);
+    const perMm = this.portraitRepeat.div(vec2(WINDOW.w, WINDOW.h).mul(108));
+    const pigment = resinReturn(portraitBase, pUv, this.portraitSize.x.mul(perMm.x), perMm, resin, light,
+      solid.mul(finish.macro).mul(this.depthReady), pic);
     scatter(portraitMat, 'resin', pigment, resin, dimFactor.mul(inset).mul(solid.mul(0.8).add(0.2)));
     portraitMat.colorNode = pic.add(lacquer).mul(inset).mul(mix(float(0.3), float(1), min(glow, 1))).mul(dimFactor);
     portraitMat.normalNode = transformNormalToView(shaded);
