@@ -5,7 +5,8 @@ import type { EntranceContext, EntranceFn } from '../types';
 import type { Point, Pose, Take, Tone, View } from './score';
 import { paint } from './strokes';
 import { turnDial, volley } from './accents';
-import { stage } from './stage';
+import { project, stage } from './stage';
+import { reflect } from './reflection';
 import { emblem, makeSig, poly, starPts, text } from '../signatures/kit';
 
 type Tier = 'common' | 'rare' | 'epic';
@@ -61,10 +62,11 @@ function perform(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take, tier:
   const { rest, slab, sm, pedestalTop } = ctx;
   const g = slab.group;
   const travel = sm.rig.calm ? 0.22 : 1;
-  const turn = sm.rig.calm ? 0.07 : 1;
+  // In reduced motion even a multiple somersault stays within a few degrees of rest.
+  const tilt = (d: number) => DEG * (sm.rig.calm ? 0.045 * THREE.MathUtils.clamp(d, -140, 140) : d);
   const pose = ([x, y, z = 0, roll = 0, yaw = 0, pitch = 0, size = 100]: Pose) => ({
     x: rest.position.x + travel * x / 100, y: rest.position.y + travel * y / 100, z: rest.position.z + travel * z / 100,
-    rx: rest.rotation.x + pitch * DEG * turn, ry: rest.rotation.y + yaw * DEG * turn, rz: rest.rotation.z + roll * DEG * turn,
+    rx: rest.rotation.x + tilt(pitch), ry: rest.rotation.y + tilt(yaw), rz: rest.rotation.z + tilt(roll),
     size: 1 + (size / 100 - 1) * travel,
   });
   const state = pose(take.from);
@@ -134,6 +136,10 @@ function accents(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take): void
       stage(ctx, tl, e, take.beat);
       continue;
     }
+    if (e.kind === 'gobo') {
+      project(ctx, tl, e, take.beat);
+      continue;
+    }
     if (e.kind === 'stroke') {
       paint(ctx, tl, e, pigment(e.tone));
       continue;
@@ -153,17 +159,17 @@ function accents(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take): void
         const narrow = 1 - THREE.MathUtils.smoothstep(fx.camera.aspect, 0.47, 0.84);
         const x = THREE.MathUtils.lerp(e.x, Math.sign(e.x) * 55, narrow);
         const y = THREE.MathUtils.lerp(e.y, 122, narrow);
-        const width = THREE.MathUtils.lerp(e.width, Math.min(115, e.width), narrow);
-        const lettersColor = '#' + colors.secondary.clone().lerp(new THREE.Color('#FFF6D8'), 0.22).getHexString();
+        const width = THREE.MathUtils.lerp(e.width * 1.12, Math.min(119, e.width * 1.16), narrow);
+        const lettersColor = '#' + colors.secondary.clone().lerp(new THREE.Color('#FFF6D8'), 0.48).getHexString();
         const print = emblem(s, (c, w, h) => {
           c.save();
           c.scale(1, h / w);
           const burst = starPts(w / 2, w / 2, w * 0.486, w * 0.335, 14);
           poly(c, burst, { fill: '#FFF6D8', stroke: ink, lineWidth: 18 });
           c.restore();
-          const letters = { x: w / 2, y: h / 2, size: h * 0.49, maxWidth: w * 0.9, skew: -0.15 };
-          text(c, e.line, { ...letters, y: h * 0.54, fill: ink, stroke: ink, lineWidth: 19 });
-          text(c, e.line, { ...letters, fill: lettersColor, stroke: ink, lineWidth: 10 });
+          const letters = { x: w / 2, y: h / 2, size: h * 0.52, maxWidth: w * 0.83, skew: -0.12 };
+          text(c, e.line, { ...letters, y: h * 0.54, fill: ink, stroke: ink, lineWidth: 16 });
+          text(c, e.line, { ...letters, fill: lettersColor, stroke: ink, lineWidth: 8 });
         }, { at: s.p(x / 100, y / 100, 0.32), w: width / 100, px: 512, aspect: 0.46,
           blend: 'alpha', pop: 0.12, hold: 0.34, drift: 1.07 });
         print.mesh.rotation.z = e.tilt * DEG;
@@ -171,6 +177,10 @@ function accents(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take): void
       continue;
     }
     const color = pigment(e.tone);
+    if (e.kind === 'rim') {
+      reflect(ctx, tl, e, color);
+      continue;
+    }
     tl.call(() => {
       switch (e.kind) {
         case 'dial':
@@ -221,6 +231,11 @@ function accents(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take): void
           });
           fx.tween(object.rotation, { z: object.rotation.z + e.twist * DEG, duration, ease: 'power1.out' });
           fx.tween(opacity, { value: 0, duration, ease: 'power1.in' });
+          break;
+        }
+        case 'fracture': {
+          const hit = ctx.pedestalTop.clone().add(new THREE.Vector3(e.x / 100, 0.016, e.z / 100));
+          fx.crack(hit, { color, radius: e.radius / 100, duration: 0.6, intensity: calm ? 0.89 : 2.45, scale: 2.7 });
           break;
         }
         case 'shock': {

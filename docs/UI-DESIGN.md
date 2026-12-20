@@ -89,9 +89,9 @@ Tutti i `must_fix` dei tre giudici sono risolti; il §11 ne riporta l'elenco con
 | Sudden death (+ moneta) | «Parità: chi decide, e come?» | Targa «SUDDEN DEATH · decidono i Capitani», poi i due valori decimali | Formula «OVR + CAP/4 + aura» (L1; in L2 solo nel nome accessibile); timbro «MONETA D'ARCHIVIO» → «● BETA DECIDE» | — | G + A |
 | Vittoria (decisione) | «Chi ha vinto, perché, e adesso?» | In alto: «VINCE ■ ALFA» + «4 — 3». In basso: **Rivincita** (prima fermata di Tab, senza focus automatico) / **Titolo** | Come è stata decisa («ai punti» / «in sudden death» / «dalla moneta d'archivio»); striscia delle 7 categorie (parola, ◀/▶, totali); MVP e Clutch su due righe, ricostruiti dall'indice della categoria con la parola («+27 in Intelligenza»). **Niente ritratti**: l'MVP è la lastra che si solleva sul tavolo | Testata; K-L (Titolo è nel piede) | G (testa) + S (piede) |
 | Vittoria online · voto rivincita | «Il mio amico vuole la rivincita?» | `[data-rematch-line]`: «Beta vuole la rivincita» / «In attesa di Beta…» / «Beta ha lasciato la stanza», nella riga d'azione | Stato del bottone («Accetta la rivincita», «Rivincita · in attesa…»); in VICTORY la riga di rete non ripete «ha lasciato» (resta solo per ▲/✕ di linea) | Premi, se manca spazio | S |
-| Galleria · griglia | «Chi c'è nell'archivio e come lo trovo?» | Ricerca + griglia | Filtri (medium, rarità) e conteggio «42 / 358 schede · 41 cult · 43 rare…» | Dettaglio, finché non si sceglie | L |
-| Galleria · dettaglio | «Com'è fatto questo personaggio?» | Nome, rarità·OVR, 7 stat con parola, numero e barra | Serie, entrata (archetipo o nome della cinematica), Nº, **▶ Riproduci entrata [Invio]** | — | L |
-| Galleria · entrata in riproduzione | «Guardo la sua entrata.» | Il 3D (piedistallo centrato a destra con il lens shift) | Titolo della sequenza (mythic) nella Targa, spostata a destra del pannello; «Spazio · salta» | — | L + G (dx) |
+| Galleria · griglia | «Chi c'è nell'archivio e come lo trovo?» | Ricerca e griglia dei ritratti | Filtri per provenienza e rarità, conteggio dei risultati | Su telefono il dettaglio si apre al tocco | A destra, a tutto schermo su telefono |
+| Galleria · dettaglio | «Com'è fatto questo personaggio?» | Lastra, nome, rarità, serie e numero di catalogo | Sigillo del fascicolo, statistiche dopo il primo scontro, «Guarda l'entrata» e «Ispeziona» | — | Sotto la lastra, a destra sui telefoni orizzontali |
+| Galleria · entrata in riproduzione | «Guardo la sua entrata.» | Piedistallo centrato nello spazio libero | Le cinematiche mitiche occupano lo schermo intero | Pannelli durante le cinematiche e l'ispezione | Tavolo |
 | Squadra (S, a richiesta) | «Com'è messa la squadra intera, mia e sua?» | Tabella orizzontale a 7 colonne: parola; ■ P1 nome breve + totale; ◀/▶/= (chi è avanti adesso); ● P2 nome breve + totale | Sinergie in conteggio («■ 6 · +41 · aura +5»), dettaglio al focus | Motto, barre | S (al posto della Scheda); a 21:9 persistente nelle corsie esterne |
 | Abbandono (Esc) | «Voglio davvero uscire? Il gioco è fermo?» | Locale: foglio «Partita in pausa · Abbandonare?». **Online: «Menu · la partita continua per Beta»** (si ferma solo la timeline locale, l'avversario no). **Continua [Esc]** (focus: il foglio si apre con Esc) / **Sì, torna al titolo** | Online: «Se esci, la partita finisce anche per Beta»; modo · archivio #seed · stanza; riga dei tasti | Scheda (sotto il foglio) | S + scrim che blocca l'input |
 | Rete · connessione instabile | «Il gioco è bloccato? È colpa mia o sua?» | Riga sotto la sede interessata: «▲ Beta offline · la partita aspetta» (sotto Beta) / «▲ Linea persa · riconnessione…» (sotto la mia) | La fase in corso resta com'è; i due toast di presenza dell'avversario («si è disconnesso», «è rientrato») vengono sempre assorbiti dalla riga | Riga «✓ online», che si nasconde dopo 3 s | N |
@@ -517,7 +517,8 @@ Scala in `tokens.css` legata a `--u = min(1vh, 0.5625vw)`: corpo ≥ 14 px, lett
 - **Pausa.** Carta al centro su velo scuro: «Partita in pausa» + una riga; tasti grandi **Riprendi** (ottone, Esc), **Come si gioca**, **Audio** (+ volume), **Abbandona** (rosso). La carta è la conferma: «Abbandona» esce subito. Gli avvisi online usano la stessa carta con un solo tasto.
 - **Toast.** Pillole di grafite piccole in alto al centro, un punto colorato, massimo tre.
 - **Squadre.** Pannello d'avorio sotto la Testata: P1 | categoria | P2 per riga (mini-ritratto, nome, valore; il valore che vince è nel colore del giocatore), chip di sinergia e aura in testa.
-- **Archivio.** Pannello d'avorio a destra (il tavolo si sposta a sinistra con `lensShift` negativo): ricerca, pillole provenienza e rarità, griglia di ritratti con bordo di rarità e nome, poi la carta del selezionato con 7 barre icona/parola/barra/numero e «Guarda l'entrata».
+- **Archivio.** Due pannelli in grafite e ottone riprendono il mobile del menu. Sul computer la lastra già esposta resta sul piedistallo a sinistra, con la scheda sotto. L'indice a destra rimane fermo quando si cambia personaggio. Su telefono si vede un pannello alla volta. Ogni pannello usa una sola mesh con illuminazione precalcolata nei vertici. `Pin` proietta i comandi HTML sulla superficie. La griglia prepara ritratti e nomi solo in prossimità dell'area visibile. Durante le cinematiche e l'ispezione i pannelli escono di scena e la camera torna al centro.
+- **Transizioni dell'archivio.** Sul computer la camera accompagna la lastra dalla posa che ha nel menu fino al primo piano. L'indice scorre da destra e la scheda sale dal basso. Al cambio di personaggio, `GalleryMotion` solleva la lastra mentre si prepara quella nuova e la ruota verso il piedistallo durante il preludio dell'entrata. Lo swipe determina il verso della rotazione. Una nuova scelta interrompe la precedente senza accodarsi. Con il movimento ridotto attivo si saltano questi movimenti della lastra e dei pannelli.
 
 ## 7. Motion
 
@@ -645,7 +646,11 @@ src/ui/
     SystemCorner.ts     .va-help: «Esc · menu» / «Spazio · salta»
     AudioControl.ts     .va-audio: interruttore SFX + volume
     TitleMenu.ts        .va-title (__brand, __menu, __foot); ospita la lobby
-    Gallery.ts          .va-gallery: ricerca, filtri, griglia persistente (cache dei nodi), dettaglio
+    Gallery.ts          .va-gallery, filtri, ricerca, dettaglio e navigazione su telefono
+    GalleryGrid.ts      .va-grid, pulsanti persistenti, caricamento dei ritratti e navigazione da tastiera
+    css/gallery.css     impaginazione dell'indice e della scheda
+  instruments/
+    ArchiveCabinet.ts   pannelli 3D e proiezione dei comandi
 ```
 
 **Regola dei pannelli misurati.** Nessun pannello che `ui-audit` misura è annidato in un altro, altrimenti il suo inchiostro conterebbe due volte e nascerebbero false collisioni.
@@ -737,7 +742,7 @@ class Sheet {
 | `victory` / `rematchState` | `VictoryBoard` in una timeline (§7.2): testa subito, piede alla fine dell'onda LED; premi ricostruiti da `slot` e `gs.rounds[slot]` con la parola della categoria (`detail` di `rules.ts` contiene i codici e non si mostra); **niente ritratti**; nessun focus automatico; Testata nascosta |
 | `setOnline` / `netStatus(text, tone, side?)` | Tag «TU» nella sede; `NetLine.set`. In VICTORY «ha lasciato la stanza» va solo in `[data-rematch-line]` (niente doppione) |
 | `showTitle` / `hideMatch` (interno) | Nasconde duelli, **rimuove** i timbri, chiude Squadra e fogli, `table.highlightCategory(null)` e `setSideLabels(null)`: chi esce a metà showdown non lascia l'incisione accesa |
-| `galleryShift` / `openGallery` / `closeGallery` / `galleryPlaying` | `Gallery` (`galleryShift` legge la larghezza reale del pannello) |
+| `galleryShift` / `openGallery` / `closeGallery` / `galleryPlaying` / `galleryBusy` | `Gallery` calcola lo spazio libero e sospende l'ispezione mentre prepara e riproduce l'entrata |
 | `frame(camera)` | `Duel.frame`: solo scritture di `transform` |
 | **nuovo** `attach({ rig, table })` | Facoltativo: `onPose` → `ZoneSolver`; porta verso `setSideLabels`, `highlightCategory`, `setEcho` |
 | **nuovo** `zones()` | Solo per l'audit |

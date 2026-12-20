@@ -639,7 +639,7 @@ const SET: SignatureSet = {
     sfx(s, 0.05, 'mythic_laser', 0.25, 1.9);
     s.at(0.48, () => glint(s, to, { color: '#C8FFC0', size: 0.32 }));
     s.drop(shell, 0.5, 0.05);
-    word(s, 'SHINZOU WO SASAGEYO!', { t: 0.22, w: 1.7, where: 'below', fill: '#F6F4EE', stroke: '#2E5E3E', halo: '#E6D27A', hold: 0.48 });
+    word(s, 'SHINZOU WO SASAGEYO!', { t: 0.22, w: 2.17, where: 'below', fill: '#FFF9D8', stroke: '#103A32', hold: 0.48 });
   },
 
   // Kaoru Hanayama — a full deck of cards appears in his grip and is torn clean in half: the two halves fly apart in a storm of cards.
@@ -666,7 +666,7 @@ const SET: SignatureSet = {
     s.tl.to(deck.rotation, { z: 0.06, duration: 0.04, yoyo: true, repeat: 5, ease: 'sine.inOut' }, 0.12);
     halves.forEach((h, i) => {
       const sd = i ? 1 : -1;
-      s.tl.to(h.position, { x: sd * 0.32, y: -0.08, duration: 0.2, ease: 'power3.out' }, 0.36);
+      s.tl.to(h.position, { x: sd > 0 ? 0.26 : -0.11, y: sd * 0.28 - 0.13, duration: 0.24, ease: 'power3.out' }, 0.36);
       s.tl.to(h.rotation, { z: -sd * 0.9, duration: 0.2, ease: 'power3.out' }, 0.36);
     });
     s.at(0.36, () => {
@@ -707,7 +707,7 @@ const SET: SignatureSet = {
   // Kagome — a sacred arrow, wreathed in pink light, streaks past the slab and bursts into purifying light: "A CUCCIA!"
   'kagome-higurashi': (s) => {
     const from = s.p(-1.9, 0.1, 0.35);
-    const to = s.p(1.5, 0.32, 0.2);
+    const to = s.p(s.fx.camera.aspect < 0.78 ? 1.02 : 1.5, 0.32, 0.2);
     const arrow = rig(s, from);
     const shaftG = new THREE.CylinderGeometry(0.008, 0.008, 0.6, 6);
     shaftG.rotateZ(Math.PI / 2);
@@ -722,7 +722,7 @@ const SET: SignatureSet = {
     s.at(0.32, () => {
       burst(s, { count: 28, at: to, spread: 0.05, velocity: { radial: [1.5, 3.5] }, life: [0.3, 0.6], size: [0.02, 0.05], color: ['#FFFFFF', '#F2A7C3', '#E86AB0'], shape: 'star', intensity: [2, 3], drag: 2 });
       glint(s, to, { color: '#FFE6F2', size: 0.5 });
-      s.fx.light(to, { color: '#F59ACB', intensity: 26, duration: 0.5, distance: 4 });
+      s.fx.light(to, { color: '#F59ACB', intensity: 10, duration: 0.39, distance: 3 });
       s.fx.shake(0.1);
     });
     sfx(s, 0.32, 'rarity_rare', 0.3, 1.3);
@@ -800,7 +800,7 @@ const SET: SignatureSet = {
         }
       });
     }
-    s.at(0.02, () => s.fx.light(at, { color: '#F2A23A', intensity: 16, duration: 0.8, distance: 3 }));
+    s.at(0.02, () => s.fx.light(at, { color: '#F2A23A', intensity: 7.6, duration: 0.68, distance: 2.4 }));
     sfx(s, 0, 'vfx_lightning', 0.25, 1.8);
     // a book shoots out
     const book = rig(s, at);

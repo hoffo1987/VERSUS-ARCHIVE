@@ -482,7 +482,7 @@ const SET: SignatureSet = {
     s.at(0.04, () => s.fx.sfx('mythic_timestop', { volume: 0.24, rate: 1.5 }));
     s.drop(g, 0.95, 0.18);
 
-    const sg = rig(s, s.p(0.6, 0.3, 0.3), 1.5);
+    const sg = rig(s, s.p(0.86, 0.24, -0.13), 1.5);
     const scythe = s.fx.add(new THREE.Group(), sg);
     prop(s, new THREE.CylinderGeometry(0.012, 0.012, 0.8, 8), solidMat(s, '#2A2E36', { metal: 0.6, rough: 0.4 }), [0, -0.2, 0], scythe);
     const curve: Pt[] = [];
@@ -499,7 +499,7 @@ const SET: SignatureSet = {
     popIn(s, sg, 0.28, 0.08, 1.5);
     s.tl.to(scythe.rotation, { z: 1.2, duration: 0.16, ease: 'power3.inOut' }, 0.34);
     s.at(0.36, () => {
-      s.fx.slash(s.p(0.25, 0.25, 0.35), { color: '#E4ECF4', angle: 2.6, length: 1.7, width: 0.06, duration: 0.24, intensity: 3.2, facing: 'camera', curve: 0.5 });
+      s.fx.slash(s.p(0.63, 0.16, -0.18), { color: '#E4ECF4', angle: 2.6, length: 1.67, width: 0.048, duration: 0.22, intensity: 2.6, facing: 'camera', curve: 0.5 });
       s.fx.sfx('vfx_slash', { volume: 0.34, rate: 1.1 });
     });
     s.drop(sg, 0.85, 0.18);

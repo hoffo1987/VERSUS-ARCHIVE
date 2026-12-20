@@ -28,9 +28,15 @@ function brush(style: Brush): THREE.DataTexture {
         case 'wire':
           a = (d < 0.18 ? 0.92 : 0) + 0.32 * edge;
           break;
-        case 'blade':
-          a = (v < 0 ? Math.exp(v * 18) : 0.7 * edge) + (Math.abs(v - 0.42) < 0.024 ? 0.22 : 0);
+        case 'blade': {
+          // A honed cutting edge with two secondary lines peeling away in its wake.
+          const flare = Math.sin(t * Math.PI);
+          const edgeA = Math.abs(v - (0.25 + 0.17 * flare));
+          const edgeB = Math.abs(v - (0.79 - 0.31 * t));
+          a = (v < 0 ? Math.exp(v * 9.5) : 0.85 * edge)
+            + 0.52 * Math.exp(-edgeA * 28) + 0.35 * Math.exp(-edgeB * 38) * flare;
           break;
+        }
         case 'silk':
           a = 0.82 * Math.exp(-d * 12) + 0.32 * edge + 0.32 * Math.exp(-Math.abs(v - curl - 0.28) * 22);
           break;
@@ -99,8 +105,8 @@ export function paint(ctx: EntranceContext, tl: gsap.core.Timeline, s: Stroke, c
     normal.crossVectors(eye, tangent).normalize();
     if (normal.dot(previous) < 0) normal.negate();
     previous.copy(normal);
-    const taper = s.style === 'wire' ? 1 : Math.sin(t * Math.PI) ** (s.style === 'blade' ? 0.75 : 0.4);
-    normal.multiplyScalar(s.width * 0.005 * taper);
+    const taper = s.style === 'wire' ? 1 : Math.sin(t * Math.PI) ** (s.style === 'blade' ? 0.56 : 0.4);
+    normal.multiplyScalar(s.width * (s.style === 'blade' ? 0.0069 : 0.005) * taper);
     for (const sign of [-1, 1]) {
       pos.push(p.x + sign * normal.x, p.y + sign * normal.y, p.z + sign * normal.z);
       uv.push(t, sign > 0 ? 1 : 0);
@@ -127,7 +133,7 @@ export function paint(ctx: EntranceContext, tl: gsap.core.Timeline, s: Stroke, c
     const start = Math.floor(time.tail * n);
     geo.setDrawRange(start * 6, Math.max(0, Math.ceil(time.head * n) - start) * 6);
   };
-  const fade = s.style === 'wire' ? 0.26 : 0.22;
+  const fade = s.style === 'wire' ? 0.26 : s.style === 'blade' ? 0.29 : 0.22;
   const chase = s.style === 'wire' ? 1.12 : s.style === 'blade' ? 0.86 : 0.54;
   tl.set(mesh, { visible: true }, at);
   tl.to(time, { head: 1, ease: 'none', duration: span, onUpdate: trim }, at);

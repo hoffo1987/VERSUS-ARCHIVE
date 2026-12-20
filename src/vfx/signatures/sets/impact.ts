@@ -1179,14 +1179,14 @@ const SET: SignatureSet = {
       s.fx.sfx('ui_click', { volume: 0.5, rate: 0.6 });
     });
     s.drop(gum, 0.44, 0.03);
-    word(s, 'ALL OUTTA GUM', { t: 0.5, w: 1.3, aspect: 0.2, at: s.p(0.35, 1.08, 0.1), fill: '#FFD54F', stroke: '#3A0A0A', skew: -0.1, hold: 0.35 });
+    word(s, 'ALL OUTTA GUM', { t: 0.46, w: 2.02, aspect: 0.23, at: s.p(0.04, 1.13, 0.1), fill: '#FFD54F', stroke: '#3A0A0A', skew: -0.1, hold: 0.35 });
   },
 
   // Heavy — Sasha's six barrels slide out beside the slab, spin up, and spit tracers and a shower of brass casings.
   'heavy-tf2': (s) => {
     // Side-on just past the slab's right edge (barrels firing outward), big and light enough to read on the dark table;
     // pushed back so the receiver tucks behind the card instead of covering the portrait's corner.
-    const { root, arm } = pivot(s, 1.0, -0.35, -0.12);
+    const { root, arm } = pivot(s, s.fx.camera.aspect < 0.76 ? 0.8 : 1, -0.35, -0.12);
     arm.rotation.y = 1.2;
     arm.scale.setScalar(1.5);
     const gunMetal = solidMat(s, '#6E727C', { metal: 0.85, rough: 0.35, emissive: '#2A2D33', emissiveIntensity: 0.6 });
@@ -1279,10 +1279,10 @@ const SET: SignatureSet = {
     s.at(0.2, () => {
       const p = worldOf(knife, V(0.2, 0, 0));
       sparks(s, p, { count: 26, color: ['#FFF4D0', '#FFC867'], speed: [3, 7], cone: 1.4, dir: dir(s, -0.6, 0.5, 0.6) });
-      glint(s, p, { size: 0.5 });
+      glint(s, p, { size: 0.33 });
       s.fx.hitStop(0.04);
       s.fx.flash('#FFF4E0', 0.12, 0.15);
-      s.fx.light(p, { color: '#FFE2A8', intensity: 14, duration: 0.3 });
+      s.fx.light(p, { color: '#FFE2A8', intensity: 5.2, duration: 0.21, distance: 2 });
       s.fx.sfx('clash_hit', { volume: 0.4, rate: 1.55 });
     });
     s.tl.to(knife.rotation, { z: '+=0.35', duration: 0.06, yoyo: true, repeat: 1, ease: 'power2.out' }, 0.2);

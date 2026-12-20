@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import { h, hudOffset } from '../hud/dom';
 import { batchFits } from '../hud/fit';
 import type { Duel } from '../hud/Duel';
+import type { Gallery } from '../hud/Gallery';
+import { ArchiveCabinet } from './ArchiveCabinet';
 import type { ConsoleState, Scheda } from '../hud/Scheda';
 import { Backboard, type BoardState } from './Backboard';
 import { Caption } from './Caption';
@@ -24,6 +26,7 @@ export interface InstrumentParts {
   root: HTMLElement;
   scheda: Scheda;
   duel: Duel;
+  gallery: Gallery;
   /** the masthead's seats (they open the team sheet) and its rule badge */
   seats: [HTMLElement, HTMLElement];
 }
@@ -48,10 +51,11 @@ export interface InstrumentsFrame {
  *  - `KeyDeck`      a drawer out of the front fascia: the dossier, seven key caps, the action key;
  *  - `DuelCounters` two counters that rise in front of the duelling slabs;
  *  - `TitlePlaques` the title's menu: a cabinet that travels with the lens, a working model in each window.
+ *  - `ArchiveCabinet` the archive index and the current file, each a single baked surface.
  *
  * Their surfaces are lit 3D; what is printed on them is the page's own DOM pinned to them by projection (`Pin`),
  * so it is as sharp as any page and the controls are the flat HUD's: same handlers, same focus, same announcements.
- * The stylesheet of the prints is `css/instruments.css`.
+ * Their prints use `css/instruments.css` and `css/gallery.css`.
  */
 export class Instruments {
   readonly board: Backboard;
@@ -59,6 +63,7 @@ export class Instruments {
   readonly counters: DuelCounters;
   readonly caption: Caption;
   readonly plaques: TitlePlaques;
+  private readonly archive: ArchiveCabinet;
   private readonly seatPins: Pin[];
   private applied: ConsoleState | null = null;
   private last = 0;
@@ -70,6 +75,7 @@ export class Instruments {
     this.counters = new DuelCounters(scene, root);
     this.caption = new Caption(scene, root);
     this.plaques = new TitlePlaques(p.camera, scene, p.soft);
+    this.archive = new ArchiveCabinet(p.camera, p.gallery);
     if (p.bounce) for (const panel of this.counters.panels) p.bounce.register(panel);
     root.appendChild(h('div', 'va-prints', null, this.deck.ident, this.caption.el, ...this.counters.prints));
 
@@ -117,6 +123,7 @@ export class Instruments {
     this.caption.place(f.active, off.x, off.y);
     this.counters.place(f.active, off.x, off.y);
     this.plaques.frame(camera, dt, f.menu, f.titleOn, !f.active);
+    this.archive.frame(root, f.active, now, off.x, off.y);
     this.board.group.visible = f.active && f.boardOn;
     if (this.board.group.visible) {
       this.board.face.updateWorldMatrix(true, false);

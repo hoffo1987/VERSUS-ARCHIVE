@@ -1,13 +1,15 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, cameraPosition, cross, dFdx, dFdy, dot, exp, length, mix, normalWorld, positionLocal, positionWorld,
+  abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, exp, length, mix, normalWorld, positionLocal, positionWorld,
   sin, smoothstep, texture, uniform, uv, vec2, vec3,
 } from 'three/tsl';
 import { fbm, n2 } from '../../../engine/noise';
 import { renews } from '../../../engine/Temporal';
 import type { FxScope } from '../../VFXManager';
-import { faceMap, effortMap, calmMap, tensionMap, shoutMap } from './atlas';
+import { faceMap, effortMap, calmMap, tensionMap, shoutMap, profileMap } from './atlas';
 import { SHOT_TIME } from './blocking';
+import { createForeheadLight } from './groom';
+import { createStubble } from './stubble';
 
 type F = THREE.Node<'float'>;
 
@@ -30,6 +32,7 @@ function skull() {
   const lids = pos.clone();
   const cry = pos.clone();
   const st = head.attributes.uv;
+  const side = new THREE.Float32BufferAttribute(new Float32Array(pos.count * 3), 3);
   const bell = (v: number) => Math.exp(-v * v);
   const smooth = THREE.MathUtils.smoothstep;
   for (let i = 0; i < pos.count; i++) {
@@ -98,9 +101,22 @@ function skull() {
     cry.setXYZ(i, px * (1 - 0.032 * under),
       hingeY * Math.cos(roll) - jawArm * Math.sin(roll) - 0.037 + lipLift * 0.0039,
       jawArm * Math.cos(roll) + hingeY * Math.sin(roll) - 0.011 + lipLift * 0.002);
-    const u = outward < 0 ? 190 + nx * 37 : x + 635;
-    st.setXY(i, u / 1254, 1 - Math.min(1131, Math.abs(y)) / 1254);
+    // Two perpendicular views on one continuous skull. The side view
+    // owns the temple, beard and underside of the jaw. Keep it tied to
+    // the undeformed mandible when the jaw morphs.
+    const weightSide = 1 - smooth(outward, 0.178, 0.669);
+    const row = Math.min(1131, Math.abs(y));
+    const cheekU = 839 - z * 5450;
+    const underJaw = smooth(row, 727, 1095) * smooth(cheekU, 328, 611);
+    const cheekV = row - 67 * underJaw - 55 * smooth(row, 1031, 1131);
+    const temple = smooth(cheekV, 251, 381) * (1 - smooth(cheekV, 654, 739));
+    // Suppress the ear in the planar study. The helix is a separate
+    // surface with a shadow in the concha and light through the rim.
+    const u = cheekU - Math.max(0, cheekU - 697) * 0.85 * temple;
+    side.setXYZ(i, Math.min(1191, u) / 1254, 1 - cheekV / 1254, weightSide);
+    st.setXY(i, (x + 635) / 1254, 1 - row / 1254);
   }
+  head.setAttribute('profileUV', side);
   head.morphAttributes.position = [jaw, effort, lips, grimace, lids, cry];
   head.morphAttributes.normal = head.morphAttributes.position.map((target) => {
     const shape = new THREE.BufferGeometry();
@@ -116,33 +132,39 @@ function skull() {
 
 
 function ears(fx: FxScope, head: THREE.Mesh, fire: F) {
-  const geo = new THREE.SphereGeometry(1, 38, 28);
+  const geo = new THREE.SphereGeometry(1, 56, 44);
   const p = geo.attributes.position, st = geo.attributes.uv;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const d = Math.hypot(x, y);
-    const rim = Math.exp(-(((d - 0.79) / 0.098) ** 2));
-    const concha = Math.exp(-((x + 0.16) ** 2 + (y + 0.15) ** 2) / 0.13);
-    const lobe = Math.exp(-((x - 0.18) ** 2 + (y + 0.76) ** 2) / 0.12);
-    const relief = (0.0048 * rim - 0.0044 * concha + 0.003 * lobe) * THREE.MathUtils.smoothstep(z, 0, 0.34);
-    p.setXYZ(i, 0.016 * x + 0.0025 * y, y * 0.034, z * 0.009 + relief);
-    st.setXY(i, (1085 + x * 53) / 1254, 1 - (529 - y * 126) / 1254);
+    const outer = Math.hypot(x, y);
+    const rim = Math.exp(-(((outer - 0.843) / 0.104) ** 2));
+    const concha = Math.exp(-((x + 0.169) ** 2 + (y + 0.157) ** 2) / 0.133);
+    const fold = Math.exp(-(((x + 0.17 * y + 0.89 * y * y - 0.477) / 0.153) ** 2) - 3.9 * y * y);
+    const lobe = Math.exp(-((x + 0.12) ** 2 + (y + 0.76) ** 2) / 0.12);
+    const tragus = Math.exp(-((x + 0.579) ** 2 + (y + 0.031) ** 2) / 0.042);
+    const relief = (0.0044 * rim - 0.0071 * concha + 0.0029 * fold + 0.0032 * lobe + 0.003 * tragus)
+      * THREE.MathUtils.smoothstep(z, 0, 0.34);
+    const across = x * (1 + y * 0.216) + 0.344 * y;
+    p.setXYZ(i, 0.0204 * across, y * 0.034, z * 0.009 + relief);
+    st.setXY(i, (878 + across * 101) / 1254, 1 - (533 - y * 159) / 1254);
   }
   geo.computeVertexNormals();
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
   const r = dot(normalWorld, vec3(0.69, 0.54, 0.42)).mul(0.48).add(0.52);
-  mat.colorNode = texture(faceMap, uv()).rgb.mul(vec3(1.09, 0.75, 0.54))
-    .mul(r.mul(0.61).add(0.22).add(fire.mul(0.12)));
+  const edge = dot(normalWorld, cameraPosition.sub(positionWorld).normalize()).abs().oneMinus().clamp(0, 1);
+  const backlit = edge.pow(2.6).mul(fire.mul(0.44).add(0.131));
+  mat.colorNode = texture(profileMap, uv()).rgb.mul(vec3(0.87, 0.768, 0.694))
+    .mul(r.mul(0.74).add(0.32).add(fire.mul(0.137))).add(vec3(0.48, 0.097, 0.024).mul(backlit));
   for (const s of [-1, 1]) {
     const ear = new THREE.Mesh(geo, mat);
-    ear.position.set(s * 0.091, -0.014, 0.004);
-    ear.rotation.set(0.14, s * 0.85, s * -0.082);
+    ear.position.set(s * 0.087, -0.013, 0.006);
+    ear.rotation.set(0.022, s * 1.091, s * -0.044);
     ear.scale.x = s;
     head.add(ear);
   }
 }
 
-export function sculptFace(fx: FxScope, fire: F, clock: F) {
+export function sculptFace(fx: FxScope, fire: F, clock: F, energy: F, palms: THREE.Node<'vec3'>[]) {
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
   const blink = uniform(0), calm = uniform(0), gaze = uniform(new THREE.Vector2());
   const drop = uniform(548), shininess = uniform(0);
@@ -159,7 +181,10 @@ export function sculptFace(fx: FxScope, fire: F, clock: F) {
   const mouth = smoothstep(271, 143, abs(bite.x)).mul(smoothstep(129, 51, abs(bite.y)));
   const clenched = uv().add(bite.mul(vec2(0.000039, -0.000282)).mul(mouth));
   const press = mix(search, texture(effortMap, clenched).rgb.mul(mouth.mul(-0.15).add(1)), teeth);
-  const sample = mix(mix(texture(faceMap, uv()).rgb, press, clench), shout, outcry);
+  const frontal = mix(mix(texture(faceMap, uv()).rgb, press, clench), shout, outcry);
+  const profile = attribute('profileUV', 'vec3');
+  const side = texture(profileMap, profile.xy).rgb.mul(vec3(0.807, 0.843, 0.863));
+  const sample = mix(frontal, side, profile.z);
   const split = smoothstep(239, 962, px.x);
   const view = cameraPosition.sub(positionWorld).normalize();
   const edge = abs(dot(normalWorld, view)).oneMinus().clamp(0, 1);
@@ -178,16 +203,31 @@ export function sculptFace(fx: FxScope, fire: F, clock: F) {
   const shine = dot(coat, view.add(key).normalize()).clamp(0, 1);
   const sweat = smoothstep(0.18, 0.43, sample.r.sub(sample.b.mul(0.46)).add(noise.mul(0.1)));
   const wet = smoothstep(0.28, 0.63, noise.add(sample.b.mul(0.35)));
-  const spec = shine.pow(58).mul(0.142).add(shine.pow(13).mul(0.038)).mul(sweat)
+  const spec = shine.pow(58).mul(0.151).add(shine.pow(13).mul(0.036)).mul(sweat)
     .add(shine.pow(34).mul(wet).mul(0.139));
-  const sunset = vec3(0.984, 0.923, 0.833).mul(grazing).mul(fire.mul(0.44).add(0.697));
-  const palmKey = dot(normalWorld, vec3(-0.963, 0.26, 0.062)).max(0);
-  const amber = vec3(1.19, 0.86, 0.51).mul(clench).mul(palmKey).mul(0.71);
-  const ambient = vec3(0.35, 0.465, 0.596).mul(bounce.mul(0.72).add(0.379)).add(amber);
+  const forehead = createForeheadLight(fx);
+  const shadowUV = vec2(dot(positionLocal, uniform(forehead.across)), dot(positionLocal, uniform(forehead.up))).add(0.5);
+  const transmission = texture(forehead.map, shadowUV).r.mul(-0.74).add(1);
+  const sunset = vec3(0.984, 0.923, 0.833).mul(grazing).mul(fire.mul(0.44).add(0.697)).mul(transmission);
+  // Light follows the moving bones in the palm. The nearer hand
+  // throws a much tighter reflection across the film of perspiration.
+  const keyFrom = (source: THREE.Node<'vec3'>) => {
+    const ray = source.sub(positionWorld);
+    const falloff = dot(ray, ray).mul(37.8).add(0.79).reciprocal();
+    const l = ray.normalize();
+    const facing = dot(normalWorld, l).mul(0.74).add(0.26).max(0);
+    const highlight = dot(coat, view.add(l).normalize()).max(0);
+    const flash = highlight.pow(22).mul(0.32).add(highlight.pow(74).mul(1.71));
+    return vec2(facing, flash.mul(wet.mul(0.68).add(0.32))).mul(falloff);
+  };
+  const palm = keyFrom(palms[0]).add(keyFrom(palms[1])).mul(energy);
+  const amber = vec3(1.43, 0.893, 0.464).mul(palm.x.mul(1.97));
+  const radiant = vec3(1, 0.646, 0.37).mul(palm.y).mul(sweat);
+  const ambient = vec3(0.39, 0.481, 0.573).mul(bounce.mul(0.72).add(0.39)).add(amber);
   const shadow = fbm(px.mul(0.0019).add(vec2(clock.mul(0.16), clock.mul(-0.34))));
   const ink = smoothstep(0.14, 0.89, shadow.add(px.y.mul(0.00035)).sub(fire.mul(1.7)));
-  const interior = smoothstep(0.033, 0.089, positionLocal.z);
-  const fresnel = mix(vec3(0.026, 0.103, 0.224), vec3(1.52, 0.59, 0.19), split);
+  const interior = smoothstep(-0.006, 0.086, positionLocal.z);
+  const fresnel = mix(vec3(0.079, 0.09, 0.129), vec3(1.426, 0.642, 0.23), split);
   const occlusion = smoothstep(-0.058, 0.005, positionLocal.y).mul(0.76).add(0.24);
   const rim = mix(fresnel, vec3(1.42, 0.666, 0.28), clench).mul(edge.pow(3.2))
     .mul(fire.mul(0.47).add(0.22)).mul(occlusion);
@@ -207,15 +247,15 @@ export function sculptFace(fx: FxScope, fire: F, clock: F) {
   const orbit = iris.div(pupil.max(0.1));
   const thread = fbm(orbit.mul(24).add(pupil.mul(0.067)));
   const colour = mix(vec3(0.043, 0.061, 0.08), vec3(0.161, 0.232, 0.252), thread.mul(0.6).add(0.4));
-  const irisColour = colour.mul(smoothstep(31, 21, pupil)).mul(smoothstep(12, 14, pupil));
+  const irisColour = colour.mul(smoothstep(31, 21, pupil)).mul(smoothstep(11, 14, pupil));
   const reflect = length(iris.sub(vec2(-8.1, -3.4))).mul(-0.478).exp().mul(1.08);
   const wetline = exp(abs(iris.y.add(2).add(iris.x.mul(0.11))).mul(-0.92)).mul(lens);
-  const film = vec3(1, 0.805, 0.47).mul(wetline.mul(0.099).add(reflect.mul(1.46)));
+  const film = vec3(1, 0.805, 0.47).mul(wetline.mul(0.137).add(reflect.mul(1.71)));
   const eyeball = mix(vec3(0.194, 0.166, 0.145), irisColour, lens).mul(local.y.mul(0.01).add(0.49));
-  const blend = mix(sample, closed, calm.max(cover));
+  const blend = mix(sample, closed, calm.max(cover).mul(profile.z.oneMinus()));
   const luminance = dot(blend, vec3(0.228, 0.675, 0.097));
   const flesh = mix(blend, vec3(luminance), mouth.mul(0.088).add(0.126));
-  const skin = mix(flesh, eyeball, opening.mul(0.55).mul(calm.oneMinus()));
+  const skin = mix(flesh, eyeball, opening.mul(0.64).mul(calm.oneMinus()).mul(profile.z.oneMinus()));
   // Film of perspiration in the hollows of the cheek. The moving drop
   // has a dark lower edge and a tight highlight facing the key light.
   const path = px.x.sub(901).sub(sin(px.y.mul(0.041)).mul(4)).sub(px.y.sub(545).mul(0.209));
@@ -228,22 +268,25 @@ export function sculptFace(fx: FxScope, fire: F, clock: F) {
   const scatter = vec3(0.056, 0.016, 0.004).mul(soften).mul(smoothstep(0.04, 0.34, luminance));
   const base = skin.mul(ambient.add(sunset).add(vec3(0.179, 0.163, 0.16))).add(scatter)
     .mul(wetSpot.mul(shininess).mul(-0.39).add(1))
-    .add(vec3(1.27, 0.84, 0.59).mul(spec)).mul(ink.mul(-0.36).add(1))
-    .mul(interior.mul(0.81).add(0.19)).add(rim).add(glisten).add(film.mul(opening));
-  const shape = smoothstep(66, 22, length(vec2(iris.x, iris.y.sub(5).mul(2.42))));
+    .add(vec3(1.27, 0.84, 0.59).mul(spec).mul(transmission)).mul(ink.mul(-0.36).add(1))
+    .mul(interior.mul(0.769).add(0.231)).add(rim).add(radiant).add(glisten).add(film.mul(opening));
+  const shape = smoothstep(68, 23, length(vec2(iris.x, iris.y.sub(5).mul(2.69))));
   const glint = exp(abs(iris.y).mul(-0.17)).mul(exp(abs(iris.x).mul(-0.008)));
-  const source = vec3(1, 0.42, 0.086).mul(exp(pupil.mul(-0.028)).mul(1.11).add(glint.mul(1.18)))
-    .add(vec3(1, 0.82, 0.42).mul(shape.mul(2.64).add(exp(pupil.mul(-0.08)).mul(5.2))));
+  const source = vec3(1, 0.438, 0.126).mul(exp(pupil.mul(-0.028)).mul(1.11).add(glint.mul(1.18)))
+    .add(vec3(1, 0.82, 0.42).mul(shape.mul(2.21).add(exp(pupil.mul(-0.08)).mul(4.79))));
   const glow = fire.mul(fire.mul(0.76).add(0.24)).mul(clench.mul(-0.999).add(1)).add(ignition);
-  mat.colorNode = mix(base.mul(clench.mul(-0.267).add(1)), vec3(0.028, 0.012, 0.006), scalp)
+  mat.colorNode = mix(base.mul(clench.mul(-0.163).add(1)), vec3(0.028, 0.012, 0.006), scalp)
     .add(source.mul(glow).mul(interior).mul(blink.oneMinus()));
   renews(mat, fire.mul(0.35).add(blink).add(0.18).min(1));
   const head = new THREE.Mesh(skull(), mat);
   head.position.y = 0.492;
   ears(fx, head, fire);
+  const stubble = createStubble(fx, head, fire);
   const smooth = THREE.MathUtils.smoothstep;
-  return { head, expression(t: number, strain: number, lift: number) {
+  return { head, forehead, expression(t: number, strain: number, lift: number) {
     const { CONTACT, PINCH, WEIGHT, RELEASE, PUSH } = SHOT_TIME;
+    stubble.visible = t < SHOT_TIME.FIST || (t >= SHOT_TIME.EYES && t < SHOT_TIME.OPEN)
+      || (t >= WEIGHT && t < RELEASE);
     clench.value = smooth(t, PINCH + 0.22, WEIGHT - 0.09);
     teeth.value = smooth(t, WEIGHT + 0.71, SHOT_TIME.FAIL - 0.17);
     outcry.value = smooth(t, RELEASE - 0.06, RELEASE + 0.17)

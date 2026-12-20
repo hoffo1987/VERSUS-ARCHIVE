@@ -42,7 +42,8 @@ function surface(x: number, y: number) {
   const d2 = (x - CX) ** 2 + (CY - y) ** 2;
   const eye = Math.sqrt(Math.max(0, R * R - d2)) - R;
   const valley = -94 - 66 * bell((x - 479) / 167) + 52 * bell((x - 1372) / 208);
-  return Math.max(eye, valley);
+  const blend = Math.max(0, 1 - Math.abs(eye - valley) / 58);
+  return Math.max(eye, valley) + 14.5 * blend * blend;
 }
 
 function lid(x: number, y: number, lower: boolean, blink: number, out: THREE.Vector3) {
@@ -101,27 +102,78 @@ function lids() {
   return geometry(xyz, closed, st, indices);
 }
 
+// The tear duct lies in front of the sphere near the nose. Bridge its
+// recess with a patch under the eyelid margins. Its base stays in place
+// as the lids close, while a thin wet edge rides on the lower lid.
+function canthus() {
+  const pos: number[] = [], st: number[] = [], indices: number[] = [];
+  const nx = 41, ny = 24;
+  for (let j = 0; j <= ny; j++) {
+    for (let i = 0; i <= nx; i++) {
+      const t = i / nx, h = j / ny;
+      const x = lerp(1093, 1294, t);
+      const y = lerp(margin(x, false) - 9, margin(x, true) + 7, h);
+      const z = surface(x, y) + 1.65 + 6.09 * bell((x - 1235) / 43) * bell((h - 0.6) / 0.44);
+      const k = pos.length / 3;
+      pos.push((x - CX) * 0.001, (CY - y) * 0.001, z * 0.001);
+      st.push((x + 13 * t) / W, 1 - y / H);
+      if (!i || !j) continue;
+      const l = k - nx - 1;
+      indices.push(k - 1, k, l, k - 1, l, l - 1);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(st, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function tearLine() {
+  const pos: number[] = [], closed: number[] = [], st: number[] = [], indices: number[] = [];
+  const p = new THREE.Vector3();
+  for (let i = 0; i <= 146; i++) {
+    const u = i / 146;
+    const x = 533 + 702 * u, y = margin(x, true);
+    for (let j = 0; j <= 4; j++) {
+      const v = j / 4, k = pos.length / 3;
+      for (const blink of [0, 1]) {
+        const points = blink ? closed : pos;
+        lid(x, y, true, blink, p);
+        p.y += 0.0048 * v - 0.001;
+        p.z += 0.0007 + 0.00168 * Math.sin(v * Math.PI) - 0.001 * v;
+        p.toArray(points, points.length);
+      }
+      st.push(u, v);
+      if (!i || !j) continue;
+      indices.push(k - 6, k - 1, k, k - 6, k, k - 5);
+    }
+  }
+  return geometry(pos, closed, st, indices);
+}
+
 function eyelashes() {
   const rand = mulberry32(391);
   const xyz: number[] = [], closed: number[] = [], st: number[] = [], indices: number[] = [];
   const pos = new THREE.Vector3(), curl = new THREE.Vector3();
   for (const lower of [false, true]) {
-    const count = lower ? 65 : 187;
+    const count = lower ? 27 : 159;
     for (let i = 0; i < count; i++) {
       const t = (i + rand()) / count;
       const x = 482 + 732 * t;
-      const h = (lower ? 22 : 52) * (0.32 + 0.68 * Math.sin((1 - t ** 1.65) * Math.PI * 0.71))
+      const h = (lower ? 49 : 62) * (0.32 + 0.68 * Math.sin((1 - t ** 1.65) * Math.PI * 0.71))
         * (rand() * 0.88 + 0.6);
-      const y = margin(x, lower) + (lower ? 1 : -1) * (2 + rand() * 17);
+      const y = margin(x, lower) + (lower ? 1 : -1) * (lower ? 21 + rand() * 16 : 1 + rand() * 9);
       const tilt = 1.02 * (t - 0.77) + rand() * 0.69 - 0.39;
       const shade = rand();
       for (let j = 0; j <= 7; j++) {
         const u = j / 7, k = xyz.length / 3;
-        const r = (1 - 0.96 * u ** 1.3) * (0.52 + shade) * (lower ? 0.808 : 1.074);
+        const r = (1 - 0.96 * u ** 1.3) * (0.52 + shade) * (lower ? 0.476 : 0.839);
         for (const s of [-1, 1]) {
           for (const blink of [0, 1]) {
             const target = blink ? closed : xyz;
-            curl.set(u * h * (tilt + 0.34 - u * 0.43) + s * r, (lower ? -1 : 1) * h * u * (1.4 * u - 0.58 - blink * 0.62),
+            curl.set(u * h * (tilt + 0.34 - u * 0.43) + s * r, (lower ? -1 : 1) * h * u * (1.16 * u - 0.305 - blink * 0.69),
               0.2 + (1.22 * u - u * u * 0.24) * h).multiplyScalar(0.001);
             lid(x, y, lower, blink, pos).add(curl).toArray(target, target.length);
           }
@@ -156,7 +208,7 @@ export function createEye(fx: FxScope, parent: THREE.Group) {
   const edge = exp(abs(px.x.sub(866)).mul(-0.0035));
   const roll = exp(abs(px.y.sub(470)).mul(-0.009)).mul(edge);
   const spec = sheen.pow(19).mul(0.32).add(sheen.pow(103).mul(1.44));
-  const bounce = vec3(0.159, 0.171, 0.18).add(vec3(0.94, 0.57, 0.32).mul(soft.mul(0.84)));
+  const bounce = vec3(0.18, 0.211, 0.241).add(vec3(0.86, 0.64, 0.41).mul(soft.mul(0.84)));
   const subsurface = sun.mul(roll.mul(wake).mul(detail.r).mul(0.71));
   const meniscus = smoothstep(0.57, 0.94, detail.r).mul(smoothstep(0.2, 0.45, detail.g))
     .mul(smoothstep(0.01, 0.38, soft).mul(0.6).add(0.54));
@@ -166,11 +218,30 @@ export function createEye(fx: FxScope, parent: THREE.Group) {
     .add(vec3(0.011, 0.02, 0.032).mul(smoothstep(0.78, 0.28, n.x)));
   const skinMesh = new THREE.Mesh(lids(), skin);
 
+  const duct = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false, transparent: true, depthWrite: false }));
+  duct.opacityNode = smoothstep(1095, 1207, px.x);
+  const wet = smoothstep(0.23, 0.7, detail.g).pow(2);
+  duct.colorNode = detail.mul(vec3(0.55, 0.384, 0.33)).add(vec3(0.053, 0.014, 0.008))
+    .add(vec3(1.71, 1.13, 0.71).mul(wet));
+  const corner = new THREE.Mesh(canthus(), duct);
+  corner.renderOrder = -1;
+
+  const tears = fx.track(new THREE.MeshBasicNodeMaterial({
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+  }));
+  const gloss = dot(n, half).max(0).pow(32);
+  const gleam = exp(abs(uv().x.sub(0.412).add(view.x.mul(0.394))).mul(-8.1));
+  const filament = exp(abs(uv().y.sub(0.58)).mul(-11)).mul(gleam.mul(0.73).add(0.082));
+  const spots = smoothstep(0.258, 0.543, n2(uv().mul(vec2(161, 1.72))));
+  const taper = smoothstep(0, 0.26, uv().x).mul(smoothstep(1, 0.792, uv().x));
+  tears.colorNode = vec3(1.64, 1.17, 0.84).mul(filament.mul(spots.mul(2.36).add(0.861)).add(gloss.mul(0.44))).mul(taper);
+  const waterline = new THREE.Mesh(tearLine(), tears);
+
   const lash = fx.track(new THREE.MeshBasicNodeMaterial({
     fog: false, side: THREE.DoubleSide, transparent: true, forceSinglePass: true, depthWrite: true,
   }));
-  lash.opacityNode = smoothstep(1, 0.58, uv().y).mul(uv().x.mul(0.39).add(0.53));
-  lash.colorNode = vec3(0.012, 0.006, 0.005).add(sun.mul(uv().x.pow(12)).mul(uv().y.pow(2)).mul(0.51));
+  lash.opacityNode = smoothstep(1, 0.58, uv().y).mul(uv().x.mul(0.39).add(0.41));
+  lash.colorNode = vec3(0.016, 0.008, 0.005).add(sun.mul(uv().x.pow(11)).mul(uv().y.pow(2)).mul(0.81));
   const lashes = new THREE.Mesh(eyelashes(), lash);
 
   // The lens is a physical sphere. Its moving normal controls both the
@@ -181,7 +252,7 @@ export function createEye(fx: FxScope, parent: THREE.Group) {
   const d = length(eye);
   const r = d.div(164);
   const axis = eye.div(d.max(0.001));
-  const pupil = focus.mul(-0.131).add(0.321);
+  const pupil = focus.mul(-0.14).add(0.354);
   const ring = r.sub(pupil).div(pupil.oneMinus()).max(0);
   const fibres = ring.mul(0.79).add(0.21).mul(164);
   const irisUV = vec2(axis.x, abs(axis.y).negate()).mul(fibres)
@@ -212,18 +283,18 @@ export function createEye(fx: FxScope, parent: THREE.Group) {
   const near = exp(abs(sky.x.add(0.327)).mul(-5.3));
   const flare = length(vec2(sky.x.add(0.327), horizon));
   const ray = exp(flare.mul(-113)).mul(9.2).add(exp(flare.mul(-17)).mul(0.92));
-  const light = night.mul(smoothstep(-0.015, 0.041, horizon)).mul(0.47)
+  const light = night.mul(smoothstep(-0.015, 0.041, horizon)).mul(0.39)
     .mul(smoothstep(0.121, 0.42, r).mul(0.77).add(0.23))
     .add(vec3(0.91, 0.56, 0.219).mul(arc.mul(near.add(0.19))))
     .add(vec3(1.74, 1.05, 0.44).mul(ray))
     .add(vec3(2.5, 1.48, 0.56).mul(exp(abs(horizon).mul(-346)).mul(near)));
   const solar = exp(ring.mul(-5.3)).mul(inner).mul(wake.pow(3)).mul(threads.add(1.47));
   cornea.colorNode = base.add(light.mul(exp(r.pow(4).mul(-0.75))).mul(0.71))
-    .add(sun.mul(solar).mul(0.139));
+    .add(sun.mul(solar).mul(0.164));
   renews(cornea, focus.mul(0.7).add(0.25));
   const eyeball = new THREE.Mesh(new THREE.SphereGeometry(R * 0.001, 136, 88), cornea);
   eyeball.position.z = -R * 0.001;
-  parent.add(eyeball, skinMesh, lashes);
+  parent.add(eyeball, corner, skinMesh, waterline, lashes);
 
   return (t: number) => {
     const elapsed = t - SHOT_TIME.IRIS;
@@ -233,6 +304,7 @@ export function createEye(fx: FxScope, parent: THREE.Group) {
     const saccade = smooth(elapsed, 0.31, 0.42) - 0.18 * smooth(elapsed, 0.42, 0.51);
     glance.value.set(25 - 33 * saccade + Math.sin(elapsed * 6.1), 3 + 34 * saccade);
     const blink = 0.39 * (1 - smooth(elapsed, 0, 0.48)) + 0.106 * smooth(elapsed, 1, 1.79);
+    waterline.morphTargetInfluences![0] = blink;
     skinMesh.morphTargetInfluences![0] = lashes.morphTargetInfluences![0] = blink;
   };
 }

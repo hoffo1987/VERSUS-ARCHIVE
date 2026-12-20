@@ -224,7 +224,7 @@ const SET: SignatureSet = {
 
   // Waku waku! — sparkly letters pop over her head while three peanuts (her favourite snack) hop out and bounce on the pedestal.
   'anya-forger': (s) => {
-    word(s, 'WAKU WAKU!', { t: 0.02, w: 1.35, where: 'above', fill: '#FFF4FA', stroke: s.c.primary, skew: -0.14, hold: 0.42, halo: '#FF9ECF' });
+    word(s, 'WAKU WAKU!', { t: 0.02, w: 1.46, where: 'above', fill: '#FFF4FA', stroke: '#AD306A', skew: -0.14, hold: 0.42, halo: '#FF9ECF' });
     s.at(0.04, () => {
       burst(s, {
         count: 12,
@@ -576,7 +576,7 @@ const SET: SignatureSet = {
         intensity: [0.58, 0.72],
       });
     });
-    word(s, 'Bang.', { t: 0.14, w: 0.72, at: s.p(1.08, 0.58, 0.05), font: 'serif', italic: true, weight: 400, fill: '#F2EDE4', hold: 0.5 });
+    word(s, 'Bang.', { t: 0.11, w: 0.86, at: s.p(1.01, 0.58, 0.05), font: 'serif', italic: true, weight: 600, fill: '#FFF3D7', stroke: '#3B2823', hold: 0.5 });
     s.drop(F, 0.86, 0.15);
   },
 
@@ -703,18 +703,17 @@ const SET: SignatureSet = {
     // beat 2 — the rating stamp
     const stamp = sprite(s, {
       draw: (c, w, h) => {
-        const red = '#E53935';
-        // faint paper backing so the ink reads on the dark wall
-        c.fillStyle = 'rgba(236,231,222,0.16)';
+        const red = '#F0524D';
+        c.fillStyle = 'rgba(25,10,14,0.84)';
         c.fillRect(10, 10, w - 20, h - 20);
-        glow(c, '#FF5A4A', 9, () => {
+        glow(c, '#B51D16', 3, () => {
           c.strokeStyle = red;
           c.lineWidth = 8;
           c.strokeRect(10, 10, w - 20, h - 20);
           c.lineWidth = 3;
           c.strokeRect(22, 22, w - 44, h - 44);
-          text(c, 'SILENT', { x: w / 2, y: h * 0.37, size: h * 0.26, font: 'display', weight: 700, fill: red });
-          text(c, 'ASSASSIN', { x: w / 2, y: h * 0.66, size: h * 0.26, font: 'display', weight: 700, fill: red });
+          text(c, 'SILENT', { x: w / 2, y: h * 0.33, size: h * 0.35, font: 'display', weight: 800, fill: '#FFCEBB' });
+          text(c, 'ASSASSIN', { x: w / 2, y: h * 0.68, size: h * 0.35, font: 'display', weight: 800, fill: red });
         });
         // worn ink
         c.globalCompositeOperation = 'destination-out';
@@ -724,10 +723,10 @@ const SET: SignatureSet = {
         }
         c.globalCompositeOperation = 'source-over';
       },
-      w: 1.0,
+      w: s.fx.camera.aspect < 0.78 ? 0.91 : 1.17,
       aspect: 0.52,
-      px: 256,
-      at: s.p(1.04, -0.15, 0.1),
+      px: 512,
+      at: s.p(s.fx.camera.aspect < 0.78 ? 0.93 : 1.19, -0.15, 0.1),
       blend: 'alpha',
       opacity: 0,
     });
@@ -885,7 +884,7 @@ const SET: SignatureSet = {
       glint(s, worldOf(lock, 0, 0, 0.05), { size: 0.26, color: '#FFF3D0' });
       sparks(s, worldOf(lock, 0.07, 0.1, 0), { count: 8, speed: [1, 2.6], color: ['#FFFFFF', s.c.secondary] });
     });
-    word(s, 'MASTER OF UNLOCKING', { t: 0.28, w: 1.9, where: 'below', font: 'display', fill: '#0E2747', aspect: 0.19, hold: 0.45 });
+    word(s, 'MASTER OF UNLOCKING', { t: 0.28, w: 2.12, where: 'above', font: 'display', fill: '#D5F2FF', stroke: '#082441', aspect: 0.19, hold: 0.45 });
     s.drop(F, 0.92, 0.18);
   },
 
@@ -1016,7 +1015,9 @@ const SET: SignatureSet = {
     s.at(0.15, () => s.fx.sfx('clash_hit', { volume: 0.28, rate: 2.15 }));
 
     // beat 2 — the relic
-    const relic = prop(s, new THREE.ConeGeometry(0.11, 0.24, 3), solidMat(s, '#E0B54A', { metal: 1, rough: 0.2, emissive: '#5A3E0A', emissiveIntensity: 0.6 }));
+    const relic = prop(s, new THREE.ConeGeometry(0.157, 0.33, 4), solidMat(s, '#E0B54A', { metal: 0.86, rough: 0.32, emissive: '#895B0E', emissiveIntensity: 0.6 }));
+    prop(s, new THREE.TorusGeometry(0.123, 0.012, 6, 4), solidMat(s, '#EEC270', { metal: 0.75, rough: 0.32 }), [0, -0.064, 0], relic).rotation.x = Math.PI / 2;
+    prop(s, new THREE.OctahedronGeometry(0.039), solidMat(s, '#68DFD5', { metal: 0.3, emissive: '#1D7E88' }), [0, 0.166, 0], relic);
     const base = floorAt(s, -0.82, 0.3, 0.14);
     relic.position.copy(base);
     relic.visible = false;
@@ -1026,7 +1027,7 @@ const SET: SignatureSet = {
     s.at(0.36, () => {
       s.fx.shockwave(floorAt(s, -0.82, 0.3, 0.015), { color: s.c.secondary, radius: 0.6, duration: 0.4, facing: 'y', intensity: 2 });
       motes(s, base, { color: [s.c.secondary, '#B2FFF4'], count: 16, spread: 0.2, speed: [0.3, 0.8], gravity: -0.6 });
-      s.fx.light(base, { color: s.c.secondary, intensity: 6, duration: 0.6, attack: 0.1, distance: 2.5 });
+      s.fx.light(base, { color: s.c.secondary, intensity: 2.7, duration: 0.52, attack: 0.1, distance: 2.1 });
     });
     s.at(0.72, () => glint(s, worldOf(relic, 0, 0.12, 0), { color: '#FFF1C8', size: 0.3 }));
     s.drop(relic, 1.0, 0.2);
@@ -1082,7 +1083,7 @@ const SET: SignatureSet = {
       }),
     );
     s.at(0.16, () => s.fx.sfx('card_whoosh', { volume: 0.28, rate: 0.55 }));
-    word(s, 'Niente rancore!', { t: 0.2, w: 1.35, where: 'above', font: 'serif', italic: true, fill: s.c.secondary, stroke: '#3B2A14', hold: 0.5 });
+    word(s, 'Niente rancore!', { t: 0.2, w: 1.73, where: 'above', font: 'serif', italic: true, fill: '#FFDEA1', stroke: '#3B2A14', hold: 0.5 });
     s.drop(pit.obj, 0.95, 0.25);
   },
 
@@ -1173,7 +1174,7 @@ const SET: SignatureSet = {
 
   // «!»: a cardboard box sneaks in along the pedestal and freezes — a red exclamation mark pops over it and the box jumps.
   'solid-snake': (s) => {
-    const base = floorAt(s, -0.58, 0.36, 0);
+    const base = floorAt(s, -0.81, 0.36, 0);
     const B = s.fx.add(new THREE.Group());
     B.position.copy(base);
     yawToCam(s, B);
@@ -1189,7 +1190,7 @@ const SET: SignatureSet = {
     emblem(
       s,
       (c, w, h) => glow(c, '#FF2A1A', 14, () => text(c, '!', { x: w / 2, y: h / 2, size: h * 0.9, font: 'display', weight: 700, fill: '#E3261C', stroke: '#FFFFFF', lineWidth: 10 })),
-      { t: 0.36, w: 0.32, aspect: 1.3, at: base.clone().setY(base.y + 0.78), blend: 'alpha', hold: 0.42, pop: 0.1, ease: 'back.out(3)' },
+      { t: 0.36, w: 0.45, aspect: 1.3, at: base.clone().setY(base.y + 0.89), blend: 'alpha', hold: 0.42, pop: 0.1, ease: 'back.out(3)' },
     );
     s.at(0.36, () => s.fx.sfx('rarity_rare', { volume: 0.45, rate: 1.5 }));
     s.tl.to(B.position, { y: base.y + 0.16, duration: 0.08, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.38);
@@ -1300,7 +1301,7 @@ const SET: SignatureSet = {
       s.fx.shockwave(s.p(0, 0, -0.15), { color: violet, radius: 2.3, duration: 0.45, facing: 'camera', intensity: 3, thickness: 0.06 });
       s.fx.shock(s.center, { strength: 0.022, duration: 0.4, radius: 0.5 });
       sparks(s, s.center, { count: 26, color: [violet, '#FFFFFF'], speed: [3, 7], gravity: 1 });
-      s.fx.light(s.p(0, 0, 0.4), { color: violet, intensity: 14, duration: 0.4, distance: 4 });
+      s.fx.light(s.p(0, -0.44, -0.4), { color: violet, intensity: 8, duration: 0.34, distance: 3 });
       s.fx.shake(0.2);
       s.fx.sfx('mythic_punch', { volume: 0.35, rate: 1.25 });
     });
@@ -1312,7 +1313,7 @@ const SET: SignatureSet = {
     const bar = glowMat(s, violet, { intensity: 2.6 });
     for (const a of [0.62, -0.62]) prop(s, new THREE.BoxGeometry(0.075, 0.46, 0.02), bar.material, undefined, X).rotation.z = a;
     popIn(s, X, 0.46, 0.16);
-    word(s, 'WAKANDA FOREVER', { t: 0.5, w: 1.25, at: s.p(0, 1.04, 0.08), fill: '#EDE4FF', stroke: '#2A1650', aspect: 0.14, hold: 0.4 });
+    word(s, 'WAKANDA FOREVER', { t: 0.5, w: 1.86, at: s.p(0, 1.28, 0.08), fill: '#EDE4FF', stroke: '#2A1650', aspect: 0.2, hold: 0.4 });
     s.drop(F, 0.98, 0.2);
   },
 
@@ -1823,7 +1824,7 @@ const SET: SignatureSet = {
   // The tail: a segmented black tail rears up behind it and strikes the pedestal like a scorpion — and its acid blood hisses into the stone.
   xenomorph: (s) => {
     const F = frame(s);
-    const chitin = solidMat(s, '#15181A', { metal: 0.6, rough: 0.22 });
+    const chitin = solidMat(s, '#273437', { metal: 0.78, rough: 0.22, emissive: '#153336', emissiveIntensity: 0.73 });
     const segGeo = new THREE.SphereGeometry(1, 10, 8);
     const N = 15;
     const segs: THREE.Mesh[] = [];

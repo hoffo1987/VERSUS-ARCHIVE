@@ -892,7 +892,7 @@ const SET: SignatureSet = {
         const d = p.clone().sub(worldOf(root)).normalize();
         s.fx.burst({ count: 1, at: p, velocity: { dir: d, cone: 0.06, speed: 14 }, life: 0.12, size: 0.022, color: '#FFE6A0', shape: 'spark', stretch: 0.12, drag: 0, gravity: 0, intensity: 3 });
         sparks(s, p, { count: 4, color: ['#FFF4D0', '#FFB347'], dir: d, cone: 0.5, speed: [2, 4], size: [0.012, 0.024] });
-        if (i % 2 === 0) s.fx.light(p, { color: '#FFC870', intensity: 6, duration: 0.08 });
+        if (i % 2 === 0) s.fx.light(p, { color: '#FFAC68', intensity: 1.8, duration: 0.068, distance: 1.21 });
       });
       s.tl.to(arm.position, { x: 0.025, duration: 0.025, yoyo: true, repeat: 1 }, t);
     }
@@ -1538,10 +1538,10 @@ const SET: SignatureSet = {
     let stop: ((fade?: number) => void) | null = null;
     s.at(0.15, () => {
       o.visible = true;
-      stop = s.fx.trail(o, { color: '#E8A317', width: 0.12, length: 22, intensity: 2 });
+      stop = s.fx.trail(o, { color: '#E8A317', width: 0.08, length: 19, intensity: 1.62 });
       s.fx.sfx('card_whoosh', { volume: 0.32, rate: 0.75 });
     });
-    orbit(s, [o], { t: 0.15, dur: 0.42, radius: 1.05, speed: 30, center: s.p(0, -0.35, 0), axisA: s.right, axisB: s.toCam, squash: 0.7 });
+    orbit(s, [o], { t: 0.15, dur: 0.42, radius: 1.05, speed: 30, center: s.p(0, -0.63, 0), axisA: s.right, axisB: s.toCam, squash: 0.7 });
     s.at(0.57, () => {
       stop?.(0.15);
       const p = o.position.clone();

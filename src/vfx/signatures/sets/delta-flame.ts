@@ -278,7 +278,7 @@ const SET: SignatureSet = {
 
   // Yoko Littner — her long rifle's scope settles on a mark beside the slab; one tracer cracks in from across the room and hits dead centre.
   'yoko-littner': (s) => {
-    const mark = s.p(1.45, 0.55, 0.1);
+    const mark = s.p(s.fx.camera.aspect < 0.78 ? 0.94 : 1.45, 0.55, 0.1);
     const h = emblem(s, drawScope, { t: 0, at: mark, w: 0.7, blend: 'add', hold: 0.36, pop: 0.16, ease: 'power3.out' });
     s.tl.fromTo(h.obj.scale, { x: 1.8, y: 1.8, z: 1.8 }, { x: 1, y: 1, z: 1, duration: 0.22, ease: 'power3.out', immediateRender: false }, 0);
     s.at(0.04, () => s.fx.sfx('ui_click', { volume: 0.4, rate: 0.8 }));
@@ -293,7 +293,8 @@ const SET: SignatureSet = {
 
   // Daisuke Jigen — three Combat Magnum shots punch one tight group beside the slab; then his fedora spins down and settles on the slab's corner.
   'daisuke-jigen': (s) => {
-    const holes = [s.p(1.38, 0.52, 0.12), s.p(1.48, 0.42, 0.12), s.p(1.36, 0.36, 0.12)];
+    const x = s.fx.camera.aspect < 0.76 ? 0.91 : 1.38;
+    const holes = [s.p(x, 0.52, 0.12), s.p(x + 0.1, 0.42, 0.12), s.p(x - 0.02, 0.36, 0.12)];
     holes.forEach((p, i) => {
       const t = i * 0.09;
       s.at(t, () => {
@@ -517,9 +518,9 @@ const SET: SignatureSet = {
 
   // John Marston — his lasso whirls overhead, then sails out to the side and cinches tight in a puff of prairie dust.
   'john-marston': (s) => {
-    const rope = solidMat(s, '#C9A66B', { metal: 0, rough: 0.85 });
+    const rope = solidMat(s, '#DAB06D', { metal: 0, rough: 0.8, emissive: '#7A4817', emissiveIntensity: 0.69 });
     const g = frame(s, 0.15, 1.2, 0);
-    const loop = prop(s, new THREE.TorusGeometry(0.4, 0.016, 6, 40), rope, undefined, g);
+    const loop = prop(s, new THREE.TorusGeometry(0.43, 0.023, 8, 48), rope, undefined, g);
     loop.rotation.x = Math.PI / 2 - 0.45;
     popIn(s, loop, 0, 0.12, 1, 'power2.out');
     s.tl.to(loop.rotation, { z: 14, duration: 0.7, ease: 'none' }, 0);
@@ -527,7 +528,7 @@ const SET: SignatureSet = {
     stem.position.set(-0.3, -0.28, 0);
     stem.rotation.z = 0.9;
     s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 0.75 }));
-    const tgt = s.p(1.65, -0.45, 0.15);
+    const tgt = s.p(s.fx.camera.aspect < 0.76 ? 0.89 : 1.54, -0.45, 0.15);
     s.tl.to(g.position, { x: tgt.x, y: tgt.y, z: tgt.z, duration: 0.22, ease: 'power2.in' }, 0.34);
     s.tl.to(stem.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.1 }, 0.34);
     s.tl.to(loop.scale, { x: 0.35, y: 0.35, z: 0.35, duration: 0.12, ease: 'power3.in' }, 0.56);
@@ -541,6 +542,7 @@ const SET: SignatureSet = {
 
   // Uncle Iroh — a White Lotus Pai Sho tile spins in beside the slab (the old general's quiet secret), and he exhales a gentle dragon's breath of flame.
   'zio-iroh': (s) => {
+    const offset = s.fx.camera.aspect < 0.77 ? 0.91 : 1.31;
     const tile = emblem(
       s,
       (c, w) => {
@@ -570,13 +572,13 @@ const SET: SignatureSet = {
         c.arc(m, m, m * 0.15, 0, TAU);
         c.fill();
       },
-      { t: 0, at: s.p(1.42, 0.45, 0.12), w: 0.75, blend: 'alpha', hold: 0.55, pop: 0.16, ease: 'back.out(2.4)' },
+      { t: 0, at: s.p(offset, 0.45, 0.12), w: 0.75, blend: 'alpha', hold: 0.55, pop: 0.16, ease: 'back.out(2.4)' },
     );
     s.tl.fromTo(tile.obj.rotation, { y: -6 }, { y: 0, duration: 0.3, ease: 'power2.out', immediateRender: false }, 0);
     s.at(0.02, () => s.fx.sfx('ui_click', { volume: 0.35, rate: 0.9 }));
     s.at(0.3, () => {
-      glint(s, s.p(1.42, 0.45, 0.15), { color: '#FFFFFF', size: 0.35 });
-      const mouth = s.p(-1.3, 0.75, 0.05);
+      glint(s, s.p(offset, 0.45, 0.15), { color: '#FFFFFF', size: 0.25 });
+      const mouth = s.p(-offset * 0.78, 0.75, 0.05);
       licks(s, mouth, { count: 16, dir: sdir(s, -1, 0.25), cone: 0.3, speed: [1.6, 2.6], size: [0.12, 0.2], life: [0.3, 0.45], color: ['#FFF1C4', '#FFB347', '#E6C36A'] });
       s.fx.light(mouth, { color: '#FFB347', intensity: 3, duration: 0.4, distance: 3 });
       s.fx.sfx('vfx_flame', { volume: 0.25, rate: 1.4 });

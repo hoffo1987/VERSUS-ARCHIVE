@@ -393,14 +393,14 @@ const SET: SignatureSet = {
     say(
       s,
       balloon('TUTTURU~', {
-        fill: '#F4FAFF',
-        color: '#2A7FA8',
+        fill: '#BBDEF1',
+        color: '#123F62',
         tail: 'down',
         size: 108,
         italic: true,
         extra: (c, w, h) => note(c, w * 0.83, h * 0.5, w * 0.03, '#FFE16A'),
       }),
-      { t: 0, at: s.p(-0.92, 0.98, 0.2), w: 0.9, hold: 0.55 },
+      { t: 0, at: s.fx.camera.aspect < 0.76 ? s.p(-0.41, 1.24, 0.2) : s.p(-1.07, 0.98, 0.2), w: 1.19, hold: 0.55 },
     );
     // Metal Upa: a silver ball with cat ears
     const st = stand(s, -0.78, 0.45);
@@ -441,7 +441,7 @@ const SET: SignatureSet = {
     }
     s.at(0.66, () => glint(s, floorPt(s, -0.5, 0.45, 0.2), { color: '#FFFFFF', size: 0.3 }));
     s.drop(st, 0.86, 0.15);
-    s.at(0.02, () => motes(s, s.p(-0.92, 0.95, 0.2), { color: [B, '#FFFFFF'], count: 10, spread: 0.3, shape: 'star' }));
+    s.at(0.02, () => motes(s, s.p(-1.13, 0.56, 0.15), { color: [B, '#FFF3D1'], count: 7, spread: 0.23, shape: 'star' }));
     sfx(s, 0, 'synergy_link', 0.3, 1.6);
     sfx(s, 0.28, 'card_place', 0.25, 1.8);
   },
@@ -462,7 +462,7 @@ const SET: SignatureSet = {
       },
       { t: 0.02, at: s.p(-0.98, 0.42, 0.12), w: 0.62, px: 256, blend: 'alpha', hold: 0.5, pop: 0.18 },
     );
-    s.at(0.02, () => s.fx.light(s.p(-0.95, 0.42, 0.4), { color: R, intensity: 8, duration: 0.5, distance: 3 }));
+    s.at(0.02, () => s.fx.light(s.p(-0.95, 0.42, -0.5), { color: R, intensity: 3, duration: 0.36, distance: 2 }));
     // blasting off again
     const tw = sprite(s, {
       draw: (c, w) => {
@@ -497,16 +497,16 @@ const SET: SignatureSet = {
         }
         poly(c, pts, { fill: '#8E1B3F' });
         const inner = pts.map(([x, y]) => [w / 2 + (x - w / 2) * 0.9, h * 0.5 + (y - h * 0.5) * 0.86] as [number, number]);
-        poly(c, inner, { fill: '#FFFFFF', stroke: INK, lineWidth: w * 0.012 });
-        text(c, 'OBJECTION!', { x: w / 2, y: h * 0.52, size: h * 0.26, font: 'display', weight: 800, fill: '#E3262B', stroke: '#1E2C6E', lineWidth: h * 0.035, skew: -0.12, maxWidth: w * 0.7 });
+        poly(c, inner, { fill: '#F1D9AF', stroke: INK, lineWidth: w * 0.018 });
+        text(c, 'OBJECTION!', { x: w / 2, y: h * 0.52, size: h * 0.38, font: 'display', weight: 900, fill: '#D92429', stroke: '#151434', lineWidth: h * 0.05, skew: -0.12, maxWidth: w * 0.84 });
       },
-      { t: 0, at: s.p(-1.12, 0.5, 0.25), w: 1.3, aspect: 0.6, hold: 0.55 },
+      { t: 0, at: s.fx.camera.aspect < 0.76 ? s.p(-0.34, 1.28, 0.23) : s.p(-1.29, 0.74, 0.23), w: 1.64, aspect: 0.49, hold: 0.55 },
     );
     s.at(0.04, () => {
       s.fx.shake(0.16);
       s.fx.hitStop(0.04);
       streaks(s, s.p(-0.95, 0.55, 0.2), [0, 1, 0], { color: [PAPER, '#FFFFFF'], count: 10, spread: [0.5, 0.25, 0.05], speed: [3, 6] });
-      s.fx.light(s.p(-0.9, 0.55, 0.5), { color: '#FFFFFF', intensity: 8, duration: 0.3, distance: 3 });
+      s.fx.light(s.p(-0.9, 0.25, -0.4), { color: '#FF718D', intensity: 2.4, duration: 0.23, distance: 2 });
     });
     sfx(s, 0, 'clash_hit', 0.35, 1.3);
   },

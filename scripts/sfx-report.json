@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T22:58:03.128Z",
+  "updated": "2026-12-20T21:19:40.048Z",
   "results": {
     "ui_hover": {
       "key": "ui_hover",
@@ -490,6 +490,41 @@
       "url": "https://assets.mixkit.co/active_storage/sfx/488/488-preview.mp3",
       "duration": 1.645714,
       "gainDb": -2
+    },
+    "ui_title_duel": {
+      "key": "ui_title_duel",
+      "status": "ok",
+      "url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg",
+      "duration": 1.135079,
+      "gainDb": 5.9
+    },
+    "ui_title_cpu": {
+      "key": "ui_title_cpu",
+      "status": "ok",
+      "url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/toggle_003.ogg",
+      "duration": 0.988345,
+      "gainDb": 10.3
+    },
+    "ui_title_online": {
+      "key": "ui_title_online",
+      "status": "ok",
+      "url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/glitch_002.ogg",
+      "duration": 1.303719,
+      "gainDb": 5.4
+    },
+    "ui_title_archive": {
+      "key": "ui_title_archive",
+      "status": "ok",
+      "url": "https://cc0-sounds.exi.software/sounds/kenney_casinoaudio/Audio/cardFan1.ogg",
+      "duration": 1.296236,
+      "gainDb": 8.4
+    },
+    "ui_title_manual": {
+      "key": "ui_title_manual",
+      "status": "ok",
+      "url": "https://cc0-sounds.exi.software/sounds/bb%20-%20Books,%20Paper,%20Writing%20(Jan%202021)/Page%20Turn%20Fast.wav",
+      "duration": 1.217166,
+      "gainDb": 7.3
     }
   }
 }

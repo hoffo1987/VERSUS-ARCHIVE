@@ -494,7 +494,7 @@ const SET: SignatureSet = {
     });
     sfx(s, 0.58, 'stat_tick', 0.4, 1.6);
     s.drop(brain.obj, 0.6, 0.04);
-    word(s, 'NON CHIAMARMI CHRISTINA!', { t: 0.64, w: 1.55, where: 'below', fill: '#FFFFFF', stroke: '#3A1A12', halo: '#B84A35', skew: -0.1, hold: 0.42 });
+    word(s, 'NON CHIAMARMI CHRISTINA!', { t: 0.6, w: 2.26, where: 'below', fill: '#FFF2EF', stroke: '#581F1C', skew: -0.1, hold: 0.42 });
   },
 
   // Herobrine — fog thickens off to one side, two white eyes open in it, blink... and are gone. The changelog insists he was removed.
@@ -513,7 +513,7 @@ const SET: SignatureSet = {
       motes(s, s.p(-1.15, 0.5, -0.1), { color: ['#FFFFFF', '#2FA7A0'], count: 8, spread: 0.12, shape: 'square', speed: [0.2, 0.6], life: [0.3, 0.5] });
     });
     s.drop(eyes.obj, 0.7, 0.02);
-    emblem(s, drawChangelog, { t: 0.7, w: 1.7, aspect: 0.14, px: 512, at: s.p(-0.55, -1.02, 0.25), blend: 'alpha', pop: 0.06, hold: 0.4, ease: STEPS(3) });
+    emblem(s, drawChangelog, { t: 0.58, w: 2.06, aspect: 0.14, px: 512, at: s.p(-0.06, -1.02, 0.25), blend: 'alpha', pop: 0.06, hold: 0.4, ease: STEPS(3) });
     sfx(s, 0.7, 'ui_click', 0.35, 1.4);
   },
 
@@ -541,7 +541,7 @@ const SET: SignatureSet = {
     const shoot = (t: number, col: string, to: THREE.Vector3, onFloor: boolean) => {
       s.at(t, () => {
         s.fx.beam(muzzle, to, { color: col, width: 0.03, duration: 0.14, intensity: 3, attack: 0.02 });
-        s.fx.light(muzzle, { color: col, intensity: 12, duration: 0.25, distance: 2 });
+        s.fx.light(muzzle, { color: col, intensity: 4.5, duration: 0.18, distance: 1.8 });
         sparks(s, to, { color: [col, '#FFFFFF'], count: 10, speed: [1, 2.5] });
       });
       const p = sprite(s, { w: onFloor ? 0.8 : 0.6, aspect: onFloor ? 0.5 : 1.6, at: to, blend: 'add', opacity: 0, floor: onFloor, billboard: !onFloor, draw: drawPortal(col) });
@@ -592,7 +592,7 @@ const SET: SignatureSet = {
     sfx(s, 0.58, 'card_place', 0.35, 1.9);
     // the little wobble of a coin settling
     s.tl.to(coin.rotation, { z: 0.12, duration: 0.05, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0.58);
-    word(s, top ? 'TESTA. VIVI.' : 'CROCE.', { t: 0.66, w: 1.0, at: s.p(0.78, -0.95, 0.5), fill: top ? '#E9E4D8' : '#B68CE0', stroke: '#1A1220', hold: 0.38 });
+    word(s, top ? 'TESTA. VIVI.' : 'CROCE.', { t: 0.59, w: 1.22, at: s.p(0.62, -0.72, 0.5), fill: top ? '#E9E4D8' : '#B68CE0', stroke: '#1A1220', hold: 0.38 });
     s.drop(coin, 1.08, 0.18);
   },
 

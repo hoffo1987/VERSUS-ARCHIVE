@@ -4,7 +4,7 @@
  *
  * Sources: scripts/sfx-sources.json — array of
  *   { key, url, backupUrl?, trimStart?, maxDuration?, highpass?, layers?, title, pageUrl, license, attribution }
- *   sourced from Mixkit (Mixkit Sound Effects Free License) and Freesound (CC0-1.0).
+ *   sourced from Mixkit, Freesound and CC0 sample libraries.
  *
  * For every key: download (or layer composite real recordings) → validate (audio content-type, size) →
  * [ffmpeg] trim leading silence, cut to maxDuration, optional highpass, 3ms anti-click fade-in,
@@ -142,8 +142,18 @@ async function handleComposite(s, out) {
     ]);
     rmSync(raw, { force: true });
 
-    const ldur = probeDuration(prepRaw);
+    // Keep onsets on the animation timeline. Tune each recording before its fades
+    // and delay, so a change of pitch never moves the next beat.
+    const rate = Math.min(2, Math.max(0.5, Number(L.rate) || 1));
+    const ldur = probeDuration(prepRaw) / rate;
     const stage2 = [];
+    if (rate !== 1) stage2.push(`asetrate=${Math.round(44100 * rate)}`, 'aresample=44100');
+    if (L.pan != null) {
+      const start = Math.max(-1, Math.min(1, L.pan));
+      const end = Math.max(-1, Math.min(1, L.panEnd ?? start));
+      const pan = `(${start}+(${end - start})*t/${Math.max(0.001, ldur)})`;
+      stage2.push(`aeval=val(0)*sqrt(1-${pan})|val(1)*sqrt(1+${pan}):c=stereo`);
+    }
     if (L.fadeIn && ldur > 0.02) {
       const fi = Math.min(Number(L.fadeIn), ldur * 0.45);
       if (fi > 0.001) stage2.push(`afade=t=in:ss=0:d=${fi.toFixed(4)}`);

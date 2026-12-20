@@ -487,22 +487,24 @@ const SET: SignatureSet = {
     s.drop(rig, 0.82, 0.22);
     // Kirin
     const T = 0.34;
-    const hitP = onDisc(s, -0.86, 0.05, 0.02);
-    const top = s.p(-0.92, 3.4, 0.05);
+    // Kirin comes down outside Susanoo. Keep both forks beyond the left shoulder,
+    // and let the dragon's head lead, so the lightning doesn't swallow its silhouette.
+    const hitP = onDisc(s, -1.02, -0.17, 0.02);
+    const top = s.p(-1.32, 2.71, -0.32);
     const head = sprite(s, { draw: drawKirin, w: 0.8, px: 256, at: top, blend: 'add', color: '#D7C4FF', opacity: 0 });
     s.tl.set(head.mat, { opacity: 1 }, T);
-    s.tl.to(head.obj.position, { x: hitP.x, y: hitP.y + 0.35, z: hitP.z, duration: 0.11, ease: 'power3.in' }, T);
-    s.drop(head.obj, T + 0.13, 0.1);
+    s.tl.to(head.obj.position, { x: hitP.x, y: hitP.y + 0.35, z: hitP.z, duration: 0.21, ease: 'power1.in' }, T - 0.1);
+    s.drop(head.obj, T + 0.15, 0.14);
     s.at(T + 0.1, () => {
-      s.fx.bolt(top, hitP, { color: '#D2BEFF', width: 0.04, jitter: 0.1, segments: 16, branches: 4, duration: 0.3, intensity: 7 });
-      s.fx.bolt(s.p(-0.7, 3.2, -0.1), hitP, { color: '#9FD8FF', width: 0.02, jitter: 0.15, segments: 12, branches: 2, duration: 0.24, intensity: 5 });
-      s.fx.beam(top, hitP, { color: '#E6DAFF', width: 0.12, duration: 0.18, intensity: 4, attack: 0.01 });
+      s.fx.bolt(top, hitP, { color: '#AD88FF', width: 0.028, jitter: 0.085, segments: 16, branches: 3, duration: 0.3, intensity: 3.1 });
+      s.fx.bolt(s.p(-1.59, 2.7, -0.48), hitP, { color: '#78BCFF', width: 0.014, jitter: 0.12, segments: 12, branches: 1, duration: 0.24, intensity: 2.4 });
+      s.fx.beam(top, hitP, { color: '#DAC2FF', width: 0.039, duration: 0.14, intensity: 1.8, attack: 0.01 });
       s.fx.shockwave(hitP, { color: '#CDB8FF', radius: 0.85, duration: 0.4, facing: 'y', intensity: 3, thickness: 0.1 });
       sparks(s, hitP, { color: ['#D2BEFF', '#FFFFFF', '#9FD8FF'], count: 26, speed: [2, 5] });
       smoke(s, hitP, { count: 5, color: ['#3A3050', '#2A2238'] });
       s.fx.crack(hitP, { color: PUR, radius: 0.3, duration: 0.7, intensity: 2 });
-      s.fx.light(hitP, { color: '#B79BFF', intensity: 18, duration: 0.5, distance: 5 });
-      s.fx.flash('#EDE4FF', 0.2, 0.22);
+      s.fx.light(hitP, { color: '#B79BFF', intensity: 8, duration: 0.38, distance: 3.4 });
+      s.fx.flash('#B199E9', 0.085, 0.17);
       s.fx.shake(0.24);
       s.fx.hitStop(0.04);
     });
@@ -591,8 +593,8 @@ const SET: SignatureSet = {
     lamp(s, 0.22, s.p(0, 1.3, -0.3), G, 8, 0.6);
     // gold storm bolts raking down behind
     for (let i = 0; i < 5; i++) {
-      const x = -0.9 + i * 0.45 + (s.rng() - 0.5) * 0.2;
-      zap(s, 0.14 + i * 0.07, s.p(x, 2.2, -0.6), onDisc(s, x * 0.9, -0.5 + s.rng() * 0.3, 0.02), { color: i % 2 ? G : '#FFE9B0', width: 0.014, jitter: 0.14, segments: 12, branches: 2, duration: 0.16, intensity: 5 });
+      const x = [-1.47, 1.36, -1.13, 0.93, -0.89][i]! + (s.rng() - 0.5) * 0.09;
+      zap(s, 0.14 + i * 0.07, s.p(x * 1.08, 2.2, -0.78), onDisc(s, x * 0.92, -0.51 + s.rng() * 0.15, 0.02), { color: i % 2 ? G : '#FFE9B0', width: 0.013, jitter: 0.09, segments: 12, branches: 2, duration: 0.16, intensity: 3.1 });
     }
     s.at(0.3, () => s.fx.shake(0.16));
     word(s, 'KWAHAHAHA!', { t: 0.36, at: s.p(0.95, 0.95, 0.25), w: 1.05, fill: '#FFE7A8', stroke: '#2B2F45', italic: true, skew: -0.12, hold: 0.45, halo: G });
@@ -1208,12 +1210,12 @@ const SET: SignatureSet = {
     s.at(0.08, () => s.fx.sphere(hand, { color: '#FFF4C8', radius: 0.12, duration: 0.3, mode: 'energy', intensity: 4, grow: 0.22 }));
     const T = 0.34;
     s.at(T, () => {
-      s.fx.sphere(hand, { color: '#FFFFFF', radius: 0.3, duration: 0.3, mode: 'energy', intensity: 5, grow: 0.05 });
-      s.fx.beam(hand, s.p(3.8, -0.1, 0.4), { color: '#FFF0B0', width: 0.22, duration: 0.3, intensity: 5, attack: 0.02 });
-      glint(s, hand, { color: '#FFFFFF', size: 0.8, life: 0.4 });
+      s.fx.sphere(hand, { color: '#FFFFFF', radius: 0.21, duration: 0.27, mode: 'energy', intensity: 3.1, grow: 0.05 });
+      s.fx.beam(hand, s.p(3.8, -0.1, 0.4), { color: '#FFF0B0', width: 0.15, duration: 0.27, intensity: 3.55, attack: 0.02 });
+      glint(s, hand, { color: '#FFFFFF', size: 0.45, life: 0.31 });
       burst(s, { count: 22, at: hand, spread: 0.05, velocity: { cone: Math.PI, speed: [1.5, 3.5] }, life: [0.3, 0.6], size: [0.025, 0.045], color: [G, '#FFFFFF'], drag: 1.5, shape: 'star', intensity: [2.4, 3.4] });
-      s.fx.light(hand, { color: '#FFF4D0', intensity: 18, duration: 0.5, distance: 5 });
-      s.fx.flash('#FFF8E0', 0.2, 0.25);
+      s.fx.light(hand, { color: '#FFF4D0', intensity: 6.3, duration: 0.39, distance: 2.8 });
+      s.fx.flash('#FFF8E0', 0.032, 0.12);
       s.fx.shake(0.15);
     });
     sfx(s, 0, 'mythic_charge', 0.3, 1.5);
@@ -1238,16 +1240,17 @@ const SET: SignatureSet = {
       burst(s, { count: 30, at: onDisc(s, 0, 0, 0.2), ring: { radius: [0.85, 1.05] }, velocity: { swirl: [4, 6], speed: [0.1, 0.4], dir: [0, 1, 0], cone: 0.3 }, life: [0.5, 0.8], size: [0.02, 0.035], color: [W, '#FFFFFF'], drag: 0.4, shape: 'spark', stretch: 0.09, intensity: [1.8, 2.6] });
     });
     // three strikes
-    const hits = [onDisc(s, -0.85, 0.2, 0.02), onDisc(s, 0.88, 0.1, 0.02), onDisc(s, 0.1, -0.75, 0.02)];
+    const hits = [onDisc(s, -1.02, 0, 0.02), onDisc(s, 1.04, -0.19, 0.02), onDisc(s, -0.78, -0.73, 0.02)];
     hits.forEach((h, i) => {
       const t = 0.24 + i * 0.11;
       s.at(t, () => {
-        s.fx.bolt(h.clone().setY(h.y + 3.2).addScaledVector(s.right, (s.rng() - 0.5) * 0.6), h, { color: i === 1 ? '#FFFFFF' : '#C8DAFF', width: 0.03, jitter: 0.12, segments: 14, branches: 3, duration: 0.2, intensity: 7 });
+        const from = h.clone().setY(h.y + 3.2).addScaledVector(s.right, i === 1 ? 0.43 : -0.39);
+        s.fx.bolt(from, h, { color: i === 1 ? '#C3EEFF' : '#86B5FF', width: 0.022, jitter: 0.09, segments: 14, branches: 2, duration: 0.18, intensity: 3.1 });
         s.fx.shockwave(h, { color: W, radius: 0.5, duration: 0.3, facing: 'y', intensity: 2.5, thickness: 0.12 });
         sparks(s, h, { color: [W, '#FFFFFF'], count: 14 });
-        s.fx.light(h, { color: '#C8DAFF', intensity: 14, duration: 0.35, distance: 4 });
+        s.fx.light(h, { color: '#8AB8FF', intensity: 6, duration: 0.29, distance: 3.4 });
         if (i === 2) {
-          s.fx.flash('#E8F0FF', 0.18, 0.22);
+          s.fx.flash('#A6CFFF', 0.06, 0.15);
           s.fx.shake(0.22);
         }
       });

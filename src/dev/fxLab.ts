@@ -14,6 +14,7 @@ import { SFX_MANIFEST } from '../config/sfxManifest';
 import { ROSTER, getCharacter, type CharacterData, type EntranceArchetype } from '../data/roster';
 import { turnShadowDither } from '../engine/shadows';
 import { VFXManager } from '../vfx/VFXManager';
+import { shockwave } from '../vfx/meshFx';
 import { volumeNoiseReady } from '../vfx/volume';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
 import { CINEMATIC_IDS, loadCinematic } from '../vfx/mythicCinematics';
@@ -26,6 +27,7 @@ import { InspectController } from '../game/InspectController';
  *   ?lab&id=gojo-satoru          autoplay a character (loops)
  *   ?lab&arch=slash              autoplay an archetype on a non-mythic character
  *   ?lab&cine=domain-void        autoplay a cinematic
+ *   &clean                       hide the picker during playback (H toggles it, Esc skips)
  *   &step                        deterministic mode for headless capture:
  *                                window.__LAB.prepare(key) then await __LAB.stepTo(ms)
  *   &webgl                       force the WebGL2 backend (headless SwiftShader)
@@ -164,7 +166,6 @@ export async function runLab(): Promise<void> {
   let slab: Slab | null = null;
   let handle: EntranceHandle | null = null;
   const titleEl = document.createElement('div');
-  titleEl.className = 'fixed left-1/2 top-[8vh] -translate-x-1/2 text-center pointer-events-none';
   document.getElementById('hud')!.appendChild(titleEl);
 
   const start = async (key: string): Promise<EntranceHandle | null> => {
@@ -177,6 +178,12 @@ export async function runLab(): Promise<void> {
     slab?.dispose();
     const cinematicId = key.startsWith('cine:') ? key.slice(5).split('@')[0] : undefined;
     await Promise.all([factory.loadPortrait(c), director.load(c, cinematicId)]);
+    // Keep the solar title inside the upper 12.8% letterbox bar. The
+    // normal editor heading would cross the gold rule on the last shot.
+    const solar = (cinematicId ?? c.vfx.mythicCinematicId) === 'golden-void';
+    titleEl.className = solar
+      ? 'fixed left-1/2 top-[6.4vh] -translate-x-1/2 -translate-y-1/2 text-center whitespace-nowrap pointer-events-none'
+      : 'fixed left-1/2 top-[8vh] -translate-x-1/2 text-center pointer-events-none';
     slab = factory.create(c);
     handle = director.play({
       character: c,
@@ -187,7 +194,9 @@ export async function runLab(): Promise<void> {
       cameraAfter: 'reveal',
       onTitle: (card) => {
         titleEl.innerHTML = card && !card.pending
-          ? `<div class="display text-[clamp(28px,4vw,56px)] text-paper">${card.title}</div><div class="label-mono mt-2 text-paper-dim">${card.subtitle}</div>`
+          ? solar
+            ? `<div class="display text-paper" style="font-size:min(7vw,5.2vh,62px);letter-spacing:.035em">${card.title}</div><div class="label-mono" style="color:#e1b977;margin-top:.94vh;font-size:min(2.15vw,1.58vh,14px);letter-spacing:.18em">${card.subtitle}</div>`
+            : `<div class="display text-[clamp(28px,4vw,56px)] text-paper">${card.title}</div><div class="label-mono mt-2 text-paper-dim">${card.subtitle}</div>`
           : '';
       },
     });
@@ -213,7 +222,16 @@ export async function runLab(): Promise<void> {
   const label = panel.querySelector<HTMLDivElement>('[data-label]')!;
   panel.querySelector('[data-play]')!.addEventListener('click', () => void start(select.value));
   panel.querySelector('[data-skip]')!.addEventListener('click', () => handle?.skip());
-  rm.canvas.addEventListener('click', () => handle?.skip());
+  if (params.has('clean')) {
+    panel.style.display = 'none';
+    // A tap on the picture can unlock audio without cutting the scene.
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') handle?.skip();
+      if (event.key.toLowerCase() === 'h' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        panel.style.display = panel.style.display ? '' : 'none';
+      }
+    });
+  } else rm.canvas.addEventListener('click', () => handle?.skip());
 
   api.play = (key) => {
     void start(key);
@@ -312,6 +330,10 @@ export async function runLab(): Promise<void> {
       return { duration: h?.duration ?? 0, kind: h?.kind ?? 'none' };
     };
     api.stepTo = async (ms) => {
+      // Motion vectors span the whole interval between draws, including
+      // the internal 60 Hz simulation steps. Only feed synthetic timings
+      // to a pinned tier, so a long seek cannot downgrade the capture.
+      if (rm.isQualityPinned) rm.sample(Math.max(1000 / 240, base + ms - simMs));
       advance(base + ms);
       rm.render(sm.scene, sm.rig.camera);
       await new Promise((r) => requestAnimationFrame(() => r(null)));
@@ -324,8 +346,18 @@ export async function runLab(): Promise<void> {
     return;
   }
 
+  // Prime the universal landing effect in the actual table pass. Its
+  // first use otherwise stalls the first live return to the pedestal.
+  vfx.sim?.warm();
+  const ring = shockwave(sm.scene, sm.rig.camera, [0, -50, 0], { delay: 3600, intensity: 0 });
+  try {
+    rm.render(sm.scene, sm.rig.camera);
+  } finally {
+    ring.dispose();
+  }
   let last = performance.now();
   rm.setAnimationLoop((now) => {
+    rm.sample(now - last);
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     frame(dt);

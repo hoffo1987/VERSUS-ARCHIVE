@@ -517,7 +517,7 @@ const SET: SignatureSet = {
       flakes(s, floorPt(s, 0, 0.2, 0.1), { color: ['#9CC0F0', '#7FA8E0', '#EEF1F6'], shape: 'feather', count: 18, spread: [0.9, 0.05, 0.4], speed: [0.4, 1], gravity: -0.3, size: [0.035, 0.06] });
       s.fx.light(floorPt(s, 0, 0.3, 0.3), { color: '#9CC0F0', intensity: 5, duration: 0.6 });
     });
-    word(s, "Himmel l'avrebbe fatto.", { t: 0.34, font: 'serif', italic: true, weight: 700, fill: '#EEF1F6', halo: '#7FA8E0', w: 1.7, aspect: 0.16, hold: 0.45 });
+    word(s, "Himmel l'avrebbe fatto.", { t: 0.34, font: 'serif', italic: true, weight: 700, fill: '#EEF1F6', halo: '#7FA8E0', w: 2.29, aspect: 0.17, stroke: '#163355', hold: 0.45 });
   },
 
   // Saito — Gatōtsu: the left hand sights along the flat, the blade drives one straight thrust across the frame: 悪・即・斬.

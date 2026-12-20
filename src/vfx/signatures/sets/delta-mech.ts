@@ -349,8 +349,9 @@ const SET: SignatureSet = {
     cards.forEach(([r, su, red], i) => {
       const h = emblem(s, drawCard(r, su, red), {
         t: 0.02 + i * 0.07,
-        at: s.p(-1.42 + i * 0.16, 0.38 - i * 0.04, 0.15 + i * 0.02),
-        w: 0.4,
+        at: s.p(-1.23 + i * 0.22, 0.42 - i * 0.072, 0.15 + i * 0.02),
+        w: 0.43,
+        color: '#C9B89F',
         aspect: 1.4,
         px: 180,
         blend: 'alpha',
@@ -406,8 +407,8 @@ const SET: SignatureSet = {
     });
     emblem(s, panel(['SEZIONE 9 // LINK OK', 'CYBERBRAIN: BATOU'], { fill: '#CFEFFF', halo: '#2F6DB5', bg: 'rgba(20,50,90,0.45)' }), {
       t: 0.3,
-      at: s.p(1.75, -0.55, 0.15),
-      w: 1.15,
+      at: s.fx.camera.aspect < 1.11 ? s.p(0, -0.98, 0.25) : s.p(1.4, -0.34, 0.15),
+      w: 1.46,
       aspect: 0.24,
       px: 512,
       blend: 'add',
@@ -804,7 +805,7 @@ const SET: SignatureSet = {
       c.restore();
       text(c, dist, { x: w * 0.06, y: h * 0.12, size: h * 0.13, font: 'mono', weight: 700, fill: '#9CFFA6', align: 'left' });
     };
-    const at = s.p(-1.6, -0.1, 0.12);
+    const at = s.p(s.fx.camera.aspect < 1 ? -0.99 : -1.26, -0.1, 0.12);
     const steps: [string, number][] = [
       ['12 M', 0.78],
       ['06 M', 0.5],
@@ -812,7 +813,7 @@ const SET: SignatureSet = {
     ];
     steps.forEach(([d, r], i) => {
       const t = i * 0.2;
-      const h = sprite(s, { draw: tracker(d, r), w: 0.8, aspect: 0.62, px: 256, at, blend: 'alpha', opacity: 0 });
+      const h = sprite(s, { draw: tracker(d, r), w: s.fx.camera.aspect < 1 ? 0.77 : 1.07, aspect: 0.62, px: 384, at, blend: 'alpha', opacity: 0 });
       h.mesh.rotation.z = 0.06;
       s.tl.set(h.mat, { opacity: 1 }, t);
       if (i < steps.length - 1) s.tl.set(h.mat, { opacity: 0 }, t + 0.2);
@@ -956,7 +957,7 @@ const SET: SignatureSet = {
     glint(s, s.p(0, 1.2, 0.05), { color: '#7FD3FF', size: 0.5 });
     emblem(s, panel(['PILOTA: COOPER // LINK STABILITO', 'PROTOCOLLO 1: COLLEGARSI AL PILOTA', 'PROTOCOLLO 3: PROTEGGERE IL PILOTA'], { fill: '#FFE2C0', halo: '#F28C28', bg: 'rgba(80,40,10,0.45)' }), {
       t: 0.2,
-      at: s.p(-1.95, 1.05, 0.15),
+      at: s.fx.camera.aspect < 1.46 ? s.p(0, 1.34, 0.15) : s.p(-1.95, 1.05, 0.15),
       w: 2.0,
       aspect: 0.24,
       px: 512,

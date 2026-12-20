@@ -8,13 +8,17 @@ const rare: SignatureSet = {
   'ada-wong': (s) => {
     // The grappling line hauls a sealed viral sample out of the shot.
     const m = miniature(s, s.p(0.94, -0.26, 0.19));
-    m.rod('+#68DCB3', [0, -0.22, 0], [0, 0.21, 0], 0.099);
+    m.rod('#26876D', [0, -0.22, 0], [0, 0.21, 0], 0.099);
+    m.rod('+#48B497', [-0.041, -0.19, 0.093], [-0.041, 0.19, 0.093], 0.012);
+    for (let j = 0; j < 5; j++) m.box('#C6EBDD', [0.049, j * 0.062 - 0.126, 0.091], [j % 2 ? 0.032 : 0.053, 0.009, 0.01]);
     for (const sign of [-1, 1]) {
       m.rod('*#B4C7C7', [0, sign * 0.2, 0], [0, sign * 0.29, 0], 0.132);
       m.rod('*#B4C7C7', [sign * 0.113, -0.2, 0], [sign * 0.113, 0.2, 0], 0.014);
     }
     m.ring('*#C6DAE4', [0, 0.35, 0], 0.062, 0.015);
-    const line = m.rod('#DDDDE1', [0, 0.39, 0], [0, 3.5, 0], 0.008);
+    const line = m.rod('#DDDDE1', [0, 0, 0], [0, 3.11, 0], 0.008);
+    line.geometry.translate(0, -1.555, 0);
+    line.position.y = 3.5;
     line.scale.y = 0.01;
     m.pivot.rotation.z = -0.19;
     m.show(0, 0.67);

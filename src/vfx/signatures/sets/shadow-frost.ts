@@ -1185,7 +1185,7 @@ const SET: SignatureSet = {
       s.drop(holder, 1.02, 0.04);
     });
     s.at(0.24, () => s.fx.sfx('vfx_stealth', { volume: 0.4, rate: 0.75 }));
-    word(s, 'che seccatura…', { t: 0.38, where: 'above', font: 'mono', weight: 500, italic: true, fill: '#E4E4D2', stroke: '#2E3B2E', w: 1.1, aspect: 0.15, hold: 0.5 });
+    word(s, 'che seccatura…', { t: 0.38, where: 'above', font: 'mono', weight: 700, italic: true, fill: '#E4E4D2', stroke: '#192516', w: 1.96, aspect: 0.21, hold: 0.5 });
   },
 
   // Sung Jin-Woo — «ARISE»: violet-black pools open on the stone and his shadow soldiers climb up out of the floor around him, eyes lit.

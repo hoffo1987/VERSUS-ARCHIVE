@@ -67,6 +67,66 @@ export interface Guide {
   radius: number;
 }
 
+// The front key also sees the groom. Project the live guides onto a
+// 32 cm light-space patch centred at the head joint. The skull is convex,
+// so only locks in the half-space facing the key can cast onto the face.
+// Accumulate fractional cover instead of sampling a binary depth edge.
+export function createForeheadLight(fx: FxScope) {
+  const size = 96;
+  const bytes = new Uint8Array(size * size);
+  const map = fx.track(new THREE.DataTexture(bytes, size, size, THREE.RedFormat));
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  const axis = new THREE.Vector3(), across = new THREE.Vector3(), up = new THREE.Vector3();
+  function write(guides: Guide[], now: Float32Array, inverse: THREE.Matrix4) {
+    bytes.fill(0);
+    axis.set(0.74, 0.49, 0.46).transformDirection(inverse);
+    across.set(axis.z, 0, -axis.x).normalize();
+    up.crossVectors(axis, across);
+    const scale = size / 320;
+    for (let r = 0; r < guides.length; r++) {
+      let x = 0, y = 0;
+      for (let i = 0; i < COUNT; i++) {
+        const k = (r * COUNT + i) * 4;
+        const a = now[k], b = now[k + 1], c = now[k + 2];
+        const d = a * axis.x + b * axis.y + c * axis.z;
+        const oldX = x, oldY = y;
+        x = (a * across.x + c * across.z) * scale + size / 2 - 0.5;
+        y = (a * up.x + b * up.y + c * up.z) * scale + size / 2 - 0.5;
+        if (!i || d <= 21 || x < -5 || x > size + 5 || y < -5 || y > size + 5) continue;
+        const reach = guides[r].radius * (1 - 0.84 * smooth(i, 12, COUNT - 1));
+        const blur = 1.07 + (reach * 0.81 + Math.max(0, d - 103) * 0.063) * scale;
+        const inv = 1 / (blur * blur);
+        const dx = oldX - x, dy = oldY - y;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        const steps = Math.max(1, Math.ceil(len / (blur * 0.73)));
+        const amount = Math.min(0.48, (reach * scale * 1.3 + 0.054) * len / steps * inv) * smooth(d, 21, 97);
+        for (let j = 0; j < steps; j++) {
+          const u = x + dx * (j + 0.5) / steps, v = y + dy * (j + 0.5) / steps;
+          const x1 = Math.min(size - 1, Math.floor(u + blur)), y1 = Math.min(size - 1, Math.floor(v + blur));
+          for (let iy = Math.max(0, Math.ceil(v - blur)); iy <= y1; iy++) {
+            const row = iy * size;
+            const fall = 1 - (iy - v) * (iy - v) * inv;
+            for (let ix = Math.max(0, Math.ceil(u - blur)); ix <= x1; ix++) {
+              const w = fall - (ix - u) * (ix - u) * inv;
+              if (w <= 0) continue;
+              const p = row + ix;
+              bytes[p] += (255 - bytes[p]) * w * w * amount;
+            }
+          }
+        }
+      }
+    }
+    // Transform points from local metres to normalised texture coordinates.
+    across.multiplyScalar(1 / 0.32);
+    up.multiplyScalar(1 / 0.32);
+    map.needsUpdate = true;
+  }
+  return { map, across, up, write };
+}
+
+export type ForeheadLight = ReturnType<typeof createForeheadLight>;
+
 /**
  * Deep opacity in the frame of the key light. Each sample represents the
  * projected area of its lock. Accumulate that area in depth slices and
@@ -74,7 +134,7 @@ export interface Guide {
  * neighbouring strands. The fourth channel of the existing motion map
  * carries the transmittance. There is no extra geometry or render pass.
  */
-function selfShadow(guides: Guide[], rest: Float32Array, now: Float32Array) {
+function selfShadow(guides: Guide[], rest: Float32Array, now: Float32Array, forehead: ForeheadLight) {
   const W = 52, H = 42, D = 24, slice = W * H;
   const grid = new Float32Array(slice * D);
   const moment = new Float32Array(rest.length);
@@ -89,6 +149,7 @@ function selfShadow(guides: Guide[], rest: Float32Array, now: Float32Array) {
   return (head: THREE.Object3D, reverse: number, heat: number, data: Uint16Array) => {
     head.updateWorldMatrix(true, false);
     inverse.copy(head.matrixWorld).invert();
+    if (reverse < 0.1) forehead.write(guides, now, inverse);
     axis.set(-0.74 + reverse * 1.43, 0.34 + 0.61 * heat, -0.61 + reverse * 1.26).transformDirection(inverse);
     across.set(axis.z, 0, -axis.x).normalize();
     up.crossVectors(axis, across);
@@ -131,7 +192,7 @@ function selfShadow(guides: Guide[], rest: Float32Array, now: Float32Array) {
 // Each column in a row is one point on a guide. The GPU interpolates the
 // displacement of its neighbours along the lock. A second map stores the
 // last rendered pose, independent of how many physics steps were needed.
-export function makeGroomSolver(fx: FxScope, guides: Guide[]) {
+export function makeGroomSolver(fx: FxScope, guides: Guide[], forehead: ForeheadLight) {
   const size = COUNT * guides.length * 4;
   const rest = new Float32Array(size), now = new Float32Array(size), prev = new Float32Array(size);
   const point = new THREE.Vector3();
@@ -155,7 +216,7 @@ export function makeGroomSolver(fx: FxScope, guides: Guide[]) {
   }
   now.set(rest);
   prev.set(rest);
-  const shade = selfShadow(guides, rest, now);
+  const shade = selfShadow(guides, rest, now, forehead);
   let clock = 0, yaw = 0, swivel = 0;
   function step(t: number, wind: number, lift: number, strain: number) {
     // At the cut from the pavement the camera faces back down the
@@ -225,7 +286,7 @@ export function makeGroomSolver(fx: FxScope, guides: Guide[]) {
   function update(time: number, head: THREE.Object3D, wind: number, lift: number, strain: number, reverse: number, heat: number) {
     const turn = head.rotation.y;
     const first = !clock;
-    if (first) { clock = time - 0.18; yaw = turn; }
+    if (first) { clock = time; yaw = turn; }
     const dt = clamp(time - clock, DT, 0.2);
     swivel = clamp((turn - yaw) * 0.092 / dt, -0.78, 0.78);
     yaw = turn;

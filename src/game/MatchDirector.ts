@@ -19,9 +19,11 @@ import {
 } from '../engine/layout';
 import { ROSTER, getCharacter, type CharacterEntry } from '../data/roster';
 import type { VFXManager } from '../vfx/VFXManager';
-import type { EntranceDirector } from '../vfx/EntranceDirector';
+import { EntranceDirector } from '../vfx/EntranceDirector';
 import type { HUDController } from '../ui/HUDController';
+import { isCalm } from '../ui/hud/motion';
 import { isUnsealed } from './archiveRecord';
+import { GalleryMotion } from './GalleryMotion';
 import { GameState } from './GameState';
 import { CpuOpponent, previewLine } from './CpuOpponent';
 import { SynergyEngine } from './SynergyEngine';
@@ -118,6 +120,7 @@ export class MatchDirector {
   private cpu: [CpuOpponent, CpuOpponent];
   private pedestalSlab: Slab | null = null;
   private readonly attract: TitleAttract;
+  private readonly galleryMotion = new GalleryMotion();
   private galleryProps: Slab[] = [];
   private session = 0;
   private input: InputMode = { kind: 'none' };
@@ -137,6 +140,7 @@ export class MatchDirector {
   private clock = 0;
   private lastMode: MatchMode = 'cpu';
   private inGallery = false;
+  private galleryBusy = false;
   /** The pause / quit dialog is open (Esc or the HUD's menu button): a second request is ignored. */
   private pauseOpen = false;
   /** Seconds the CPU "thinks" are multiplied by this (autoplay runs faster). */
@@ -164,6 +168,7 @@ export class MatchDirector {
         d.hud.inspectOpen({ name: slab.spec.name, short: slab.spec.short, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
       } else {
         d.hud.inspectClose();
+        if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
         if (this.gs.phase === 'DRAFT_PLACE' && this.pedestalSlab) {
           if (d.music?.currentCharacterId !== this.pedestalSlab.spec.id) {
             d.music?.playCharacter(this.pedestalSlab.spec.id);
@@ -178,6 +183,7 @@ export class MatchDirector {
     };
     this.inspect.onReturn = (slab) => {
       // The device may have rotated while inspecting either a slot or the pedestal.
+      if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
       if (!this.pedestalSlab || this.input.kind !== 'place') return;
       this.poseDraftSlab(this.pedestalSlab, null, 0.3);
       if (slab === this.pedestalSlab) this.bobPedestal(slab, 0);
@@ -189,7 +195,8 @@ export class MatchDirector {
     };
     // the gallery panel is sized from the UI scale: re-centre the pedestal beside it on resize
     d.rm.onResize(() => {
-      if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
+      // Entering inspection also resizes the render target. Keep the held slab centred.
+      if (this.inGallery && !this.inspect.active) this.sm.rig.lensShift = d.hud.galleryShift();
     });
     onFormFactor(() => {
       if (this.gs.phase === 'DRAFT_PLACE' && this.pedestalSlab && !this.inspect.active && !d.entrance.active) {
@@ -222,7 +229,7 @@ export class MatchDirector {
       online: () => this.openOnline(),
       gallery: () => this.openGallery(),
       galleryClose: () => this.toTitle(),
-      galleryPlay: (id) => void this.playGallery(id),
+      galleryPlay: (id, dir) => void this.playGallery(id, dir),
       galleryInspect: () => this.tryInspect(false),
       reroll: () => this.requestReroll(),
       swapConfirm: () => this.confirmSwap(),
@@ -664,7 +671,7 @@ export class MatchDirector {
   /** Slabs sit still only while a human decides (placing, swapping), after the match, or in the gallery. */
   private canInspect(): boolean {
     if (this.pauseOpen || this.d.entrance.active || this.showdown.busy) return false;
-    if (this.inGallery) return true;
+    if (this.inGallery) return !this.galleryBusy;
     return this.input.kind === 'place' || this.input.kind === 'swap' || this.gs.phase === 'VICTORY';
   }
 
@@ -682,6 +689,8 @@ export class MatchDirector {
      Table housekeeping
      ────────────────────────────────────────────────────────────── */
   private clearTable(): void {
+    this.galleryMotion.clear();
+    if (this.galleryBusy) this.setGalleryBusy(false);
     this.inspect.abort();
     this.d.factory.discardPrepared();
     this.d.entrance.discardPrepared();
@@ -786,6 +795,8 @@ export class MatchDirector {
     this.cancelInput();
     this.inGallery = true;
     gsap.globalTimeline.timeScale(1);
+    const display = this.attract.takeSlab();
+    const desktop = formFactor() === 'desktop';
     this.attract.stop();
     this.clearTable();
     // the archive shows every entrance in the vault's own light (the draft's look)
@@ -794,17 +805,34 @@ export class MatchDirector {
     this.d.music?.stopPhase(0.45);
     this.d.music?.stopCharacter(0.35);
     this.sm.rig.sway = 0;
-    // keep the pedestal centred in the space right of the gallery panel (its width follows the UI scale)
-    this.sm.rig.lensShift = this.d.hud.galleryShift();
-    void this.sm.rig.goTo('gallery', { duration: 1.4, ease: 'power3.inOut' });
+    void this.sm.rig.goTo('gallery', {
+      duration: isCalm() ? 0.16 : desktop ? GalleryMotion.arrivalDuration : 0.52,
+      ease: 'sine.inOut', glideToShift: this.d.hud.galleryShift(),
+    });
     this.d.hud.hideTitle();
     this.d.hud.openGallery();
+    this.setGalleryBusy(!!display && desktop);
+    if (display && desktop) {
+      const character = getCharacter(display.spec.id)!;
+      this.pedestalSlab = display;
+      display.setSealed(!isUnsealed(character.id));
+      this.d.hud.galleryPlaying(character);
+      this.galleryMotion.arrive(display, () => this.setGalleryBusy(false));
+    } else if (display) {
+      this.galleryMotion.leave(display, 1, 0.38);
+    }
     void this.dressGallery(this.galleryProps);
+  }
+
+  private setGalleryBusy(busy: boolean): void {
+    this.galleryBusy = busy;
+    this.d.hud.galleryBusy(busy);
   }
 
   /** Spread the six specimens and their texture uploads across the camera move. A reopened gallery owns a new list. */
   private async dressGallery(props: Slab[]): Promise<void> {
     for (const [i, c] of GALLERY_PROPS.entries()) {
+      await this.d.rm.afterFrame();
       if (props !== this.galleryProps) return;
       const s = await this.d.factory.createPrinted(c);
       if (props !== this.galleryProps) {
@@ -824,31 +852,52 @@ export class MatchDirector {
     }
   }
 
-  async playGallery(id: string): Promise<void> {
+  async playGallery(id: string, dir?: -1 | 1): Promise<void> {
     const c = getCharacter(id);
     if (!c || !this.inGallery) return;
     const token = ++this.session;
-    this.d.entrance.skipActive();
+    // The grid becomes clickable while the previous slab is still travelling back.
+    this.inspect.abort();
+    const previous = this.pedestalSlab;
+    const direction = dir ?? (c.serial < (previous?.spec.serial ?? 0) ? -1 : 1);
+    this.galleryMotion.lift(previous, this.d.entrance.active, direction);
     // the dossier answers the click at once; the slab follows as soon as its portrait + shaders are ready
-    this.d.hud.galleryPlaying(c);
-    const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
-    // the archive shows a file in full only once that character has fought in a showdown on this device
-    if (token !== this.session || !this.inGallery) {
-      slab.dispose();
-      return;
+    this.setGalleryBusy(true);
+    try {
+      this.d.hud.galleryPlaying(c, direction);
+      const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
+      if (token !== this.session || !this.inGallery) {
+        slab.dispose();
+        return;
+      }
+      slab.setSealed(!isUnsealed(c.id));
+      const cinematic = EntranceDirector.resolve(c).cinematic;
+      if (previous) this.galleryMotion.leave(previous, direction, cinematic ? 0.34 : 0.24);
+      this.pedestalSlab = slab;
+      const keep = this.galleryProps.map((s) => s.spec.imagePath);
+      keep.push(c.imagePath);
+      const departing = this.galleryMotion.outgoingPortrait;
+      if (departing) keep.push(departing);
+      this.d.factory.trim(keep);
+      // Some shots use the lens shift to size their sets during construction.
+      if (cinematic) this.sm.rig.lensShift = 0;
+      const h = this.d.entrance.play({
+        character: c,
+        slab,
+        tableSlabs: this.galleryProps,
+        cameraAfter: 'gallery',
+        onTitle: (card) => {
+          this.d.hud.mythicTitle(card);
+          if (!card && this.inGallery) this.sm.rig.lensShift = this.d.hud.galleryShift();
+        },
+      });
+      await h.done;
+    } finally {
+      if (token === this.session && this.inGallery) {
+        this.galleryMotion.clear();
+        this.setGalleryBusy(false);
+      }
     }
-    slab.setSealed(!isUnsealed(c.id));
-    if (this.pedestalSlab) this.pedestalSlab.dispose();
-    this.pedestalSlab = slab;
-    this.d.factory.trim([c.imagePath, ...this.galleryProps.map((s) => s.spec.imagePath)]);
-    const h = this.d.entrance.play({
-      character: c,
-      slab,
-      tableSlabs: this.galleryProps,
-      cameraAfter: 'gallery',
-      onTitle: (card) => this.d.hud.mythicTitle(card),
-    });
-    await h.done;
   }
 
   /* ──────────────────────────────────────────────────────────────

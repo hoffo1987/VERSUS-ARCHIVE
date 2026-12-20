@@ -23,11 +23,24 @@ export function performanceAt(t: number) {
   const recoil = Math.exp(-(((t - CONTACT - 0.19) / 0.18) ** 2));
   const fail = smooth(t, WEIGHT - 0.24, FAIL + 0.62) * (1 - smooth(t, RELEASE - 0.17, RELEASE + 0.8));
   const strain = (0.61 * recoil + 0.22 * load + 0.78 * smooth(t, PINCH, FAIL + 0.33)) * (1 - lift);
-  const shake = (Math.sin(t * 35) + 0.32 * Math.sin(t * 48)) * strain;
+  // The wrist is much closer to the lens than the face during the
+  // pressure shot. Let him stabilise it for a breath, then lose the
+  // hold in two short pulses instead of sustaining a full-body tremor.
+  const close = smooth(t, PINCH, WEIGHT) * (1 - smooth(t, FAIL + 0.42, RELEASE));
+  const slip = Math.exp(-(((t - FAIL - 0.07) / 0.191) ** 2))
+    + 0.62 * Math.exp(-(((t - FAIL - 0.419) / 0.095) ** 2));
+  const beat = Math.sin(t * 35) + 0.32 * Math.sin(t * 48);
+  const shake = (beat * (1 - 0.678 * close) + close * slip * 0.42 * Math.sin(t * 23)) * strain;
   const heat = 0.018 * float + 0.982 * ignition - 0.37 * strain;
   const wind = 0.1 + 0.32 * smooth(t, STREET, RISE) + 0.25 * float + 0.12 * ignition + 0.16 * brace
     - 0.36 * strain + 0.05 * lift;
-  const rise = -0.673 + 0.421 * float + hover - 0.201 * strain + 0.38 * lift + 0.006 * shake * (1 - 0.77 * fail);
+  // Sink a little as he gathers the weight. The torso leads the rescue
+  // and the knees follow a fraction later. Let gravity win the first exchange.
+  const gather = smooth(t, OPEN - 0.08, OPEN + 1.32) * (1 - smooth(t, OPEN + 1.36, REACH + 0.1));
+  const climb = smooth(t, OPEN + 1.237, CONTACT - 0.32) * (1 - smooth(t, PINCH, WEIGHT - 0.06));
+  const catchFall = Math.exp(-(((t - CONTACT - 0.365) / 0.26) ** 2));
+  const drive = 0.194 * climb - 0.081 * gather - 0.128 * catchFall;
+  const rise = -0.673 + 0.421 * float + hover + drive - 0.177 * strain + 0.38 * lift + 0.006 * shake * (1 - 0.77 * fail);
   // His right hand opens first. On the reverse its fingertips lead the eye
   // to the horizon. The opposite arm only comes up once he has made his choice.
   const offer = smooth(t, REVERSE - 0.19, IRIS - 0.46) * (1 - smooth(t, OPEN - 0.38, REACH));
@@ -35,6 +48,6 @@ export function performanceAt(t: number) {
   const effort = smooth(t, FIST + 0.24, BOOTS - 0.35);
   const look = smooth(t, STREET + 0.66, FIST + 0.24);
   const tilt = smooth(t, REVERSE - 0.35, REVERSE + 1.3) - 0.27 * smooth(t, IRIS + 0.66, EYES);
-  return { float, brace, load, lift, strain, shake, heat, wind, rise, spread, offer, fail, effort, look, tilt };
+  return { float, brace, load, lift, strain, shake, heat, wind, rise, spread, offer, fail, effort, look, tilt, gather, climb, catchFall };
 }
 export type Performance = ReturnType<typeof performanceAt>;

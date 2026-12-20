@@ -1,0 +1,664 @@
+/* ArchiveCabinet supplies both graphite surfaces. The print, including the native scroller,
+   uses the unprojected dimensions of each drawer. Gallery.shift() uses the same footprint. */
+.va-gallery {
+  --index: clamp(334px, 38vw, 650px);
+  --stage: calc(var(--hud-w) - var(--index) - 24px);
+  --file: min(690px, var(--stage) - 48px);
+  --letter: #fff3dc;
+  --etched: #d3c7b5;
+  --key: linear-gradient(166deg, #444248, #2b2a30 47%, #222228);
+  --rim: inset 0 1px #ffefce40, inset 0 0 0 1px #ffe4b71a, 0 2px #070708;
+  --gold: linear-gradient(115deg, #c18b48, #ffdfa1 32%, #e4b66e 62%, #ce954d 89%, #edc891);
+  --gold-rim: inset 0 1px #fff4d8, inset 0 0 0 1px #ffd79785, 0 2px #6c461e;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  color: var(--letter);
+  pointer-events: none;
+}
+.va-gallery__index,
+.va-gallery__detail {
+  position: absolute;
+  transform-origin: 0 0;
+  container-type: inline-size;
+}
+.va-gallery__index {
+  inset: 22px 24px 22px auto;
+  width: var(--index);
+  padding: 21px 20px 17px;
+  display: flex;
+  flex-direction: column;
+  /* The clasp sits between the header and the clipped edge of the scroller. */
+  gap: 22px;
+}
+.va-gallery__detail {
+  bottom: 22px;
+  left: calc((var(--stage) - var(--file)) / 2);
+  width: var(--file);
+  padding: 18px 22px;
+  touch-action: pan-y;
+}
+.va-hud:is([data-cinema='1'], [data-inspect='1']) .va-gallery,
+.va-hud[data-gallery='1'][data-cinema='1'] .va-bio,
+.va-hud[data-gallery='1'][data-cinema='1'] .va-nowplaying {
+  visibility: hidden;
+  transition: none;
+}
+.va-hud[data-gallery='1'] .va-inspect :is(.va-inspect__legend, .va-inspect__btn),
+.va-hud[data-gallery='1'] .va-bio {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #cb9a5e, inset 0 0 0 4px #181613, 0 3px 6px #0009;
+}
+.va-hud[data-gallery='1'] .va-inspect__name {
+  font-family: var(--ff);
+  font-stretch: 120%;
+  font-weight: 900;
+  text-transform: none;
+}
+
+/* Shallow keys. Only the button under the pointer moves. */
+.va-gallery .va-key,
+.va-gallery__reset,
+.va-pill {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  border-radius: 5px;
+  background: var(--key);
+  color: var(--letter);
+  box-shadow: var(--rim);
+  font-size: var(--t-small);
+  font-weight: 720;
+  white-space: nowrap;
+  transition: transform 110ms ease-out;
+}
+.va-gallery .va-key--brass,
+.va-gallery__reset,
+.va-pill[data-medium].is-on {
+  --key: var(--gold);
+  --letter: #21160c;
+  --rim: var(--gold-rim);
+  text-shadow: 0 1px #fff3;
+}
+.va-gallery .va-gallery__play::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #6c3e174f;
+  border-radius: 3px;
+  pointer-events: none;
+}
+.va-gallery .va-key:disabled {
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .va-gallery :is(.va-key, .va-pill, .va-gallery__reset):not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: inset 0 0 0 1px #ffdc9c, 0 3px #090809;
+  }
+}
+.va-gallery :is(.va-key, .va-pill, .va-gallery__reset):not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 4px #100a0866;
+}
+
+/* Index nameplate, search well and selectors. */
+.va-gallery__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 2px 4px;
+}
+.va-gallery__top, .va-gallery__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.va-gallery .va-gallery__close {
+  padding: 0 12px;
+}
+.va-gallery__title {
+  font-size: clamp(21px, 5.7cqw, 32px);
+  font-stretch: 119%;
+  font-weight: 880;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-shadow: 0 2px 2px #0008;
+}
+.va-gallery__count {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--t-label);
+  font-variant-numeric: tabular-nums;
+  color: #e7c894;
+  font-weight: 620;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+}
+.va-gallery__searchwrap {
+  position: relative;
+}
+.va-gallery__searchico {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 18px;
+  height: 18px;
+  color: #e4bd7d;
+  pointer-events: none;
+}
+.va-gallery__search {
+  background: #0e0e12;
+  border-radius: 5px;
+  padding: 0 10px 0 35px;
+  color: var(--letter);
+  color-scheme: dark;
+  box-shadow: inset 0 0 0 1px #b3976c73, inset 0 3px 4px #0009, 0 1px #ffdeae24;
+  text-overflow: ellipsis;
+}
+.va-gallery__search::placeholder {
+  color: #bcb3a6;
+}
+.va-gallery__filters {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+}
+.va-pills {
+  display: flex;
+  gap: 5px;
+}
+.va-pill {
+  flex: 1 1 0;
+  height: clamp(30px, 4.2vh, 39px);
+}
+/* Rarities share one recessed rail. Keep the raised keys for the main categories. */
+.va-pills--rarity {
+  gap: 0;
+  background: #09090d99;
+  box-shadow: inset 0 1px 3px #000b, 0 1px #fff4d52e;
+  border-radius: 4px;
+}
+.va-pill[data-rarity] {
+  --key: transparent;
+  --rim: none;
+  --letter: #ded7ca;
+  font-weight: 620;
+  border-radius: 4px;
+}
+.va-pill[data-rarity].is-on {
+  --letter: #ffda95;
+  --key: linear-gradient(#edbc6d0f, #edbc6d26);
+  --rim: inset 0 -2px #edbd76, inset 0 0 0 1px #f8cd8247;
+  font-weight: 760;
+}
+.va-pill__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: linear-gradient(90deg, #ffffff5c 50%, #0001 50%), var(--rc);
+  box-shadow: inset 0 0 0 1px #fff4, 0 0 0 1px #0008;
+}
+@container (max-width: 465px) {
+  .va-gallery .va-gallery__close {
+    width: 44px;
+    padding: 0;
+  }
+  .va-hud .va-gallery .va-gallery__close :is(span, kbd) {
+    display: none;
+  }
+  .va-gallery__top, .va-gallery__head {
+    gap: 8px;
+  }
+  .va-gallery__search::placeholder {
+    font-size: 13px;
+  }
+  .va-pill {
+    flex-basis: auto;
+    gap: 5px;
+  }
+}
+@container (max-width: 325px) {
+  .va-gallery__search { padding-inline: 27px 4px; }
+  .va-gallery__searchico { left: 6px; width: 16px; }
+  .va-gallery__search::placeholder { font-size: 12px; }
+}
+
+/* A predictable slot even while the portrait and its fitted label are still unloaded.
+   The rim and the backdrop pick up the rarity without tinting the illustration. */
+.va-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(73px, min(20cqw, 10.4vh), 104px), 1fr));
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 11px 9px;
+  padding: 7px 6px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding: 7px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #b9935f #161415;
+}
+.va-thumb {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) clamp(30px, 7cqw, 35px);
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 5 / 7.65;
+  contain: layout paint;
+  content-visibility: auto;
+  border-radius: 6px;
+  background: linear-gradient(160deg, #454349, #1d1c22 60%, #29272b);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc) 57%, #24232a), 0 3px 2px #0009;
+  transition: transform 140ms var(--ease-out);
+}
+/* The observer needs only the slot's dimensions until a portrait is nearby. */
+.va-thumb:empty {
+  display: block;
+  contain: strict;
+  content-visibility: visible;
+  background: #242328;
+  box-shadow: none;
+  transition: none;
+}
+/* Printed rays behind the cut-out, as on the menu's miniature backplates.
+   Only the lazy-loaded portraits have this finish. */
+.va-thumb__img, .va-gallery__face {
+  object-fit: cover;
+  object-position: center 20%;
+  background:
+    repeating-conic-gradient(from 6deg at 50% 61%, #fff5e512 0deg 8deg, transparent 8deg 18deg),
+    radial-gradient(ellipse at 50% 61%, var(--rc), color-mix(in srgb, var(--rc) 46%, #23202c) 48%, #14131c 92%);
+}
+.va-thumb__img {
+  margin: 2px 2px 0;
+  width: calc(100% - 4px);
+  height: calc(100% - 2px);
+  border-radius: 4px 4px 0 0;
+  border-bottom: 2px solid var(--rc);
+  box-shadow: 0 0 0 1px #08080ba6;
+}
+.va-thumb__name {
+  align-self: center;
+  min-width: 0;
+  padding-inline: 3px;
+  color: var(--letter);
+  font-size: clamp(12px, 2.7cqw, 14px);
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  line-height: 1.06;
+}
+.va-thumb.is-on {
+  --letter: #1d130b;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #ffe2a6, 0 0 0 3px #986733, 0 4px 4px #0009;
+}
+.va-thumb.is-on .va-thumb__img {
+  border-bottom-color: #ffe6ab;
+}
+.va-thumb.is-on .va-thumb__name {
+  text-shadow: 0 1px #ffebbd91;
+}
+@media (hover: hover) {
+  .va-thumb:hover {
+    transform: perspective(420px) translateZ(10px) translateY(-2px) rotateX(-3deg);
+    outline: 1px solid #fff3d4;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .va-thumb:hover::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 28%, #fff6db42 45%, transparent 58%);
+    animation: va-gallery-glint 420ms ease-out both;
+  }
+}
+@keyframes va-gallery-glint {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.va-thumb:active {
+  transform: translateY(1px) scale(0.98);
+}
+.va-gallery__empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 20px 6px;
+  color: var(--etched);
+}
+.va-gallery__empty .va-ico {
+  width: 32px;
+  height: 32px;
+  margin: 0 auto 10px;
+  color: #e6bf82;
+}
+.va-gallery__reset {
+  min-height: var(--hit);
+  margin-top: 12px;
+  padding: 0 18px;
+}
+
+/* The file below the pedestal. */
+.va-gallery__hint, .va-gallery__sealed {
+  text-align: center;
+  color: var(--etched);
+  font-size: var(--t-small);
+  line-height: 1.3;
+}
+.va-gallery__sealed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 4px;
+  background: linear-gradient(90deg, transparent, #eec58212 24% 76%, transparent);
+  text-wrap: balance;
+}
+.va-gallery__sealed .va-ico {
+  color: #e6bf82;
+}
+.va-gallery__det, .va-gallery__id {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px 14px;
+}
+.va-gallery__id {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.va-gallery__face {
+  width: 54px;
+  aspect-ratio: 5 / 6;
+  object-fit: cover;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--rc), 0 0 0 3px #100f12, 0 0 0 4px #e6be7940;
+}
+.va-gallery__meta {
+  gap: 9px;
+  font-size: 14px;
+  color: var(--etched);
+}
+.va-gallery__meta .va-code {
+  color: #d3b88f;
+  letter-spacing: 0.07em;
+}
+.va-gallery .va-seal {
+  width: 48px;
+  height: 48px;
+  align-content: center;
+  line-height: 1;
+  font-size: 18px;
+}
+.va-gallery .va-seal::before {
+  content: 'OVR';
+  font: 700 10px/1.1 var(--ff-mono);
+  letter-spacing: 0.06em;
+}
+.va-gallery .va-seal:not(.is-sealed) {
+  background: var(--gold);
+  text-shadow: 0 1px #fff3;
+}
+.va-gallery .va-seal.is-sealed {
+  color: #efc98b;
+}
+.va-gallery .va-rpill {
+  height: 18px;
+  padding: 0 7px;
+  font-size: 11px;
+  background-color: var(--rc);
+}
+.va-gallery__name, .va-gallery__series {
+  overflow: hidden;
+  white-space: nowrap;
+  line-height: 1.08;
+}
+.va-gallery__name {
+  margin: 4px 0 2px;
+  font-size: clamp(18px, 4cqw, 24px);
+  font-weight: 870;
+  font-stretch: 116%;
+  letter-spacing: -0.015em;
+}
+.va-gallery__series {
+  color: var(--etched);
+  font-size: var(--t-small);
+}
+.va-gallery__det-act {
+  display: flex;
+  grid-area: 1 / 2;
+  gap: 8px;
+}
+.va-gallery__det-act .va-key {
+  min-height: 44px;
+  padding: 0 12px;
+}
+.va-gallery__nav, .va-gbar__ico,
+.va-gallery__det:has(.va-gallery__sealed:not(.va-hidden)) .va-gallery__bars {
+  display: none;
+}
+.va-gallery__sealed, .va-gallery__bars, .va-gallery__nav {
+  grid-column: 1 / -1;
+}
+.va-gallery__bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+.va-gbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 4px 4px;
+  border-radius: 3px;
+  background: linear-gradient(#1d1b20, #101015);
+  box-shadow: inset 0 1px #fff1;
+  color: var(--etched);
+  font-size: 12px;
+}
+.va-gbar.is-best {
+  background: linear-gradient(#433225, #211914);
+  color: #ffe0aa;
+}
+.va-gbar__val {
+  font-size: 16px;
+  line-height: 1;
+  font-weight: 780;
+  color: var(--letter);
+}
+.va-gbar__track {
+  order: 1;
+  width: 100%;
+  height: 3px;
+  background: #ffffff19;
+  border-radius: 1px;
+}
+.va-gbar__fill {
+  display: block;
+  height: 100%;
+  background: var(--rc);
+  transform: scaleX(var(--fill, 0));
+  transform-origin: left center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .va-gbar__fill {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    @starting-style { transform: scaleX(0); }
+  }
+}
+.va-gbar.is-best .va-gbar__fill {
+  background: var(--gold);
+}
+.va-gbar.is-best .va-gbar__val {
+  color: #ffcd73;
+}
+@container (max-width: 595px) {
+  .va-gallery__det-act .va-key {
+    width: 44px;
+    padding: 0;
+  }
+  .va-gallery .va-gallery__det-act .va-key > :is(span, kbd) {
+    display: none;
+  }
+  .va-gbar__word {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .va-gbar__ico {
+    display: block;
+  }
+}
+@container (max-width: 400px) {
+  .va-gallery__id, .va-gallery__det, .va-gallery__det-act {
+    gap: 8px;
+  }
+  .va-gallery__face {
+    width: 40px;
+  }
+  .va-gallery__id .va-seal {
+    width: 42px;
+    height: 42px;
+    font-size: 16px;
+  }
+  .va-gallery__series, .va-gallery__sealed {
+    font-size: 12px;
+  }
+}
+@container (max-width: 335px) {
+  .va-gallery__face, .va-gallery__meta .va-code {
+    display: none;
+  }
+  .va-gallery__id {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 740px) {
+  :root:not([data-form]) .va-gallery {
+    --file: var(--index);
+    .va-gallery__index { bottom: 196px; }
+    .va-gallery__detail { left: auto; right: 24px; }
+  }
+}
+
+/* On a phone there is only one drawer in view. Reserve the top corner for audio. */
+:root[data-form^='phone'] .va-hud {
+  .va-gallery[data-view='focus'] .va-gallery__index,
+  .va-gallery[data-view='browse'] .va-gallery__detail {
+    display: none;
+  }
+  &[data-gallery='1'] :is(.va-audio, .va-nowplaying) {
+    left: auto;
+    right: var(--edge);
+  }
+  &[data-gallery='1'] .va-audio__pop {
+    left: auto;
+    right: 0;
+  }
+  &:has(.va-gallery[data-view='browse']:not(.va-hidden)) .va-audio {
+    top: 18px;
+    right: 20px;
+  }
+  &:has(.va-gallery[data-view='browse']:not(.va-hidden)) .va-nowplaying {
+    visibility: hidden;
+  }
+  .va-gallery__index {
+    inset: 0;
+    width: auto;
+    padding: 16px 16px max(14px, env(safe-area-inset-bottom));
+  }
+  .va-gallery__head {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 8px;
+  }
+  .va-gallery__top { display: contents; }
+  .va-gallery__close { width: 44px; padding: 0; }
+  .va-gallery__close :is(span, kbd) { display: none; }
+  .va-gallery__titles { display: flex; align-items: baseline; gap: 7px; }
+  .va-gallery__title { font-size: 21px; }
+  .va-gallery__count { font-size: 12px; }
+  @container (max-width: 320px) {
+    .va-gallery__titles { display: block; }
+    .va-gallery__title { font-size: 19px; }
+    .va-gallery__count { margin-top: 1px; }
+  }
+  .va-gallery__searchwrap { grid-column: 1 / -1; }
+  .va-gallery__search { height: 42px; }
+  .va-pill { height: 36px; }
+  .va-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    scrollbar-width: none;
+    gap: 10px 8px;
+    padding-inline: 4px;
+  }
+  .va-gallery__detail {
+    padding: 16px 18px calc(17px + env(safe-area-inset-bottom));
+    left: 0;
+    bottom: 0;
+    width: 100%;
+  }
+  .va-gallery__id .va-seal {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+  .va-gallery__nav {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    gap: 6px;
+    .va-key { min-height: 44px; padding: 0 6px; }
+    .va-ico--flip { scale: -1 1; }
+  }
+}
+@media (min-width: 540px) {
+  :root[data-form^='phone'] .va-hud .va-grid {
+    grid-template-columns: repeat(auto-fill, minmax(85px, 1fr));
+  }
+}
+:root[data-form='phone-landscape'] .va-hud {
+  .va-gallery__head {
+    grid-template-columns: 44px auto minmax(0, 1fr) 44px;
+  }
+  .va-gallery__searchwrap { grid-column: auto; }
+  .va-gallery__detail {
+    left: auto;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    right: 8px;
+    width: min(400px, 56vw);
+    padding-bottom: 16px;
+  }
+  @media (min-width: 560px) {
+    .va-gallery__filters { grid-template-columns: 4fr 5fr; }
+    .va-pill { flex-basis: auto; font-size: 12px; gap: 3px; }
+  }
+}
+@media (max-height: 600px) {
+  .va-gallery__detail { bottom: 12px; padding-block: 14px; }
+  .va-gallery__face { width: 42px; }
+  .va-gbar { padding-block: 2px; }
+  .va-gallery__det { row-gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The HUD's near-zero global transition still interpolates font-size during
+     measurement. The fitter needs the natural width in the same frame. */
+  .va-gallery .va-fit {
+    transition-property: none;
+  }
+  .va-gallery :is(.va-thumb, .va-key, .va-pill, .va-bioseal) {
+    transition: none;
+    transform: none !important;
+  }
+}

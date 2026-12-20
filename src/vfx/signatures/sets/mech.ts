@@ -90,6 +90,8 @@ function hudLines(
   o: { w: number; lineH: number; fill: string; halo: string; bg?: string; times: readonly number[] },
 ): THREE.Mesh[] {
   const n = lines.length;
+  // Keep the entire read-out above the card on a vertical table.
+  if (s.fx.camera.aspect < 1.28) s.p(-o.w / 2, 1.12 + n * o.lineH, 0.17, parent.position);
   const tex = canvasTex(
     s,
     (c, w, h) => {
@@ -724,8 +726,10 @@ const SET: SignatureSet = {
   'rocket-raccoon': (s) => {
     const g = frame(s, 0, -0.3, -0.26);
     const gun = new THREE.Group();
-    gun.position.x = 0.35;
-    gun.scale.setScalar(1.8);
+    const compact = s.fx.camera.aspect < 1.12;
+    const extension = compact ? 0.73 : 0.99;
+    gun.position.x = 0.27;
+    gun.scale.setScalar(compact ? 1.03 : 1.48);
     g.add(gun);
     const dark = solidMat(s, '#6B655E', { metal: 0.6, rough: 0.4, emissive: '#FF9A1F', emissiveIntensity: 0.06 });
     prop(s, new THREE.BoxGeometry(0.42, 0.15, 0.13), dark, undefined, gun);
@@ -746,7 +750,7 @@ const SET: SignatureSet = {
     }
     const scope = prop(s, new THREE.BoxGeometry(0.16, 0.05, 0.05), dark, undefined, gun);
     scope.position.set(-0.02, 0.105, 0);
-    s.tl.to(gun.position, { x: 1.45, duration: 0.12, ease: 'power3.out' }, 0);
+    s.tl.to(gun.position, { x: extension, duration: 0.12, ease: 'power3.out' }, 0);
     s.at(0.13, () => s.fx.sfx('ui_click', { volume: 0.4, rate: 0.75 }));
     s.tl.to(gun.rotation, { z: 0.08, duration: 0.04, yoyo: true, repeat: 1 }, 0.13);
     s.tl.to(coil.intensity, { value: 5, duration: 0.1, ease: 'power2.in' }, 0.14);
@@ -771,8 +775,8 @@ const SET: SignatureSet = {
       s.fx.sfx('mythic_explosion', { volume: 0.35, rate: 1.5 });
     });
     s.tl.to(coil.intensity, { value: 1.2, duration: 0.2 }, 0.26);
-    s.tl.to(gun.position, { x: 1.3, duration: 0.04, ease: 'power2.out' }, 0.24);
-    s.tl.to(gun.position, { x: 1.45, duration: 0.14, ease: 'power2.inOut' }, 0.28);
+    s.tl.to(gun.position, { x: extension - 0.18, duration: 0.04, ease: 'power2.out' }, 0.24);
+    s.tl.to(gun.position, { x: extension, duration: 0.14, ease: 'power2.inOut' }, 0.28);
     s.tl.to(gun.position, { x: 0.35, duration: 0.12, ease: 'power2.in' }, 0.56);
     s.drop(g, 0.66, 0.06);
   },

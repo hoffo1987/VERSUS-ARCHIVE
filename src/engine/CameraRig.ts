@@ -151,7 +151,7 @@ export const POSES: Record<PoseName, CameraPose> = {
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.55, PEDESTAL.z], fov: 42 },
   // the two slabs fill half the frame's height: the round's word over them, their counters under them
   showdown: { position: [0, 2.05, 6.1], target: [0, 1.2, 0.3], fov: 31 },
-  gallery: { position: [0, 3.2, 5.4], target: [0, 1.35, PEDESTAL.z], fov: 32 },
+  gallery: { position: [0, 3.2, 5.4], target: [0, 1.2, PEDESTAL.z], fov: 28.5 },
   victory: { position: [0, 7.5, 8.2], target: [0, 0.4, 0], fov: 40 },
   // a step back and up from the overview: both rows of both sides, the backboard and the key deck with room to spare
   swap: { position: [0, 11.9, 9.9], target: [0, -0.35, 0.25], fov: 41 },
@@ -168,7 +168,8 @@ export const POSE_APERTURE: Record<PoseName, number> = {
   reveal: 1.45,
   mythic: 1.6,
   showdown: 1.5,
-  gallery: 1.5,
+  // The lens-mounted cabinet shares the focus band with the slab.
+  gallery: 0.76,
   victory: 1,
   swap: 1,
 };
@@ -188,8 +189,8 @@ export const PORTRAIT_POSES: Record<PoseName, CameraPose> = {
   reveal: { position: [0, 4.6, 6.2], target: [0, 1.1, PEDESTAL.z], fov: 36 },
   mythic: { position: [0, 1.75, 4.4], target: [0, 1.5, PEDESTAL.z], fov: 44 },
   showdown: { position: [0, 2.6, 10.6], target: [0, 1.3, 0.3], fov: 50 },
-  // the slab between the sound key and the archive's card along the bottom edge (≈ 200 px, phone.css)
-  gallery: { position: [0, 2.6, 8.2], target: [0, 0.9, PEDESTAL.z], fov: 31 },
+  // the slab between the sound key and the archive's card along the bottom edge (≈ 200 px, gallery.css)
+  gallery: { position: [0, 2.6, 8.2], target: [0, 0.95, PEDESTAL.z], fov: 27.5 },
   victory: { position: [-10.5, 31.8, 0], target: [-2.68, 0, 0], fov: 47 },
   // the swap sheet holds 4 + 3 columns with the short names: the table moves up and leaves it ≈ 300 px
   swap: { position: [-10.75, 31.3, 0], target: [-5.09, 0, 0], fov: 47 },
@@ -328,6 +329,7 @@ export class CameraRig {
    */
   lensShift = 0;
   private shiftCur = 0;
+  private shiftGlide: { from: number; to: number } | null = null;
   current: PoseName = 'idle';
   /** Dutch angle in radians (camera roll), tweened by `dutch()`. */
   private roll = 0;
@@ -460,13 +462,18 @@ export class CameraRig {
   /** Smoothly move to a named pose or a custom pose. */
   goTo(
     pose: PoseName | CameraPose,
-    opts: { duration?: number; ease?: string } = {},
+    opts: { duration?: number; ease?: string; glideToShift?: number } = {},
   ): Promise<void> {
     if (typeof pose === 'string') this.current = pose;
     this.onNamed = typeof pose === 'string';
     this.posed ||= this.onNamed;
     this.stopAttract();
     this.tween?.kill();
+    this.shiftGlide = null;
+    if (opts.glideToShift !== undefined) {
+      this.lensShift = opts.glideToShift;
+      this.shiftGlide = { from: this.shiftCur, to: this.lensShift };
+    }
     const duration = opts.duration ?? 1.2;
     const vars = this.stateOf(pose);
     const arrived = new Promise<void>((resolve) => {
@@ -489,6 +496,7 @@ export class CameraRig {
 
   /** Jump instantly. */
   snap(pose: PoseName | CameraPose): void {
+    this.shiftGlide = null;
     if (typeof pose === 'string') this.current = pose;
     this.onNamed = typeof pose === 'string';
     this.posed ||= this.onNamed;
@@ -505,6 +513,7 @@ export class CameraRig {
    * phone-portrait shots are framed like `PORTRAIT_POSES` (exact fit to the portrait frame).
    */
   startAttract(programme: AttractProgramme): void {
+    this.shiftGlide = null;
     this.stopAttract();
     this.tween?.kill();
     const form = formFactor();
@@ -722,7 +731,16 @@ export class CameraRig {
 
     // lens shift (projection offset, so HUD projections stay consistent)
     const prev = this.shiftCur;
-    this.shiftCur += (this.lensShift - this.shiftCur) * (1 - Math.exp(-dt * 4));
+    const glide = this.shiftGlide;
+    if (glide && this.tween && this.lensShift === glide.to) {
+      // Cross the frame with the dolly. Leave the last stretch for the pedestal close-up.
+      const progress = THREE.MathUtils.smoothstep(this.tween.progress(), 0, 0.8);
+      this.shiftCur = THREE.MathUtils.lerp(glide.from, glide.to, progress);
+      if (progress === 1) this.shiftGlide = null;
+    } else {
+      this.shiftGlide = null;
+      this.shiftCur += (this.lensShift - this.shiftCur) * (1 - Math.exp(-dt * 4));
+    }
     if (Math.abs(this.shiftCur - this.lensShift) < 1e-4) this.shiftCur = this.lensShift;
     if (this.shiftCur !== prev || (this.shiftCur !== 0) !== (this.camera.view?.enabled ?? false)) {
       // setViewOffset() forces aspect = fullWidth / fullHeight (1 here) and clearViewOffset() never restores it:

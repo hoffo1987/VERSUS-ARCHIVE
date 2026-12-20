@@ -321,21 +321,21 @@ const SET: SignatureSet = {
     const ember = glowMat(s, '#FF6A2A', { intensity: 2.2, opacity: 0.4 });
     prop(s, new THREE.SphereGeometry(0.028, 12, 8), ember.material, [-0.172, 0, 0], hold);
     popIn(s, cig, 0, 0.14);
-    const tip = s.p(0.46, -0.52, 0.3);
+    const tip = s.p(0.46, -0.45, 0.3);
     // the drag: ember flares, then a slow exhale
     s.tl.to(ember.opacity, { value: 1, duration: 0.12, ease: 'power2.in' }, 0.04);
     s.tl.to(ember.intensity, { value: 4.2, duration: 0.12, ease: 'power2.in' }, 0.04);
     s.tl.to(ember.intensity, { value: 2.2, duration: 0.3 }, 0.2);
-    s.at(0.04, () => s.fx.light(tip, { color: '#FF6A2A', intensity: 8, attack: 0.1, duration: 0.45, distance: 2 }));
+    s.at(0.04, () => s.fx.light(tip, { color: '#FF6A2A', intensity: 2.3, attack: 0.08, duration: 0.34, distance: 1.6 }));
     sfx(s, 0.02, 'ui_click', 0.45, 0.75);
     s.at(0.18, () => smoke(s, tip, { color: ['#9A948C', '#6E6A64'], count: 8, spread: 0.05, size: [0.1, 0.18], rise: [0.25, 0.6], opacity: [0.2, 0.32] }));
     // three snipers lock on from the dark
-    const target = s.p(0.04, 0.2, 0.1);
+    const target = s.p(-0.31, 0.33, 0.1);
     const offs: [number, number][] = [[-0.07, 0.05], [0.06, 0.07], [0.0, -0.05]];
     const srcs = [s.p(-2.6, 1.6, 0.7), s.p(2.7, 1.25, 0.8), s.p(-0.4, 2.6, 0.6)];
     srcs.forEach((from, i) => {
       const t = 0.26 + i * 0.07;
-      const end = s.p(0.04 + offs[i]![0], 0.2 + offs[i]![1], 0.1);
+      const end = s.p(-0.31 + offs[i]![0], 0.33 + offs[i]![1], 0.1);
       s.at(t, () => {
         s.fx.beam(from, end, { color: '#FF2A2A', width: 0.01, duration: 0.6, intensity: 2.4, attack: 0.05 });
       });

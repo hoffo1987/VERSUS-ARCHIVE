@@ -523,7 +523,7 @@ const SET: SignatureSet = {
         for (let i = 0; i < n; i++) {
           const x = i * cw + cw / 2;
           rrect(c, x - cw * 0.38, h * 0.08, cw * 0.76, h * 0.84, cw * 0.3);
-          c.fillStyle = 'rgba(255,150,80,0.08)';
+          c.fillStyle = 'rgba(44,23,17,0.92)';
           c.fill();
           c.strokeStyle = 'rgba(200,210,220,0.75)';
           c.lineWidth = 4;
@@ -545,15 +545,15 @@ const SET: SignatureSet = {
     prop(s, new THREE.BoxGeometry(0.98, 0.05, 0.14), solidMat(s, '#4A3F36', { metal: 0.3, rough: 0.45 }), [0, -0.14, 0], g);
     prop(s, new THREE.BoxGeometry(1.0, 0.012, 0.15), solidMat(s, '#A68B5B', { metal: 0.85, rough: 0.3, emissive: '#A68B5B', emissiveIntensity: 0.25 }), [0, -0.112, 0], g);
     const tex = canvasTex(s, meter(rand()), 512, 0.25);
-    plate(s, g, tex, 0.94, 0.25, 'add');
-    popIn(s, g, 0, 0.16, 1, 'back.out(2)');
+    plate(s, g, tex, 0.94, 0.25, 'alpha');
+    popIn(s, g, 0, 0.16, 1.36, 'back.out(2)');
     for (const t of [0.05, 0.1, 0.15, 0.2]) {
       const str = rand();
       s.at(t, () => repaint(tex, meter(str)));
     }
     s.at(0.27, () => {
       repaint(tex, meter('1.048596'));
-      glint(s, g.position, { color: '#FFB070', size: 0.4 });
+      glint(s, g.position.clone().addScaledVector(s.right, 0.52), { color: '#FFB070', size: 0.23 });
       s.fx.light(g.position, { color: '#FF8A2A', intensity: 6, duration: 0.4 });
     });
     sfx(s, 0.02, 'stat_tick', 0.3, 1.2);
@@ -615,7 +615,7 @@ const SET: SignatureSet = {
     });
     s.tl.to(cube.position, { y: land.y + 0.07, duration: 0.07, yoyo: true, repeat: 1, ease: 'power1.out' }, 0.51);
     s.drop(cube, 0.92, 0.18);
-    word(s, 'THE CAKE IS A LIE', { t: 0.42, at: s.p(-1.5, -0.6, 0.15), w: 1.25, fill: '#FF6A4A', stroke: '#1A0F0C', font: 'mono', weight: 700, skew: -0.12, hold: 0.42 });
+    word(s, 'THE CAKE IS A LIE', { t: 0.42, at: s.p(0, 1.14, 0.15), w: 1.92, fill: '#FFA071', stroke: '#1A0F0C', font: 'mono', weight: 700, skew: -0.12, hold: 0.42 });
   },
 
   // Gordon Freeman — the crowbar: it cartwheels in from off-frame and bites into the pedestal beside him with a
@@ -695,7 +695,7 @@ const SET: SignatureSet = {
       s.fx.shake(0.1);
       smoke(s, F, { count: 6, spread: 0.15, opacity: [0.2, 0.3] });
     });
-    word(s, 'KIRYU-CHAAAN!', { t: 0.42, at: s.p(-0.6, 0.98, 0.2), w: 1.6, fill: '#D9B33A', stroke: '#151515', italic: true, skew: -0.2, hold: 0.45 });
+    word(s, 'KIRYU-CHAAAN!', { t: 0.42, at: s.p(0.31, 1.21, 0.2), w: 1.86, fill: '#FFDF5A', stroke: '#151515', italic: true, skew: -0.2, hold: 0.45 });
 
     // the dosu
     const knife = s.fx.add(new THREE.Group(), g);
@@ -871,7 +871,9 @@ const SET: SignatureSet = {
       text(c, 'SÌ, PROPRIO TU.', { x: w * 0.5, y: h * 0.66, size: h * 0.2, font: 'display', fill: '#111111', skew: -0.08, maxWidth: w * 0.8 });
       path(c, 'M0 3 C0 0 4 0 4 3 C4 0 8 0 8 3 C8 6 4 8 4 10 C4 8 0 6 0 3 Z', { x: w * 0.85, y: h * 0.16, scale: 4.5, fill: '#B5121B' });
     };
-    const cap = emblem(s, caption, { t: 0.3, w: 1.05, aspect: 0.42, px: 512, at: s.p(1.08, 0.5, 0.12), blend: 'alpha', hold: 0.5, pop: 0.14 });
+    const cap = emblem(s, caption, { t: 0.3, w: 1.4, aspect: 0.42, px: 512,
+      at: s.fx.camera.aspect < 0.81 ? s.p(0.25, 1.32, 0.12) : s.p(1.29, 0.54, 0.12),
+      blend: 'alpha', hold: 0.5, pop: 0.14 });
     cap.mesh.rotation.z = -0.06;
     sfx(s, 0.3, 'ui_hover', 0.4, 0.9);
   },
@@ -1201,7 +1203,7 @@ const SET: SignatureSet = {
         c.fill();
       });
     };
-    const g = rig(s, s.p(1.15, -0.3, 0.12));
+    const g = rig(s, s.p(s.fx.camera.aspect < 0.78 ? 0.89 : 1.15, -0.3, 0.12));
     plate(s, g, canvasTex(s, wheel, 512), 1.1, 1, 'alpha', 0.95);
     const ov = plate(s, g, canvasTex(s, hot, 512), 1.1, 1, 'add', 0);
     ov.mesh.position.z = 0.005;

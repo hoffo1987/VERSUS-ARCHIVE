@@ -7,7 +7,7 @@ import {
 import { DEVICE } from '../../../engine/device';
 import { n2 } from '../../../engine/noise';
 import { SHOT_TIME } from './blocking';
-import { fibres, GUIDE_POINTS, makeGroomSolver, type Guide } from './groom';
+import { fibres, GUIDE_POINTS, makeGroomSolver, type ForeheadLight, type Guide } from './groom';
 import { mulberry32 } from '../../../game/pool';
 import type { FxScope } from '../../VFXManager';
 
@@ -37,7 +37,7 @@ function groom() {
   // from that same guide. Each family shares phase and initial direction.
   function lock(radius: number, release: number, ...guide: Point[]) {
     const curve = new THREE.CatmullRomCurve3(guide.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-    const strandCount = radius < 2 ? DEVICE.handheld ? 2 : 5 : DEVICE.handheld ? 8 : 21;
+    const strandCount = radius < 2 ? DEVICE.handheld ? 2 : 6 : DEVICE.handheld ? 9 : 26;
     const steps = (guide.length - 1) * (DEVICE.handheld ? 6 : 10);
     const phase = random() * tau;
     const undercoat = guide[0][2] < 0;
@@ -45,8 +45,8 @@ function groom() {
     const row = guides.push({ path: curve, phase, give: release * rate, radius }) - 1;
     for (let k = 0; k < strandCount; k++) {
       const free = k >= (DEVICE.handheld ? 5 : 12) || radius < 2;
-      const halfWidth = free ? 0.177 + random() ** 3 * 0.19 : k === 0 ? radius * 0.542
-        : k === 1 ? radius * 0.361 : radius * (0.055 + 0.116 * random());
+      const halfWidth = free ? 0.139 + random() ** 3 * 0.117 : k === 0 ? radius * 0.469
+        : k === 1 ? radius * 0.283 : radius * (0.033 + 0.077 * random());
       const length = k ? 0.77 + 0.23 * random() : 1;
       const seed = random();
       const roll = jitter(0.74);
@@ -86,9 +86,9 @@ function groom() {
         binormal.crossVectors(direction, axis).normalize();
         const invStep = Math.min(115, 2000 * (GUIDE_POINTS - 1) * length / steps
           / Math.max(0.1, samples[Math.min(i + 1, steps)].distanceTo(samples[Math.max(i - 1, 0)])));
-        const angle = roll + (free ? 0.29 : 0.54) * Math.sin(9 * u + azimuth);
+        const angle = roll + (free ? 0.24 : 0.446) * Math.sin(9 * u + azimuth);
         const taper = (0.47 + 0.53 * smooth(u, 0, 0.17)) * (1 - smooth(u, free ? 0.79 : 0.49, 1));
-        const narrow = k < 2 && !free ? 1 - 0.64 * smooth(u, 0.275, 0.68) : 1;
+        const narrow = k < 2 && !free ? 1 - 0.71 * smooth(u, 0.208, 0.63) : 1;
         const size = halfWidth * (0.02 + taper) * narrow * (1 + 0.14 * Math.sin(14 * u + phase));
         for (const sign of [-1, 1]) {
           vertex.copy(point).addScaledVector(axis, sign * size * Math.cos(angle))
@@ -239,6 +239,39 @@ function groom() {
         [side(173), root - 176 + drift, z - 158]);
     }
   }
+  // Shorter underlayer clinging to the nape. It stays behind as the
+  // longer locks take the full pressure of the wind in the reverse shot.
+  for (let i = -6; i <= 6; i++) {
+    const x = 13 * i + jitter(4), dz = 0.0032 * x * x;
+    const h = jitter(19);
+    lock(4.5 + 2.4 * random(), 0.167 + 0.126 * random(),
+      [x * 0.71, 72, -76 + dz], [x, 74, -124 + dz],
+      [x + 14, 43, -138 + dz], [x - 11, 5, -158 + dz],
+      [x + 2, -24 + h * 0.31, -172 + dz], [x + 23, -61, -163 + dz],
+      [x + 5, -92, -164 + dz], [x - 7, -125 + h, -183 + dz],
+      [x + 26, -141 + h, -189 + dz], [x + 19, -152 + h, -177 + dz]);
+  }
+  // A low layer grows behind the temples and runs to the shoulder.
+  // Vary the cut and turn of each lock. The inner curls stay heavy, the
+  // free ends on the leeward side can stream well past the silhouette.
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < (sign > 0 ? 7 : 9); i++) {
+      const w = i / 8;
+      const x = (n: number) => sign * (n + 16 * Math.sin(i * 3.25 + 0.73));
+      const z = 29 - 91 * w, fall = jitter(29);
+      const drift = 11 + 42 * w;
+      const sweep = jitter(16);
+      lock(3.21 + random() * 2.67, 0.48 + 0.64 * w,
+        [sign * 73, 82 - w * 53, z], [x(101), 65 - w * 41, z + 4],
+        [x(117), 32, z - 11], [x(115 + sweep), -8, z - 28],
+        [x(141 + 0.46 * sweep), -51, z - 41],
+        [x(119 + drift), -75 + fall, z - 65],
+        [x(94 + drift), -112, z - 73], [x(115 + drift), -157 + fall, z - 94],
+        [x(148 + drift), -171 + fall, z - 88],
+        [x(152 + drift - sweep), -213 + fall, z - 72],
+        [x(121 + drift), -233 + fall, z - 89], [x(111 + drift), -219 + fall, z - 116]);
+    }
+  }
   const geometry = new THREE.BufferGeometry();
   for (let i = 1; i < guideUV.length; i += 2) guideUV[i] /= guides.length;
   geometry.setAttribute('lattice', new THREE.Float32BufferAttribute(guideUV, 2));
@@ -256,9 +289,9 @@ function groom() {
 
 /** Wind follows the length of the lock. The portion still against the scalp
  * is pinned. Longer lengths stretch down the back, then swing to his left. */
-export function createHair(fx: FxScope, head: THREE.Object3D) {
+export function createHair(fx: FxScope, head: THREE.Object3D, forehead: ForeheadLight) {
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({
-    side: THREE.DoubleSide, fog: false, alphaTest: 0.42,
+    side: THREE.DoubleSide, fog: false, alphaTest: 0.349,
   }));
   const motion = uniform(new THREE.Vector4());
   const last = uniform(new THREE.Vector4());
@@ -266,10 +299,10 @@ export function createHair(fx: FxScope, head: THREE.Object3D) {
   const s = uv().x;
   const lock = attribute('lock', 'vec4');
   const seed = fract(lock.w);
-  const fineHair = smoothstep(1, 2, lock.w);
+  const fineHair = smoothstep(1.71, 2, lock.w);
   const strand = attribute('hairTangent', 'vec4');
   const { geometry, guides } = groom();
-  const solver = makeGroomSolver(fx, guides);
+  const solver = makeGroomSolver(fx, guides, forehead);
   const control = attribute('lattice', 'vec2');
   const free = smoothstep(0.23, 0.99, s).mul(lock.y);
   // Transport the original cross-section on the deformed tangent. Without
@@ -283,7 +316,7 @@ export function createHair(fx: FxScope, head: THREE.Object3D) {
   const toEye = eye.sub(positionGeometry.sub(side));
   const scale = cameraProjectionMatrix.mul(vec4(0, 1, 0, 0)).y.mul(screenSize.y);
   const radius = length(side);
-  const footprint = length(toEye).mul(2.27).div(scale);
+  const footprint = length(toEye).mul(2.41).div(scale);
   const thickness = footprint.max(radius);
   const coverage = vertexStage(radius.div(thickness.max(0.000001)));
   const spread = vec2(0.5 / GUIDE_POINTS, 0);
@@ -296,7 +329,7 @@ export function createHair(fx: FxScope, head: THREE.Object3D) {
   const flow = (state: Motion, table: THREE.DataTexture, direction: V3) => {
     const phase = s.mul(13).sub(state.x.mul(5.1)).add(lock.x);
     const curl = sin(phase).add(sin(phase.mul(1.84).add(seed)).mul(0.4));
-    const flutter = state.y.mul(0.009).add(0.0034).mul(free).mul(fineHair.mul(0.83).add(0.24));
+    const flutter = state.y.mul(0.0096).add(0.00376).mul(free).mul(fineHair.mul(0.83).add(0.24));
     const deflection = texture(table, control).level(float(0)).xyz;
     const k = cross(strand.xyz, direction);
     const delta = cross(k, side);
@@ -322,7 +355,10 @@ export function createHair(fx: FxScope, head: THREE.Object3D) {
   const comb = texture(fibres, vec2(line.mul(0.472).add(0.5).clamp(0, 1).add(lane).mul(0.25), s)).bias(float(-0.88));
   const bundle = n2(vec2(line.mul(4).add(lock.x), s.mul(2.8)));
   const fibre = mix(comb.r.mul(1.89).sub(0.73), bundle.mul(0.79), fineHair);
-  const edge = abs(v);
+  // On MSAA the fragment centre may be outside a sub-pixel triangle.
+  // Never extrapolate the high powers in the edge lobe or the blend
+  // weight beyond the two sides of the physical strand.
+  const edge = abs(v).min(1);
   const middle = smoothstep(1, 1.01, lock.w).mul(fineHair.oneMinus());
   const density = smoothstep(0.98, 0.449, edge).mul(0.77).add(0.23);
   const body = edge.pow(3).oneMinus().mul(0.29).add(comb.a.mul(0.889)).add(bundle.mul(0.14)).mul(density);
@@ -333,7 +369,8 @@ export function createHair(fx: FxScope, head: THREE.Object3D) {
   const split = smoothstep(-0.095, 0.064, positionLocal.x);
   const reverse = motion.z;
   const open = smoothstep(0.075, 0.157, abs(positionLocal.x).add(height.max(0).mul(0.48)))
-    .max(smoothstep(0.098, 0.153, height));
+    .max(smoothstep(0.098, 0.153, height))
+    .max(smoothstep(-0.109, -0.164, positionLocal.z).mul(reverse).mul(0.496));
   const light = mix(vec3(0.24, 0.34, 0.53), vec3(1.38, 0.61, 0.22), split);
   const rim = mix(light, vec3(1.57, 0.74, 0.292), heat.max(reverse));
 
@@ -345,47 +382,49 @@ export function createHair(fx: FxScope, head: THREE.Object3D) {
   const angle = dot(tangent, half).add(bundle.mul(0.14)).add(comb.g.sub(0.5).mul(0.34));
   const gloss = exp(angle.mul(angle).mul(-66));
   const reflected = exp(angle.add(0.19).mul(angle.add(0.19)).mul(-11));
-  const diffuse = vec3(0.061, 0.028, 0.013).mul(reflected.add(0.87)).mul(heat.mul(0.31).add(1));
+  const diffuse = vec3(0.079, 0.039, 0.019).mul(reflected.add(0.87)).mul(heat.mul(0.31).add(1));
   const halo = open.mul(heat.mul(0.47).add(reverse.mul(0.34)).add(0.24))
-    .mul(fineHair.mul(0.65).add(reflected.mul(0.18)).add(edge.pow(4).mul(0.36)).add(0.047));
+    .mul(fineHair.mul(0.644).add(reflected.mul(0.18)).add(edge.pow(4).mul(0.36)).add(0.047));
   const sheen = gloss.mul(0.213).add(reflected.mul(0.052)).mul(open.add(0.36));
   const sunward = positionLocal.x.mul(reverse.mul(2).sub(1));
   const sunset = smoothstep(0.098, 0.193, sunward).mul(smoothstep(-0.186, 0.067, height));
   const reflection = dot(tangent, view.add(vec3(-0.69, 0.43, -0.42)).normalize());
   const glint = exp(reflection.mul(reflection).mul(-30));
-  const transmission = vec3(1.53, 0.693, 0.227).mul(sunset)
-    .mul(glint.mul(0.32).add(fineHair.mul(0.97)).add(edge.pow(6).mul(0.106)).add(0.041));
+  const transmission = vec3(1.42, 0.702, 0.305).mul(sunset)
+    .mul(glint.mul(0.32).add(fineHair.mul(0.994)).add(edge.pow(6).mul(0.106)).add(0.041));
   // Forward scatter at the feathered edges. A warm floor behind the
   // ear keeps individual fibres legible against a sunlit background.
   const dawn = open.mul(smoothstep(0.28, 0.79, s)).mul(sunward.mul(3).add(0.52).clamp(0, 1));
-  const bleed = vec3(0.226, 0.092, 0.032).mul(dawn).mul(fineHair.add(0.75)).mul(edge.add(0.45));
+  const bleed = vec3(0.268, 0.117, 0.039).mul(dawn).mul(fineHair.add(0.75)).mul(edge.add(0.45));
   // A secondary, narrower lobe travels across fibres within the lock.
   // Leave the spaces between the lit threads dark in the counterlight.
   const skew = angle.add(comb.b.sub(0.682).mul(0.68)).sub(0.062);
   const lobe = exp(skew.mul(skew).mul(-133)).mul(smoothstep(0.29, 0.76, comb.r));
-  const shine = vec3(1.33, 0.868, 0.39).mul(lobe).mul(open.mul(0.56).add(0.14))
+  const shine = vec3(1.134, 0.757, 0.384).mul(lobe).mul(open.mul(0.56).add(0.14))
     .mul(fineHair.mul(-0.51).add(1)).mul(heat.mul(0.65).add(0.74));
-  const plume = comb.a.mul(0.67).add(0.483).mul(comb.r.mul(0.92).add(0.697));
+  const plume = comb.a.mul(0.57).add(0.583).mul(comb.r.mul(1.04).add(0.68));
   const lightPath = vertexStage(texture(solver.map, control).level(float(0)).w);
-  const tinted = vec3(0.441, 0.384, 0.321).add(vec3(0.694, 0.68, 0.653).mul(lightPath));
-  const shafts = transmission.mul(1.073).add(rim.mul(halo.mul(0.81).add(sheen)));
+  const tinted = vec3(0.438, 0.413, 0.363).add(vec3(0.636, 0.643, 0.623).mul(lightPath));
+  const shafts = transmission.mul(1.027).add(rim.mul(halo.mul(0.81).add(sheen)));
   mat.colorNode = diffuse.add(shafts).mul(scatter.mul(roots)).mul(mix(plume, 1, fineHair))
-    .add(shine).add(bleed.mul(0.746)).mul(tinted);
+    .add(shine).add(bleed.mul(0.746)).mul(tinted).mul(reverse.mul(0.217).add(1));
 
   // Subpixel flyaways use continuous coverage instead of a binary cutout.
   // The root fades from the photographed hairline to an opaque length, so
   // intersection with the round forehead cannot leave a row of dark wedges.
+  // Keep the surviving tips on the same focus plane as their roots.
+  // Below the coverage threshold, leave the background depth untouched.
   const thin = fx.track(new THREE.MeshBasicNodeMaterial({
-    side: THREE.DoubleSide, fog: false, transparent: true, alphaTest: 0.031, depthWrite: true, forceSinglePass: true,
+    side: THREE.DoubleSide, fog: false, transparent: true, alphaTest: 0.027, depthWrite: true, forceSinglePass: true,
   }));
   thin.positionNode = mat.positionNode;
-  thin.colorNode = mat.colorNode;
+  thin.colorNode = mat.colorNode.clamp(0, 3.8);
   const contact = smoothstep(0.036, 0.147, s.add(fibre.mul(0.026)));
   const strandAlpha = edge.mul(edge).oneMinus().mul(seed.mul(0.38).add(0.43))
     .mul(smoothstep(0.02, 0.23, s)).mul(smoothstep(1, 0.77, s));
   const taper = smoothstep(0.997, 0.51, s).mul(0.79).add(0.21);
-  const clump = mix(smoothstep(0.24, 0.91, body), comb.a.mul(0.78).mul(density), middle).mul(taper);
-  thin.opacityNode = mix(clump.mul(contact), strandAlpha.mul(1.28).mul(coverage.pow(0.756)), fineHair);
+  const clump = mix(smoothstep(0.216, 0.85, body), comb.a.mul(0.964).mul(density), middle).mul(taper);
+  thin.opacityNode = mix(clump.mul(contact), strandAlpha.mul(1.27).mul(coverage.clamp(0, 1).pow(0.727)), fineHair).clamp(0, 1);
   const hair = new THREE.Mesh(geometry, [mat, thin]);
   hair.frustumCulled = false;
   head.add(hair);

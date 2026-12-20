@@ -4,6 +4,11 @@ Real sound effects only (zero procedural synthesis). Each file was trimmed, clea
 
 | key | clip | licence | attribution | source |
 |---|---|---|---|---|
+| ui_title_duel | Feint, hook and padded glove impact | CC0-1.0 | Kenney (Impact Sounds, RPG Audio) and [Micro Pack – Organic Wooshes](https://cc0-sounds.exi.software/collection/micro%20pack%20-%20organic%20wooshes/) | https://kenney.nl/assets/impact-sounds |
+| ui_title_cpu | Servo and two-note robot greeting | CC0-1.0 | Kenney (Digital Audio and Interface Sounds) | https://kenney.nl/assets/digital-audio |
+| ui_title_online | Satellite uplink, moving pulse and acknowledgement | CC0-1.0 | Kenney (Sci-fi Sounds, Digital Audio and Interface Sounds) | https://kenney.nl/assets/sci-fi-sounds |
+| ui_title_archive | Card fan, unlocking clasp and foil reveal | CC0-1.0 | Kenney (Casino Audio, RPG Audio and Interface Sounds) | https://kenney.nl/assets/casino-audio |
+| ui_title_manual | Page flutter and golden cup chimes | CC0-1.0 | Kenney (RPG Audio, Impact Sounds and Interface Sounds) and [BB – Books, Paper, Writing](https://cc0-sounds.exi.software/collection/bb%20-%20books%2C%20paper%2C%20writing%20%28jan%202021%29/) | https://kenney.nl/assets/rpg-audio |
 | ui_hover | On or off light switch tap | Mixkit-Free | "On or off light switch tap", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree) | https://mixkit.co/free-sound-effects/click/ |
 | ui_hover_2 | Typewriter soft click | Mixkit-Free | "Typewriter soft click", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree) | https://mixkit.co/free-sound-effects/click/ |
 | ui_hover_3 | Old camera shutter click | Mixkit-Free | "Old camera shutter click", Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree) | https://mixkit.co/free-sound-effects/camera/ |

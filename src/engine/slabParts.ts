@@ -166,6 +166,12 @@ function shapeOf(w: number, h: number, k: Corner, crest: CutCrest | null = null)
   return s;
 }
 
+/** Path down the middle of the metal rim, including the actual corner cuts and crest. */
+export function slabRimPath(rarity: Rarity, border = 0.021): THREE.Path {
+  const c = CREST[rarity];
+  return shapeOf(W - border * 2, H - border * 2, inset(CORNER[rarity], border), c && { ...c, segments: 24 });
+}
+
 function holeOf(w: number, h: number, cy: number, r = 0.012): THREE.Path {
   const p = new THREE.Path();
   trace(p, w, h, { kind: 'round', r }, 0, cy);

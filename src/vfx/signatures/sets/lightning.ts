@@ -623,9 +623,9 @@ const SET: SignatureSet = {
     s.at(0.3, () => {
       burst(s, { count: 18, at: neck, spread: 0.02, velocity: { dir: [0, 1, 0], cone: 0.5, speed: [1.2, 2.4] }, life: [0.3, 0.55], size: [0.015, 0.03], color: ['#7CFF5A', '#C8FFB0'], gravity: 5, drag: 0.8, shape: 'dot', intensity: [2, 3] });
       glint(s, neck, { color: '#DFFFD0', size: 0.3 });
-      s.fx.light(neck, { color: '#7CFF5A', intensity: 8, duration: 0.45, distance: 3 });
+      s.fx.light(neck, { color: '#7CFF5A', intensity: 3.7, duration: 0.41, distance: 2 });
     });
-    word(s, '10.000.000.000%', { t: 0.14, where: 'above', w: 1.45, fill: '#EFFFE6', stroke: '#2F6B1E', italic: true, skew: -0.12, hold: 0.45, halo: '#7CFF5A' });
+    word(s, '10.000.000.000%', { t: 0.14, where: 'above', w: 1.8, fill: '#EFFFE6', stroke: '#2F6B1E', italic: true, skew: -0.12, hold: 0.45 });
     sfx(s, 0.3, 'mythic_glass', 0.22, 1.7);
     s.drop(flask, 0.66, 0.2);
   },
@@ -664,7 +664,7 @@ const SET: SignatureSet = {
       streaks(s, s.p(0, -0.38, 0.3), s.right, { color: ['#FFE27A', '#FFFFFF'], count: 18, spread: [0.9, 0.06, 0.05] });
       sparks(s, s.p(1.35, -0.44, 0.3), { color: ['#FFD447', '#FFF8D0'], count: 14, dir: s.right, cone: 0.9, speed: [2, 5] });
       s.fx.light(s.p(0, -0.4, 0.5), { color: '#FFD447', intensity: 14, duration: 0.35, distance: 4 });
-      s.fx.flash('#FFE9A8', 0.14, 0.18);
+      s.fx.flash('#FFE9A8', 0.042, 0.1);
     });
     // ...and the blade clicks home in its sheath
     s.at(T + 0.3, () => glint(s, s.p(1.0, -0.62, 0.3), { color: '#FFF2C0', size: 0.26 }));
@@ -1310,9 +1310,9 @@ const SET: SignatureSet = {
     s.at(0.24, () => sparks(s, hub, { color: ['#BFE6FF', '#FFFFFF'], count: 8, speed: [1, 2.4] }));
     // 88 mph
     s.at(0.34, () => {
-      s.fx.flash('#DDF0FF', 0.18, 0.22);
+      s.fx.flash('#DDF0FF', 0.045, 0.15);
       glint(s, hub, { color: '#DDF0FF', size: 0.5 });
-      s.fx.light(hub, { color: '#BFE6FF', intensity: 14, duration: 0.3, distance: 4 });
+      s.fx.light(hub, { color: '#BFE6FF', intensity: 6.4, duration: 0.25, distance: 3 });
     });
     // twin fire tracks, run right after the flash peak and left burning on the stone (scorch under the flames)
     const T0 = 0.45;

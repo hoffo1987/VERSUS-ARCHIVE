@@ -87,11 +87,39 @@ export interface Setting {
   drift: number;
 }
 
-type Effect = Stroke | Scatter | Dial | Fan | Setting
+/** A reflection travelling along the bevel. Marks run clockwise round the face:
+ * 0 top, 1 upper right, 2 right, 3 lower right, 4 foot, 5 lower left, 6 left, 7 upper left.
+ * Fractions land between marks. The direction is explicit, e.g. 7 → 9 crosses the title. */
+export interface Rim {
+  kind: 'rim';
+  at: number;
+  span: number;
+  from: number;
+  to: number;
+  tone: Tone;
+  finish: 'star' | 'blade' | 'ember' | 'frost' | 'prism' | 'spark' | 'pixel' | 'ink' | 'silk';
+  power: number;
+}
+
+/** A mask for the light behind a Cult or Rare. Both paths use the same coordinates
+ * as the card. Closed shapes block the light, open lines catch the highlight. */
+export interface Gobo {
+  kind: 'gobo';
+  at: number;
+  tint: `#${string}`;
+  x: number;
+  y: number;
+  drift: number;
+  shade: string;
+  edge: string;
+}
+
+type Effect = Stroke | Scatter | Dial | Fan | Setting | Rim | Gobo
   | { kind: 'strike'; at: number; point: Point; power: number; tone: Tone }
   | { kind: 'print'; at: number; line: string; x: number; y: number; width: number; tilt: number }
   | { kind: 'echo'; at: number; life: number; tone: Tone; offset: Point; twist: number }
   | { kind: 'shock'; at: number; power: number; tone: Tone; x: number; z: number }
+  | { kind: 'fracture'; at: number; x: number; z: number; radius: number; tone: Tone }
   | { kind: 'pulse'; at: number; point: Point; tone: Tone; size: number }
   | { kind: 'bolt'; at: number; a: Point; b: Point; tone: Tone; power: number }
   | { kind: 'sound'; at: number; id: SfxKey; rate: number; volume: number }
@@ -159,6 +187,9 @@ export const echo = (at: number, life: number, tone: Tone, offset: Point = [0, 0
   ({ kind: 'echo', at, life, tone, offset, twist });
 export const shock = (at: number, power = 1, tone: Tone = 'main', x = 0, z = 0): Effect =>
   ({ kind: 'shock', at, power, tone, x, z });
+/** A transient network of fissures on the pedestal, centred under the strike. */
+export const fracture = (at: number, [x, z]: [number, number], radius: number, tone: Tone): Effect =>
+  ({ kind: 'fracture', at, x, z, radius, tone });
 export const pulse = (at: number, point: Point, size: number, tone: Tone): Effect =>
   ({ kind: 'pulse', at, point, tone, size });
 export const bolt = (at: number, a: Point, b: Point, tone: Tone, power = 1): Effect =>
@@ -177,6 +208,10 @@ export const fan = (at: number, form: Fan['form'], point: Point, angle: number, 
   ({ kind: 'fan', at, form, point, angle, spread, reach, tone, count });
 export const strike = (at: number, point: Point, tone: Tone, power = 1): Effect =>
   ({ kind: 'strike', at, point, tone, power });
+export const rim = (at: number, span: number, from: number, to: number, tone: Tone, finish: Rim['finish'], power = 1): Rim =>
+  ({ kind: 'rim', at, span, from, to, tone, finish, power });
+export const gobo = (tint: Gobo['tint'], x: number, y: number, drift: number, shade: string, edge = ''): Gobo =>
+  ({ kind: 'gobo', at: 0, tint, x, y, drift, shade, edge });
 
 /** Brief world behind the action. The distant source of light and near drift are in card units. */
 export const scene = (sky: Setting['sky'], ground: Setting['ground'], dusk: Setting['dusk'], glow: Setting['glow'],

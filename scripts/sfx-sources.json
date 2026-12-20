@@ -1,5 +1,103 @@
 [
   {
+    "key": "ui_title_duel",
+    "title": "Feint, hook and padded glove impact",
+    "url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg",
+    "pageUrl": "https://kenney.nl/assets/impact-sounds",
+    "license": "CC0-1.0",
+    "attribution": "Kenney (Impact Sounds, RPG Audio) and [Micro Pack – Organic Wooshes](https://cc0-sounds.exi.software/collection/micro%20pack%20-%20organic%20wooshes/)",
+    "highpass": 45,
+    "fadeOut": 0.116,
+    "driveDb": 1.3,
+    "layers": [
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/handleSmallLeather.ogg", "duration": 0.25, "delay": 0, "rate": 1.17, "highpass": 200, "lowpass": 6000, "fadeOut": 0.06, "pan": -0.22, "gainDb": -2},
+      {"url": "https://cc0-sounds.exi.software/sounds/Micro%20Pack%20-%20Organic%20Wooshes/Classic%20Swish%201.wav", "duration": 0.26, "delay": 0.079, "rate": 0.81, "highpass": 88, "lowpass": 7600, "fadeOut": 0.06, "pan": -0.32, "panEnd": -0.06, "gainDb": 1},
+      {"url": "https://cc0-sounds.exi.software/sounds/Micro%20Pack%20-%20Organic%20Wooshes/Swish%201.wav", "duration": 0.26, "delay": 0.292, "rate": 0.74, "highpass": 76, "lowpass": 7100, "fadeOut": 0.06, "pan": 0.36, "panEnd": 0.04, "gainDb": 0},
+      {"url": "https://cc0-sounds.exi.software/sounds/Micro%20Pack%20-%20Organic%20Wooshes/Gentle%20Swish.wav", "duration": 0.29, "delay": 0.517, "rate": 0.88, "highpass": 90, "lowpass": 6200, "fadeOut": 0.06, "gainDb": 10},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_impactsounds/Audio/impactPunch_heavy_002.ogg", "duration": 0.36, "delay": 0.674, "rate": 0.91, "highpass": 38, "lowpass": 2950, "fadeOut": 0.13, "gainDb": -12},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/bookClose.ogg", "duration": 0.22, "delay": 0.646, "rate": 1.14, "highpass": 130, "lowpass": 8400, "fadeOut": 0.056, "gainDb": -9},
+      {"url": "https://cc0-sounds.exi.software/sounds/Micro%20Pack%20-%20Organic%20Wooshes/Thunk%201.wav", "duration": 0.25, "delay": 0.652, "rate": 1.1, "highpass": 295, "lowpass": 9700, "fadeOut": 0.052, "gainDb": 1},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_impactsounds/Audio/impactBell_heavy_000.ogg", "duration": 0.73, "delay": 0.734, "rate": 1.82, "highpass": 555, "lowpass": 4400, "fadeOut": 0.21, "gainDb": -23}
+    ]
+  },
+  {
+    "key": "ui_title_cpu",
+    "title": "Servo and two-note robot greeting",
+    "url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/toggle_003.ogg",
+    "pageUrl": "https://kenney.nl/assets/digital-audio",
+    "license": "CC0-1.0",
+    "attribution": "Kenney (Digital Audio and Interface Sounds)",
+    "highpass": 105,
+    "fadeOut": 0.085,
+    "driveDb": 0,
+    "layers": [
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/toggle_003.ogg", "duration": 0.134, "delay": 0, "rate": 0.87, "highpass": 210, "lowpass": 5200, "fadeOut": 0.032, "gainDb": -10},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/open_001.ogg", "duration": 0.14, "delay": 0.076, "rate": 1.21, "highpass": 370, "lowpass": 5400, "fadeOut": 0.03, "pan": 0.07, "gainDb": -7},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_digitalaudio/Audio/pepSound1.ogg", "duration": 0.375, "delay": 0.137, "rate": 1.12, "highpass": 160, "lowpass": 4120, "fadeOut": 0.085, "pan": -0.055, "gainDb": -8},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_digitalaudio/Audio/pepSound3.ogg", "duration": 0.342, "delay": 0.376, "rate": 1.23, "highpass": 160, "lowpass": 4100, "fadeOut": 0.082, "pan": 0.14, "gainDb": -9},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/question_002.ogg", "duration": 0.27, "delay": 0.678, "rate": 0.87, "highpass": 100, "lowpass": 4300, "fadeOut": 0.04, "pan": 0.18, "gainDb": -16}
+    ]
+  },
+  {
+    "key": "ui_title_online",
+    "title": "Satellite uplink, moving pulse and acknowledgement",
+    "url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/glitch_002.ogg",
+    "pageUrl": "https://kenney.nl/assets/sci-fi-sounds",
+    "license": "CC0-1.0",
+    "attribution": "Kenney (Sci-fi Sounds, Digital Audio and Interface Sounds)",
+    "highpass": 85,
+    "fadeOut": 0.105,
+    "driveDb": 0,
+    "layers": [
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/glitch_002.ogg", "duration": 0.026, "delay": 0, "rate": 1.08, "highpass": 500, "lowpass": 6300, "fadeOut": 0.007, "pan": -0.21, "gainDb": -14},
+      {"url": "https://cc0-sounds.exi.software/sounds/sci-fi-sounds/Audio/forceField_001.ogg", "duration": 0.818, "delay": 0.018, "rate": 1.12, "highpass": 60, "lowpass": 1300, "fadeOut": 0.3, "pan": -0.17, "panEnd": 0.23, "gainDb": -17},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_digitalaudio/Audio/phaseJump2.ogg", "duration": 0.246, "delay": 0.091, "rate": 1.47, "highpass": 220, "lowpass": 5700, "fadeOut": 0.055, "pan": -0.26, "gainDb": -10},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/maximize_008.ogg", "duration": 0.222, "delay": 0.3, "rate": 0.63, "highpass": 100, "lowpass": 5300, "fadeOut": 0.077, "pan": -0.37, "panEnd": 0.37, "gainDb": -13},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/maximize_008.ogg", "duration": 0.22, "delay": 0.51, "rate": 0.85, "highpass": 120, "lowpass": 5800, "fadeOut": 0.065, "pan": -0.14, "panEnd": 0.35, "gainDb": -18},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/select_003.ogg", "duration": 0.33, "delay": 0.886, "rate": 0.79, "highpass": 220, "lowpass": 5200, "fadeOut": 0.1, "pan": 0.28, "gainDb": -11},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/glass_001.ogg", "duration": 0.196, "delay": 0.907, "rate": 0.62, "highpass": 415, "lowpass": 5520, "fadeOut": 0.053, "pan": 0.26, "gainDb": -14}
+    ]
+  },
+  {
+    "key": "ui_title_archive",
+    "title": "Card fan, unlocking clasp and foil reveal",
+    "url": "https://cc0-sounds.exi.software/sounds/kenney_casinoaudio/Audio/cardFan1.ogg",
+    "pageUrl": "https://kenney.nl/assets/casino-audio",
+    "license": "CC0-1.0",
+    "attribution": "Kenney (Casino Audio, RPG Audio and Interface Sounds)",
+    "highpass": 90,
+    "fadeOut": 0.112,
+    "driveDb": 1.1,
+    "layers": [
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_casinoaudio/Audio/cardFan1.ogg", "duration": 0.58, "delay": 0, "rate": 1.38, "highpass": 145, "lowpass": 7800, "fadeOut": 0.059, "pan": -0.19, "panEnd": 0.25, "gainDb": -8},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/metalClick.ogg", "duration": 0.267, "delay": 0.045, "rate": 1.35, "highpass": 244, "lowpass": 7200, "fadeOut": 0.056, "pan": -0.12, "gainDb": -8},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_casinoaudio/Audio/cardShove1.ogg", "duration": 0.26, "delay": 0.468, "rate": 1.27, "highpass": 220, "lowpass": 6800, "fadeOut": 0.05, "pan": 0.22, "panEnd": -0.09, "gainDb": -15},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_casinoaudio/Audio/cardPlace1.ogg", "duration": 0.32, "delay": 0.629, "rate": 1.13, "highpass": 103, "lowpass": 9100, "fadeOut": 0.08, "gainDb": -10},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/glass_004.ogg", "duration": 0.39, "delay": 0.731, "rate": 0.69, "highpass": 600, "lowpass": 7400, "fadeOut": 0.139, "pan": 0.12, "gainDb": -21}
+    ]
+  },
+  {
+    "key": "ui_title_manual",
+    "title": "Page flutter and golden cup chimes",
+    "url": "https://cc0-sounds.exi.software/sounds/bb%20-%20Books,%20Paper,%20Writing%20(Jan%202021)/Page%20Turn%20Fast.wav",
+    "pageUrl": "https://kenney.nl/assets/rpg-audio",
+    "license": "CC0-1.0",
+    "attribution": "Kenney (RPG Audio, Impact Sounds and Interface Sounds) and [BB – Books, Paper, Writing](https://cc0-sounds.exi.software/collection/bb%20-%20books%2C%20paper%2C%20writing%20%28jan%202021%29/)",
+    "highpass": 80,
+    "fadeOut": 0.142,
+    "driveDb": 0.5,
+    "layers": [
+      {"url": "https://cc0-sounds.exi.software/sounds/bb%20-%20Books,%20Paper,%20Writing%20(Jan%202021)/Page%20Turn%20Fast.wav", "trimStart": 1.675, "duration": 0.55, "delay": 0, "rate": 1.53, "highpass": 64, "lowpass": 7800, "fadeIn": 0.008, "fadeOut": 0.049, "pan": 0.21, "panEnd": -0.19, "gainDb": 1},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/bookFlip2.ogg", "duration": 0.255, "delay": 0.012, "rate": 1.58, "highpass": 137, "lowpass": 7350, "fadeOut": 0.05, "pan": 0.22, "panEnd": -0.13, "gainDb": -7},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_rpgaudio/Audio/bookFlip3.ogg", "duration": 0.187, "delay": 0.129, "rate": 1.12, "highpass": 197, "lowpass": 8000, "fadeOut": 0.055, "pan": -0.06, "panEnd": -0.2, "gainDb": -9},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_impactsounds/Audio/impactGlass_light_000.ogg", "duration": 0.228, "delay": 0.382, "rate": 0.725, "highpass": 120, "lowpass": 4400, "fadeOut": 0.062, "pan": -0.14, "gainDb": -15},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_impactsounds/Audio/impactGlass_light_000.ogg", "duration": 0.228, "delay": 0.484, "rate": 0.915, "highpass": 120, "lowpass": 4900, "fadeOut": 0.065, "pan": 0, "gainDb": -16},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_impactsounds/Audio/impactGlass_light_000.ogg", "duration": 0.228, "delay": 0.602, "rate": 1.086, "highpass": 160, "lowpass": 4800, "fadeOut": 0.065, "pan": 0.15, "gainDb": -16},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_interfacesounds/Audio/glass_004.ogg", "duration": 0.38, "delay": 0.614, "rate": 0.63, "highpass": 565, "lowpass": 7200, "fadeOut": 0.17, "pan": 0.1, "gainDb": -25},
+      {"url": "https://cc0-sounds.exi.software/sounds/kenney_impactsounds/Audio/impactBell_heavy_001.ogg", "duration": 0.98, "delay": 0.594, "rate": 1.63, "highpass": 190, "lowpass": 4200, "fadeOut": 0.206, "gainDb": -22}
+    ]
+  },
+  {
     "key": "ui_hover",
     "title": "On or off light switch tap",
     "url": "https://assets.mixkit.co/active_storage/sfx/2585/2585-preview.mp3",

@@ -16,11 +16,11 @@ export function makeReach(side: number, shoulder: THREE.Bone, elbow: THREE.Bone,
   const joint = new THREE.Quaternion(), distal = new THREE.Quaternion(), local = new THREE.Quaternion();
   const upper = elbow.position.y, lower = hand.position.y;
   return (time: number, pose: Performance) => {
-    const { brace, float, strain, shake, lift, offer, fail } = pose;
+    const { brace, float, strain, shake, lift, offer, fail, gather, climb, catchFall } = pose;
     const raised = side < 0 ? offer : 0;
     const take = smooth(time, RISE + 0.59, REVERSE - 0.025);
     if (!take) return;
-    const unfolding = smooth(time + side * 0.28, OPEN - 0.07, CONTACT - 0.61);
+    const unfolding = smooth(time + side * 0.34, OPEN + 0.59, CONTACT - 0.59);
     const reach = Math.sin(Math.PI * smooth(time, OPEN - 0.96, REACH + 1.16));
     const hold = smooth(time, PINCH + 0.22, WEIGHT - 0.02) * (1 - smooth(time, FAIL, RELEASE + 0.41));
     const forward = side < 0 ? hold : 0;
@@ -31,7 +31,7 @@ export function makeReach(side: number, shoulder: THREE.Bone, elbow: THREE.Bone,
     const extension = smooth(time, PUSH - 0.71, PUSH);
     const swing = 0.035 * Math.sin(time * 2.76 + side * 0.93);
     const impulse = Math.exp(-(((time - CONTACT - 0.212) / 0.16) ** 2));
-    shoulder.position.y = 0.267 + 0.013 * float + 0.014 * brace - 0.023 * strain + 0.017 * lift;
+    shoulder.position.y = 0.267 + 0.013 * float + 0.014 * brace - 0.023 * strain + 0.017 * lift - 0.018 * catchFall;
     shoulder.position.z = forward * 0.033;
     origin.copy(shoulder.position);
     // Gather both arms from the sides, offer a single hand to the skyline,
@@ -41,6 +41,12 @@ export function makeReach(side: number, shoulder: THREE.Bone, elbow: THREE.Bone,
       0.505 - 0.17 * strain + 0.048 * lift + 0.039 * heave + (0.024 - 0.055 * cup) * side
         + 0.073 * extension + swing * 0.41,
       0.101 + 0.096 * strain + 0.037 * lift + 0.057 * side - 0.044 * extension), unfolding);
+    // On the preparatory breath draw the left wrist down and in.
+    // The high wrist yields an instant later, on the second pressure front.
+    const lag = side > 0 ? gather : 0;
+    target.x -= side * (0.079 * lag + 0.027 * climb);
+    target.y += 0.046 * climb - 0.208 * lag - (side > 0 ? 0.021 : 0.063) * catchFall;
+    target.z += 0.134 * gather + 0.107 * (side < 0 ? catchFall : 0);
     target.lerp(end.set(-0.49, 0.59 + swing * 0.39, 0.337), raised);
     target.lerp(end.set(-0.485 + 0.067 * fail, 0.402 + 0.038 * fail, 0.444 - 0.013 * fail), forward);
     target.x += side * (0.009 * shake * (1 - 0.77 * forward) - 0.025 * impulse);
@@ -64,7 +70,7 @@ export function makeReach(side: number, shoulder: THREE.Bone, elbow: THREE.Bone,
 
     const tremble = shake * (0.039 - 0.022 * forward);
     y.set(side * (0.81 - 0.55 * unfolding + tremble),
-      lerp(0.35 + reach * 0.33, 0.94, unfolding), 0.31 - 0.46 * unfolding);
+      lerp(0.35 + reach * 0.33 - lag * 0.67, 0.94, unfolding), 0.31 - 0.46 * unfolding);
     y.lerp(end.set(side * (0.47 - 0.17 * extension), 0.75, 0.241 + 0.048 * side), cup);
     y.lerp(end.set(-0.069 + 0.024 * swing, 1, 0.155), raised);
     y.lerp(end.set(-0.096 + tremble, 1, -0.11 + 0.21 * fail), forward).normalize();

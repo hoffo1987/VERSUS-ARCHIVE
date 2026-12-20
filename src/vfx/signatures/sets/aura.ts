@@ -707,9 +707,12 @@ const SET: SignatureSet = {
     const band = new THREE.BoxGeometry(0.212, 0.026, 0.112);
     [-1, 1].forEach((side, i) => {
       const t = i * 0.09;
-      const from = s.p(side * 0.3, -0.9, 0.16);
-      const land = floorAt(s, side * 0.44, 0.34, 0.068);
+      const from = s.p(side * 0.56, -0.34, 0.19);
+      const land = floorAt(s, side * 0.67, 0.34, 0.101);
       const g = upright(s, from);
+      g.scale.setScalar(1.46);
+      g.visible = false;
+      s.tl.set(g, { visible: true }, t);
       prop(s, block, cloth, undefined, g);
       prop(s, band, strap, [0, 0.032, 0], g);
       prop(s, band, strap, [0, -0.032, 0], g);
@@ -720,9 +723,9 @@ const SET: SignatureSet = {
         t,
         dur: 0.16,
         ease: 'power3.in',
-        spin: [0, 0, -side * 2.2],
+        spin: [0, 0, -side * 0.35],
         onArrive: () => {
-          s.fx.crack(floorAt(s, side * 0.44, 0.34, 0.004), { color: '#FF9A3C', radius: 0.34, duration: 0.7, intensity: 1.1 });
+          s.fx.crack(floorAt(s, side * 0.67, 0.34, 0.01), { color: '#FF9A3C', radius: 0.51, duration: 0.59, intensity: 2.61 });
           smoke(s, land, { color: ['#A39B90', '#7C756D'], count: 7, spread: 0.12, size: [0.12, 0.22], rise: [0.3, 0.8] });
           shards(s, land, { color: ['#6E6A64', '#CFC7B8'], count: 8, speed: [1, 2.4], size: [0.02, 0.04] });
           s.fx.shake(0.12 + i * 0.04);
@@ -752,7 +755,7 @@ const SET: SignatureSet = {
     });
     sfx(s, 0.36, 'vfx_stealth', 0.3, 1.8);
     s.drop(ball, 0.36, 0.06);
-    const tag = word(s, 'GADOKEN!', { t: 0.04, w: 0.95, at: s.p(0.95, 0.42, 0.1), fill: '#F06AA8', stroke: '#FFD34E', skew: -0.2, hold: 0.55 });
+    const tag = word(s, 'GADOKEN!', { t: 0.04, w: 1.12, at: s.fx.camera.aspect < 0.74 ? s.p(0.53, 1.12, 0.1) : s.p(1.13, 0.51, 0.1), fill: '#FFD34E', stroke: '#7E114E', skew: -0.2, hold: 0.55 });
     // ...and the lettering droops with it
     s.tl.to(tag.mesh.rotation, { z: -0.32, duration: 0.3, ease: 'bounce.out' }, 0.4);
     s.tl.to(tag.obj.position, { y: tag.obj.position.y - 0.1, duration: 0.3, ease: 'bounce.out' }, 0.4);
@@ -780,7 +783,7 @@ const SET: SignatureSet = {
     s.tl.to(arm.rotation, { z: -0.6, duration: 0.28, ease: 'power2.inOut' }, 0.06);
     s.at(0.05, () => s.fx.light(s.p(0.9, 0.1, 0.1), { color: '#FFF1B8', intensity: 8, duration: 0.6, attack: 0.05, distance: 3 }));
     sfx(s, 0.03, 'ui_click', 0.55, 0.8);
-    const ghostAt = s.p(1.28, 0.4, -0.08);
+    const ghostAt = s.p(s.fx.camera.aspect < 0.74 ? 1.01 : 1.28, 0.4, -0.08);
     const gh = sprite(s, { w: 0.44, at: ghostAt, blend: 'alpha', opacity: 0, draw: drawBoo });
     s.tl.to(gh.mat, { opacity: 0.85, duration: 0.15 }, 0.06);
     s.tl.to(gh.obj.position, { y: ghostAt.y + 0.05, duration: 0.15, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0);
@@ -826,9 +829,9 @@ const SET: SignatureSet = {
     prop(s, new THREE.SphereGeometry(0.019, 10, 8), heartM, [0, 0, 0.008], flower);
     popIn(s, seg1, 0, 0.16, 1, 'back.out(1.8)');
     popIn(s, seg2, 0.12, 0.16, 0.85, 'back.out(1.8)');
-    popIn(s, leaf1, 0.14, 0.12);
-    popIn(s, leaf2, 0.24, 0.12);
-    popIn(s, flower, 0.3, 0.2, 1, 'back.out(3)');
+    popIn(s, leaf1, 0.14, 0.12, 1.55);
+    popIn(s, leaf2, 0.24, 0.12, 1.58);
+    popIn(s, flower, 0.3, 0.2, 2.06, 'back.out(2.1)');
     s.tl.to(flower.rotation, { z: 1.2, duration: 0.6, ease: 'power2.out' }, 0.3);
     s.at(0.42, () => {
       const p = flower.getWorldPosition(new THREE.Vector3());
@@ -837,7 +840,7 @@ const SET: SignatureSet = {
       s.fx.light(p, { color: '#C6F07A', intensity: 8, duration: 0.6, distance: 2 });
     });
     sfx(s, 0.3, 'synergy_link', 0.3, 1.4);
-    word(s, 'IO SONO GROOT.', { t: 0.22, w: 1.25, where: 'below', fill: '#EFE4CC', stroke: '#3E2A1E', hold: 0.5 });
+    word(s, 'IO SONO GROOT.', { t: 0.22, w: 1.58, where: 'below', fill: '#EFE4CC', stroke: '#3E2A1E', hold: 0.5 });
     s.drop(root, 0.95, 0.2);
   },
 

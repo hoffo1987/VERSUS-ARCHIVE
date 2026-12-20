@@ -8,7 +8,10 @@ import type { SfxDefinition, SfxDuck, SfxManifest, SfxVariant } from '../engine/
 const BASE = '/assets/sfx/';
 
 export const SFX_GROUPS = {
-  ui: ['ui_hover', 'ui_click', 'ui_reroll', 'ui_swap', 'ui_denied', 'ui_panel_open', 'ui_panel_close', 'ui_select_pick', 'ui_net_event'],
+  ui: [
+    'ui_hover', 'ui_click', 'ui_reroll', 'ui_swap', 'ui_denied', 'ui_panel_open', 'ui_panel_close', 'ui_select_pick', 'ui_net_event',
+    'ui_title_duel', 'ui_title_cpu', 'ui_title_online', 'ui_title_archive', 'ui_title_manual',
+  ],
   card: [
     'card_draw',
     'card_place',
@@ -99,6 +102,11 @@ const LOUDNESS: Record<LoudnessKey, readonly [m100: number, tp: number]> = {
   ui_hover: [-19.6, -4.4],
   ui_hover_2: [-21.5, -2.9],
   ui_hover_3: [-19.7, -3.4],
+  ui_title_duel: [-12.9, -2.7],
+  ui_title_cpu: [-6.2, -2.9],
+  ui_title_online: [-12.4, -2.9],
+  ui_title_archive: [-18.9, -2.8],
+  ui_title_manual: [-15.7, -2.6],
   ui_click: [-16.2, -2.1],
   ui_click_2: [-10.6, -2.1],
   ui_click_3: [-17.2, -3],
@@ -216,6 +224,12 @@ const DUCK_HEAVY: SfxDuck = { level: 0.3, hold: 1.5 };
 export const SFX_MANIFEST: SfxManifest = Object.fromEntries([
   // UI & table
   f('ui_hover', -23, { pitchJitter: 0.06, minInterval: 0.045, maxVoices: 3 }),
+  // The cut points follow the icon choreography. Keep the rate fixed and the music unducked.
+  f('ui_title_duel', -22, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
+  f('ui_title_cpu', -25, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
+  f('ui_title_online', -23.5, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
+  f('ui_title_archive', -23, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
+  f('ui_title_manual', -24.5, { pitchJitter: 0, minInterval: 0.24, maxVoices: 1 }),
   f('ui_click', -22, { minInterval: 0.04 }),
   f('ui_reroll', -19.5, { duck: DUCK_SOFT }),
   f('ui_swap', -19),

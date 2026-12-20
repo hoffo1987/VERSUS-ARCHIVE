@@ -86,6 +86,7 @@ const ICONS = {
   check: { s: ['M4.8 12.6l4.6 4.6 9.8-10'] },
   copy: { s: ['M9 9h10.5v10.5H9Z', 'M15 9V4.5H4.5V15H9'] },
   search: { s: ['M20.5 20.5l-5.2-5.2'], c: [[10.2, 10.2, 6.6]] },
+  lock: { s: ['M5 10h14v11H5Z', 'M8 10V7a4 4 0 0 1 8 0v3', 'M12 14v3'] },
   /** a slab with an orbit around it: «inspect» (turn the slab in your hands), never the search lens */
   orbit: { s: ['M9 3.5h6v11H9Z', 'M4.3 12.4C2.8 13.1 2 14 2 14.9c0 2.3 4.5 4.1 10 4.1 2.3 0 4.4-.3 6.1-.8', 'M16.3 16.2l2.1 2-2.5 1.7'] },
   /** a grid of four: every character */

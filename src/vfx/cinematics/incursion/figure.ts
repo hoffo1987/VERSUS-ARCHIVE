@@ -201,15 +201,22 @@ function costume(fx: FxScope, heat: F, strength: F, palms: THREE.Node<'vec3'>[])
   const tailored = texture(tailoring, pattern.xy).rgb;
   const boot = texture(bootMap, pattern.xy).rgb;
   const shoe = smoothstep(1, 2, pattern.z.negate());
-  const suede = mix(texture(bracer, pattern.xy).rgb, boot.mul(vec3(0.91, 1.06, 1.41)), shoe);
+  const suede = mix(texture(bracer, pattern.xy).rgb, boot.mul(vec3(0.693, 0.798, 0.993)), shoe);
   const covered = pattern.z.negate().clamp(0, 1);
   const x = abs(base.x), y = base.y;
   const q = base.xy.add(base.z.mul(vec2(0.74, 0.52)));
   const nap = fbm(q.mul(116)).mul(0.41).add(fbm(q.mul(37)).mul(0.28));
   const fleck = fbm(q.mul(vec2(371, 249)));
   const grain = fleck.mul(0.37).add(nap.mul(0.53)).add(1).clamp(0.57, 1.53);
-  const skin = smoothstep(0.308, 0.321, y.sub(x.mul(0.52))).mul(panel.x);
+  const nape = smoothstep(0.373, 0.395, y).mul(smoothstep(0.106, 0.083, x));
+  const skin = smoothstep(0.308, 0.321, y.sub(x.mul(0.52))).mul(panel.x).max(nape);
   const fabric = panel.x.mul(skin.oneMinus());
+  // The rolled lower lip of the collar and both clasps shield the
+  // upper breast from the sky, even when the head tilts right back.
+  const placket = y.sub(x.mul(0.427)).sub(0.259);
+  const lip = smoothstep(-0.02, 0.005, placket).mul(smoothstep(0.177, 0.142, x)).mul(fabric);
+  const catchShadow = smoothstep(0.049, 0.019, length(vec2(x.sub(0.146), y.sub(0.33))));
+  const ambient = lip.mul(-0.78).add(1).mul(catchShadow.mul(-0.6).add(1));
   const printed = pattern.z.max(0).mul(skin.oneMinus());
 
   // A pair of welt seams on the plastron, the fanned insets over the ribs
@@ -241,12 +248,13 @@ function costume(fx: FxScope, heat: F, strength: F, palms: THREE.Node<'vec3'>[])
   const neckline = vec2(base.x.mul(1.63).add(0.501), y.sub(0.296).mul(2.14).add(0.604));
   const pores = texture(collarMap, neckline).rgb;
   const lining = mix(cloth, suede.mul(vec3(1.29, 1.24, 1.33)), covered);
-  const dyed = mix(lining, tailored.mul(vec3(1.04, 1.07, 1.16)), printed);
-  const tint = mix(dyed, pores.mul(vec3(1.16, 1.12, 1.09)), skin);
+  const dyed = mix(lining, tailored.mul(vec3(0.947, 1.02, 1.38)).add(vec3(0.002, 0.004, 0.011)), printed);
+  const dyedNeck = mix(pores.mul(vec3(1.16, 1.12, 1.09)), vec3(0.282, 0.111, 0.051), nape.mul(0.86));
+  const tint = mix(dyed, dyedNeck, skin);
   const direct = key.mul(0.59).add(silk.mul(0.48)).add(0.248).add(heat.mul(0.249));
   const bounce = vec3(0.38, 0.49, 0.83).mul(normalWorld.y.negate().max(0).mul(0.38)).add(vec3(0, 0.012, 0.034));
   const diffuse = tint.mul(vec3(1, 0.89, 0.79).mul(direct).add(bounce))
-    .mul(mix(grain.mul(weave), 1, printed.mul(0.79))).mul(seam.mul(-0.73).add(1));
+    .mul(mix(grain.mul(weave), 1, printed.mul(0.61))).mul(seam.mul(-0.73).add(1));
   const polished = spec.pow(68).add(back.pow(22)).mul(grain);
   const cuffs = smoothstep(0.0026, 0.00068, abs(y.sub(0.244)).min(abs(y.sub(0.206))).min(abs(y.sub(0.058))));
   const pin = cuffs.mul(covered).mul(shoe.oneMinus());
@@ -277,7 +285,8 @@ function costume(fx: FxScope, heat: F, strength: F, palms: THREE.Node<'vec3'>[])
   const palm = scatter(palms[0]).add(scatter(palms[1])).mul(grain).mul(strength).mul(vec3(1.34, 0.847, 0.53));
   mat.colorNode = diffuse.add(palm).add(brass).add(hide).add(sheen).add(vec3(1, 0.55, 0.19).mul(glint))
     .add(vec3(0.023, 0.042, 0.073).mul(normalWorld.x.negate().max(0).pow(5)))
-    .mul(mix(1, neckShadow, panel.x)).mul(panel.w);
+    .mul(mix(1, neckShadow, panel.x.max(nape))).mul(panel.w).mul(ambient)
+    .mul(shoe.mul(-0.278).add(1));
   return mat;
 }
 
@@ -289,8 +298,8 @@ export function createFigure(fx: FxScope, parent: THREE.Group) {
   const suit = costume(fx, fire, energy, palms);
   const figure = new THREE.Group();
   parent.add(figure);
-  const { head, expression } = sculptFace(fx, fire, clock);
-  const hair = createHair(fx, head);
+  const { head, expression, forehead } = sculptFace(fx, fire, clock, energy, palms);
+  const hair = createHair(fx, head, forehead);
   const cape = createCape(fx, figure);
   const cord = (points: [number, number, number][], radius = 0.003) =>
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z))), 24, radius, 6);
@@ -388,23 +397,28 @@ export function createFigure(fx: FxScope, parent: THREE.Group) {
   // never pushes the discharges away from their respective palms.
   return (time: number, pose: Performance) => {
     const { float, brace, lift, strain, shake, heat, wind, rise, spread, offer, fail, effort, look, tilt } = pose;
-    const { PINCH, WEIGHT, FAIL, RELEASE } = SHOT_TIME;
+    const { PINCH, WEIGHT, FAIL, RELEASE, OPEN, REACH, CONTACT } = SHOT_TIME;
+    const { gather, climb, catchFall } = pose;
     const close = THREE.MathUtils.smoothstep(time, PINCH, WEIGHT - 0.1) * (1 - THREE.MathUtils.smoothstep(time, FAIL, RELEASE + 0.3));
     clock.value = time;
     fire.value = heat;
     energy.value = pose.load * (0.71 - 0.19 * strain + 0.31 * lift + 0.059 * Math.sin(time * 21));
     const breath = Math.sin(time * 2.5) * 0.5 + 0.5;
     figure.position.y = rise;
-    figure.rotation.y = Math.sin(time * 1.53) * 0.077 * float + (1 - float) * 0.058 + 0.263 * offer + 0.126 * fail;
-    figure.rotation.z = Math.sin(time * 2.38) * 0.035 * float + 0.048 * strain + 0.082 * fail - 0.086 * offer;
-    figure.rotation.x = -0.07 * offer + 0.102 * fail - 0.106 * lift;
+    // Keep his weight over the opposite hip as the upper body sweeps
+    // under the working hand. Drift stops when the second arm takes hold.
+    const sway = Math.sin(Math.PI * THREE.MathUtils.smoothstep(time, OPEN - 0.07, CONTACT - 0.04));
+    figure.position.x = -0.127 * sway + 0.037 * catchFall;
+    figure.rotation.y = Math.sin(time * 1.53) * 0.077 * float + (1 - float) * 0.058 + 0.263 * offer + 0.126 * fail - 0.136 * sway + 0.116 * catchFall;
+    figure.rotation.z = Math.sin(time * 2.38) * 0.035 * float + 0.048 * strain + 0.082 * fail - 0.086 * offer + 0.081 * gather - 0.062 * catchFall;
+    figure.rotation.x = -0.07 * offer + 0.102 * fail - 0.106 * lift + 0.061 * gather - 0.078 * climb + 0.109 * catchFall;
     chest.scale.set(1 + 0.021 * strain + 0.014 * breath, 1 + 0.035 * lift - 0.04 * strain + 0.012 * breath,
       1 + 0.054 * brace + 0.031 * breath);
-    head.position.y = 0.486 + 0.007 * breath - 0.017 * strain + 0.012 * lift;
+    head.position.y = 0.486 + 0.007 * breath - 0.017 * strain + 0.012 * lift - 0.014 * catchFall;
     head.rotation.x = 0.25 - 0.123 * look - 0.257 * tilt + shake * 0.026 + lift * 0.054 + strain * 0.208
       - brace * 0.153 + 0.019 * Math.sin(time * 1.73);
     head.rotation.y = -0.21 + 0.36 * look - 0.14 * float + Math.sin(time * 1.74) * 0.041
-      - offer * 0.244 - 0.128 * fail - 0.953 * close + 0.284 * lift;
+      - offer * 0.244 - 0.128 * fail - 0.953 * close + 0.284 * lift + 0.176 * sway - 0.185 * catchFall;
     head.scale.setScalar(0.916);
     head.rotation.z = Math.sin(time * 1.98) * 0.027 - 0.067 * strain + 0.314 * close + 0.105 * lift;
     // Pivot below the ear. The chin must clear the collar as he bows.
@@ -429,14 +443,21 @@ export function createFigure(fx: FxScope, parent: THREE.Group) {
         + (s < 0 ? (0.284 + 0.036 * Math.sin(time * 7.3)) * close : 0) + (0.43 - s * 0.025) * lift;
       hand.localToWorld(palm.set(0, 0.071, -0.042));
       poseHand(time, grip, pose.load * (1 - 0.32 * strain), first + spread);
+      // Tuck the leading knee, drag the trailing foot. Their recovery lags
+      // the chest recoil to keep the body suspended between impulses.
+      const recoil = Math.exp(-(((time - CONTACT - 0.54 + 0.069 * s) / 0.33) ** 2));
+      const tuck = Math.sin(Math.PI * THREE.MathUtils.smoothstep(time, OPEN + 0.13, CONTACT + 0.57));
+      const stretch = THREE.MathUtils.smoothstep(time, REACH, CONTACT - 0.15)
+        * (1 - THREE.MathUtils.smoothstep(time, PINCH, WEIGHT));
       leg.rotation.z = s * (0.048 + float * (0.062 - dangle * 0.124 + (0.047 - dangle * 0.035) * Math.sin(time * 1.52 + s)))
-        + float * 0.047 * Math.cos(time * 1.08);
+        + float * 0.047 * Math.cos(time * 1.08) + s * (0.089 * tuck + 0.037 * stretch) + 0.112 * recoil;
       const bend = float * ((s < 0 ? 0.13 : 0.49) + 0.1 * Math.sin(time * 2.02 + s)) + strain * 0.373;
-      leg.rotation.x = -bend + lift * 0.104;
-      shin.rotation.x = bend * 1.38 + lift * 0.22;
+      const stride = (s > 0 ? 0.389 : -0.216) * tuck + (s > 0 ? 0.156 : -0.117) * stretch;
+      leg.rotation.x = -bend + 0.104 * lift - stride + (s < 0 ? 0.085 : -0.164) * recoil;
+      shin.rotation.x = bend * 1.38 + lift * 0.22 + 0.364 * tuck + 0.253 * recoil + 0.114 * stretch;
       shin.rotation.y = s * (0.19 + float * (0.08 - 0.22 * dangle) + strain * 0.09);
       foot.position.y = -0.423 - 0.006 * (1 - float);
-      foot.rotation.x = float * (0.52 + 0.28 * dangle + 0.08 * Math.cos(2.1 * time + s) + lift * 0.14);
+      foot.rotation.x = float * (0.52 + 0.28 * dangle + 0.08 * Math.cos(2.1 * time + s) + lift * 0.14 + 0.118 * recoil - 0.192 * tuck);
     }
     return limbs;
   };

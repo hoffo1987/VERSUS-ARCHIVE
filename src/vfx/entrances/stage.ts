@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { EntranceContext } from '../types';
 import { canvasTex, spriteMat, type Draw } from '../signatures/kit';
-import type { Setting } from './score';
+import type { Gobo, Setting } from './score';
 
 type Canvas = CanvasRenderingContext2D;
 type XY = readonly [number, number];
@@ -34,6 +34,174 @@ function halo(c: Canvas, x: number, y: number, radius: number, tone: string, wei
   c.fillStyle = color;
   c.fillRect(-radius, -radius, 2 * radius, 2 * radius);
   c.restore();
+}
+
+/** The same die cut can also make a physical comic panel. Print the two inks on
+ * slightly different registers, with the half-tone opening up towards the face. */
+function panel(c: Canvas, light: Gobo, accent: string) {
+  const { x, y, shade, edge, tint } = light;
+  const cut = new Path2D(shade);
+  const paper = '#FFF1CE', black = '#120E22';
+  const emboss = (color: string, width: number) => {
+    c.strokeStyle = color; c.lineWidth = width; c.stroke(cut);
+  };
+  // Tapered quill marks extend the gesture into the empty parts of a wide shot.
+  // The cut itself hides their roots, so no speed line can stray across the art.
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 13; i++) {
+      const distal = (258 + noise(i * 7 + y) * 58) * sign;
+      const tip = (133 + noise(51 + i + y) * 81) * sign;
+      const tail = (i - 6) * 28 + (noise(i * 3 + x) - 0.5) * 29;
+      const aim = y * 0.32;
+      const h = aim + (tail - aim) * (tip - x * 0.32) / (distal - x * 0.32);
+      const nib = 1.8 + 4.1 * noise(25 + i);
+      const shoulder = 0.61 + 0.23 * noise(i + x);
+      const u = tip + (distal - tip) * shoulder, v = h + (tail - h) * shoulder;
+      path(c, [[distal, tail], [u, v - nib], [tip, h], [u, v + nib]],
+        i % 4 === 1 ? accent : paper, black, 1.46);
+    }
+  }
+  // Outer flecks of a misregistered print, beyond the paper cut.
+  c.save();
+  c.translate(5, -6);
+  emboss(black, 16); emboss(accent, 11);
+  c.restore();
+  emboss(paper, 12); emboss(black, 7); emboss(accent, 3.1);
+  c.fillStyle = tint; c.fill(cut, 'evenodd');
+  c.save();
+  c.clip(cut, 'evenodd');
+  c.translate(x, y);
+  for (let i = 0; i < 31; i++) {
+    c.rotate(TAU / 31);
+    path(c, [[11, 0], [471, -20], [471, 15]], i % 2 ? '#FFF3D95E' : '#1E073940');
+  }
+  c.restore();
+  c.save(); c.clip(cut, 'evenodd');
+  c.fillStyle = '#191024A7'; c.beginPath();
+  for (let j = -18; j <= 18; j++) for (let i = -29; i <= 29; i++) {
+    const u = i * 7.7 + (j % 2) * 3.85, v = j * 7.7;
+    const radius = Math.min(3.1, 0.39 + 0.012 * Math.hypot(u - x * 0.45, v - y * 0.54));
+    c.moveTo(u + radius, v); c.arc(u, v, radius, 0, TAU);
+  }
+  c.fill(); c.restore();
+  if (edge) {
+    const lines = new Path2D(edge);
+    c.strokeStyle = black; c.lineWidth = 6; c.stroke(lines);
+    c.strokeStyle = paper; c.lineWidth = 2.8; c.stroke(lines);
+  }
+}
+
+/** On Rare cards the action catches the contours of the scenery in a second light.
+ * The illuminated band passes from one side to the other, following the turn of
+ * the card. Only the index range changes at runtime. No per-frame canvas uploads. */
+function trace(ctx: EntranceContext, tl: gsap.core.Timeline, light: Gobo, beat: number, panel: THREE.Mesh) {
+  const { shade, edge, tint, drift, x, y } = light;
+  const map = canvasTex(ctx, (c, w, h) => {
+    c.translate(w / 2, h / 2);
+    c.scale(w / 640, -w / 640);
+    c.lineJoin = 'round';
+    const cut = new Path2D(shade);
+    c.lineWidth = 6; c.strokeStyle = tint + '66'; c.stroke(cut);
+    c.lineWidth = 1.8; c.strokeStyle = tint; c.stroke(cut);
+    c.strokeStyle = '#FFEAD0C9'; c.lineWidth = 2.3; c.stroke(new Path2D(edge));
+    c.globalCompositeOperation = 'destination-in';
+    const falloff = c.createRadialGradient(x, y, 4, x, y, 343);
+    falloff.addColorStop(0, '#FFF');
+    falloff.addColorStop(0.52, '#FFFB');
+    falloff.addColorStop(1, '#FFF0');
+    c.fillStyle = falloff;
+    c.fillRect(-321, -193, 642, 386);
+  }, 720, 0.6);
+  const mat = spriteMat(ctx, map, { opacity: 0 });
+  mat.forceSinglePass = true;
+  const steps = 96;
+  const geo = new THREE.PlaneGeometry(6.4, 3.84, steps, 1);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.z = 0.014;
+  mesh.renderOrder = 5;
+  panel.add(mesh);
+  const state = { head: 0, tail: 0 };
+  const update = () => {
+    const left = Math.floor(state.tail * steps), right = Math.ceil(state.head * steps);
+    geo.setDrawRange(6 * (drift < 0 ? steps - right : left), 6 * (right - left));
+  };
+  const at = Math.max(0, beat / 100 - 0.34);
+  tl.to(state, { head: 1, duration: 0.54, ease: 'sine.inOut', onUpdate: update }, at);
+  tl.to(state, { tail: 1, duration: 0.54, ease: 'sine.inOut', onUpdate: update }, at + 0.3);
+  tl.to(mat, { opacity: 0.79, duration: 0.19, ease: 'sine.in' }, at);
+  tl.to(mat, { opacity: 0, duration: 0.28, ease: 'sine.in' }, at + 0.52);
+  tl.set(mesh, { visible: false }, at + 0.84);
+}
+
+/** A pool of coloured light cast through a cut mask. It stays behind the glass
+ * as the camera moves. Keep both edges soft enough to dissolve into the vault. */
+export function project(ctx: EntranceContext, tl: gsap.core.Timeline, light: Gobo, beat: number) {
+  const { x, y, tint, shade, edge } = light;
+  const rare = ctx.rarity === 'rare';
+  const comic = ctx.character.vfx.archetype === 'halftone';
+  const low = ctx.vfx.rm.quality === 'low';
+  const map = canvasTex(ctx, (c, w, h) => {
+    c.translate(w / 2, h / 2);
+    c.scale(w / 640, -w / 640);
+    if (comic) {
+      panel(c, light, ctx.colors.secondaryHex);
+      return;
+    }
+    const fill = c.createRadialGradient(x, y, 0, x, y, 261);
+    fill.addColorStop(0, tint);
+    fill.addColorStop(0.39, tint + 'B9');
+    fill.addColorStop(0.94, '#070816');
+    c.fillStyle = '#090A16'; c.fillRect(-321, -193, 642, 386);
+    c.fillStyle = fill; c.fillRect(-321, -193, 642, 386);
+    halo(c, x, y, 79, '#FFF5DD', 0.39);
+    halo(c, -x * 0.94, -y * 0.57, 134, tint, 0.52);
+    if (shade) {
+      const cut = new Path2D(shade);
+      c.fillStyle = '#040615C2';
+      c.fill(cut, 'evenodd');
+      c.strokeStyle = tint + '72';
+      c.lineWidth = 0.94; c.stroke(cut);
+    }
+    if (edge) {
+      const strokes = new Path2D(edge);
+      c.lineWidth = 6;
+      c.strokeStyle = tint + '3A'; c.stroke(strokes);
+      c.lineWidth = rare ? 1.56 : 1.23;
+      c.strokeStyle = '#FFFAE3AE'; c.stroke(strokes);
+    }
+    c.globalCompositeOperation = 'destination-in';
+    c.scale(1.75, 1);
+    const vignette = c.createRadialGradient(0, 0, 0, 0, 0, 182);
+    vignette.addColorStop(0.26, '#000');
+    vignette.addColorStop(0.57, '#000D');
+    vignette.addColorStop(0.86, '#0003');
+    vignette.addColorStop(1, '#0000');
+    c.fillStyle = vignette; c.fillRect(-193, -193, 386, 386);
+  }, low ? 480 : 800, 0.6);
+  const mat = spriteMat(ctx, map, { blend: 'alpha', opacity: 0 });
+  mat.forceSinglePass = true;
+  const mesh = ctx.fx.add(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.84), mat));
+  mesh.renderOrder = 4;
+  if (rare && !comic && !low && !ctx.sm.rig.calm) trace(ctx, tl, light, beat, mesh);
+  const duration = beat / 100 + (rare ? 0.73 : 0.56);
+  const dx = light.drift * (ctx.sm.rig.calm ? 0.0014 : 0.01);
+  const home = ctx.rest.position;
+  mesh.position.set(home.x - dx * 0.76, home.y + 0.06, home.z - 1.11);
+  tl.to(mesh.position, { x: home.x + dx * 0.24, duration, ease: 'sine.out' }, 0);
+  if (comic) {
+    const pop = Math.max(0, beat / 100 - 0.19);
+    mesh.scale.setScalar(ctx.sm.rig.calm ? 0.95 : 0.24);
+    mesh.rotation.z = dx * 0.47;
+    tl.to(mat, { opacity: 1, duration: 0.086 }, pop);
+    tl.to(mesh.scale, { x: 1, y: 1, duration: 0.21, ease: 'back.out(1.9)' }, pop);
+    tl.to(mesh.rotation, { z: -dx * 0.08, duration: 0.33, ease: 'power2.out' }, pop);
+    tl.to(mesh.scale, { x: 0.83, y: 0.83, duration: 0.24, ease: 'power2.in' }, duration - 0.29);
+  } else {
+    tl.to(mat, { opacity: rare ? 0.88 : 0.73, duration: Math.min(0.22, beat / 165), ease: 'sine.out' }, 0);
+  }
+  const fade = comic ? 0.24 : 0.38;
+  tl.to(mat, { opacity: 0, duration: fade, ease: 'sine.inOut' }, duration - fade);
+  tl.set(mesh, { visible: false }, duration);
 }
 
 function sky(c: Canvas, s: Setting) {
@@ -325,19 +493,54 @@ function landscape(c: Canvas, s: Setting, near: boolean) {
       break;
     }
     case 'sea': {
-      for (let j = 0; j < 5; j++) {
-        const y = base + j * 21 - 15;
-        box(0, y + 8, 1024, 150);
-        for (let i = 0; i < 10; i++) {
-          const x = 132 * i - j * 24;
-          const h = 16 + 77 * noise(i + j * 43 + skip);
-          c.beginPath(); c.moveTo(x, y + 16);
-          c.bezierCurveTo(x + 54, y - 4, x + 53, y - h - 17, x + 111, y - h);
-          c.bezierCurveTo(x + 77, y - h + 14, x + 93, y, x + 156, y + 15);
-          c.fillStyle = ink; c.fill(); c.strokeStyle = light; c.lineWidth = 2.4; c.stroke();
-          for (let k = 0; k < 10; k++) oval(c, x + 94 + noise(k) * 28, y - h + Math.sin(k * 3) * 15, 2, 2, light);
+      // Keep the horizon quiet, with a broken path of light under the moon. A storm
+      // throws up a pair of taller breakers at the sides, leaving the face in the trough.
+      const storm = s.sky === 'storm';
+      if (!near) {
+        const water = c.createLinearGradient(0, 248, 0, 371);
+        water.addColorStop(0, glow + 'AC'); water.addColorStop(0.13, dusk);
+        water.addColorStop(1, '#0B0B16');
+        c.fillStyle = water; c.fillRect(0, 248, 1024, 264);
+        for (let i = 0; i < 173; i++) {
+          const v = noise(i + 11), y = 247 + 97 * v;
+          const x = 512 + s.x + (noise(i) - 0.5) * (63 + 147 * v);
+          box(x, y, 4 + 39 * noise(i + 4), 0.8 + v, i % 4 ? light + '65' : glow);
         }
+        for (let i = 0; i < 67; i++) {
+          const x = 1037 * noise(i), y = 253 + 69 * noise(i + 5);
+          path(c, [[x, y + 2], [x + 19, y], [x + noise(i + 9) * 97, y + 3]], glow + '68');
+        }
+        break;
       }
+      const breaker = (x: number, y: number, wide: number, high: number, k: number) => {
+        c.save(); c.translate(x, y); c.scale(wide / 300, high / 100);
+        const swell = c.createLinearGradient(0, -104, 0, 11);
+        swell.addColorStop(0, glow); swell.addColorStop(0.36, dusk); swell.addColorStop(1, ink);
+        c.beginPath(); c.moveTo(-26, 15);
+        c.bezierCurveTo(121, -17, 132, -119, 222, -101);
+        c.bezierCurveTo(233, -98, 251, -87, 255, -68);
+        c.bezierCurveTo(222, -84, 191, -22, 353, 14);
+        c.lineTo(353, 131); c.lineTo(-26, 131); c.closePath();
+        c.fillStyle = swell; c.fill();
+        for (let j = 0; j < 6; j++) {
+          const a = j * 6;
+          c.beginPath(); c.moveTo(11 + a * 2, 11 + a);
+          c.bezierCurveTo(139 + a, -36, 159 + a, -135 + a * 2, 241, -88 + a / 3);
+          c.strokeStyle = j === 0 ? '#E1F7FF' : glow + '88';
+          c.lineWidth = j === 0 ? 2.3 : 1.2; c.stroke();
+        }
+        for (let j = 0; j < 52; j++) {
+          const a = noise(j + k) * 1.28 - 0.45;
+          const r = 51 + noise(j + k * 3) ** 3 * 43;
+          oval(c, 207 + Math.sin(a) * r, -55 - Math.cos(a) * r, j % 3 + 0.93, j % 3 + 1.41, '#E2F8FFB0');
+        }
+        c.restore();
+      };
+      breaker(35, 326, 333, storm ? 114 : 35, 19);
+      breaker(451, 349, 349, storm ? 96 : 45, 37);
+      breaker(693, 351, 223, storm ? 61 : 31, 51);
+      breaker(117, 392, 378, storm ? 107 : 38, 73);
+      breaker(563, 423, 343, storm ? 107 : 64, 87);
       break;
     }
     case 'grid': {

@@ -1070,7 +1070,7 @@ const SET: SignatureSet = {
     s.tl.to(orb.scale, { x: 1.15, y: 0.88, z: 1, duration: 0.05, ease: 'sine.inOut', yoyo: true, repeat: 3 }, 0);
     s.at(0.22, () => {
       s.fx.hitStop(0.04, 0.05);
-      s.fx.flash('#FF8CC6', 0.12, 0.12);
+      s.fx.flash('#FF8CC6', 0.028, 0.09);
       s.fx.shockwave(contact, { facing: 'camera', color: '#FF7FBF', radius: 0.45, duration: 0.28, intensity: 2.2 });
       s.fx.burst({ count: 8, at: contact, spread: 0.02, velocity: { cone: Math.PI, speed: [1.5, 3] }, life: [0.3, 0.5], size: [0.06, 0.1], endScale: 0.2, color: ['#FF7FBF', '#FFFFFF'], drag: 2.4, shape: 'star', spin: [-6, 6], intensity: [2, 3] });
       sparks(s, contact, { count: 10, color: ['#FF7FBF', '#FFE0F0'] });

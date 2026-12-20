@@ -542,7 +542,7 @@ const SET: SignatureSet = {
     const F = stage(s, 0, -0.98, 0.22);
     const holder = pivot(s, F, -1.7, 0, 0, -Math.PI / 2);
     const k = sword(s, holder, { len: 1.0, w: 0.07, tip: 0.1, guard: 'disc', guardW: 0.15, guardColor: '#3B2A1E', grip: '#7A1E1E', gripLen: 0.26 });
-    const edgeGlow = glowMat(s, '#FFE7C2', { intensity: 2.8, opacity: 0 });
+    const edgeGlow = glowMat(s, '#FFE7C2', { intensity: 1.47, opacity: 0 });
     prop(s, new THREE.BoxGeometry(0.007, 0.86, 0.026), edgeGlow.material, [0.034, 0.45, 0], k.g);
     s.tl.to(holder.position, { x: -0.5, duration: 0.14, ease: 'power4.out' }, 0);
     s.at(0, () => {
@@ -555,7 +555,7 @@ const SET: SignatureSet = {
     s.at(0.4, () => {
       s.fx.sfx('ui_click', { volume: 0.5, rate: 0.75 });
       glint(s, s.p(0.48, -0.95, 0.26), { size: 0.26, color: '#FFE7C2' });
-      s.fx.light(s.p(0, -0.9, 0.35), { color: '#FFE7C2', intensity: 5, duration: 0.4 });
+      s.fx.light(s.p(0.43, -0.71, 0.37), { color: '#FFD4AA', intensity: 1.74, duration: 0.31, distance: 1.68 });
     });
     emblem(
       s,
@@ -801,7 +801,7 @@ const SET: SignatureSet = {
       s.fx.sfx('mythic_star', { volume: 0.3, rate: 1.4 });
       flakes(s, s.p(0.3, 1.05, 0), { color: ['#FFE14D', '#7FD3FF', '#FF8FC8'], shape: 'star', blend: 'add', count: 14, speed: [0.8, 2], gravity: 1, size: [0.04, 0.07] });
     });
-    word(s, 'MATEMATICO!', { t: 0.16, at: s.p(-0.32, 1.22, 0.05), font: 'display', weight: 900, skew: -0.12, fill: '#FFE14D', stroke: '#1E88E5', w: 1.25, hold: 0.42 });
+    word(s, 'MATEMATICO!', { t: 0.16, at: s.p(-0.38, 1.32, 0.05), font: 'display', weight: 900, skew: -0.12, fill: '#FFE14D', stroke: '#1E88E5', w: 1.38, hold: 0.42 });
   },
 
   // Indiana Jones — the bullwhip arcs over the slab and cracks at its corner; the fedora sails in and skids to a stop.

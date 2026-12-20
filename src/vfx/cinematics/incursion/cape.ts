@@ -75,16 +75,18 @@ function cloth(fx: FxScope) {
   const filigree = texture(velvet, vec2(dist.mul(5.18).clamp(0, 0.112), along)).rgb;
   const pile = jacquard.b.mul(27.5).clamp(0.22, 1.94);
   const grain = nap.add(fibre).mul(twine.mul(0.63).add(0.769));
-  const trapped = attribute('fold', 'float').mul(faceDirection).clamp(0, 1);
-  const occlusion = trapped.mul(-0.62).add(1).mul(smoothstep(0, 0.44, v).mul(0.33).add(0.67));
+  const fold = attribute('fold', 'vec2');
+  const direct = fold.y.mul(0.72).add(0.28);
+  const trapped = fold.x.mul(faceDirection).clamp(0, 1);
+  const occlusion = trapped.mul(-0.53).add(1).mul(direct.mul(0.397).add(0.603)).mul(smoothstep(0, 0.44, v).mul(0.33).add(0.67));
   const n = normalWorld;
   const fresnel = abs(dot(normalView, positionViewDirection)).oneMinus().clamp(0, 1);
   const sky = dot(n, vec3(-0.49, 0.73, 0.47)).max(0);
   const silk = abs(dot(n, vec3(0.69, 0.69, -0.21))).min(1).pow(6);
   const sunset = dot(n, vec3(0.39, 0.74, -0.54)).max(0);
-  const reflected = sky.pow(2).add(silk.mul(0.67)).add(fresnel.pow(3).mul(0.37));
-  const soft = vec3(0.026, 0.039, 0.079).mul(jacquard.b.mul(19).add(0.52));
-  const wool = vec3(0.007, 0.011, 0.022).add(jacquard.mul(1.69)).add(soft.mul(reflected).mul(1.93));
+  const reflected = sky.pow(2).add(silk.mul(0.67)).add(fresnel.pow(3).mul(0.39)).mul(direct.mul(0.76).add(0.24));
+  const soft = vec3(0.028, 0.041, 0.064).mul(jacquard.b.mul(19).add(0.52));
+  const wool = vec3(0.005, 0.009, 0.017).add(jacquard.mul(vec3(1.89, 1.87, 1.26))).add(soft.mul(reflected).mul(1.93));
   const copper = vec3(0.68, 0.383, 0.197).mul(fresnel.pow(5)).mul(silk.mul(0.62).add(0.117))
     .mul(pile).mul(heat.add(light).mul(0.624).add(0.24));
   // Warm light comes through the thinner cloth by the selvedge. Use the
@@ -95,12 +97,75 @@ function cloth(fx: FxScope) {
   const through = facingSun.pow(2).mul(exp(dist.mul(-15))).mul(thread).mul(heat.add(0.47))
     .add(sunEdge.mul(facingSun.pow(3)).mul(thread).mul(3.52));
   const rim = fresnel.pow(3).mul(sunset.mul(0.82).add(0.073)).mul(heat.add(0.44));
+  const backlight = abs(dot(n, vec3(0.39, 0.47, 0.79))).min(1);
+  const scatter = backlight.pow(3).mul(fresnel.pow(2)).mul(light).mul(0.83);
+  const glint = mix(sunset, backlight, light).pow(9).mul(pile).mul(1.74);
   const gold = filigree.mul(vec3(1.64, 1.54, 1.37)).add(vec3(0.076, 0.034, 0.013));
   const braid = mix(vec3(0.432, 0.232, 0.079), gold, selvedge).mul(band.add(stitch.mul(0.72)))
-    .mul(sky.mul(0.47).add(sunset).add(0.46)).mul(heat.add(0.79));
-  mat.colorNode = wool.add(copper).add(vec3(1, 0.52, 0.21).mul(rim).mul(pile.mul(0.28).add(0.721)))
-    .add(vec3(0.27, 0.104, 0.035).mul(through)).add(braid).mul(grain).mul(occlusion);
+    .mul(sky.mul(0.47).add(sunset).add(0.415).add(glint)).mul(heat.add(0.79));
+  const sheen = fresnel.pow(4).mul(pile).mul(light);
+  const crest = vec3(0.74, 0.445, 0.239).mul(sheen).mul(normalWorld.y.abs().mul(0.41).add(0.235));
+  const key = copper.add(crest).add(vec3(1, 0.632, 0.366).mul(rim.add(scatter)).mul(pile.mul(0.28).add(0.721)))
+    .add(vec3(0.27, 0.104, 0.035).mul(through)).add(braid);
+  mat.colorNode = wool.add(key.mul(direct)).mul(grain).mul(occlusion).mul(light.mul(0.47).add(1));
   return { mat, heat, light };
+}
+
+/**
+ * Project the moving pleats into the light's frame. Each surface sample
+ * covers four texels with a sloping depth footprint, so neighbouring crests
+ * can shadow the lining without a second scene pass. Units are metres.
+ */
+function drapeLight(count: number) {
+  const size = DEVICE.handheld ? 64 : 88;
+  const density = (size - 3) / 4.1;
+  const depth = new Float32Array(size * size);
+  const projected = new Float32Array(3 * count);
+  const sun = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const smooth = THREE.MathUtils.smoothstep;
+  function covered(k: number, z: number) {
+    return smooth(depth[k] - z, 0.029, 0.147);
+  }
+  return (parent: THREE.Group, p: THREE.BufferAttribute['array'], folds: THREE.BufferAttribute, back: boolean) => {
+    if (back) sun.set(0.39, 0.47, 0.79);
+    else sun.set(0.41, 0.74, -0.54);
+    sun.normalize().applyQuaternion(rotation.copy(parent.quaternion).invert());
+    right.set(sun.z, 0, -sun.x).normalize();
+    up.crossVectors(sun, right);
+    depth.fill(-4);
+    for (let k = 0; k < p.length; k += 3) {
+      const x = p[k], y = p[k + 1] + 0.19, z = p[k + 2] + 0.11;
+      const s = (right.x * x + right.z * z) * density + size * 0.5;
+      const t = (up.x * x + up.y * y + up.z * z) * density + size * 0.5;
+      const d = sun.x * x + sun.y * y + sun.z * z;
+      projected[k] = s; projected[k + 1] = t; projected[k + 2] = d;
+      const a = Math.floor(s), b = Math.floor(t), j = a + b * size;
+      const mixX = (2 * (s - a) - 1) * 0.041, mixY = (2 * (t - b) - 1) * 0.041;
+      const base = d - 0.041 - (mixX + mixY) * 0.5;
+      depth[j] = Math.max(depth[j], base);
+      depth[j + 1] = Math.max(depth[j + 1], base + mixX);
+      depth[j + size] = Math.max(depth[j + size], base + mixY);
+      depth[j + size + 1] = Math.max(depth[j + size + 1], base + mixX + mixY);
+    }
+    for (let k = 0; k < p.length; k += 3) {
+      const s = projected[k], t = projected[k + 1], d = projected[k + 2];
+      const a = Math.floor(s), b = Math.floor(t), j = a + b * size;
+      const u = s - a, v = t - b;
+      const top = covered(j, d) * (1 - u) + covered(j + 1, d) * u;
+      const bottom = covered(j + size, d) * (1 - u) + covered(j + size + 1, d) * u;
+      let visibility = 1 - top * (1 - v) - bottom * v;
+      // In the reverse angle the actor casts his own shadow on the train.
+      if (back && p[k + 2] < 0 && sun.z > 0.02) {
+        const shift = -p[k + 2] / sun.z;
+        const x = p[k] + shift * sun.x, y = p[k + 1] + shift * sun.y;
+        const head = smooth(x * x + (y - 0.45) ** 2, 0.003, 0.038);
+        const torso = smooth(Math.abs(x), 0.124, 0.263) + smooth(y, 0.262, 0.391);
+        visibility *= 0.15 + 0.85 * Math.min(head, torso);
+      }
+      folds.setY(k / 3, visibility);
+    }
+  };
 }
 
 /** Interpolate the simulation mesh at half cells with a separable cubic filter. */
@@ -109,7 +174,8 @@ function surface(parent: THREE.Group, mat: THREE.Material) {
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const norm = geo.attributes.normal as THREE.BufferAttribute;
   const last = pos.clone();
-  const crease = new THREE.BufferAttribute(new Float32Array(pos.count), 1).setUsage(THREE.DynamicDrawUsage);
+  const shadows = drapeLight(pos.count);
+  const crease = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('fold', crease);
   geo.setAttribute('lastDrape', last);
   for (const attr of [pos, norm, last]) attr.setUsage(THREE.DynamicDrawUsage);
@@ -170,6 +236,17 @@ function surface(parent: THREE.Group, mat: THREE.Material) {
         }
       }
     }
+    // The overlapping knife pleats run into a tightly gathered band.
+    // These few millimetres of material stay stitched even under tension.
+    for (let j = 0; j < H * 0.49; j++) {
+      const v = j / (2 * H), fade = 1 - THREE.MathUtils.smoothstep(v, 0.017, 0.242);
+      for (let i = 0; i <= 2 * W; i++) {
+        const k = j * row + i * 3, u = i / W - 1;
+        const ridge = Math.sin(61 * u + 2.14 * Math.sin(10.47 * u) + v * 7.12);
+        out[k + 2] -= fade * (0.0051 * ridge + 0.0026);
+        out[k + 1] += fade * 0.0039 * ridge;
+      }
+    }
     if (reset) last.array.set(out);
     // Centred tangents avoid a diagonal shading bias on the ridges of the folds.
     for (let k = 0; k < out.length; k += 3) {
@@ -187,6 +264,7 @@ function surface(parent: THREE.Group, mat: THREE.Material) {
         + (out[r + 2] + out[l + 2] + out[a + 2] + out[b + 2] - 4 * out[k + 2]) * nz;
       crease.setX(k / 3, bend * scale * 31);
     }
+    shadows(parent, out, crease, t >= SHOT_TIME.REVERSE && t < SHOT_TIME.IRIS);
     crease.needsUpdate = pos.needsUpdate = norm.needsUpdate = last.needsUpdate = true;
   };
   function relax(k: number, b: number, length: number, pin = false) {
@@ -262,9 +340,9 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
       const v = j / H;
       for (let i = 0; i <= W; i++) {
         const k = j * ROW + 3 * i, u = 2 * i / W - 1;
-        p[k] = u * (0.255 + v * 0.38);
-        p[k + 1] = Math.max(-1.84 - parent.position.y, 0.348 - 0.026 * u * u - (1.55 - 0.09 * u * u) * v);
-        p[k + 2] = -0.116 - v * 0.29 + Math.cos(i * Math.PI / 2) * (0.008 + 0.16 * v);
+        p[k] = u * (0.22 + v * 0.377);
+        p[k + 1] = Math.max(-1.84 - parent.position.y, 0.37 - 0.048 * u * u - (1.55 - 0.09 * u * u) * v);
+        p[k + 2] = -0.138 + 0.032 * u * u - v * 0.29 + Math.cos(i * Math.PI / 2) * (0.013 + 0.16 * v);
       }
     }
     old.set(p);
@@ -293,7 +371,7 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
     const sweep = THREE.MathUtils.smoothstep(t, SHOT_TIME.REVERSE - 0.37, SHOT_TIME.REVERSE + 0.96)
       * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.IRIS - 0.23, SHOT_TIME.EYES));
     const kick = Math.exp(-(((t - SHOT_TIME.RISE - 0.691) / 0.618) ** 2));
-    const crosswind = 2.87 * kick - 9.85 * sweep;
+    const crosswind = 2.87 * kick - 8.86 * sweep;
     const gustFront = t - SHOT_TIME.CONTACT;
     const floor = parent.matrix.elements;
     for (let j = 1; j <= H; j++) {
@@ -316,7 +394,7 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
         const edge = u * u;
         // Alternating bands of pressure travel from the clasps to the hem.
         // Air rolls under the free edge while the inner pleats fall away.
-        const roll = (arms * (0.29 + 0.71 * release) + 0.284 * kick) * (0.32 + 0.68 * v)
+        const roll = (arms * (0.32 + 0.68 * release) + 0.284 * kick + 0.28 * sweep) * (0.32 + 0.68 * v)
           * Math.sin(14.1 * u + 5.2 * v - 4.7 * t + Math.sin(5.3 * u + t * 1.9) * 0.74);
         const eddy = Math.sin(t * 4.493 - v * 11.84 - 6.46 * u + 0.81 * curl);
         const liftEdge = edge * (3.17 * eddy - 1.9 * u * Math.cos(t * 4.8 + v * 2.67));
@@ -324,7 +402,7 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
         const ry = 0.65 * wind + open * (0.33 + 0.63 * v) + wave * (wind + open * 1.53)
           - sag * (2.54 - 0.88 * edge) + release * (6.43 * edge + 1.36 + liftEdge) + curl * arms * (2.91 + edge * 2.17)
           + kick * (0.73 - u + 2.17 * curl + eddy * 1.62) * v
-          + sweep * (2.19 + 1.92 * u + curl * 2.17 + wave + eddy * 1.24) + shock * edge - vy;
+          + sweep * (2.63 + 2.52 * u + curl * 2.84 + wave + eddy * 1.76) + shock * edge - vy;
         const rz = -0.48 - wind * 1.45 - open * 2.43 + wave * wind * 0.87
           + kick * (wave * 1.31 + v * curl * 2.29)
           + release * (9.1 * edge - liftEdge * 1.19 + 1.37) + arms * curl * 2.08 - shock - vz;
@@ -335,7 +413,7 @@ export function createCape(fx: FxScope, parent: THREE.Group) {
         p[k] += DT * (0.995 * vx + DT * (1.86 * rx + pressure * nx));
         // A pocket of still air below the arms damps the rising centre panel.
         const pocket = surge * ((0.173 - v * (1.19 - edge * 1.13) + 0.121 * eddy - y) * 33 - vy * 4.1)
-          - sweep * (Math.max(0, y - 0.18 + v * 0.52) * 27 + vy * 1.42);
+          - sweep * (Math.max(0, y - 0.215 + v * 0.41) * 24 + vy * 1.55);
         p[k + 1] += DT * (0.995 * vy + DT * (1.86 * ry + pressure * ny - 9.81 + roll * 49 + pocket));
         // The last pressure wave curls the outside corners back towards camera.
         p[k + 2] += DT * (0.995 * vz + DT * (1.86 * rz + pressure * nz + surge * edge * 12 - roll * 21));

@@ -168,6 +168,8 @@ export class TitlePlaques {
   };
   private readonly resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(this.invalidateLayout);
   selected: HTMLElement | null = null;
+  /** Actual pointer hover this frame, separate from focus and the roaming lamp. */
+  hoveredIcon: Kind['backdrop'] | null = null;
   private readonly down = new Set<HTMLElement>();
   private stage: 'off' | 'in' | 'out' = 'off';
   /** seconds in this stage */
@@ -182,6 +184,7 @@ export class TitlePlaques {
   private px = 0;
   private py = 0;
   private moved = false;
+  private hoverArmed = false;
   private readonly aimed = new THREE.Vector3();
   private readonly yaw = new Spring(YAW, 1.1, 0.9);
   private readonly pitch = new Spring(0, 1.1, 0.9);
@@ -257,6 +260,7 @@ export class TitlePlaques {
         this.px = e.clientX;
         this.py = e.clientY;
         this.moved = e.pointerType !== 'touch';
+        this.hoverArmed = this.moved && e.buttons === 0;
       },
       { passive: true },
     );
@@ -524,8 +528,16 @@ export class TitlePlaques {
     if (this.watched.has(el)) return;
     this.watched.add(el);
     this.resize?.observe(el);
-    el.addEventListener('pointerdown', () => this.down.add(el));
-    el.addEventListener('click', () => (this.chosen = el));
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') this.moved = false;
+      this.hoverArmed = false;
+      this.down.add(el);
+    });
+    el.addEventListener('click', () => {
+      // Dismissing a dialog can uncover this same button under a stationary mouse.
+      this.hoverArmed = false;
+      this.chosen = el;
+    });
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel'] as const) el.addEventListener(ev, () => this.down.delete(el));
   }
 
@@ -671,6 +683,9 @@ export class TitlePlaques {
       group.matrix.elements[9] = -center.y * h / DEPTH;
       group.matrixWorldNeedsUpdate = true;
       const hot = p.hot.step(buttons[i] === this.selected ? 1 : 0, dt);
+      if (this.hoverArmed && buttons[i] === this.selected && this.selected?.matches(':hover:enabled')) {
+        this.hoveredIcon = p.kind.backdrop;
+      }
       const press = p.press.step(this.down.has(buttons[i]!) ? 1 : 0, dt);
       p.niche.power.value = 1 + hot * 0.4;
       p.model.step({ dt: calm ? 0 : dt, awake: 0.62, hot: calm ? 0 : hot, press: calm ? 0 : press, look: null, pop: 0, age: 0 });
@@ -681,6 +696,7 @@ export class TitlePlaques {
 
   /** Pose the cabinet over its buttons, light it, and pin the prints (for the camera given to `setView`). */
   frame(camera: THREE.PerspectiveCamera, dt: number, buttons: readonly HTMLElement[], on: boolean, compact: boolean): void {
+    this.hoveredIcon = null;
     const calm = isCalm();
     if (compact !== this.compact) this.setCompact(compact);
     if (compact) {
@@ -898,6 +914,9 @@ export class TitlePlaques {
     p.glass.level.value = 0.23 + 0.32 * up;
     const hover = hot && this.moved && home > 0.93 && p.el?.matches(':hover') === true;
     const pop = this.emerge(p, hover, calm ? 0 : dt);
+    if (hover && this.hoverArmed && !held && p.el?.matches(':enabled')) {
+      this.hoveredIcon = p.kind.backdrop;
+    }
     const look = this.moved && !calm ? this.look.set((this.aimed.x - 0.5 - p.wx) / p.tall, (this.aimed.y - p.y) / p.tall) : null;
     p.model.step({ dt: calm ? 0 : dt, awake: p.awake * strike, hot: calm ? 0 : Math.max(0, h), press: calm ? 0 : Math.max(0, press), look, pop, age: p.age });
     p.model.group.visible = home > 0.3;

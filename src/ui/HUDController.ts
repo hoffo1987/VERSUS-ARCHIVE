@@ -8,7 +8,9 @@ import './hud/css/instruments.css';
 import './hud/css/phone.css';
 import './hud/css/rotate.css';
 import './hud/css/archivio.css';
-import type { AudioManager } from '../engine/AudioManager';
+import './hud/css/gallery.css';
+import type { AudioManager, Voice } from '../engine/AudioManager';
+import type { SfxKey } from '../config/sfxManifest';
 import type { MusicManager } from '../engine/MusicManager';
 import type { CameraRig } from '../engine/CameraRig';
 import type { SceneManager } from '../engine/SceneManager';
@@ -50,12 +52,20 @@ import { InspectOverlay } from './hud/Inspect';
 import { autoFullscreen } from '../engine/fullscreen';
 import { inputModality } from './hud/input';
 
+const TITLE_SOUNDS = {
+  duel: 'ui_title_duel',
+  cpu: 'ui_title_cpu',
+  online: 'ui_title_online',
+  archive: 'ui_title_archive',
+  manual: 'ui_title_manual',
+} as const satisfies Record<string, SfxKey>;
+
 export interface HudHandlers {
   start(mode: MatchMode): void;
   online(): void;
   gallery(): void;
   galleryClose(): void;
-  galleryPlay(id: string): void;
+  galleryPlay(id: string, dir?: -1 | 1): void;
   galleryInspect?(): void;
   reroll(): void;
   swapConfirm(): void;
@@ -156,6 +166,9 @@ export class HUDController {
   private staged: Standing | null = null;
   private onlineRoom: string | null = null;
   private lastHoverBtn: HTMLButtonElement | null = null;
+  private soundingIcon: keyof typeof TITLE_SOUNDS | null = null;
+  private iconDue: number | null = null;
+  private iconVoice: Voice | null = null;
   private inspectTipShown = false;
 
   constructor(host: HTMLElement, audio: AudioManager, music?: MusicManager) {
@@ -261,7 +274,7 @@ export class HUDController {
 
     this.gallery = new Gallery(
       () => this.handlers.galleryClose(),
-      (id) => this.handlers.galleryPlay(id),
+      (id, dir) => this.handlers.galleryPlay(id, dir),
       () => this.click(),
       () => this.handlers.galleryInspect?.(),
       music ? (id) => music.prefetchCharacter(id) : undefined,
@@ -318,8 +331,13 @@ export class HUDController {
 
     this.root.addEventListener('mouseover', (e) => {
       const b = (e.target as HTMLElement | null)?.closest('button') as HTMLButtonElement | null;
-      if (b && !b.disabled && b !== this.lastHoverBtn) this.audio.play('ui_hover', { volume: 0.35 });
+      if (b && !b.disabled && b !== this.lastHoverBtn && !this.titleMenu.items.includes(b)) {
+        this.audio.play('ui_hover', { volume: 0.35 });
+      }
       this.lastHoverBtn = b;
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.iconVoice?.stop(0.025);
     });
 
     // Squadra S hotkey & Esc/outside-click close in capture phase so Escape closes TeamSheet before opening Pause
@@ -505,6 +523,7 @@ export class HUDController {
       root: this.root,
       scheda: this.scheda,
       duel: this.duel,
+      gallery: this.gallery,
       seats: [this.masthead.seatEl(0), this.masthead.seatEl(1)],
     });
     this.syncBoard(false);
@@ -552,8 +571,8 @@ export class HUDController {
     this.targa.showMythic(null);
   }
 
-  galleryPlaying(c: CharacterEntry): void {
-    this.gallery.showPlaying(c);
+  galleryPlaying(c: CharacterEntry, dir?: -1 | 1): void {
+    this.gallery.showPlaying(c, dir);
   }
 
   /** A slab is held up to the camera: every other panel steps aside. */
@@ -578,7 +597,11 @@ export class HUDController {
   }
 
   galleryShift(): number {
-    return this.gallery.shift();
+    return this.root.dataset.cinema === '1' ? 0 : this.gallery.shift();
+  }
+
+  galleryBusy(busy: boolean): void {
+    this.gallery.setBusy(busy);
   }
 
   /* ──────────────────────────────────────────────────────────────
@@ -982,6 +1005,23 @@ export class HUDController {
     this.instruments?.board.hit(at, color);
   }
 
+  /** One short phrase per entry. A change of row also cancels the later accents
+   * embedded in the previous phrase, even if the pointer leaves during lift-off. */
+  private soundIcon(icon: keyof typeof TITLE_SOUNDS | null): void {
+    if (icon !== this.soundingIcon) {
+      this.iconVoice?.stop(0.035);
+      this.iconVoice = null;
+      this.soundingIcon = icon;
+      // Ignore rows crossed in passing, even when reduced motion freezes the model clock.
+      this.iconDue = icon ? performance.now() + 36 : null;
+    }
+    if (!icon || this.iconDue === null || performance.now() < this.iconDue) return;
+    this.iconDue = null;
+    if (!document.hidden && !this.audio.muted && this.audio.volume > 0) {
+      this.iconVoice = this.audio.play(TITLE_SOUNDS[icon]);
+    }
+  }
+
   /**
    * Once a frame, after the rig has moved the camera and before the render: everything pinned to the scene (the
    * instruments' prints, the tether) is placed for the very frame it is drawn with.
@@ -989,7 +1029,7 @@ export class HUDController {
   pin(camera: THREE.PerspectiveCamera): void {
     const inst = this.instruments;
     if (inst) {
-      // On phones only the models in the title buttons use the instruments.
+      // Phones keep the archive drawers and the title miniatures, with a flat match HUD.
       const active = formFactor() === 'desktop';
       if (active && !this.root.dataset.instruments) {
         this.root.dataset.instruments = '1';
@@ -1006,6 +1046,7 @@ export class HUDController {
         active,
         aside: this.root.dataset.inspect === '1' || this.root.dataset.cinema === '1' || this.root.dataset.gallery === '1',
       });
+      this.soundIcon(inst.plaques.hoveredIcon);
     }
     if (this.tether.active) {
       const mode = this.scheda.currentMode;

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import {
-  abs, attribute, dot, mix, normalView, normalWorld, positionViewDirection,
-  smoothstep, texture, uniform, vec3,
+  abs, attribute, cameraPosition, cross, dFdx, dFdy, dot, float, mix, normalView, normalWorld,
+  positionViewDirection, positionWorld, smoothstep, texture, uniform, vec3, vertexStage,
 } from 'three/tsl';
 import { hands } from './atlas';
 import { n2 } from '../../../engine/noise';
@@ -24,6 +24,7 @@ const phalanges = [
 
 export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>) {
   const pos: number[] = [], maps: number[] = [], relief: number[] = [], indices: number[] = [];
+  const tendons: number[] = [];
   const joints: number[] = [], weights: number[] = [];
   const mirror = -side;
   const wrist = new THREE.Bone();
@@ -37,10 +38,11 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
     }
   }
   function vertex(x: number, y: number, z: number, u: number, v: number, d: number, ao: number,
-    nail: number, a: number, b: number, w: number) {
+    nail: number, a: number, b: number, w: number, strain: number, tip = 0, groove = 0) {
     pos.push(x * mirror * 0.001, y * 0.001, z * 0.001);
     maps.push(u / 1254, 1 - v / 1254, 1 - (u + 6) / 1254, 1 - v / 1254);
     relief.push(smooth(d, -0.45, 0.45), ao, nail, y / 180);
+    tendons.push(strain, tip, groove);
     joints.push(a, b, 0, 0);
     weights.push(1 - w, w, 0, 0);
   }
@@ -97,7 +99,8 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
       const b = cap ? hingeIndex : bend ? 0 : webbing > 0 ? 13 : 1 + 3 * n;
       const w = cap ? smooth(h, -17, 3) : bend ? smooth(h, 3, 29)
         : webbing > 0 ? 0.42 * webbing : 0.18 * knuckle * ridge;
-      vertex(x, h, z, u, 944 - 5.06 * h, d, ao, 0, a, b, w);
+      const strain = Math.max(0, d) * Math.max(knuckle * ridge, 0.48 * broad * tendon);
+      vertex(x, h, z, u, 944 - 5.06 * h, d, ao, 0, a, b, w, strain);
       const saddle = i >= webStart && i < webStart + span && row > crease && row <= crease + span;
       if (row && !saddle) indices.push(k - 2 * cols, k, next, next, next - 2 * cols, k - 2 * cols);
     }
@@ -151,6 +154,7 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
         : j === 1 ? smooth(t, p - 0.119, p + 0.116) : smooth(t, q - 0.085, q + 0.089);
       ring(thumb ? web.length : sides, !row, (c, d) => {
         const nail = n * smooth(d, 0.57, 0.752);
+        const tip = nail * smooth(t, 0.936 - 0.047 * c * c, 0.969 - 0.046 * c * c);
         const pad = d < 0 ? (1.83 * bell((t - 0.89) / 0.087)
           + 0.73 * bell((t - 0.29) / 0.09) + 0.95 * bell((t - 0.59) / 0.11)) : 0;
         const x = cx + c * w;
@@ -161,7 +165,9 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
         const crease = bell((t - p) / 0.023) + 0.71 * bell((t - q) / 0.017);
         const contact = 1 - 0.18 * (1 - smooth(t, 0.085, 0.31)) - 0.19 * c * c
           - 0.21 * crease * (1 - smooth(d, -0.78, -0.34));
-        vertex(x, cy + t * l, z, u, v, d, contact, nail, j ? start + j - 1 : 0, start + j, transition);
+        const tight = Math.max(0, d) * (0.66 * base + 0.93 * bell((t - p) / 0.124) + 0.61 * bell((t - q) / 0.088));
+        vertex(x, cy + t * l, z, u, v, d, contact, nail, j ? start + j - 1 : 0, start + j, transition,
+          tight, tip, crease * (d < 0 ? 1 : 0.266));
       });
     }
     const ringLength = thumb ? web.length : sides;
@@ -190,6 +196,7 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
           for (let d = 0; d < 3; d++) {
             const offset = d === 0 ? -mirror * 0.0018 : d === 1 ? pad * 0.001 : rim * 0.0036;
             pos.push(lerp(pos[a * 3 + d], pos[b * 3 + d], t) + arch * offset);
+            tendons.push(lerp(tendons[a * 3 + d], tendons[b * 3 + d], t));
           }
           for (let d = 0; d < 4; d++) {
             const k = a * 4 + d, m = b * 4 + d;
@@ -216,6 +223,7 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('palmUV', new THREE.Float32BufferAttribute(maps, 4));
   geo.setAttribute('pads', new THREE.Float32BufferAttribute(relief, 4));
+  geo.setAttribute('flexion', new THREE.Float32BufferAttribute(tendons, 3));
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(weights, 4));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(joints, 4));
   if (mirror < 0) {
@@ -227,20 +235,63 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
   }
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  // Stretch the surface over the MCP joints and raise the extensor tendons
+  // as the grip tightens. Calculate the same relief on both sides of the web.
+  const clenched = geo.attributes.position.clone();
+  const v = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i < clenched.count; i++) {
+    n.fromBufferAttribute(geo.attributes.normal, i);
+    v.fromBufferAttribute(clenched, i).addScaledVector(n, 0.00127 * tendons[3 * i] - 0.00052 * tendons[3 * i + 2]);
+    clenched.setXYZ(i, v.x, v.y, v.z);
+  }
+  const reliefGeo = new THREE.BufferGeometry();
+  reliefGeo.setIndex(geo.index);
+  reliefGeo.setAttribute('position', clenched);
+  reliefGeo.computeVertexNormals();
+  geo.morphAttributes.position = [clenched];
+  geo.morphAttributes.normal = [reliefGeo.attributes.normal];
 
   const material = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
   const pressure = uniform(0);
+  const squeeze = uniform(0);
+  const emitter = uniform(new THREE.Vector3());
+  const flexion = attribute('flexion', 'vec3');
+  // Short-range occlusion from the actual moving knuckles. A finger
+  // sees the gap close on its neighbour before it rests on the palm.
+  const links = digits.flatMap(({ pip, dip, tip }) => [
+    { centre: uniform(new THREE.Vector3()), bone: pip, length: dip.position.y * 0.18 },
+    { centre: uniform(new THREE.Vector3()), bone: dip, length: tip * 0.38 },
+  ]);
+  let cover: THREE.Node<'float'> = float(0);
+  for (const { centre } of links) {
+    const ray = centre.sub(positionWorld);
+    const near = dot(ray, ray).mul(18300).add(0.53).reciprocal();
+    const front = dot(normalWorld, ray.normalize()).mul(0.84).add(0.16).max(0);
+    cover = cover.add(front.mul(near));
+  }
+  const cavity = vertexStage(cover.mul(0.77).add(1).reciprocal());
   const reliefMap = attribute('pads', 'vec4'), map = attribute('palmUV', 'vec4');
   const dorsal = reliefMap.x, nail = reliefMap.z;
   const flesh = mix(texture(hands, map.zw).rgb, texture(hands, map.xy).rgb, dorsal);
-  const nailBed = vec3(0.451, 0.215, 0.167).add(flesh.mul(0.14));
+  const nailBed = vec3(0.441, 0.221, 0.193).add(flesh.mul(0.13)).add(vec3(0.201, 0.217, 0.178).mul(flexion.y));
   const hue = mix(vec3(0.354, 0.146, 0.079), flesh, smoothstep(0.025, 0.117, flesh.r.sub(flesh.b)));
   const paler = mix(hue, vec3(dot(hue, vec3(0.251, 0.661, 0.088))), 0.111);
-  const albedo = mix(paler, nailBed, nail.mul(0.43));
+  const stretch = squeeze.mul(flexion.x);
+  const blanched = mix(paler, vec3(0.425, 0.214, 0.141), stretch.mul(0.123));
+  const albedo = mix(blanched, nailBed, nail.mul(0.49));
   const key = dot(normalWorld, vec3(-0.49, 0.84, 0.23)).mul(0.5).add(0.5);
   const fill = dot(normalWorld, vec3(0.58, 0.39, 0.71)).max(0);
   const rim = abs(dot(normalView, positionViewDirection)).oneMinus().clamp(0, 1);
-  const spec = dot(normalView, vec3(-0.43, 0.66, 0.614)).clamp(0, 1);
+  const pores = n2(map.xy.mul(381));
+  const tiny = n2(map.zw.mul(937));
+  const film = pores.mul(0.65).add(tiny.mul(0.38)).add(flesh.r.mul(1.63)).mul(0.000024).mul(nail.mul(-0.79).add(1));
+  const dx = dFdx(positionWorld), dy = dFdy(positionWorld);
+  const r1 = cross(dy, normalWorld), r2 = cross(normalWorld, dx);
+  const det = dot(dx, r1);
+  const grad = r1.mul(dFdx(film)).add(r2.mul(dFdy(film))).mul(det.sign());
+  const coat = normalWorld.sub(grad.div(abs(det).max(0.000000006))).normalize();
+  const view = cameraPosition.sub(positionWorld).normalize();
+  const spec = dot(coat, view.add(vec3(-0.44, 0.7, 0.467)).normalize()).clamp(0, 1);
   // Backscatter peaks between the pads and recedes at the nail bed.
   const padLight = smoothstep(0.29, 0.78, reliefMap.w);
   const light = smoothstep(0.08, 0.44, reliefMap.w).mul(pressure).mul(padLight.mul(-0.49).add(1));
@@ -249,22 +300,37 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
   const cold = vec3(0.41, 0.55, 0.92).mul(normalWorld.y.negate().max(0).mul(0.28));
   const skin = albedo.mul(vec3(0.974, 0.943, 0.996).mul(key.pow(2).mul(0.936).add(fill.mul(0.19)).add(0.133))
     .add(cold).add(light.mul(heatMap).mul(0.98))).mul(reliefMap.y);
-  const pores = n2(map.xy.mul(367));
-  const sheen = smoothstep(-0.21, 0.56, pores).pow(2).mul(0.412).add(0.097);
-  const highlights = spec.pow(18).mul(albedo.r).mul(0.86).add(spec.pow(53).mul(nail).mul(0.62))
-    .add(sheen.mul(dorsal).mul(key.pow(6)).mul(reliefMap.y));
-  material.colorNode = skin.add(transmitted).add(vec3(1, 0.74, 0.47).mul(highlights))
-    .add(vec3(1, 0.48, 0.19).mul(key.mul(0.41).add(heat.mul(0.67))).mul(rim.pow(4)));
+  const sheen = smoothstep(-0.24, 0.54, pores.add(tiny.mul(0.47))).pow(2).mul(0.43).add(0.054);
+  const highlights = spec.pow(38).mul(albedo.r).mul(0.154).add(spec.pow(77).mul(nail).mul(0.52))
+    .add(sheen.mul(dorsal).mul(key.pow(6)).mul(reliefMap.y).mul(0.94))
+    .add(spec.pow(88).mul(sheen).mul(stretch.mul(0.17).add(0.26)));
+  const solar = emitter.sub(positionWorld);
+  const dir = solar.normalize();
+  const distance = dot(solar, solar).mul(2840).add(0.673).reciprocal();
+  const reflected = dot(coat, view.add(dir).normalize()).max(0).pow(46).mul(sheen.add(nail.mul(0.439)).add(0.151));
+  const absorbed = dot(dir, normalWorld).mul(0.713).add(0.287).max(0).mul(albedo.r);
+  const radiance = vec3(1, 0.452, 0.168).mul(reflected.mul(1.94).add(absorbed.mul(0.789))).mul(pressure).mul(distance);
+  const sunset = dot(normalWorld, vec3(-0.81, 0.17, -0.54)).clamp(0, 1).pow(3.61);
+  const amber = vec3(0.974, 0.476, 0.143).mul(sunset).mul(sheen.add(0.39)).mul(0.704);
+  const subsurface = mix(vec3(0.004, 0.006, 0.011), vec3(0.033, 0.012, 0.006), key);
+  material.colorNode = skin.mul(vec3(0.94, 0.974, 1.034)).mul(flexion.z.mul(-0.154).add(1)).add(amber)
+    .add(vec3(1, 0.84, 0.559).mul(highlights)).mul(cavity).add(radiance).add(transmitted)
+    .add(subsurface.mul(reliefMap.y).mul(cavity).mul(0.65))
+    .add(vec3(1, 0.48, 0.19).mul(key.mul(0.278).add(heat.mul(0.56))).mul(rim.pow(4)));
   const hand = new THREE.SkinnedMesh(geo, material);
   hand.add(wrist);
   hand.updateMatrixWorld(true);
   hand.bind(fx.track(new THREE.Skeleton(bones)), new THREE.Matrix4());
   hand.frustumCulled = false;
+  const pipBend = [1.816, 1.624, 1.624, 1.437];
 
   function poseHand(time: number, grip: number, force: number, spread: number) {
     forearm.quaternion.copy(hand.quaternion).invert();
     hinge.quaternion.identity().slerp(forearm.quaternion, 0.5);
     pressure.value = force;
+    squeeze.value = smooth(grip, 0.24, 0.943);
+    hand.morphTargetInfluences![0] = squeeze.value;
+    emitter.value.set(0, 0.071, -0.042).applyMatrix4(hand.matrixWorld);
     for (let i = 0; i < digits.length; i++) {
       const { mcp, pip, dip, thumb, splay } = digits[i];
       // The pinky begins the squeeze, the stronger fingers follow and the
@@ -273,20 +339,28 @@ export function createHand(fx: FxScope, side: number, heat: THREE.Node<'float'>)
       // The first two fingers sustain the contact as the others fold in.
       const support = side < 0 && !thumb ? (i < 2 ? 0.073 : -0.018) * force * spread : 0;
       const curl = smooth(grip - support, -offset, 1 - offset);
-      const tremor = (0.008 + 0.023 * force) * Math.sin(time * (12.2 + i * 0.72) + i * 3);
+      const tremor = (0.008 + 0.023 * force) * (1 - 0.71 * squeeze.value)
+        * Math.sin(time * (12.2 + i * 0.72) + i * 3);
       if (thumb) {
-        const opposition = smooth(grip, 0.13, 0.91);
-        mcp.rotation.set(-0.23 - 0.62 * opposition, mirror * (-0.71 - 0.41 * opposition),
-          mirror * (splay - 0.94 * opposition + 0.16 * force + tremor), 'ZXY');
-        pip.rotation.x = -0.085 - 0.59 * opposition;
-        dip.rotation.x = -0.131 - 0.54 * curl;
+        // Sweep out of the way of the index before crossing over the
+        // second phalanx. The distal pad settles last against the fist.
+        const closing = 1 - smooth(spread, 0.04, 0.83);
+        const opposition = lerp(smooth(grip, 0.13, 0.91), smooth(grip, 0.266, 0.853), closing);
+        const sweep = closing * bell((grip - 0.571) / 0.262);
+        mcp.rotation.set(-0.23 - (0.62 + 0.112 * closing) * opposition - 0.449 * sweep,
+          mirror * (-0.71 - (0.41 + 0.144 * closing) * opposition - 0.034 * sweep),
+          mirror * (splay - (0.94 - 0.11 * closing) * opposition + 0.378 * sweep + 0.16 * force + tremor), 'ZXY');
+        pip.rotation.x = -0.085 - (0.59 - 0.083 * closing) * opposition + 0.331 * sweep;
+        dip.rotation.x = -0.131 - (0.54 + 0.149 * closing) * curl;
       } else {
         const fan = lerp(splay * (0.54 + 0.97 * spread), (i - 1.65) * 0.023, curl);
         mcp.rotation.set(0.089 * spread - i * 0.052 - 1.197 * curl + tremor, 0, mirror * fan, 'ZXY');
-        pip.rotation.x = -0.092 - i * 0.056 - 1.624 * curl + 1.6 * tremor;
+        pip.rotation.x = -0.092 - i * 0.056 - pipBend[i] * curl + 1.6 * tremor;
         dip.rotation.x = -0.042 - 1.14 * curl - 0.4 * tremor;
       }
     }
+    hand.updateWorldMatrix(false, true);
+    for (const link of links) link.centre.value.set(0, link.length, 0).applyMatrix4(link.bone.matrixWorld);
   }
   const tips = digits.map(({ dip, tip }) => ({ joint: dip, length: tip }));
   return { hand, poseHand, tips };

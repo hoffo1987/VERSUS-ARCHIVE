@@ -109,13 +109,3 @@ export function createSun(fx: FxScope, parent: THREE.Group) {
     heart.rotation.z = t * 0.13;
   };
 }
-
-/** The same solar limb is left behind the slab as the last embers settle. */
-export function createAfterglow(fx: FxScope, at: THREE.Vector3) {
-  const power = uniform(0);
-  const disk = fx.add(corona(fx, fx.vfx.simTime, power, float(0.85), float(0.06)));
-  disk.position.copy(at);
-  disk.position.z -= 0.49;
-  disk.frustumCulled = false;
-  return { disk, power };
-}

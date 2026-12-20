@@ -80,6 +80,14 @@ export class TitleAttract {
     void this.next(true);
   }
 
+  /** Hand the displayed slab to the archive without another print, upload or entrance. */
+  takeSlab(): Slab | null {
+    const slab = this.slab;
+    this.slab = null;
+    if (slab) gsap.killTweensOf(slab.group.scale);
+    return slab;
+  }
+
   stop(): void {
     this.token++;
     this.running = false;
