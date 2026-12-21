@@ -3,6 +3,7 @@ import type { Slab } from '../engine/SlabFactory';
 import type { SceneManager } from '../engine/SceneManager';
 import type { CharacterData, Rarity } from '../data/roster';
 import type { FxScope, VFXManager } from './VFXManager';
+import type { CinematicAudio } from '../engine/CinematicAudio';
 
 /**
  * Everything an entrance (archetype or mythic cinematic) needs.
@@ -65,6 +66,8 @@ export interface CinematicDef {
   titleAt?: number;
   /** Opt into a title inside the upper cinema bar. The standard title uses the HUD plaque. */
   titleLayout?: 'letterbox';
+  /** Optional non-looping music and effects edited to real screen time. */
+  soundtrack?: CinematicAudio;
   /** Build only reusable props. Camera, timers, sounds and animation belong in fn. */
   prepare?: (fx: FxScope) => void;
   fn: EntranceFn;

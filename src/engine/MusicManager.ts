@@ -36,6 +36,8 @@ interface ActiveVoice {
 
 interface MusicRequest {
   id: string;
+  /** A non-looping recording whose transport belongs to a cinematic. */
+  scored?: boolean;
   /** A request can wait for the user gesture, or for the music to be unmuted. */
   pending?: () => void;
 }
@@ -355,6 +357,20 @@ export class MusicManager {
     voice.src.stop(t + duration + 0.01);
   }
 
+  /** Hand over the music bus until this exact performance ends or is replaced. */
+  beginScore(track: NowPlaying): () => void {
+    const request: MusicRequest = { id: track.characterId, scored: true };
+    this.character = request;
+    this.stopVoice(this.activeCharVoice, 0.14);
+    this.activeCharVoice = null;
+    const bed = this.ensureBedDuck();
+    if (bed) fade(bed.gain, 0, bed.context.currentTime, 0.14);
+    this.emitTrack(track);
+    return () => {
+      if (this.character === request) this.stopCharacter(0.48);
+    };
+  }
+
   playCharacter(
     id: string,
     opts: { delay?: number; fadeIn?: number; duck?: number; duckHold?: number } = {},
@@ -444,7 +460,7 @@ export class MusicManager {
     const bed = this.ensureBedDuck();
     if (!ctx || !bed) return;
     this.stopVoice(this.activePhaseVoice, fadeIn);
-    if (!this.activeCharVoice) fade(bed.gain, 1, ctx.currentTime, 0.15);
+    if (!this.activeCharVoice && !this.character?.scored) fade(bed.gain, 1, ctx.currentTime, 0.15);
     this.activePhaseVoice = this.startVoice(ctx, bed, clip, PHASE_BEDS[phase].volume, fadeIn, loop);
     if (phase === 'title') void this.getPhase('draft');
     if (phase === 'draft') void this.getPhase('showdown');

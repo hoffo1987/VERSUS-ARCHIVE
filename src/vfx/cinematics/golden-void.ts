@@ -8,7 +8,7 @@ import { createCountershot } from './incursion/countershot';
 import { createEye } from './incursion/eye';
 import { createDebris } from './incursion/debris';
 import { createFigure } from './incursion/figure';
-import { loadFoley } from './incursion/foley';
+import { loadFoley, soundtrack } from './incursion/foley';
 import { createSpray } from './incursion/spray';
 import { createPuddles } from './incursion/puddles';
 import { createStreet } from './incursion/street';
@@ -37,7 +37,6 @@ const centre: [number, number, number] = [0, Y, Z];
 // detached, including cloth and skeleton state, until EntranceDirector
 // activates its own scope. There is no global cache of live actors.
 const props = cinematicProps((fx) => {
-  loadFoley(fx.vfx.audio);
   const room = fx.add(new THREE.Group());
   room.name = 'incursion';
   room.scale.setScalar(S);
@@ -82,9 +81,11 @@ const goldenVoid: CinematicDef = {
   owner: 'sentry',
   titleAt: LAND,
   titleLayout: 'letterbox',
+  soundtrack,
   prepare: props,
   fn(ctx, tl) {
     const { fx, rest, slab, pedestalTop: p } = ctx;
+    if (ctx.character.id !== 'sentry' || !soundtrack.hasEffects(fx.vfx.audio)) loadFoley(fx.vfx.audio);
     const c = cutscene(ctx, tl, { calibrated: 'canonical' });
     const { room, space, city, macro, worlds, debris, reverse, eye, avenue, street, figure, sun, spray, eclipse, warm } = props(fx);
     // Prime the landing during the unobstructed return to orbit.

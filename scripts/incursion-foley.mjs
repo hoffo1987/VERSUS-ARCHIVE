@@ -95,6 +95,22 @@ for (const [name, s] of Object.entries(recordings)) {
   credits.push(`| ${name}.mp3 | [${s.title}](${page}) | ${s.author} | [MP3](${url}) |`);
 }
 
+credits.push(
+  '',
+  '## Montaggio di scena',
+  '',
+  '| File | Contenuto |',
+  '| --- | --- |',
+  '| scape.mp3 | Montaggio stereo degli effetti dell’entrata, senza musica. |',
+  '',
+  'Il montaggio usa i sette estratti sopra, gli [effetti dell’Archivio](../../sfx/CREDITS.md) e i campioni di [oggetti](../../entrances/objects/credits.json), [azioni](../../entrances/action/credits.json) ed [elementi](../../entrances/elements/credits.json).',
+  '',
+  'Il respiro e lo sforzo provengono da due registrazioni [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), ritagliate, filtrate e adattate ai movimenti.',
+  '',
+  '- [Male Breathing Exhale Grunts.wav · gtrempe](https://freesound.org/people/gtrempe/sounds/444726/)',
+  '- [01 - Exhale male - effort.wav · 14GPanskaMuzatko_Matej](https://freesound.org/people/14GPanskaMuzatko_Matej/sounds/419779/)',
+);
+
 // Do not replace any in-game clip if a download or a cut failed.
 mkdirSync(bank, { recursive: true });
 for (const name of Object.keys(recordings)) copyFileSync(join(cache, `${name}.cut.mp3`), join(bank, `${name}.mp3`));

@@ -298,6 +298,12 @@ export class AudioManager {
     return this.musicIn;
   }
 
+  /** Long, timeline-synchronised effects share the same mix as one-shots. */
+  get effectsInput(): AudioNode | null {
+    this.ensureContext();
+    return this.bus;
+  }
+
   /** Fetch + decode every file (and variant) in the manifest. Failures are logged, never thrown. */
   async load(manifest: SfxManifest, onProgress?: (done: number, total: number) => void): Promise<void> {
     this.manifest = { ...this.manifest, ...manifest };

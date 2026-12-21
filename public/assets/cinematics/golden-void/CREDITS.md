@@ -13,3 +13,16 @@ La traccia del vento ha anche un filtro passa-alto a 35 Hz.
 | cloth.mp3 | [Fabric Flapping](https://freesound.org/people/IENBA/sounds/701647/) | IENBA | [MP3](https://cdn.freesound.org/previews/701/701647_9616576-hq.mp3) |
 | corona.mp3 | [highvoltagearc.wav](https://freesound.org/people/Sclolex/sounds/210878/) | Sclolex | [MP3](https://cdn.freesound.org/previews/210/210878_985466-hq.mp3) |
 | pressure.mp3 | [G43-04-AvalancheRockslide.wav](https://freesound.org/people/craigsmith/sounds/438683/) | craigsmith | [MP3](https://cdn.freesound.org/previews/438/438683_2524442-hq.mp3) |
+
+## Montaggio di scena
+
+| File | Contenuto |
+| --- | --- |
+| scape.mp3 | Montaggio stereo degli effetti dell’entrata, senza musica. |
+
+Il montaggio usa i sette estratti sopra, gli [effetti dell’Archivio](../../sfx/CREDITS.md) e i campioni di [oggetti](../../entrances/objects/credits.json), [azioni](../../entrances/action/credits.json) ed [elementi](../../entrances/elements/credits.json).
+
+Il respiro e lo sforzo provengono da due registrazioni [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), ritagliate, filtrate e adattate ai movimenti.
+
+- [Male Breathing Exhale Grunts.wav · gtrempe](https://freesound.org/people/gtrempe/sounds/444726/)
+- [01 - Exhale male - effort.wav · 14GPanskaMuzatko_Matej](https://freesound.org/people/14GPanskaMuzatko_Matej/sounds/419779/)

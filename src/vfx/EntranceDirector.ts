@@ -72,7 +72,7 @@ export class EntranceDirector {
   private current: InternalHandle | null = null;
   private readonly upcoming = new Map<string, { id: string; fx?: FxScope }>();
 
-  constructor(vfx: VFXManager) {
+  constructor(vfx: VFXManager, private readonly liveAudio = true) {
     this.vfx = vfx;
   }
 
@@ -90,7 +90,8 @@ export class EntranceDirector {
     const legacy = cinematicId === undefined ? null : prepareLegacyPortrait(character);
     const cinematic = cinematicId === undefined ? undefined : await loadCinematic(cinematicId).catch(missed);
     if (!cinematic) await this.loadSignatures();
-    else await legacy;
+    else await Promise.all([legacy, this.liveAudio && cinematic.owner === character.id
+      ? cinematic.soundtrack?.preload(this.vfx) : undefined]);
   }
 
   loadSignatures(): Promise<void> {
@@ -105,6 +106,7 @@ export class EntranceDirector {
     void prepareLegacyPortrait(character);
     return loadCinematic(id).then((def) => {
       if (!def?.prepare || this.upcoming.get(character.id) !== slot) return;
+      if (this.liveAudio && def.owner === character.id) void def.soundtrack?.preload(this.vfx);
       const fx = this.vfx.scope(new THREE.Group());
       try {
         def.prepare(fx);
@@ -169,6 +171,7 @@ class InternalHandle implements EntranceHandle {
   private readonly master: gsap.core.Timeline;
   private settleTimer: gsap.core.Tween | null = null;
   private unregisterSlow: () => void = () => {};
+  private soundtrack?: { hasMusic: boolean; stop(): void };
 
   constructor(vfx: VFXManager, req: EntranceRequest, slot?: { id: string; fx?: FxScope }) {
     this.vfx = vfx;
@@ -250,6 +253,9 @@ class InternalHandle implements EntranceHandle {
 
     // ── prelude: the vault wakes up ──
     pre.call(() => {
+      if (cinematic?.owner === character.id) {
+        this.soundtrack = cinematic.soundtrack?.start(fx, character.id, this.master);
+      }
       // Only the catch releases here. The card's rush of air belongs to its
       // first movement, which can be a whole opening scene later.
       if (personalShot) fx.sfx('foley/deal', { volume: 0.32, duration: 0.154, rate: 1.08 });
@@ -287,7 +293,7 @@ class InternalHandle implements EntranceHandle {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
         vfx.sm.rig.frame(compose(shot.open), { duration: 0.42, ease: 'power2.out' });
       }
-      vfx.music?.playCharacter(character.id, {
+      if (!this.soundtrack?.hasMusic) vfx.music?.playCharacter(character.id, {
         delay: isMythic ? 0.52 : 0.08,
         fadeIn: isMythic ? 0.65 : 0.25,
         duck: isMythic ? 0.36 : 0.62,
@@ -402,6 +408,7 @@ class InternalHandle implements EntranceHandle {
   private finish(skipped: boolean): void {
     if (this.finished) return;
     this.finished = true;
+    this.soundtrack?.stop();
     this.unregisterSlow();
     const { fx, slab, character, colors } = this.ctx;
     if (skipped) {

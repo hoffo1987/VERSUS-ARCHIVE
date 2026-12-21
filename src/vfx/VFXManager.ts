@@ -474,6 +474,8 @@ export class FxScope {
   private objects = new Set<THREE.Object3D>();
   private disposables = new Set<{ dispose(): void }>();
   private voices = new Set<Voice>();
+  /** The edited effects stem already includes this scope's individual cues. */
+  hasEffectsTrack = false;
   /** The pool's lamps this scope lit, and how to put each out. */
   private lamps = new Map<THREE.PointLight, () => void>();
   private unsubs = new Set<() => void>();
@@ -866,7 +868,7 @@ export class FxScope {
 
   /** Play an SFX (stopped with a short fade if the scope is disposed). */
   sfx(key: string, opts?: PlayOptions): Voice | null {
-    if (this.disposed) return null;
+    if (this.disposed || this.hasEffectsTrack) return null;
     const v = this.vfx.audio.play(key, opts);
     if (v) {
       this.voices.add(v);

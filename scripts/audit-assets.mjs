@@ -26,6 +26,7 @@ sfxKeys.push(...foley.map(name => 'incursion_' + name));
 const allSfxFiles = [
   ...commonSfx.map(name => ({ dir: 'public/assets/sfx', name, credit: name })),
   ...foley.map(name => ({ dir: foleyDir, name, credit: name + '.mp3' })),
+  { dir: foleyDir, name: 'scape', credit: 'scape.mp3', duration: 39.2 },
 ];
 const hasProbe = spawnSync('ffprobe', ['-version']).status === 0;
 
@@ -68,7 +69,7 @@ for (const c of roster) {
 
 let sfxOk = 0;
 const credits = new Map();
-for (const { dir, name: k, credit } of allSfxFiles) {
+for (const { dir, name: k, credit, duration } of allSfxFiles) {
   const p = resolve(root, dir, `${k}.mp3`);
   const creditsPath = resolve(root, dir, 'CREDITS.md');
   if (!credits.has(dir)) credits.set(dir, existsSync(creditsPath) ? readFileSync(creditsPath, 'utf8') : '');
@@ -82,11 +83,15 @@ for (const { dir, name: k, credit } of allSfxFiles) {
     continue;
   }
   if (hasProbe) {
-    const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_name', '-of', 'json', p], { encoding: 'utf8' });
+    const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_name,channels', '-of', 'json', p], { encoding: 'utf8' });
     try {
       const j = JSON.parse(r.stdout);
       const d = parseFloat(j.format.duration);
-      if (!(d > 0.02 && d < 6.5)) throw new Error(`duration ${d}s outside 0.02–6.5s (SFX only)`);
+      if (duration !== undefined) {
+        if (!(Math.abs(d - duration) < .05 && j.streams[0]?.channels === 2)) {
+          throw new Error(`expected a ${duration}s stereo track, got ${d}s with ${j.streams[0]?.channels} channels`);
+        }
+      } else if (!(d > 0.02 && d < 6.5)) throw new Error(`duration ${d}s outside 0.02–6.5s (SFX only)`);
     } catch (e) {
       problems.push(`sfx invalid: ${k} (${e.message})`);
       continue;

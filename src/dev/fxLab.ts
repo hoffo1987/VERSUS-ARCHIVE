@@ -138,7 +138,8 @@ export async function runLab(): Promise<void> {
   await physics.load();
   const factory = new SlabFactory();
   const vfx = new VFXManager(rm, sm, audio, music);
-  const director = new EntranceDirector(vfx);
+  // Frame-by-frame captures still expose every original cue to the offline editor.
+  const director = new EntranceDirector(vfx, !stepMode);
   const inspect = new InspectController(sm, rm.canvas, audio, (on) => rm.setFocus(on));
 
   // a few slabs already on the table for context (and for "jolt" effects)

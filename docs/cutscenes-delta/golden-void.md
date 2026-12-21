@@ -70,7 +70,9 @@ Un [passaggio di rendering separato](../../src/vfx/cinematics/incursion/puddles.
 
 Le coste, i rilievi e le luci urbane derivano da NASA Earth Observatory, [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) e [Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Per ricostruire `incursion.webp` eseguire `node scripts/textures/incursion.mjs <cartella>` con i due JPEG indicati [nello script](../../scripts/textures/incursion.mjs).
 
-Ai suoni dell’Archivio si aggiungono sette effetti caricati alla preparazione dell’entrata. Le registrazioni di vento, battito, pelle, acqua, tessuto, arco elettrico e frana sono elencate nei [crediti audio](../../public/assets/cinematics/golden-void/CREDITS.md). Per rigenerare gli estratti con Node e FFmpeg eseguire `node scripts/incursion-foley.mjs`.
+L’entrata di Sentry usa due tracce stereo con lo stesso orologio Web Audio. Il cursore degli effetti regola ambiente, gesti, respiro e impatti. Il cursore della musica regola il montaggio strumentale di “Do I Wanna Know?” degli Arctic Monkeys incluso nella build. Il brano mantiene tempo e intonazione originali alla velocità normale. Se una traccia non si carica o è incompleta, il suo canale usa gli effetti puntuali o il tema abituale del personaggio.
+
+Il mix comprende il preludio e i rallentamenti. I quattro accenti principali cadono a 17,58 s sul risveglio, 23,32 s sul contatto, 31,78 s sulla separazione e 37,07 s sull’arrivo della carta. Il sonoro si chiude a 39,20 s. I master per il video includono anche il silenzio fino a 40 s. Per ricostruire il mix e consultare le fonti, vedere le [note audio](../../scripts/incursion-samples/README.md).
 
 ## Prova locale
 
