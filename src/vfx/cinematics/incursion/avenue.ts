@@ -5,6 +5,9 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm } from '../../../engine/noise';
+import { distantPaving, eclipseAt } from './horizon';
+import { createSkyline, throughDust } from './skyline';
+import { createFallout } from './fallout';
 import { west } from './atlas';
 import { SHOT_TIME } from './blocking';
 import type { FxScope } from '../../VFXManager';
@@ -45,7 +48,7 @@ function streetscape() {
   return geo;
 }
 
-export function createAvenue(fx: FxScope, parent: THREE.Group) {
+export function createAvenue(fx: FxScope, parent: THREE.Group, street: THREE.Group, lamp: THREE.Vector4) {
   const heat = uniform(0);
   const clock = uniform(0);
   const focus = uniform(0);
@@ -74,8 +77,28 @@ export function createAvenue(fx: FxScope, parent: THREE.Group) {
   const fire = smoothstep(0.062, 0.217, stone.r.sub(stone.b))
     .mul(smoothstep(6, 0.8, abs(here.y))).mul(smoothstep(1.36, 4.3, abs(here.x)));
   const flicker = sin(clock.mul(5.1).add(here.y.mul(1.776))).mul(0.26).add(0.82);
-  storm.colorNode = horizon.mul(penumbra).add(vec3(1, 0.263, 0.085).mul(fire).mul(focus).mul(flicker).mul(0.361));
-  parent.add(new THREE.Mesh(streetscape(), storm));
+  const dolly = smoothstep(SHOT_TIME.FIST + 0.35, SHOT_TIME.FIST, clock);
+  const filter = mix(vec3(1), vec3(0.164, 0.196, 0.216), dolly.mul(ring.mul(1.15).min(1)));
+  const facade = horizon.mul(penumbra).mul(filter).add(vec3(1, 0.263, 0.085).mul(fire).mul(focus).mul(flicker).mul(0.361));
+  const lane = smoothstep(4.29, 2.98, abs(here.x));
+  const haze = smoothstep(-0.921, -1.834, here.y.add(rolls.mul(0.094))).mul(lane);
+  // The passing planet takes the last direct light off the skyline
+  // as the eyes ignite. Keep a little blue reflected sky in the ash.
+  const reply = smoothstep(SHOT_TIME.EYES - 0.21, SHOT_TIME.EYES, clock)
+    .mul(smoothstep(SHOT_TIME.OPEN + 0.42, SHOT_TIME.OPEN, clock));
+  const window = mix(vec3(1), vec3(0.203, 0.327, 0.675), reply);
+  const airLight = vec3(0.017, 0.036, 0.066).mul(reply).mul(rolls.mul(0.416).add(0.721).max(0));
+  const pressure = smoothstep(SHOT_TIME.WEIGHT - 0.186, SHOT_TIME.WEIGHT, clock)
+    .mul(smoothstep(SHOT_TIME.RELEASE, SHOT_TIME.RELEASE - 0.046, clock));
+  const cold = smoothstep(SHOT_TIME.FAIL - 0.34, SHOT_TIME.RELEASE, clock);
+  const end = mix(vec3(0.349, 0.368, 0.391), vec3(0.196, 0.318, 0.642), cold);
+  const mist = mix(vec3(0.068, 0.051, 0.037), vec3(0.033, 0.064, 0.093), cold)
+    .mul(pressure).mul(rolls.mul(0.463).add(0.711).max(0.108));
+  const avenue = mix(facade, distantPaving(here.xz, heat, eclipse), haze)
+    .mul(window).add(airLight).mul(mix(vec3(1), end, pressure)).add(mist);
+  storm.colorNode = throughDust(avenue, clock);
+  const city = createSkyline(fx, parent, clock);
+  street.add(new THREE.Mesh(streetscape(), storm));
   // Broken street hardware, with a hood over each lens of the hanging signal.
   const hardware: THREE.BufferGeometry[] = [];
   function add(shape: THREE.BufferGeometry, tint = '#293043') {
@@ -119,9 +142,10 @@ export function createAvenue(fx: FxScope, parent: THREE.Group) {
   const signalRig = new THREE.Mesh(mergeGeometries(hardware), pole);
   signalRig.geometry.translate(1.77, -0.826, 1.72);
   signalRig.position.set(-2.24, 0.826, -1.72);
+  const lens = new THREE.Vector3();
   const poles = new THREE.Mesh(mergeGeometries(posts), pole);
   poles.position.x = -0.47;
-  parent.add(poles, signalRig);
+  street.add(poles, signalRig);
   for (const piece of [...hardware, ...posts]) piece.dispose();
   // Crossed banks of airborne ash. Their parallax separates the actor from
   // the buildings, and their bases hide the transition into the distance.
@@ -138,26 +162,33 @@ export function createAvenue(fx: FxScope, parent: THREE.Group) {
   const ground = smoothstep(-0.77, -0.212, sheet.y.add(particles.mul(0.047)));
   smoke.opacityNode = mask.mul(banks.mul(0.46).add(0.384)).add(lowMist.mul(0.24)).clamp(0, 0.96)
     .mul(opening.mul(-0.74).add(1)).mul(ground);
-  smoke.colorNode = mix(vec3(0.009, 0.016, 0.033), vec3(0.074, 0.109, 0.15), banks.add(0.42).max(0))
+  const ash = mix(vec3(0.009, 0.016, 0.033), vec3(0.074, 0.109, 0.15), banks.add(0.42).max(0))
     .add(vec3(0.836, 0.421, 0.148).mul(heat.add(lowMist.mul(0.17))).mul(spill).mul(banks.add(1.2)))
-    .add(vec3(0.71, 0.358, 0.132).mul(opening.pow(2))).mul(penumbra);
+    .add(vec3(0.71, 0.358, 0.132).mul(opening.pow(2))).mul(penumbra).mul(window).add(vec3(0.013, 0.024, 0.046).mul(reply));
+  const rainCloud = mix(vec3(0.141, 0.099, 0.066), vec3(0.047, 0.117, 0.169), cold);
+  smoke.colorNode = mix(ash, rainCloud.mul(banks.mul(0.724).add(0.946).max(0.149)), pressure.mul(0.818));
   const smokeBank = new THREE.Mesh(new THREE.PlaneGeometry(18, 8), smoke);
   smokeBank.position.set(0, -1.08, -3.2);
   smokeBank.renderOrder = -3;
-  parent.add(smokeBank);
+  street.add(smokeBank);
+  const fallout = createFallout(fx, parent);
   return (t: number, power: number, wide: boolean) => {
-    const { CONTACT, WEIGHT, RELEASE } = SHOT_TIME;
-    eclipse.value = THREE.MathUtils.smoothstep(t, CONTACT + 0.18, WEIGHT - 0.31)
-      * (1 - 0.229 * THREE.MathUtils.smoothstep(t, RELEASE - 0.37, RELEASE + 0.59)
-        - 0.65 * THREE.MathUtils.smoothstep(t, SHOT_TIME.PUSH - 0.43, SHOT_TIME.PUSH));
+    fallout(t);
+    eclipse.value = eclipseAt(t);
     heat.value = power;
     focus.value = wide ? 1 : 0;
     const impact = Math.max(0, t - SHOT_TIME.CONTACT);
     const overpressure = Math.max(0, t - SHOT_TIME.RELEASE);
+    street.visible = !city(t);
+    street.position.y = -7.3 * overpressure ** 3;
     signalRig.rotation.z = Math.cos(3.54 * t) * 0.038
       - Math.sin(4.37 * impact) * 0.41 * Math.exp(-0.49 * impact)
       - Math.sin(5.83 * overpressure) * 0.33 * Math.exp(-0.72 * overpressure);
     signalRig.rotation.y = Math.sin(t * 3.17) * 0.129 + Math.sin(impact * 5.18) * 0.18;
+    lens.set(-0.13 - 0.306 * Math.sin(tilt), -0.546 + 0.306 * Math.cos(tilt), 0.088)
+      .applyQuaternion(signalRig.quaternion).add(signalRig.position);
+    const flash = THREE.MathUtils.smoothstep(Math.sin(t * 24), 0.04, 0.72) * (1 - power);
+    lamp.set(lens.x, lens.y, lens.z, (0.51 + 0.72 * flash) * (1 - THREE.MathUtils.smoothstep(impact, 0, 0.2)));
     clock.value = t;
   };
 }

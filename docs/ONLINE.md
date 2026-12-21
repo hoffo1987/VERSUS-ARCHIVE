@@ -1,20 +1,31 @@
 # Online a distanza — architettura del relay
 
-> **Stato**: giocabile. Relay WebSocket per Vercel con store Redis o in memoria, client con riconnessione, lobby con codice stanza e link d'invito, modalità online nella regia della partita (lockstep), rivincita, gestione di disconnessioni e reload. Coperto da test di protocollo e da un test end-to-end con due browser veri (vedi [Nel gioco](#nel-gioco) e [Test](#test)).
+> Il relay WebSocket supporta il [duello classico](#nel-gioco-classico) e i [tavoli da 2 a 10 posti](#tavoli-da-2-a-10-posti). Consente di invitare gli amici con un codice o un link, rientrare dopo una disconnessione e votare la rivincita. Vedi i [test di protocollo e in browser](#test).
 
 ## Idea in una riga
 
-La partita non viaggia mai sulla rete. Entrambi i browser eseguono lo stesso `GameState` deterministico a partire dallo stesso seed. Il relay tiene solo il **registro ordinato delle mosse** (place, reroll, swap, pass, rematch) e lo distribuisce:
+Ogni browser esegue le stesse regole deterministiche partendo dal seed della stanza. Il relay tiene e distribuisce il **registro ordinato delle mosse**.
 
 ```
 stato della partita = f(seed della stanza, registro delle mosse)
 ```
 
-Chi si riconnette, o ricarica la pagina, chiede il registro dal punto in cui era rimasto e lo rigioca. Le animazioni, la CPU e gli effetti restano locali, mentre il risultato è identico sui due schermi.
+Chi si riconnette chiede il registro dal punto in cui era rimasto. Chi ricarica la pagina ricostruisce la partita dal primo turno. Ognuno può saltare le animazioni o rivedere uno scontro sul proprio schermo senza cambiare il risultato comune.
 
-Il [protocollo 3](../src/net/protocol.ts) identifica il roster da 602 schede ribilanciate. Le statistiche cambiano sia l’ordine di estrazione sia il risultato dei duelli. Client e relay devono usare la stessa versione. Una stanza creata con il protocollo 2 richiede una nuova partita dopo l’aggiornamento.
+Il [protocollo 4](../src/net/protocol.ts) aggiunge i tavoli fino a dieci posti. Client e relay devono essere aggiornati insieme. Una stanza precedente all’aggiornamento richiede una nuova partita.
 
-Funziona perché in `GameState` tutto ciò che conta è già deterministico:
+## Tavoli da 2 a 10 posti
+
+I [nuovi formati](MODALITA.md) usano `?table=ABCDE` e il comando **Entra con codice** nel catalogo. Il duello classico conserva `?room=ABCDE`. Il relay rifiuta l’ingresso dalla lobby sbagliata con `wrong_table`.
+
+- [tableProtocol.ts](../src/net/tableProtocol.ts) definisce posti, regole opzionali, giorno del rompicapo e mosse ammesse. Il relay controlla configurazione, dimensioni e forma dei messaggi. A ogni ingresso assegna atomicamente il primo posto disponibile.
+- [TableRoom.ts](../src/net/TableRoom.ts) ricrea il tavolo quando sono occupati tutti i posti. Un messaggio `turn` specifica partita nella stanza, fase di decisione e mossa. Nei voti simultanei il numero di decisione avanza quando tutti hanno risposto. Se due invii competono, il client reinvia soltanto una scelta ancora valida.
+- Il posto si recupera in questa scheda tramite `sessionStorage`. I client confrontano il roster all’avvio e il riepilogo al termine di ciascuna partita. La rivincita richiede tutti i voti. Un’uscita esplicita termina la stanza.
+- Le carte e le votazioni riservate sono coperte nell’interfaccia. Le stanze sono pensate per amici. Un client modificato può ricostruire le carte o leggere i voti dal registro.
+
+## Determinismo del duello classico
+
+La classica usa `GameState` per ricostruire la partita.
 - `newMatch` crea `rng = mulberry32(seed ^ 0x9e3779b9)` e `deck = buildDeck(seed)`;
 - il modificatore e il Sudden Death usano quello stesso `rng`;
 - l'unico uso di `Math.random` è cosmetico (animazioni, attract del titolo) o riguarda l'IA della CPU.
@@ -25,7 +36,7 @@ Dal 2026 le Vercel Functions accettano WebSocket (beta pubblica, tutti i piani, 
 
 | vincolo Vercel | conseguenza | risposta nel progetto |
 |---|---|---|
-| ogni connessione resta su **un'istanza**, ma ogni nuova connessione può finire su un'istanza diversa | i due giocatori possono stare su istanze diverse e la memoria non è condivisa | stato e fan-out vivono in **Redis** (LIST + Lua atomici + pub/sub) |
+| ogni connessione resta su **un'istanza**, ma ogni nuova connessione può finire su un'istanza diversa | i giocatori possono stare su istanze diverse e la memoria non è condivisa | stato e fan-out vivono in **Redis** (LIST + Lua atomici + pub/sub) |
 | la connessione si chiude alla **max duration** della funzione (300 s su Hobby; su Pro di più) | i socket cadono durante la partita, di proposito | il client si **riconnette da solo** e riprende dal cursore con il token del posto |
 | le istanze nascono e muoiono | non c'è un processo "sempre acceso" | il relay è **stateless**: sull'istanza restano solo i socket aperti |
 
@@ -55,7 +66,7 @@ Dal 2026 le Vercel Functions accettano WebSocket (beta pubblica, tutti i piani, 
 | `api/relay.ts` | la Vercel Function (`/api/relay`); `api/tsconfig.json` è il tsconfig del lato Node |
 | `vercel.json` | preset Vite, output `dist`, `maxDuration` del relay |
 
-## Protocollo (v1)
+## Protocollo (v4)
 
 Ogni frame è JSON di testo, al massimo 2 KB.
 
@@ -63,10 +74,10 @@ Ogni frame è JSON di testo, al massimo 2 KB.
 
 | messaggio | quando |
 |---|---|
-| `create {v, name}` | apre una stanza e prende il posto 0; il **seed lo estrae il relay**, così nessuno dei due sceglie il mazzo |
-| `join {v, room, name}` | prende il posto 1 di una stanza (codice di 5 caratteri, senza 0/O/1/I/L) |
+| `create {v, name, table?}` | apre una stanza e prende il posto 0. Il relay estrae il seed. Il campo facoltativo `table` contiene le opzioni del tavolo |
+| `join {v, room, name, table?}` | prende il primo posto libero. Per i tavoli del catalogo si invia `table: true` |
 | `hello {v, room, token, since}` | riprende un posto con il suo token; il relay rimanda il log da `since` |
-| `append {cid, expect?, body}` | aggiunge una voce al log. `body` è `act` (mossa), `sync` (hash di stato) o `bye` |
+| `append {cid, expect?, body}` | aggiunge al registro `act` (classica), `turn` (nuovi tavoli), `sync` (hash di stato) o `bye` |
 | `ping` | ogni 15 s: tiene viva la presenza e ripara eventuali messaggi persi |
 
 **Relay → client**: `welcome {seat, token, meta, peers, acts, length}`, `entries {from, entries[]}`, `ack {cid, seq}`, `nack {cid, reason, acts}`, `presence {peers}`, `error {code, message}`, `pong`.
@@ -82,7 +93,7 @@ Ogni frame è JSON di testo, al massimo 2 KB.
 - **Nessuna mossa doppia o fuori tempo**: un `act` porta `expect`, cioè quante mosse il suo autore aveva visto. Lo script Lua lo confronta con il contatore della stanza e lo aggiunge solo se combacia, altrimenti risponde `nack stale`. Esempio: due "rivincita" premute nello stesso istante, un solo `ack`.
 - **Exactly-once lato client**: ogni append ha un `cid`. Se il socket cade prima dell'`ack`, al rientro il client guarda il catch-up. Se il `cid` è già nel log non lo rimanda; se non c'è, lo rimanda, e il compare-and-append scarta comunque i duplicati.
 - **Nessun buco nel fan-out**: il relay si iscrive al canale *prima* di leggere il log, quindi una voce è o nella lettura o nel canale. Se un messaggio pub/sub va perso, il `ping` successivo confronta la lunghezza del log e recupera.
-- **Regole di gioco sui client**: il relay non esegue `GameState`. Una mossa illegale, per esempio del giocatore sbagliato o su uno slot occupato, viene **ignorata in modo deterministico da entrambi i client**, che applicano la stessa regola allo stesso log. Le voci `sync` permettono di rilevare un'eventuale divergenza.
+- **Tutti i client applicano le stesse regole** al registro. Una mossa del giocatore sbagliato o su uno slot occupato viene ignorata ovunque. Le voci `sync` permettono di rilevare un’eventuale divergenza.
 
 ## Modello dati Redis
 
@@ -90,16 +101,16 @@ Il tag `{CODE}` tiene tutte le chiavi di una stanza nello stesso slot, quindi gl
 
 | chiave | tipo | contenuto | TTL |
 |---|---|---|---|
-| `va:{CODE}` | HASH | `v`, `seed`, `created`, `n0`/`n1` (nomi), `h0`/`h1` (sha256 dei token), `acts` | 6 h dall'ultima scrittura |
+| `va:{CODE}` | HASH | `v`, `seed`, `created`, `size`, `table`, `n0`…`n9` (nomi), `h0`…`h9` (sha256 dei token), `acts` | 6 h dall'ultima scrittura |
 | `va:{CODE}:log` | LIST | voci JSON; l'indice è `seq` | 6 h |
-| `va:{CODE}:on0` / `on1` | STRING | id della connessione che detiene il posto | 75 s, rinnovato dal ping |
+| `va:{CODE}:on0` … `on9` | STRING | id della connessione che detiene il posto | 75 s, rinnovato dal ping |
 | `va:{CODE}:ch` | canale | eventi `entry` / `presence` / `claim` tra istanze | — |
 
 Script Lua:
 - `CREATE`: crea solo se il codice è libero.
-- `CLAIM`: assegna il posto 1.
+- `CLAIM` assegna il primo posto libero tra 1 e il numero di partecipanti meno uno.
 - `APPEND`: compare-and-append, poi `RPUSH`, `HINCRBY`, rinnovo dei TTL e `PUBLISH`, tutto in un solo passo atomico.
-- `HEARTBEAT`: rinnova la presenza se il posto è ancora tuo e restituisce la lunghezza del log e la presenza dell'avversario.
+- `HEARTBEAT` rinnova la presenza se il posto è ancora tuo e restituisce la lunghezza del log e la presenza di ogni partecipante.
 
 Infine un compare-and-delete libera la presenza alla chiusura. I token non sono mai salvati in chiaro.
 
@@ -141,18 +152,20 @@ Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta 
 | script | cosa verifica |
 |---|---|
 | `npm run test:relay` | protocollo completo contro `api/relay.ts` compilato come lo compila Vercel (store in memoria) |
+| `npm run test:modes:online` | Tutte le modalità di rete al massimo dei posti, tentativo di ingresso a stanza piena, voti simultanei, riconnessione, punteggi e rivincita. Con `VA_TEST_REDIS_PORT` usa due istanze e la porta Redis di prova indicata su localhost. |
+| `npm run test:modes:ui` | Il Banco su tre pagine reali, compreso il ricaricamento mentre sono aperte le votazioni. Con `-- --net-only` esegue solo la prova di rete. |
 | `npm run test:relay:redis` | lo stesso con `redis-server` locale e **due processi relay**: i giocatori stanno su istanze diverse. In più verifica la riparazione di un pub/sub perso, i TTL e gli hash dei token |
 | `npm run test:relay:client` | `RelayClient` in Chromium contro il dev server: stanza, ordine, socket caduto con mossa in coda, caduta subito dopo l'invio (nessun duplicato), resume da reload (la vecchia scheda riceve `replaced`), nack stale, uscita |
 | `npm run test:online` | **end-to-end con due browser** sul dev server: A crea la stanza dalla lobby, B entra dal link d'invito, giocano (bot `?netbot`). B ricarica a metà draft e riprende, ad A cade il socket nel final swap. A fine partita lo stato deve essere identico sui due schermi (hash). Poi rivincita a due voti, partita 2, A esce e B riceve l'avviso. Zero errori in entrambe le pagine |
 
 ## Limiti noti
 
-- **Il seed è noto a entrambi i client**, perché serve al lockstep. Un client modificato potrebbe quindi calcolare le estrazioni future. Tra amici è accettabile; la soluzione completa sarebbe un commit-reveal del seed, oppure estrazioni fatte dal relay.
-- **Accesso**: basta il codice stanza per entrare come secondo giocatore, poi il posto è protetto dal token. Le stanze scadono dopo 6 ore di inattività.
+- **Il seed è noto a ogni client**, perché serve a ricostruire la partita. Un client modificato potrebbe calcolare le estrazioni future.
+- **Il codice stanza** permette di occupare un posto libero. Il token permette di riprendere quel posto. Le stanze scadono dopo 6 ore dall’ultima scrittura.
 - **WebSocket su Vercel è in beta**: la semantica può cambiare. Il relay dipende solo da `http.Server` + `ws`, quindi gira identico anche su Fly.io, Railway, un VPS o PartyKit, ovunque ci sia Node e Redis.
 - Il relay limita ogni socket a 120 messaggi ogni 10 s e a frame di 2 KB, e chiude i socket muti da 90 s.
 
-## Nel gioco
+## Nel gioco classico
 
 **Lobby** (titolo → *03 Online · con un amico*): si sceglie un nome, poi *Crea una stanza* mostra il codice e il link `?room=CODE` da mandare all'amico, oppure si scrive il codice dell'amico in *Entra*. Il link apre direttamente la lobby con il codice già inserito. La partita parte quando entrambi sono nella stanza.
 

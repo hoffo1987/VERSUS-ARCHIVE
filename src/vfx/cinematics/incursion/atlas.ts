@@ -3,16 +3,28 @@ import { loadPortraitImage } from '../../../engine/portraitImage';
 import { DEVICE } from '../../../engine/device';
 import { noiseTexture } from '../../../engine/noise';
 
-// The same lazy asset set also services the front/back cameras and cornea.
-// Preserve the full night mosaic on desktop. Use smaller maps on phones
-// to limit the working set, including mipmaps, across repeat visits.
+// Decode the smaller assets directly on phones. If a scaled map is
+// unavailable, downsize just that file from the full-size set.
+async function image(name: string) {
+  const full = `/assets/textures/${name}.webp`;
+  if (!DEVICE.handheld) return loadPortraitImage(full);
+  try {
+    return await loadPortraitImage(`/assets/textures/sd/${name}.webp`);
+  } catch {
+    const map = await loadPortraitImage(full);
+    await fitDevice(map, name === 'incursion');
+    return map;
+  }
+}
+
 async function fitDevice(map: THREE.Texture, planet = false) {
   const full = map.image;
   if (!DEVICE.handheld || typeof ImageBitmap === 'undefined' || !(full instanceof ImageBitmap)) return;
-  const width = planet ? 2048 : full.width === full.height ? 768 : 1152;
-  if (full.width <= width) return;
+  const limit = planet ? 2048 : full.width === full.height ? 768 : 1152;
+  const scale = limit / Math.max(full.width, full.height);
+  if (scale >= 1) return;
   const resized = await createImageBitmap(full, {
-    resizeWidth: width, resizeHeight: Math.round(width * full.height / full.width), resizeQuality: 'high',
+    resizeWidth: Math.round(full.width * scale), resizeHeight: Math.round(full.height * scale), resizeQuality: 'high',
     premultiplyAlpha: 'none', colorSpaceConversion: 'none',
   }).catch(() => null);
   if (!resized) return;
@@ -21,8 +33,7 @@ async function fitDevice(map: THREE.Texture, planet = false) {
 }
 
 function colourMap(name: string, repeat = false) {
-  return loadPortraitImage(`/assets/textures/${name}.webp`).then(async (map) => {
-    await fitDevice(map);
+  return image(name).then((map) => {
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
     if (repeat) map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -34,10 +45,9 @@ function colourMap(name: string, repeat = false) {
 export const [
   planetMap, west, faceMap, twill, district, irisMap, tailoring, hands, effortMap, bracer,
   calmMap, filaments, cyclone, sash, bootMap, tensionMap, shoutMap, collarMap, velvet, fronts, tarmac, weft, profileMap, dictionMap,
-  crownMap, hairlineMap, lockMap, corneaMap,
+  crownMap, hairlineMap, lockMap, corneaMap, dustMap, brocade, throatMap, backMap, palmMap, claspMap, sleeveMap, skyline, pores,
 ] = await Promise.all([
-  loadPortraitImage('/assets/textures/incursion.webp').then(async (map) => {
-    await fitDevice(map, true);
+  image('incursion').then((map) => {
     map.wrapS = THREE.RepeatWrapping;
     map.anisotropy = 4;
     return map;
@@ -51,7 +61,13 @@ export const [
   colourMap('incursion-velvet', true), colourMap('incursion-fronts'), colourMap('incursion-tarmac', true),
   colourMap('incursion-weft'), colourMap('incursion-profile'), colourMap('incursion-diction'),
   colourMap('incursion-crown'), colourMap('incursion-hairline'), colourMap('incursion-lock'), colourMap('incursion-cornea'),
+  colourMap('incursion-dust'), colourMap('incursion-brocade'), colourMap('incursion-throat'), colourMap('incursion-back'),
+  colourMap('incursion-palm'), colourMap('incursion-clasp'), colourMap('incursion-sleeve'), colourMap('incursion-skyline'),
+  colourMap('incursion-pores'),
 ]);
 filaments.wrapS = filaments.wrapT = THREE.MirroredRepeatWrapping;
 fronts.wrapS = fronts.wrapT = THREE.MirroredRepeatWrapping;
+skyline.wrapS = skyline.wrapT = THREE.MirroredRepeatWrapping;
+skyline.anisotropy = 8;
 tarmac.anisotropy = 8;
+pores.wrapS = pores.wrapT = THREE.MirroredRepeatWrapping;

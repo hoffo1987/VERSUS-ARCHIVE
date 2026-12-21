@@ -6,16 +6,26 @@ import { TABLE } from './layout';
 /** World coordinates of the built-in lights, shared with the reflections on the floor. */
 export const VAULT = {
   back: -17,
+  entry: 30.25,
+  uplightX: [5.53, 12, 18.52],
   doorY: 2.15,
   radius: 3.88,
+  lampRadius: 3.773,
+  lampDepth: 0.941,
   jambX: 4.77,
   pierX: [8.5, 16],
   pierZ: -11.5,
   pierLightZ: -10.2,
+  shoeHalf: 0.974,
+  sidePierX: 19,
+  sidePierZ: 1.5,
   sideX: 25.5,
   sidePitch: 6,
+  bayCount: 7,
   aisleX: 12.65,
   aisleZ: [-6, 0, 6],
+  grateW: 1.017,
+  grateD: 2.26,
 } as const;
 
 type Level = THREE.UniformNode<'float', number>;
@@ -33,34 +43,55 @@ export function lightDoors(material: THREE.MeshStandardNodeMaterial, level: Leve
   const pool = exp(x.div(fromTop.mul(0.36).add(0.74)).pow2().negate())
     .mul(exp(fromTop.mul(-0.35))).mul(smoothstep(7.05, 6.46, p.y));
   const lip = abs(length(vec2(p.x, p.y.sub(VAULT.doorY))).sub(VAULT.radius));
-  const shadow = float(1).sub(exp(lip.mul(-5.4)).mul(0.84));
+  const shadow = float(1).sub(exp(lip.sub(0.43).max(0).mul(-5.4)).mul(0.92));
   const fall = smoothstep(5.85, 5.32, x).mul(smoothstep(VAULT.back + 1, VAULT.back, p.z));
   const foot = exp(x.div(h.mul(0.37).add(0.34)).pow2().negate()).mul(exp(h.mul(-0.9)));
-  const wash = color('#FFCA89').mul(beam.mul(6.6).add(pool.mul(5.6)).add(foot.mul(4.8))).add(color('#B7CEE0').mul(0.31));
+  const wash = color('#FFCE8D').mul(beam.mul(8.7).add(pool.mul(4.6)).add(foot.mul(4.8))).add(color('#B7CEE0').mul(0.46));
   // Narrow blades of light on the side piers, alternating with bronze ventilation screens.
   const step = VAULT.sidePitch;
   const sideZ = p.z.sub(VAULT.back).div(step);
   const along = sideZ.sub(sideZ.round()).mul(step);
   const side = exp(along.div(h.mul(0.12).add(0.21)).pow2().negate()).mul(exp(h.mul(-0.47)));
   const ends = color('#FFC183').mul(side.mul(7.5)).add(color('#ADC5E0').mul(0.21)).mul(smoothstep(VAULT.sideX - 0.1, VAULT.sideX, x));
-  material.emissiveNode = (material.colorNode as THREE.Node<'vec3'>).mul(wash.mul(shadow).mul(fall).add(ends)).mul(level);
+  const arch = x.sub(5.6).div(3.68);
+  const over = max(p.y.sub(6.34), 0);
+  const soft = exp(arch.sub(0.5).sub(arch.floor()).div(0.29).pow2().negate());
+  const returnLight = color('#E0B989').mul(exp(over.mul(-0.77))).mul(soft.mul(0.64).add(0.39))
+    .mul(smoothstep(5.35, 5.85, x)).mul(smoothstep(24.47, 23.88, x)).mul(smoothstep(6.14, 6.43, p.y));
+  const rail = p.y.sub(9.84).abs();
+  const upper = color('#FFD19C').mul(exp(rail.mul(-0.74))).mul(soft.mul(1.43).add(0.081))
+    .mul(smoothstep(5.41, 5.94, x)).mul(smoothstep(-16.94, -16.3, p.z).oneMinus());
+  const soffit = color('#B88762').mul(exp(p.y.sub(17.16).abs().mul(-0.59))).mul(0.73);
+  material.emissiveNode = (material.colorNode as THREE.Node<'vec3'>)
+    .mul(wash.mul(shadow).mul(fall).add(ends).add(returnLight).add(upper).add(soffit)).mul(level);
 }
 
 /**
- * The back doors have the table's dial at architectural scale. Each half-ring ends at its own reveal.
+ * Bronze architraves and floor lights around the central locking mechanism.
  * Bronze ribs divide the banks into bays. In the aisles, floor lanterns are let into louvred steel covers.
  * All trim shares one draw. Its vertices carry both a metal colour and light from the nearest fixture.
  */
-export function vaultHardware(level: Level): THREE.Mesh {
+export function vaultHardware(level: Level, drive: Level): THREE.Mesh {
   const pieces: THREE.BufferGeometry[] = [];
   const steel = '#34363A', shadow = '#111419', bronze = '#987754', edge = '#CEA470';
   const base = TABLE.floorY;
-  const { back, radius, doorY, jambX } = VAULT;
+  const { back, jambX } = VAULT;
   const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, tone: string, light: number, angle = 0): void => {
     const n = g.getAttribute('position').count;
     const c = new THREE.Color(tone);
     const tint = new Float32Array(3 * n);
-    for (let i = 0; i < n; i++) c.toArray(tint, 3 * i);
+    const ao = g.getAttribute('ao');
+    for (let i = 0; i < n; i++) {
+      const shade = ao?.getX(i) ?? 1;
+      tint[i * 3] = c.r * shade;
+      tint[i * 3 + 1] = c.g * shade;
+      tint[i * 3 + 2] = c.b * shade;
+    }
+    // Both the packed light and contact shade go with the colour. Don't carry
+    // the workshop's brush tangents or unused texture coordinates into the draw.
+    g.deleteAttribute('ao');
+    g.deleteAttribute('tangent');
+    g.deleteAttribute('uv');
     g.setAttribute('color', new THREE.BufferAttribute(tint, 3));
     g.setAttribute('wash', new THREE.BufferAttribute(new Float32Array(n).fill(light), 1));
     if (angle) g.rotateZ(angle);
@@ -71,90 +102,56 @@ export function vaultHardware(level: Level): THREE.Mesh {
     part(new THREE.BoxGeometry(w, h, d), x, y, z, tone, light, roll);
 
   for (const sign of [-1, 1]) {
-    const seam = 0.079;
-    const angle = sign < 0 ? Math.PI / 2 + seam : -Math.PI / 2 + seam;
-    const span = Math.PI - 2 * seam;
-    const hoop = (r: number, width: number, z: number, tone: string, light: number) => {
-      part(new THREE.RingGeometry(r - width / 2, r + width / 2, 96, 1, angle, span), 0, doorY, back + z, tone, light);
-    };
-    hoop(radius, 0.44, 0.04, shadow, 0);
-    hoop(radius, 0.29, 0.063, steel, 0.37);
-    hoop(radius + 0.114, 0.029, 0.092, bronze, 0.75);
-    hoop(radius - 0.1, 0.022, 0.092, bronze, 0.55);
-    part(new THREE.TorusGeometry(radius, 0.05, 8, 96, span), 0, doorY, back + 0.12, bronze, 0.44, angle);
-    // Graduations deep in the chase. Two heavy dogs at the horizontal diameter.
-    for (let i = -10; i <= 10; i++) {
-      const a = i * Math.PI / 24;
-      const r = radius - 0.16;
-      box(i % 3 === 0 ? 0.128 : 0.065, 0.021, 0.037,
-        sign * r * Math.cos(a), doorY + r * Math.sin(a), back + 0.084, edge, 0.22, sign * a);
-      if (i % 5 !== 0) continue;
-      const px = sign * radius * Math.cos(a), py = doorY + radius * Math.sin(a);
-      box(0.5, 0.18, 0.23, px, py, back + 0.135, steel, 0.24, sign * a);
-      box(0.44, 0.079, 0.026, px, py, back + 0.26, bronze, 0.38, sign * a);
-    }
-    // A socket for each leaf. Keep the centre of the fissure visible to the shaft pass.
-    box(0.63, 0.5, 0.15, sign * 0.59, doorY, back + 0.105, shadow);
-    box(0.52, 0.36, 0.16, sign * 0.59, doorY, back + 0.168, steel, 0.32);
-    box(0.042, 0.27, 0.02, sign * 0.42, doorY, back + 0.255, edge, 0.5);
     box(0.65, 0.18, 0.32, sign * jambX, base + 1.17, back + 0.22, bronze, 0.16);
     box(0.46, 0.036, 0.22, sign * jambX, base + 1.271, back + 0.24, '#FFDCA6', 3.4);
+    // The sill runs to the cut. The lower stone course continues under the cabinets.
+    box(5.35, 0.16, 0.63, sign * 2.71, base + 1.02, back + 0.32, steel, 0.53);
+    box(5.35, 0.022, 0.031, sign * 2.71, base + 1.078, back + 0.638, edge, 0.84);
+    box(0.21, 8.53, 0.54, sign * 5.37, 2.09, back + 0.27, steel, 0.34);
+    box(0.043, 8.55, 0.08, sign * 5.305, 2.09, back + 0.531, bronze, 0.41);
     for (const x of [0.24, 5.32]) {
       box(0.06, 8.26, 0.083, sign * x, 1.87, back + 0.043, shadow, 0.12);
       box(0.018, 8.23, 0.026, sign * x, 1.87, back + 0.09, bronze, 0.29);
     }
     // Tall jambs and rails delimiting the stacks.
+    const shelf = sign * 14.8;
+    box(18.91, 0.11, 1.028, shelf, 6.371, back + 0.518, steel, 0.39);
+    box(18.898, 0.032, 0.066, shelf, 6.354, back + 1.023, edge, 0.61);
+    box(18.86, 0.028, 0.048, shelf, 5.992, back + 0.941, bronze, 0.43);
+    box(18.84, 0.143, 0.66, shelf, 6.497, back + 0.337, shadow, 0.12);
     for (let bay = 0; bay <= 5; bay++) {
       const x = sign * (5.6 + bay * 3.68);
       box(0.16, 8.19, 0.65, x, 1.85, back + 0.326, shadow, 0.09);
       box(0.054, 8.14, 0.044, x, 1.85, back + 0.66, bronze, 0.11);
+      box(0.19, 0.188, 0.38, x, 5.856, back + 0.62, steel, 0.38);
+      box(0.092, 0.044, 0.125, x, 5.788, back + 0.805, bronze, 0.47);
+      box(0.16, 0.36, 0.102, x, 6.156, back + 0.944, steel, 0.64);
+      box(0.033, 0.279, 0.014, x, 6.156, back + 1.002, bronze, 0.6);
       if (bay === 5) continue;
       const mid = x + sign * 1.84;
+      box(3.55, 0.82, 0.16, mid, base + 0.58, back + 0.42, steel, 0.29);
+      box(3.46, 0.052, 0.09, mid, base + 0.93, back + 0.51, bronze, 0.39);
+      box(3.5, 0.015, 0.05, mid, 1.779, back + 0.59, '#FFCE88', 0.94);
       for (const y of [-2.18, 1.84]) {
         box(3.56, 0.092, 0.24, mid, y, back + 0.506, steel, 0.24);
         box(3.42, 0.016, 0.026, mid, y - 0.042, back + 0.627, bronze, 0.57);
       }
     }
     for (const x of VAULT.pierX) {
-      // The lighting cans sit just in front of the pier's shoe.
-      box(1.82, 0.085, 1.84, sign * x, base + 0.45, VAULT.pierZ, steel, 0.38);
-      box(1.8, 0.026, 1.8, sign * x, base + 0.505, VAULT.pierZ, bronze, 0.32);
+      // The corner rails rise out of the bearing plates.
       for (const side of [-1, 1]) {
         box(0.086, 16, 0.08, sign * x + side * 0.736, base + 8.5, VAULT.pierZ + 0.75, steel, 0.2);
         box(0.022, 16, 0.015, sign * x + side * 0.72, base + 8.5, VAULT.pierZ + 0.798, bronze, 0.12);
       }
     }
-    // Returns along the side walls. Fluted vents alternate with lit concrete piers. Keep
-    // the housings closed on the ends: the long shots look almost tangentially along them.
-    const sideX = (out: number) => sign * (VAULT.sideX - out);
-    for (let bay = 0; bay < 5; bay++) {
-      const z = back + VAULT.sidePitch * (bay + 0.5);
-      box(0.38, 9.7, 4.12, sideX(0.19), 2.45, z, shadow, 0.09);
-      box(0.63, 0.28, 4.27, sideX(0.315), 7.24, z, steel, 0.34);
-      box(0.04, 0.05, 3.92, sideX(0.57), 7.085, z, edge, 1.17);
-      for (let i = -7; i <= 7; i++) {
-        const dz = z + i * 0.266;
-        const rim = Math.abs(i) === 7;
-        box(rim ? 0.28 : 0.16, 9.38, rim ? 0.15 : 0.087, sideX(0.44), 2.41, dz, steel, 0.21);
-        box(0.018, 9.33, rim ? 0.034 : 0.015, sideX(rim ? 0.58 : 0.53), 2.41, dz, bronze, rim ? 0.36 : 0.18);
-      }
-      for (let i = 0; i < 6; i++) {
-        box(0.16, 0.06, 3.58, sideX(0.43), base + 1.32 + i * 1.56, z, bronze, 0.26);
-      }
-      box(0.73, 0.12, 0.62, sideX(0.38), base + 1.15, z + VAULT.sidePitch / 2, steel, 0.26);
-      box(0.25, 0.04, 0.48, sideX(0.51), base + 1.225, z + VAULT.sidePitch / 2, '#FFD6A0', 2.5);
-    }
-    for (const z of VAULT.aisleZ) {
-      const x = sign * VAULT.aisleX;
-      box(0.9, 0.075, 2.14, x, base + 0.037, z, shadow);
-      box(0.84, 0.056, 2.08, x, base + 0.063, z, bronze, 0.78);
-      box(0.75, 0.029, 1.98, x, base + 0.098, z, shadow);
-      box(0.44, 0.018, 1.68, x, base + 0.12, z, '#FFDDA6', 2.6);
-      for (let i = -4; i <= 4; i++) box(0.66, 0.029, 0.068, x, base + 0.14, z + i * 0.19, steel, 0.64);
-      for (const side of [-1, 1]) box(0.019, 0.018, 1.8, x + side * 0.294, base + 0.155, z, edge, 0.84);
+    for (const s of [-1, 1]) {
+      box(0.08, 16, 0.086, sign * (VAULT.sidePierX - 0.75), base + 8.5, VAULT.sidePierZ + s * 0.736, steel, 0.15);
+      box(0.015, 16, 0.022, sign * (VAULT.sidePierX - 0.798), base + 8.5, VAULT.sidePierZ + s * 0.72, bronze, 0.1);
     }
   }
   box(10.98, 0.35, 0.91, 0, 6.82, back + 0.46, steel, 0.27);
+  box(11.13, 0.095, 0.96, 0, 7.026, back + 0.48, shadow, 0.26);
+  box(10.88, 0.045, 0.085, 0, 6.956, back + 0.949, bronze, 0.45);
   box(10.8, 0.043, 0.034, 0, 6.7, back + 0.91, bronze, 0.38);
   box(1.57, 0.042, 0.27, 0, 6.63, back + 0.68, '#FFDBA9', 2.4);
 
@@ -163,7 +160,9 @@ export function vaultHardware(level: Level): THREE.Mesh {
   if (!geometry) throw new Error('Vault trim requires indexed solids');
   const m = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.39, metalness: 0.76 });
   const bounce = normalWorld.y.mul(0.32).add(0.76);
-  m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(color('#FFDEB5')).mul(attribute<'float'>('wash', 'float')).mul(level).mul(bounce);
+  const lamps = smoothstep(TABLE.floorY + 0.18, TABLE.floorY + 0.28, positionWorld.y).oneMinus();
+  const intensity = attribute<'float'>('wash', 'float').mul(lamps.mul(drive).mul(0.63).add(1));
+  m.emissiveNode = attribute<'vec3'>('color', 'vec3').mul(color('#FFDEB5')).mul(intensity).mul(level).mul(bounce);
   m.name = 'vault-bronze';
   const mesh = new THREE.Mesh(geometry, m);
   mesh.name = 'vault-hardware';

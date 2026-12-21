@@ -2,7 +2,7 @@
 import { createServer } from 'vite';
 const server = await createServer({
   configFile: false, appType: 'custom', logLevel: 'error',
-  server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true },
 });
 const load = (name) => server.ssrLoadModule('/src/' + name + '.ts');
 try {

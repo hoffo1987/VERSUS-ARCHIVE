@@ -1755,7 +1755,7 @@
   transition: opacity var(--dur-state) ease;
 }
 .va-tile:not(:disabled).is-hover,
-.va-dossier[data-mode='place'] .va-tile:not(:disabled):hover {
+:where(:root:not([data-input='touch'])) .va-dossier[data-mode='place'] .va-tile:not(:disabled):hover {
   transform: translateY(-4px);
   box-shadow:
     0 1px 0 #fff inset,
@@ -1763,7 +1763,7 @@
     0 16px 22px -9px rgb(0 0 0 / 0.55);
 }
 .va-tile:not(:disabled).is-hover::before,
-.va-tile:not(:disabled):hover::before {
+:where(:root:not([data-input='touch'])) .va-tile:not(:disabled):hover::before {
   opacity: 1;
 }
 .va-tile:not(:disabled):active {

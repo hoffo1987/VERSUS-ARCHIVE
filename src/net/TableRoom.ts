@@ -1,9 +1,9 @@
 import { createGame, type Game } from '../game/modes';
-import { ordered, sameMove, type Move, type TableOptions } from '../game/modes/match';
+import { ordered, type Move, type TableOptions } from '../game/modes/match';
 import { RelayClient, type RelayClientOptions, type SeatTicket } from './RelayClient';
 import { matchSeed, type LogEntry } from './protocol';
 import { TABLE_TICKET as TICKET, savedTableTicket } from './tableTicket';
-import type { TableAction } from './tableProtocol';
+import { seatNames, type TableAction } from './tableProtocol';
 
 const explanations: Record<string, string> = {
   not_found: 'Questo codice è scaduto o inesistente. Ricontrolla le cinque lettere e cifre.',
@@ -129,13 +129,13 @@ export class TableRoom {
     const g = this.game;
     if (!g || this.epoch !== a.epoch || a.step !== g.step) return false;
     if (g.end) return a.move.t === 'again' && !this.votes.has(seat);
-    return g.moves(seat).some((m) => sameMove(m, a.move));
+    return g.canPlay(seat, a.move);
   }
 
   private start(): void {
     const meta = this.client.meta!;
     this.votes.clear();
-    this.game = createGame(meta.table!, [...meta.names], matchSeed(meta.seed, this.epoch));
+    this.game = createGame(meta.table!, seatNames(meta.names), matchSeed(meta.seed, this.epoch));
   }
 
   private apply(e: LogEntry): void {

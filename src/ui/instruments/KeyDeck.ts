@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { TABLE, type PlayerId } from '../../engine/layout';
+import { uniform } from 'three/tsl';
+import { DRAWER, type PlayerId } from '../../engine/layout';
 import { bioSeal, type BioTarget } from '../hud/Bio';
 import { flag, h, setText, setVar } from '../hud/dom';
 import { batchFits, fitText, prepareText } from '../hud/fit';
@@ -7,38 +8,36 @@ import { CAT_ICONS, inkIcon } from '../hud/glyphs';
 import type { ConsoleKey, ConsoleState } from '../hud/Scheda';
 import { CAT_WORDS } from '../hud/vocab';
 import { ARRIVE_MS, DeckLight, LEAVE_MS, PrintFlux, calmMotion, type FrontSpec, type Pass } from './DeckLight';
-import { Enamel, blasted, brass, graphite, knurled, lens, rubber, steel, well, type Coat, type Lens } from './finishes';
-import { BRASS, COAL, DARK, GOLD, IVORY, Pin, SEAT, SEAT_LIGHT, Spring, approach } from './kit';
-import { Assembly, arc, clipped, grow, lieDown, loft, moulding, pierced, rounded, type Section } from './machining';
+import { Enamel, EnamelState, blasted, brass, graphite, knurled, lens, rubber, steel, well, type Coat, type Lens } from './finishes';
+import { BRASS, COAL, DARK, GOLD, IVORY, Pin, SEAT_LIGHT, Spring, approach } from './kit';
+import { Assembly, arc, clipped, grow, lieDown, loft, moulding, pierced, rounded } from './machining';
+import { KEY, KeyBank, keyCap, keySeat } from './keycaps';
+import { mountDrawer } from './drawer';
+import { DrawerSlide } from './drawerSlide';
+import { KeySpecimen, type KeyPose } from './keySpecimen';
 
 /** What each category is about, in two or three words: printed on a key nobody faces yet. */
 const CAT_HINT = ['Forza bruta', 'Scatto e riflessi', 'Poteri speciali', 'Incassa e rigenera', 'Tattica e genio', 'Tecnica e armi', 'Aura e spareggio'] as const;
 
+// Fired pigments under the print. The brighter seat lights still colour
+// the rim, the underside, the jewel and the travelling reflections.
+const GLAZE = ['#B01E10', '#103FC6'] as const;
+const HOVER_LIFT = 0.08;
+
 /* ── the drawer, in world units (1 = 10 cm) ── */
-const TRAY_W = 16.1;
-const TRAY_D = 1.98;
-const KEY_W = 1.306;
-const KEY_D = 1.475;
+const { w: TRAY_W, d: TRAY_D } = DRAWER;
+const { w: KEY_W, d: KEY_D, top: CAP_TOP, gap: GAP, well: WELL, chamfer: CHAMFER, radius: CAP_R } = KEY;
 /** from one key to the next */
 const PITCH = 1.446;
 const KEYS_X0 = -3.47;
-const ROW_Z = 0.91;
+// Leave stock behind the last chamfer so all wells lie inside the pierced plate.
+const ROW_Z = 0.924;
 const ID_W = 3.3;
 const ID_X = -6.0;
 const ACT_W = 1.622;
 const ACT_X = 6.88;
 /** one of the two action keys of the final swap, and the space between their wells */
 const HALF_D = 0.674;
-/** height of a cap's top face over the deck it comes out of */
-const CAP_TOP = 0.15;
-/** the well around a cap: the gap all round it, how deep it goes, its lit chamfer */
-const GAP = 0.026;
-const WELL = 0.17;
-const CHAMFER = 0.015;
-/** the fillet of a cap's plan */
-const CAP_R = 0.085;
-/** how far the drawer travels out of the fascia */
-const TRAVEL = 2.1;
 /** the drawer's spring (critically damped, 1/s): out, home */
 const SPRING_OUT = 12;
 const SPRING_HOME = 16;
@@ -57,7 +56,7 @@ const GLARE = 0.17;
 
 /* ── the artboards, in CSS px (170 px to the unit: about 1.5 × what a 1080p screen shows) ── */
 const PX = 170;
-const KEY_PX: [number, number] = [232, 262];
+const KEY_PX: [number, number] = [KEY.artW, KEY.artH];
 const ID_PX: [number, number] = [582, 262];
 const ACT_PX: [number, number] = [288, 262];
 const HALF_PX: [number, number] = [288, 124];
@@ -72,8 +71,8 @@ interface CapLook {
 
 interface Cap {
   group: THREE.Group;
-  face: Enamel;
-  under: Lens;
+  face: EnamelState;
+  under: Pick<Lens, 'color' | 'intensity'>;
   /** the walls of its well, lit from their foot */
   pool: THREE.Mesh;
   /** where it sits along the deck (the fronts of light reach it by this) */
@@ -99,6 +98,7 @@ interface KeyPrint {
   /** Text actually printed when the wave arrived, independent of pick and enable changes. */
   fittedWho?: string;
   fittedVs?: string;
+  whiteInk?: boolean;
   face: HTMLImageElement;
   who: HTMLSpanElement;
   syn: HTMLSpanElement;
@@ -150,6 +150,7 @@ export class KeyDeck {
   /** the dossier's print (the deck's only print that is not one of the console's controls) */
   readonly ident: HTMLElement;
   private readonly caps: Cap[] = [];
+  private readonly bank: KeyBank;
   private readonly allCaps: readonly Cap[];
   private readonly prints: KeyPrint[] = [];
   private readonly act: Cap;
@@ -189,10 +190,12 @@ export class KeyDeck {
   /** the seat and the mode the print shows (a change of either is a wave across the deck) */
   private shownSeat: PlayerId | null = null;
   private shownMode = '';
-  private readonly restZ = TABLE.maxZ + 0.02;
+  private readonly slide: DrawerSlide;
   private readonly tint = new THREE.Color();
   private readonly idTint = new THREE.Color('#B5B0A6');
   private idLit = false;
+  private specimen?: KeySpecimen;
+  private readonly seatTint = [new THREE.Color(GLAZE[0]), new THREE.Color(GLAZE[1])] as const;
 
   constructor(
     scene: THREE.Scene,
@@ -202,9 +205,7 @@ export class KeyDeck {
   ) {
     const g = this.group;
     g.name = 'KeyDeck';
-    g.position.set(0, -0.97, this.restZ - TRAVEL);
-    g.rotation.x = 0.3;
-    g.visible = false;
+    this.slide = new DrawerSlide(scene, g);
 
     /* ── the drawer ── */
     const parts = new Assembly(true);
@@ -221,38 +222,38 @@ export class KeyDeck {
     parts.add(moulding(grow(tray, -0.0805), 0.026, 0.014), brass(), 0, 0, -0.01);
 
     const wells: { x: number; z: number; w: number; d: number }[] = [];
+    const centres = CAT_WORDS.map((_, i) => KEYS_X0 + i * PITCH);
+    this.bank = new KeyBank(g, centres, ROW_Z, DECK_Y);
     const capOf = (x: number, z: number, w: number, d: number, own = true): Cap => {
       const group = new THREE.Group();
       group.position.set(x, 0, z);
       g.add(group);
-      const face = new Enamel({ color: DARK, glow: 0.2 }, 'y', d / 2);
-      // a key cap: a tapered skirt, a rounded shoulder, a top dished by a hair
-      const cap = new THREE.Mesh(
-        lieDown(
-          loft(
-            rounded(w, d, CAP_R),
-            [[0, -0.3, 0.1], [-0.004, -0.14, 0.42], [-0.013, -0.05, 0.88], ...arc(-0.052, -0.04, 0.04, 4, 90, 6), [-0.066, -0.0006, 1.04], [-0.095, -0.0042, 0.97], [-0.15, -0.0062, 1]],
-            { cap: true, segs: 8 },
-          ).translate(0, 0, CAP_TOP),
-        ),
-        face.material,
-      );
-      cap.castShadow = cap.receiveShadow = true;
-      group.add(cap);
-      // its well, lit from the foot: the light climbs the walls and dies on the chamfer
-      const under = well(SEAT_LIGHT[0], 0.1);
-      const section: Section = [[0, 0.0005, 0.2], [-CHAMFER, -CHAMFER, 0.62], [-CHAMFER, -WELL * 0.55, 0.86], [-CHAMFER, -WELL, 1], [-CHAMFER - 0.09, -WELL, 1]];
-      const pool = new THREE.Mesh(lieDown(loft(rounded(w + 2 * (GAP + CHAMFER), d + 2 * (GAP + CHAMFER), CAP_R + GAP + CHAMFER), section, { segs: 8, crease: 20 })), under.material);
-      pool.position.set(x, DECK_Y, z);
-      pool.receiveShadow = true;
-      g.add(pool);
+      const coat = { color: DARK, glow: 0.2 };
+      let face: EnamelState, under: Cap['under'], pool: THREE.Mesh;
+      if (w === KEY_W) {
+        face = new EnamelState(coat);
+        under = { color: uniform(new THREE.Color(SEAT_LIGHT[0])), intensity: uniform(0.1) };
+        pool = this.bank.sockets;
+      } else {
+        const finish = new Enamel(coat, 'y', d / 2);
+        const cap = new THREE.Mesh(keyCap(w, d, finish.material), finish.material);
+        cap.castShadow = cap.receiveShadow = true;
+        group.add(cap);
+        const light = well(SEAT_LIGHT[0], 0.1);
+        pool = new THREE.Mesh(keySeat(w, d, light), light.material);
+        pool.position.set(x, DECK_Y, z);
+        pool.receiveShadow = true;
+        g.add(pool);
+        face = finish;
+        under = light;
+      }
       if (own) wells.push({ x, z, w, d });
       return { group, face, under, pool, x, y: new Spring(0, 9, 0.62), ty: 0, pressed: false, baseI: 0.1, curI: 0.1, baseColor: new THREE.Color(SEAT_LIGHT[0]), at: 0, pending: null };
     };
 
     /* ── the seven keys ── */
     for (let i = 0; i < 7; i++) {
-      const cap = capOf(KEYS_X0 + i * PITCH, ROW_Z, KEY_W, KEY_D);
+      const cap = capOf(centres[i]!, ROW_Z, KEY_W, KEY_D);
       this.caps.push(cap);
       const el = controls.keys[i]!;
       const face = h('img', 'vk__face', { alt: '', decoding: 'async' });
@@ -275,6 +276,7 @@ export class KeyDeck {
     this.actA = capOf(ACT_X, ROW_Z - KEY_D / 2 + HALF_D / 2, ACT_W, HALF_D, false);
     this.actB = capOf(ACT_X, ROW_Z + KEY_D / 2 - HALF_D / 2, ACT_W, HALF_D, false);
     this.allCaps = [...this.caps, this.act, this.actA, this.actB];
+    this.bank.update(this.caps);
     // in the final swap the one brass key makes room for two: a bridge closes the well between them
     const bridge = new Assembly(true);
     bridge.add(loft(rounded(ACT_W + 2 * (GAP + CHAMFER), KEY_D - 2 * HALF_D - 2 * (GAP + CHAMFER), 0.004), [[0, -0.1, 0.3], [0, 0, 1]], { cap: true }), blasted());
@@ -336,15 +338,19 @@ export class KeyDeck {
       DECK_Y,
     );
     // what shows at the bottom of the wells
-    parts.add(loft(grow(floor, -0.02), [[0, 0, 0.1], [-0.02, 0, 0.1]], { cap: true }), rubber(), 0, 0, DECK_Y - WELL - 0.002);
-    // the pull: a knurled bar in the front lip, between two brass stops
+    parts.add(loft(grow(floor, -0.02), [[0, -0.078, 0.1], [-0.02, -0.074, 0.1]], { cap: true }), rubber(), 0, 0, DECK_Y - WELL);
+    mountDrawer(parts, {
+      outline: tray, depth: TRAY_D, floor: DECK_Y, row: ROW_Z + KEY.d / 2 + KEY.pilot,
+      pitch: PITCH, first: KEYS_X0, dossier: ID_X, action: ACT_X,
+    });
+    // The top edge of the pull follows the lip.
     const [, py] = at(0, TRAY_D - 0.05);
     parts.add(loft(rounded(5.2, 0.052, 0.02), [[0, -0.02, 0.3], [0, 0.004, 0.8], [-0.008, 0.012, 1]], { cap: true }), knurled(), 0, py);
     for (const x of [-2.66, 2.66]) parts.add(loft(rounded(0.1, 0.056, 0.026), [[0, -0.02, 0.4], [0, 0.006, 0.9], [-0.008, 0.015, 1]], { cap: true }), brass(), x, py);
     // the screws that hold the inner deck down, in the land between the parts
     const back = 0.068;
     const front = TRAY_D - 0.07;
-    parts.screws([at(-7.86, back), at(7.86, back), at(-4.28, back), at(5.97, back), at(-4.28, front), at(5.97, front), at(-7.74, front - 0.06), at(7.74, front - 0.06)], 0.026, graphite(), steel(), -0.001);
+    parts.screws([at(-7.86, back), at(7.86, back), at(-4.28, back), at(5.97, back), at(-4.28, front), at(5.97, front), at(-7.74, front - 0.06), at(7.74, front - 0.06)], 0.026, graphite(), steel(), -0.001, 24);
     for (const m of parts.into(g)) m.position.z = TRAY_D / 2;
 
     const idPhoto = h('img', 'vid__photo', { alt: '', decoding: 'async' });
@@ -444,7 +450,7 @@ export class KeyDeck {
     this.want = live ? 1 : 0;
     if (!live) return;
     const p = s.seat as PlayerId;
-    const seat = SEAT[p];
+    const seat = GLAZE[p];
     const light = SEAT_LIGHT[p];
     const swap = s.mode === 'swap';
     setVar(this.root, '--rival', SEAT_LIGHT[p === 0 ? 1 : 0]);
@@ -461,7 +467,7 @@ export class KeyDeck {
       const sunk = k.taken && !swap;
       const hot = !sunk && (k.hover || (cap.pressed && k.enabled));
       const look: CapLook = {
-        ty: cap.pressed && k.enabled ? -0.06 : picked ? 0.1 : hot ? 0.08 : sunk ? -0.1 : 0,
+        ty: cap.pressed && k.enabled ? -0.06 : picked ? 0.1 : hot ? HOVER_LIFT : sunk ? -0.1 : 0,
         coat: picked
           ? { color: BRASS, glow: 0.85, metal: 1 }
           : { color: hot ? seat : filled ? (sunk ? COAL : DARK) : k.enabled ? IVORY : DARK, glow: hot ? 0.95 : filled ? 0.5 : k.enabled ? 0.8 : 0.7 },
@@ -656,6 +662,56 @@ export class KeyDeck {
     });
   }
 
+  /** Pose the same enamel, lamp and plunger from the visit's clock. This
+   * path never calls apply() or changes the page's buttons or focus. */
+  exhibit(pose: KeyPose | null): void {
+    const g = this.group;
+    if (!pose) {
+      if (!this.specimen?.mesh.visible) return;
+      this.specimen.mesh.visible = false;
+      this.slide.set(0);
+      this.out = this.vel = 0;
+      this.idBar.color.value.copy(this.idTint);
+      this.idBar.intensity.value = this.idLit ? 1.9 : 0.08;
+      return;
+    }
+    if (!this.specimen) {
+      this.specimen = new KeySpecimen([...this.caps, this.act], ROW_Z, CAT_HINT, ACT_W, ID_X, ID_W, ID_TOP);
+      g.add(this.specimen.mesh);
+    }
+    this.specimen.mesh.visible = true;
+    this.slide.set(pose.out);
+    const p = pose.seat;
+    const set = (cap: Cap, ty: number, coat: Coat, under: string, light: number, flare: number) => {
+      cap.group.position.y = ty;
+      cap.under.color.value.set(under);
+      cap.under.intensity.value = light;
+      cap.face.foot(cap.under.color.value, light * 0.32);
+      cap.face.flare(cap.under.color.value, flare);
+      cap.face.paint(coat);
+      cap.face.snap(pose.animated);
+    };
+    this.caps.forEach((cap, i) => {
+      const current = i === pose.key;
+      const heat = current ? pose.heat : 0;
+      const pass = Math.exp(-(((i - pose.front) * 1.14) ** 2));
+      const ty = Math.min(this.slide.limit, current ? pose.travel : 0);
+      const body = this.tint.set(IVORY).lerp(this.seatTint[p], heat);
+      set(cap, ty, { color: '#' + body.getHexString(), glow: 0.8 + heat * 0.15 },
+        SEAT_LIGHT[p], 1.9 + 3.3 * heat + pass * 3.4, pass * 0.43);
+      this.specimen!.impress(i, ty, cap.face.whiteInk ? 1 : 0);
+    });
+    this.bank.update(this.caps);
+    this.act.group.visible = this.act.pool.visible = true;
+    this.actA.group.visible = this.actA.pool.visible = false;
+    this.actB.group.visible = this.actB.pool.visible = this.bridge.visible = false;
+    set(this.act, Math.min(this.slide.limit, 0.02), { color: '#383A3E', glow: 0.68, metal: 0.25 }, '#FFD58A', 0.55, 0);
+    this.idBar.color.value.set(SEAT_LIGHT[p]);
+    this.idBar.intensity.value = 1.27;
+    this.idFace.flare(this.idBar.color.value, 0);
+    this.idFace.snap(pose.animated);
+  }
+
   /** Press feedback from the controls on the caps. */
   press(which: number | 'act' | 'a' | 'b', down: boolean): void {
     const cap = which === 'act' ? this.act : which === 'a' ? this.actA : which === 'b' ? this.actB : this.caps[which];
@@ -683,21 +739,32 @@ export class KeyDeck {
       this.vel = 0;
     }
     const g = this.group;
-    g.visible = this.out > 0.002;
-    g.position.z = this.restZ - TRAVEL * (1 - Math.min(1.02, this.out));
+    this.slide.set(this.out);
 
     for (const cap of this.allCaps) {
       if (cap.pending && this.clock >= cap.at) this.look(cap, cap.pending);
       // pressed it stops dead, let go it springs back
-      cap.group.position.y = cap.y.step(cap.ty, dt);
-      cap.face.step(dt);
+      cap.group.position.y = Math.min(this.slide.limit, cap.y.step(cap.ty, dt));
+      // Bring the glaze to its full colour while the plunger is rising.
+      cap.face.step(dt, cap.pressed || cap.ty === HOVER_LIFT ? 24 : undefined);
       // the light under it eases to its level, and flares in the colour of a front passing over it
       cap.curI = approach(cap.curI, cap.baseI, 12, dt);
       const lit = this.light.at(cap.x, this.tint);
       cap.face.flare(this.tint, lit * 0.5);
       cap.under.color.value.copy(cap.baseColor).lerp(this.tint, Math.min(1, lit));
       cap.under.intensity.value = cap.curI + lit * 4.5;
-      cap.face.foot(cap.under.color.value, cap.under.intensity.value * 0.5);
+      cap.face.foot(cap.under.color.value, cap.under.intensity.value * 0.32);
+    }
+    if (g.visible) {
+      this.bank.update(this.caps);
+      for (let i = 0; i < this.caps.length; i++) {
+        const ink = this.caps[i]!.face.whiteInk;
+        const print = this.prints[i]!;
+        if (ink !== print.whiteInk) {
+          print.el.classList.toggle('vk-reverse', ink);
+          print.whiteInk = ink;
+        }
+      }
     }
     const plate = this.light.at(ID_X, this.tint);
     this.idFace.flare(this.tint, plate * 0.34);

@@ -25,6 +25,7 @@ export class King extends Match {
 
   get tired(): number { return this.streak * 5; }
   get bounty(): number { return this.streak >= 3 ? 2 : 0; }
+  override get secret(): boolean { return this.phase === 'crown' || this.phase === 'attack'; }
 
   private nextCategory(): void {
     if (!this.categories.length) {
@@ -57,6 +58,8 @@ export class King extends Match {
     this.queue.shift();
     const i = this.category;
     const king = this.defender;
+    const step = this.bouts.length + 1;
+    const plate = { step, caption: 'Duello ' + step + (this.bounty ? ' · Taglia +2' : ' · Trono di ' + this.names[king]) };
     const lines = [baseLine(this.champion, i, -Math.min(this.tired, baseLine(this.champion, i).base)), baseLine(c, i)] as const;
     const round = duel(i, [this.champion, c], [...lines]);
     // The challenger has to beat the incumbent, not merely match the mark.
@@ -78,7 +81,7 @@ export class King extends Match {
     this.scores[this.defender]! += round.points;
     const note = (tied ? 'Pari · il trono resiste' : bounty ? 'Taglia incassata · +2' : this.streak === 1 ? 'Cambio sul trono' : this.streak + ' vittorie di fila');
     this.announce(this.names[this.defender] + ' · ' + note);
-    this.bouts.push({ round, names: [this.names[king]!, this.names[p]!], scores: [this.scores[king]!, this.scores[p]!], note });
+    this.bouts.push({ round, plate, names: [this.names[king]!, this.names[p]!], scores: [this.scores[king]!, this.scores[p]!], note });
     if (this.scores[this.defender]! >= this.goal) this.podium('Trono conquistato · ' + this.champion.name);
     else this.phase = 'result';
   }

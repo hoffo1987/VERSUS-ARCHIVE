@@ -10,10 +10,22 @@ export function scalpSurface(skull: THREE.SphereGeometry) {
   const pos = skull.attributes.position;
   const { widthSegments: steps, heightSegments: rows } = skull.parameters;
   const pitch = steps + 1;
+  // Recover the column from an angle, also on the refined facial grid.
+  const longitude: number[] = skull.userData.longitude;
+  function column(u: number) {
+    let a = 0, b = steps;
+    while (b - a > 1) {
+      const i = (a + b) >> 1;
+      if (longitude[i] <= u) a = i;
+      else b = i;
+    }
+    return a + (u - longitude[a]) / (longitude[b] - longitude[a]);
+  }
+  const frontIndex = Math.round(column(0.25)), backIndex = Math.round(column(0.75));
   const rings = Array.from({ length: rows + 1 }, (_, j) => {
     const k = j * pitch;
-    const front = 1000 * pos.getZ(k + Math.round(steps / 4));
-    const back = 1000 * pos.getZ(k + Math.round(3 * steps / 4));
+    const front = 1000 * pos.getZ(k + frontIndex);
+    const back = 1000 * pos.getZ(k + backIndex);
     return {
       y: pos.getY(k) * 1000,
       radius: 1000 * Math.abs(pos.getX(k)),
@@ -35,7 +47,7 @@ export function scalpSurface(skull: THREE.SphereGeometry) {
 
   const q = new THREE.Vector3();
   function sample(angle: number, y: number, target: THREE.Vector3) {
-    const u = (1.25 + angle / (2 * Math.PI)) % 1 * steps;
+    const u = column((1.25 + angle / (2 * Math.PI)) % 1);
     const v = latitude(y);
     const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
     const k = j * pitch + i;
@@ -85,8 +97,8 @@ export function scalpSurface(skull: THREE.SphereGeometry) {
 // The part is on his left. Neither sideburn has a straight edge.
 const edge = [
   [-1.57, 14], [-1.41, -11], [-1.31, -15], [-1.21, 10], [-1.113, 29], [-1.03, 43],
-  [-0.913, 52], [-0.83, 68], [-0.73, 72], [-0.58, 76], [-0.39, 78], [-0.15, 73],
-  [0.07, 71], [0.29, 75], [0.44, 80], [0.58, 77], [0.76, 73], [0.883, 62],
+  [-0.913, 52], [-0.83, 68], [-0.73, 76], [-0.58, 82], [-0.39, 84], [-0.263, 81],
+  [-0.18, 76], [-0.091, 72], [0.07, 75], [0.29, 78], [0.44, 83], [0.58, 81], [0.76, 74], [0.883, 62],
   [0.97, 51], [1.01, 42], [1.121, 24], [1.24, 2], [1.33, -14], [1.46, 1], [1.57, 19],
 ];
 

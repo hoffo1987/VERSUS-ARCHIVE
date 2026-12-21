@@ -1,4 +1,4 @@
-import { getCharacter, portraitSrc, ROSTER } from '../../data/roster';
+import { ROSTER } from '../../data/roster';
 import './css/formats.css';
 import { formFactor } from '../../engine/formFactor';
 import type { MatchMode } from '../../game/types';
@@ -52,6 +52,7 @@ export class TitleMenu {
   readonly howtoEl: HTMLDivElement;
   private readonly menuItems: HTMLButtonElement[] = [];
   private readonly howtoBtn: HTMLButtonElement;
+  private readonly formatsKey: HTMLButtonElement;
   private readonly plaqued: readonly HTMLButtonElement[];
   private howtoOpen = false;
   private pointer: Selection | null = null;
@@ -154,9 +155,9 @@ export class TitleMenu {
     this.footEl = h('div', 'va-title__foot', null, this.howtoBtn);
     this.plaqued = [...this.menuItems, this.howtoBtn];
 
-    const formats = h('button', 'va-formats-key', { type: 'button', 'data-formats': '', 'aria-label': 'Modalità di gioco · da 1 a 10 giocatori' },
-      h('span', 'va-formats-key__fan', { 'aria-hidden': 'true' }, ...['goku', 'popeye', 'vergil'].map((id) =>
-        h('span', '', null, h('img', '', { src: portraitSrc(getCharacter(id)!), alt: '', draggable: 'false' })))),
+    const formats = this.formatsKey = h('button', 'va-formats-key', { type: 'button', 'data-formats': '', 'aria-label': 'Modalità di gioco · da 1 a 10 giocatori' },
+      h('span', 'va-formats-key__fan', { 'aria-hidden': 'true' }, ...['allin', 'king', 'box'].map((id) =>
+        h('span', '', null, h('img', '', { src: '/assets/modes/' + id + '.webp', alt: '', draggable: 'false' })))),
       h('span', 'va-formats-key__text', null, h('small', '', null, 'VERSUS · PARTY · CO-OP · CAMPAGNA'), h('b', '', null, 'Modalità di gioco')),
       icon('chevron'));
     formats.addEventListener('click', () => {
@@ -256,6 +257,14 @@ export class TitleMenu {
         ],
         { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
+      this.formatsKey.animate(
+        [{ opacity: 0, transform: 'perspective(680px) translateY(16px) rotateX(-15deg)' }, { opacity: 1, transform: 'none' }],
+        { duration: 460, delay: 155, easing: 'cubic-bezier(.16,.88,.25,1.08)', fill: 'backwards' },
+      );
+      this.formatsKey.querySelectorAll('.va-formats-key__fan span').forEach((card, i) => {
+        card.animate([{ translate: (1 - i) * 34 + '% 19%', rotate: '0deg' }, {}],
+          { duration: 520, delay: 260 + 47 * i, easing: 'cubic-bezier(.19,.97,.3,1.24)', fill: 'backwards' });
+      });
       // on a computer screen the buttons are plaques of the scene, which make their own entrance
       if (formFactor() === 'desktop') return;
       staggerIn(this.menuItems, { x: -28, y: 0, scale: 1, duration: 380, step: 55, delay: 110 });

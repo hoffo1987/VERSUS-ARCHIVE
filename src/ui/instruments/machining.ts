@@ -91,6 +91,19 @@ interface RingPoint {
 function ring(o: Outline, d: number, segs: number): RingPoint[] {
   const n = o.length;
   const pts: RingPoint[] = [];
+  // On a disc the four straight portions have zero length. Keep the vertex budget of
+  // the rounded square but spend it evenly on the circumference. Repeating the end
+  // of each quadrant here would give eight collapsed triangles per band of every stud.
+  if (n === 4 && o.every(p => p.r === Math.abs(p.x) && p.r === Math.abs(p.y))) {
+    const r = Math.max(0.0004, o[0]!.r + d);
+    const count = 4 * (segs + 1);
+    for (let j = 0; j < count; j++) {
+      const a = Math.PI + 2 * Math.PI * j / count;
+      const nx = Math.cos(a), ny = Math.sin(a);
+      pts.push({ x: r * nx, y: r * ny, nx, ny });
+    }
+    return pts;
+  }
   for (let i = 0; i < n; i++) {
     const p = o[(i + n - 1) % n]!;
     const c = o[i]!;
@@ -236,7 +249,13 @@ export function loft(o: Outline, section: Section, opts: LoftOptions = {}): THRE
   if (cap) {
     const end = rows[rows.length - 1]!;
     const base = position.length / 3;
-    push(0, 0, end.z, 0, 0, 1, 0, 0, capAo ?? end.ao, 1, 0);
+    // Outlines are convex, but can be offset (e.g. the table's two end covers). The
+    // origin may lie far outside them. A mean of points on the final contour is inside.
+    let cx = 0, cy = 0;
+    for (const p of last) { cx += p.x; cy += p.y; }
+    cx /= count;
+    cy /= count;
+    push(cx, cy, end.z, 0, 0, 1, cx, cy, capAo ?? end.ao, 1, 0);
     for (const p of last) push(p.x, p.y, end.z, 0, 0, 1, p.x, p.y, end.ao, 1, 0);
     for (let j = 0; j < count; j++) index.push(base, base + 1 + j, base + 1 + ((j + 1) % count));
   }
@@ -274,14 +293,17 @@ export function pierced(o: Outline, holes: { x: number; y: number; w: number; h:
 /**
  * A socket screw in its cup washer, standing on z = 0: the washer's turned lip, the bevelled head sunk in it, the
  * hexagon cut into the head. `turn` sets the hexagon (no two screws are driven to the same angle).
+ * The four pins on a well use two samples per flat, the deck four and instrument close-ups eight.
  */
-export function screw(r: number, turn = 0): { seat: THREE.BufferGeometry; head: THREE.BufferGeometry } {
+export function screw(r: number, turn = 0, segments: 12 | 24 | 48 = 48): { seat: THREE.BufferGeometry; head: THREE.BufferGeometry } {
   const seat = loft(
     disc(r),
-    [[r * 0.56, 0, 0.45], [r * 0.5, r * 0.2, 0.9], [r * 0.4, r * 0.34, 1], [r * 0.26, r * 0.38, 1], [r * 0.05, r * 0.14, 0.3], [-r * 0.04, r * 0.06, 0.1]],
-    { segs: 7, brush: 'along', crease: 50 },
+    segments === 12
+      ? [[r * 0.56, 0, 0.45], [r * 0.34, r * 0.37, 1], [r * 0.19, r * 0.37, 1], [-r * 0.04, r * 0.06, 0.1]]
+      : [[r * 0.56, 0, 0.45], [r * 0.5, r * 0.2, 0.9], [r * 0.4, r * 0.34, 1], [r * 0.26, r * 0.38, 1], [r * 0.05, r * 0.14, 0.3], [-r * 0.04, r * 0.06, 0.1]],
+    { segs: segments === 12 ? 2 : segments === 24 ? 4 : 7, brush: 'along', crease: 50 },
   );
-  const n = 48;
+  const n = segments;
   const hex = r * 0.46;
   const inner = (a: number): number => {
     const s = Math.PI / 3;
@@ -313,8 +335,23 @@ export function screw(r: number, turn = 0): { seat: THREE.BufferGeometry; head: 
   // the head's bevel, its turned face, the socket's walls and floor
   strip((a) => [c(a) * r, s(a) * r, top - b, c(a) * k, s(a) * k, k, 0.7], (a) => [c(a) * (r - b), s(a) * (r - b), top, c(a) * k, s(a) * k, k, 1]);
   strip((a) => [c(a) * (r - b), s(a) * (r - b), top, 0, 0, 1, 1], (a) => [c(a) * inner(a), s(a) * inner(a), top, 0, 0, 1, 0.9]);
-  strip((a) => [c(a) * inner(a), s(a) * inner(a), top, -c(a), -s(a), 0, 0.5], (a) => [c(a) * inner(a), s(a) * inner(a), deep, -c(a), -s(a), 0, 0.08]);
-  strip((a) => [c(a) * inner(a), s(a) * inner(a), deep, 0, 0, 1, 0.1], () => [0, 0, deep, 0, 0, 1, 0.16]);
+  // The socket has six flat walls, independent of the outside turning. A fan closes
+  // the bottom without the collapsed triangles of a strip converging on the axis.
+  const centre = position.length / 3;
+  position.push(0, 0, deep);
+  normal.push(0, 0, 1);
+  ao.push(0.16);
+  for (let i = 0; i < 6; i++) {
+    const a = turn + i * Math.PI / 3;
+    const b = a + Math.PI / 3;
+    const x0 = c(a) * hex, y0 = s(a) * hex, x1 = c(b) * hex, y1 = s(b) * hex;
+    const at = position.length / 3;
+    position.push(x0, y0, top, x1, y1, top, x1, y1, deep, x0, y0, deep, x0, y0, deep, x1, y1, deep);
+    for (let j = 0; j < 4; j++) normal.push(-c((a + b) / 2), -s((a + b) / 2), 0);
+    normal.push(0, 0, 1, 0, 0, 1);
+    ao.push(0.5, 0.5, 0.08, 0.08, 0.1, 0.1);
+    index.push(at, at + 1, at + 2, at, at + 2, at + 3, at + 4, at + 5, centre);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
@@ -389,9 +426,9 @@ export class Assembly {
   }
 
   /** Screws at the given points of the plan. */
-  screws(at: [number, number][], r: number, seat: THREE.Material, head: THREE.Material, z = 0): this {
+  screws(at: [number, number][], r: number, seat: THREE.Material, head: THREE.Material, z = 0, segments: 24 | 48 = 48): this {
     at.forEach(([x, y], i) => {
-      const s = screw(r, 0.35 + i * 1.7);
+      const s = screw(r, 0.35 + i * 1.7, segments);
       this.add(s.seat, seat, x, y, z);
       this.add(s.head, head, x, y, z);
     });

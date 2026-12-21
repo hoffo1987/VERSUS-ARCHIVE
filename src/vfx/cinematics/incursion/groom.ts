@@ -1,13 +1,16 @@
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../../../game/pool';
-import { SHOT_TIME } from './blocking';
+import { GUIDE_POINTS, type Strand } from './locks';
+import type { Motion } from './motion';
+import { counterKey, SHOT_TIME } from './blocking';
 import type { FxScope } from '../../VFXManager';
 
 const { smoothstep: smooth, clamp } = THREE.MathUtils;
-const { REVERSE, IRIS, EYES, OPEN, CONTACT, RELEASE } = SHOT_TIME;
-export const GUIDE_POINTS = 31;
+const { FIST, WEIGHT, RELEASE } = SHOT_TIME;
 const COUNT = GUIDE_POINTS;
-const DT = 1 / 90;
+// Two interior Hermite samples per physical link.
+const STEPS = 3;
+export const GUIDE_WIDTH = (COUNT - 1) * STEPS + 1;
 
 /** Bake four combed patches of fibres once. Filtering the density, tint
  * and longitudinal shift together lets even a subpixel wisp catch light. */
@@ -60,32 +63,64 @@ function fibreAtlas() {
 
 export const fibres = fibreAtlas();
 
-export interface Guide {
+export interface Guide extends Strand {
   path: THREE.CatmullRomCurve3;
-  phase: number;
-  give: number;
-  radius: number;
 }
 
-// The front key also sees the groom. Project the live guides onto a
-// 32 cm light-space patch centred at the head joint. The skull is convex,
-// so only locks in the half-space facing the key can cast onto the face.
-// Accumulate fractional cover instead of sampling a binary depth edge.
-export function createForeheadLight(fx: FxScope) {
-  const size = 96;
-  const bytes = new Uint8Array(size * size);
-  const map = fx.track(new THREE.DataTexture(bytes, size, size, THREE.RedFormat));
+// Integrate a moving segment over the texels of a soft shadow. The
+// deposited energy is proportional to projected length and hair width.
+function shadowLayer(fx: FxScope, width: number, height: number) {
+  const bytes = new Uint8Array(width * height);
+  const map = fx.track(new THREE.DataTexture(bytes, width, height, THREE.RedFormat));
   map.minFilter = map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
+
+  function stroke(x: number, y: number, dx: number, dy: number, blur: number, power: number) {
+    const inv = 1 / (blur * blur);
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const steps = Math.max(1, Math.ceil(len / (blur * 0.73)));
+    const amount = Math.min(0.48, power * len / steps * inv);
+    for (let j = 0; j < steps; j++) {
+      const u = x + dx * (j + 0.5) / steps, v = y + dy * (j + 0.5) / steps;
+      const x1 = Math.min(width - 1, Math.floor(u + blur)), y1 = Math.min(height - 1, Math.floor(v + blur));
+      for (let iy = Math.max(0, Math.ceil(v - blur)); iy <= y1; iy++) {
+        const row = iy * width;
+        const fall = 1 - (iy - v) * (iy - v) * inv;
+        for (let ix = Math.max(0, Math.ceil(u - blur)); ix <= x1; ix++) {
+          const w = fall - (ix - u) * (ix - u) * inv;
+          if (w <= 0) continue;
+          const p = row + ix;
+          bytes[p] += (255 - bytes[p]) * w * w * amount;
+        }
+      }
+    }
+  }
+  return { map, bytes, stroke };
+}
+
+// The front key sees the whole groom. A second, finer patch follows
+// the strands which have separated above the forehead. Use the actual
+// animated skin position for the receiving surface in both projections.
+export function createForeheadLight(fx: FxScope) {
+  const size = 96;
+  const key = shadowLayer(fx, size, size);
+  const fine = shadowLayer(fx, 192, 128);
+  const slope = new THREE.Vector2();
   const axis = new THREE.Vector3(), across = new THREE.Vector3(), up = new THREE.Vector3();
   function write(guides: Guide[], now: Float32Array, inverse: THREE.Matrix4) {
-    bytes.fill(0);
+    key.bytes.fill(0);
+    fine.bytes.fill(0);
+    // The skylight above the avenue is broad. Blend its direction with
+    // the local normal so the grazing shadow softens through a head turn.
+    axis.set(-0.49, 0.62, 0.612).transformDirection(inverse);
+    slope.set(axis.x, axis.y).multiplyScalar(1 / Math.max(1.1, 1.24 + axis.z));
     axis.set(0.74, 0.49, 0.46).transformDirection(inverse);
     across.set(axis.z, 0, -axis.x).normalize();
     up.crossVectors(axis, across);
     const scale = size / 320;
     for (let r = 0; r < guides.length; r++) {
       let x = 0, y = 0;
+      const radius = guides[r].radius;
       for (let i = 0; i < COUNT; i++) {
         const k = (r * COUNT + i) * 4;
         const a = now[k], b = now[k + 1], c = now[k + 2];
@@ -93,112 +128,107 @@ export function createForeheadLight(fx: FxScope) {
         const oldX = x, oldY = y;
         x = (a * across.x + c * across.z) * scale + size / 2 - 0.5;
         y = (a * up.x + b * up.y + c * up.z) * scale + size / 2 - 0.5;
-        if (!i || d <= 21 || x < -5 || x > size + 5 || y < -5 || y > size + 5) continue;
-        const reach = guides[r].radius * (1 - 0.84 * smooth(i, 12, COUNT - 1));
-        const blur = 1.07 + (reach * 0.81 + Math.max(0, d - 103) * 0.063) * scale;
-        const inv = 1 / (blur * blur);
-        const dx = oldX - x, dy = oldY - y;
-        const len = Math.sqrt(dx * dx + dy * dy);
-        const steps = Math.max(1, Math.ceil(len / (blur * 0.73)));
-        const amount = Math.min(0.48, (reach * scale * 1.3 + 0.054) * len / steps * inv) * smooth(d, 21, 97);
-        for (let j = 0; j < steps; j++) {
-          const u = x + dx * (j + 0.5) / steps, v = y + dy * (j + 0.5) / steps;
-          const x1 = Math.min(size - 1, Math.floor(u + blur)), y1 = Math.min(size - 1, Math.floor(v + blur));
-          for (let iy = Math.max(0, Math.ceil(v - blur)); iy <= y1; iy++) {
-            const row = iy * size;
-            const fall = 1 - (iy - v) * (iy - v) * inv;
-            for (let ix = Math.max(0, Math.ceil(u - blur)); ix <= x1; ix++) {
-              const w = fall - (ix - u) * (ix - u) * inv;
-              if (w <= 0) continue;
-              const p = row + ix;
-              bytes[p] += (255 - bytes[p]) * w * w * amount;
-            }
-          }
+        if (!i) continue;
+        const reach = radius * (1 - 0.84 * smooth(i, 12, COUNT - 1));
+        if (d > 21 && x >= -5 && x <= size + 5 && y >= -5 && y <= size + 5) {
+          const blur = 1.07 + (reach * 0.81 + Math.max(0, d - 103) * 0.063) * scale;
+          key.stroke(x, y, oldX - x, oldY - y, blur, (reach * scale * 1.3 + 0.054) * smooth(d, 21, 97));
         }
+        if (radius >= 2 || c < 73 || b < -56 || b > 119 || Math.abs(a) > 102) continue;
+        const u = a + (112 - c) * slope.x + 95.5, v = b + (112 - c) * slope.y + 39.5;
+        const dz = c - now[k - 2];
+        const gap = Math.max(0, c - 117 + 0.0058 * a * a + 0.003 * (b - 21) ** 2);
+        fine.stroke(u, v, now[k - 4] - a + dz * slope.x, now[k - 3] - b + dz * slope.y,
+          1.73 + 0.146 * gap, reach * 0.794 * smooth(c, 73, 101));
       }
     }
-    // Transform points from local metres to normalised texture coordinates.
     across.multiplyScalar(1 / 0.32);
     up.multiplyScalar(1 / 0.32);
-    map.needsUpdate = true;
+    key.map.needsUpdate = true;
+    fine.map.needsUpdate = true;
   }
-  return { map, across, up, write };
+  return { map: key.map, across, up, veil: fine.map, slope, write };
 }
 
 export type ForeheadLight = ReturnType<typeof createForeheadLight>;
 
-/**
- * Deep opacity in the frame of the key light. Each sample represents the
- * projected area of its lock. Accumulate that area in depth slices and
- * integrate towards the scalp, so moving curls cast soft shadows onto
- * neighbouring strands. The fourth channel of the existing motion map
- * carries the transmittance. There is no extra geometry or render pass.
- */
-function selfShadow(guides: Guide[], rest: Float32Array, now: Float32Array, forehead: ForeheadLight) {
-  const W = 52, H = 42, D = 24, slice = W * H;
+// The depth slices are in the frame of the key. Each guide deposits its
+// projected area. Integrating towards the skull gives the optical depth
+// *at a strand*, even when the wind splits it far from its parent guide.
+const W = 52, H = 42, D = 24;
+const CELL = 15, SLICE = 29; // millimetres
+function selfShadow(field: Uint8Array, project: THREE.Matrix4, guides: Guide[],
+  rest: Float32Array, now: Float32Array, forehead: ForeheadLight) {
+  const slice = W * H;
   const grid = new Float32Array(slice * D);
-  const moment = new Float32Array(rest.length);
+  const weight = new Float32Array(rest.length / 4);
   const axis = new THREE.Vector3(), across = new THREE.Vector3(), up = new THREE.Vector3();
   const inverse = new THREE.Matrix4();
   for (let k = 0; k < now.length; k += 4) {
     const r = Math.floor(k / (COUNT * 4));
     const tip = (k / 4) % COUNT / (COUNT - 1);
-    moment[k + 3] = guides[r].radius * rest[k + 3] * (1 - 0.88 * smooth(tip, 0.48, 1)) / (15 * 15);
+    weight[k / 4] = guides[r].radius * rest[k + 3] * (1 - 0.88 * smooth(tip, 0.48, 1)) / (CELL * CELL);
   }
-  // The interpolation weights are used for both depositing and reading.
-  return (head: THREE.Object3D, reverse: number, heat: number, data: Uint16Array) => {
+  return (head: THREE.Object3D, reverse: number, heat: number, time: number) => {
     head.updateWorldMatrix(true, false);
     inverse.copy(head.matrixWorld).invert();
     if (reverse < 0.1) forehead.write(guides, now, inverse);
-    axis.set(-0.74 + reverse * 1.43, 0.34 + 0.61 * heat, -0.61 + reverse * 1.26).transformDirection(inverse);
+    if (time < FIST) axis.set(-0.108, 0.154, -0.982).transformDirection(inverse);
+    else if (time >= WEIGHT && time < RELEASE) axis.set(0.103, 0.171, -0.979).transformDirection(inverse);
+    else if (reverse > 0) counterKey(time, axis).transformDirection(inverse);
+    else axis.set(-0.74, 0.34 + 0.61 * heat, -0.61).transformDirection(inverse);
     across.set(axis.z, 0, -axis.x).normalize();
     up.crossVectors(axis, across);
+    const sx = 1000 / (CELL * W), sy = 1000 / (CELL * H), sz = -1000 / (SLICE * D);
+    project.set(
+      across.x * sx, 0, across.z * sx, 0.5 + 0.5 / W,
+      up.x * sy, up.y * sy, up.z * sy, 0.5 + 0.5 / H,
+      axis.x * sz, axis.y * sz, axis.z * sz, 0.5 - 0.32 / D,
+      0, 0, 0, 1,
+    );
     grid.fill(0);
     for (let k = 0; k < now.length; k += 4) {
       const a = now[k], b = now[k + 1], c = now[k + 2];
-      const x = clamp((across.x * a + across.z * c) / 15 + W / 2, 0, W - 1.01);
-      const y = clamp((up.x * a + up.y * b + up.z * c) / 15 + H / 2, 0, H - 1.01);
-      const z = clamp(D / 2 - (axis.x * a + axis.y * b + axis.z * c) / 29, 0, D - 1.01);
+      const x = clamp((across.x * a + across.z * c) / CELL + W / 2, 0, W - 1.01);
+      const y = clamp((up.x * a + up.y * b + up.z * c) / CELL + H / 2, 0, H - 1.01);
+      const z = clamp(D / 2 - (axis.x * a + axis.y * b + axis.z * c) / SLICE, 0, D - 1.01);
       const i = Math.floor(x), j = Math.floor(y), p = Math.floor(z);
       const h = x - i, v = y - j, f = z - p;
       const offset = i + W * j + slice * p;
-      moment[k] = x; moment[k + 1] = y; moment[k + 2] = z;
       for (let plane = 0; plane <= 1; plane++) {
         const n = offset + plane * slice;
-        const opacity = moment[k + 3] * (plane ? f : 1 - f);
+        const opacity = weight[k / 4] * (plane ? f : 1 - f);
         grid[n] += opacity * (1 - v) * (1 - h);
         grid[n + 1] += opacity * (1 - v) * h;
         grid[n + W] += opacity * v * (1 - h);
         grid[n + W + 1] += opacity * v * h;
       }
     }
+    // Quantise only after integration. The R8 volume covers twelve
+    // optical depths and is sampled with trilinear filtering on the GPU.
     for (let i = slice; i < grid.length; i++) grid[i] += grid[i - slice];
-    for (let k = 0; k < now.length; k += 4) {
-      const x = moment[k], y = moment[k + 1], z = Math.max(0, moment[k + 2] - 0.87);
-      const i = Math.floor(x), j = Math.floor(y), p = Math.floor(z);
-      const h = x - i, v = y - j, f = z - p;
-      const offset = i + W * j + slice * p;
-      let opticalDepth = 0;
-      for (let plane = 0; plane <= 1; plane++) {
-        const n = offset + plane * slice;
-        opticalDepth += ((grid[n] * (1 - h) + grid[n + 1] * h) * (1 - v)
-          + (grid[n + W] * (1 - h) + grid[n + W + 1] * h) * v) * (plane ? f : 1 - f);
-      }
-      data[k + 3] = THREE.DataUtils.toHalfFloat(Math.exp(-0.48 * opticalDepth));
-    }
+    for (let i = 0; i < grid.length; i++) field[i] = Math.min(255, 0.5 + (255 / 12) * grid[i]);
   };
 }
 
 // Each column in a row is one point on a guide. The GPU interpolates the
 // displacement of its neighbours along the lock. A second map stores the
 // last rendered pose, independent of how many physics steps were needed.
-export function makeGroomSolver(fx: FxScope, guides: Guide[], forehead: ForeheadLight) {
+export function makeGroomSolver(fx: FxScope, guides: Guide[], forehead: ForeheadLight, motion: Motion) {
   const size = COUNT * guides.length * 4;
-  const rest = new Float32Array(size), now = new Float32Array(size), prev = new Float32Array(size);
+  const rest = new Float32Array(size);
   const point = new THREE.Vector3();
+  const source = new Float32Array(GUIDE_WIDTH * guides.length * 4);
+  for (let r = 0; r < guides.length; r++) {
+    for (let i = 0; i < GUIDE_WIDTH; i++) {
+      guides[r].path.getPointAt(i / (GUIDE_WIDTH - 1), point);
+      point.multiplyScalar(0.001).toArray(source, (r * GUIDE_WIDTH + i) * 4);
+    }
+  }
+  const filtered = new Float32Array(size);
   const packed = () => {
-    const data = new Uint16Array(size);
-    const map = fx.track(new THREE.DataTexture(data, COUNT, guides.length, THREE.RGBAFormat, THREE.HalfFloatType));
+    const data = new Uint16Array(GUIDE_WIDTH * guides.length * 4);
+    const map = fx.track(new THREE.DataTexture(data, GUIDE_WIDTH, guides.length, THREE.RGBAFormat, THREE.HalfFloatType));
     map.minFilter = map.magFilter = THREE.LinearFilter;
     map.needsUpdate = true;
     return { data, map };
@@ -207,111 +237,75 @@ export function makeGroomSolver(fx: FxScope, guides: Guide[], forehead: Forehead
   for (let r = 0; r < guides.length; r++) {
     for (let i = 0; i < COUNT; i++) {
       const k = (r * COUNT + i) * 4;
-      guides[r].path.getPoint(i / (COUNT - 1), point);
+      guides[r].path.getPointAt(i / (COUNT - 1), point);
       point.toArray(rest, k);
       if (i) {
         rest[k + 3] = Math.hypot(rest[k] - rest[k - 4], rest[k + 1] - rest[k - 3], rest[k + 2] - rest[k - 2]);
       }
     }
   }
-  now.set(rest);
-  prev.set(rest);
-  const shade = selfShadow(guides, rest, now, forehead);
-  let clock = 0, yaw = 0, swivel = 0;
-  function step(t: number, wind: number, lift: number, strain: number) {
-    // At the cut from the pavement the camera faces back down the
-    // avenue. The same crosswind is also applied to the cloak.
-    const reverse = smooth(t, REVERSE - 0.81, REVERSE + 0.52) * (1 - smooth(t, IRIS, EYES - 0.12));
-    const gust = 0.38 + 0.74 * wind + 0.19 * lift + 0.36 * reverse + 0.11 * smooth(t, OPEN, CONTACT) + 0.32 * strain;
-    const across = (2 * reverse - 1) * (0.83 + 0.154 * Math.sin(t * 3.14) - 0.14 * Math.cos(t * 5.41));
-    const surge = 0.36 * Math.exp(-(((t - CONTACT - 0.15) / 0.289) ** 2))
-      + 0.65 * Math.exp(-(((t - RELEASE - 0.371) / 0.59) ** 2));
-    for (let r = 0; r < guides.length; r++) {
-      const { phase, give } = guides[r];
-      const start = r * 4 * COUNT;
-      const pressure = give * (gust + surge);
-      const gustPhase = 5.05 * t - phase;
-      const wide = 0.82 + 0.15 * Math.cos(gustPhase * 0.62);
-      for (let i = 2; i < COUNT; i++) {
-        const k = start + i * 4;
-        const u = i / (COUNT - 1);
-        const fixed = 1 - smooth(u, 0.23, 0.835);
-        const tail = pressure * (1 - fixed) * (0.36 + 0.64 * u);
-        const x = now[k], y = now[k + 1], z = now[k + 2];
-        const wave = Math.sin(gustPhase - u * 11.6) + 0.46 * Math.cos(9.3 * t + phase - u * 18);
-        const lee = smooth(rest[k] * across, -112, 90);
-        const swing = 0.029 * fixed + 0.011;
-        const strength = tail * swing;
-        const vx = (x - prev[k]) * 0.873;
-        const vy = (y - prev[k + 1]) * 0.873;
-        const vz = (z - prev[k + 2]) * 0.873;
-        // The leeward side flows outwards. The windward side streams
-        // behind the ears, clear of the cheekbones even on a head turn.
-        now[k] = x + vx + (rest[k] - x) * swing
-          + strength * (across * (73 + 128 * lee) * wide + 27 * wave - swivel * z);
-        now[k + 1] = y + vy + (rest[k + 1] - y) * swing
-          + strength * (31 + 34 * lee + 28 * surge + 36 * wave + 2 * strain);
-        now[k + 2] = z + vz + (rest[k + 2] - z) * swing
-          + strength * (-16 - 83 * (1 - lee) - 16 * wave + swivel * x);
-        prev[k] = x;
-        prev[k + 1] = y;
-        prev[k + 2] = z;
-      }
-      // Distance constraints, one pinned end. Reproject any point which
-      // entered the head onto the ellipsoid before continuing down the curl.
-      for (let pass = 0; pass < 3; pass++) {
-        for (let i = 2; i < COUNT; i++) {
-          const k = start + i * 4;
-          const dx = now[k] - now[k - 4], dy = now[k + 1] - now[k - 3], dz = now[k + 2] - now[k - 2];
-          const error = 1 - rest[k + 3] / Math.max(0.1, Math.sqrt(dx * dx + dy * dy + dz * dz));
-          const back = pass === 2 || i === 2 ? 0 : 0.41;
-          now[k - 4] += dx * error * back;
-          now[k - 3] += dy * error * back;
-          now[k - 2] += dz * error * back;
-          now[k] -= dx * error * (1 - back);
-          now[k + 1] -= dy * error * (1 - back);
-          now[k + 2] -= dz * error * (1 - back);
-          const a = now[k] / 100, b = now[k + 1] / 137, c = now[k + 2] / 128;
-          const distance = a * a + b * b + c * c;
-          if (distance < 1 && distance > 0.1 && i > 6) {
-            const ratio = 1 / Math.sqrt(distance);
-            now[k] *= ratio;
-            now[k + 1] *= ratio;
-            now[k + 2] *= ratio;
-          }
-        }
-      }
+  const display = new Float32Array(size);
+  const field = new Uint8Array(W * H * D);
+  const volume = fx.track(new THREE.Data3DTexture(field, W, H, D));
+  volume.format = THREE.RedFormat;
+  volume.minFilter = volume.magFilter = THREE.LinearFilter;
+  volume.needsUpdate = true;
+  const project = new THREE.Matrix4();
+  const shade = selfShadow(field, project, guides, rest, display, forehead);
+  const properties = guides.map(({ phase, give, radius }) => ({ phase, give, radius }));
+  const advance = motion({ kind: 'hair', rest, guides: properties }, display);
+  let displayed = false;
+  function update(time: number, head: THREE.Object3D, reverse: number, heat: number, visible: boolean) {
+    const reset = advance(time, visible);
+    const first = reset || !displayed;
+    displayed = visible;
+    if (!visible) {
+      head.updateWorldMatrix(true, false);
+      return true;
     }
+    pack(head, reverse, heat, time, first);
+    return first;
   }
-  function update(time: number, head: THREE.Object3D, wind: number, lift: number, strain: number, reverse: number, heat: number) {
-    const turn = head.rotation.y;
-    const first = !clock;
-    if (first) { clock = time; yaw = turn; }
-    const dt = clamp(time - clock, DT, 0.2);
-    swivel = clamp((turn - yaw) * 0.092 / dt, -0.78, 0.78);
-    yaw = turn;
-    last.data.set(frame.data);
-    clock = Math.max(clock, time - 0.21);
-    while (clock + DT <= time) {
-      clock += DT;
-      step(clock, wind, lift, strain);
-    }
-    // Smooth only the displacement. A hard contact against the ellipsoid
-    // must not introduce a corner in the authored curves behind the ear.
+  function pack(head: THREE.Object3D, reverse: number, heat: number, time: number, first: boolean) {
+    if (!first) last.data.set(frame.data);
+    // Ease contact before transport. Pin both the root and the last
+    // sample so the hair can slide without pulling its endpoint inward.
+    shade(head, reverse, heat, time);
+    volume.needsUpdate = true;
     for (let i = 0; i < size; i += 4) {
       const j = (i / 4) % COUNT;
-      for (let c = 0; c < 3; c++) {
-        const k = i + c;
-        const d = now[k] - rest[k];
-        const filtered = j > 1 && j < COUNT - 2 ? d * 0.375
-          + (now[k - 4] - rest[k - 4] + now[k + 4] - rest[k + 4]) * 0.25
-          + (now[k - 8] - rest[k - 8] + now[k + 8] - rest[k + 8]) * 0.0625 : d;
-        frame.data[k] = THREE.DataUtils.toHalfFloat(filtered * 0.001);
+      const weight = j < 2 || j >= COUNT - 1 ? 0 : 0.202;
+      for (let c = i; c < i + 3; c++) {
+        filtered[c] = (weight ? display[c] + (display[c + 4] + display[c - 4] - 2 * display[c]) * weight : display[c]) * 0.001;
       }
     }
-    shade(head, reverse, heat, frame.data);
+    // Interpolate on the CPU once per guide instead of fetching four
+    // texels per vertex for the current and previous pose on the GPU.
+    let out = 0;
+    for (let i = 0; i < size; i += 4) {
+      const j = (i / 4) % COUNT;
+      const end = j === COUNT - 1;
+      for (let c = i; c < i + 3; c++) {
+        const a = filtered[c];
+        const dest = out + c - i;
+        frame.data[dest] = THREE.DataUtils.toHalfFloat(a - source[dest]);
+        if (end) continue;
+        const b = filtered[c + 4];
+        const m = j ? (b - filtered[c - 4]) * 0.5 : b - a;
+        const n = j < COUNT - 2 ? (filtered[c + 8] - a) * 0.5 : b - a;
+        frame.data[dest + 4] = THREE.DataUtils.toHalfFloat((20 * a + 7 * b + 4 * m - 2 * n) / 27 - source[dest + 4]);
+        frame.data[dest + 8] = THREE.DataUtils.toHalfFloat((7 * a + 20 * b + 2 * m - 4 * n) / 27 - source[dest + 8]);
+      }
+      out += end ? 4 : 4 * STEPS;
+    }
     if (first) last.data.set(frame.data);
     frame.map.needsUpdate = last.map.needsUpdate = true;
   }
-  return { map: frame.map, previous: last.map, update };
+  // Fill the two pose maps and the shadow volume once during staging.
+  // Advancing here would consume the worker queue before it can reply.
+  function prepare(head: THREE.Object3D) {
+    display.set(rest);
+    pack(head, 0, 0, SHOT_TIME.STREET, true);
+  }
+  return { map: frame.map, previous: last.map, volume, project, prepare, update };
 }

@@ -39,6 +39,15 @@ export const PLINTH = {
   footH: 0.18,
 } as const;
 
+/** The carriage comes out below the score. Solid limits shared by the
+ * casting, the pocket doors, the linear slides and the touch controls. */
+export const DRAWER = {
+  w: 16.1, d: 1.98, shoe: 6.24,
+  homeY: -1.104, homeZ: 0.88, openY: -0.97, openZ: TABLE.maxZ + 0.02, tilt: 0.3,
+  hingeY: -0.424, recess: 0.777, ceiling: -0.954, bed: -1.608, sole: -1.687,
+  gate: 2.958,
+} as const;
+
 /**
  * The backboard's housing behind the table (`ui/instruments/Backboard`): its foot, how far it leans back, its size and
  * the height of its middle along the lean. A slab knocked out of a duel is thrown against it (`engine/Physics`).
@@ -56,8 +65,14 @@ export const WORKS = {
   plaque: { w: 2.44, d: (2.44 * 9) / 16, z: 1.9 },
   /** Slatted vents behind the decks. */
   vent: { x: 6.3, z: -2.86, w: 1.5, d: 0.34, slats: 15 },
+  /** Mechanical count of free wells behind each player's panel. */
+  counter: { x: 3.64, z: -2.885, w: 3.146, d: 0.348 },
   /** Joint and register between the two rows of wells. */
   seamZ: 0.04,
+  /** Optical centres. The engraved scale, the emitters and the floor all use these pitches. */
+  turn: { w: 4.2, cells: 32 },
+  meter: { w: 4.6, cells: 32, y: -0.56 },
+  point: { x: 7.25, pitch: 0.62, w: 0.43, h: 0.115 },
 } as const;
 
 /** Raised travertine inlay height above the basalt. */
@@ -99,7 +114,13 @@ export function panelBounds(player: PlayerId): { x0: number; x1: number; z0: num
     : { x0, x1, z0: -2.42, z1: 2.42 };
 }
 
-export const SLOT_WELL = { W: SLAB.W + 0.14, H: SLAB.H + 0.14 } as const;
+export const SLOT_WELL = { W: SLAB.W + 0.14, H: SLAB.H + 0.14, R: 0.106 } as const;
+
+/** Repeated registration lamp beside each line of the printed index. */
+export function registerPosition(player: PlayerId, index: number): { x: number; z: number } {
+  const sign = player === 0 ? -1 : 1;
+  return { x: sign * (panelBounds(1).x0 + 0.43) - 0.289, z: 0.52 + index * 0.205 };
+}
 
 /** Where the revealed slab hovers above the pedestal. */
 export function pedestalAnchor(out = new THREE.Vector3()): THREE.Vector3 {
@@ -166,7 +187,7 @@ export function duelAnchor(player: PlayerId, out = new THREE.Vector3()): THREE.V
 /** Front-chamfer score LED position. */
 export function scoreLedPosition(player: PlayerId, i: number, out = new THREE.Vector3()): THREE.Vector3 {
   const sign = player === 0 ? -1 : 1;
-  const x = sign * (7.25 - i * 0.62);
+  const x = sign * (WORKS.point.x - i * WORKS.point.pitch);
   const t = 0.5;
   const z = TABLE.chamferZ + (TABLE.maxZ - TABLE.chamferZ) * t;
   const y = -TABLE.chamferDrop * t;

@@ -205,6 +205,7 @@ interface PrecompileInternals {
 /** A post graph: its scene pass, what a compile has to set to match that pass (`compileFor`), and its output. */
 interface SceneGraph {
   pass: ReturnType<typeof pass>;
+  normalPass?: { target: THREE.RenderTarget; material: THREE.NodeMaterial };
   /** the pass's attachments (none: the standard MSAA pass, compiled with the renderer's own framebuffer state) */
   mrt: ReturnType<typeof mrt> | null;
   /** MSAA samples of the scene pass (0 under TRAA) */
@@ -259,6 +260,8 @@ export class RendererManager {
   private readonly shafts: Shafts[] = [];
   /** The motion blur's shutter (its `strength` scales it, 0 turns it off; `?mblur=0`). */
   readonly shutter = new Shutter();
+  /** Protect in-focus filaments from background defocus on a tight shot. */
+  holdForeground = false;
 
   private resizeListeners = new Set<ResizeListener>();
   private resizeObserver: ResizeObserver | null = null;
@@ -866,6 +869,7 @@ export class RendererManager {
       samples: this.temporal ? 0 : this.renderer.samples,
       taa: chain?.taa ?? null,
       targets: [scenePass.renderTarget, prePass.renderTarget, occlusionTex.renderTarget!, ...(chain?.targets ?? [])],
+      normalPass: { target: prePass.renderTarget, material: normals },
       setScale: chain
         ? (k) => {
             for (const p of [prePass, scenePass]) p.setResolutionScale(k);
@@ -995,6 +999,11 @@ export class RendererManager {
     }, 20000);
   }
 
+  /** Wait for work submitted so far without blocking the render loop. */
+  afterCompiles(): Promise<void> {
+    return this.compileQueue;
+  }
+
   /**
    * Builds node shaders, GPU pipelines and texture uploads for `object` (it need not be in the scene yet)
    * exactly as it will render inside `scene`, sliced by three's compile scheduler (~8 ms per frame) so the
@@ -1004,10 +1013,10 @@ export class RendererManager {
    * or ULTRA, match the pass attachments, MRT and context in `compileFor`. Calls are serialized:
    * concurrent compileAsync() calls would interleave the renderer's shared pre-compile state.
    */
-  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera, graph: 'current' | 'standard' | 'ultra' = 'current', includeHidden = false): Promise<void> {
+  precompile(object: THREE.Object3D, scene: THREE.Scene, camera: THREE.Camera, graph: 'current' | 'standard' | 'ultra' | 'normals' = 'current', includeHidden = false): Promise<void> {
     if (this.diag.has('nocompile')) return Promise.resolve();
     const run = async (): Promise<void> => {
-      const target = graph === 'current' ? this.switching : graph;
+      const target = graph === 'current' || graph === 'normals' ? this.switching : graph;
       const ultra = target ? target === 'ultra' : this.ultra;
       const g = (ultra && this.ultraGraph) || this.standardGraph;
       if (!g) return;
@@ -1016,6 +1025,10 @@ export class RendererManager {
       const hide = includeHidden ? unveil(object) : null;
       this.drawing.includeOffscreen = true;
       try {
+        if (graph === 'normals') {
+          if (g.normalPass && this.backend === 'webgpu') return this.compileNormals(g.normalPass, object, camera, scene);
+          return;
+        }
         return this.compileFor(g, object, camera, scene);
       } finally {
         this.drawing.includeOffscreen = false;
@@ -1034,6 +1047,63 @@ export class RendererManager {
       this.releaseTimer = null;
     }
     return job;
+  }
+
+  /**
+   * The colour pass has different attachments from ULTRA's opaque depth/normal pass.
+   * In r187 the compile scheduler retains each material by reference. Using a single
+   * scene override loses the mesh's positionNode by the time the queue runs, so
+   * keep one immutable variant for each distinct vertex deformation.
+   */
+  private async compileNormals(pass: NonNullable<SceneGraph['normalPass']>, object: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
+    const r = this.renderer;
+    const variants = new Map<THREE.Node, THREE.NodeMaterial>();
+    const normal = (m: THREE.Material): THREE.Material => {
+      if (m.transparent || !m.allowOverride) return m;
+      const position = (m as THREE.NodeMaterial).positionNode;
+      if (!position) return pass.material;
+      let flat = variants.get(position);
+      if (!flat) {
+        flat = pass.material.clone();
+        flat.fragmentNode = pass.material.fragmentNode;
+        flat.positionNode = position;
+        variants.set(position, flat);
+      }
+      return flat;
+    };
+    const restore: [THREE.Mesh, THREE.Mesh['material']][] = [];
+    const mask = camera.layers.mask;
+    const transparent = r.transparent;
+    const collect = () => {
+      try {
+        object.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          const m = mesh.material;
+          if (!m) return;
+          restore.push([mesh, m]);
+          mesh.material = Array.isArray(m) ? m.map(normal) : normal(m);
+        });
+        camera.layers.enableAll(); // include meshes parked by ShaderGate
+        r.transparent = false;
+        r.setMRT(null);
+        r.setRenderTarget(pass.target);
+        return r.compileAsync(object, camera, scene);
+      } finally {
+        // Only collection is synchronous. Restore the live objects before yielding.
+        for (const [mesh, m] of restore) mesh.material = m;
+        camera.layers.mask = mask;
+        r.transparent = transparent;
+      }
+    };
+    try {
+      await collect();
+    } catch (err) {
+      this.compileFailed(err);
+    } finally {
+      r.setRenderTarget(null);
+      r.setMRT(null);
+      for (const m of variants.values()) m.dispose();
+    }
   }
 
   /**
@@ -1113,17 +1183,31 @@ export class RendererManager {
   }
 
   render(scene: THREE.Scene, camera: THREE.Camera): void {
-    const r = this.renderer;
-    if (!this.pipeline || this.diag.has('nopost')) {
-      r.render(scene, camera);
+    // The catalogue has its own lens and lights. Do not feed its pixels into the
+    // vault's temporal history, focus or bloom, or allocate a second renderer.
+    const pipeline = this.pipeline;
+    if (scene !== this.scene || !pipeline || this.diag.has('nopost')) {
+      this.cleanFrame(() => this.renderer.render(scene, camera));
       return;
     }
     this.gateContact(camera);
     this.flashGain.value = (isReducedMotion() ? 1.1 : 3) * this.graphics.flashes / 100;
     // the shutter follows the time the frame covers; at a cut the trail is off and TRAA starts a new history
     if (this.active?.taa && (camera as THREE.PerspectiveCamera).isPerspectiveCamera && this.shutter.frame(camera as THREE.PerspectiveCamera, this.frameMs)) this.active.taa.restart();
+    const foreground = this.active?.taa?.foreground;
+    if (foreground) {
+      const { focus, dead, range } = this.lens;
+      const back = focus.value + dead.value;
+      foreground.value.set(this.holdForeground ? back : 0, back + range.value * 0.235);
+    }
     // Cinematics animate strength directly. Gate the final exposure so their cleanup cannot undo this choice.
     if (!this.graphics.motionBlur) this.shutter.scale.value = 0;
+    this.cleanFrame(() => pipeline.render());
+  }
+
+  /** Draw a complete frame (including a secondary lens) outside any concurrent shader warm-up. */
+  cleanFrame(draw: () => void): void {
+    const r = this.renderer;
     // A background compileAsync (entrance warm-ups, the ShaderGate, the ULTRA switch) can leave the renderer's
     // pre-compile state applied when a frame comes due: three only lifts it around its own time slices, so an
     // await that escapes them, or a compile that throws, hands the frame the compiler's render target, MRT,
@@ -1133,7 +1217,7 @@ export class RendererManager {
     const raw = r as unknown as PrecompileInternals;
     const leaked = raw._precompilationState !== null || raw._callDepth !== -1 || r.getRenderTarget() !== null || r.getMRT() !== null;
     if (!leaked) {
-      this.pipeline.render();
+      draw();
       return;
     }
     const saved = {
@@ -1153,7 +1237,7 @@ export class RendererManager {
     r.setMRT(null);
     if (this.homeContext) r.contextNode = this.homeContext;
     try {
-      this.pipeline.render();
+      draw();
     } finally {
       raw._precompilationState = saved.state;
       raw._callDepth = saved.depth;

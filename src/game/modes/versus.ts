@@ -252,6 +252,7 @@ export class Versus extends Match {
     const note = this.raiser === null ? undefined : 'All In di ' + this.labels[this.raiser] + (folded ? ' · 1 punto' : ' · posta doppia');
     this.bouts.push({
       round: r, scores: this.scores.slice() as [number, number], names: this.labels.slice() as [string, string],
+      plate: note ? { step: i + 1, caption: note } : undefined,
       note, forfeit: folded ? 'Ritirata di ' + this.labels[other(this.raiser!)] : undefined,
     });
     if (!folded && r.winner !== null && i < 6 && this.canReturn[other(r.winner)]) {

@@ -35,6 +35,7 @@ import { mulberry32, randomSeed } from './pool';
 import { ejectSlab, flyToSlot, hopSlab, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
 import { landingAccent } from './strikeStyles';
 import { TitleAttract } from './attract';
+import { VaultTour } from './VaultTour';
 import { Lockstep, contentHash, stateHash } from './lockstep';
 import { OnlineSession, type ActEntry } from '../net/OnlineSession';
 import type { SeatTicket } from '../net/RelayClient';
@@ -123,6 +124,7 @@ export class MatchDirector {
   private cpu: [CpuOpponent, CpuOpponent];
   private pedestalSlab: Slab | null = null;
   private readonly attract: TitleAttract;
+  private tour: VaultTour | null = null;
   private readonly galleryMotion = new GalleryMotion();
   private galleryProps: Slab[] = [];
   private session = 0;
@@ -232,6 +234,7 @@ export class MatchDirector {
       start: (mode) => void this.startMatch(mode),
       formats: () => void this.openFormats(),
       online: () => this.openOnline(),
+      vault: () => this.openVault(),
       gallery: () => this.openGallery(),
       galleryClose: () => this.toTitle(),
       galleryPlay: (id, dir) => void this.playGallery(id, dir),
@@ -400,7 +403,7 @@ export class MatchDirector {
       if (!e.repeat) this.d.audio.toggleMute();
       return;
     }
-    if (this.formats) return;
+    if (this.formats || this.tour) return;
     // a slab is held up to the camera: it owns the keys (Esc / I put it back); only the mute stays reachable
     if (this.inspect.active) {
       if (!e.repeat || k.startsWith('arrow') || k === '+' || k === '-' || k === '=') this.inspect.handleKey(e);
@@ -559,6 +562,11 @@ export class MatchDirector {
      Per-frame
      ────────────────────────────────────────────────────────────── */
   update(dt: number, t: number): void {
+    if (this.tour) {
+      this.tour.update(dt);
+      this.sm.pointAt(null, dt);
+      return;
+    }
     this.synergy.update(dt, t);
     if (!this.inspect.active && (this.input.kind === 'place' || this.input.kind === 'swap')) {
       // only a hovering pointer (mouse/pen) tracks the table every frame; a touch tap aims once, on click
@@ -789,8 +797,25 @@ export class MatchDirector {
     this.formats = null;
   }
 
+  /** A look around the empty room never creates a match or takes an online seat. */
+  private openVault(): void {
+    if (this.tour || !this.attract.active || this.online || this.inGallery || this.formats || this.gs.phase !== 'TITLE') return;
+    this.attract.stop();
+    this.clearTable();
+    this.d.vfx.clearAll();
+    this.d.vfx.rm.grading.set('draft', 0.32);
+    this.tour = new VaultTour(this.d, () => this.toTitle());
+  }
+
+  private closeVault(): void {
+    this.tour?.destroy();
+    this.tour = null;
+  }
+
   /** Back to the title screen (cancels any match in progress). */
   toTitle(): void {
+    const fromVault = !!this.tour;
+    this.closeVault();
     this.closeFormats();
     this.session++;
     if (this.inGallery) this.d.audio.play('ui_panel_close', { volume: 0.72 });
@@ -811,6 +836,10 @@ export class MatchDirector {
     this.d.vfx.rm.grading.set('title', 1.2);
     this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.6);
     this.d.hud.showTitle(this.lastMode);
+    if (fromVault) {
+      this.d.hud.focusVaultKey();
+      this.d.audio.play('ui_panel_close', { volume: 0.48 });
+    }
     this.d.music?.stopCharacter(0.45);
     this.d.music?.playPhase('title');
     // attract mode: slow cinematic shots around the vault, the pedestal cycling through the archive's finest
@@ -821,6 +850,7 @@ export class MatchDirector {
      Archive Gallery: browse the roster and play any entrance on the table
      ────────────────────────────────────────────────────────────── */
   openGallery(): void {
+    this.closeVault();
     this.closeFormats();
     this.session++;
     this.leaveOnline();
@@ -951,6 +981,7 @@ export class MatchDirector {
 
   /** A new match session: everything else (title, gallery, a running match, an online room) is dropped. */
   private beginSession(mode: MatchMode): { live: () => void; token: number } {
+    this.closeVault();
     this.closeFormats();
     this.session++;
     const token = this.session;

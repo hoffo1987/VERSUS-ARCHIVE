@@ -239,7 +239,10 @@ class Session {
     if (!hb) return this.fail('not_found', 'room expired');
     if (!hb.owned) return this.end(CLOSE.replaced, 'seat taken by a newer connection');
     if (hb.length > this.next) await this.catchUp(); // a pub/sub message was lost: heal from the log
-    this.sendPresence(hb.peers);
+    // A missed join notification must not leave the host waiting for names indefinitely.
+    // Once a seat has a name it is immutable, so live games need no extra read here.
+    const missingName = hb.peers.some((online, i) => online && !this.names[i]);
+    this.sendPresence(hb.peers, missingName ? (await this.store.getRoom(this.code))?.meta.names : undefined);
     this.send({ type: 'pong' });
   }
 

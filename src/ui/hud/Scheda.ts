@@ -89,6 +89,7 @@ interface TileRefs {
 export class Scheda {
   readonly el: HTMLDivElement;
   private mode: SchedaMode = 'hidden';
+  private readonly swapMotion: Animation[] = [];
 
   /* reveal card */
   private readonly revealWrap: HTMLDivElement;
@@ -254,8 +255,12 @@ export class Scheda {
       { type: 'button', 'data-col': i, style: `--i:${i}`, title: `${CAT_WORDS[i]}: ${cat.blurb}` },
       flagEl,
       pick,
-      h('kbd', 'va-tile__kbd', { text: String(i + 1) }),
-      h('span', 'va-tile__head', null, catIcon(i, 'va-ico va-tile__ico'), h('span', 'va-tile__word', { text: CAT_WORDS[i]! }), h('span', 'va-tile__code', { text: CAT_SHORT[i]! })),
+      h('span', 'va-tile__head', null,
+        h('kbd', 'va-tile__kbd', { text: String(i + 1) }),
+        catIcon(i, 'va-ico va-tile__ico'),
+        h('span', 'va-tile__word', { text: CAT_WORDS[i]! }),
+        h('span', 'va-tile__code', { text: CAT_SHORT[i]! }),
+      ),
       occ,
       val,
       h('span', 'va-tile__foot', null, vs, chip, aura),
@@ -392,6 +397,7 @@ export class Scheda {
   }
 
   hide(animated = false): void {
+    this.stopSwapMotion();
     this.consoleState = null;
     this.mode = 'hidden';
     this.suppressed = false;
@@ -622,6 +628,7 @@ export class Scheda {
 
   /** Final swap: pick two of your seven. */
   showSwap(p: PlayerId, picks: number[], gs: GameState, who: 'human' | 'cpu' | 'remote'): void {
+    this.stopSwapMotion();
     const fresh = this.mode !== 'swap' || this.el.classList.contains('va-hidden');
     this.mode = 'swap';
     this.seat = p;
@@ -649,6 +656,7 @@ export class Scheda {
     flag(this.swapConfirmBtn, 'va-hidden', !interactive);
     flag(this.swapPassBtn, 'va-hidden', !interactive);
     this.swapConfirmBtn.disabled = picks.length !== 2;
+    this.swapPassBtn.disabled = !interactive;
     flag(this.keysWrap, 'va-hidden', !interactive);
 
     this.updateSwapTiles(p, picks, gs, interactive);
@@ -674,27 +682,35 @@ export class Scheda {
     fitPending(this.el);
   }
 
-  /** The two keys trade places in step with the slabs flying across the table. */
-  async animateSwapCols(p: PlayerId, a: number, b: number, gs: GameState): Promise<void> {
-    if (this.mode !== 'swap') return;
+  private stopSwapMotion(): void {
+    for (const clip of this.swapMotion) clip.cancel();
+    this.swapMotion.length = 0;
+  }
+
+  /** Show the committed pair until the next seat takes over. The 3D key
+   * transforms belong to Pin, so only the flat dock translates its buttons. */
+  commitSwap(p: PlayerId, a: number, b: number, gs: GameState): void {
+    if (this.mode !== 'swap' || this.seat !== p) return;
+    this.stopSwapMotion();
+    this.swapConfirmBtn.disabled = this.swapPassBtn.disabled = true;
+    this.setPrompt('Scambio completato', false);
     const ta = this.tiles[a]?.btn;
     const tb = this.tiles[b]?.btn;
-    if (!ta || !tb || isCalm() || !ta.animate) {
-      this.updateSwapTiles(p, [], gs, false);
-      fitPending(this.el);
-      return;
-    }
+    this.updateSwapTiles(p, [], gs, false);
+    fitPending(this.el);
+    if (this.onDeck() || !ta || !tb || isCalm() || !ta.animate) return;
     const from = ta.getBoundingClientRect();
     const to = tb.getBoundingClientRect();
     const dx = to.left - from.left;
     const dy = to.top - from.top;
-    this.updateSwapTiles(p, [], gs, false);
-    fitPending(this.el);
     const ease = 'cubic-bezier(0.2, 0.9, 0.25, 1.06)';
-    await Promise.all([
-      ta.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, -10px)', offset: 0.6 }, { transform: 'translate(0, 0)' }], { duration: 420, easing: ease }).finished,
-      tb.animate([{ transform: `translate(${-dx}px, ${-dy}px)` }, { transform: 'translate(0, -10px)', offset: 0.6 }, { transform: 'translate(0, 0)' }], { duration: 420, easing: ease }).finished,
-    ]).catch(() => {});
+    for (const [button, sign] of [[ta, 1], [tb, -1]] as const) {
+      this.swapMotion.push(button.animate([
+        { transform: `translate(${sign * dx}px, ${sign * dy}px)` },
+        { transform: 'translate(0, -10px)', offset: 0.6 },
+        { transform: 'translate(0, 0)' },
+      ], { duration: 420, easing: ease }));
+    }
   }
 
   private updateSwapTiles(p: PlayerId, picks: number[], gs: GameState, interactive: boolean): void {

@@ -1,0 +1,104 @@
+/* Championship results, individual throne scores and progress against a shared enemy. */
+.mx-raid-meter { display: flex; align-items: center; gap: .3em; margin-top: 3px; }
+.mx-raid-meter i { flex: 1; background: #292621; border-radius: 2px; border: 1px solid #9b824f; height: .65em; }
+.mx-raid-meter i.is-hit { background: linear-gradient(#fff4d8,var(--accent) 45%,var(--tone)); box-shadow: 0 0 8px var(--tone); }
+.mx-raid-meter span { margin-left: .3em; font: 730 .89em/1.1 var(--type); }
+.mx-fixtures > .mx-over { margin: 1.4em 0 .45em; }
+.mx-fixtures > .mx-band { flex-wrap: wrap; }
+.mx-shot {
+  display: grid;
+  width: min(100%, 990px);
+  gap: var(--space);
+  text-align: center;
+}
+.mx-day { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 2em; }
+.mx-day .mx-over { color: var(--accent); text-align: center; margin-bottom: .45em; }
+.mx-day-results, .mx-day-board { display: grid; align-content: center; gap: .48em; }
+.mx-day-game, .mx-day-row, .mx-contender {
+  display: grid;
+  align-items: center;
+  gap: .7em;
+  border: 1px solid #d5ab6959;
+  padding: .8em;
+  background: var(--grain-paper), linear-gradient(130deg,#36312cfa,#151311f7 73%);
+  box-shadow:inset 0 0 0 2px #12100ec9,0 2px #31241b,0 4px 9px #0007;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  animation: mx-up .28s var(--ease-out) backwards;
+}
+.mx-shot :is(.mx-day-row, .mx-day-game, .mx-contender):nth-child(2) { animation-delay:.04s; }
+.mx-shot :is(.mx-day-row, .mx-day-game, .mx-contender):nth-child(3) { animation-delay:.08s; }
+.mx-shot :is(.mx-day-row, .mx-day-game, .mx-contender):nth-child(4) { animation-delay:.12s; }
+.mx-shot :is(.mx-day-row, .mx-day-game, .mx-contender):nth-child(n+5) { animation-delay:.16s; }
+.mx-day-game { grid-template-columns: 1fr auto 1fr; }
+.mx-day-game strong {
+  font: 770 1.54em/1 var(--type);
+  color:var(--gold);
+  background:linear-gradient(#2c2823,#15120f 49%, #37322a 51%, #1c1916);
+  border:1px solid #b8945f99;
+  box-shadow: inset 0 0 0 2px #090808;
+  padding:.32em .45em;
+  border-radius:.14em;
+  animation:mx-stamp .34s .12s var(--ease-out) backwards;
+}
+.mx-day-game > div { display: flex; align-items: center; gap: .62em; flex-direction: row-reverse; text-align: right; color: var(--dim); }
+.mx-day-game > div:last-child { flex-direction: row; text-align: left; }
+.mx-day-game > div.is-won { color: #a4e7b5; font-weight: 840; }
+.mx-day-game .mx-face { width: clamp(35px, 7dvh, 68px); flex-shrink: 0; border:1px solid var(--brass); }
+.mx-day-row { grid-template-columns: auto 1fr auto 2em; text-align: left; }
+.mx-day-place {
+  font:740 .94em/1 var(--type);
+  color:var(--gold);
+  background:#16130f;
+  border:1px solid var(--line);
+  border-radius:4px;
+  padding:.29em .42em;
+}
+.mx-day-row.is-first { background: var(--grain-paper), linear-gradient(150deg,#71451e,#29221b); border-color:var(--gold); }
+.mx-day-row.is-first .mx-day-place { background:var(--label); color:var(--ink); }
+.mx-day-row strong { text-align: right; font-size: 1.35em; }
+.mx-day-row small, .mx-contender-name small { color: var(--dim); }
+.mx-throne-grid { display: grid; gap: var(--space); grid-template-columns: 1fr 1fr; }
+.mx-contender { grid-template-columns: auto minmax(0,1fr) 2.8em minmax(3em,auto) 3.2em; }
+.mx-contender .mx-face { width: clamp(45px, 11dvh, 85px); border: 1px solid var(--brass); }
+.mx-contender.is-won { background: var(--grain-paper),linear-gradient(120deg, #785626, #22182a 75%); border-color: #e2bd78; }
+.mx-contender.is-won .mx-face { border-color:#ffdc95; box-shadow:0 0 14px #f6bc5b55; }
+.mx-contender.is-won .mx-running { color:var(--gold); }
+.mx-contender-name { text-align: left; font-size: 1.12em; }
+.mx-contender-name small { display: block; font-size: .79em; }
+.mx-contender > strong { white-space: nowrap; text-align: right; font-size: 1.28em; }
+.mx-day-game strong, .mx-day-row strong, .mx-running { white-space: nowrap; }
+.mx-contender > .mx-row { gap: .34em; }
+.mx-running { display: flex; justify-content: end; align-items: center; gap: .34em; color: var(--accent); font-weight: 800; }
+.mx-running .va-ico { width: 1.02em; }
+@media (max-width: 990px), (max-height: 530px) {
+  .mx-stage.is-quick { padding-inline: var(--gutter); }
+  .mx-stage.is-quick > .mx-btn { margin-right: 54px; }
+  .mx-day { gap: 1.2em; }
+  .mx-day-game, .mx-day-row, .mx-contender { gap: .42em; padding: .52em; }
+  .mx-day-game strong { font-size: 1.1em; }
+  .mx-contender { grid-template-columns: auto minmax(0,1fr) 2.8em auto 2.8em; font-size: 13px; }
+  .mx-contender > .mx-row { flex-direction: column; }
+  .mx-contender .mx-face { width: 39px; }
+}
+@media (max-width: 648px) {
+  .mx-throne-grid, .mx-day { grid-template-columns: 1fr; }
+  .mx-day { gap: .7em; }
+  .mx-day-game, .mx-day-row { padding-block: .35em; }
+  .mx-day-row strong { font-size: 1.13em; }
+  .mx-day .mx-over { margin-bottom: 0; }
+  .mx-throne-grid { gap: 5px; }
+}
+@media (max-height: 530px) {
+  .mx-stage.is-quick { padding-block: 6px; gap: 6px; }
+  .mx-throne-grid { gap: 4px; }
+  .mx-coronation { gap: 6px; }
+  .mx-coronation .mx-head { display: flex; gap: 1em; justify-content: center; align-items: center; }
+  .mx-coronation .mx-head h2 { font-size: 17px; }
+  .mx-day-board, .mx-day-results { gap: 3px; }
+  .mx-day-row, .mx-contender { padding-block: 4px; }
+  .mx-day-row strong { font-size: 1.15em; }
+  .mx-stage.is-quick .mx-flash.mx-battle-detail { gap:6px; }
+  .mx-flash .mx-fighter { gap:4px; }
+  .mx-flash .mx-plate { width:clamp(83px,26dvh,128px); }
+}

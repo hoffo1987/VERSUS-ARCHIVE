@@ -11,8 +11,8 @@ import type { Team } from '../../game/types';
 import { h } from '../hud/dom';
 import { icon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
-import { actions, band, button, category, face, field, hand, identity, info, over, pad, pill, plate, primary, profile, rail, row, tiny, title } from './kit';
-import { battleLine, standings } from './reports';
+import { actions, band, between, button, category, credits, face, feature, field, hand, identity, info, over, pad, piece, pill, plate, primary, profile, rail, row, tiny, title, upgrades } from './kit';
+import { battleLine, liveBattle, standings } from './reports';
 
 export interface PlayHost {
   send(m: Move): void;
@@ -47,8 +47,9 @@ export class Play {
   render(g: Game, seat: number): HTMLElement {
     const body = h('div', 'mx-decision', { 'data-phase': g.phase });
     if (g.phase === 'result' && g.last) {
-      const next = g.kind === 'bank' ? 'Banco a ' + g.names[(g.banker + 1) % g.names.length] : 'Prossimo sfidante';
-      body.append(battleLine(g.last, true), standings(g), actions(primary(next, this.submit(move('next')), 'chevron', 'next')));
+      const next = g.kind === 'bank' ? 'Banco a ' + g.names[(g.banker + 1) % g.names.length] :
+        g.kind === 'king' ? 'Sfida di ' + g.names[g.queue[0]!] : 'Avanti';
+      body.append(liveBattle(g.last, g), standings(g), actions(primary(next, this.submit(move('next')), 'chevron', 'next')));
       return body;
     }
     switch (g.kind) {
@@ -75,13 +76,17 @@ export class Play {
   }
 
   private swapping(body: HTMLElement, name: string, team: Team, extra: HTMLElement, allow = true, market?: Map<string, number>): void {
-    const swap = primary('Scambia', this.submit(move('swap', this.first, this.second)), 'swap', 'swap');
+    const swap = primary('Scambia', this.submit(move('swap', Math.min(this.first, this.second), Math.max(this.first, this.second))), 'swap', 'swap');
     swap.disabled = this.second < 0;
     const message = this.first < 0 ? 'Scegli due carte da scambiare' :
       this.second < 0 ? team[this.first]!.name + ' · ora scegli la seconda' :
       team[this.first]!.name + ' ⇄ ' + team[this.second]!.name;
     const cells = rail(name, team, { onPick: allow ? this.slot : undefined, selected: this.first, heat: market });
-    if (this.second >= 0) cells.querySelector('[data-slot="' + this.second + '"]')?.classList.add('is-picked');
+    if (this.second >= 0) {
+      const selected = cells.querySelector('[data-slot="' + this.second + '"]');
+      selected?.classList.add('is-picked');
+      selected?.setAttribute('aria-pressed', 'true');
+    }
     body.append(cells, allow ? info(message) : info('Scambio utilizzato. La squadra è pronta.'), actions(
       allow && swap, this.first >= 0 && button('Annulla', this.slot.bind(this, this.first), 'close'), extra));
   }
@@ -107,7 +112,7 @@ export class Play {
           take ? 'La carta che lasci andrà a ' + g.labels[other(p)] + '.' : 'Il rivale sceglierà la lastra. A te resta l’altra.'),
           h('div', 'mx-hand mx-two', null,
             plate(c, { big: true, index: 0, onClick: choose(0), badge: take ? 'Prendi questa' : undefined }),
-            h('span', 'mx-vs', null, take ? 'O' : '//'),
+            between('box',take ? 'O' : '//'),
             plate(null, { big: true, index: 1, hidden: g.tag, onClick: choose(1), badge: take ? 'Apri il pacco' : undefined })),
           row(identity(c, team), this.inspect(c)));
         if (!take) body.append(rail(label, team, { allowed: free(team), onPick: (n) => this.host.send(move('offer', n)) }));
@@ -115,13 +120,21 @@ export class Play {
         break;
       }
       case 'market':
-        body.append(title('Quale ritiri dal mercato?', 'Le altre due saliranno di +3, fino a +12. Scegli una carta e poi uno slot.'),
+        body.classList.add('mx-counter');
+        body.append(piece('market', heat(c)), title('Quale ritiri dal mercato?', 'Le altre due saliranno di +3, fino a +12. Scegli una carta e poi uno slot.'),
           hand(cards, this.pick, this.select, (a) => heat(a) ? '+' + heat(a) : 'Nuova'),
           row(identity(c, team), this.inspect(c)), this.place(label, team, c, g.heat));
+        body.querySelectorAll('.mx-plate').forEach((el,i)=>{
+          const value=heat(cards[i]!);
+          el.append(h('span','mx-bid-ladder',{'aria-hidden':'true'},
+            ...[3,6,9,12].map(price=>h('i',value>=price?'is-lit':''))));
+        });
         break;
       case 'recruit': {
+        const options = hand(cards, this.pick, this.select);
+        options.children[0]?.after(between('pairs','//'));
         body.append(title('Recluta per ' + ally, g.options.silent ? 'Guarda solo tu. Dai un indizio senza usare nomi, serie o categorie.' : 'Il compagno deciderà dove piazzare il personaggio.'),
-          hand(cards, this.pick, this.select), row(identity(c, team), this.inspect(c)));
+          options, row(identity(c, team), this.inspect(c)));
         if (g.options.silent) {
           const err = h('span', 'mx-error', { role: 'alert' });
           const hint = field('Il tuo indizio', this.typed, 'Una sola parola', (v) => { this.typed = v; err.textContent = ''; }, 28);
@@ -143,9 +156,9 @@ export class Play {
       case 'partner': {
         const give = g.phase === 'give';
         const heading = give ? 'Regala una carta a ' + label : covered ? 'Dove metti la carta misteriosa?' : 'Scegli una categoria';
-        const blurb = give ? 'Mettila in difficoltà. I legami che crei andranno agli avversari.' :
+        const blurb = give ? 'Cerca il punto debole della carta. Anche i legami che crei sono un regalo.' :
           g.phase === 'partner' ? 'Scelta di ' + ally + ' · l’ultima parola è tua.' : 'Le statistiche si aprono durante il duello.';
-        const panel = h('div', 'mx-specimen', null, plate(covered ? null : c, { big: true, hidden: 'Top secret', text: 'Indizio a lato' }),
+        const panel = h('div', 'mx-specimen', null, plate(covered ? null : c, { big: true, hidden: 'Top secret', text: covered ? 'Indizio a lato' : undefined }),
           h('div', 'mx-copy', null, title(heading, blurb), covered ? h('q', 'mx-clue', null, g.clue) : identity(c, team),
             !covered && h('p', 'mx-quote', null, c.tagline),
             !covered && actions(this.inspect(c), g.phase === 'draw' && !!g.rerolls[p] && button('Cambia pesca ×1', this.submit(move('reroll')), 'reroll', '', 'reroll'))));
@@ -165,7 +178,7 @@ export class Play {
           isCall ? 'Accetta per giocarti due punti o concedine uno.' : 'Puoi farlo una sola volta. Se passi, conservi il potere.'),
           band(pill(g.labels[0]! + ' · ' + g.scores[0]), category(i), pill(g.labels[1]! + ' · ' + g.scores[1])),
           h('div', 'mx-hand mx-two', null, plate(cardA, { big: true, rank: g.labels[0] }),
-            h('span', 'mx-vs', null, isCall ? '×2' : 'VS'), plate(cardB, { big: true, rank: g.labels[1] })),
+            between('allin',isCall ? '×2' : 'VS'), plate(cardB, { big: true, rank: g.labels[1] })),
           isCall ? actions(primary('Accetta ×2', this.submit(move('call')), 'blades', 'call'), button('Cedi 1 punto', this.submit(move('fold')), 'back', '', 'fold')) :
             actions(primary('All In', this.submit(move('raise')), 'flame', 'raise'), button('Passa', this.submit(move('pass')), 'chevron', '', 'pass')));
         break;
@@ -176,8 +189,10 @@ export class Play {
           loser.name + ' al posto di ' + team[this.first]!.name + ' in ' + CAT_WORDS[this.first];
         const enter = primary('Fai rientrare', this.submit(move('return', this.first)), 'reroll', 'return');
         enter.disabled = this.first < i;
-        body.append(title('Una seconda occasione?', 'Il risultato appena ottenuto resta valido. I legami si ricalcolano.'),
-          profile(loser, 'Sconfitto in ' + CAT_WORDS[i - 1]), rail(label, team, {
+        body.append(feature('comeback', [
+          title('Una seconda occasione?', 'Il risultato appena ottenuto resta valido. I legami si ricalcolano.'),
+          profile(loser, 'Sconfitto in ' + CAT_WORDS[i - 1]),
+        ]), rail(label, team, {
             selected: this.first, heat: g.heat, allowed: slots.filter((n) => n >= i), onPick: (n) => { this.first = n; this.host.refresh(); },
           }), info(benefit), actions(enter, button('Passa', this.submit(move('pass')), 'chevron', '', 'pass')));
         break;
@@ -188,7 +203,8 @@ export class Play {
   private thrones(g: Thrones, body: HTMLElement, p: number): void {
     const team = g.teams[p]!;
     if (g.phase === 'bet') {
-      body.append(title('Scommessa segreta', 'Scegli una categoria. I punti che conquisterai qui valgono il doppio.'),
+      body.append(feature('thrones', [row(icon('lock'), over('Puntata ×2')),
+          title('Scommessa segreta', 'Scegli una categoria. I punti che conquisterai qui valgono il doppio.')]),
         rail(g.names[p]!, team, { onPick: (n) => this.host.send(move('bet', n)) }));
     } else {
       const cards = g.hands[p]!;
@@ -205,7 +221,7 @@ export class Play {
     body.append(title(vote ? 'Chi vince in ' + CAT_WORDS[g.category] + '?' : 'Mettili in trappola',
       vote ? 'Scegli la carta vincente. Il Banco incassa un punto se sbagli.' : 'Scegli la categoria che farà sbagliare più persone.'),
       h('div', 'mx-hand mx-two', null, plate(g.contestants[0], { big: true, index: 0, onClick: choose(0), badge: vote ? 'Vota A' : 'A' }),
-        h('span', 'mx-vs', null, 'VS'), plate(g.contestants[1], { big: true, index: 1, onClick: choose(1), badge: vote ? 'Vota B' : 'B' })));
+        between('bank','VS', g.locked.size / (g.names.length - 1)), plate(g.contestants[1], { big: true, index: 1, onClick: choose(1), badge: vote ? 'Vota B' : 'B' })));
     if (vote) {
       if (g.pitch) body.append(h('q', 'mx-clue', null, g.pitch));
       body.append(info('Banco · ' + g.names[g.banker] + '     /     Voti chiusi ' + g.locked.size + ' di ' + (g.names.length - 1)));
@@ -222,9 +238,12 @@ export class Play {
   private king(g: King, body: HTMLElement): void {
     const crown = g.phase === 'crown';
     const cards = g.hands[g.actor]!;
-    body.append(title(crown ? 'Chi prenderà il trono?' : 'Sfida il campione', 'Si combatte in ' + CAT_WORDS[g.category] + '. A parità il campione resiste.'),
-      band(category(g.category), g.bounty ? pill('Taglia +2', 'is-gold') : pill('Vittoria +1'), pill('Traguardo · 10')),
-      crown ? '' : profile(g.champion, g.names[g.defender] + ' · serie ' + g.streak + ' · fatica −' + g.tired),
+    body.classList.add('mx-counter');
+    body.append(piece('king', g.streak),
+      h('div','mx-royal',null,
+        title(crown ? 'Chi prenderà il trono?' : 'Sfida il campione', 'Si combatte in ' + CAT_WORDS[g.category] + '. A parità il campione resiste.'),
+        band(category(g.category), g.bounty ? pill('Taglia +2', 'is-gold') : pill('Vittoria +1'), pill('Traguardo · 10')),
+        crown ? '' : profile(g.champion, g.names[g.defender] + ' · serie ' + g.streak + ' · fatica −' + g.tired)),
       hand(cards, this.pick, this.select), row(identity(cards[this.pick]!), this.inspect(cards[this.pick]!)),
       actions(primary(crown ? 'Sul trono' : 'Attacca', this.submit(move(crown ? 'crown' : 'attack', this.pick)), crown ? 'crown' : 'blades', crown ? 'crown' : 'attack')));
   }
@@ -235,10 +254,10 @@ export class Play {
     const award = g.phase === 'award';
     const dial = h('div', 'mx-copy mx-dial', null,
       over('Lotto ' + pad(g.lot + 1) + ' / ' + g.lots.length),
-      h('div', 'mx-price', null, h('b', '', null, g.price), ' crediti'),
-      h('p', 'mx-auction-status', null, (award ? 'Aggiudicato a ' : 'Prima offerta di ') + g.names[g.high]),
+      h('div', 'mx-price', null, h('b', '', null, g.price), g.price === 1 ? ' credito' : ' crediti'),
+      h('p', 'mx-auction-status', null, (award ? 'Aggiudicato a ' : g.price === 1 ? 'Apre ' : 'In testa · ') + g.names[g.high]),
       row(identity(c, g.teams[p]), this.inspect(c)));
-    if (award) dial.append(info('Scegli uno slot per ' + c.name + '. Ti restano ' + g.credits[p] + ' crediti.'));
+    if (award) dial.append(info('Scegli uno slot per ' + c.name + '. ' + (g.credits[p] === 1 ? 'Ti resta 1 credito.' : 'Ti restano ' + g.credits[p] + ' crediti.')));
     else {
       const max = g.limit(p);
       const min = g.price + 1;
@@ -249,13 +268,20 @@ export class Play {
         this.bid = Math.max(min, Math.min(max, n));
         range.value = String(this.bid);
         main.querySelector('span')!.textContent = 'Offri ' + this.bid;
+        progress();
+      };
+      const progress=()=>{
+        const pct=max===min?100:100*(this.bid-min)/(max-min);
+        range.style.setProperty('--bid',pct+'%');
+        range.setAttribute('aria-valuetext', credits(this.bid));
       };
       range.addEventListener('input', () => set(Number(range.value)));
-      dial.append(info('Hai ' + g.credits[p] + ' crediti · puoi offrire fino a ' + max + '.'),
+      progress();
+      dial.append(info('Hai ' + credits(g.credits[p]!) + ' · puoi offrire fino a ' + max + '.'),
         range, row(button('Min', () => set(min)), button('+1', () => set(this.bid + 1)), button('+5', () => set(this.bid + 5)),
           button('Max', () => set(max))), actions(main, button('Passa', this.submit(move('pass')), 'back', '', 'pass')));
     }
-    body.append(h('div', 'mx-specimen', null, plate(c, { big: true }), dial),
+    body.append(h('div', 'mx-specimen', { 'data-price': g.price }, plate(c, { big: true }), dial),
       award ? this.place(g.names[p]!, g.teams[p]!, c) : rail(g.names[p]!, g.teams[p]!, { compact: true, anchor: c }));
   }
 
@@ -263,7 +289,8 @@ export class Play {
     const challenge = g.goal === 7;
     const boss = BOSSES[g.options.boss]!;
     const bossTitle = challenge ? 'Nessun potere · serve il 7–0' : boss.power + ' · Scudo +' + boss.armor;
-    body.append(h('div', 'mx-boss', null, profile(g.enemy, bossTitle),
+    body.classList.add('mx-counter');
+    body.append(piece(challenge ? 'puzzle' : 'raid',g.crew.filter(Boolean).length),h('div', 'mx-boss', null, profile(g.enemy, bossTitle),
       info(challenge ? 'Unica soluzione. Puoi riordinare la squadra prima della prova.' :
         g.locked >= 0 ? CAT_WORDS[g.locked] + ' resta bloccata fino all’ultima scelta.' : boss.rule)));
     if (g.phase === 'formation') {
@@ -289,11 +316,19 @@ export class Play {
           g.boss && boss ? h('div', 'mx-boss', null, profile(g.boss, 'Scudo +' + g.armor), info(boss.rule + ' Servono 4 vittorie.')) :
             rail('Rivali', g.foes, { compact: true }));
         this.swapping(body, g.names[0]!, g.crew, primary('Combatti', this.submit(move('fight')), 'blades', 'fight'));
+        const enhanced = g.crew.filter((c) => upgrades(c).length);
+        if (enhanced.length || g.reserve.length) body.append(row(
+          ...enhanced.map((c) => pill([c.short ?? c.name,...upgrades(c)].join(' · '), 'is-gold')),
+          g.reserve.length > 0 && button('Riserve · ' + g.reserve.length, () => this.host.book(), 'archive', '', 'reserve')));
         break;
       case 'report': {
-        const win = g.chapter!.win;
-        body.append(title(win ? 'Tappa superata' : 'Una vita in meno', g.title + ' · ' + g.chapter!.scores.join(' – ')),
-          win ? '' : info(g.feed[0]!), h('div', 'mx-ledger', null, ...g.chapter!.bouts.map((b) => battleLine(b))),
+        const { win, bouts, scores } = g.chapter!;
+        const tie = bouts.at(-1)?.sudden ? ' · Spareggio dei capitani' : '';
+        body.append(h('div', 'mx-checkpoint', { 'data-passed': String(win) },
+          piece('survival', g.lives),
+          title(win ? 'Tappa superata' : 'Una vita in meno', g.title + ' · ' + scores.join(' – ') + tie),
+          !win && info(g.feed[0]!)),
+          h('div', 'mx-ledger', null, ...bouts.map((b) => battleLine(b))),
           actions(primary(win ? 'Scegli il premio' : 'Prepara la rivincita', this.submit(move('next')), 'chevron', 'next')));
         break;
       }
@@ -305,10 +340,12 @@ export class Play {
           recover: ['Recupero', 'Riporta in squadra un personaggio dalla riserva.', 'reroll'],
           reroll: ['Cambio extra', 'Sostituisci un titolare scegliendo tra tre carte prima di uno scontro.', 'swap'],
         };
-        body.append(title('Prendi un premio', 'La squadra e i potenziamenti ti seguono fino alla fine della corsa.'),
+        body.append(feature('survival',[over('Tappa ' + pad(g.stage) + ' · ' + g.title),
+          title('Prendi un premio', 'La squadra e i potenziamenti ti seguono fino alla fine della corsa.')],g.lives),
           h('div', 'mx-prizes', null, ...g.prizes.map((p, i) => {
             const [text, detail, glyph] = defs[p];
-            const b = h('button', 'mx-prize', { type: 'button', 'data-prize': p }, icon(glyph), h('b', '', null, text), h('span', '', null, detail));
+            const b = h('button', 'mx-prize', { type: 'button', 'data-prize': p },
+              h('i', 'mx-prize-token', null, icon(glyph)), h('b', '', null, text), h('span', '', null, detail));
             b.addEventListener('click', this.submit(move('reward', i)));
             return b;
           })), rail('Squadra', g.crew, { compact: true }));

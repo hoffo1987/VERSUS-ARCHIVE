@@ -205,6 +205,9 @@ export class TemporalAA extends THREE.Node {
   private fresh = true;
   /** 1 on the first frame of a history: every pixel starts anew */
   private readonly first = uniform(1);
+  /** Optional sharp foreground. x is its back plane, y the furthest edge
+   * sample for the lens. With both zero, keep the filtered depth. */
+  readonly foreground = uniform(new THREE.Vector2());
   private readonly jitter = uniform(new THREE.Vector2());
   private readonly outSize = uniform(new THREE.Vector2(1, 1));
   private readonly nearFar = uniform(new THREE.Vector2());
@@ -463,7 +466,13 @@ export class TemporalAA extends THREE.Node {
       const age = min(past.w.max(0), float(1).div(haste.add(1 / SETTLED))).mul(valid).mul(changed.oneMinus()).toVar();
       const total = age.add(share).toVar();
       const result = mix(trusted, colour, share.div(total)).toVar();
-      shown.assign(vec4(unfold(result as V3), deep.div(max(weights, float(1e-5)))));
+      // A subpixel strand and the sky can share this footprint. Protect
+      // the strand from the far circle of confusion without dilating its
+      // silhouette in colour, motion or the disocclusion history.
+      const distanceToScene = deep.div(max(weights, float(1e-5)));
+      const inFocus = near.lessThan(this.foreground.x);
+      const edgeDepth = inFocus.select(min(distanceToScene, this.foreground.y), distanceToScene);
+      shown.assign(vec4(unfold(result as V3), edgeDepth));
       kept.assign(vec4(result, total));
 
       // ── brightness over time: mean, variance (within a neighbourhood and from frame to frame). What is alive

@@ -204,7 +204,8 @@
   color: var(--k-ink);
   font-family: var(--ff);
   line-height: 1;
-  transition: color 130ms ease-out;
+  /* The current glaze chooses the ink. Interpolation would erase the
+     lettering midway between the two finishes. */
 }
 .vk-on .vk {
   --k-ink: #17181c;
@@ -212,13 +213,14 @@
   /* stamped in the cap: the lower edge of each stroke catches the light */
   text-shadow: 0 2px 0 rgb(255 255 255 / 0.5);
 }
-.vk-hot .vk,
+.vk-on.vk-reverse .vk,
 .vk-filled .vk {
   --k-ink: #fff;
   --k-soft: rgb(255 255 255 / 0.82);
   text-shadow: none;
 }
-.vk-on.vk-hot .vk {
+.vk-on.vk-reverse:not(.vk-filled) .vk {
+  --k-soft: rgb(255 255 255 / 0.94);
   text-shadow: 0 -2px 0 rgb(0 0 0 / 0.16);
 }
 .vk-picked .vk {
@@ -242,18 +244,22 @@
 }
 .vk__n {
   position: absolute;
-  right: 20px;
-  top: 20px;
-  font-size: 48px;
-  font-weight: 850;
-  font-stretch: 112%;
-  color: var(--k-soft);
+  right: 16px;
+  top: 15px;
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  font-size: 43px;
+  font-weight: 785;
+  font-stretch: 102%;
+  color: var(--k-ink);
 }
 .vk__word {
   position: absolute;
   left: 20px;
   right: 4px;
-  top: 119px;
+  top: 126px;
   font-size: 36px;
   font-weight: 800;
   font-stretch: 96%;
@@ -327,14 +333,14 @@
 }
 /* nobody there yet: the word comes down to the foot of the key, with what the category is about */
 .vk:has(> .vk__foot.is-empty) .vk__word {
-  top: 167px;
+  top: 144px;
 }
 .vk-filled .vk .vk__word {
   top: auto;
 }
 .vk__foot.is-empty {
   left: 21px;
-  bottom: 22px;
+  bottom: 41px;
   height: 30px;
 }
 .vk__foot.is-empty .vk__av {
@@ -407,8 +413,13 @@
   height: 31px;
 }
 .vk-filled .vk__n {
-  right: 24px;
-  top: 23px;
+  /* The portrait can cover the metal rim. Repeat it on the glass above. */
+  border-radius: 50%;
+  background: rgb(10 11 15 / 0.78);
+  box-shadow:
+    inset 0 0 0 2.5px #ecc888,
+    inset 0 5px 7px rgb(0 0 0 / 0.48),
+    0 2px 6px rgb(0 0 0 / 0.42);
   font-size: 38px;
   color: #fff;
   text-shadow: 0 2px 8px rgb(0 0 0 / 0.7);
@@ -442,10 +453,15 @@
   filter: saturate(0.72) brightness(0.74);
 }
 /* final swap: portraits at full light, with the rival under the name */
+.vk-swap.vk-filled .vk {
+  gap: 4px;
+  padding-bottom: 18px;
+}
 .vk-swap.vk-filled .vk__foot:not(.is-empty) {
   position: static;
   display: flex;
-  height: 34px;
+  height: auto;
+  min-height: 34px;
   margin-top: 3px;
 }
 .vk-swap.vk-filled .vk__av {
@@ -454,8 +470,8 @@
   box-shadow: 0 0 0 3px var(--rival, #3d8bff);
 }
 .vk-swap.vk-filled .vk__vs {
-  max-height: 34px;
-  overflow: hidden;
+  /* Allow both lines of the fitted rival name, including the descenders. */
+  max-height: none;
   font-size: 21px;
   font-weight: 650;
   color: rgb(255 255 255 / 0.88);
@@ -463,19 +479,21 @@
 .vk-swap.vk-filled .vk__syn {
   left: auto;
   right: 18px;
-  top: 74px;
+  top: 77px;
+  height: 32px;
   background: #17181c;
 }
 .vk__pick {
   position: absolute;
-  right: 14px;
-  top: 14px;
+  right: 16px;
+  top: 15px;
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
-  background: #ffd58a;
+  background: linear-gradient(160deg, #fff4d2, #ffd58a 65%, #d1994b);
+  box-shadow: inset 0 0 0 2px #fff0c1, inset 0 0 0 4px #a9763e, 0 2px 6px rgb(0 0 0 / 0.5);
   color: #17181c;
   font-size: 36px;
   font-weight: 900;
@@ -554,6 +572,17 @@
   padding: 0 9px;
   border-radius: 8px;
   font-size: 21px;
+}
+.va-dock__reroll .vk-act kbd {
+  top: 19px;
+  right: 19px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  font-size: 24px;
+  background: rgb(10 11 15 / 0.42);
+  box-shadow: inset 0 0 0 2px rgb(236 200 136 / 0.72), inset 0 5px 6px rgb(0 0 0 / 0.32);
 }
 
 /* ── the dossier: who is on the pedestal, and the question ── */

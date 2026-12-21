@@ -1,4 +1,4 @@
-import { MathUtils } from 'three/webgpu';
+import { MathUtils, type Vector3 } from 'three/webgpu';
 
 // Seconds on the entrance timeline. Every beat has its own lens, pose and
 // sound cues. Offscreen action continues through the cutaways.
@@ -13,6 +13,21 @@ export const SHOT_TIME = {
 const smooth = MathUtils.smoothstep;
 const { STREET, FIST, BOOTS, RISE, REVERSE, IRIS, EYES, IGNITION, OPEN, REACH, CONTACT,
   PINCH, WEIGHT, FAIL, RELEASE, PUSH } = SHOT_TIME;
+// The same setting sun is visible on the second horizon, in the
+// hair and in the moving folds of the train. Its coordinates are
+// measured on the avenue set before the global cinematic scale.
+export function counterSun(time: number, position: Vector3) {
+  const phase = smooth(time, REVERSE - 0.35, IRIS + 0.68);
+  position.set(1.948, 2.315 - 0.594 * phase, 4.84);
+  return phase;
+}
+
+export function counterKey(time: number, direction: Vector3) {
+  counterSun(time, direction);
+  direction.y -= 0.2; // The hovering actor's head is just above the set origin.
+  return direction.normalize();
+}
+
 export function performanceAt(t: number) {
   const float = smooth(t, RISE, REVERSE - 0.05);
   const hover = float * (0.023 * Math.sin(t * 2.71) + 0.008 * Math.cos(t * 4.17));
@@ -51,3 +66,13 @@ export function performanceAt(t: number) {
   return { float, brace, load, lift, strain, shake, heat, wind, rise, spread, offer, fail, effort, look, tilt, gather, climb, catchFall };
 }
 export type Performance = ReturnType<typeof performanceAt>;
+
+// The apex sags under the load, then breaks free on the last extension.
+// The discharge and the light it casts share the same world-space height.
+export function archHeight(time: number) {
+  const { RELEASE, PUSH } = SHOT_TIME;
+  const rise = smooth(time, RELEASE, RELEASE + 1.13);
+  const sag = smooth(time, RELEASE + 1.17, PUSH - 0.557);
+  const surge = smooth(time, PUSH - 0.51, PUSH - 0.03);
+  return 0.183 * rise - 0.089 * sag + 0.684 * surge;
+}

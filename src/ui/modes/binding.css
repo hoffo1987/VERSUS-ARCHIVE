@@ -1,0 +1,253 @@
+/* The book and the table menu share a stamped header. Keep the index within
+   reach when browsing a complete league, and keep the game under it still. */
+.mx-binding {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: var(--space);
+}
+.mx-binding .mx-signet { font-size: 1.28em; }
+.mx-imprint { display: grid; gap: .3em; }
+.mx-imprint h2 { font-size: clamp(22px,2.4vw,36px); }
+.mx-binding .mx-tiny { grid-area: 1 / -2; }
+.mx-counterfoil {
+  display: flex;
+  align-items: center;
+  gap: .86em;
+  color: #ffedc9;
+  font: 700 clamp(11px,1.3dvh,13px)/1.3 var(--type);
+}
+.mx-counterfoil .mx-gauge {
+  display: flex;
+  position: static;
+  translate: none;
+  flex: 1;
+  width: auto;
+  min-width: 90px;
+  height: 1.1em;
+  padding: 2px;
+}
+.mx-counterfoil .mx-gauge::before, .mx-counterfoil .mx-gauge::after { display: none; }
+.mx-dialog.is-wide {
+  --inset: clamp(15px,2vw,28px);
+  padding: 6px var(--inset) var(--inset);
+  align-self: flex-start;
+  margin: clamp(0px,3.8dvh,42px) auto auto;
+  gap: var(--space);
+}
+.mx-dialog.is-wide .mx-binding {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: var(--inset) max(var(--inset),calc(65px - (100vw - 100%) * .5)) var(--space) var(--inset);
+  margin-inline: calc(6px - var(--inset));
+  background: var(--grain-paper), linear-gradient(110deg,color-mix(in srgb,var(--tone) 56%,#171514),#211f1d 68%);
+  border-bottom: 1px solid #e8c38261;
+  box-shadow: 0 3px 4px #0005;
+}
+.mx-dialog.is-wide .mx-counterfoil { display: grid; width: clamp(160px,17vw,224px); }
+.mx-dividers {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: stretch;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid #ad8d58a8;
+  border-radius: 5px;
+  background: #100e0b;
+  box-shadow: inset 0 2px 6px #000a, 0 1px 0 #fff1;
+}
+.mx-dividers .mx-btn {
+  flex: 1;
+  min-height: max(40px,2.7em);
+  padding: .5em .4em;
+  border-radius: 3px;
+  gap: .8em;
+}
+.mx-divider small {
+  color: var(--accent);
+  font: bold .83em/1 var(--type);
+  font-variant-numeric: tabular-nums;
+}
+.mx-divider[aria-pressed='true'] {
+  color: #20170d;
+  border-color: #ffdf9a;
+  background: var(--label);
+  box-shadow: inset 0 0 0 2px #f7dca3, inset 0 0 0 3px #714e2a99, 0 2px #684422;
+}
+.mx-divider[aria-pressed='true'] small { color:#6b461e; }
+.mx-folio { display:grid; gap:var(--space); animation: mx-leaf .31s var(--ease-out) both; }
+@keyframes mx-leaf { from { opacity: .44; transform: perspective(860px) rotateX(-3deg) translateY(6px); } }
+
+/* Full projection on the left. The title menu's enamel keys are on the right. */
+.mx:has(.mx-overlay:not([hidden]) .is-pause) .mx-page { visibility: hidden; }
+.mx-overlay:has(.is-pause) { background: var(--grain-paper), linear-gradient(125deg,#191714,#101114); }
+.mx[data-lit] .mx-overlay:has(.is-pause) {
+  background:
+    var(--grain-paper),
+    radial-gradient(circle var(--span) at var(--ox) var(--oy), transparent 36%, #0c0b0c28 53%, #100f0fb0 79%, #100f0fd6);
+}
+.mx .mx-dialog.is-pause {
+  width: min(100%,1080px);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(12px,4vw,56px);
+  animation: none;
+}
+.mx-dialog.is-pause > .mx-exhibit {
+  width: min(53%,64dvh);
+  flex-shrink: 1;
+  aspect-ratio: 1;
+}
+.mx-dialog.is-pause .mx-orbit { top: calc(50% + var(--span) * .485); }
+.mx-dialog.is-pause .mx-interaction { display: inline; white-space: nowrap; color: var(--accent); }
+.mx-console {
+  --pin: radial-gradient(circle, #f8dc9c 0 1px, #775631 2px, #140e099c 3px, transparent 3.5px);
+  display: grid;
+  gap: var(--space);
+  width: min(100%,463px);
+  flex: none;
+  padding: clamp(18px,2.55vw,34px);
+  border-radius: 8px;
+  border: 1px solid #d5b17a;
+  box-shadow: inset 0 0 0 3px #181613, inset 0 0 0 4px #dfc28e44, var(--lift), 0 8px 26px #0009;
+  background:
+    var(--pin) left top/20px 20px no-repeat, var(--pin) right top/20px 20px no-repeat,
+    var(--pin) left bottom/20px 20px no-repeat, var(--pin) right bottom/20px 20px no-repeat,
+    var(--grain-paper), linear-gradient(144deg,color-mix(in srgb,var(--tone) 58%,#231f19),#1a1816 64%);
+  animation: mx-up .28s var(--ease-out);
+}
+.mx-console .mx-binding { grid-template-columns: auto minmax(0,1fr) auto; }
+.mx-console .mx-counterfoil {
+  grid-column: 1 / -1;
+  padding-block: 1.04em;
+  border-block: 1px solid #cfb17d52;
+}
+.mx-intermission, .mx-intermission .mx-actions { display: grid; gap: var(--space); }
+.mx-intermission .mx-actions { justify-content: stretch; }
+.mx-intermission .mx-btn {
+  justify-content: flex-start;
+  font-size: clamp(16px,2.06dvh,22px);
+  padding-inline: 1.15em;
+  gap: .9em;
+  min-height: 3.24em;
+  animation: mx-key-in .34s var(--ease-out) both;
+}
+.mx-intermission .mx-btn:nth-child(2) { animation-delay: .048s; }
+.mx-intermission .mx-btn:nth-child(3) { animation-delay: .096s; }
+@keyframes mx-key-in { from { transform: perspective(540px) translateZ(-23px) translateX(12px); opacity: .6; } }
+.mx-exit-note {
+  display: flex;
+  gap: .78em;
+  align-items: center;
+  margin-top: .5em;
+}
+.mx-exit-note .va-ico { color: var(--gold); }
+.mx-exit-note.is-saved .va-ico { color: #97edc6; }
+
+@media (max-width: 840px) {
+  .mx-dialog.is-wide .mx-binding { grid-template-columns: auto minmax(0,1fr) auto; }
+  .mx-dialog.is-wide .mx-counterfoil { grid-column: 1/-1; display: flex; width: auto; }
+  .mx-dialog.is-wide .mx-imprint h2 { font-size: 21px; }
+  .mx-dialog.is-wide .mx-over { font-size:10px; }
+  .mx-binding .mx-signet { font-size: 1em; }
+  .mx-dividers { padding: 3px; gap: 3px; }
+  .mx-dividers .mx-btn { gap: .52em; }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-width: 560px) {
+  .mx .mx-dialog.is-pause { flex-direction: column; gap: 27px; }
+  .mx-dialog.is-pause > .mx-exhibit { width: min(74vw,34dvh,calc(100dvh - 411px)); min-width: 110px; }
+  .mx-dialog.is-pause .mx-orbit { font-size:10px; }
+  .mx-console { padding: 20px 17px; }
+  .mx-console .mx-imprint h2 { font-size: 21px; }
+  .mx-console .mx-imprint .mx-over { font-size: 10px; }
+  .mx-intermission .mx-btn { min-height: max(45px,5.9dvh); }
+}
+@media (max-height: 550px) and (min-width: 561px), (max-width: 740px) and (orientation: landscape) {
+  .mx-overlay:has(.is-pause) { padding-block: 14px; padding-right: 60px; }
+  .mx .mx-dialog.is-pause { gap: 14px; }
+  .mx-console { padding: 16px; width: min(63%,382px); }
+  .mx-console .mx-binding, .mx-intermission, .mx-intermission .mx-actions, .mx-console { gap: 8px; }
+  .mx-console .mx-counterfoil { padding-block: 7px; }
+  .mx-console .mx-imprint h2 { font-size:19px; }
+  .mx-console .mx-imprint .mx-over, .mx-console .mx-counterfoil { font-size:10px; }
+  .mx-intermission .mx-btn { font-size:14px; min-height: 40px; }
+  .mx-intermission .mx-exit-note { font-size:12px; }
+  .mx-dialog.is-pause .mx-orbit { font-size: 10px; }
+}
+@media (max-width: 530px), (max-height: 540px) {
+  .mx-dialog.is-wide { margin-top:0; --inset: 10px; }
+  .mx-dialog.is-wide .mx-binding { gap: 8px; padding-right: 48px; }
+  .mx-dialog.is-wide .mx-dividers, .mx-dialog.is-wide .mx-counterfoil { margin-right: -38px; width: auto; }
+  .mx-divider small, .mx-dialog.is-wide .mx-counterfoil .mx-gauge { display: none; }
+  .mx-dividers .mx-btn { font-size: 13px; padding-inline: 3px; }
+}
+@media (max-height: 540px), (max-width: 420px) {
+  .mx-dialog.is-wide .mx-counterfoil { display: none; }
+  .mx-dialog.is-wide .mx-imprint h2 { font-size: 18px; }
+  .mx-dialog.is-wide .mx-over { font-size:9px; }
+}
+@media (max-height: 420px) {
+  .mx-dialog.is-wide .mx-binding { position: static; }
+  .mx-dialog.is-wide .mx-imprint h2 { font-size: 18px; }
+}
+@media (max-width: 355px) {
+  .mx-dialog.is-wide .mx-signet, .mx-console .mx-signet { display: none; }
+  .mx-dialog.is-wide .mx-binding, .mx-console .mx-binding { grid-template-columns: minmax(0,1fr) auto; }
+}
+
+/* A roster is browsable after its slots have been revealed. Paid prices carry a
+   brass coin and no plus sign, so they cannot be mistaken for a combat bonus. */
+.mx-roster-hint, .mx-record-links, .mx-record-links > span, .mx-expense, .mx-cost {
+  display: flex;
+  align-items: center;
+  gap: .34em;
+}
+.mx-roster-hint { gap: .7em; color: var(--gold); }
+.mx-book .mx-rail + .mx-rail { border-top: 1px solid var(--line); padding-top: var(--space); }
+.mx-book .mx-cell[data-review] {
+  border-color: color-mix(in srgb, var(--grade) 70%, #646467);
+  cursor: zoom-in;
+}
+.mx-record-links {
+  flex-wrap: wrap;
+  margin-top: .64em;
+  gap: .41em 1.24em;
+  font-size: .92em;
+  font-weight: 680;
+  color: #b7e7c2;
+}
+.mx-record-links .va-ico { width: 1.06em; height: 1.06em; }
+.mx-expense, .mx-cost { white-space: nowrap; flex: none; font-weight: 790; }
+.mx-expense { font-size: .94em; color: var(--gold); }
+.mx-cost {
+  color: #251705;
+  background: var(--label);
+  box-shadow: inset 0 0 0 1px #fff3, 0 1px 5px #000b;
+}
+.mx-expense::before, .mx-cost::before {
+  content: '';
+  width: .87em;
+  height: .87em;
+  border-radius: 50%;
+  border: 1px solid #6e4517;
+  background: linear-gradient(140deg,#bb7c30 14%,#fff5b9 48%,#b4762a 88%);
+  box-shadow: inset 0 0 0 1px #ffe4a6, inset 0 0 0 2px #8e571dc4;
+}
+.mx-overlay:has(.is-wide) { scroll-padding-top: min(212px,36dvh); }
+@media (max-width: 580px) {
+  .mx-book .mx-rail:has(button.mx-cell) .mx-cell { height: clamp(94px,13dvh,118px); }
+  .mx-book .mx-cost { font-size: 11px; }
+  .mx-record-links { gap: .46em 1.04em; font-size: 12px; }
+}
+@media (min-width: 581px) and (max-height: 530px) {
+  .mx-book .mx-rail .mx-cell { height: clamp(86px,22dvh,116px); }
+}
+@media (max-height: 420px) {
+  .mx-overlay:has(.is-wide) { scroll-padding-top: 8px; }
+}

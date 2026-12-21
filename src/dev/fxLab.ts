@@ -170,22 +170,47 @@ export async function runLab(): Promise<void> {
 
   let slab: Slab | null = null;
   let handle: EntranceHandle | null = null;
+  let tableReady: Promise<void> | undefined;
+  let request = 0;
   const titleEl = document.createElement('div');
   document.getElementById('hud')!.appendChild(titleEl);
 
+  const skip = () => {
+    request++;
+    director.discardPrepared();
+    handle?.skip();
+  };
+
   const start = async (key: string): Promise<EntranceHandle | null> => {
+    const serial = ++request;
     const c = await characterFor(key);
+    if (serial !== request) return null;
     if (!c) {
       errors.push(`lab: unknown key ${key}`);
       return null;
     }
+    director.discardPrepared();
     handle?.skip();
     slab?.dispose();
+    slab = null;
     const cinematicId = key.startsWith('cine:') ? key.slice(5).split('@')[0] : undefined;
-    await Promise.all([factory.loadPortrait(c), director.load(c, cinematicId)]);
+    const solar = (cinematicId ?? c.vfx.mythicCinematicId) === 'golden-void';
+    // The full game warms the whole table at boot. In live playback the
+    // reverse angle and return can reveal meshes outside the initial frustum.
+    if (solar && !stepMode) {
+      tableReady ??= rm.precompile(sm.scene, sm.scene, sm.rig.camera)
+        .catch((error) => console.warn('[lab] table warm-up', error));
+    }
+    await Promise.all([
+      factory.loadPortrait(c),
+      director.load(c, cinematicId),
+      tableReady,
+      solar && !stepMode ? director.prepare(c, cinematicId) : undefined,
+    ]);
+    if (solar && !stepMode) await rm.afterCompiles();
+    if (serial !== request) return null;
     // Keep the solar title inside the upper 12.8% letterbox bar. The
     // normal editor heading would cross the gold rule on the last shot.
-    const solar = (cinematicId ?? c.vfx.mythicCinematicId) === 'golden-void';
     titleEl.className = solar
       ? 'fixed left-1/2 top-[6.4vh] -translate-x-1/2 -translate-y-1/2 text-center whitespace-nowrap pointer-events-none'
       : 'fixed left-1/2 top-[8vh] -translate-x-1/2 text-center pointer-events-none';
@@ -226,23 +251,23 @@ export async function runLab(): Promise<void> {
   const select = panel.querySelector<HTMLSelectElement>('[data-k]')!;
   const label = panel.querySelector<HTMLDivElement>('[data-label]')!;
   panel.querySelector('[data-play]')!.addEventListener('click', () => void start(select.value));
-  panel.querySelector('[data-skip]')!.addEventListener('click', () => handle?.skip());
+  panel.querySelector('[data-skip]')!.addEventListener('click', skip);
   if (params.has('clean')) {
     panel.style.display = 'none';
     // A tap on the picture can unlock audio without cutting the scene.
     window.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') handle?.skip();
+      if (event.key === 'Escape') skip();
       if (event.key.toLowerCase() === 'h' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey) {
         panel.style.display = panel.style.display ? '' : 'none';
       }
     });
-  } else rm.canvas.addEventListener('click', () => handle?.skip());
+  } else rm.canvas.addEventListener('click', skip);
 
   api.play = (key) => {
     void start(key);
     return handle;
   };
-  api.skip = () => handle?.skip();
+  api.skip = skip;
   api.keys = () => keys;
   api.audit = () => {
     const problems: string[] = [];

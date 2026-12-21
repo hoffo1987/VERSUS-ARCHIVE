@@ -1,14 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { CATEGORIES } from '../config/categories';
 import { DEVICE } from './device';
-import { PEDESTAL, SLOT_WELL, TABLE, WORKS, panelBounds, scoreLedPosition, slotCenter, type PlayerId } from './layout';
+import { PEDESTAL, SLOT_WELL, TABLE, WORKS, panelBounds, registerPosition, slotCenter, type PlayerId } from './layout';
 import { FONT_COND, FONT_MONO } from './textures';
 
 /**
  * What is cut, etched and printed on the table's top, drawn once at boot.
  *
  * **The marks** (`tableMarks`): one map over the whole top, read by the chassis and by the decks at their own world
- * position. Three channels, three trades:
+ * position. The sloping edge is packed into eight tiles of higher resolution. Three channels, three trades:
  *   R  grooves   cut with a mill: the bezel rings round the pedestal, seams. Dark, with a lit edge;
  *   G  etching   a laser's frosted mark on the gunmetal, graphite silk-screen on the cream: graduations, rulers,
  *                crop marks, legends, small type;
@@ -23,6 +23,11 @@ import { FONT_COND, FONT_MONO } from './textures';
 
 /** The rectangle of the world the marks cover (x, z), and its size. */
 export const MARKS_AREA = { x0: TABLE.minX, z0: TABLE.minZ, w: TABLE.maxX - TABLE.minX, d: TABLE.maxZ - TABLE.minZ } as const;
+export const APRON_PRINT = {
+  centre: (TABLE.chamferZ + TABLE.maxZ) * 0.5,
+  scale: MARKS_AREA.w / 8 / WORKS.point.pitch,
+  z: TABLE.chamferZ + 0.074,
+} as const;
 /** World size of one repeat of the wear tile. */
 export const WEAR_TILE = 1.9;
 
@@ -172,15 +177,46 @@ function chassis(p: Pen): void {
   }
   for (const a of [60, 120, 240, 300]) {
     const r = (a * Math.PI) / 180;
-    p.text(String(a).padStart(3, '0'), px + Math.cos(r) * 1.735, pz + Math.sin(r) * 1.735, 0.075, { v: 0.75, rot: r + Math.PI / 2 * (Math.sin(r) > 0 ? -1 : 1) });
+    p.text(String((a + 90) % 360).padStart(3, '0'), px + Math.cos(r) * 1.735, pz + Math.sin(r) * 1.735, 0.075, { v: 0.75, rot: r + Math.PI / 2 * (Math.sin(r) > 0 ? -1 : 1) });
   }
 
   // the plaque: crop marks at the corners of its step, its reference under it
   const q = WORKS.plaque;
-  const hw = q.w / 2 + 0.17;
+  const hw = 1.601;
   const hd = q.d / 2 + 0.17;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.crop(sx * hw, q.z + sz * hd, sx, sz, 0.09, 0.7);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.crop(sx * hw, q.z + sz * hd, sx, sz, 0.054, 0.7);
   p.text('CAVEAU 07  ·  ARCHIVIO CINETICO  ·  TAVOLO DI CONFRONTO', 0, q.z + hd + 0.055, 0.055, { v: 0.6, track: 0.16 });
+
+  // Datum at the back of the dial. Two interrupted arcs, one on either side of the
+  // centreline of the vault, and a pair of bisecting enamelled marks.
+  const north = -2.732;
+  for (const sign of [-1, 1]) {
+    const a = sign < 0 ? Math.PI : 0;
+    for (const r of [0.252, 0.293]) p.circle(0, north, r, 0.014, 'cut', 0.91, a - 1.43, a + 1.43);
+    for (let i = -5; i <= 5; i++) {
+      const t = a + i * Math.PI / 12;
+      const r = i % 2 === 0 ? 0.235 : 0.212;
+      p.line(Math.cos(t) * 0.188, north + Math.sin(t) * 0.188, Math.cos(t) * r, north + Math.sin(t) * r, 0.009, 'etch', 0.85);
+    }
+    const x = sign * 0.066;
+    p.line(x - 0.039, north + 0.097, x + 0.039, north - 0.097, 0.068, 'enamel', 1);
+    p.line(sign * 0.36, north, sign * 1.57, north, 0.022, 'cut', 1);
+    p.line(sign * 0.36, north + 0.03, sign * 1.57, north + 0.03, 0.007, 'etch', 0.71);
+    for (const off of [-1, 1]) {
+      p.line(sign * 1.57, north, sign * 1.73, north + 0.16 * off, 0.022, 'cut', 1);
+      p.line(sign * 1.73, north + 0.16 * off, sign * 1.9, north + 0.16 * off, 0.022, 'cut', 1);
+      p.circle(sign * 1.93, north + 0.16 * off, 0.032, 0.012, 'enamel', 0.84);
+    }
+    p.text(sign < 0 ? 'ARCHIVIO' : 'CINETICO', sign * 0.92, north - 0.131, 0.101,
+      { v: 0.94, font: FONT_WIDE, weight: 750, track: 0.23 });
+    for (let j = 0; j < 17; j++) {
+      const x = sign * (0.53 + 0.05 * j);
+      p.line(x, north + 0.117, x, north + (j % 4 === 0 ? 0.188 : 0.158), 0.01, 'etch', j % 4 === 0 ? 0.95 : 0.5);
+    }
+    for (let i = 0; i < 2; i++) {
+      p.box(sign * (1.603 + i * 0.032), 1.91, 0.013, 1.144, 0.006, 0, i ? 'cut' : 'etch', i ? 0.93 : 0.48);
+    }
+  }
 
   const v = WORKS.vent;
   for (const s of [-1, 1]) {
@@ -205,12 +241,8 @@ function chassis(p: Pen): void {
       const x = s * (v.x - v.w / 2 + (i + 0.5) * v.w / v.slats);
       p.line(x, seamBack - 0.014, x, seamBack + 0.023, 0.014, 'etch', 0.83);
     }
-    p.box(s * 3.64, -2.884, 3.1, 0.22, 0.032, 0.012, 'cut', 0.96);
-    p.text('CAVEAU   07', s * 3.64, -2.885, 0.105, { v: 0.82, font: FONT_WIDE, weight: 800, track: 0.23 });
-    for (const side of [-1, 1]) {
-      p.line(s * 3.64 + side * 0.71, -2.885, s * 3.64 + side * 1.32, -2.885, 0.01, 'etch', 0.76);
-      p.dot(s * 3.64 + side * 1.44, -2.885, 0.028, 'enamel', 0.98);
-    }
+    const counter = WORKS.counter;
+    p.box(s * counter.x, counter.z, counter.w + 0.027, counter.d + 0.027, 0.072, 0.017, 'cut', 0.98);
     const seamFront = 2.535;
     p.line(s * 1.78, seamFront, s * 7.7, seamFront, 0.011, 'cut', 0.8);
     for (const x of [3.2, 6.14]) {
@@ -227,6 +259,16 @@ function chassis(p: Pen): void {
     else p.ruler(rx, -2.4, rx, 2.3, 0.1, 5, 0.035, 0.075, 0.45);
     p.text(s < 0 ? 'LATO A  ·  SEDI 01–07' : 'LATO B  ·  SEDI 01–07', edge + s * 0.36, -0.05, 0.066, { v: 0.6, rot: s * (Math.PI / 2), track: 0.18 });
     for (const z of [-2.25, 2.15]) p.box(edge + s * 0.36, z, 0.055, 0.055, 0.008, 0, 'enamel', 0.95);
+    for (const end of [-1, 1]) {
+      const z = end > 0 ? 2.61 : -2.94;
+      p.circle(s * 8.08, z, 0.113, 0.011, 'cut', 0.96);
+      p.circle(s * 8.08, z, 0.141, 0.01, 'etch', 0.77, -0.3 + end * Math.PI / 2, 0.3 + end * Math.PI / 2);
+      for (let j = 0; j < 5; j++) {
+        const x = s * (7.238 + j * 0.081);
+        p.line(x, z + 0.069, x + s * 0.062, z - 0.069, 0.027, 'cut', 0.92);
+        p.line(x, z + 0.077, x + s * 0.062, z - 0.061, 0.008, 'etch', 0.53);
+      }
+    }
 
     // the front margin, inside of the side's name: a serial in bars, its number
     const sx0 = s * 1.95;
@@ -244,13 +286,22 @@ function chassis(p: Pen): void {
       p.line(cx, 2.795, cx + 0.035, 2.76, 0.008, 'etch', 0.6);
     }
 
-    // the sloping front: each score module has its number over it (flattened: the slope stretches it back)
-    for (let i = 0; i < 7; i++) {
-      const at = scoreLedPosition(side as PlayerId, i);
-      p.text(String(i + 1), at.x, TABLE.chamferZ + 0.062, 0.089, { v: 0.93, squash: 0.72, font: FONT_COND, weight: 600 });
+  }
+  // Two identical rows. Share the digits and give each its own patch of the sloping front,
+  // including the ruled witnesses on either side. A single tap of the same top map in marksAt.
+  const { centre: z, scale: k } = APRON_PRINT;
+  for (let i = 0; i < 8; i++) {
+    const x = MARKS_AREA.x0 + (i + 0.5) * MARKS_AREA.w / 8;
+    if (i === 7) {
+      p.text('TURNO', x, z, 0.082 * k, { v: 0.94, squash: 0.72, track: 0.25 });
+      continue;
+    }
+    p.text(String(i + 1), x, z, 0.102 * k, { v: 1, squash: 0.72, font: FONT_COND, weight: 650 });
+    for (const sign of [-1, 1]) {
+      p.line(x + sign * 0.072 * k, z, x + sign * 0.211 * k, z, 0.005 * k, 'etch', 0.48);
+      p.box(x + sign * 0.23 * k, z, 0.01 * k, 0.019 * k, 0, 0, 'etch', 0.67);
     }
   }
-  p.text('TURNO', 0, TABLE.chamferZ + 0.062, 0.076, { v: 0.88, squash: 0.72, track: 0.3 });
 }
 
 /* ── the decks ───────────────────────────────────────────────────────── */
@@ -263,6 +314,14 @@ function deck(p: Pen, player: PlayerId): void {
   const hw = SLOT_WELL.W / 2 + 0.058;
   const hd = SLOT_WELL.H / 2 + 0.058;
 
+  for (const [from, to] of [[b.z0, WORKS.seamZ], [WORKS.seamZ, b.z1]] as const) {
+    p.box((inner + outer) / 2, (from + to) / 2, b.x1 - b.x0 - 0.105, to - from - 0.084, 0.073, 0.011, 'cut', 0.62);
+    for (const x of [b.x0 + 0.16, b.x1 - 0.16]) {
+      for (const z of [from + (from === b.z0 ? 0.16 : 0.11), to - (to === b.z1 ? 0.16 : 0.11)]) {
+        p.circle(x, z, 0.06, 0.012, 'cut', 0.86);
+      }
+    }
+  }
   // each dock: crop marks at its upper corners, a centre tick on each flank, its axis over it
   for (let i = 0; i < 7; i++) {
     const c = slotCenter(player, i);
@@ -270,7 +329,8 @@ function deck(p: Pen, player: PlayerId): void {
       p.crop(c.x + sx * (hw + 0.03), c.z - hd - 0.037, sx, -1, 0.048, 0.79);
       p.line(c.x + sx * (hw + 0.022), c.z, c.x + sx * (hw + 0.064), c.z, 0.012, 'etch', 0.76);
     }
-    p.box(c.x, c.z - hd - 0.049, 0.168, 0.024, 0.004, 0, 'enamel', 0.9);
+    p.box(c.x, c.z - hd - 0.055, 0.229, 0.046, 0.016, 0.011, 'cut', 0.85);
+    p.box(c.x, c.z - hd - 0.055, 0.185, 0.023, 0.004, 0, 'enamel', 0.98);
     // Cup and countersink revolving around the real indicator. Keep the caption's ink clear of both.
     p.circle(c.x + SLOT_WELL.W * 0.5 - 0.06, c.z + SLOT_WELL.H * 0.5 + 0.14, 0.061, 0.009, 'cut', 0.78);
     if (i !== 3 && i !== 6) {
@@ -291,23 +351,36 @@ function deck(p: Pen, player: PlayerId): void {
 
   // beside the front row, towards the pedestal: the order of the seven, as it is cut in the deck
   const lx = inner + s * 0.43;
+  p.box(lx - 0.032, 1.135, 0.674, 1.777, 0.095, 0.014, 'cut', 0.71);
   CATEGORIES.forEach((cat, i) => {
-    const z = 0.52 + i * 0.205;
+    const { x, z } = registerPosition(player, i);
+    p.circle(x, z, 0.036, 0.012, 'cut', 1);
     p.text(String(i + 1).padStart(2, '0'), lx - 0.093, z, 0.112, { v: 0.87, font: FONT_COND, weight: 600, align: 'right', track: 0.02 });
     p.text(cat.code, lx - 0.049, z, 0.094, { v: 0.82, align: 'left', track: 0.11 });
     p.line(lx - 0.23, z + 0.1, lx + 0.22, z + 0.1, 0.007, 'etch', 0.42);
   });
-  p.box(lx - 0.01, 0.36, 0.46, 0.024, 0, 0, 'enamel', 0.93);
+  p.box(lx - 0.01, 0.36, 0.46, 0.024, 0, 0, 'enamel', 0.96);
 
   // beside it on the other flank: the seat's numeral, in outline, over a bar of its colour
   const ox = outer - s * 0.5;
+  p.box(ox, 1.114, 0.705, 1.773, 0.093, 0.014, 'cut', 0.76);
+  p.box(ox, 1.074, 0.642, 0.948, 0.08, 0.011, 'cut', 0.52);
+  for (const sign of [-1, 1]) {
+    const x = ox + sign * 0.119;
+    p.line(x, 0.451, x + sign * 0.139, 0.451, 0.011, 'cut', 0.84);
+    p.line(x, 0.466, x + sign * 0.139, 0.466, 0.007, 'etch', 0.35);
+  }
   p.box(ox, 0.451, 0.098, 0.098, player === 0 ? 0.012 : 0.049, 0, 'enamel', 0.95);
-  p.text(player === 0 ? '1' : '2', ox, 1.065, 0.9, { v: 0.62, font: FONT_WIDE, weight: '850 expanded', outline: 0.016, track: 0 });
+  const number = player === 0 ? '1' : '2';
+  const style = { font: FONT_WIDE, weight: '850 expanded', track: 0 };
+  p.text(number, ox, 1.063, 0.84, { ...style, c: 'enamel', v: 0.104 });
+  p.text(number, ox, 1.063, 0.84, { ...style, c: 'cut', v: 0.99, outline: 0.024 });
+  p.text(number, ox, 1.072, 0.84, { ...style, v: 0.49, outline: 0.009 });
   p.box(ox, 1.68, 0.52, 0.036, 0, 0, 'enamel', 0.95);
   p.text(player === 0 ? 'VERMIGLIO' : 'COBALTO', ox, 1.82, 0.076, { v: 0.83, track: 0.17 });
   // a field of dots thinning out towards the edge, as on a proof sheet
-  for (let iz = 0; iz < 5; iz++) {
-    for (let ix = 0; ix < 7; ix++) p.dot(ox - 0.24 + ix * 0.08, 1.99 + iz * 0.07, 0.012 * (1 - iz / 6), 'etch', 0.45);
+  for (let iz = 0; iz < 3; iz++) {
+    for (let ix = 0; ix < 7; ix++) p.dot(ox - 0.24 + ix * 0.08, 2.075 + iz * 0.069, 0.013 * (1 - iz / 5), 'etch', 0.51);
   }
 }
 

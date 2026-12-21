@@ -8,9 +8,11 @@ import { isReducedMotion } from '../../engine/preferences';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
 import { BoardWave, type WaveSpec } from './BoardWave';
-import { blasted, brass, graphite, lens, rubber, steel, type Lens } from './finishes';
+import { lens, type Lens } from './finishes';
+import { mountBoard } from './boardMount';
+import { printSeat, printTrack } from './boardInk';
 import { GOLD, PAPER, SEAT, SEAT_LIGHT, Screen, blend, displayMaterial, ensureFaces, face, fitFace } from './kit';
-import { Assembly, arc, clipped, finish, grow, loft, moulding, pierced, rounded } from './machining';
+import { loft, rounded } from './machining';
 
 export interface BoardSeat {
   name: string;
@@ -49,7 +51,6 @@ export interface BoardState {
   event: { text: string; color: string } | null;
 }
 
-const { W, H } = BOARD;
 const SW = 16.1;
 const SH = 1.46;
 const PX_W = 4096;
@@ -63,7 +64,7 @@ const LAMP_ON = 3.4;
 const LAMP_OFF = 0.4;
 
 /** the seats' colours as large lit fields: deeper than in print, or the light they give washes them out */
-const DEEP = ['#DB2410', '#0F45E6'] as const;
+const DEEP = ['#C41D10', '#103DCA'] as const;
 const BG = '#0B0C0F';
 const PANEL = '#1A1C22';
 const DIM = '#A9A397';
@@ -78,8 +79,6 @@ const inkOn = (bg: string): string => {
 const SEAT_W = 1060;
 /** how deep the glass lies under the housing's face */
 const RECESS = 0.04;
-/** the axis of the hinges, in the board's own space */
-const HINGE = { y: 0.03, z: -0.17 };
 
 /**
  * What the glass does to the picture behind it: the bezel throws its shade on the edge of the display (deepest
@@ -109,6 +108,8 @@ function behindGlass(show: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
  */
 export class Backboard {
   readonly group = new THREE.Group();
+  /** Only the housing rotates, never the base secured to the table. */
+  private readonly body = new THREE.Group();
   /** the display's rectangle (the page pins the seats' buttons to it) */
   readonly face = new THREE.Group();
   static readonly FACE = { w: SW, h: SH, pw: PX_W, ph: PX_H, seat: SEAT_W, pad: PAD } as const;
@@ -126,24 +127,14 @@ export class Backboard {
   private animate = true;
 
   constructor(scene: THREE.Scene) {
-    const g = this.group;
-    g.name = 'Backboard';
-    g.position.set(0, BOARD.y, BOARD.z);
+    this.group.name = 'Backboard';
+    this.group.position.set(0, BOARD.y, BOARD.z);
+    const g = this.body;
     g.rotation.x = -LEAN;
-
+    this.group.add(g);
+    this.lamps = [lens(SEAT_LIGHT[0], LAMP_OFF), lens(SEAT_LIGHT[1], LAMP_OFF)];
+    mountBoard(this.group, g, this.lamps, SW, SH, RECESS);
     const cy = BOARD.middle;
-    const parts = new Assembly();
-    const plan = clipped(W, H, 0.2, 0.05);
-    const pw = SW + 0.07;
-    const ph = SH + 0.07;
-    const pocket = rounded(pw, ph, 0.07);
-
-    // the housing: a body with eased edges and a turned step, then the land around the glass
-    parts.add(loft(plan, [[-0.06, -0.36, 0.3], [0, -0.3, 0.6], [0, -0.07, 0.9], ...arc(-0.02, -0.066, 0.02, 0, 66, 4), [-0.034, -0.03, 0.5], [-0.037, -0.014, 0.7], ...arc(-0.049, -0.013, 0.013, 20, 90, 3)]), graphite(), 0, cy);
-    parts.add(pierced(grow(plan, -0.049), [{ x: 0, y: 0, w: pw, h: ph, r: 0.07 }]), graphite(), 0, cy);
-    // the step down to the glass, and the bezel over it
-    parts.add(loft(pocket, [[0, 0.001, 0.4], [-0.006, -RECESS * 0.5, 0.25], [-0.008, -RECESS - 0.004, 0.08], [-0.05, -RECESS - 0.004, 0.06]]), rubber(), 0, cy);
-    parts.add(moulding(grow(pocket, 0.026), 0.046, 0.034, 14), brass(), 0, cy);
 
     // the display: a sheet of glass at the bottom of the pocket
     this.face.position.set(0, cy, -RECESS);
@@ -161,36 +152,7 @@ export class Backboard {
     this.face.add(new THREE.Mesh(glass, display));
     g.add(this.face);
 
-    // a light guide at each end, in the seat's light, between two screws
-    this.lamps = [lens(SEAT_LIGHT[0], LAMP_OFF), lens(SEAT_LIGHT[1], LAMP_OFF)];
-    this.lamps.forEach((lamp, p) => {
-      const x = (p === 0 ? -1 : 1) * (SW / 2 + 0.152);
-      const rod = rounded(0.05, SH * 0.66, 0.024);
-      parts.add(loft(grow(rod, 0.016), [[0.004, 0, 0.9], [-0.003, 0.005, 1], [-0.015, 0.001, 0.2], [-0.03, 0.001, 0.1]], { cap: true }), blasted(), x, cy, 0.0005);
-      parts.add(loft(rod, [[0, 0, 0.25], ...arc(-0.024, 0, 0.024, 0, 88, 8, 1, 0.8).map(([d, z], i): [number, number, number] => [d, z, 0.3 + (0.7 * i) / 8])], { cap: true }), lamp.material, x, cy, 0.003);
-      parts.screws([[x, cy + SH * 0.41], [x, cy - SH * 0.41]], 0.03, graphite(), steel());
-    });
-
-    // what carries it: a steel tube along the table's back edge, and three hinges clamped on it
-    const barrel = (r: number, len: number, x: number, mat: THREE.Material): void => {
-      parts.add(finish(new THREE.CylinderGeometry(r, r, len, 36)).rotateZ(Math.PI / 2), mat, x, HINGE.y, HINGE.z);
-    };
-    barrel(0.062, W - 1.7, 0, steel());
-    for (const x of [-(W - 1.7) / 2, (W - 1.7) / 2]) barrel(0.085, 0.07, x, brass());
-    for (const x of [-6.2, 0, 6.2]) {
-      barrel(0.12, 0.3, x, brass());
-      for (const s of [-1, 1]) {
-        const cheek = loft(rounded(0.4, 0.66, 0.15), [[0, -0.07, 0.8], ...arc(-0.014, -0.014, 0.014, 0, 90, 4)], { cap: true });
-        const other = loft(rounded(0.4, 0.66, 0.15), [[0, -0.07, 0.8], ...arc(-0.014, -0.014, 0.014, 0, 90, 4)], { cap: true }).rotateY(Math.PI);
-        parts.add(cheek.rotateY(Math.PI / 2), graphite(), x + s * 0.2 + 0.035, HINGE.y - 0.06, HINGE.z);
-        parts.add(other.rotateY(Math.PI / 2), graphite(), x + s * 0.2 - 0.035, HINGE.y - 0.06, HINGE.z);
-      }
-      // the foot it stands on, behind the table
-      parts.add(loft(rounded(0.82, 0.3, 0.05), [[0, -0.34, 0.4], [0, -0.1, 0.8], ...arc(-0.02, -0.1, 0.02, 0, 90, 3)], { cap: true }), graphite(), x, -0.3, HINGE.z + 0.1);
-    }
-    parts.into(g);
-
-    scene.add(g);
+    scene.add(this.group);
     void Promise.all([ensureFonts(), ensureFaces()]).then(() => {
       this.ready = true;
       if (this.state) {
@@ -216,10 +178,16 @@ export class Backboard {
     });
   }
 
+  /** An inspection cut may land before the page's next microtask. */
+  inspect(state: BoardState, animate: boolean): void {
+    this.set(state, animate);
+    if (this.ready) this.flush();
+  }
+
   /** Something ran into the board at `at` (world): it rocks on its struts, and the display rings from that point. */
   hit(at: THREE.Vector3, tint: string): void {
     if (isReducedMotion()) return;
-    const turn = this.group.rotation;
+    const turn = this.body.rotation;
     gsap.killTweensOf(turn);
     gsap.fromTo(turn, { x: -LEAN - 0.03 }, { x: -LEAN, duration: 0.9, ease: 'elastic.out(1, 0.22)' });
     if (!this.shown || this.wave.running) return;
@@ -402,7 +370,7 @@ export class Backboard {
     body.addColorStop(1, lit ? 'rgb(0 0 0 / 0.22)' : 'rgb(0 0 0 / 0.3)');
     g.fillStyle = body;
     g.fillRect(x, y, w, h);
-    g.lineWidth = 5;
+    g.lineWidth = 6;
     const edge = g.createLinearGradient(0, y, 0, y + h);
     edge.addColorStop(0, lit ? 'rgb(255 255 255 / 0.42)' : 'rgb(255 255 255 / 0.12)');
     edge.addColorStop(0.35, 'rgb(255 255 255 / 0.04)');
@@ -410,6 +378,12 @@ export class Backboard {
     g.strokeStyle = edge;
     g.beginPath();
     g.roundRect(x, y, w, h, r);
+    g.stroke();
+    // A brass hairline catches along the rim, clear of the icon.
+    g.lineWidth = lit ? 2.9 : 2;
+    g.strokeStyle = lit ? 'rgba(255,235,194,0.8)' : 'rgba(255,221,179,0.46)';
+    g.beginPath();
+    g.roundRect(x + 2, y + 2, w - 4, h - 4, r - 2);
     g.stroke();
     g.restore();
   }
@@ -443,6 +417,7 @@ export class Backboard {
       e.addColorStop(1, blend(SEAT_LIGHT[p], '#000000', 0.3));
       this.box(g, ex, PAD, 24, h, (p === 0 ? [30, 0, 0, 30] : [0, 30, 30, 0]) as unknown as number, e);
     }
+    printSeat(g, x, PAD, w, h, p, lit, w !== SEAT_W);
     // its edge: it stands a little out of the display
     g.lineWidth = 4;
     const edge = g.createLinearGradient(0, PAD, 0, PX_H - PAD);
@@ -489,7 +464,7 @@ export class Backboard {
       const cx = p === 0 ? at(64) + i * (c + gap) : at(64) - c - i * (c + gap);
       const on = s.slots[i];
       this.cell(g, cx, y, c, c, 18, on ? (lit ? '#EDE7DA' : SEAT_LIGHT[p]) : lit ? 'rgb(0 0 0 / 0.24)' : '#2A2D35', !!on);
-      drawIcon(g, CAT_ICONS[i] as IconName, cx + 12, y + 12, c - 24, on ? (lit ? SEAT[p] : '#FFFFFF') : lit ? 'rgb(255 255 255 / 0.62)' : '#80838C', 2.2);
+      drawIcon(g, CAT_ICONS[i] as IconName, cx + 12, y + 12, c - 24, on ? (lit ? SEAT[p] : '#FFFFFF') : lit ? 'rgb(255 255 255 / 0.9)' : '#AAAEB9', 2.3);
     }
     // what is left to use: the change, the swap
     const chip = (ic: IconName, n: number, k: number): void => {
@@ -560,7 +535,9 @@ export class Backboard {
       g.fillText(rule.text, x + 36, 128 + 21);
     }
     // the draft, draw by draw: each cell keeps the colour of who drew
-    this.cells(g, st.cells, cx, 244, Math.min(room, 1720), 44, 12);
+    const width = Math.min(room, 1720);
+    if (st.cells.length) printTrack(g, cx, 248, width, st.cells.length, 12, st.cells.indexOf('now'));
+    this.cells(g, st.cells, cx, 248, width, 48, 12);
   }
 
   private cells(g: CanvasRenderingContext2D, list: BoardCell[], cx: number, y: number, w: number, hh: number, gap: number): void {

@@ -3,6 +3,7 @@ import {
   abs, cos, dot, exp, float, fract, hash, instanceIndex, length, mix,
   positionLocal, sin, smoothstep, uniform, uv, vec2, vec3, vertexStage,
 } from 'three/tsl';
+import { DEVICE } from '../../../engine/device';
 import { renews } from '../../../engine/Temporal';
 import type { FxScope } from '../../VFXManager';
 import { SHOT_TIME } from './blocking';
@@ -103,11 +104,55 @@ function glass(fx: FxScope, time: F, rear: F, flash: F, amount: F) {
   return chips;
 }
 
+/** Water sheared off the rising spray. As the grip slips, the fine
+ * droplets lose their lift before the heavier dust does. Their trails
+ * follow the instantaneous velocity, with the brightest bead at the tip. */
+function rain(fx: FxScope, time: F) {
+  const mat = fx.track(new THREE.MeshBasicNodeMaterial({
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
+    forceSinglePass: true, blending: THREE.AdditiveBlending,
+  }));
+  const i = float(instanceIndex);
+  const a = hash(i.add(711)), depth = hash(i.add(173)), size = hash(i.add(981)).pow(2.4);
+  const scale = hash(i.add(327));
+  const sweep = hash(i.add(59));
+  const t = time.sub(SHOT_TIME.FAIL);
+  const fall = smoothstep(-0.88, 0.61, t);
+  const rate = scale.mul(0.984).add(0.533);
+  const phase = fract(hash(i.add(2147)).add(t.mul(rate)));
+  const drift = a.mul(1.34).sub(0.741);
+  const eddy = t.mul(2.17).add(sweep.mul(7.51));
+  const x = drift.sub(phase.mul(fall.mul(-0.263).add(0.153))).add(sin(eddy).mul(0.026));
+  const y = phase.mul(-1.058).add(0.593);
+  const z = depth.mul(-1.691).sub(0.022);
+  const streak = rate.mul(size.mul(0.0216).add(0.0076)).mul(fall.mul(0.73).add(0.377));
+  const tail = positionLocal.y.mul(streak);
+  const width = positionLocal.x.mul(size.mul(0.000813).add(0.000411));
+  const tilt = cos(eddy).mul(-0.058).div(rate).add(0.145).sub(fall.mul(0.249));
+  mat.positionNode = vec3(x.add(width).add(tilt.mul(tail)), y.add(tail), z);
+  const ray = exp(abs(x.add(0.111).sub(y.mul(0.413))).mul(-3.71));
+  const edge = cos(eddy.mul(4.137).add(y.mul(13))).abs().pow(21);
+  const blink = edge.mul(2.81).add(0.369);
+  const colour = mix(vec3(0.394, 0.626, 0.943), vec3(1.313, 0.849, 0.394), ray);
+  const fade = sin(phase.mul(Math.PI)).pow2().mul(size.mul(0.78).add(0.29));
+  const wet = smoothstep(-0.493, 0.648, t).mul(smoothstep(1.46, 1.33, t));
+  mat.colorNode = vertexStage(colour.mul(blink).mul(fade).mul(wet).mul(0.698));
+  const thin = smoothstep(0.5, 0.06, abs(uv().x.sub(0.5)));
+  const tip = exp(abs(uv().y.sub(0.117)).mul(-11)).mul(1.32);
+  mat.opacityNode = thin.mul(smoothstep(0.997, 0.042, uv().y)).mul(tip.add(0.436));
+  renews(mat, float(1));
+  const drops = fx.track(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, DEVICE.handheld ? 719 : 2131));
+  drops.frustumCulled = false;
+  drops.renderOrder = 5;
+  return drops;
+}
+
 export function createSpray(fx: FxScope, parent: THREE.Group) {
   const time = uniform(0), rear = uniform(0), flash = uniform(0), amount = uniform(0);
   const mist = spray(fx, time, rear, flash, amount);
   const shards = glass(fx, time, rear, flash, amount);
-  parent.add(mist, shards);
+  const drops = rain(fx, time);
+  parent.add(mist, shards, drops);
   const { STREET, FIST, BOOTS, RISE, REVERSE, IRIS, EYES, OPEN, CONTACT, PINCH, RELEASE, PUSH } = SHOT_TIME;
   const smooth = THREE.MathUtils.smoothstep;
   return (t: number) => {
@@ -121,6 +166,9 @@ export function createSpray(fx: FxScope, parent: THREE.Group) {
     rear.value = back ? 1 : 0;
     flash.value = pulse + wave;
     amount.value = back ? 1.27 : quiet * 0.37 + takeOff * 0.28 + 0.36 * ignition + 0.73 * pulse + 0.77 * wave;
+    const slipping = smooth(t, SHOT_TIME.FAIL - 0.76, SHOT_TIME.FAIL + 0.5) * (1 - smooth(t, RELEASE - 0.226, RELEASE));
+    amount.value *= 1 - 0.69 * slipping;
+    drops.visible = t >= SHOT_TIME.FAIL - 0.493 && t < RELEASE;
     mist.visible = amount.value > 0;
     shards.visible = back || (t > OPEN && (t < PINCH || t >= RELEASE));
   };

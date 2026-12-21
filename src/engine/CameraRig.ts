@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { panelBounds, PANEL_TOP, PEDESTAL } from './layout';
+import { panelBounds, PANEL_TOP, PEDESTAL, slotCenter, SLOT_WELL } from './layout';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 import { isReducedMotion, preferences } from './preferences';
 
@@ -62,6 +62,9 @@ export function resolvePose(name: PoseName, form: FormFactor = formFactor(), asp
     const base = PORTRAIT_POSES[name];
     const pose = (name === 'idle' || name === 'swap') && aspect ? portraitTablePose(name, aspect) : base;
     return { pose, fit: 1, frame: PORTRAIT_FRAME };
+  }
+  if (form === 'phone-landscape' && aspect && (name === 'idle' || name === 'swap')) {
+    return { pose: landscapeTablePose(name, aspect), fit: 1, frame: FRAME_ASPECT };
   }
   const own = form === 'phone-landscape' ? PHONE_LANDSCAPE_POSES[name] : undefined;
   return { pose: own ?? POSES[name], fit: fitWeight(name), frame: FRAME_ASPECT };
@@ -218,19 +221,53 @@ function portraitTablePose(name: 'idle' | 'swap', aspect: number): CameraPose {
   const edge = panelBounds(1).x1;
   const far = Math.atan((edge - x) / (y - PANEL_TOP));
   const near = Math.atan((-edge - x) / (y - PANEL_TOP));
-  // The rays to the two edges span atan(upper * k) + atan(lower * k), where k = tan(FOV / 2).
-  const span = Math.tan(far - near);
-  const sum = upper + lower;
-  const k = (2 * span) / (sum + Math.sqrt(sum * sum + 4 * upper * lower * span * span));
+  const k = frameBetween(far, near, upper, lower);
   const aim = far - Math.atan(upper * k);
   return { position, target: [x + y * Math.tan(aim), 0, 0], fov: THREE.MathUtils.radToDeg(2 * Math.atan(k)) };
 }
 
+/** The rays to the two edges span atan(upper * k) + atan(lower * k), where k = tan(FOV / 2). */
+function frameBetween(far: number, near: number, upper: number, lower: number): number {
+  const span = Math.tan(far - near);
+  const sum = upper + lower;
+  return (2 * span) / (sum + Math.sqrt(sum * sum + 4 * upper * lower * span * span));
+}
+
 /**
- * Phone landscape keeps the desktop poses except the final swap: its sheet holds faces, names and matchups and stands
- * taller than the one-row dock, so the table moves up and shrinks a little (both rows of slots between the masthead
- * and the sheet: ≈ 95–205 px on 667 × 375, ≈ 99–212 px on 844 × 390).
+ * On a short landscape phone the bottom row can slip behind the drawer
+ * when it contains portraits. Preserve the authored lens where possible.
+ * Tilt first, then widen only enough to clear both edges of the playing area.
+ * Use the largest sheet for the pose so picking never pushes the camera.
  */
+function landscapeTablePose(name: 'idle' | 'swap', aspect: number): CameraPose {
+  const base = PHONE_LANDSCAPE_POSES[name] ?? POSES[name];
+  if (typeof window === 'undefined') return base;
+  const h = window.innerHeight;
+  const root = getComputedStyle(document.documentElement);
+  const inset = (side: string) => parseFloat(root.getPropertyValue(`--table-safe-${side}`)) || 0;
+  const compact = h * aspect - inset('left') - inset('right') < 765;
+  const dock = name === 'swap' ? 178 : compact ? 149 : 133;
+  const top = 72 + inset('top');
+  const bottom = dock + inset('bottom');
+  const height = Math.max(h, top + bottom + 60);
+  const upper = 1 - (2 * top) / height;
+  const lower = 1 - (2 * bottom) / height;
+  const [, y, z] = base.position;
+  const [, ty, tz] = base.target;
+  const aim = Math.atan((z - tz) / (y - ty));
+  // Allow for the top of a raked slab at the back and the brass rim at the front.
+  const lip = SLOT_WELL.H / 2 + 0.12;
+  const far = Math.atan((z - slotCenter(1, 0).z + lip) / (y - 0.26));
+  const near = Math.atan((z - slotCenter(1, 4).z - lip) / (y - PANEL_TOP));
+  const scale = Math.max(1, FRAME_ASPECT / aspect);
+  const lens = Math.tan(THREE.MathUtils.degToRad(base.fov) / 2) * scale;
+  if (aim <= near + Math.atan(lower * lens) && aim >= far - Math.atan(upper * lens)) return base;
+  const k = Math.max(lens, frameBetween(far, near, upper, lower));
+  const pitch = THREE.MathUtils.clamp(aim, far - Math.atan(upper * k), near + Math.atan(lower * k));
+  return { ...base, target: [0, ty, z - (y - ty) * Math.tan(pitch)], fov: THREE.MathUtils.radToDeg(2 * Math.atan(k / scale)) };
+}
+
+/** The landscape swap starts higher to clear the row of faces and matchups. */
 const PHONE_LANDSCAPE_POSES: Partial<Record<PoseName, CameraPose>> = {
   swap: { position: [0, 13.5, 6.2], target: [0, -0.2, 1.3], fov: 47 },
 };
@@ -332,6 +369,9 @@ export class CameraRig {
    */
   lensShift = 0;
   private shiftCur = 0;
+  private shiftUp = 0;
+  private readonly fitPoint = new THREE.Vector3();
+  private readonly fitRotation = new THREE.Quaternion();
   private shiftGlide: { from: number; to: number } | null = null;
   current: PoseName = 'idle';
   /** Dutch angle in radians (camera roll), tweened by `dutch()`. */
@@ -426,7 +466,7 @@ export class CameraRig {
     if (
       this.posed &&
       resized &&
-      formFactor() === 'phone-portrait' &&
+      formFactor() !== 'desktop' &&
       (this.current === 'idle' || this.current === 'swap')
     ) {
       this.reframe();
@@ -535,7 +575,7 @@ export class CameraRig {
       ty: p.target[1],
       tz: p.target[2],
       fov: p.fov,
-      fit,
+      fit: p.fit ?? fit,
       frame,
       ap: POSE_APERTURE.title,
     });
@@ -593,6 +633,30 @@ export class CameraRig {
     this.roll = f.roll ?? 0;
   }
 
+  /** Track between two marks after a cut. Keep the shot's fit and temporal
+   * history intact while the eye, aim and lens move on the same clock. */
+  track(from: Required<CameraPose>, to: Required<CameraPose>, u: number): void {
+    const mix = THREE.MathUtils.lerp, s = this.state;
+    s.px = mix(from.position[0], to.position[0], u);
+    s.py = mix(from.position[1], to.position[1], u);
+    s.pz = mix(from.position[2], to.position[2], u);
+    s.tx = mix(from.target[0], to.target[0], u);
+    s.ty = mix(from.target[1], to.target[1], u);
+    s.tz = mix(from.target[2], to.target[2], u);
+    s.fov = mix(from.fov, to.fov, u);
+    s.ap = mix(from.aperture, to.aperture, u);
+  }
+
+  /** Direct manipulation of a still life. Zoom optically, without moving through a
+   * cabinet or the deck. Pointer moves do not announce a new pose to the HUD. */
+  inspectView(yaw: number, pitch: number, magnification: number, reach = 1, height = 0): void {
+    this.lay.yaw = yaw;
+    this.lay.pitch = pitch;
+    this.lay.lens = magnification - 1;
+    this.lay.dolly = 1 - reach / magnification;
+    this.lay.ky = height;
+  }
+
   /** Back to the authored pose, level. */
   level(duration = 0.6, ease = 'power2.out'): void {
     this.frame({ roll: 0 }, { duration, ease });
@@ -626,7 +690,7 @@ export class CameraRig {
     this.fovPunch += delta;
   }
 
-  update(dt: number, t: number): void {
+  update(dt: number, t: number, lowerEdge?: { halfWidth: number; y: number; z: number; weight: number }): void {
     const calm = this.calm;
     // Keep the title still even if reduced motion is enabled halfway through a cut.
     if (this.attractTl && this.attractTl.paused() !== calm) {
@@ -737,6 +801,30 @@ export class CameraRig {
     let fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame);
     if (l.lens !== 0) fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) / (1 + l.lens)));
     fov += this.fovPunch * shake * (calm ? 0.3 : 1);
+    // In oblique close-ups the near side of the nameplate can leave the frame.
+    // Widen around a fixed line near the top of the slab. This keeps perspective,
+    // focus and the authored camera path intact, and does nothing in wide shots.
+    let up = 0;
+    if (lowerEdge && lowerEdge.weight > 0) {
+      const tan = Math.tan(THREE.MathUtils.degToRad(fov) * 0.5);
+      const inv = this.fitRotation.copy(this.camera.quaternion).invert();
+      const anchor = 0.82;
+      let scale = 1;
+      for (let side = -1; side <= 1; side += 2) {
+        const p = this.fitPoint.set(side * lowerEdge.halfWidth, lowerEdge.y, lowerEdge.z)
+          .sub(this.camera.position).applyQuaternion(inv);
+        if (p.z > -0.25) continue;
+        const bottom = p.y / (p.z * tan);
+        const width = Math.abs(p.x / (p.z * tan * this.camera.aspect));
+        if (bottom > 0.95) scale = Math.min(scale, (anchor + 0.95) / (anchor + bottom));
+        if (width > 0.95) scale = Math.min(scale, 0.95 / width);
+      }
+      if (scale < 1) {
+        scale = THREE.MathUtils.lerp(1, scale, lowerEdge.weight);
+        up = (1 - scale) * anchor * 0.5;
+        fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan / scale));
+      }
+    }
     if (Math.abs(this.camera.fov - fov) > 1e-4) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
@@ -755,12 +843,14 @@ export class CameraRig {
       this.shiftCur += (this.lensShift - this.shiftCur) * (1 - Math.exp(-dt * 4));
     }
     if (Math.abs(this.shiftCur - this.lensShift) < 1e-4) this.shiftCur = this.lensShift;
-    if (this.shiftCur !== prev || (this.shiftCur !== 0) !== (this.camera.view?.enabled ?? false)) {
+    const offset = Math.abs(this.shiftCur) >= 1e-4 || up >= 1e-5;
+    if (this.shiftCur !== prev || up !== this.shiftUp || offset !== (this.camera.view?.enabled ?? false)) {
+      this.shiftUp = up;
       // setViewOffset() forces aspect = fullWidth / fullHeight (1 here) and clearViewOffset() never restores it:
       // keep the viewport's aspect (the offset is in fractions of the frame, so the shift itself is unchanged)
       const aspect = this.camera.aspect;
-      if (Math.abs(this.shiftCur) < 1e-4) this.camera.clearViewOffset();
-      else this.camera.setViewOffset(1, 1, -this.shiftCur, 0, 1, 1);
+      if (!offset) this.camera.clearViewOffset();
+      else this.camera.setViewOffset(1, 1, -this.shiftCur, up, 1, 1);
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
     }

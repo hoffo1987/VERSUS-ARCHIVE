@@ -11,6 +11,9 @@ function join(parts: THREE.Mesh[], sameTransform: boolean): THREE.BufferGeometry
   const key = parts[0].geometry;
   const hit = joined.get(key);
   if (hit) return hit;
+  // The shadow pass builds the first material's colour node for its alpha. Machined
+  // pieces read the opening of the profile there, including on the joined proxy.
+  const needsAo = key.hasAttribute('ao');
   const geometry = mergeGeometries(parts.map(part => {
     const src = part.geometry;
     const copy = new THREE.BufferGeometry();
@@ -18,6 +21,10 @@ function join(parts: THREE.Mesh[], sameTransform: boolean): THREE.BufferGeometry
     const normal = src.getAttribute('normal');
     copy.setAttribute('position', sameTransform ? position : position.clone());
     copy.setAttribute('normal', sameTransform ? normal : normal.clone());
+    if (needsAo) {
+      const ao = src.getAttribute('ao') ?? new THREE.BufferAttribute(new Float32Array(position.count).fill(1), 1);
+      copy.setAttribute('ao', ao);
+    }
     if (src.index) copy.setIndex(src.index);
     else copy.setIndex(Array.from({ length: src.getAttribute('position').count }, (_, i) => i));
     return sameTransform ? copy : copy.applyMatrix4(part.matrix);

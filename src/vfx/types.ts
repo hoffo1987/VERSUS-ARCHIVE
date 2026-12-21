@@ -18,7 +18,8 @@ import type { FxScope, VFXManager } from './VFXManager';
  *    Never add lights to the scene; use fx.light(). Never allocate inside per-frame hooks.
  *  - Durations: archetypes 0.8–1.2 s; mythic cinematics are mini-cutscenes of 4.6–6.6 s (timeline time, built
  *    with the cutscene kit in ./cutscene: camera shots and hard cuts, letterbox, speed ramps, apparition, cut-in).
- *  - Play the character's own SFX (`character.vfx.sfxKey`) at the signature moment.
+ *  - Time sounds to the gesture. Personal entrances use a prop score and, where appropriate,
+ *    the archetype recording (`character.vfx.sfxKey`) at the signature moment.
  *  - Leave post/ambience/key light wherever you like: the director restores them afterwards.
  */
 export interface EntranceContext {

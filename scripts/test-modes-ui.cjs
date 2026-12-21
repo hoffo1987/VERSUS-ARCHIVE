@@ -3,58 +3,148 @@
  * Browser regression for all new tables. The rapid pass loads the actual UI and rules, with the
  * WebGL stage replaced by a clock so hundreds of decisions can use real buttons in a headless run.
  * --game uses the live renderer and title, including entrances, replays and exits.
+ * --studio isolates the cabinet. --graded enables the title LUT, --native allows WebGPU.
  */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const html = '<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div class="va-hud" id="hud"></div></body></html>';
 const fs = require('node:fs/promises');
 const args = process.argv.slice(2);
 const arg = (k) => args.includes(k) ? args[args.indexOf(k)+1] : undefined;
 const real = args.includes('--game');
-const screens = arg('--screens');
+const studio = !real && args.includes('--studio');
+const output = arg('--screens');
+let screens = output;
 const timeout = 120000;
 const errors = [];
 let server, browser, base;
 
+// Build one immutable copy of the decision screens in memory. All four viewport sizes and
+// all seats then load the same snapshot, without re-transforming the full renderer per tab.
+async function tableShell() {
+  const { build } = await import('vite');
+  const id = 'virtual:table-ui';
+  const built = await build({
+    logLevel: 'error',
+    plugins: [{ name:'table-test-entry', resolveId(k) { if (k===id) return '\0'+id; }, load(k) {
+      if (k==='\0'+id) return `
+        import '/src/style.css';
+        import '/src/ui/HUDController.ts';
+        import { ModeApp } from '/src/ui/modes/ModeApp.ts';
+        import { savedTableTicket } from '/src/net/tableTicket.ts';
+        import { plan } from '/src/game/modes/players.ts';
+        import { installFormFactor } from '/src/engine/formFactor.ts';
+        window.tableDeps = {ModeApp, savedTableTicket, plan, installFormFactor};
+        ${studio ? `
+          import * as T from 'three/webgpu';
+          import {bakeStudio} from '/src/engine/studio.ts';
+          import {Grade} from '/src/engine/grade/Grade.ts';
+          window.makeStudio=async () => {
+            const renderer=new T.WebGPURenderer({forceWebGL:${!args.includes('--native')},antialias:true});
+            renderer.toneMapping=T.AgXToneMapping;
+            renderer.toneMappingExposure=.7;
+            renderer.shadowMap.enabled=true;
+            renderer.shadowMap.type=T.PCFShadowMap;
+            await renderer.init();
+            const resize=()=>renderer.setSize(innerWidth,innerHeight);
+            resize();
+            window.addEventListener('resize',resize);
+            document.body.prepend(renderer.domElement);
+            bakeStudio(new T.PMREMGenerator(renderer));
+            const rm={renderer,canvas:renderer.domElement,quality:'high',
+              grading:${args.includes('--graded')?'new Grade()':'null'},cleanFrame:fn=>fn(),
+              get size(){return {width:innerWidth,height:innerHeight}},
+              render:(scene,camera)=>renderer.render(scene,camera)};
+            return rm;
+          };` : ''}`;
+    } }],
+    build: {write:false,copyPublicDir:false,cssCodeSplit:false,rolldownOptions:{input:id}},
+  });
+  const out = (Array.isArray(built)?built[0]:built).output;
+  const files = new Map(out.map(f=>['/'+f.fileName,f]));
+  const js = out.find(f=>f.type==='chunk' && f.isEntry);
+  const css = out.find(f=>f.fileName.endsWith('.css'));
+  const doc = html.replace('</head>','<link rel="stylesheet" href="/'+css.fileName+'"><script type="module" src="/'+js.fileName+'"></script></head>');
+  return { name:'table-test-page', configureServer(s) {
+    s.middlewares.use((req,res,next)=>{
+      const uri=req.url.split('?')[0], file=files.get(uri);
+      if(!file && uri!=='/modes-test') return next();
+      const type = !file ? 'text/html; charset=utf-8' : uri.endsWith('.js') ? 'text/javascript' :
+        uri.endsWith('.css') ? 'text/css' : uri.endsWith('.woff2') ? 'font/woff2' : 'application/octet-stream';
+      res.setHeader('content-type',type);
+      res.end(file ? file.code ?? file.source : doc);
+    });
+  } };
+}
+
 async function session() {
   base = arg('--base');
   if (!base) {
-    const {createServer} = await import('vite');
-    server = await createServer({
-      cacheDir: '.cache/modes/vite-ui',
-      server: { host: '127.0.0.1', port: 5348, watch: null, hmr: false },
-      logLevel: 'error',
-    });
-    await server.listen();
+    const {createServer, preview} = await import('vite');
+    if (args.includes('--preview')) {
+      assert.ok(real, 'The built game requires --game');
+      server = await preview({preview:{host:'127.0.0.1',port:5348},logLevel:'error'});
+    } else {
+      server = await createServer({
+        cacheDir: real ? '.cache/modes/vite2' : '.cache/modes/vite-ui',
+        // Vite drops a null watch option when merging the project config.
+        // A test run is immutable. Never subscribe to thousands of art files.
+        server: { host: '127.0.0.1', port: 5348, watch: { ignored: () => true }, hmr: false },
+        plugins: real ? [] : [await tableShell()],
+        optimizeDeps: real ? {} : { noDiscovery:true },
+        logLevel: 'error',
+      });
+      await server.listen();
+    }
     base = server.resolvedUrls.local[0];
   }
-  console.log('Interfaccia', real ? '3D' : 'DOM', base);
+  console.log('Interfaccia', real ? '3D' : studio ? 'Vetrina 3D' : 'DOM', base);
   browser = await chromium.launch({
     ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: process.env.CHROME_CHANNEL }),
     headless: true, timeout,
-    args: ['--disable-background-networking', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
-      '--autoplay-policy=no-user-gesture-required', ...(real ? ['--enable-gpu'] : ['--disable-gpu'])],
+    args: ['--disable-background-networking', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
+      '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader',
+      '--autoplay-policy=no-user-gesture-required', ...(real || studio ? (args.includes('--software') ?
+        ['--use-angle=swiftshader','--disable-gpu-watchdog'] : ['--enable-gpu']) : ['--disable-gpu'])],
   });
 }
 
 async function screen(width = 1366, height = 768, invite = '') {
-  const page = await browser.newPage({ viewport: {width, height}, isMobile: width <= 580, hasTouch: width <= 580 });
-  page.setDefaultTimeout(30000);
+  const page = await browser.newPage({
+    viewport: {width, height}, isMobile: width <= 580 || height <= 500, hasTouch: width <= 580 || height <= 500,
+    deviceScaleFactor: Number(arg('--dpr') ?? 1),
+    reducedMotion: !args.includes('--reduce') && (real || studio || args.includes('--motion')) ? 'no-preference' : 'reduce',
+  });
+  page.setDefaultTimeout(timeout);
+  page.on('crash', () => console.error('Browser terminato'));
+  if (real) page.on('console',m=>{ if(m.text().startsWith('[QA]')) console.log(m.text()); });
   page.on('pageerror', e => { console.error(e); errors.push(String(e)); });
   page.on('console', m => {
     if (m.type() === 'error' || m.text().includes('[Modalità]')) {
-      const problem = m.text().slice(0, 500);
+      const problem = [m.text().slice(0, 500),m.location().url].join(' ');
       console.warn(problem);
       errors.push(problem);
     }
   });
   page.on('response', r => { if (r.status()>=400 && r.url().startsWith(base)) errors.push(r.status() + ' ' + r.url()); });
-  await page.route(url => url.origin !== new URL(base).origin, route => route.abort());
+  await page.route(url => url.origin !== new URL(base).origin, route => {
+    // Keep this suite offline. Empty previews exercise MusicManager's local fallback.
+    const u = new URL(route.request().url());
+    if (u.hostname==='itunes.apple.com' || u.hostname.endsWith('.itunes.apple.com')) {
+      return route.fulfill({ status:200, headers:{'Access-Control-Allow-Origin':'*'}, body:u.pathname==='/lookup'?'{"results":[]}':'' });
+    }
+    return route.abort();
+  });
   if (real) {
-    const url = new URL('/?webgl&q=low&gfxdiag=noshadow,nopost,noprintwarm', base);
+    const url = new URL(args.includes('--graded') ? '/?webgl&q=medium' : '/?webgl&q=low&gfxdiag=noshadow,nopost,noprintwarm', base);
+    if (args.includes('--native')) url.searchParams.delete('webgl');
+    if (arg('--quality')) url.searchParams.set('q',arg('--quality'));
     if (invite) url.searchParams.set('table', invite);
     await page.goto(url.href, { waitUntil: 'commit', timeout });
-    await page.waitForFunction(() => window.__GAME?.ready, null, {timeout: 300000});
+    console.log('Caricamento del gioco');
+    await page.waitForFunction(() => window.__GAME?.ready, null, {timeout: 480000});
+    console.log('Gioco pronto', await page.evaluate(()=>window.__VA.backend));
     if (!invite) {
       await page.waitForTimeout(1200);
       await shot(page, 'titolo');
@@ -63,19 +153,30 @@ async function screen(width = 1366, height = 768, invite = '') {
     await page.waitForFunction(() => window.__VA.director.formats, null, {timeout});
     await page.evaluate(() => { window.table = window.__VA.director.formats; });
   } else {
-    await page.route('**/modes-test*', route => route.fulfill({ contentType:'text/html',
-      body:'<!doctype html><html lang="it"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div class="va-hud" id="hud"></div></body></html>' }));
-    await page.goto(new URL('/modes-test' + (invite ? '?table=' + invite : ''), base).href, {timeout});
+    // Load from the same real HTTP origin as the WebSocket server (Chromium local-network checks).
+    const root = server ? '/modes-test' : '/src/ui/modes/catalog.ts';
+    await page.goto(new URL(root + (invite ? '?table=' + invite : ''), base).href, {timeout});
+    await mountTable(page,invite);
+  }
+  console.log('Vista pronta',width,height);
+  return page;
+}
+
+async function mountTable(page,invite='') {
+    if (!server) await page.setContent(html);
     await page.evaluate(async (invite) => {
-      const {ModeApp} = await import('/src/ui/modes/ModeApp.ts');
-      const {savedTableTicket} = await import('/src/net/tableTicket.ts');
-      const {plan} = await import('/src/game/modes/players.ts');
-      await import('/src/style.css');
-      await import('/src/ui/HUDController.ts');
-      const {installFormFactor} = await import('/src/engine/formFactor.ts');
+      const { ModeApp } = window.tableDeps || await import('/src/ui/modes/ModeApp.ts');
+      const { savedTableTicket } = window.tableDeps || await import('/src/net/tableTicket.ts');
+      const { plan } = window.tableDeps || await import('/src/game/modes/players.ts');
+      if (!window.tableDeps) {
+        await import('/src/style.css');
+        await import('/src/ui/HUDController.ts');
+      }
+      const { installFormFactor } = window.tableDeps || await import('/src/engine/formFactor.ts');
       installFormFactor();
       const noop = () => {};
       const app = new ModeApp({
+        rm: await window.makeStudio?.(),
         audio: {play:noop},
         hud: {mountFormats: el=>document.querySelector('#hud').append(el),formatTitle:noop},
         sm: {rig:{goTo:noop},setTurn:noop,hazePulse:noop},
@@ -84,17 +185,55 @@ async function screen(width = 1366, height = 768, invite = '') {
       app.fast = true;
       window.table = app;
       window.plan = plan;
+      if(window.makeStudio) {
+        let last=0;
+        const frame=now=>{
+          if (now-last>app.frameInterval) {app.drawCabinet(now);last=now;}
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }
     }, invite);
-  }
-  return page;
 }
 
-const key = (page, k) => page.locator('[data-mx="'+k+'"]:visible').first().click();
+const click = async (target) => {
+  if (real || args.includes('--direct')) {
+    await target.waitFor({state:'visible'});
+    await target.evaluate(b=>b.click());
+  } else await target.click();
+};
+const key = (page,k) => click(page.locator('[data-mx="'+k+'"]:visible').first());
 async function shot(page, name) {
   if (!screens) return;
   await fs.mkdir(screens, {recursive:true});
   await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(470);
+  if ((studio || real) && name.startsWith('vetrina-')) {
+    await page.waitForFunction(() => {
+      const {cabinet} = window.table.exhibit;
+      return cabinet.arrive >= .998 && cabinet.format === window.table.lobby.format;
+    },null,{timeout});
+  }
+  if (real && await page.locator('.mx-page:visible .mx-specimen > div.mx-plate[data-specimen]:visible').count()) {
+    // The full-resolution portrait is printed asynchronously. Verify the cast
+    // instead of photographing the fast, flat print present during decoding.
+    await page.waitForFunction(() => {
+      const sheet = document.querySelector('.mx-specimen > div.mx-plate[data-specimen]');
+      const exhibit = window.table.exhibit;
+      return exhibit?.printed === sheet?.dataset.specimen && exhibit?.cabinet.cardAge >= .99;
+    },null,{timeout});
+  }
+  await page.waitForTimeout(name.startsWith('vetrina-') ? 650 : 470);
+  if (studio || real) {
+    const pocket = await page.evaluate(() => {
+      const marker = document.querySelector('.mx-page:not([hidden]) .mx-pocket:not([hidden])');
+      if (!marker || !marker.offsetWidth) return;
+      const r = marker.getBoundingClientRect();
+      const bar = marker.parentElement.querySelector('.mx-toolbar, .mx-lobby-head').getBoundingClientRect();
+      const page = document.querySelector('.mx-page');
+      return [r.top, bar.top - r.bottom, page.scrollHeight - page.clientHeight];
+    });
+    if (pocket) assert.ok(pocket[0] >= -1 && pocket[1] >= 0 && pocket[2] <= 1, name+' · vetrina mobile fuori area '+pocket);
+  }
   await page.screenshot({path: path.join(screens,name+'.jpg'), quality:92, timeout});
 }
 
@@ -106,7 +245,7 @@ const sections = {
 async function setup(page, f) {
   await key(page, sections[f]);
   const btn = page.locator('.mx-index-entry[data-format="'+f+'"]');
-  if (await btn.getAttribute('aria-pressed') !== 'true') await btn.click();
+  if (await btn.getAttribute('aria-pressed') !== 'true') await click(btn);
   await key(page,'setup');
 }
 async function status(page) {
@@ -134,7 +273,7 @@ async function catalog(page) {
 }
 
 /** Traverse the gameplay controls, including seat changes and private ballots, without calling Match.play. */
-async function playUI({max=800, stopAt=0, fixed=false, voteBoth=false}) {
+async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, moves}) {
   const app = window.table;
   const game = app.game;
   const f = game.options.format;
@@ -156,6 +295,12 @@ async function playUI({max=800, stopAt=0, fixed=false, voteBoth=false}) {
     input.dispatchEvent(new Event('input',{bubbles:true}));
   };
   const phases = {};
+  function firstChoice(seat) {
+    const choices = game.moves(seat);
+    const pick = choices.find(m=>m.t==='fight' || m.t==='pass') || choices.find(m=>m.t!=='back');
+    if (pick?.t === 'hint') return {...pick, text:'Zaffirissimo'};
+    return pick;
+  }
   const solved = ['popeye','peppino-spaghetti','mr-bean','homer-simpson','l-lawliet','usopp','mr-satan'];
   while (!game.end && journal.length < max) {
     if (app.stage.busy || cover.hidden) fail('Si attende lo spettacolo');
@@ -167,12 +312,36 @@ async function playUI({max=800, stopAt=0, fixed=false, voteBoth=false}) {
     const rect = cover.getBoundingClientRect();
     const overflow = cover.scrollWidth - cover.clientWidth;
     if (overflow > 1) fail('Scorrimento orizzontale di '+overflow);
+    if (!journal.length) {
+      const label=get('.mx-breadcrumb b');
+      const range=document.createRange();
+      range.selectNodeContents(label);
+      const bank=get('.mx-toolbar .mx-gauge');
+      const speed=get('.mx-speed').getBoundingClientRect().left;
+      let edge=speed;
+      if (bank?.getClientRects().length) {
+        const face=bank.getBoundingClientRect();
+        const diamond=1.25*parseFloat(getComputedStyle(bank).fontSize);
+        edge=face.left-diamond;
+        if (face.right+diamond>speed-1) fail('Indicatore di avanzamento coperto');
+      }
+      if (range.getBoundingClientRect().right>edge-1 || (!label.textContent.includes(' ') && range.getClientRects().length>1)) {
+        fail('Titolo della modalità coperto o spezzato');
+      }
+    }
+    const cards = [...cover.querySelectorAll('.mx-hand [data-card]')].map(b=>b.getBoundingClientRect());
+    for (const [i,r] of cards.entries()) for (const s of cards.slice(i+1)) {
+      if (Math.min(r.right,s.right)>Math.max(r.left,s.left)+1 && Math.min(r.bottom,s.bottom)>Math.max(r.top,s.top)+1) {
+        fail('Le carte della mano si sovrappongono');
+      }
+    }
     for (const b of cover.querySelectorAll('button:not(:disabled)')) {
+      if (b.classList.contains('mx-exhibit') && !b.getClientRects().length) continue;
       const r = b.getBoundingClientRect();
       if (r.x < rect.x-1 || r.right > rect.right+1 || r.height < 15) fail('Fuori schermo '+b.outerHTML.slice(0,130));
     }
-    if (stopAt && before >= stopAt) break;
-    let m = window.plan(game, seat);
+    if ((stopAt || until) && before >= stopAt && (!until || phase === until)) break;
+    let m = moves ? moves[before] : window.plan ? window.plan(game,seat) : firstChoice(seat);
     if (f === 'puzzle' && phase === 'puzzle' && fixed) {
       m = { t:'put', a:game.hand.findIndex(c=>c.id === solved[before]), b:before };
     } else if (voteBoth && phase === 'raise') m = { t:'raise' };
@@ -225,6 +394,13 @@ async function playUI({max=800, stopAt=0, fixed=false, voteBoth=false}) {
       default: action(m.t);
     }
     await Promise.resolve();
+    if (app.stage.busy) {
+      const skip = document.querySelector('.mx-stage [data-mx="skip"]');
+      if (!skip) fail('Comando Salta mancante');
+      skip.click();
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      if (app.stage.busy || cover.hidden) fail('Tavolo ancora nascosto dopo Salta');
+    }
     if (game.log.length !== before+1) fail('Comando ignorato '+ JSON.stringify(m));
     journal.push(m.t);
   }
@@ -234,24 +410,39 @@ async function playUI({max=800, stopAt=0, fixed=false, voteBoth=false}) {
     if (fixed && game.scores[0]!==7) fail('La soluzione 7–0 non vince');
     if (get('.mx-clue b')) fail('Testo interpretato come HTML');
   }
-  return {phases, log:journal.length, bouts:game.bouts.length, result:game.verdict?.title};
+  return {phases, log:game.log.length, bouts:game.bouts.length, result:game.verdict?.title};
+}
+
+async function nameSeats(page) {
+  if (!args.includes('--names')) return;
+  await page.locator('.mx-names .mx-input:enabled').evaluateAll(fields=>{
+    const names=['Capitano Michele','Fuoriclasse_2048','KnightsOfAurelia','Clara Da Meloria',
+      'Alessandro Russo','GioiaDelMondo_88','Thunderbolt 1986','LancillottoDelRe','Sabrina & Amiche','FiammaDiMezzodì'];
+    fields.forEach((input,i)=>{
+      input.value=names[i].slice(0,input.maxLength);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+  });
 }
 
 async function allModes(page) {
   const results = [];
-  for (const f of Object.keys(sections)) {
+  for (const f of arg('--formats')?.split(',') ?? Object.keys(sections)) {
     await setup(page,f);
+    if (real && !await page.evaluate(()=>window.table.fast)) await key(page,'speed');
     if (f==='pairs') await key(page,'silent');
     if (f==='market') { await key(page,'allin'); await key(page,'comeback'); }
-    if (f==='king' || f==='thrones' || f==='auction') {
+    if (f==='king' || f==='thrones' || f==='auction' || f==='bank' && args.includes('--names')) {
       while (await page.locator('[data-mx="more"]').isEnabled()) await key(page,'more');
     }
+    await nameSeats(page);
     await key(page,'start');
     if (f === 'survival') {
       for (const k of ['refresh','back']) await key(page,k);
-      await page.locator('[data-slot="0"]').click();
       await page.locator('[data-slot="3"]').click();
+      await page.locator('[data-slot="0"]').click();
       await key(page,'swap');
+      assert.equal(await page.evaluate(()=>window.table.game.log.at(-1)?.move.t),'swap');
       const team = () => page.evaluate(() => JSON.stringify([window.table.game.seed,window.table.game.crew.map(c=>c.id)]));
       const first = await team();
       await key(page,'menu'); await key(page,'exit'); await key(page,'resume');
@@ -259,7 +450,33 @@ async function allModes(page) {
     }
     if (await page.locator('[data-mx="unseal"]').count()) await key(page,'unseal');
     await shot(page, 'play-'+f);
-    const report = await page.evaluate(playUI, {fixed:f==='puzzle',voteBoth:f==='market'});
+    const policy = {fixed:f==='puzzle',voteBoth:f==='market'};
+    if (args.includes('--moments')) {
+      const steps = {
+        box:['take'], market:[3,'swap','raise','call','return'], pairs:['partner'],
+        raid:['formation'], puzzle:[4,'formation'], king:['attack','result'],
+        bank:['vote','result'], thrones:['bet'], auction:['award'], survival:['report','reward'],
+      };
+      for (const step of steps[f] || []) {
+        const stop = typeof step==='number' ? {stopAt:step} : {until:step};
+        const state = await page.evaluate(playUI,{...policy,...stop});
+        if (state.result) break;
+        console.log('Momento',f,step,await status(page));
+        await shot(page, f+'-'+step);
+        if (args.includes('--keys') && step === 'attack') {
+          await page.keyboard.press('2');
+          assert.equal(await page.locator('[data-card="1"]').getAttribute('aria-pressed'),'true');
+          await page.keyboard.press('1');
+        }
+        if (args.includes('--keys') && step === 'vote') {
+          await page.keyboard.press('a');
+          assert.equal(await page.evaluate(()=>window.table.game.log.at(-1)?.move.t),'vote');
+        }
+      }
+    }
+    const report = await page.evaluate(playUI,policy);
+    const width = await page.locator('.mx-page').evaluate(el=>el.scrollWidth-el.clientWidth);
+    assert.ok(width<3,'Podio '+f+' fuori dalla pagina di '+width+'px');
     console.log(f, JSON.stringify(report));
     results.push(report);
     if (f === 'auction') {
@@ -271,22 +488,629 @@ async function allModes(page) {
       await page.locator('.mx-recap > summary').first().click();
       await page.waitForSelector('.mx-expanded .mx-battle-detail');
     }
-    if (['box','raid','bank','survival','auction'].includes(f)) await shot(page,'fine-'+f);
-    await key(page,'book'); await key(page,'close-modal');
+    if (args.includes('--moments') || ['box','raid','bank','survival','auction'].includes(f)) await shot(page,'fine-'+f);
+    await key(page,'book');
+    const tabs = page.locator('.mx-overlay .mx-divider');
+    const count = await tabs.count();
+    if (args.includes('--moments') && ['auction','king','survival','pairs'].includes(f)) await shot(page,'registro-'+f);
+    if (args.includes('--keys') && f==='auction') {
+      for (const k of ['Tab','ArrowRight','Tab','End']) await page.keyboard.press(k);
+      assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true');
+      assert.equal(await page.evaluate(()=>document.activeElement?.dataset.review),'6');
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(()=>document.activeElement?.dataset.review),'0');
+      assert.equal(await page.locator('.mx-overlay .mx-rail [data-review][tabindex="0"]').count(),6);
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await page.evaluate(()=>document.activeElement?.dataset.review),'6');
+    }
+    for (let i=0;i<count;i++) {
+      await tabs.nth(i).click();
+      assert.equal(await tabs.nth(i).getAttribute('aria-pressed'),'true');
+      assert.equal(await page.locator('.mx-overlay .mx-folio:visible').count(),1);
+      assert.equal(await page.locator('.mx-overlay .mx-folio:visible').getAttribute('aria-label'),await tabs.nth(i).locator('span').textContent());
+      const spill = await page.locator('.mx-overlay').evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(spill < 3, 'Registro '+f+' pagina '+i+' fuori cornice di '+spill+'px');
+      if (i===1 && f==='auction') {
+        const cards=page.locator('.mx-overlay [data-review]');
+        assert.equal(await cards.count(),42);
+        assert.equal(await page.locator('.mx-overlay .mx-cost').count(),42);
+        if (args.includes('--moments')) await shot(page,'registro-rose');
+        const last=cards.last();
+        await last.evaluate(el=>el.scrollIntoView({block:'center'}));
+        const id=await last.getAttribute('data-specimen');
+        await last.click();
+        const scroll=await page.evaluate(()=>window.table.bookmark.scroll);
+        assert.equal(await page.locator('.mx-inspect > .mx-plate').getAttribute('data-specimen'),id);
+        if (real) await page.waitForFunction(id=>window.table.exhibit?.printed===id && window.table.exhibit.cabinet.cardAge>=.99,id,{timeout});
+        if (args.includes('--moments')) await shot(page,'registro-fascicolo');
+        await page.keyboard.press('Escape');
+        assert.equal(await tabs.nth(i).getAttribute('aria-pressed'),'true');
+        assert.ok(await last.evaluate((el,top)=>el===document.activeElement && Math.abs(el.closest('.mx-overlay').scrollTop-top)<2,scroll),
+          'Il registro ha perso il punto di lettura');
+      }
+    }
+    await key(page,'close-modal');
     await key(page,'again');
     await page.waitForSelector('.mx-state');
-    await key(page,'menu'); await key(page,'exit');
+    await key(page,'menu');
+    if (args.includes('--moments') && ['comeback','raid','survival','pairs','auction'].includes(f)) {
+      if (real || studio) await page.waitForFunction(()=>window.table.exhibit?.visible && !window.table.exhibit?.printed,null,{timeout});
+      await shot(page,'pausa-'+f);
+      const spill = await page.locator('.mx-overlay').evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(spill < 3, 'Menu '+f+' fuori cornice di '+spill+'px');
+    }
+    await key(page,'exit');
   }
   console.log('Partite complete',results.length,results.reduce((n,a)=>a.log+n,0),'decisioni');
+}
+
+/** Real renderer. Use the exposed controls to pass every bid and put each card in the first
+ * open slot. All six players get a team and the reveal plays without mocking the timeline. */
+async function highlightsTest(page, skip, waitIdle) {
+  for (const mode of ['auction','thrones']) {
+    await setup(page,mode);
+    while (await page.locator('[data-mx="more"]').isEnabled()) await key(page,'more');
+    await nameSeats(page);
+    if (!await page.evaluate(()=>window.table.fast)) await key(page,'speed');
+    await key(page,'start');
+    await page.evaluate(()=>{
+      const app=window.table;
+      const body=document.querySelector('.mx-page');
+      let n=0;
+      while (!app.game.end && n++<600) {
+        if (app.stage.busy) throw new Error('Rivelazione prematura');
+        const target = body.querySelector('[data-mx="unseal"]') ||
+          body.querySelector('[data-mx="pass"]') || body.querySelector('button[data-slot]');
+        if (!target) throw new Error('Manca una decisione in '+app.game.phase);
+        target.click();
+      }
+      if(!app.game.end) throw new Error('Girone bloccato');
+    });
+    const grid = mode === 'auction' ? '.mx-day-row' : '.mx-contender';
+    await page.waitForSelector(grid);
+    assert.equal(await page.locator(grid).count(),6);
+    if (mode === 'thrones') {
+      // Even if this draw only produced two-digit totals, reserve a full
+      // three-digit score and check the line box at the current font size.
+      assert.equal(await page.locator('.mx-contender > strong').first().evaluate(el => {
+        const probe = el.cloneNode();
+        probe.style.cssText = 'position:fixed;visibility:hidden;width:max-content';
+        probe.textContent = '108';
+        el.parentElement.append(probe);
+        const fits = probe.clientWidth <= el.clientWidth && getComputedStyle(el).whiteSpace==='nowrap';
+        probe.remove();
+        return fits;
+      }),true,'Tre cifre devono restare sulla stessa riga');
+    }
+    assert.equal(await page.evaluate(()=>{const el=document.querySelector('.mx-stage');return el.scrollWidth-el.clientWidth}),0);
+    await shot(page,mode==='auction'?'giornata':'trono');
+    await skip();
+    if (mode==='auction') {
+      await key(page,'watch-league');
+      await page.waitForSelector('.mx-day');
+      await page.keyboard.press('Space');
+      await page.waitForFunction(()=>document.querySelector('.mx-film-label')?.textContent.includes('Giornata 2'));
+      await skip();
+      await click(page.locator('[data-fixture="0"]'));
+      await key(page,'watch-fixture');
+      await page.waitForFunction(()=>window.__VA.sm.slabRoot.children.length >= 2);
+      await skip();
+      await page.waitForSelector('.mx-fixture[open]');
+    }
+    await waitIdle();
+    await key(page,'index');
+    console.log(mode,'· rivelazione a sei giocatori OK');
+  }
+}
+
+/** Replay the deterministic scenarios via real selections, with an exit in the middle of
+ * the first prize. Seed the opening save only. After that the game owns every saved move. */
+async function campaignTest(page) {
+  const {checkRules} = await import('./check-table-rules.mjs');
+  const {createServer} = await import('vite');
+  const api = await createServer({configFile:false, appType:'custom', logLevel:'error',
+    server:{middlewareMode:true,hmr:false,ws:false,watch:null}, optimizeDeps:{noDiscovery:true}});
+  let campaigns;
+  try { campaigns=await checkRules(name=>api.ssrLoadModule('/src/'+name+'.ts')); }
+  finally { await api.close(); }
+  for (const {seed,moves,success,lives} of campaigns) {
+    await page.evaluate(seed=>localStorage.setItem('va.survival.v1', JSON.stringify({v:1,seed,name:'Mira',moves:[]})),seed);
+    await key(page,'campaign');
+    await key(page,'resume');
+    const stopAt = moves.findIndex(m=>m.t==='reward') + 1;
+    if (stopAt) {
+      if (args.includes('--moments') && screens) {
+        await page.evaluate(playUI, {moves,stopAt:stopAt-1});
+        console.log('Ricompense',seed,await status(page));
+        await shot(page,'ricompense-'+seed);
+      }
+      await page.evaluate(playUI, {moves,stopAt});
+      await shot(page,'premio-'+seed);
+      await key(page,'menu'); await key(page,'exit'); await key(page,'resume');
+      assert.equal(await page.evaluate(()=>window.table.game.log.length),stopAt);
+    }
+    await page.evaluate(playUI,{moves});
+    const result = await page.evaluate(()=>{
+      const g=window.table.game;
+      return [g.verdict.success,g.lives,g.log.length,localStorage.getItem('va.survival.v1')];
+    });
+    assert.deepEqual(result,[success,lives,moves.length,null]);
+    if (success) await shot(page,'consiglio-finale');
+    await key(page,'index');
+  }
+  assert.equal(await page.evaluate(()=>Number(localStorage.getItem('va.survival.best'))),10);
+  console.log('Campagne complete · tutti i premi, rientro, eliminazione e vittoria al Consiglio OK');
+}
+
+async function stageTest(page) {
+  console.log('Banco · visione 3D');
+  const waitIdle = () => page.waitForFunction(()=> !window.table.stage.busy && !document.querySelector('.mx-page').hidden,null,{timeout});
+  const skip = async () => {
+    await page.waitForSelector('.mx-stage:not([hidden])',{timeout});
+    await key(page,'skip');
+    await waitIdle();
+  };
+  await setup(page,'bank');
+  await key(page,'laps-1');
+  if (await page.evaluate(()=> window.table.fast)) await key(page,'speed');
+  await key(page,'start');
+  // Never return the GSAP timeline from evaluate. It is thenable and the vault loops forever.
+  await page.evaluate(()=>{ window.__VA.gsap.globalTimeline.timeScale(2); });
+  for (let i=0;i<3;i++) {
+    console.log('Mano',i+1,await status(page));
+    if (i===1) {
+      await key(page,'speed');
+      await page.evaluate(()=>{ window.__VA.gsap.globalTimeline.timeScale(.3); });
+    }
+    await click(page.locator('[data-bank]').first());
+    for (let n=0;n<2;n++) {
+      await key(page,'unseal');
+      await click(page.locator('[data-card="'+n+'"]'));
+    }
+    if (i===0) {
+      console.log('Carte votate',await status(page));
+      await page.waitForFunction(()=>window.__VA.sm.slabRoot.children.length >= 2,null,{timeout});
+      await shot(page,'duello');
+      await waitIdle();
+      assert.equal(await page.evaluate(()=>window.__VA.sm.slabRoot.children.length),0);
+    } else if (i===1) {
+      await page.waitForSelector('.mx-stage.is-quick .mx-duel-seal');
+      assert.equal(await page.locator('.mx-stage .mx-fighter').count(),2);
+      await shot(page,'rapido');
+      await skip();
+      await key(page,'speed');
+      await page.evaluate(()=>{ window.__VA.gsap.globalTimeline.timeScale(2); });
+      await shot(page,'punteggio');
+    } else await skip();
+    if (i!==2) await key(page,'next');
+  }
+  await click(page.locator('.mx-recap > summary').first());
+  await key(page,'watch-0');
+  await skip();
+  await page.waitForSelector('.mx-final .mx-recap[open] [data-mx="watch-0"]');
+  await key(page,'book');
+  await click(page.locator('.mx-overlay .mx-recap > summary').first());
+  await click(page.locator('.mx-overlay [data-mx="watch-0"]'));
+  await skip();
+  await page.waitForSelector('.mx-overlay .mx-recap[open] [data-mx="watch-0"]');
+  await key(page,'close-modal');
+  await key(page,'index');
+  await setup(page,'puzzle');
+  await key(page,'start');
+  await page.waitForFunction(()=>window.__VA.entrance.active !== null && !!window.__VA.entrance.active,null,{timeout});
+  await shot(page,'ingresso');
+  await skip();
+  for(let i=0;i<7;i++) await click(page.locator('[data-slot="'+i+'"]'));
+  await key(page,'fight');
+  await page.waitForFunction(()=>window.__VA.sm.slabRoot.children.length >= 2,null,{timeout});
+  await page.waitForSelector('.mx-raid-meter');
+  await shot(page,'obiettivo');
+  await skip();
+  assert.ok(await page.locator('.mx-final').isVisible());
+  await key(page,'index');
+  if (args.includes('--highlights')) await highlightsTest(page,skip,waitIdle);
+  await key(page,'close-index');
+  await page.waitForFunction(()=>!window.__VA.director.formats && !window.__VA.entrance.active);
+  await page.waitForTimeout(1000);
+  await shot(page,'ritorno');
+  assert.equal(await page.locator('.mx').count(),0);
+  assert.equal(await page.locator('.va-formats-key').isVisible(),true);
+  assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
+  console.log('Titolo, scontro 3D integrale, interruzione, replay, ingresso boss e ritorno OK');
+}
+
+async function cpuTest(page) {
+  await setup(page,'box');
+  await key(page,'cpu-1'); await key(page,'start');
+  for(let i=0;i<15;i++) {
+    await page.waitForFunction(()=>window.table.game.end || window.table.game.actor===0);
+    if(await page.locator('.mx-final').count()) break;
+    const g = await page.evaluate(()=>window.table.game.phase);
+    if (g==='offer') await page.locator('[data-slot]').first().click();
+    else if (g==='take') await page.locator('[data-card="1"]').click();
+    else throw new Error('CPU · '+g);
+  }
+  assert.equal(await page.locator('.mx-final').count(),1);
+  await key(page,'index');
+  console.log('Pacco contro la CPU OK');
+}
+
+async function threeSeats(host, format) {
+  await setup(host,format);
+  if (format==='bank') await key(host,'laps-1');
+  await key(host,'online');
+  await host.locator('.mx-name input').fill('Nina');
+  await key(host,'start');
+  const code = await host.locator('[data-room-code]').textContent();
+  console.log('Stanza a tre',code);
+  await shot(host,'attesa-ospiti');
+  const a = await screen(390,844,code), b = await screen(1180,720,code);
+  const pages = [host,a,b];
+  for (const [i,client] of [a,b].entries()) {
+    await client.locator('.mx-room input').first().fill(['Luca','Sara'][i]);
+    await key(client,'enter');
+    await client.waitForFunction(()=>window.table.room?.seat >= 0);
+  }
+  await Promise.all(pages.map(c=>c.waitForSelector('.mx-play')));
+  return pages;
+}
+
+async function sealedTest(host) {
+  const pages=await threeSeats(host,'thrones');
+  const [a,b]=pages.slice(1);
+  const hidden=async (page,phase)=>{
+    await page.waitForSelector('.mx-wait[data-watch="'+phase+'"] .mx-live');
+    const privateContent=page.locator('.mx-page [data-specimen], .mx-page [data-slot], .mx-flight, .mx[data-card-camera]');
+    assert.equal(await privateContent.count(),0,'Carte rimaste sul tavolo dopo la conferma');
+  };
+  for(let turn=0;turn<8;turn++) {
+    const pick=async (c,slot)=>{
+      await c.waitForFunction(n=>{
+        const g=window.table.game;
+        return g.turn===n && !g.end && g.waiting.includes(window.table.room.seat);
+      },turn);
+      await click(c.locator('[data-slot="'+slot+'"]'));
+    };
+    const phase=turn===7?'bet':'deal';
+    await pick(host,turn===7?4:turn);
+    await hidden(host,phase);
+    await pick(a,turn===7?2:turn);
+    if(turn===0 || turn===7) {
+      await hidden(a,phase);
+      await host.waitForFunction(()=>window.table.game.locked.size===2);
+      assert.equal(await host.locator('.mx-wait .is-link').count(),2);
+      await shot(host,'attesa-'+phase);
+      await shot(a,'telefono-'+phase);
+      // The new book can inspect public rosters. Before the last bid, even
+      // complete teams must remain unavailable on the shared display.
+      await key(host,'book');
+      await host.waitForSelector('.mx-overlay .mx-book');
+      assert.equal(await host.locator('.mx-overlay [data-review], .mx-overlay [data-specimen], .mx-overlay .mx-rail').count(),0);
+      await key(host,'close-modal');
+      await hidden(host,phase);
+    }
+    await pick(b,turn===7?0:turn);
+  }
+  await Promise.all(pages.map(c=>c.waitForSelector('.mx-final')));
+  const results=await Promise.all(pages.map(c=>c.evaluate(()=>[window.table.game.scores,window.table.game.bets])));
+  assert.deepEqual(results[0],results[1]);
+  assert.deepEqual(results[0],results[2]);
+  assert.deepEqual(results[0][1],[4,2,0]);
+  await key(host,'index');
+  await a.close(); await b.close();
+  console.log('Sette Troni online · sette mani coperte, conferme e rivelazione delle puntate OK');
+}
+
+async function netTest(host) {
+  const pages=await threeSeats(host,'bank');
+  const [,a,b]=pages;
+  for (let i=0;i<3;i++) {
+    const banker=pages[i], players=pages.filter(c=>c!==banker);
+    await banker.locator('input[type="text"]').fill('Prendo A, davvero');
+    await banker.locator('[data-bank]').first().click();
+    await Promise.all(players.map(c=>c.waitForSelector('[data-card="1"]')));
+    await banker.waitForSelector('.mx-wait[data-watch="vote"] .mx-live');
+    assert.equal(await banker.locator('.mx-wait [data-specimen]').count(),2);
+    assert.equal(await banker.locator('.mx-wait [data-card]').count(),0);
+    if (!i) {
+      await shot(b,'voto-online');
+      await shot(banker,'banco-attesa');
+      const old = await b.evaluate(()=>window.table.game.seed);
+      await b.reload({ timeout });
+      if (real) {
+        await b.waitForFunction(()=>window.__GAME?.ready && !!window.__VA?.director.formats,null,{timeout:480000});
+        await b.evaluate(()=>{window.table=window.__VA.director.formats;});
+      } else await mountTable(b);
+      await b.waitForSelector('[data-card="1"]');
+      assert.equal(await b.evaluate(()=>window.table.game.seed),old);
+      assert.equal(await b.evaluate(()=>window.table.room.seat),2);
+    }
+    if (i===1) {
+      await players[0].locator('[data-card="0"]').click();
+      await banker.waitForFunction(()=>window.table.game.locked.size===1);
+      assert.match(await banker.locator('.mx-wait').innerText(),/1\/2 voti/);
+      await shot(banker,'banco-un-voto');
+      await players[1].locator('[data-card="1"]').click();
+    } else await Promise.all(players.map((c,n)=>c.locator('[data-card="'+n+'"]').click()));
+    if(i<2) await key(banker,'next');
+  }
+  await Promise.all(pages.map(c=>c.waitForSelector('.mx-final')));
+  const scores = await Promise.all(pages.map(c=>c.evaluate(()=>window.table.game.scores)));
+  assert.deepEqual(scores[0],scores[1]);
+  assert.deepEqual(scores[0],scores[2]);
+  await Promise.all(pages.map(c=>key(c,'again')));
+  await Promise.all(pages.map(c=>c.waitForSelector('.mx-state')));
+  await key(host,'menu'); await key(host,'exit');
+  await a.waitForSelector('.mx-room');
+  await b.waitForSelector('.mx-room');
+  await a.close(); await b.close();
+  console.log('Banco online · scelte simultanee, rientro, rivincita, abbandono OK');
+}
+
+async function tour(page) {
+  const subset=arg('--formats')?.split(',') ?? Object.keys(sections);
+  if(real || studio) await page.waitForSelector('.mx[data-lit] .mx-exhibit');
+  for (const f of subset) {
+    await key(page,sections[f]);
+    const entry=page.locator('.mx-index-entry[data-format="'+f+'"]');
+    if(await entry.getAttribute('aria-pressed')!=='true') await click(entry);
+    const print=await entry.locator('img.mx-miniature').evaluate(async img=>{
+      await img.decode();
+      return [new URL(img.src).pathname,img.naturalWidth,img.naturalHeight];
+    });
+    assert.deepEqual(print,['/assets/modes/'+f+'.webp',236,200],'Miniatura sbagliata per '+f);
+    await page.evaluate(()=>document.querySelector('.mx-page').scrollTo(0,0));
+    await shot(page,'vetrina-'+f);
+    const view=await page.evaluate(()=>{
+      const el=document.querySelector('.mx-page');
+      const outside=[...el.querySelectorAll('button,h2,p')].filter(x=>{
+        const r=x.getBoundingClientRect();
+        return r.left<-1 || r.right>innerWidth+1;
+      });
+      const label=el.querySelector('.mx-cover-text h2');
+      const lines=Math.round(label.offsetHeight/parseFloat(getComputedStyle(label).lineHeight));
+      const spill=Math.max(0,label.scrollWidth-label.offsetWidth);
+      for (const tab of el.querySelectorAll('.mx-tabs > button > span')) {
+        const range=document.createRange();
+        range.selectNodeContents(tab);
+        if (range.getClientRects().length>1) throw Error('Collezione spezzata · '+tab.textContent);
+      }
+      return {edges:outside.map(x=>x.outerHTML.slice(0,90)),wide:el.scrollWidth-el.clientWidth,height:el.scrollHeight-el.clientHeight,lines,spill};
+    });
+    console.log(f,view);
+    assert.deepEqual(view.edges,[]);
+    assert.ok(view.wide<2);
+    assert.ok(view.lines<=3 && view.spill<=2,'Titolo fuori misura in '+f);
+    if(args.includes('--configure')) {
+      await key(page,'setup');
+      assert.equal(await page.locator('.mx-setup .mx-diagram[data-demo="'+f+'"]').count(),1);
+      assert.equal((await status(page))[3],0,'Configurazione troppo larga in '+f);
+      await shot(page,'postazioni-'+f);
+      if(f==='box' || args.includes('--manuals')){
+        await key(page,'guide');
+        await page.waitForSelector('.mx-instructions .mx-diagram[data-demo="'+f+'"]');
+        assert.equal(await page.evaluate(()=>{
+          const el=document.querySelector('.mx-dialog');
+          return el.scrollWidth-el.clientWidth;
+        }),0,'Regole troppo larghe in '+f);
+        await shot(page,f==='box'?'regole':'regole-'+f);
+        await key(page,'understood');
+      }
+      await key(page,'back');
+    }
+  }
+  await key(page,'join');
+  await shot(page,'stanza');
+  if (studio || real) {
+    const dial = page.locator('.mx-room input.mx-code');
+    for (const value of ['ABC','ABCDE','A','']) {
+      await dial.fill(value);
+      await page.waitForFunction(count=>{
+        const c = window.table.exhibit.cabinet;
+        return c.format==='access' && c.specimen?.result===count;
+      },value.length,{timeout});
+      if (value.length===5) await shot(page,'combinazione');
+    }
+  }
+  await key(page,'back');
+}
+
+async function keyboardTest(page) {
+  const active = page.locator('.mx-index-entry.is-picked');
+  for (const [key,mode] of [['ArrowDown','market'],['End','comeback'],['Home','box'],
+    ['ArrowRight','bank'],['ArrowUp','king'],['ArrowLeft','box']]) {
+    await page.keyboard.press(key);
+    assert.equal(await active.getAttribute('data-format'),mode);
+  }
+  await page.keyboard.press('Shift+?');
+  await page.waitForSelector('.mx-instructions .mx-diagram[data-demo="box"]');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.mx-setup');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.mx-index');
+  console.log('Tastiera · collezione, cassetti, manuale e ritorno OK');
+}
+
+/** Repeated round trips expose leaks that a single tour misses. Sample after
+ * the same entry each time, so geometric complexity never changes the baseline. */
+async function orbitTest(page) {
+  await page.waitForSelector('.mx[data-lit] .mx-exhibit');
+  const passes = Number(arg('--loops') ?? 2);
+  const mem = () => page.evaluate(() => {
+    const { memory } = window.table.exhibit.d.rm.renderer.info;
+    return [memory.geometries, memory.textures];
+  });
+  let baseline;
+  for(let n=0;n<passes;n++) {
+    for (const f of [...Object.keys(sections), 'box']) {
+      await key(page,sections[f]);
+      const entry = page.locator('.mx-index-entry[data-format="'+f+'"]');
+      if (await entry.getAttribute('aria-pressed')!=='true') await click(entry);
+      await page.waitForFunction(f => window.table.exhibit.cabinet.format === f, f, {timeout});
+      const calm = await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const grip = page.locator('.mx-exhibit').first();
+      const before = await page.evaluate(()=>window.table.exhibit.cabinet.target);
+      if (await page.evaluate(()=>navigator.maxTouchPoints>0)) await grip.tap();
+      else await grip.click();
+      const [target,action] = await page.evaluate(()=>{
+        const c = window.table.exhibit.cabinet;
+        return [c.target,c.action];
+      });
+      assert.ok(Math.abs((target-before)-(calm?Math.PI/2:Math.PI*2))<.001,
+        'Rotazione errata per '+f+' al giro '+(n+1)+' · '+before+' → '+target);
+      if (calm) assert.equal(action,1);
+      else assert.ok(action<1,'Animazione non avviata per '+f);
+      if (screens && n===0) await shot(page,'azione-'+f);
+    }
+    await key(page,'join');
+    await page.locator('.mx-code').fill('ABCDE');
+    await page.waitForFunction(()=>{
+      const {cabinet}=window.table.exhibit;
+      return cabinet.format==='access' && cabinet.specimen?.result===5;
+    },null,{timeout});
+    await key(page,'back');
+    await page.waitForFunction(()=>window.table.exhibit.cabinet.format==='box',null,{timeout});
+    if (!n) await reframeTest(page);
+    const now = await mem();
+    console.log('Giro',n+1,'· geometrie e texture attive',now);
+    if (baseline && studio) {
+      assert.ok(now[0] <= baseline[0]+1 && now[1] <= baseline[1]+1,'Risorse non liberate');
+    }
+    baseline ??= now;
+  }
+  if (studio) {
+    await page.evaluate(()=>window.table.destroy());
+    const after = await mem();
+    console.log('Vetrina smontata',after);
+    assert.ok(after[0]<baseline[0] && after[1]<baseline[1]);
+  } else {
+    await key(page,'close-index');
+    await page.waitForFunction(()=>!window.__VA.director.formats);
+    assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
+  }
+}
+
+/** Trigger a real layout change with the same renderer and active object. */
+async function reframeTest(page) {
+  const {width,height}=page.viewportSize();
+  for (const viewport of [{width:height,height:width},{width,height}]) {
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(({width,height})=>{
+      const {frame:f,marker,d}=window.table.exhibit;
+      if (!marker || !f || f.width!==width || f.height!==height) return false;
+      const anchor=marker.getBoundingClientRect(), canvas=d.rm.canvas.getBoundingClientRect();
+      return Math.abs(f.x+canvas.left-anchor.left-anchor.width/2)<1 &&
+        Math.abs(f.y+canvas.top-anchor.top-anchor.height/2)<1 && f.span>0;
+    },viewport,{timeout});
+    assert.equal(await page.locator('.mx-page').evaluate(el=>el.scrollWidth-el.clientWidth),0);
+  }
+  console.log('Rotazione dello schermo · pedana allineata');
+}
+
+async function cabinetTest(page) {
+  const waitForPrint=()=>page.waitForFunction(()=>{
+    const frame=window.table.exhibit?.cabinet;
+    return !!frame?.plate && frame.cardAge>=.99 && document.querySelector('.mx[data-card-camera] .mx-glass');
+  },null,{timeout});
+  await page.waitForSelector('.mx[data-lit] .mx-exhibit');
+  await shot(page,'vetrina-baule');
+  const grip=page.locator('.mx-exhibit').first();
+  const p=await grip.boundingBox();
+  await page.mouse.move(p.x+p.width*.4,p.y+p.height*.5);
+  await page.mouse.down();
+  await page.mouse.move(p.x+p.width*.7,p.y+p.height*.5,{steps:5});
+  await page.waitForFunction(()=>window.table.exhibit.cabinet.rotation>1);
+  await shot(page,'ruotata');
+  await page.mouse.up();
+  await page.mouse.move(10,10);
+  await page.waitForFunction(()=>{
+    const c=window.table.exhibit.cabinet;
+    return !c.dragging && Math.abs(c.rotation-c.target)<.035;
+  },null,{timeout});
+  const detent=await page.evaluate(()=>window.table.exhibit.cabinet.target*4/Math.PI);
+  assert.ok(detent>0 && detent<8 && Math.abs(detent-Math.round(detent))<.001);
+  await setup(page,'allin');
+  if(!await page.evaluate(()=>window.table.fast)) await key(page,'speed');
+  await key(page,'start');
+  await waitForPrint();
+  await shot(page,'lastra');
+  const printed = await page.evaluate(()=>window.table.exhibit.printed);
+  if (args.includes('--resize')) await reframeTest(page);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.mx-overlay .is-pause .mx-exhibit');
+  await page.waitForFunction(()=>!window.table.exhibit.cabinet.plate && !document.querySelector('.mx[data-changing]'));
+  await key(page,'resume');
+  await waitForPrint();
+  assert.equal(await page.evaluate(()=>window.table.exhibit.printed),printed);
+  await key(page,'inspect');
+  await waitForPrint();
+  await shot(page,'fascicolo');
+  await click(page.locator('.mx-inspect .mx-glass'));
+  await page.waitForFunction(()=>Math.abs(window.table.exhibit.cabinet.rotation-Math.PI)<.04);
+  await shot(page,'rovescio');
+  await key(page,'watch-intro');
+  await page.waitForSelector('.mx-stage [data-mx=skip]');
+  await key(page,'skip');
+  await waitForPrint();
+  await key(page,'close-modal');
+  await key(page,'reroll');
+  await waitForPrint();
+  await click(page.locator('button[data-slot]').first());
+  await waitForPrint();
+  await key(page,'menu'); await key(page,'exit');
+  await setup(page,'market'); await key(page,'start');
+  await shot(page,'mercato');
+  await key(page,'inspect');
+  await waitForPrint();
+  await key(page,'close-modal');
+  await page.waitForFunction(()=>!window.table.exhibit.cabinet.plate);
+  await key(page,'menu'); await key(page,'exit');
+  await key(page,'close-index');
+  await page.waitForFunction(()=>!window.__VA.director.formats);
+  assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
+  console.log('Vetrina, trascinamento, stampa fronte/retro, ingresso, nuova pesca e smontaggio OK');
 }
 
 async function main() {
   try {
     await session();
-    const page = await screen(Number(arg('--width') || 1366), Number(arg('--height') || 768));
-    await catalog(page);
-    if (!real) await allModes(page);
+    const sizes = arg('--matrix')?.split(',').map(p=>p.split('x').map(Number)) ??
+      [[Number(arg('--width') || 1366), Number(arg('--height') || 768)]];
+    for (const [i,[width,height]] of sizes.entries()) {
+      if (output && sizes.length>1) screens=path.join(output,width+'x'+height);
+      const page = await screen(width,height);
+      if (args.includes('--keys')) await keyboardTest(page);
+      if (args.includes('--sealed')) await sealedTest(page);
+      else if (args.includes('--orbit')) await orbitTest(page);
+      else if (args.includes('--cabinet')) await cabinetTest(page);
+      else if (args.includes('--tour')) await tour(page);
+      else if (real) {
+        await shot(page,'indice');
+        if (args.includes('--net-only')) await netTest(page);
+        else if (args.includes('--all')) {
+          await catalog(page);
+          await allModes(page);
+          if (!i && args.includes('--campaign')) await campaignTest(page);
+          await key(page,'close-index');
+          await page.waitForSelector('.va-formats-key');
+          assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
+        } else await stageTest(page);
+      } else {
+        if (!args.includes('--net-only')) {
+          await catalog(page);
+          await allModes(page);
+          if (!i) await campaignTest(page);
+          if (!i) await cpuTest(page);
+        }
+        if (!i && !args.includes('--local-only')) await netTest(page);
+      }
+      await page.close();
+    }
     assert.deepEqual(errors,[]);
+  } catch(e) {
+    console.error('Verifica interrotta', e);
+    throw e;
   } finally { await browser?.close(); await server?.close(); }
 }
 main().catch(e=>{ console.error(e); process.exitCode = 1; });

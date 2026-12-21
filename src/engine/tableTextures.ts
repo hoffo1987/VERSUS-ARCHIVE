@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 
 /**
- * PBR maps of the console table ("VERSUS ARCHIVE // CAVEAU 07" master pack, see docs/art-pack/), built into
- * public/assets/textures/table/ by scripts/build-table-textures.mjs. Local files only, loaded once.
+ * Local maps in public/assets/textures/table/, loaded once. scripts/build-table-textures.mjs processes
+ * the original master pack. The additional scans are documented under docs/art-pack/.
  *
  *   *Albedo            sRGB colour
  *   *Ahr   (tileable)  R = ambient occlusion, G = height, B = roughness (stretched to 0..1 over its own range)
@@ -12,12 +12,14 @@ import * as THREE from 'three/webgpu';
  */
 const DIR = '/assets/textures/table/';
 
-/** 'repeat' for the crops made seamless by the build script, 'mirror' for the knurl's regular pattern. */
+/** 'repeat' for seamless crops, 'mirror' for the knurl and mineral pattern. */
 type Wrap = 'repeat' | 'mirror' | 'clamp';
 
 const DEFS = {
   // Grayscale aggregate and pores, shared by the polished floor and the unfinished concrete.
   concrete: ['honed_concrete', false, 'mirror'],
+  // Blued plate, a monochrome reflectance and roughness variation in linear space.
+  tempered: ['tempered_steel', false, 'mirror'],
   chassisAlbedo: ['chassis_albedo', true, 'repeat'],
   chassisAhr: ['chassis_ahr', false, 'repeat'],
   creamAlbedo: ['cream_albedo', true, 'repeat'],

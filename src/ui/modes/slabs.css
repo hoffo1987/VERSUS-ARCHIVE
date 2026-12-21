@@ -1,0 +1,177 @@
+/* Domed glass, cut corners and foil. The parallel hand uses these light prints so
+   the cost of a seven-card deal is independent of the number of GPU slab shaders. */
+.mx-plate {
+  --alloy: color-mix(in srgb, var(--grade) 76%, #fff3da);
+  --low: color-mix(in srgb, var(--grade) 34%, #130d08);
+  --frame: linear-gradient(132deg, #fff5d5 1%, var(--grade) 16%, var(--low) 32%, var(--alloy) 50%, var(--low) 76%, var(--grade) 90%, #fff3da);
+  --specular: #ebebf4;
+  border-radius: clamp(5px,.7vw,10px);
+  background:
+    linear-gradient(134deg, #343338 3%, #1b1b1e 19%, #101113 45%, #222326 73%, #151419 90%) padding-box,
+    var(--frame) border-box;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 2px #121214, inset 0 0 0 3px var(--low), 0 0 0 1px #0f0d0a,
+    0 3px var(--low), 0 6px 0 -1px #0b0b0d, 0 11px 15px -4px #010102d9;
+  transform-origin: 50% 63%;
+  transition: translate .21s var(--ease-out), transform .36s var(--ease-out), filter .21s, box-shadow .22s;
+}
+.mx-plate[data-tier='mythic'] { --specular: #ffd362; }
+.mx-plate[data-tier='epic'] { --specular: #b6d2fb; }
+.mx-plate[data-tier='rare'] { --specular: #ffc696; }
+.mx-plate.is-sealed { border-color: var(--grade); }
+.mx-plate__seal { text-shadow: 0 1px 2px #000b; font-stretch: 105%; }
+.mx-plate__seal b { color: var(--alloy); }
+.mx-plate__art { border: 1px solid var(--low); }
+.mx-plate__art::after { box-shadow: inset 0 0 0 1px #fff5, inset 0 -16px 21px #170e1d40, inset 0 1px 5px #09060754; }
+.mx-plate__foot { text-shadow: 0 2px 2px #000a; padding-inline: .35em; }
+.mx-plate__foot small { color: color-mix(in srgb,var(--grade) 28%,#d1cdc6); }
+.mx-coating, .mx-glint, .mx-coating::before, .mx-coating::after {
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  inset: 0;
+}
+.mx-coating { z-index: 1; overflow: hidden; }
+.mx-glint { background: linear-gradient(111deg,transparent 28%, #fff5 46%, #fff2 48%, #fff4 51%,transparent 67%); translate: -150% 0; }
+.mx-coating::before {
+  content: '';
+  background: linear-gradient(123deg, #ffe9be0b, #fffcfa1a 26%, transparent 28%,#fff1 28.5%,transparent 38%, transparent 81%, #ffefce11);
+}
+.mx-coating::after {
+  content: '';
+  background: radial-gradient(circle at var(--beam-x,50%) var(--beam-y,0%),
+    #fff6, color-mix(in srgb,var(--specular) 16%,transparent) 27%, transparent 60%);
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity .19s;
+}
+.mx-plate.is-picked {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px #0a0a0e, inset 0 0 0 3px var(--grade), 0 0 0 2px #111014, 0 0 0 4px var(--accent),
+    0 6px var(--tone), 0 14px 22px -5px #000d, 0 0 28px color-mix(in srgb,var(--accent) 26%,transparent);
+}
+.mx-plate.is-picked .mx-plate__check { color: var(--ink); background: var(--accent); border: 1px solid #fff9; box-shadow: 0 0 0 2px #101114,0 4px 5px #0009; }
+.mx-flight {
+  z-index: 14;
+  position: fixed;
+  overflow: hidden;
+  pointer-events: none;
+  border: 2px solid var(--gold);
+  border-radius: 6px;
+  box-shadow: 0 12px 20px #0009, 0 0 20px color-mix(in srgb,var(--accent) 44%,transparent);
+}
+.mx-flight img { width:100%; height:100%; object-fit: cover; object-position: center 21%; }
+@media (hover: hover) {
+  .mx-plate.has-light:not(:has(.mx-glass)) {
+    transform: perspective(860px) rotateY(var(--tilt-y)) rotateX(var(--tilt-x));
+    z-index: 3;
+  }
+  .mx-plate.has-light .mx-coating::after { opacity: .8; }
+  .mx-plate[data-tier='mythic'].has-light .mx-coating::after {
+    background:
+      radial-gradient(ellipse at var(--beam-x) var(--beam-y), #fff6,transparent 61%),
+      conic-gradient(from 25deg at var(--beam-x) var(--beam-y), #ffc46116,#ffadf52f,#70ddff2f,#ffeb712f,#ffc46116);
+  }
+  button.mx-plate:hover { translate: 0 -5px; }
+}
+
+/* The magnifier holds a true SlabFactory print, including the sealed lower plate and the
+   reverse. Neither the empty window nor a late texture is allowed to expose another card. */
+.mx[data-lit] .mx-plate .mx-glass {
+  border-radius: inherit;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  visibility: hidden;
+}
+.mx[data-card-camera] .mx-plate:has(.mx-glass) {
+  box-shadow: none;
+  border-color: transparent;
+  background: none;
+  rotate: 0deg;
+  transform: none;
+  animation: none;
+  transition: none;
+}
+.mx[data-card-camera] .mx-plate:has(.mx-glass)::after,
+.mx[data-card-camera] .mx-plate:has(.mx-glass) > :not(.mx-glass) { opacity: 0 !important; }
+.mx[data-card-camera] .mx-plate .mx-glass { opacity: 1; visibility: visible; }
+.mx-glass .mx-orbit { display: none; }
+.mx[data-lit] :is(.mx-line,.mx-turn b) { text-shadow: 0 1px 3px #000, 0 0 6px #000a; }
+.mx[data-card-camera][data-view='play'] .mx-page {
+  background:
+    var(--grain-paper),
+    radial-gradient(ellipse calc(var(--span)*.31) calc(var(--span)*.435) at var(--ox) var(--oy), transparent 69%, #0c0d0f36 86%, #111214ed 122%,#101013f5 178%),
+    radial-gradient(ellipse at 92% 10%,color-mix(in srgb,var(--tone) 50%, transparent), transparent 56%);
+}
+.mx[data-card-camera][data-tray][data-view='play'] .mx-page {
+  background:
+    var(--grain-paper),
+    radial-gradient(ellipse calc(var(--span)*.547) calc(var(--span)*.517) at calc(var(--ox) - var(--span)*.115) var(--oy), transparent 67%,#0d0e1128 96%,#111213b3 128%,#111214cb 167%),
+    linear-gradient(90deg, transparent calc(var(--ox) + var(--span)*.228), #100f10df calc(var(--ox) + var(--span)*.38)),
+    radial-gradient(ellipse at 92% 10%,color-mix(in srgb,var(--tone) 50%, transparent), transparent 56%);
+}
+.mx:has(.mx-overlay:not([hidden]) .is-file) .mx-page { visibility: hidden; }
+.mx-overlay:has(.is-file) { background: var(--grain-paper), linear-gradient(125deg,#191714,#101114); }
+.mx[data-card-camera] .mx-overlay:has(.is-file) {
+  background: var(--grain-paper),
+    radial-gradient(circle calc(var(--span)*.5) at var(--ox) var(--oy), transparent 68%,#0a0b0e4f 87%,#0d0c0bdb 113%,#0c0d0ff2 166%);
+}
+.mx .mx-dialog.is-file {
+  width: min(100%,1080px);
+  padding: clamp(10px,2.1vw,30px);
+  background: none;
+  border: none;
+  box-shadow: none;
+  animation: none;
+}
+.mx-dialog.is-file > .mx-band { padding-right: max(0px,calc(72px - (100vw - 100%) * .5)); }
+.mx-inspect {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, .93fr) minmax(0,1.07fr);
+  gap: clamp(18px, 5vw, 81px);
+  padding-block: 4.5dvh;
+}
+.mx-inspect .mx-plate.is-large { width: min(100%,38dvh,420px); }
+.mx-file-copy {
+  display: grid;
+  justify-items: start;
+  gap: clamp(14px, 2.4dvh, 30px);
+  padding: clamp(18px,3vw,48px);
+  text-align: left;
+  border: 1px solid var(--brass);
+  border-radius: 7px;
+  background: var(--well);
+  box-shadow: inset 0 0 0 3px #1a1713, inset 0 0 0 4px #dca7654f,var(--lift);
+}
+.mx-file-copy .mx-identity { justify-content: start; gap: .4em; }
+.mx-file-copy .mx-fullname { width: 100%; font-size: clamp(24px, 3.18vw, 50px); font-weight: 850; line-height: 1; letter-spacing: -.03em; margin-bottom: .28em; }
+.mx-file-copy .mx-primary { justify-self: stretch; }
+.mx-file-copy .mx-quote { font-size: 1.24em; line-height: 1.44; color: var(--paper); }
+.mx-file-copy .mx-turn-note { display: none; }
+.mx[data-card-camera] .mx-turn-note { display: flex; gap: .54em; color: var(--paper-2); align-items: center; }
+@media (max-width: 700px) {
+  .mx-overlay:has(.mx-inspect) { padding: 8px; }
+  .mx-inspect { gap: 12px; padding-block: 0; }
+  .mx-file-copy { gap: 11px; padding: 16px; }
+  .mx-file-copy .mx-quote { font-size: 1.04em; }
+  .mx-plate.is-picked { box-shadow: inset 0 0 0 2px #0d0e10,0 0 0 2px var(--accent),0 4px 10px #0008; }
+}
+@media (max-width: 580px) {
+  .mx-inspect { grid-template-columns: minmax(0,1fr); gap: 3.6dvh; }
+  .mx-inspect .mx-plate.is-large { width: min(76%,26dvh,250px); }
+  .mx-file-copy { width: 100%; }
+}
+@media (max-height: 530px) and (min-width: 581px) {
+  .mx-inspect { padding-block: 0; }
+  .mx-file-copy { gap: 8px; padding: 16px; font-size: 12px; }
+  .mx-file-copy .mx-quote { font-size: 1em; }
+  .mx-inspect .mx-plate.is-large { width: min(90%,49dvh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx .mx-plate.has-light { transform:none; }
+}
+:root[data-reduce-motion] .mx .mx-plate.has-light { transform:none; }

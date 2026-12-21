@@ -1,0 +1,343 @@
+/* A title key beside Settings. It lives in the same safe area as the existing chrome. */
+.va-audio > .va-vault-key {
+  position: absolute;
+  right: calc(100% + 12px);
+  top: 0;
+  display: none;
+  min-height: 44px;
+}
+.va-vault-key > .va-ico { color: #efc47e; }
+.va-hud:has(.va-title:not(.va-hidden, .is-exiting, .va-title--lobby)):not(:has(.va-howto:not(.va-hidden))) .va-vault-key {
+  display: inline-flex;
+}
+.va-hud:has(.va-fs:not(.va-hidden)) .va-vault-key {
+  right: calc(100% + var(--hit) + 26px);
+}
+@media (width < 790px), (height < 500px) {
+  .va-audio > .va-vault-key { width: 44px; padding: 0; }
+  .va-vault-key > span { display: none; }
+}
+@media (width < 380px) {
+  :root[data-form='phone-portrait'] .va-hud:has(.va-fs:not(.va-hidden)) .va-title .va-rotate[data-place='title']:not(.va-hidden) {
+    max-width: calc(var(--hud-w) - 190px);
+    .va-rotate__icon { display: none; }
+    .va-rotate__main { white-space: normal; font-size: 12px; line-height: 1.08; }
+  }
+}
+
+/* A transparent native modal gives the viewer its own focus and gestures. */
+.va-hud[data-vault='1'] > :not(.va-vault) { visibility: hidden; }
+/* The modal must return focus synchronously, including with the 0.01ms
+ * reduced-motion visibility transition on the chrome. */
+.va-hud[data-vault='1'] > .va-audio { display: none; }
+dialog.va-vault {
+  --frame: clamp(12px, 2vmin, 24px);
+  --low: max(var(--frame), env(safe-area-inset-bottom, 0px));
+  --top: max(var(--frame), env(safe-area-inset-top, 0px));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #fff3da;
+  font-family: var(--ff);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+}
+.va-vault::backdrop { background: transparent; }
+.va-vault__veil,
+.va-vault__field,
+.va-vault__controls { position: absolute; inset: 0; }
+.va-vault__controls,
+.va-vault__veil { pointer-events: none; }
+.va-vault__veil { background: #08090c; opacity: 0; }
+.va-vault__field { cursor: grab; outline: none; touch-action: none; }
+.va-vault__field:active { cursor: grabbing; }
+.va-vault__controls[hidden] { display: none; }
+.va-vault__controls, .va-vault__player {
+  background: linear-gradient(180deg, #0303064a, transparent 12%, transparent 76%, #03030685);
+  --height: clamp(45px, 5.8vmin, 54px);
+  --edge: inset 0 1px 0 #f5dab841, inset 0 -3px 0 #100e0cd9, 0 4px 13px #05030374;
+}
+.va-vault .va-vault__key {
+  height: var(--height);
+  min-width: var(--height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  pointer-events: auto;
+  border: 1px solid #94827088;
+  border-radius: 9px;
+  background: linear-gradient(#2c3037, #15171c);
+  box-shadow: var(--edge);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 720;
+  line-height: 1.05;
+  letter-spacing: 0.008em;
+  touch-action: manipulation;
+}
+.va-vault .va-ico { width: 22px; height: 22px; }
+.va-vault .va-vault__key:is(.is-watch, .is-guide, .is-explore) {
+  color: #ffe2aa;
+  padding-inline: 12px;
+  border-color: #bf9a639e;
+  background: linear-gradient(#463928, #251e19);
+}
+.va-vault :is(.is-guide, .is-watch) .va-ico { width: 18px; height: 18px; }
+.va-vault[data-quiet] .va-vault__key:is(.is-watch, .is-guide) { display: none; }
+.va-vault[data-guided] .va-vault__field { cursor: pointer; }
+.va-vault__player:not([hidden]) {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  left: 50%;
+  bottom: var(--low);
+  transform: translateX(-50%);
+  padding: 5px;
+  max-width: calc(100% - var(--frame) * 2);
+  border: 1px solid #dcb98755;
+  border-radius: 12px;
+  background: linear-gradient(128deg, #111217ef, #101117cc);
+  box-shadow: var(--edge);
+  overflow: hidden;
+  --height: 44px;
+}
+.va-vault__progress {
+  height: 2px;
+  background: #ffe0ad;
+  transform-origin: left center;
+  position: absolute;
+  inset: auto 0 0;
+  box-shadow: 0 0 9px #ffae45af;
+}
+.va-vault__chapter {
+  flex: 1;
+  min-width: min(165px, 100vw - 175px);
+  padding: 2px 9px;
+  font-size: 15px;
+  font-weight: 720;
+  line-height: 1.12;
+  text-align: center;
+}
+.va-vault .va-vault__key.is-explore { white-space: nowrap; flex: none; }
+.va-vault__key.is-back {
+  position: absolute;
+  top: var(--top);
+  left: max(var(--frame), env(safe-area-inset-left, 0px));
+  padding: 0 15px;
+}
+.va-vault__tools {
+  display: flex;
+  gap: 9px;
+  position: absolute;
+  right: max(var(--frame), env(safe-area-inset-right, 0px));
+  top: var(--top);
+}
+.va-vault__nav {
+  position: absolute;
+  bottom: var(--low);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  gap: 5px;
+  border-radius: 13px;
+  background: linear-gradient(165deg, #313235, #151517 60%, #212329);
+  box-shadow: 0 0 0 2px #0e0e0fac, var(--edge);
+  border: 1px solid #b69a66ba;
+  pointer-events: auto;
+}
+.va-vault__caption {
+  display: grid;
+  padding: 3px 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+  width: clamp(196px, 19.2vw, 260px);
+  line-height: 1.19;
+  gap: 3px;
+  text-align: center;
+}
+.va-vault__folio { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.va-vault__folio .va-ico { width: 14px; height: 14px; color: #e0b97d; }
+.va-vault__number {
+  color: #e0b97d;
+  font: 600 11px/1.2 var(--ff-mono);
+  letter-spacing: 0.108em;
+  font-variant-numeric: tabular-nums;
+}
+.va-vault__name { font-weight: 770; font-size: clamp(17px, 1.28vw, 22px); letter-spacing: .01em; }
+.va-vault__key.is-prev .va-ico { transform: rotate(180deg); }
+.va-vault .va-vault__key.is-drive {
+  min-width: 114px;
+  color: #20170d;
+  border-color: #dfb86c;
+  background: linear-gradient(173deg, #f8e2ad, #c99b54);
+  box-shadow: inset 0 2px 0 #ffefc2a8, inset 0 -3px 0 #765429;
+}
+.va-vault .is-drive[aria-pressed='true'] {
+  background: linear-gradient(#b18851, #ffe6af);
+  box-shadow: inset 0 3px 3px #4e391e8a;
+}
+.va-vault__hint {
+  position: absolute;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  bottom: calc(var(--low) + var(--height) + 25px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  color: #fff6e2;
+  font-size: 13px;
+  line-height: 1.12;
+  font-weight: 620;
+  text-shadow: 0 2px 6px black, 0 1px 2px black;
+}
+.va-vault__hint span + span::before { content: '·'; margin-right: 10px; color: #f3c585; }
+.va-vault__hint .va-ico { width: 19px; height: 19px; }
+.va-vault__pinch { display: none; }
+@media (pointer: coarse) {
+  .va-vault__wheel { display: none; }
+  .va-vault__pinch { display: inline; }
+}
+/* Keep the heading visible when the numbered entries have to scroll. */
+dialog.va-vault__index {
+  width: min(912px, 100% - 24px);
+  max-width: none;
+  max-height: min(86%, 100% - 36px);
+  padding: 0;
+  margin: auto;
+  border-radius: 17px;
+  color: #fff3da;
+  background: linear-gradient(160deg, #36383c, #181a20 72%);
+  border: 1px solid #c6a877a3;
+  box-shadow: inset 0 1px #ffedc337, inset 0 -3px #0e0e10, 0 14px 74px #000b;
+  overflow: hidden;
+  --height: 44px;
+  --edge: inset 0 1px 0 #f5dab841, inset 0 -2px 0 #100e0cd9, 0 2px 5px #05030374;
+}
+.va-vault__index[open] { display: flex; flex-direction: column; }
+.va-vault__index::backdrop { background: #07080bd6; }
+.va-vault__index-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 18px 22px 15px;
+  border-bottom: 1px solid #ffc9784d;
+}
+.va-vault__index-head > div { margin-right: auto; }
+.va-vault__index-head h2 { margin: 3px 0 0; font: 760 clamp(20px, 3.2vw, 26px)/1.07 var(--ff); }
+.va-vault__entries {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 16px 18px 19px;
+  overflow: auto;
+  scrollbar-color: #e0b97d #13161c;
+  scrollbar-width: thin;
+  scroll-padding: 7px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  background: #07090d4a;
+}
+.va-vault__entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-height: 57px;
+  padding: 7px 12px;
+  color: #f0eee7;
+  background: linear-gradient(169deg, #313338, #202128);
+  border-radius: 7px;
+  border: 1px solid #9284777a;
+  box-shadow: var(--edge);
+  font: 650 16px/1.1 var(--ff);
+  touch-action: pan-y;
+}
+.va-vault__entry span {
+  font: 600 13px/1.6 var(--ff-mono);
+  color: #d2b37d;
+  border-right: 1px solid #d2b37d4f;
+  padding-right: 11px;
+}
+.va-vault__entry[aria-current='true'] {
+  border-color: #eec986;
+  background: linear-gradient(167deg, #f8e2ad, #c99b54);
+  color: #241e19;
+}
+.va-vault__entry[aria-current='true'] span { color: #593711; border-color: #59371177; }
+.va-vault__entry:focus-visible, .va-vault__caption:focus-visible { outline: 2px solid #ffedce; outline-offset: 2px; }
+@media (hover: hover) {
+  .va-vault__key:hover, .va-vault__entry:hover { filter: brightness(1.22); }
+  .va-vault__caption:hover { background: #ffda9312; }
+}
+@media (width < 880px) {
+  dialog.va-vault__index { width: min(524px, 100% - 24px); }
+  .va-vault__entries { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (width < 510px), (height < 595px) {
+  .va-vault__index-head { padding: 9px 12px; }
+  .va-vault__entry { gap: 7px; min-height: 45px; font-size: 14px; padding: 6px 8px; }
+  .va-vault__entry span { padding-right: 6px; font-size: 11px; }
+  .va-vault__entries { padding: 9px 10px 12px; gap: 6px; }
+}
+@media (width < 380px) {
+  .va-vault__entry { gap: 5px; font-size: 13px; padding: 5px; }
+  .va-vault__folio { gap: 4px; }
+  .va-vault__folio .va-ico { width: 11px; height: 11px; }
+}
+.va-vault .va-vault__key:active { box-shadow: inset 0 2px 5px #0e090780; }
+.va-vault__key:focus-visible { outline: 2px solid #fff3da; outline-offset: 3px; }
+@media (width < 525px), (height < 492px) {
+  dialog.va-vault { --frame: 9px; }
+  .va-vault .va-vault__key.is-watch { padding-inline: 0; }
+  .va-vault .is-watch span { display: none; }
+  .va-vault .va-vault__key.is-guide { padding-inline: 8px; gap: 3px; }
+  .va-vault__controls { --height: 44px; }
+  .va-vault__hint { font-size: 12px; bottom: calc(var(--low) + 66px); }
+  .va-vault__nav { gap: 4px; padding: 4px; }
+  .va-vault__caption { width: clamp(136px, 48vw, 180px); }
+  .va-vault__number { letter-spacing: 0.035em; font-size: 10px; }
+  .va-vault__name { font-size: 16px; }
+  .va-vault__key.is-back { padding-inline: 10px; }
+}
+@media (width < 460px) {
+  .va-vault__caption { width: clamp(134px, 100vw - 219px, 180px); }
+  .va-vault .va-vault__key.is-drive { min-width: 87px; gap: 3px; font-size: 14px; }
+  .va-vault .is-drive .va-ico { width: 18px; }
+}
+@media (width < 352px) {
+  .va-vault__chapter { font-size: 14px; padding: 2px 5px; }
+  .va-vault__index-head h2 { font-size: 17px; }
+  .va-vault__caption { width: clamp(110px, 100vw - 189px, 154px); }
+  .va-vault__name { font-size: 15px; }
+  .va-vault__number { letter-spacing: 0; font-size: 9px; }
+  .va-vault .va-vault__key.is-drive { min-width: 61px; }
+  .va-vault .is-drive .va-ico { display: none; }
+}
+@media (height < 482px) {
+  .va-vault__hint { display: none; }
+  .va-vault__nav { bottom: max(6px, env(safe-area-inset-bottom)); }
+}
+@media (width < 355px) {
+  .va-vault__hint .va-ico { display: none; }
+  .va-vault__hint { gap: 5px; font-size: 11px; }
+}

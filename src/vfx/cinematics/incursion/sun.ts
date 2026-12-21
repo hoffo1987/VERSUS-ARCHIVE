@@ -70,6 +70,25 @@ function sparks(fx: FxScope, time: F, power: F, push: F, portrait: F) {
   return cloud;
 }
 
+/** The same low sun as the street view, now almost screened by his hair.
+ * A finite disc behind the actor lets the moving wisps interrupt its edge. */
+function sunlight(fx: FxScope, gain: F) {
+  const mat = luminous(fx);
+  const p = uv().sub(0.5).mul(2);
+  const radius = length(p);
+  const end = smoothstep(0.994, 0.67, radius);
+  const disc = smoothstep(0.061, 0.043, radius);
+  const haze = exp(radius.mul(-7.281)).mul(1.05).add(exp(radius.mul(-2.87)).mul(0.129));
+  const streak = exp(abs(p.y).mul(-94)).mul(exp(abs(p.x).mul(-4.84)));
+  const air = vec3(2.431, 0.816, 0.131).mul(haze.add(streak.mul(0.662)));
+  mat.colorNode = air.add(vec3(11.9, 8.212, 4.391).mul(disc)).mul(gain).mul(end);
+  renews(mat, gain);
+  const sphere = fx.track(new THREE.Mesh(new THREE.PlaneGeometry(1.173, 1.173), mat));
+  sphere.position.set(-0.093, 0.137, -1.69);
+  sphere.renderOrder = -2;
+  return sphere;
+}
+
 export function createSun(fx: FxScope, parent: THREE.Group) {
   const time = uniform(0);
   const power = uniform(0);
@@ -79,26 +98,31 @@ export function createSun(fx: FxScope, parent: THREE.Group) {
   const burst = uniform(0);
   const heart = corona(fx, time, power, float(0.8), shine);
   heart.renderOrder = -1;
-  const portrait = uniform(0);
+  const portrait = uniform(0), rim = uniform(0);
+  const disc = sunlight(fx, rim);
   const dust = sparks(fx, time, burst, sweep, portrait);
   const left = corona(fx, time, pressure, float(0.2), float(1));
   const right = new THREE.Mesh(left.geometry, left.material);
   const flares = [left, right];
   const flux = createFlux(fx, parent, time);
-  parent.add(heart, left, right, dust);
+  parent.add(heart, left, right, dust, disc);
   return (t: number, heat: number, load: number, limbs: Emitter[] | null, push: number, lit = true, insert = false) => {
     const horizon = limbs === null;
     time.value = t;
     sweep.value = push;
+    rim.value = THREE.MathUtils.smoothstep(t, SHOT_TIME.FAIL + 0.564, SHOT_TIME.FAIL + 1.186)
+      * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.RELEASE - 0.063, SHOT_TIME.RELEASE));
+    disc.visible = rim.value > 0;
     power.value = horizon ? (insert ? 0.14 : lit ? 0.83 : 0) : 0.003 + heat * 0.038 + load * 0.061;
     portrait.value = THREE.MathUtils.smoothstep(t, SHOT_TIME.PINCH, SHOT_TIME.WEIGHT)
       * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.RELEASE - 0.1, SHOT_TIME.RELEASE + 0.57));
+    if (!horizon) power.value *= 1 - 0.642 * portrait.value;
     const gaze = THREE.MathUtils.smoothstep(t, SHOT_TIME.IRIS, SHOT_TIME.EYES)
       * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.OPEN - 0.16, SHOT_TIME.OPEN + 0.74));
     portrait.value = Math.max(portrait.value, gaze);
     pressure.value = flux(t, limbs, flares, load, push);
     shine.value = horizon ? 1.84 : 0.06;
-    burst.value = horizon ? (lit ? 0.17 : 0) : (heat + load) * (0.32 - 0.218 * portrait.value);
+    burst.value = horizon ? (lit ? 0.17 : 0) : (heat + load) * (0.32 - 0.276 * portrait.value);
     dust.visible = burst.value > 0;
     heart.visible = power.value > 0;
     const swell = THREE.MathUtils.smoothstep(t, SHOT_TIME.CONTACT, SHOT_TIME.RELEASE);

@@ -5,7 +5,7 @@ import {
 import { mulberry32 } from '../../../game/pool';
 import { fbm, n2 } from '../../../engine/noise';
 import type { FxScope } from '../../VFXManager';
-import { SHOT_TIME } from './blocking';
+import { counterSun, SHOT_TIME } from './blocking';
 import { district, fronts, planetMap } from './atlas';
 
 /**
@@ -38,8 +38,8 @@ export function createCountershot(fx: FxScope, city: THREE.Group) {
   const shafts = exp(abs(sunPath.x.add(sunPath.y.mul(0.32))).mul(-8)).mul(smoothstep(0.17, 0.55, uv().y));
   const pulse = sin(time.mul(11)).mul(0.12).add(0.86);
   const glow = smoothstep(0.24, 0.67, faded.r.sub(faded.b.mul(0.82))).mul(pulse);
-  sky.colorNode = faded.mul(vec3(1.05, 1.11, 1.25)).mul(1.38)
-    .add(vec3(2.2, 0.71, 0.17).mul(glow))
+  sky.colorNode = faded.mul(vec3(1.05, 1.11, 1.25)).mul(1.16)
+    .add(vec3(1.62, 0.671, 0.172).mul(glow))
     .add(vec3(0.82, 0.41, 0.15).mul(shafts).mul(faded.g.add(0.066)));
   set.add(new THREE.Mesh(borough(), sky));
 
@@ -71,11 +71,11 @@ export function createCountershot(fx: FxScope, city: THREE.Group) {
   const network = lights.mul(lights.mul(0.58).add(0.27)).mul(blocks.mul(1.38))
     .mul(deck.mul(-0.8).add(1));
   const cloud = mix(vec3(0.22, 0.36, 0.56), vec3(0.94, 0.68, 0.43), dawn)
-    .mul(day.mul(0.68).add(dawn.mul(0.56)).add(0.61));
-  const rim = mix(ice, fire.mul(2.75), dawn);
+    .mul(day.mul(0.548).add(dawn.mul(0.512)).add(0.487));
+  const rim = mix(ice, fire.mul(2.29), dawn);
   rock.colorNode = mix(diffuse, cloud, deck)
-    .add(vec3(1.32, 0.63, 0.24).mul(network).mul(2.6))
-    .add(rim.mul(gas.pow(3).mul(0.47).add(gas.pow(15).mul(2.76))))
+    .add(vec3(1.32, 0.63, 0.24).mul(network).mul(3.496))
+    .add(rim.mul(gas.pow(3).mul(0.26).add(gas.pow(15).mul(2.18))))
     .add(fire.mul(dawn.pow(2)).mul(gas.mul(0.24)));
   const globe = new THREE.Mesh(new THREE.SphereGeometry(9.39, 176, 112), rock);
   const alignment = new THREE.Quaternion().setFromUnitVectors(
@@ -88,7 +88,7 @@ export function createCountershot(fx: FxScope, city: THREE.Group) {
   }));
   const clearance = incidence.pow(2).oneMinus().max(0).sqrt().mul(1.12).sub(1);
   const alt = clearance.max(0);
-  air.colorNode = rim.mul(exp(alt.mul(-183)).mul(1.56).add(exp(alt.mul(-25)).mul(0.33)))
+  air.colorNode = rim.mul(exp(alt.mul(-222)).mul(1.21).add(exp(alt.mul(-34)).mul(0.232)))
     .mul(smoothstep(-0.002, 0, clearance)).mul(smoothstep(0.12, 0.068, alt));
   const atmosphere = new THREE.Mesh(globe.geometry, air);
   atmosphere.scale.setScalar(1.12);
@@ -102,9 +102,9 @@ export function createCountershot(fx: FxScope, city: THREE.Group) {
   const radius = length(xy).max(0.0001);
   const axis = xy.div(radius);
   const beam = exp(abs(xy.y.add(xy.x.mul(0.098))).mul(-109)).mul(exp(abs(xy.x).mul(-1.3)));
-  const halo = exp(radius.mul(-1.68));
+  const halo = exp(radius.mul(-2.586));
   const rays = smoothstep(0.02, 0.71, fbm(axis.mul(28).add(phase.mul(0.13))));
-  star.colorNode = vec3(1, 0.54, 0.198).mul(halo.mul(halo.mul(1.42).add(rays.mul(1.39)).add(0.22)))
+  star.colorNode = vec3(1, 0.54, 0.198).mul(halo.mul(halo.mul(1.37).add(rays.mul(1.98)).add(0.048)))
     .add(vec3(1, 0.74, 0.46).mul(beam.mul(1.83).add(exp(radius.mul(-19)).mul(12.7))));
   const light = new THREE.Mesh(new THREE.PlaneGeometry(9.8, 6.2), star);
   light.renderOrder = 3;
@@ -134,13 +134,12 @@ export function createCountershot(fx: FxScope, city: THREE.Group) {
     const { REVERSE, IRIS } = SHOT_TIME;
     set.visible = t >= REVERSE && t < IRIS;
     if (!set.visible) return;
-    const u = THREE.MathUtils.smoothstep(t, REVERSE - 0.35, IRIS + 0.68);
+    const u = counterSun(t, light.position);
     phase.value = u;
     time.value = t;
     globe.quaternion.copy(alignment);
     globe.rotateY(1.36 - u * 0.061);
-    globe.position.set(0.36, 11.54 - 0.65 * u, 4.12);
-    light.position.set(2.15, 2.28 - 0.56 * u, 4.84);
+    globe.position.set(0.36, 11.555 - 0.614 * u, 4.12);
     for (let i = 0; i < cinders.length; i++) {
       const c = cinders[i];
       const age = (t - REVERSE) * c.speed;

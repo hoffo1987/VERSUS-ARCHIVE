@@ -10,10 +10,12 @@ import { createDebris } from './incursion/debris';
 import { createFigure } from './incursion/figure';
 import { loadFoley } from './incursion/foley';
 import { createSpray } from './incursion/spray';
+import { createPuddles } from './incursion/puddles';
 import { createStreet } from './incursion/street';
 import { createEclipse } from './incursion/eclipse';
 import { createSun } from './incursion/sun';
 import { createWorlds } from './incursion/worlds';
+import { SETTLE } from './incursion/kinematics';
 import { performanceAt, SHOT_TIME } from './incursion/blocking';
 
 const { STREET, FIST, BOOTS, RISE, REVERSE, IRIS, EYES, IGNITION, OPEN, REACH, CONTACT, PINCH, WEIGHT, FAIL, RELEASE,
@@ -46,20 +48,31 @@ const props = cinematicProps((fx) => {
   const macro = new THREE.Group();
   room.add(space, city, macro);
   const worlds = createWorlds(fx, space);
+  const warm = (object: THREE.Object3D, graph: 'current' | 'normals' = 'current') => {
+    if (fx.isDisposed) return;
+    void fx.vfx.rm.precompile(object, fx.vfx.sm.scene, fx.camera, graph, true)
+      .catch((error) => console.warn('[golden-void] shader warm-up', error));
+  };
   // Let the first shot compile while the director stages the street.
   if (fx.vfx.onStageEffects) fx.vfx.onStageEffects([space]);
-  else void fx.vfx.rm.precompile(space, fx.vfx.sm.scene, fx.camera, 'current', true)
-    .catch((error) => console.warn('[golden-void] orbital warm-up', error));
+  else warm(space);
   const debris = createDebris(fx, city);
   const reverse = createCountershot(fx, city);
   const eye = createEye(fx, macro);
-  const avenue = createAvenue(fx, city);
-  const street = createStreet(fx, city);
-  const figure = createFigure(fx, city);
+  const paving = new THREE.Group();
+  city.add(paving);
+  const puddles = createPuddles(fx, paving);
+  const avenue = createAvenue(fx, city, paving, puddles.lamp.value);
+  const street = createStreet(fx, paving, puddles);
+  const figure = createFigure(fx, city, puddles.reflect);
   const spray = createSpray(fx, city);
   const sun = createSun(fx, room);
   const eclipse = createEclipse(fx);
-  return { room, space, city, macro, worlds, debris, reverse, eye, avenue, street, figure, sun, spray, eclipse };
+  // The head, hands, hair and cloth each deform independently in the
+  // opaque pre-pass. Stage them off camera, even on a prepared draw.
+  if (!fx.vfx.onStageEffects) warm(room);
+  if (fx.vfx.rm.ultra) warm(city, 'normals');
+  return { room, space, city, macro, worlds, debris, reverse, eye, avenue, street, figure, sun, spray, eclipse, warm };
 });
 
 const goldenVoid: CinematicDef = {
@@ -72,18 +85,9 @@ const goldenVoid: CinematicDef = {
   fn(ctx, tl) {
     const { fx, rest, slab, pedestalTop: p } = ctx;
     const c = cutscene(ctx, tl, { calibrated: 'canonical' });
-    const { room, space, city, macro, worlds, debris, reverse, eye, avenue, street, figure, sun, spray, eclipse } = props(fx);
-    // Standalone playback has no ShaderGate. Use the same sliced compiler
-    // while the camera is still on the table and on the two worlds.
+    const { room, space, city, macro, worlds, debris, reverse, eye, avenue, street, figure, sun, spray, eclipse, warm } = props(fx);
+    // Prime the landing during the unobstructed return to orbit.
     if (!fx.vfx.onStageEffects) {
-      // Keep the first pipeline by itself. The rest can be compiled during
-      // the approach. Never enqueue more draws for a skipped performance.
-      const warm = (object: THREE.Object3D) => {
-        if (fx.isDisposed) return;
-        void ctx.vfx.rm.precompile(object, ctx.sm.scene, fx.camera, 'current', true)
-          .catch((error) => console.warn('[golden-void] shader warm-up', error));
-      };
-      tl.call(() => warm(room), [], 0.21);
       tl.call(() => warm(slab.group), [], PUSH + 0.92);
       tl.call(() => warm(eclipse.set), [], PUSH + 1.33);
     }
@@ -98,9 +102,11 @@ const goldenVoid: CinematicDef = {
     const oldFocus = rig.focusDistance, oldAperture = rig.aperture;
     const shutter = ctx.vfx.rm.shutter;
     const exposure = shutter.strength;
+    const oldForeground = ctx.vfx.rm.holdForeground;
     let refocus = false;
     fx.onDispose(() => {
       shutter.strength = exposure;
+      ctx.vfx.rm.holdForeground = oldForeground;
       ctx.vfx.rm.setLens(oldFocus, 2, oldAperture);
     });
     tl.set(room, { visible: true }, 0);
@@ -109,6 +115,9 @@ const goldenVoid: CinematicDef = {
     fx.onUpdate((dt) => {
       const t = playhead.t;
       if (t <= 0) return;
+      // Keep subpixel hair in the focal plane during the close passes.
+      ctx.vfx.rm.holdForeground = (t >= STREET && t < FIST) || (t >= REVERSE && t < IRIS)
+        || (t >= EYES && t < OPEN) || (t >= WEIGHT && t < PUSH);
       // Shorten the exposure as the fingertips enter the foreground.
       // Preserve the player's blur setting, including a disabled shutter.
       shutter.strength = t >= WEIGHT && t < RELEASE ? exposure * 0.43 : exposure;
@@ -126,7 +135,7 @@ const goldenVoid: CinematicDef = {
       // Spread the initial settling over real steps instead of integrating
       // an entire gust on the first frame of the close-up.
       const pose = performanceAt(t);
-      const hands = t >= STREET - 0.69 && t < PUSH ? figure(t, pose) : null;
+      const hands = t >= SETTLE && t < PUSH ? figure(t, pose) : null;
       if (macro.visible) {
         eye(t);
         sun(t, 0, 0, null, 0, false);
@@ -174,7 +183,17 @@ const goldenVoid: CinematicDef = {
     }
     const mobile = aspect < 1;
     const portraitFit = THREE.MathUtils.clamp(aspect / 1.35, 0.44, 1);
-    const spread = Math.min(1, aspect / 1.38);
+    // Preserve the arc of the arms without driving a long lens through
+    // the pavement on a tall display. In portrait, share the extra field
+    // between focal length and dolly distance to show both heels as well.
+    const gate = Math.min(1, aspect / 1.38, 0.317 + 0.683 * smooth(aspect, 0.57, 1.04));
+    const safePitch = (d: number, y: number, angle: number) =>
+      Math.max(angle, THREE.MathUtils.radToDeg(Math.asin(Math.max(-1, (-1.47 - y) / d))));
+    function upward(d: number, fov: number, y: number, yaw: number, pitch: number, x: number) {
+      const dolly = d / gate ** 0.75;
+      const lens = Math.atan(Math.tan(fov * Math.PI / 360) / gate ** 0.25) * 360 / Math.PI;
+      return shot(dolly, lens, y, yaw, safePitch(dolly, y, pitch), 0, x);
+    }
     // The safe width for the palm and face is the narrow *visible* gate.
     // The macro study has to fill even the area behind the gallery drawer.
     const actionFit = THREE.MathUtils.clamp(aspect / 1.4, 0.32, 1);
@@ -198,11 +217,12 @@ const goldenVoid: CinematicDef = {
     // From his lowered gaze to the glove tightening below the hip.
     tl.call(() => fx.sfx('incursion_avenue', { volume: 0.39 }), [], STREET - 0.69);
     tl.call(() => fx.sfx('incursion_pulse', { volume: 0.45 }), [], FIST - 1.35);
-    cut(STREET, shot(1.16, 26 / portraitFit, -0.215, -24, 6, 0.123, -0.06, 0.963),
-      shot(0.97, 20 / portraitFit, -0.19, 9, -4, 0.13, 0, 1.26), FIST, 0.038, -0.025);
+    const cheek = THREE.MathUtils.smoothstep(aspect, 0.46, 1.5);
+    cut(STREET, shot(1.114, 23.1 / portraitFit, -0.211, -20.4, 8, 0.12, -0.061 - cheek * 0.034, 1.52),
+      shot(0.958, 17.29 / portraitFit, -0.209, -12.1, 4.1, 0.13, -0.049 - cheek * 0.035, 1.925), FIST, 0.019, -0.028);
     tl.call(() => fx.sfx('mythic_timestop', { rate: 0.64, volume: 0.22, duration: 2.19 }), [], STREET + 0.27);
     cut(FIST, shot(0.983, 24.2 / portraitFit, -1.014, -31, 4, 0.224, -0.219, 1.1),
-      shot(0.826, 17.7 / portraitFit, -0.845, -43, -14.2, 0.141, -0.117, 1.32), BOOTS - 0.22, -0.079, 0.063);
+      shot(0.805, 15.41 / portraitFit, -0.869, -46.6, -8.97, 0.146, -0.151, 1.71), BOOTS - 0.22, -0.079, 0.063);
     tl.call(() => fx.sfx('incursion_leather', { volume: 0.58 }), [], FIST + 0.16);
     tl.call(() => {
       fx.sfx('mythic_sword_draw', { rate: 0.48, volume: 0.14, duration: 1.16 });
@@ -226,8 +246,8 @@ const goldenVoid: CinematicDef = {
     // See what he sees. Carry the curve of the receding daylight through
     // the cut onto the cornea. Keep the cloth moving off camera.
     const rearFit = Math.max(0.65, narrow);
-    cut(REVERSE, shot(2.62 / rearFit, 43, 0.206, 173, -8, 0, -0.127),
-      shot(1.945 / rearFit, 38, 0.188, 184, -8, 0, -0.037), IRIS, 0.054, -0.012, 'sine.out');
+    cut(REVERSE, shot(2.62 / rearFit, 43, 0.206, 173, -8, 0, -0.099),
+      shot(1.978 / rearFit, 37.46, 0.187, 179.1, -8, 0, -0.008), IRIS, 0.054, -0.012, 'sine.out');
     tl.call(() => {
       fx.sfx('incursion_cloth', { volume: 0.61, pan: -0.24, delay: 0.07 });
       fx.sfx('mythic_thunder', { volume: 0.25, rate: 0.55, duration: 3.22 });
@@ -238,8 +258,10 @@ const goldenVoid: CinematicDef = {
     tl.call(() => fx.sfx('incursion_pulse', { volume: 0.62 }), [], IRIS + 1.11);
     tl.call(() => fx.sfx('mythic_charge', { rate: 0.77, volume: 0.35, duration: 3.77 }), [], EYES - 0.48);
     tl.call(() => fx.sfx('incursion_corona', { volume: 0.31 }), [], EYES + 0.06);
-    cut(EYES, shot(1.04, 21 / portraitFit, 0.203, -11, -3, 0.14, 0, 1.35),
-      shot(0.94, 12 / portraitFit, 0.236, 2, 0, 0.14, 0, 1.73), OPEN, -0.042, 0);
+    // Stay on the near eye while he turns into the light. The higher
+    // target halfway through the answer keeps the lips inside the gate.
+    cut(EYES, shot(1.032, 18.86 / portraitFit, 0.218, -12.1, -3.18, 0.143, -0.009, 1.457),
+      shot(0.821, 11.44 / portraitFit, 0.207, -20.4, -7.76, 0.125, 0.051, 1.67), OPEN, -0.064, -0.057);
     c.caption(IGNITION - 0.67, { speaker: 'Sentry', line: 'Tutti e due.', cps: 19, hold: 1.48 });
     tl.call(() => {
       fx.sfx('mythic_star', { rate: 1.09, volume: 0.41 });
@@ -248,13 +270,14 @@ const goldenVoid: CinematicDef = {
 
     // Weightless drift, then he has to lock both arms against the pressure.
     cut(OPEN, shot(2.84 / narrow, 34, -0.05, 19, -10),
-      shot(5.24 / fullFigure, 40, -0.562, -10, -1.6), REACH, -0.062, 0, 'power2.out');
+      shot(6.48 / fullFigure, 43.27, -0.965, -10.71, safePitch(6.48 / fullFigure, -0.965, -4.13)), REACH, -0.062, 0, 'power2.out');
     tl.call(() => {
       fx.flash(CORE, 0.072, 0.19);
       fx.sfx('card_whoosh', { rate: 0.52, volume: 0.48 });
       fx.sfx('vfx_aura', { volume: 0.36, rate: 0.73 });
     }, [], OPEN);
-    c.move(REACH, shot(4.52 / Math.max(0.47, Math.min(1, aspect / 1.18)), 43, -0.359, 4, -10.3), PINCH - REACH, 'sine.inOut');
+    const climb = 4.52 / THREE.MathUtils.clamp(aspect / 1.18, 0.47, 1);
+    c.move(REACH, shot(climb, 43, -0.359, 4, safePitch(climb, -0.359, -10.3)), PINCH - REACH, 'sine.inOut');
     tl.call(() => fx.sfx('mythic_charge', { rate: 1.14, volume: 0.51, duration: 2.14 }), [], REACH);
     c.ramp(CONTACT - 0.11, 0.44, { in: 0.1, hold: 0.29, out: 0.16 });
     tl.call(() => {
@@ -270,11 +293,12 @@ const goldenVoid: CinematicDef = {
     cut(PINCH, shot(12.66, 39, 0), shot(8.69, 32, 0), WEIGHT, 1.37, Math.PI / 2, 'sine.in');
     tl.call(() => fx.sfx('incursion_pressure', { volume: 0.39 }), [], PINCH - 0.49);
     tl.call(() => fx.sfx('mythic_void', { rate: 0.69, volume: 0.27, duration: 2.32 }), [], PINCH);
-    cut(WEIGHT, shot(1.28, 17.8 / actionFit, 0.139, -17, -2, 0.33, -0.255, 0.38),
-      shot(1.177, (16.1 + (1 - actionFit) * 2.45) / actionFit, -0.046, -11, -0.51, 0.352, -0.281, 0.59), FAIL, 0.048, -0.018, 'sine.inOut');
-    // Do not reset the lens as he loses his grip. Catch the arm on its
-    // way down, then push past it while the face turns back into the key.
-    c.move(FAIL, shot(1.041, 18.9 / portraitFit, -0.018, -13.1, -2.4, 0.122, -0.056, 1.23),
+    // Track his palm and the closest eye as a pair. Follow the wrist
+    // down, then pass it as the face turns back into the key.
+    const extraRoom = (1 - actionFit) * 4.7;
+    cut(WEIGHT, shot(1.136, (14.73 + extraRoom) / actionFit, 0.108, -17.4, -1.34, 0.317, -0.271, 0.29),
+      shot(1.113, (13.43 + extraRoom) / actionFit, -0.064, -14.5, -1.11, 0.362, -0.318, 0.38), FAIL, 0.052, -0.018);
+    c.move(FAIL, shot(0.991, (13.61 + extraRoom) / portraitFit, 0.014, -12.78, -1.04, 0.145, -0.049, 1.33),
       RELEASE - FAIL, 'sine.inOut');
     c.roll(FAIL, 0.025, RELEASE - FAIL, 'sine.inOut');
     tl.call(() => fx.sfx('incursion_corona', { volume: 0.49, pan: -0.29 }), [], WEIGHT - 0.41);
@@ -286,10 +310,11 @@ const goldenVoid: CinematicDef = {
       fx.sfx('mythic_wings', { rate: 0.61, volume: 0.45 });
       fx.sfx('vfx_cosmic', { rate: 0.89, volume: 0.52, duration: 1.86 });
     }, [], RELEASE);
-    const heelRoom = 0.242 * (1 - smooth(aspect, 0.46, 0.71));
-    cut(RELEASE, shot(3.08 / spread, 41, -0.035, 19, -10),
-      shot(1.928 / spread, 37.5, 0.512 - heelRoom, -4.1, -11.2), PUSH - 0.21, -0.054, 0);
-    c.move(PUSH - 0.21, shot(1.836 / spread, 37.4, 0.561 - heelRoom, -3.72, -11.5), 0.21, 'sine.out');
+    const heelRoom = 0.486 * (1 - smooth(aspect, 0.57, 0.835));
+    cut(RELEASE, upward(2.48, 42.4, 0.011, 14, -15.86, -0.046),
+      upward(1.839, 32.92, 0.481 - heelRoom, -4.75, -4.86, 0.014), PUSH - 0.46, -0.061, -0.041);
+    c.move(PUSH - 0.46, upward(1.587, 39.35, 0.58 - heelRoom, -11.37, -12.64, 0.022), 0.46, 'sine.inOut');
+    c.roll(PUSH - 0.46, -0.058, 0.46, 'sine.inOut');
 
     // The human silhouette is absent at this scale. Light reaches the cloud
     // decks, stops their approach, and runs over their surface in waves.

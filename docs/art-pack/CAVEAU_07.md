@@ -1,10 +1,19 @@
 # CAVEAU 07 · Tavolo e sala
 
+Questa pagina documenta la prima edizione. Per la versione attuale, le 24 viste e le dimostrazioni nel gioco, apri [Caveau 07 · Atelier](CAVEAU_07_ATELIER.md).
+
+![La consolle completa, con la porta del caveau sul fondo](renders/consolle.webp)
+
 Il quadrante centrale è il punto di partenza del disegno. I quattro indici a punta compaiono anche intorno ai numeri delle sedi. La porta sul fondo riprende la geometria della ghiera, divisa in due ante. I filetti di ottone proseguono dal piano al piede e sul pavimento.
+
+Queste due immagini sono render del gioco in Ultra a 2560 × 1440, con comandi e lastre nascosti. Nel menu orizzontale la seconda inquadratura mostra la struttura completa. [La sequenza](../../src/game/attract.ts) riserva più spazio alla colonna dei comandi sui telefoni. Con il movimento ridotto la camera resta ferma sulla ripresa iniziale.
+
+![La ghiera e i tre emettitori sul disco in acciaio](renders/quadrante.webp)
 
 ## Lettura durante la partita
 
 - Il rosso e il blu identificano i due lati. Le cifre avorio restano in ombra nelle sedi inattive. Sotto il puntatore la luce passa attraverso il vetro e illumina il circuito.
+- Il bordo luminoso segue il taglio del vetro. Sulle cifre e sulle sigle il trattamento antiriflesso attenua il riflesso del faro. La zona trattata ruota insieme alla stampa quando si gira il telefono.
 - In orizzontale, la sigla di ciascuna categoria porta lo stesso simbolo del tasto corrispondente. Sul telefono verticale il numero e la sigla sono affiancati per lasciare più spazio al testo.
 - Ogni lente di punteggio ha una sede brunita e un bordo satinato. Il vetro diffonde il riflesso dei due fari laterali per tenere distinti i punti accesi da quelli ancora liberi.
 
@@ -13,11 +22,24 @@ Il quadrante centrale è il punto di partenza del disegno. I quattro indici a pu
 | Parte | Implementazione |
 | --- | --- |
 | Piano e targhe | [tableGraphics.ts](../../src/engine/tableGraphics.ts) disegna solchi, stampa e smalti nelle coordinate del tavolo. Le feritoie e la giunzione tra le file delle sedi condividono le misure di [layout.ts](../../src/engine/layout.ts). |
+| Sedi | [SceneManager.ts](../../src/engine/SceneManager.ts) raccoglie i sette disegni dei vetri in un atlante e le sette incisioni in un secondo. I due lati condividono gli atlanti. Quattro chiamate di disegno sostituiscono le 28 precedenti. Selezione, evidenziazione della categoria e anteprima del valore si sovrappongono in modo indipendente. |
 | Metalli e vetri | [materials.ts](../../src/engine/materials.ts) regola spazzolatura, patina, ombre di contatto, riflessi e trasmissione della luce nei vetri. La scala di lettura viene calcolata nelle coordinate della ghiera mobile. |
 | Quadrante | [tableParts.ts](../../src/engine/tableParts.ts) separa il supporto fisso dalla corona dentata e dal pistone. Le bocche della fessura, la ghiera interna e i tre emettitori salgono con il disco. |
 | Scocca | [tableWorks.ts](../../src/engine/tableWorks.ts) costruisce il profilo dei bordi, le maniglie, le guance inclinate e la griglia del piede. I pezzi fissi sono raggruppati per finitura. |
-| Sala | [vault.ts](../../src/engine/vault.ts) riunisce i profili della porta, i ritorni laterali e i corpi illuminanti. [archive.ts](../../src/engine/archive.ts) gestisce i cassetti istanziati. |
+| Sala | [vault.ts](../../src/engine/vault.ts) riunisce i profili della porta, i ritorni laterali e i corpi illuminanti. [archive.ts](../../src/engine/archive.ts) usa le dimensioni effettive degli schedari per saltare interi gruppi di cassetti fuori inquadratura. |
 | Pavimento | Il materiale calcola le intersezioni del raggio riflesso con i piani della consolle e dei pilastri. La superficie interrompe i riflessi in corrispondenza delle fughe e dei pori. Le luci seguono l'oscuramento della sala senza ulteriori fari dinamici. |
+
+## Verifica in partita
+
+Lo [script di prova](../../scripts/test-table.cjs) richiede Chrome e [Playwright configurato per gli script del progetto](../../README.md). Avvia un'anteprima locale della build, entra in partita, proietta i 14 punti di selezione e controlla aggancio, segnapunti e incisioni. Il profilo telefono simula sia lo schermo verticale sia quello orizzontale. L'opzione `--out` salva le schermate con i comandi di gioco.
+
+```sh
+npm run build
+node scripts/test-table.cjs --echo
+node scripts/test-table.cjs --mobile --webgl
+node scripts/test-table.cjs --ultra
+node scripts/test-light.mjs
+```
 
 ## Immagini di studio e materiale
 

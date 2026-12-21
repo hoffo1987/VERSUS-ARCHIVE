@@ -1,4 +1,4 @@
-import { FORMATS, isVersus, tableOptions, type Format, type TableOptions } from '../../net/tableProtocol';
+import { FORMATS, isVersus, seatNames, tableOptions, type Format, type TableOptions } from '../../net/tableProtocol';
 import { isRoomCode, normalizeRoomCode } from '../../net/protocol';
 import { roomURL, type TableRoom } from '../../net/TableRoom';
 import { card } from '../../game/modes/match';
@@ -8,8 +8,9 @@ import { bestStage, loadCampaign, puzzleRecord } from '../../game/modes/records'
 import type { Survival } from '../../game/modes/survival';
 import { h } from '../hud/dom';
 import { icon } from '../hud/glyphs';
-import { CATALOG, SECTIONS, players, type Section } from './catalog';
-import { actions, art, band, button, face, field, info, over, pad, pill, primary, row, tiny, title } from './kit';
+import { ACCESS, CATALOG, SECTIONS, players, type Section } from './catalog';
+import { diagram } from './diagrams';
+import { actions, art, band, button, exhibit, face, field, info, over, pad, pill, primary, row, tiny, title } from './kit';
 
 export interface LobbyHost {
   show(body: HTMLElement, format: Format, preserve?: boolean): void;
@@ -26,10 +27,6 @@ export interface LobbyHost {
 const order = Object.keys(CATALOG) as Format[];
 const sections = Object.keys(SECTIONS) as Section[];
 const localName = (s: string) => Array.from(s.trim().replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '')).slice(0, 16).join('');
-export function distinct(names: string[]): string[] {
-  const clean = names.map((name, i) => localName(name) || 'P' + (i + 1));
-  return clean.map((name, i) => clean.filter((n) => n.toLowerCase() === name.toLowerCase()).length > 1 ? name + ' · ' + (i + 1) : name);
-}
 
 export class Lobby {
   view: 'index' | 'setup' | 'join' | 'waiting' = 'index';
@@ -67,13 +64,15 @@ export class Lobby {
     }));
     const header = h('div', 'mx-lobby-head', null,
       tiny('Titolo', () => this.host.leave(), 'back', 'close-index'),
-      h('h1', '', null, 'Modalità di gioco'), button('Entra con codice', () => this.join(), 'globe', 'mx-join-key', 'join'));
+      h('h1', 'mx-mast', null, h('i','mx-mark',{'aria-hidden':'true'}),'Modalità di gioco'), button('Entra con codice', () => this.join(), 'globe', 'mx-join-key', 'join'));
     const selectors = h('div', 'mx-index-list', null, ...group.map((id) => {
       const d = CATALOG[id];
+      const print = h('img', 'mx-miniature', { src: '/assets/modes/' + id + '.webp', alt: '', draggable: 'false' });
+      print.addEventListener('error', () => print.replaceWith(art(card(d.art))), { once: true });
       const entry = h('button', 'mx-index-entry' + (f === id ? ' is-picked' : ''), {
         type: 'button', 'data-format': id, 'aria-pressed': String(f === id),
-      }, face(card(d.art)), h('span', '', null, h('b', '', null, d.name), h('small', '', null, players(id, FORMATS[id][0], FORMATS[id][1]))),
-      icon('chevron'));
+      }, h('span', 'mx-face', null, print), h('span', '', null, h('b', '', null, d.name), h('small', '', null, players(id, FORMATS[id][0], FORMATS[id][1]))),
+      h('i', 'mx-pull', {'aria-hidden':'true'}));
       entry.style.setProperty('--swatch', d.accent);
       entry.addEventListener('click', () => {
         if (id === f) this.setup(id);
@@ -82,6 +81,11 @@ export class Lobby {
       return entry;
     }));
     if (section === 'versus') selectors.append(button('Classica · due giocatori', () => this.host.classic(), 'duo', 'mx-classic', 'classic'));
+    if (section === 'coop') {
+      selectors.append(h('div','mx-index-note',null,over('Gioco di squadra'),
+        h('b','',null,'Una squadra, sette scelte'),
+        info('Gioca in solitaria o invita fino a tre amici. Le decisioni passano di mano a ogni turno.')));
+    }
     if (section === 'campaign') {
       selectors.append(h('div', 'mx-index-note', null, over('Record locale'), h('b', '', null, bestStage() + ' / 10 tappe'),
         this.save ? info('Partita salvata alla tappa ' + this.save.stage) : info('Puoi interrompere la corsa e riprenderla su questo dispositivo.')));
@@ -89,12 +93,22 @@ export class Lobby {
     const resume = this.save && f === 'survival' ? primary('Riprendi · ' + this.save.stage + '/10', () => this.resume(), 'play', 'resume') : null;
     const open = resume ? button('Nuova', () => this.setup(f), 'reroll', '', 'setup') :
       primary('Configura', () => this.setup(f), 'chevron', 'setup');
+    const cover = art(c, true);
+    cover.loading = 'lazy';
+    const preview = art(c);
+    preview.classList.add('mx-preview');
+    preview.decoding = 'sync';
+    cover.addEventListener('load', () => {
+      void cover.decode().then(() => preview.remove()).catch(() => { /* Keep the preview while loading. */ });
+    }, { once: true });
     const showcase = h('article', 'mx-showcase', { 'data-cover': f },
-      h('div', 'mx-cover-bg', { 'aria-hidden': 'true' }, h('span', 'mx-stencil', null, pad(order.indexOf(f)+1)), art(c, true)),
+      h('div', 'mx-cover-bg', { 'aria-hidden': 'true' }, h('span', 'mx-stencil', null, pad(order.indexOf(f)+1)), preview, cover),
+      exhibit(def.name, def.interaction),
       h('div', 'mx-cover-text', null,
-        over('Nº ' + pad(order.indexOf(f)+1) + '   /   ' + SECTIONS[section]),
+        h('div','mx-edition',null,over('Tavolo ' + pad(order.indexOf(f)+1)), over(SECTIONS[section])),
         h('h2', '', null, def.name), h('p', '', null, def.line),
-        row(pill(players(f, FORMATS[f][0], FORMATS[f][1])), pill(def.time)),
+        h('div','mx-facts',null,icon(FORMATS[f][1] > 2 ? 'team' : 'cards'),players(f, FORMATS[f][0], FORMATS[f][1]),
+          h('i','mx-watch',{'aria-hidden':'true'}), def.time),
         actions(resume, open, button('Regole', () => this.host.rules(f), 'help', '', 'guide'))));
     this.host.show(h('section', 'mx-lobby', null, header, tabs,
       h('div', 'mx-index', null, selectors, showcase)), f, preserve);
@@ -119,7 +133,9 @@ export class Lobby {
     this.configure(false);
   }
 
-  private get settings(): TableOptions { return tableOptions(this.format, this.count, this.o); }
+  get settings(): TableOptions {
+    return this.view === 'setup' ? tableOptions(this.format, this.count, this.o) : tableOptions(this.format);
+  }
 
   private top(label: string, back: () => void, guide = true) {
     return h('div', 'mx-lobby-head', null, tiny('Indietro', back, 'back', 'back'), h('h1', '', null, label),
@@ -127,18 +143,37 @@ export class Lobby {
   }
 
   private pick(text: string, on: boolean, action: () => void, key: string, locked = false) {
-    const b = button(text, () => { action(); this.configure(); }, on ? 'check' : undefined, on ? 'is-picked' : '', key);
+    const toggle = key === 'allin' || key === 'comeback' || key === 'silent';
+    const b = button(text, () => {
+      action();
+      this.changedSwitch = toggle ? key : '';
+      this.configure();
+      this.changedSwitch = '';
+    }, locked ? 'lock' : on && !toggle ? 'check' : undefined, on ? 'is-picked' : '', key);
+    if (toggle) {
+      b.classList.add('mx-toggle');
+      if (locked) {
+        b.title = 'Sempre attivo in questa modalità';
+        b.setAttribute('aria-description', b.title);
+      } else {
+        b.append(h('i', 'mx-toggle-track', { 'aria-hidden': 'true' }));
+        b.classList.toggle('has-moved', this.changedSwitch === key);
+      }
+    }
     b.disabled = locked;
     b.setAttribute('aria-pressed', String(on));
     return b;
   }
+
+  private changedSwitch = '';
 
   private special(cfg: TableOptions): HTMLElement {
     const f = cfg.format;
     const block = h('div', 'mx-options');
     if (f === 'bank') {
       block.append(over('Giri del Banco'), row(...[1, 2, 3].map((n) =>
-        this.pick(n + ' · ' + n * cfg.seats + ' duelli', cfg.laps === n, () => { this.o.laps = n; }, 'laps-' + n))));
+        this.pick(n + ' · ' + n * cfg.seats + ' duelli', cfg.laps === n, () => { this.o.laps = n; }, 'laps-' + n))),
+        diagram(cfg), info('Sarai il Banco ' + (cfg.laps === 1 ? 'una volta.' : cfg.laps + ' volte.') + ' Ogni amico che sbaglia ti regala un punto.'));
     }
     if (isVersus(f)) {
       if (f === 'pairs') block.append(
@@ -147,7 +182,7 @@ export class Lobby {
           if (!cfg.silent) this.guests.clear();
         }, 'silent'),
         info(cfg.silent ? 'Quattro persone. Il compagno riceve una sola parola e piazza al buio.' : 'I compagni possono discutere. Il piazzatore vede la scelta del compagno.'));
-      block.append(over('Poteri in battaglia'), row(
+      block.append(over('Poteri in battaglia'), h('div', 'mx-powers', null,
         this.pick('All In', cfg.allIn, () => { this.o.allIn = !cfg.allIn; }, 'allin', f === 'allin'),
         this.pick('Ultima Possibilità', cfg.comeback, () => { this.o.comeback = !cfg.comeback; }, 'comeback', f === 'comeback')),
         info('All In raddoppia la posta. Ultima Possibilità fa rientrare una carta sconfitta. Un uso per squadra.'));
@@ -174,7 +209,7 @@ export class Lobby {
         this.pick('Giornaliera', !!cfg.day, () => { this.o.day = this.day; }, 'daily')),
         h('b', '', null, '7–0 contro ' + boss.name),
         info(cfg.day ? 'Stessa mano per tutti. Si rinnova a mezzanotte UTC.' : 'Sette carte Cult contro Goku. Solo una formazione vince 7–0.'),
-        row(pill('Record ' + record.best + '/7'), pill(record.attempts + ' tentativi'), record.solvedAt > 0 && pill('Risolta', 'is-link')));
+        row(pill('Record ' + record.best + '/7'), pill(record.attempts + (record.attempts === 1 ? ' tentativo' : ' tentativi')), record.solvedAt > 0 && pill('Risolta', 'is-link')));
     }
     if (f === 'survival') {
       block.append(over('Nuova campagna'), title('Tre vite. Dieci tappe.'), info(CATALOG.survival.rules[1]!),
@@ -182,7 +217,14 @@ export class Lobby {
       if (this.save) block.append(info('Una nuova corsa sostituirà quella salvata alla tappa ' + this.save.stage + '.'),
         button('Riprendi la partita salvata', () => this.resume(), 'archive', '', 'resume'));
     }
-    if (!block.childElementCount) block.append(over('Obiettivo'), info(CATALOG[f].rules[0]!), info(CATALOG[f].rules.at(-1)!));
+    if (!block.childElementCount) {
+      const def = CATALOG[f];
+      block.append(over('Obiettivo'), diagram(cfg), info(def.rules[0]!), info(def.rules.at(-1)!));
+    }
+    if (!block.querySelector('.mx-diagram') && f !== 'raid') {
+      const def = CATALOG[f];
+      block.append(h('div', 'mx-format-note', null, face(card(def.art)), h('div', '', null, over(def.time), info(def.line))));
+    }
     return block;
   }
 
@@ -211,7 +253,7 @@ export class Lobby {
     const allowBots = !cfg.silent && f !== 'raid' && f !== 'puzzle' && max > 1;
     const entries = h('div', 'mx-names' + (this.count > 4 && !this.net ? ' is-many' : ''));
     for (let i = 0; i < (this.net ? 1 : this.count); i++) {
-      const cpu = this.guests.has(i);
+      const cpu = !this.net && this.guests.has(i);
       const team = f === 'pairs' ? (i%2 === 0 ? 'Rossi' : 'Blu') : '';
       const placeholder = this.net ? 'Il tuo nome' : team ? team + ' · P' + (i+1) : 'Giocatore ' + (i + 1);
       const input = field(placeholder, cpu ? 'CPU ' + (i + 1) : this.seats[i]!, placeholder, (v) => { this.seats[i] = v; });
@@ -237,19 +279,30 @@ export class Lobby {
           return this.configure();
         }
         const bots = [...this.guests].filter((i) => i < this.count);
-        const names = distinct(this.seats.slice(0, this.count).map((s, i) => bots.includes(i) ? 'CPU ' + (i+1) : s));
+        const names = seatNames(this.seats.slice(0, this.count).map((s, i) => bots.includes(i) ? 'CPU ' + (i+1) : localName(s) || 'P' + (i+1)));
         this.host.local(cfg, names, bots);
       }, this.net ? 'globe' : 'play', 'start'));
-    screen.append(h('div', 'mx-columns', null, people, this.special(cfg)), controls);
+    const rules = this.special(cfg);
+    if (!rules.querySelector('.mx-diagram')) people.append(diagram(cfg));
+    screen.append(h('div', 'mx-columns', null,
+      h('aside','mx-preview-case',null,exhibit(def.name),over('Tavolo '+pad(order.indexOf(f)+1)+'   /   '+SECTIONS[def.section])),
+      people, rules), controls);
     this.host.show(screen, f, preserve);
+  }
+
+  private combination() {
+    const lock = exhibit(ACCESS.name);
+    lock.dataset.piece = 'access';
+    lock.dataset.lamps = String(this.code.length);
+    return lock;
   }
 
   join(code = ''): void {
     this.view = 'join';
     this.joining = true;
-    this.code = code;
+    this.code = normalizeRoomCode(code);
     const name = field('Il tuo nome', this.seats[0]!, 'Il tuo nome', (v) => { this.seats[0] = v; });
-    const input = field('Codice stanza', code, 'ABCDE', (v) => {
+    const input = field('Codice stanza', this.code, 'ABCDE', (v) => {
       this.code = normalizeRoomCode(v);
       input.value = this.code;
     }, 5);
@@ -264,9 +317,9 @@ export class Lobby {
       this.host.online(localName(this.seats[0]!) || 'Ospite', this.code);
     }, 'globe', 'enter');
     const body = h('section', 'mx-lobby mx-room', null, this.top('Entra con codice', () => this.index(), false),
-      info('Inserisci il codice ricevuto per una delle nuove modalità.'), over('Nome'), name, over('Codice stanza'), input, msg, confirm);
+      info('Inserisci i cinque caratteri dell’invito.'), over('Nome'), name, over('Codice stanza'), input, msg, confirm);
     body.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) confirm.click(); });
-    this.host.show(body, this.format);
+    this.host.show(h('div', 'mx-room-frame', null, this.combination(), body), this.format);
   }
 
   leaveRoom(): void {
@@ -303,7 +356,9 @@ export class Lobby {
           temp.select();
         }
       };
-      body.append(over(CATALOG[cfg.format].name), h('b', 'mx-room-code', { 'data-room-code': '' }, r.code),
+      const seated = r.client.peers.filter(Boolean).length;
+      body.append(row(over(CATALOG[cfg.format].name), pill(seated + '/' + cfg.seats + ' collegati')),
+        h('b', 'mx-room-code', { 'data-room-code': '' }, r.code),
         actions(button('Copia codice', () => void copy(r.code), 'copy'), button('Copia link', () => void copy(roomURL(r.code)), 'link')),
         feedback, h('div', 'mx-names is-many', null, ...r.names.map((n, i) =>
           h('div', 'mx-room-seat', null, h('span', 'mx-seat' + (cfg.format === 'pairs' ? ' side-' + (i%2) : ''), null, i+1),
@@ -311,6 +366,7 @@ export class Lobby {
         info(r.client.status === 'online' ? 'Si parte quando i posti sono occupati.' : 'Riconnessione in corso…'),
         button('Lascia la stanza', cancel, 'close'));
     }
-    this.host.show(body, this.format, true);
+    const display = !cfg && this.joining ? this.combination() : exhibit(CATALOG[this.format].name);
+    this.host.show(h('div', 'mx-room-frame', null, display, body), this.format, true);
   }
 }

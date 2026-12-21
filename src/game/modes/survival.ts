@@ -205,6 +205,10 @@ export class Survival extends Match {
         win = sd.round.winner === 0;
       } else win = scores[0] > scores[1];
     }
+    for (const b of bouts) {
+      const step = b.round.index + 1;
+      b.plate = { step, caption: 'Tappa ' + this.stage + ' · ' + (b.sudden ? 'Spareggio' : 'Duello ' + step + ' di 7') };
+    }
     this.bouts.push(...bouts);
     this.scores.splice(0, 2, ...scores);
     const chapter: Chapter = { stage: this.stage, win, scores, foes: this.labels[1]!, bouts };

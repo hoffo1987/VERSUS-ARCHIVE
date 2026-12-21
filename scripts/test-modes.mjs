@@ -2,9 +2,10 @@
 /** Headless rules, bot decisions, illegal moves, simultaneous ballots and full deterministic replay. */
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
+import { checkRules } from './check-table-rules.mjs';
 const server = await createServer({
   configFile: false, appType: 'custom', logLevel: 'error',
-  server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true },
 });
 const load = (name) => server.ssrLoadModule('/src/' + name + '.ts');
 try {
@@ -15,6 +16,7 @@ try {
   const { encounter } = await load('game/modes/raid');
   const { slots, free, ordered } = await load('game/modes/match');
   const rosterBefore = JSON.stringify(ordered);
+  await checkRules(load);
   const runs = Number(process.argv[2] || 12);
   let matches = 0, events = 0;
   const counts = {};
@@ -78,6 +80,17 @@ try {
         assert.equal(new Set([...game.queue, game.defender]).size, n);
       } else if (format === 'auction') {
         assert.equal(game.fixtures.length, n * (n - 1) / 2);
+        assert.equal(game.days.length, n % 2 ? n : n - 1);
+        assert.equal(new Set(game.days.flatMap(d => d.games)).size, game.fixtures.length);
+        for (const [k,d] of game.days.entries()) {
+          const participants = d.games.flatMap(f => f.seats);
+          if (d.bye !== null) participants.push(d.bye);
+          assert.deepEqual(participants.sort((a,b)=>a-b), game.seats);
+          assert.equal(d.scores.reduce((a,b)=>a+b), (k+1)*Math.floor(n/2)*3);
+          assert.equal(d.differential.reduce((a,b)=>a+b),0);
+        }
+        assert.deepEqual(game.days.at(-1).scores,game.scores);
+        assert.deepEqual(game.days.at(-1).differential,game.differential);
         game.teams.forEach((t, p) => {
           assert.equal(t.filter(Boolean).length, 7);
           assert.equal(t.reduce((sum, c) => sum + game.prices.get(c.id), game.credits[p]), 100);

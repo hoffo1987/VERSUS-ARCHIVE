@@ -16,10 +16,23 @@ import { REST_TILT } from './tableFx';
  * the gallery or anything else takes the camera.
  */
 
+/** The entire base clears the title column. In landscape on a phone the menu can occupy 41vw plus its inset. */
+const VAULT_REVEAL: AttractShot = {
+  from: { position: [-12, 7.5, 22], target: [-5.25, -0.4, -2.5], fov: 40.4, fit: 1 },
+  to: { position: [-6.3, 9.2, 23.5], target: [-5.45, -0.32, -1.47], fov: 41.15, fit: 1 },
+  hold: 8.5,
+};
+const VAULT_LANDSCAPE: AttractShot = {
+  from: { ...VAULT_REVEAL.from, target: [-7, -0.4, -3.15], fov: 46.5 },
+  to: { ...VAULT_REVEAL.to, target: [-7.3, -0.32, -1.72], fov: 47.2 },
+  hold: VAULT_REVEAL.hold,
+};
+
 /** The table is framed right of centre: the title typography owns the left half of the screen. */
 export const TITLE_SHOTS: AttractShot[] = [
   // three-quarter establishing shot, drifting along the front edge
   { from: { position: [-4.8, 3.35, 7.8], target: [-1.38, 1.08, -1.15], fov: 29 }, to: { position: [-3.4, 3.1, 7.65], target: [-1.36, 1.05, -1], fov: 29 }, hold: 13 },
+  VAULT_REVEAL,
   // low hero push on the pedestal slab
   { from: { position: [3.4, 1.75, 5.8], target: [-0.91, 1.39, -0.06], fov: 34 }, to: { position: [2.2, 1.9, 5], target: [-0.85, 1.4, -0.23], fov: 34 }, hold: 10 },
   // high slow pass over the cobalt panel, light raking across the travertine
@@ -27,6 +40,8 @@ export const TITLE_SHOTS: AttractShot[] = [
   // skimming the basalt from the vermilion corner towards the fissures of the back wall
   { from: { position: [-7.6, 1.8, 5.3], target: [-0.91, 1.24, -1.72], fov: 30 }, to: { position: [-6.3, 1.9, 6.2], target: [-1, 1.25, -1.52], fov: 30 }, hold: 11 },
 ];
+
+const TITLE_SHOTS_LANDSCAPE = TITLE_SHOTS.map(shot => shot === VAULT_REVEAL ? VAULT_LANDSCAPE : shot);
 
 /**
  * Phone portrait (docs/UI-DESIGN.md «Telefono»): the title column takes the full width (brand on top, menu at the
@@ -75,7 +90,10 @@ export class TitleAttract {
     this.running = true;
     this.token++;
     this.sm.rig.sway = 0;
-    this.sm.rig.startAttract((form) => (form === 'phone-portrait' ? TITLE_SHOTS_PORTRAIT : TITLE_SHOTS));
+    this.sm.rig.startAttract((form) => {
+      if (form === 'phone-portrait') return TITLE_SHOTS_PORTRAIT;
+      return form === 'phone-landscape' ? TITLE_SHOTS_LANDSCAPE : TITLE_SHOTS;
+    });
     this.sm.ledIdle(true);
     void this.next(true);
   }

@@ -60,6 +60,12 @@ export interface StatLine {
   total: number;
 }
 
+/** A table may count hands or challenges independently of the seven categories. */
+export interface RoundCaption {
+  step: number;
+  caption: string;
+}
+
 export interface RoundResult {
   index: number;
   key: StatKey;

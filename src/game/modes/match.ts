@@ -3,7 +3,7 @@ import { ROSTER, getCharacter, type CharacterEntry } from '../../data/roster';
 import { move, parseAction, type Move, type TableOptions } from '../../net/tableProtocol';
 import { mulberry32, shuffle, type Rng } from '../pool';
 import { resolveSuddenDeath, statLine, teamSynergy } from '../rules';
-import type { PlayerId, RoundResult, StatLine, Team } from '../types';
+import type { PlayerId, RoundCaption, RoundResult, StatLine, Team } from '../types';
 
 export type Card = CharacterEntry;
 export type { Move, TableOptions };
@@ -83,15 +83,20 @@ export function captainDuel(teams: [Team, Team], rng: Rng): { round: RoundResult
 
 export interface Ranking {
   seat: number;
+  name: string;
   card: Card;
   line: StatLine;
   gain: number;
+  standing: number;
   doubled: boolean;
 }
 
 /** All fields are snapshots. A later swap, reward or draw must not edit an old verdict. */
 export interface Bout {
   round: RoundResult;
+  plate?: RoundCaption;
+  /** Raid victories required, including the 7–0 puzzles. */
+  goal?: number;
   names: [string, string];
   scores: [number, number];
   note?: string;
@@ -166,11 +171,19 @@ export abstract class Match {
     return this.waiting.includes(seat) && !this.end ? this.choices(seat) : [];
   }
 
-  play(seat: number, input: Move): boolean {
+  private choice(seat: number, input: Move): Move | null {
     const valid = parseAction({ epoch: 0, step: this.step, move: input });
-    if (!valid || !this.moves(seat).some((m) => sameMove(m, valid.move)) || !this.acceptsText(valid.move)) return false;
-    this.log.push({ seat, move: valid.move });
-    this.perform(valid.move, seat);
+    if (!valid || !this.moves(seat).some((m) => sameMove(m, valid.move)) || !this.acceptsText(valid.move)) return null;
+    return valid.move;
+  }
+
+  canPlay(seat: number, input: Move): boolean { return this.choice(seat, input) !== null; }
+
+  play(seat: number, input: Move): boolean {
+    const selected = this.choice(seat, input);
+    if (!selected) return false;
+    this.log.push({ seat, move: selected });
+    this.perform(selected, seat);
     return true;
   }
 

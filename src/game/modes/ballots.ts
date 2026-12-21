@@ -102,7 +102,9 @@ export class Bank extends Ballot {
     this.scores[this.banker]! += fooled;
     const note = this.names[this.banker] + ' al Banco · ' + fooled + ' su ' + votes.length + ' in trappola';
     this.announce(note);
-    this.bouts.push({ round, names: ['A', 'B'], scores: [Number(!round.winner), Number(round.winner)], votes, note });
+    const step = this.bouts.length + 1;
+    const plate = { step, caption: 'Mano ' + step + ' di ' + this.total + ' · ' + this.names[this.banker] };
+    this.bouts.push({ round, plate, names: ['A', 'B'], scores: round.winner === 0 ? [1, 0] : [0, 1], votes, note });
     if (this.bouts.length === this.total) this.podium(this.total + ' verdetti · ' + Math.max(...this.scores) + ' punti');
     else this.phase = 'result';
   }
@@ -148,7 +150,8 @@ export class Thrones extends Ballot {
 
   private contest(i: number): void {
     const ranking = this.seats.map((seat) => ({
-      seat, card: this.teams[seat]![i]!, line: lineFor(this.teams[seat]!, i), gain: 0, doubled: this.bets[seat] === i,
+      seat, name: this.names[seat]!, card: this.teams[seat]![i]!, line: lineFor(this.teams[seat]!, i),
+      gain: 0, standing: 0, doubled: this.bets[seat] === i,
     })).sort((a, b) => b.line.total - a.line.total || a.seat - b.seat);
     const [a, b] = ranking;
     const tie = a!.line.total === b!.line.total;
@@ -158,10 +161,12 @@ export class Thrones extends Ballot {
       const gain = value === a!.line.total ? (tie ? 2 : 3) : value === b!.line.total ? 1 : 0;
       row.gain = row.doubled ? gain * 2 : gain;
       this.scores[row.seat]! += row.gain;
+      row.standing = this.scores[row.seat]!;
     }
     const round = duel(i, [a!.card, b!.card], [a!.line, b!.line], a!.gain);
     this.bouts.push({
       round, ranking, scores: [this.scores[a!.seat]!, this.scores[b!.seat]!],
+      plate: { step: i + 1, caption: 'Trono ' + (i + 1) + ' di 7' },
       names: [this.names[a!.seat]!, this.names[b!.seat]!],
       note: tie ? 'Trono condiviso · 2 punti di base' : this.names[a!.seat] + ' conquista il trono',
     });

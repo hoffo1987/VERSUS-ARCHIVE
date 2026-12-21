@@ -1,7 +1,7 @@
 /**
  * VERSUS // ARCHIVE — online relay protocol (shared by the browser client and the relay server).
  *
- * The match itself never crosses the wire: both clients run the same deterministic GameState from the
+ * The match itself never crosses the wire: every client runs the same deterministic rules from the
  * room's seed, and the relay only keeps an ordered, append-only log of what the players did. A client
  * that (re)connects asks for the log from its cursor and replays it; the state is f(seed, log).
  *
@@ -11,7 +11,7 @@ import type { TableAction, TableOptions } from './tableProtocol.js';
 
 /**
  * Bump on any wire-incompatible change; client and relay must match. Also bumped when the lockstep
- * game rules change (v3: 602 rebalanced profiles affect both deck order and duels), so clients of an older
+ * game rules change (v4 adds configurable tables and simultaneous choices), so clients of an older
  * build are turned away at create/join instead of desyncing mid-match.
  */
 export const PROTOCOL = 4;
@@ -25,7 +25,7 @@ export type Peers = boolean[];
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 5;
 export const NAME_MAX = 16;
-/** Hard cap on log length (a full match is ~40–80 entries; rematches append more). */
+/** Hard cap on log length. Larger auctions need several hundred entries. Rematches append more. */
 export const LOG_MAX = 5000;
 /** Largest message the relay accepts, in bytes of JSON. */
 export const MESSAGE_MAX = 2048;
@@ -46,6 +46,7 @@ export type GameAction =
 /**
  * Body of a log entry.
  * - `act`  — a game action; strictly ordered (compare-and-append on the room's action counter).
+ * - `turn` — a table action, including the epoch and decision shared by simultaneous voters.
  * - `sync` — "after my first `n` actions-log entries the state hashes to `h`": desync detection.
  * - `bye`  — the player left the room on purpose (closing the tab is detected by presence instead).
  */

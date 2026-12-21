@@ -1,51 +1,57 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, attribute, dot, exp, faceDirection, float, fract, fwidth, mix, normalView, normalWorld, positionLocal, positionPrevious,
-  positionViewDirection, sin, smoothstep, texture, uniform, uv, vec2, vec3,
+  Fn, abs, attribute, cameraPosition, dot, exp, float, fract, fwidth, mix, modelScale, normalWorld, positionLocal, positionPrevious,
+  positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3,
 } from 'three/tsl';
 import { fbm, n2 } from '../../../engine/noise';
 import { DEVICE } from '../../../engine/device';
 import { twill, velvet } from './atlas';
-import { SHOT_TIME } from './blocking';
+import { armContacts, cut, FLARE, LENGTH, span, type Limb, type SleeveContact } from './drape';
+import type { Reflect } from './puddles';
+import type { Motion } from './motion';
+import { counterKey, SHOT_TIME } from './blocking';
 import type { FxScope } from '../../VFXManager';
 
-// The pattern is a sector, gathered at the collar. All lengths are in metres.
-const W = DEVICE.handheld ? 24 : 32, H = DEVICE.handheld ? 20 : 26;
-const ROW = (W + 1) * 3;
-const LENGTH = 1.59;
-const DT = 1 / 120;
-const FLARE = 4.12;
-const span = (v: number) => 0.55 + FLARE * v;
-
-/** Warp, weft, both biases and softer two-hop bending constraints. */
-function weave() {
-  const links: number[] = [];
-  function link(a: number, b: number, length: number, stiffness: number) {
-    // The top row is sewn into the shoulder yoke, so has zero inverse mass.
-    const movable = a >= ROW ? stiffness * 0.5 : 0;
-    links.push(a, b, length, movable, stiffness - movable);
+/**
+ * The depth/normal pass uses a front-facing override material. Supply
+ * both windings so the inside of a fold covers the same fragments in
+ * that pass and in the colour pass. Share the heavy simulation buffers.
+ */
+function lining(mesh: THREE.Mesh<THREE.PlaneGeometry>) {
+  const pattern = mesh.geometry;
+  const inner = new THREE.BufferGeometry();
+  const triangles = pattern.index!.clone();
+  for (let k = 0; k < triangles.count; k += 3) {
+    const b = triangles.array[k + 1];
+    triangles.array[k + 1] = triangles.array[k + 2];
+    triangles.array[k + 2] = b;
   }
-  const dy = LENGTH / H;
-  for (let j = 1; j <= H; j++) {
-    const dx = span(j / H) / W;
-    const bias = Math.hypot(dy, span((j - 0.5) / H) / W);
-    for (let i = 0; i <= W; i++) {
-      const k = j * ROW + i * 3;
-      link(k - ROW, k, dy, 1);
-      if (j > 1) link(k - 2 * ROW, k, dy * 2, 0.29);
-      if (i > 1) link(k - 6, k, dx * 1.69, 0.05);
-      if (!i) continue;
-      link(k - 3, k, dx, 0.93);
-      link(k - ROW - 3, k, bias, 0.49);
-      link(k - ROW, k - 3, bias, 0.49);
+  inner.setIndex(triangles);
+  for (const name of ['position', 'uv', 'lastDrape']) inner.setAttribute(name, pattern.attributes[name]);
+  const normal = pattern.attributes.normal as THREE.BufferAttribute;
+  const fold = pattern.attributes.fold as THREE.BufferAttribute;
+  const inward = normal.clone(), valley = fold.clone();
+  inner.setAttribute('normal', inward);
+  inner.setAttribute('fold', valley);
+  const reverse = new THREE.Mesh(inner, mesh.material);
+  reverse.frustumCulled = mesh.frustumCulled;
+  mesh.add(reverse);
+  return () => {
+    for (let i = 0; i < normal.array.length; i++) inward.array[i] = -normal.array[i];
+    for (let i = 0; i < fold.array.length; i += 2) {
+      valley.array[i] = -fold.array[i];
+      valley.array[i + 1] = fold.array[i + 1];
     }
-  }
-  return new Float32Array(links);
+    inward.needsUpdate = valley.needsUpdate = true;
+  };
 }
 
-function cloth(fx: FxScope) {
-  const heat = uniform(0), light = uniform(0);
-  const mat = fx.track(new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, fog: false }));
+const W = DEVICE.handheld ? 24 : 32, H = DEVICE.handheld ? 20 : 26;
+const ROW = (W + 1) * 3;
+
+function cloth(fx: FxScope, sun: THREE.Node<'vec3'>) {
+  const heat = uniform(0), light = uniform(0), reverse = uniform(0);
+  const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
   // The temporal pass needs last frame's drape as well as the actor's old transform.
   const build = Fn as unknown as (fn: (b: { needsPreviousData(): boolean }) =>
     THREE.Node<'vec3'>) => () => THREE.Node<'vec3'>;
@@ -55,7 +61,9 @@ function cloth(fx: FxScope) {
   })();
 
   const u = uv().x, v = uv().y.oneMinus();
-  const lateral = u.min(u.oneMinus()).mul(v.mul(FLARE).add(0.55));
+  // The shoulder facing uses negative warp coordinates. Continue the
+  // braid through the join while keeping the cut width at the pins.
+  const lateral = u.min(u.oneMinus()).mul(v.max(0).mul(FLARE).add(0.55));
   const hem = v.oneMinus().mul(LENGTH);
   const dist = lateral.min(hem);
   const aa = fwidth(dist).mul(0.65).max(0.0007);
@@ -77,10 +85,24 @@ function cloth(fx: FxScope) {
   const grain = nap.add(fibre).mul(twine.mul(0.63).add(0.769));
   const fold = attribute('fold', 'vec2');
   const direct = fold.y.mul(0.72).add(0.28);
-  const trapped = fold.x.mul(faceDirection).clamp(0, 1);
+  const trapped = fold.x.clamp(0, 1);
   const occlusion = trapped.mul(-0.53).add(1).mul(direct.mul(0.397).add(0.603)).mul(smoothstep(0, 0.44, v).mul(0.33).add(0.67));
-  const n = normalWorld;
-  const fresnel = abs(dot(normalView, positionViewDirection)).oneMinus().clamp(0, 1);
+  // Fine diagonal creases fan out from the pleats. Measure their slope
+  // on the moving surface in metres, so they follow the stretched warp.
+  const tuck = smoothstep(0.01, 0.076, v).mul(smoothstep(0.11, 0.81, v).oneMinus());
+  const warp = n2(vec2(u.mul(13), v.mul(7))).mul(0.23);
+  const slant = u.sub(0.456).mul(v).mul(8.7).add(warp);
+  const gathered = n2(vec2(u.mul(44).add(slant), v.mul(7.46))).mul(tuck).mul(2.74);
+  const pulled = n2(vec2(u.mul(8.1), v.mul(33).add(slant.mul(3.2)))).mul(2.13);
+  const h = gathered.add(pulled).mul(0.001).add(fibre.mul(0.000317).mul(0.77))
+    .mul(smoothstep(0.017, 0.053, dist));
+  const px = positionWorld.dFdx().div(modelScale.y), py = positionWorld.dFdy().div(modelScale.y);
+  const tx = py.cross(normalWorld), ty = normalWorld.cross(px);
+  const det = dot(px, tx);
+  const slope = tx.mul(h.dFdx()).add(ty.mul(h.dFdy())).mul(det.sign()).div(det.abs().max(0.00000069));
+  const bend = slope.div(dot(slope, slope).mul(4.35).add(1).sqrt());
+  const n = DEVICE.handheld ? normalWorld : normalWorld.sub(bend).normalize();
+  const fresnel = abs(dot(n, cameraPosition.sub(positionWorld).normalize())).oneMinus().clamp(0, 1);
   const sky = dot(n, vec3(-0.49, 0.73, 0.47)).max(0);
   const silk = abs(dot(n, vec3(0.69, 0.69, -0.21))).min(1).pow(6);
   const sunset = dot(n, vec3(0.39, 0.74, -0.54)).max(0);
@@ -93,11 +115,11 @@ function cloth(fx: FxScope) {
   // normal on either face so that a rolled hem can catch it from underneath.
   const facingSun = abs(dot(n, vec3(0.18, 0.41, -0.89)));
   const thread = grain.mul(grain);
-  const sunEdge = exp(dist.mul(-9.7)).mul(light).mul(v.pow(3));
+  const sunEdge = exp(dist.mul(-9.7)).mul(light).mul(v.max(0).pow(3));
   const through = facingSun.pow(2).mul(exp(dist.mul(-15))).mul(thread).mul(heat.add(0.47))
     .add(sunEdge.mul(facingSun.pow(3)).mul(thread).mul(3.52));
   const rim = fresnel.pow(3).mul(sunset.mul(0.82).add(0.073)).mul(heat.add(0.44));
-  const backlight = abs(dot(n, vec3(0.39, 0.47, 0.79))).min(1);
+  const backlight = abs(dot(n, sun)).min(1);
   const scatter = backlight.pow(3).mul(fresnel.pow(2)).mul(light).mul(0.83);
   const glint = mix(sunset, backlight, light).pow(9).mul(pile).mul(1.74);
   const gold = filigree.mul(vec3(1.64, 1.54, 1.37)).add(vec3(0.076, 0.034, 0.013));
@@ -105,10 +127,46 @@ function cloth(fx: FxScope) {
     .mul(sky.mul(0.47).add(sunset).add(0.415).add(glint)).mul(heat.add(0.79));
   const sheen = fresnel.pow(4).mul(pile).mul(light);
   const crest = vec3(0.74, 0.445, 0.239).mul(sheen).mul(normalWorld.y.abs().mul(0.41).add(0.235));
-  const key = copper.add(crest).add(vec3(1, 0.632, 0.366).mul(rim.add(scatter)).mul(pile.mul(0.28).add(0.721)))
+  const blueHalo = vec3(0.082, 0.154, 0.314).mul(reverse).mul(0.934).mul(pile.mul(0.746).add(0.541))
+    .mul(sky.pow(2).add(fresnel.pow(4).mul(0.426)).add(0.094));
+  const spark = vec3(1.06, 0.685, 0.342).mul(reverse).mul(4.217).mul(backlight.pow(2)).mul(fresnel.pow(3)).mul(pile);
+  const key = copper.add(blueHalo).add(spark).add(crest).add(vec3(1, 0.632, 0.366).mul(rim.add(scatter)).mul(pile.mul(0.28).add(0.721)))
     .add(vec3(0.27, 0.104, 0.035).mul(through)).add(braid);
-  mat.colorNode = wool.add(key.mul(direct)).mul(grain).mul(occlusion).mul(light.mul(0.47).add(1));
-  return { mat, heat, light };
+  // The underside picks up the blue roofs as the train turns over.
+  // Keep the sun broken across the nap, strongest on a grazing crease.
+  const wind = smoothstep(0.21, 0.694, heat.mul(light));
+  const streak = abs(dot(n, vec3(-0.334, 0.846, 0.406))).min(1);
+  const gleam = abs(dot(n, vec3(0.582, 0.763, 0.28))).min(1);
+  const air = vec3(0.184, 0.232, 0.328).mul(streak.pow(9).mul(pile).mul(0.706))
+    .add(vec3(0.544, 0.391, 0.249).mul(gleam.pow(23)).mul(thread).mul(0.644))
+    .mul(fresnel.mul(0.537).add(0.481)).mul(wind).mul(direct);
+  const brushed = mix(vec3(1), vec3(0.914, 0.894, 0.819), wind);
+  // Wool absorbs most of the golden backlight. Clouds light the
+  // broad side of each pleat, including the side facing the pavement.
+  const anvil = vec3(0.039, 0.045, 0.067).mul(pile.mul(0.32).add(0.612))
+    .mul(streak.pow(3).mul(0.481).add(sky.mul(0.77)).add(fresnel.mul(0.25)).add(0.77));
+  const napLight = vec3(0.108, 0.134, 0.186).mul(fresnel.pow(3)).mul(jacquard.b.mul(17).add(0.53));
+  const clouds = vec3(0.059, 0.052, 0.071).mul(streak.pow(2).mul(0.409).add(0.624)).mul(0.604);
+  const body = mix(wool.mul(brushed), wool.mul(vec3(0.528, 0.43, 0.337))
+    .add(anvil.mul(1.34)).add(napLight).add(clouds), reverse);
+  const diff = mix(key, key.sub(braid).mul(vec3(0.497, 0.453, 0.318))
+    .add(braid.mul(0.813)), reverse);
+  // Fine, slightly irregular warp and weft, fixed to the garment.
+  // Fade each axis according to its own projected frequency.
+  const density = vec2(540, 440);
+  const cords = uv().mul(density).add(vec2(fibre.mul(0.36), nap.mul(0.62)));
+  const coverage = smoothstep(vec2(0.26), vec2(0.626), fwidth(uv()).mul(density)).oneMinus();
+  const pattern = sin(cords.mul(6.283)).mul(coverage);
+  const knot = n2(uv().mul(vec2(895, 653)));
+  const boucle = pattern.x.mul(0.256).add(pattern.y.mul(0.237))
+    .add(pattern.x.mul(pattern.y).mul(0.429)).add(knot.mul(0.76));
+  const bead = smoothstep(0.33, 0.567, knot.add(fibre.mul(0.68))).pow(2).mul(0.729);
+  const drops = vec3(1.3, 1.01, 0.743).mul(bead).mul(fresnel.add(0.322)).mul(light)
+    .mul(backlight.pow(2).add(0.24)).mul(direct).mul(0.97);
+  const weave = DEVICE.handheld ? grain : grain.mul(boucle.mul(0.947).max(-0.75).add(1));
+  const fabric = body.add(air).add(diff.mul(direct)).mul(weave);
+  mat.colorNode = (DEVICE.handheld ? fabric : fabric.add(drops)).mul(occlusion).mul(light.mul(0.47).add(1));
+  return { mat, heat, light, reverse };
 }
 
 /**
@@ -127,8 +185,8 @@ function drapeLight(count: number) {
   function covered(k: number, z: number) {
     return smooth(depth[k] - z, 0.029, 0.147);
   }
-  return (parent: THREE.Group, p: THREE.BufferAttribute['array'], folds: THREE.BufferAttribute, back: boolean) => {
-    if (back) sun.set(0.39, 0.47, 0.79);
+  return (parent: THREE.Group, p: THREE.BufferAttribute['array'], folds: THREE.BufferAttribute, back: boolean, t: number) => {
+    if (back) counterKey(t, sun);
     else sun.set(0.41, 0.74, -0.54);
     sun.normalize().applyQuaternion(rotation.copy(parent.quaternion).invert());
     right.set(sun.z, 0, -sun.x).normalize();
@@ -168,67 +226,178 @@ function drapeLight(count: number) {
   };
 }
 
-type Limb = { shoulder: THREE.Bone; elbow: THREE.Bone; hand: THREE.Object3D };
-
-// Work in the actor's frame. Sweep a sphere of changing radius between
-// two joints. At a given (x,y) the squared remaining depth is a parabola
-// in the sweep parameter. Its minimum back surface can be solved directly,
-// including the case of a bracer pointing almost straight at the camera.
-function sleeve() {
-  let x = 0, y = 0, z = 0, dx = 0, dy = 0, dz = 0, r = 0, dr = 0;
-  let left = 0, right = 0, top = 0, bottom = 0, back = 0, span2 = 0, tilt = 0;
-  function fit(a: THREE.Vector3, b: THREE.Vector3, start: number, end: number) {
-    x = a.x; y = a.y; z = a.z;
-    dx = b.x - x; dy = b.y - y; dz = b.z - z;
-    r = start; dr = end - start;
-    left = Math.min(x - r, b.x - end); right = Math.max(x + r, b.x + end);
-    bottom = Math.min(y - r, b.y - end); top = Math.max(y + r, b.y + end);
-    back = Math.min(z - r, b.z - end);
-    span2 = dx * dx + dy * dy - dr * dr;
-    tilt = span2 > 1e-8 ? dz / Math.sqrt(span2 + dz * dz) : 0;
-  }
-  function limit(px: number, py: number, pz: number) {
-    if (pz < back || px < left || px > right || py < bottom || py > top) return pz;
-    const u = px - x, v = py - y;
-    const c = r * r - u * u - v * v, b = u * dx + v * dy + r * dr;
-    if (span2 < 1e-8) {
-      const end = c + 2 * b - span2;
-      if (c > 0) pz = Math.min(pz, z - Math.sqrt(c));
-      if (end > 0) pz = Math.min(pz, z + dz - Math.sqrt(end));
-      return pz;
+// The pale sky above the wet avenue lights the back between billows.
+// Splat the actual folded cloth onto a receiver tangent to the scapulae.
+// Close pleats cast a small dark footprint, distant ones a soft penumbra.
+// Only the reverse shot sees this side of the costume.
+function occludeBack(p: THREE.BufferAttribute['array'], map: THREE.DataTexture) {
+  const { width, height, data } = map.image;
+  const pixels = data as Uint8Array;
+  pixels.fill(0);
+  for (let k = 0; k < p.length; k += 3) {
+    const gap = Math.max(0, -p[k + 2] - 0.092);
+    if (gap > 0.77) continue;
+    const x = (p[k] + 0.5 + gap * 0.16) * width;
+    const y = (p[k + 1] + 0.218 - gap * 0.506) * width;
+    const radius = (0.046 + 0.14 * gap) * width;
+    if (x + radius < 0 || x - radius > width || y + radius < 0 || y - radius > height) continue;
+    const inv = 1 / (radius * radius);
+    const opacity = 253 * (1 - THREE.MathUtils.smoothstep(gap, 0.028, 0.77));
+    const x0 = Math.max(0, Math.floor(x - radius)), x1 = Math.min(width, Math.ceil(x + radius));
+    const y0 = Math.max(0, Math.floor(y - radius)), y1 = Math.min(height, Math.ceil(y + radius));
+    for (let j = y0; j < y1; j++) {
+      const row = 1 - (j + 0.5 - y) ** 2 * inv;
+      for (let i = x0; i < x1; i++) {
+        const f = row - (i + 0.5 - x) ** 2 * inv;
+        if (f <= 0) continue;
+        const index = i + j * width;
+        pixels[index] = Math.max(pixels[index], f * f * opacity);
+      }
     }
-    const apex = b / span2, h2 = c + apex * b;
-    if (h2 <= 0) return pz;
-    const t = Math.max(0, Math.min(1, apex - tilt * Math.sqrt(h2 / span2)));
-    const square = c + t * (2 * b - t * span2);
-    return square > 0 ? Math.min(pz, z + t * dz - Math.sqrt(square)) : pz;
   }
-  return { fit, limit };
 }
 
-function armContacts() {
-  const arms = [sleeve(), sleeve(), sleeve(), sleeve()];
-  const hinge = new THREE.Vector3(), wrist = new THREE.Vector3();
-  function pose(limbs: Limb[]) {
-    for (let i = 0; i < limbs.length; i++) {
-      const { shoulder, elbow, hand } = limbs[i];
-      hinge.copy(elbow.position).applyQuaternion(shoulder.quaternion).add(shoulder.position);
-      wrist.copy(hand.position).applyQuaternion(elbow.quaternion).applyQuaternion(shoulder.quaternion).add(hinge);
-      arms[i * 2].fit(shoulder.position, hinge, 0.109, 0.074);
-      arms[i * 2 + 1].fit(hinge, wrist, 0.079, 0.058);
+// The stationary row of the train is sewn under the facing. Continue
+// its exact pleats up and over the shoulder, then turn the cloth back
+// underneath. Reuse the same vertices at each gathering point.
+function facing(parent: THREE.Group, mat: THREE.Material, pins: ArrayLike<number>) {
+  const N = 2 * W, steps = 30;
+  const band = new THREE.PlaneGeometry(1, 1, N, steps * 2);
+  const { position, uv } = band.attributes;
+  const bend = new THREE.BufferAttribute(new Float32Array(position.count * 2), 2);
+  const { lerp } = THREE.MathUtils;
+  for (let j = 0; j <= steps * 2; j++) {
+    const t = 1 - Math.abs(1 - j / steps), side = j > steps ? -1 : 1;
+    const curve = Math.sin(t * Math.PI);
+    const rise = curve * (0.635 + 0.73 * t);
+    for (let i = 0; i <= N; i++) {
+      const k = j * (N + 1) + i, a = i * 3, u = i / W - 1;
+      const arc = u * u;
+      // Turn the selvedge through half a circle at each outer edge.
+      // Both layers meet on the roll and disappear inside the shoulder.
+      const turn = Math.max(0, 1 - (1 - Math.abs(u)) / 0.16) ** 1.55 * Math.PI / 2;
+      const layer = side * Math.cos(turn);
+      const lip = Math.sign(u) * Math.sin(turn) * 0.005 * curve;
+      const x = lerp((0.189 - 0.015 * arc) * u, pins[a], t)
+        + 0.0086 * u * curve - 0.01 * u * arc * rise + lip;
+      const crest = Math.cos(12.37 * u) * curve;
+      const crown = 0.00354 * crest + (0.01 + arc * 0.0113) * curve;
+      const y = lerp(0.349 - 0.02 * arc, pins[a + 1], t) + layer * crown + 0.011 * arc * rise;
+      const z = lerp(-0.056 + 0.037 * arc, pins[a + 2], t) + 0.011 * layer * curve - crest * 0.003 + 0.007 * arc * rise;
+      position.setXYZ(k, x, y, z);
+      uv.setXY(k, i / N, 1 + (1 - t) * 0.068);
+      bend.setXY(k, 0.179 * crest, lerp(0.126, 0.584 + 0.227 * crest, 0.5 + 0.5 * layer));
     }
   }
-  function limit(x: number, y: number, z: number) {
-    if (y < -0.5 || Math.abs(x) > 0.89 || z < -0.51) return z;
-    const k = x < 0 ? 0 : 2;
-    return arms[k].limit(x, y, arms[k + 1].limit(x, y, z));
+  band.setAttribute('fold', bend);
+  band.setAttribute('lastDrape', position);
+  band.computeVertexNormals();
+  const mesh = new THREE.Mesh(band, mat);
+  lining(mesh)();
+  parent.add(mesh);
+}
+
+// A rolled cord follows the two selvedges and the hem. Reuse the
+// fabric shader and last-frame positions so it holds up in profile.
+function piping(train: THREE.Mesh<THREE.PlaneGeometry>) {
+  const panel = train.geometry;
+  const { widthSegments: w, heightSegments: h } = panel.parameters;
+  const path = new Uint16Array(h * 2 + w + 1);
+  for (let i = 0; i <= h; i++) {
+    path[i] = i * (w + 1);
+    path[path.length - 1 - i] = i * (w + 1) + w;
   }
-  return { pose, limit };
+  for (let i = 1; i < w; i++) path[h + i] = h * (w + 1) + i;
+
+  const steps = 8, count = path.length * steps;
+  const edge = new THREE.BufferGeometry();
+  const pos = new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const old = pos.clone(), normal = pos.clone();
+  const fold = new THREE.BufferAttribute(new Float32Array(count * 2), 2).setUsage(THREE.DynamicDrawUsage);
+  const uv = new THREE.BufferAttribute(new Float32Array(count * 2), 2);
+  const indices: number[] = [];
+  const c: number[] = [], s: number[] = [];
+  for (let j = 0; j < steps; j++) {
+    c.push(Math.cos(j * 2 * Math.PI / steps));
+    s.push(Math.sin(j * 2 * Math.PI / steps));
+  }
+  for (let i = 0; i < path.length; i++) {
+    const k = path[i];
+    const x = panel.attributes.uv.getX(k), y = panel.attributes.uv.getY(k);
+    for (let j = 0; j < steps; j++) {
+      const a = i * steps + j, b = i * steps + (j + 1) % steps;
+      const lip = 0.00257 - s[j] * 0.00183;
+      const shift = lip / span(1 - y);
+      uv.setXY(a, x === 0 ? shift : x === 1 ? 1 - shift : x, y === 0 ? lip / LENGTH : y);
+      if (i + 1 < path.length) indices.push(a, b, a + steps, b, b + steps, a + steps);
+    }
+  }
+  edge.setAttribute('position', pos);
+  edge.setAttribute('normal', normal);
+  edge.setAttribute('lastDrape', old);
+  edge.setAttribute('uv', uv);
+  edge.setAttribute('fold', fold);
+  edge.setIndex(indices);
+  const mesh = new THREE.Mesh(edge, train.material);
+  mesh.frustumCulled = false;
+  train.add(mesh);
+  const along = new THREE.Vector3(), cross = new THREE.Vector3(), out = new THREE.Vector3();
+  const p = panel.attributes.position, n = panel.attributes.normal;
+  return (reset: boolean) => {
+    old.array.set(pos.array);
+    for (let i = 0; i < path.length; i++) {
+      const k = path[i];
+      along.fromBufferAttribute(p, path[Math.min(i + 1, path.length - 1)])
+        .sub(out.fromBufferAttribute(p, path[Math.max(0, i - 1)])).normalize();
+      out.crossVectors(along, cross.fromBufferAttribute(n, k)).normalize();
+      cross.crossVectors(out, along);
+      const visibility = panel.attributes.fold.getY(k);
+      const radius = 0.00185 * Math.min(i, path.length - 1 - i, 1);
+      for (let j = 0; j < steps; j++) {
+        const a = i * steps + j;
+        const x = cross.x * c[j] + out.x * s[j];
+        const y = cross.y * c[j] + out.y * s[j];
+        const z = cross.z * c[j] + out.z * s[j];
+        pos.setXYZ(a, p.getX(k) + x * radius, p.getY(k) + y * radius, p.getZ(k) + z * radius);
+        normal.setXYZ(a, x, y, z);
+        fold.setXY(a, 0.19, visibility * 0.84);
+      }
+    }
+    if (reset) old.array.set(pos.array);
+    pos.needsUpdate = normal.needsUpdate = fold.needsUpdate = old.needsUpdate = true;
+  };
+}
+
+// Smooth the silhouette only after contact and tension are settled.
+// The first row is shared with the facing and must stay on the seam.
+const DETAIL = DEVICE.handheld ? 1 : 2;
+function finishPleats(p: THREE.BufferAttribute['array'], out: THREE.BufferAttribute['array']) {
+  const pitch = (2 * W + 1) * 3, high = (4 * W + 1) * 3;
+  for (let j = 0; j <= 2 * H; j++) {
+    const lowRow = j * pitch, row = 2 * j * high;
+    const cubic = 0.0625 * THREE.MathUtils.smoothstep(j, 0, 4);
+    for (let i = 0; i < pitch; i++) {
+      const k = lowRow + i, a = row + i + 3 * Math.floor(i / 3);
+      out[a] = p[k];
+      if (i >= pitch - 3) continue;
+      const chord = p[k] + p[k + 3];
+      out[a + 3] = 0.5 * chord + cubic * (chord - p[i < 3 ? k : k - 3] - p[i >= pitch - 6 ? k + 3 : k + 6]);
+    }
+  }
+  for (let j = 0; j < H * 2; j++) {
+    const a = 2 * j * high, b = a + 2 * high;
+    const prev = Math.max(0, a - 2 * high), next = Math.min(4 * H * high, b + 2 * high);
+    const cubic = 0.0625 * THREE.MathUtils.smoothstep(j, 0, 4);
+    for (let i = 0; i < high; i++) {
+      const chord = out[a + i] + out[b + i];
+      out[a + i + high] = 0.5 * chord + cubic * (chord - out[prev + i] - out[next + i]);
+    }
+  }
 }
 
 /** Interpolate the simulation mesh at half cells with a separable cubic filter. */
-function surface(parent: THREE.Group, mat: THREE.Material, contact: ReturnType<typeof armContacts>) {
-  const geo = new THREE.PlaneGeometry(1, 1, W * 2, H * 2);
+function surface(parent: THREE.Group, mat: THREE.Material, contact: SleeveContact, shadow: THREE.DataTexture, reflect: Reflect) {
+  const geo = new THREE.PlaneGeometry(1, 1, W * 2 * DETAIL, H * 2 * DETAIL);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const norm = geo.attributes.normal as THREE.BufferAttribute;
   const last = pos.clone();
@@ -238,49 +407,61 @@ function surface(parent: THREE.Group, mat: THREE.Material, contact: ReturnType<t
   geo.setAttribute('lastDrape', last);
   for (const attr of [pos, norm, last]) attr.setUsage(THREE.DynamicDrawUsage);
   const mesh = new THREE.Mesh(geo, mat);
+  reflect(mesh, 'velvet');
   mesh.frustumCulled = false;
+  const reverse = lining(mesh);
+  const cord = DEVICE.handheld ? undefined : piping(mesh);
   parent.add(mesh);
   const row = (2 * W + 1) * 3;
-  const out = pos.array;
-  return (p: Float32Array, reset: boolean, t = 0, lift = 0) => {
-    last.array.set(out);
+  const smoothRow = (W * 2 * DETAIL + 1) * 3;
+  const out = DEVICE.handheld ? pos.array : new Float32Array(row * (2 * H + 1));
+  let stitched = false;
+  return (p: Float32Array, reset: boolean, t = 0) => {
+    last.array.set(pos.array);
+    // The pinned rows turn sharply at each pleat. Limit the cubic
+    // overshoot there so the adjacent folds cannot thread through
+    // one another when the shoulder rotates into the wind.
     for (let j = 0; j <= H; j++) {
       for (let i = 0; i < ROW; i++) {
         const k = j * ROW + i;
         const m = 2 * j * row + i + 3 * Math.floor(i / 3);
         out[m] = p[k];
-        if (i < ROW - 3) out[m + 3] = (9 * (p[k] + p[k + 3]) - p[i < 3 ? k : k - 3]
-          - p[i >= ROW - 6 ? k + 3 : k + 6]) / 16;
+        if (i < ROW - 3) {
+          const chord = p[k] + p[k + 3];
+          const delta = chord - p[i < 3 ? k : k - 3] - p[i >= ROW - 6 ? k + 3 : k + 6];
+          out[m + 3] = chord * 0.5 + delta * (j <= 2 ? 0.012 : 0.0625);
+        }
       }
     }
     for (let j = 0; j < H; j++) {
       const a = 2 * j * row;
       const prev = Math.max(0, a - 2 * row), next = Math.min(2 * H * row, a + 4 * row);
       for (let i = 0; i < row; i++) {
-        out[a + row + i] = (9 * (out[a + i] + out[a + 2 * row + i]) - out[prev + i] - out[next + i]) / 16;
+        const chord = out[a + i] + out[a + 2 * row + i];
+        out[a + row + i] = chord * 0.5 + (chord - out[prev + i] - out[next + i]) * (j < 2 ? 0.017 : 0.0625);
       }
     }
-    // Resolve the smaller pleats between simulation strips, drawing in the
-    // projected width to leave room for their arcs. Keep the centre back clear.
-    const gust = THREE.MathUtils.smoothstep(t, SHOT_TIME.REVERSE - 0.5, SHOT_TIME.REVERSE + 0.79)
-      * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.IRIS, SHOT_TIME.EYES));
-    const across = THREE.MathUtils.smoothstep(t, SHOT_TIME.OPEN - 0.4, SHOT_TIME.OPEN + 0.45);
-    const liftOff = Math.exp(-(((t - SHOT_TIME.RISE - 1.143) / 1.064) ** 2));
-    const billow = Math.max(0.87 * liftOff, 0.91 * gust, 0.34 * across, THREE.MathUtils.smoothstep(lift, 0.06, 0.87));
-    if (billow > 0) {
-      for (let j = 1; j <= 2 * H; j++) {
-        const v = j / (2 * H);
-        const wave = v * 9.8 - t * 5.28;
-        for (let i = 0; i <= 2 * W; i++) {
-          const k = j * row + i * 3, u = i / W - 1;
-          const amp = billow * v * THREE.MathUtils.smoothstep(Math.abs(out[k]), 0.24, 0.53);
-          const fold = Math.sin(21.3 * u + 0.81 * Math.sin(wave + u * 2.8) + v * 2.6);
-          const roll = Math.sin(wave * 1.47 - u * 7.62 + 0.84 * fold) * v * v;
-          out[k] -= amp * (u * 0.21 + 0.051 * Math.sin(wave + u * 6.8));
-          out[k + 1] += amp * (0.124 * Math.sin(wave + 2.3 * u) + 0.091 * fold + 0.071 * roll);
-          out[k + 2] -= amp * (0.091 * fold + 0.076 * Math.cos(wave - u * 2.9) + 0.063 * roll);
-        }
+    // The overlapping knife pleats run into a tightly gathered band.
+    // These few millimetres of material stay stitched even under tension.
+    for (let j = 0; j < H * 0.49; j++) {
+      const v = j / (2 * H), fade = 1 - THREE.MathUtils.smoothstep(v, 0.017, 0.242);
+      for (let i = 0; i <= 2 * W; i++) {
+        const k = j * row + i * 3, u = i / W - 1;
+        const bound = 1 - THREE.MathUtils.smoothstep(v, 0, 0.081);
+        const wave = Math.sin(21.3 * u + 1.072 * Math.sin(9.71 * u) + 2.76 * v);
+        const ridge = THREE.MathUtils.lerp(Math.sin(61 * u + 2.14 * Math.sin(10.47 * u) + v * 7.12), wave, bound);
+        // Roll over the gathered edge before the individual pleats open.
+        out[k + 2] += bound * wave * 0.002;
+        out[k + 1] += bound * 0.0031 * wave;
+        out[k + 2] -= fade * (0.00245 * ridge + 0.0026);
+        out[k + 1] += fade * 0.00187 * ridge;
       }
+    }
+    if (!stitched) {
+      facing(parent, mat, out);
+      stitched = true;
+    }
+    if (t > 0) {
       // Relax only overstretched fibres on the display mesh. Do not feed this
       // small-scale shading motion back into the fixed-step simulation.
       for (let pass = 0; pass < 6; pass++) {
@@ -293,282 +474,113 @@ function surface(parent: THREE.Group, mat: THREE.Material, contact: ReturnType<t
             if (pass > 1) out[k + 2] = contact.limit(out[k], out[k + 1], out[k + 2]);
             relax(k, k - row, LENGTH / (2 * H), pass === 5);
           }
+          if (pass === 5) settleRow(j * row, dx);
         }
       }
     }
-    // The overlapping knife pleats run into a tightly gathered band.
-    // These few millimetres of material stay stitched even under tension.
-    for (let j = 0; j < H * 0.49; j++) {
-      const v = j / (2 * H), fade = 1 - THREE.MathUtils.smoothstep(v, 0.017, 0.242);
-      for (let i = 0; i <= 2 * W; i++) {
-        const k = j * row + i * 3, u = i / W - 1;
-        const ridge = Math.sin(61 * u + 2.14 * Math.sin(10.47 * u) + v * 7.12);
-        out[k + 2] -= fade * (0.0051 * ridge + 0.0026);
-        out[k + 1] += fade * 0.0039 * ridge;
+    // Resolve the remaining tension outward from each touching strip in
+    // both directions, down to the hem and back up towards the pins.
+    const epsilon = 0.00001;
+    for (let k = row; k < out.length; k += 3) {
+      const z = contact.limit(out[k], out[k + 1], out[k + 2] + 2 * epsilon);
+      if (z > out[k + 2] + epsilon) continue;
+      out[k + 2] = Math.min(out[k + 2], z);
+      const length = LENGTH / (2 * H);
+      for (let delta = -row; delta <= row; delta += 2 * row) {
+        for (let n = k + delta; n >= row && n < out.length; n += delta) {
+          if (!relax(n, n - delta, length, true)) break;
+          out[n + 2] = contact.limit(out[n], out[n + 1], out[n + 2]);
+        }
       }
     }
-    // The cubic surface adds small folds between the physical rows.
-    // Re-check the lining on the final mesh so a fold cannot cut the sleeve.
-    for (let k = row; k < out.length; k += 3) out[k + 2] = contact.limit(out[k], out[k + 1], out[k + 2]);
-    if (reset) last.array.set(out);
+    const meshData = pos.array;
+    if (!DEVICE.handheld) finishPleats(out, meshData);
+    if (reset) last.array.set(meshData);
     // Centred tangents avoid a diagonal shading bias on the ridges of the folds.
-    for (let k = 0; k < out.length; k += 3) {
-      const l = k % row ? k - 3 : k, r = k % row < row - 3 ? k + 3 : k;
-      const a = k < row ? k : k - row, b = k >= out.length - row ? k : k + row;
-      const x = out[r] - out[l], y = out[r + 1] - out[l + 1], z = out[r + 2] - out[l + 2];
-      const u = out[a] - out[b], v = out[a + 1] - out[b + 1], w = out[a + 2] - out[b + 2];
+    for (let k = 0; k < meshData.length; k += 3) {
+      const l = k % smoothRow ? k - 3 : k, r = k % smoothRow < smoothRow - 3 ? k + 3 : k;
+      const a = k < smoothRow ? k : k - smoothRow, b = k >= meshData.length - smoothRow ? k : k + smoothRow;
+      const x = meshData[r] - meshData[l], y = meshData[r + 1] - meshData[l + 1], z = meshData[r + 2] - meshData[l + 2];
+      const u = meshData[a] - meshData[b], v = meshData[a + 1] - meshData[b + 1], w = meshData[a + 2] - meshData[b + 2];
       const nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
       const scale = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-18);
       norm.setXYZ(k / 3, nx * scale, ny * scale, nz * scale);
       // The signed second difference gives the valley on each side of the
       // material. Attenuate the ambient light between neighbouring crests.
-      const bend = (out[r] + out[l] + out[a] + out[b] - 4 * out[k]) * nx
-        + (out[r + 1] + out[l + 1] + out[a + 1] + out[b + 1] - 4 * out[k + 1]) * ny
-        + (out[r + 2] + out[l + 2] + out[a + 2] + out[b + 2] - 4 * out[k + 2]) * nz;
-      crease.setX(k / 3, bend * scale * 31);
+      const bend = (meshData[r] + meshData[l] + meshData[a] + meshData[b] - 4 * meshData[k]) * nx
+        + (meshData[r + 1] + meshData[l + 1] + meshData[a + 1] + meshData[b + 1] - 4 * meshData[k + 1]) * ny
+        + (meshData[r + 2] + meshData[l + 2] + meshData[a + 2] + meshData[b + 2] - 4 * meshData[k + 2]) * nz;
+      crease.setX(k / 3, bend * scale * 31 * DETAIL * DETAIL);
     }
-    shadows(parent, out, crease, t >= SHOT_TIME.REVERSE && t < SHOT_TIME.IRIS);
+    const rear = t >= SHOT_TIME.REVERSE && t < SHOT_TIME.IRIS;
+    shadows(parent, meshData, crease, rear, t);
+    if (rear) {
+      occludeBack(out, shadow);
+      shadow.needsUpdate = true;
+    }
+    reverse();
+    cord?.(reset);
     crease.needsUpdate = pos.needsUpdate = norm.needsUpdate = last.needsUpdate = true;
   };
+  // Work from the fixed yoke towards the hem. A taut lengthwise strip
+  // can pull its neighbours apart across the bias. Keep the previous
+  // row fixed while correcting the width of this one, then move on.
+  function settleRow(start: number, pitch: number) {
+    const length = LENGTH / (2 * H);
+    for (let pass = 0; pass < 8; pass++) {
+      let taut = false;
+      for (let i = 3; i < row; i += 3) {
+        const a = start + (pass & 1 ? row - i : i);
+        const b = a - 3;
+        if (relax(a, b, pitch * 1.012)) {
+          taut = true;
+          relax(a, a - row, length, true);
+          relax(b, b - row, length, true);
+        }
+      }
+      for (let k = start; k < start + row; k += 3) {
+        const z = contact.limit(out[k], out[k + 1], out[k + 2]);
+        if (z < out[k + 2] - 0.00001) {
+          out[k + 2] = z;
+          taut = true;
+        }
+      }
+      if (!taut) break;
+    }
+  }
+
   function relax(k: number, b: number, length: number, pin = false) {
     const x = out[b] - out[k], y = out[b + 1] - out[k + 1], z = out[b + 2] - out[k + 2];
     const d = x * x + y * y + z * z;
-    if (d <= length * length) return;
-    const s = (pin || b < row ? 1 : 0.5) * (1 - length / Math.sqrt(d));
+    if (d <= length * length) return false;
+    const s = (pin || b < row ? 1 : 0.574) * (1 - length / Math.sqrt(d));
     out[k] += s * x; out[k + 1] += s * y; out[k + 2] += s * z;
-    if (pin || b < row) return;
+    if (pin || b < row) return true;
     out[b] -= s * x; out[b + 1] -= s * y; out[b + 2] -= s * z;
+    return true;
   }
 }
 
-/** Contact between distant pleats. A particle only has to check its own
- * cell and the nearest cell on each axis (diameter <= cell width). The
- * moving edge can roll over itself without gluing adjacent threads. */
-function selfContact() {
-  const count = (W + 1) * (H + 1);
-  const cell = new Int16Array(64 ** 3);
-  const next = new Int16Array(count);
-  const filled = new Uint32Array(count);
-  const row = new Uint8Array(count), col = new Uint8Array(count);
-  for (let k = 0; k < count; k++) {
-    row[k] = Math.floor(k / (W + 1));
-    col[k] = k % (W + 1);
-  }
-  return (p: Float32Array) => {
-    const size = 0.112;
-    // The hem has longer segments than the gathered neckline. Use the
-    // smallest exclusion distance near the pins to retain the pleats.
-    let used = 0;
-    for (let i = W + 1; i < count; i++) {
-      const k = i * 3;
-      const x = p[k] / size, y = p[k + 1] / size, z = p[k + 2] / size;
-      const ax = Math.floor(x), ay = Math.floor(y), az = Math.floor(z);
-      const key = (ax & 63) + ((ay & 63) << 6) + ((az & 63) << 12);
-      const dx = ((ax + (x - ax > 0.5 ? 1 : -1)) & 63) - (ax & 63);
-      const dy = (((ay + (y - ay > 0.5 ? 1 : -1)) & 63) - (ay & 63)) << 6;
-      const dz = (((az + (z - az > 0.5 ? 1 : -1)) & 63) - (az & 63)) << 12;
-      for (let m = 0; m < 8; m++) {
-        const bucket = key + (m & 1 ? dx : 0) + (m & 2 ? dy : 0) + (m & 4 ? dz : 0);
-        for (let j = cell[bucket]; j; j = next[j]) {
-          if (row[i] - row[j] < 3 && Math.abs(col[i] - col[j]) < 3) continue;
-          const b = j * 3;
-          const rx = p[k] - p[b], ry = p[k + 1] - p[b + 1], rz = p[k + 2] - p[b + 2];
-          const d2 = rx * rx + ry * ry + rz * rz;
-          const thickness = 0.016 + 0.039 * (row[i] + row[j]) / (2 * H);
-          if (d2 >= thickness * thickness || d2 < 1e-12) continue;
-          const d = 0.361 * (thickness / Math.sqrt(d2) - 1);
-          p[k] += rx * d; p[k + 1] += ry * d; p[k + 2] += rz * d;
-          p[b] -= rx * d; p[b + 1] -= ry * d; p[b + 2] -= rz * d;
-        }
-      }
-      next[i] = cell[key];
-      if (!next[i]) filled[used++] = key;
-      cell[key] = i;
-    }
-    for (let i = 0; i < used; i++) cell[filled[i]] = 0;
-  };
-}
-
-export function createCape(fx: FxScope, parent: THREE.Group) {
-  const { mat, heat, light } = cloth(fx);
+export function createCape(fx: FxScope, parent: THREE.Group, shadow: THREE.DataTexture, motion: Motion, reflect: Reflect, sun: THREE.Node<'vec3'>) {
+  const { mat, heat, light, reverse } = cloth(fx, sun);
   const contact = armContacts();
-  const draw = surface(parent, mat, contact);
-  const links = weave();
-  const separate = selfContact();
-  const p = new Float32Array(ROW * (H + 1));
-  const old = new Float32Array(p.length);
-  const frame = new THREE.Matrix4(), delta = new THREE.Matrix4();
-
-  function reset() {
-    for (let j = 0; j <= H; j++) {
-      const v = j / H;
-      for (let i = 0; i <= W; i++) {
-        const k = j * ROW + 3 * i, u = 2 * i / W - 1;
-        p[k] = u * (0.22 + v * 0.377);
-        p[k + 1] = Math.max(-1.84 - parent.position.y, 0.37 - 0.048 * u * u - (1.55 - 0.09 * u * u) * v);
-        p[k + 2] = -0.138 + 0.032 * u * u - v * 0.29 + Math.cos(i * Math.PI / 2) * (0.013 + 0.16 * v);
-      }
-    }
-    old.set(p);
-    frame.copy(parent.matrix);
-  }
-
-  // Express both ends of the Verlet velocity in the new shoulder frame.
-  // Only the pinned edge moves rigidly with the actor.
-  function changeFrame(points: Float32Array) {
-    const m = delta.elements;
-    for (let k = ROW; k < p.length; k += 3) {
-      const x = points[k], y = points[k + 1], z = points[k + 2];
-      points[k] = m[0] * x + m[4] * y + m[8] * z + m[12];
-      points[k + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
-      points[k + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
-    }
-  }
-
-  function step(t: number, wind: number, lift: number, strain: number) {
-    const release = THREE.MathUtils.smoothstep(lift, 0, 0.53);
-    const surge = THREE.MathUtils.smoothstep(lift, 0.56, 1);
-    const open = Math.max(THREE.MathUtils.smoothstep(wind, 0.71, 0.97), 0.62 * strain, release);
-    const arms = THREE.MathUtils.smoothstep(t, SHOT_TIME.OPEN - 0.65, SHOT_TIME.REACH - 0.88);
-    const sag = arms * (1 - release);
-    const gust = Math.sin(t * 3.6) * 0.16 + 1;
-    const sweep = THREE.MathUtils.smoothstep(t, SHOT_TIME.REVERSE - 0.37, SHOT_TIME.REVERSE + 0.96)
-      * (1 - THREE.MathUtils.smoothstep(t, SHOT_TIME.IRIS - 0.23, SHOT_TIME.EYES));
-    const kick = Math.exp(-(((t - SHOT_TIME.RISE - 0.691) / 0.618) ** 2));
-    // The returning blast reaches his right shoulder first. For a beat
-    // it takes the whole train to screen left. The air reflected by the
-    // opposite buildings only fills the far pleats on the last extension.
-    const dt = t - SHOT_TIME.RELEASE;
-    const jet = THREE.MathUtils.smoothstep(dt, -0.24, 0.59) * (1 - 0.89 * THREE.MathUtils.smoothstep(dt, 1.18, 2.32));
-    const retreat = THREE.MathUtils.smoothstep(dt, 1.259, 1.971);
-    const crosswind = 2.87 * kick - 8.86 * sweep + 5.03 * jet;
-    const gustFront = t - SHOT_TIME.CONTACT;
-    const floor = parent.matrix.elements;
-    for (let j = 1; j <= H; j++) {
-      const v = j / H;
-      const rollOff = 4.25 * Math.exp(-(((dt - 1.52 - v * 0.47) / 0.23) ** 2));
-      const shock = 3.32 * Math.exp(-(((gustFront - v * 0.41) / 0.197) ** 2));
-      for (let i = 0; i <= W; i++) {
-        const k = j * ROW + i * 3, u = i * 2 / W - 1;
-        const x = p[k], y = p[k + 1], z = p[k + 2];
-        const vx = (x - old[k]) / DT, vy = (y - old[k + 1]) / DT, vz = (z - old[k + 2]) / DT;
-        const a = i ? k - 3 : k, b = i === W ? k : k + 3;
-        const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2];
-        const ex = x - p[k - ROW], ey = y - p[k - ROW + 1], ez = z - p[k - ROW + 2];
-        const nx = dy * ez - dz * ey, ny = dz * ex - dx * ez, nz = dx * ey - dy * ex;
-        // A crosswind from the right gives way to a divergent updraft.
-        // Pressure goes as relative normal speed squared, drag along the weave is weaker.
-        const wave = Math.sin(8.7 * v + 5.3 * u - 5.1 * t) + 0.57 * Math.sin(13 * u + 6 * v - 7 * t);
-        // The middle hangs behind the legs. A slower travelling gust lifts
-        // the edges independently as the pressure builds for the release.
-        const curl = Math.sin(6.7 * u - 3.9 * t + 5.2 * v) + 0.68 * Math.sin(9 * v - 4.7 * t - 3.6 * u);
-        const edge = u * u;
-        // Alternating bands of pressure travel from the clasps to the hem.
-        // Air rolls under the free edge while the inner pleats fall away.
-        const roll = (arms * (0.32 + 0.68 * release) + 0.284 * kick + 0.28 * sweep) * (0.32 + 0.68 * v)
-          * Math.sin(14.1 * u + 5.2 * v - 4.7 * t + Math.sin(5.3 * u + t * 1.9) * 0.74);
-        const eddy = Math.sin(t * 4.493 - v * 11.84 - 6.46 * u + 0.81 * curl);
-        const trail = 0.5 + 0.5 * u;
-        const upwash = jet * (-0.18 - 2.75 * u + 1.72 * curl) + retreat * (1.76 * eddy - 1.53 * u);
-        const liftEdge = edge * (3.17 * eddy - 1.9 * u * Math.cos(t * 4.8 + v * 2.67));
-        const rx = -4.1 * wind * (1 - open) * gust - crosswind + u * (1.5 + open * 6.8 - 1.98 * sag + 3.92 * edge * release + shock * 0.43 - 3.36 * jet) + trail * rollOff + wind * wave - 0.83 * eddy * open - vx;
-        const ry = 0.65 * wind + open * (0.33 + 0.63 * v) + wave * (wind + open * 1.53)
-          - sag * (2.54 - 0.88 * edge) + release * (6.43 * edge + 1.36 + liftEdge) + curl * arms * (2.91 + edge * 2.17)
-          + kick * (0.73 - u + 2.17 * curl + eddy * 1.62) * v
-          + sweep * (2.63 + 2.52 * u + curl * 2.84 + wave + eddy * 1.76) + shock * edge + upwash * (0.46 + 0.54 * v) - vy;
-        const rz = -0.48 - wind * 1.45 - open * 2.43 + wave * wind * 0.87
-          + kick * (wave * 1.31 + v * curl * 2.29)
-          + release * (5.16 * edge - liftEdge * 1.38 + 1.01 - 1.69 * trail) + arms * curl * 2.08 - shock - vz;
-        const inv = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-15);
-        const speed = (nx * rx + ny * ry + nz * rz) * inv;
-        const pressure = 0.41 * speed * Math.min(Math.abs(speed), 11) * inv;
-        old[k] = x; old[k + 1] = y; old[k + 2] = z;
-        p[k] += DT * (0.995 * vx + DT * (1.86 * rx + pressure * nx));
-        // A pocket of still air below the arms damps the rising centre panel.
-        const pocket = surge * ((0.094 - v * (1.32 - edge * 0.96 + 0.22 * u) + 0.155 * eddy - y) * 33 - vy * 4.1)
-          - sweep * (Math.max(0, y - 0.215 + v * 0.41) * 24 + vy * 1.55);
-        p[k + 1] += DT * (0.995 * vy + DT * (1.86 * ry + pressure * ny - 9.81 + roll * 49 + pocket - jet * (28 * Math.max(0, y - 0.018) + 2.194 * vy)));
-        // The last pressure wave curls the outside corners back towards camera.
-        p[k + 2] += DT * (0.995 * vz + DT * (1.86 * rz + pressure * nz + surge * edge * 5 - roll * 25 + upwash * (eddy - 0.97)));
-      }
-    }
-    for (let pass = 0; pass < 5; pass++) {
-      if (pass === 3) separate(p);
-      for (let n = 0; n < links.length; n += 5) {
-        const k = pass % 2 ? links.length - n - 5 : n;
-        const a = links[k], b = links[k + 1];
-        const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2];
-        const r = 1 - links[k + 2] / Math.sqrt(x * x + y * y + z * z + 1e-15);
-        const s = links[k + 3] * r, d = links[k + 4] * r;
-        p[a] += x * s; p[a + 1] += y * s; p[a + 2] += z * s;
-        p[b] -= x * d; p[b + 1] -= y * d; p[b + 2] -= z * d;
-      }
-      for (let k = ROW; k < p.length; k += 3) {
-        // A long-range tether only engages when a strip has pulled completely
-        // straight. This limits extension without stiffening the loose folds.
-        const anchor = k % ROW;
-        const ax = p[k] - p[anchor], ay = p[k + 1] - p[anchor + 1], az = p[k + 2] - p[anchor + 2];
-        const reach = (k - anchor) * (LENGTH * 1.012 / (ROW * H));
-        const d2 = ax * ax + ay * ay + az * az;
-        if (d2 > reach * reach) {
-          const correction = reach / Math.sqrt(d2) - 1;
-          p[k] += ax * correction; p[k + 1] += ay * correction; p[k + 2] += az * correction;
-        }
-        // Take any remaining slack out of the warp starting at the shoulders.
-        if (pass === 4) {
-          const dx = p[k] - p[k - ROW], dy = p[k + 1] - p[k + 1 - ROW], dz = p[k + 2] - p[k + 2 - ROW];
-          const len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-          if (len > 1.04 * LENGTH / H) {
-            const s = 1.04 * LENGTH / H / len - 1;
-            p[k] += dx * s; p[k + 1] += dy * s; p[k + 2] += dz * s;
-          }
-        }
-        const x = Math.abs(p[k]), y = p[k + 1];
-        // Rear surface of the fitted jacket, deltoids and bent legs.
-        if (x < 0.4) {
-          const dx = x - 0.222, dy = y - 0.267;
-          const shoulder = 0.012 - dx * dx - dy * dy;
-          const back = 0.021 - x * x * 0.36;
-          const leg = x - 0.095 + y * 0.103;
-          const rear = y > -0.21 ? Math.max(back, shoulder) : 0.016 - leg * leg;
-          if (rear > 0) p[k + 2] = Math.min(p[k + 2], -Math.sqrt(rear) - Math.max(0, -y - 0.55) * 0.28);
-        }
-        if (pass >= 2) p[k + 2] = contact.limit(p[k], y, p[k + 2]);
-        const above = floor[1] * p[k] + floor[5] * y + floor[9] * p[k + 2] + floor[13] + 1.84;
-        if (above < 0) p[k + 1] -= above / floor[5];
-      }
-    }
-  }
-
-  let last = -1, remainder = 0, displayed = false;
-  reset();
-  draw(p, true);
-  return (time: number, fire: number, wind: number, lift: number, strain: number, visible: boolean, limbs: Limb[]) => {
-    contact.pose(limbs);
-    parent.updateMatrix();
+  const draw = surface(parent, mat, contact, shadow, reflect);
+  const sample = cut(W, H);
+  const advance = motion({ kind: 'cloth', width: W, height: H }, sample);
+  let displayed = false;
+  draw(sample, true);
+  return (time: number, fire: number, visible: boolean, limbs: Limb[]) => {
     heat.value = fire;
+    reverse.value = time >= SHOT_TIME.REVERSE && time < SHOT_TIME.IRIS ? 1 : 0;
     light.value = THREE.MathUtils.smoothstep(time, SHOT_TIME.BOOTS - 0.48, SHOT_TIME.RISE + 0.48)
       * (1 - THREE.MathUtils.smoothstep(time, SHOT_TIME.IRIS, SHOT_TIME.EYES))
       + 0.86 * THREE.MathUtils.smoothstep(time, SHOT_TIME.RELEASE - 0.17, SHOT_TIME.RELEASE + 0.92);
-    const start = last < 0 || time < last || time - last > 0.25;
-    if (start) {
-      reset();
-      remainder = 0;
-    } else {
-      delta.copy(parent.matrix).invert().multiply(frame);
-      changeFrame(p);
-      changeFrame(old);
-      frame.copy(parent.matrix);
-      remainder += time - last;
+    const fresh = advance(time, visible);
+    // Keep simulating through cutaways. Rebuild only the visible surface.
+    if (visible) {
+      contact.pose(limbs);
+      draw(sample, fresh || !displayed, time);
     }
-    while (remainder >= DT - 1e-9) {
-      remainder -= DT;
-      step(time - remainder, wind, lift, strain);
-    }
-    // Continue the fixed simulation through cutaways. Rebuild the display
-    // mesh and reset motion vectors only when it is back in the frame.
-    if (visible) draw(p, start || !displayed, time, lift);
     displayed = visible;
-    last = time;
   };
 }

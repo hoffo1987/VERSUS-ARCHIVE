@@ -100,13 +100,12 @@ export class EntranceDirector {
   }
 
   /** Only upcoming draws and the spare are candidates. Never run the timeline speculatively. */
-  prepare(character: CharacterData): void {
-    const id = ownCinematic(character);
-    if (!id || this.upcoming.has(character.id)) return;
+  prepare(character: CharacterData, id = ownCinematic(character)): Promise<void> {
+    if (!id || this.upcoming.has(character.id)) return Promise.resolve();
     const slot: { id: string; fx?: FxScope } = { id };
     this.upcoming.set(character.id, slot);
     void prepareLegacyPortrait(character);
-    void loadCinematic(id).then((def) => {
+    return loadCinematic(id).then((def) => {
       if (!def?.prepare || this.upcoming.get(character.id) !== slot) return;
       const fx = this.vfx.scope(new THREE.Group());
       try {
@@ -121,7 +120,10 @@ export class EntranceDirector {
   }
 
   discardPrepared(): void {
-    for (const slot of this.upcoming.values()) slot.fx?.dispose();
+    // Drop the detached scopes immediately, but keep their resources alive
+    // until the sliced compiler has stopped creating GPU buffers for them.
+    const queued = this.vfx.rm.afterCompiles();
+    for (const { fx } of this.upcoming.values()) if (fx) void queued.then(() => fx.dispose());
     this.upcoming.clear();
   }
 

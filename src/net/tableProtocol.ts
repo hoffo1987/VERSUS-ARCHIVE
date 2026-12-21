@@ -16,6 +16,19 @@ export const FORMATS = {
 } as const;
 
 export type Format = keyof typeof FORMATS;
+
+/** Names can repeat, including the default chosen by several guest devices. Seats cannot. */
+export function seatNames(names: string[]): string[] {
+  const keys = names.map((s) => s.trim().normalize('NFC').toLowerCase());
+  const seen = new Set<string>();
+  return names.map((name,i) => {
+    let label = name || 'P' + (i + 1);
+    if (keys.indexOf(keys[i]!) !== keys.lastIndexOf(keys[i]!)) label += ' · ' + (i + 1);
+    while (seen.has(label.toLowerCase())) label += ' · ' + (i + 1);
+    seen.add(label.toLowerCase());
+    return label;
+  });
+}
 export const VERSUS = ['box', 'market', 'gift', 'allin', 'comeback', 'pairs'] as const;
 export type VersusFormat = typeof VERSUS[number];
 export const isVersus = (id: Format): id is VersusFormat => VERSUS.some((f) => id === f);

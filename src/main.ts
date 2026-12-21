@@ -258,7 +258,12 @@ async function boot(): Promise<void> {
   // Keep the cadence across uneven vsyncs. A changed cap takes effect on the next frame.
   let limit = preferences.graphics.fps;
   let due = 0;
+  let wasCovered = false;
   rm.setAnimationLoop((now) => {
+    // The catalogue has a live product camera. Return to the game cadence for
+    // entrances and fights without adding the lighter display to the adaptive samples.
+    const covered = !!director.formats?.coversTable;
+    if (covered && now - last < director.formats!.frameInterval) return;
     if (limit !== preferences.graphics.fps) {
       limit = preferences.graphics.fps;
       due = 0;
@@ -271,7 +276,8 @@ async function boot(): Promise<void> {
     const raw = now - last;
     const dt = Math.min(0.05, Math.max(0, raw / 1000)) * gsap.globalTimeline.timeScale();
     last = now;
-    rm.sample(raw);
+    if (!covered && !wasCovered) rm.sample(raw);
+    wasCovered = covered;
     t += dt;
     vfx.update(dt, t);
     director.update(dt, t);
@@ -285,7 +291,7 @@ async function boot(): Promise<void> {
     const held = director.inspect.active;
     rm.setLens(held ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000), held ? 1.6 : sm.rig.aperture);
     gate.scan();
-    rm.render(sm.scene, sm.rig.camera);
+    if (!director.formats?.drawCabinet(now)) rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;
   });
 

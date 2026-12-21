@@ -10,6 +10,13 @@ export interface Fixture {
   bouts: Bout[];
 }
 
+export interface Matchday {
+  games: Fixture[];
+  bye: number | null;
+  scores: number[];
+  differential: number[];
+}
+
 export class Auction extends Match {
   readonly kind = 'auction';
   phase: Phase = 'auction';
@@ -18,6 +25,7 @@ export class Auction extends Match {
   readonly lots: Card[];
   readonly passed = new Set<number>();
   readonly fixtures: Fixture[] = [];
+  readonly days: Matchday[] = [];
   readonly differential = this.seats.map(() => 0);
   lot = 0;
   high = 0;
@@ -105,13 +113,34 @@ export class Auction extends Match {
         bouts.push({ ...sd, names, scores: [...scores], sudden: true });
       } else winner = scores[0] > scores[1] ? a : b;
       this.fixtures.push({ seats: [a, b], scores, winner, bouts });
-      this.differential[a]! += scores[0] - scores[1];
-      this.differential[b]! += scores[1] - scores[0];
-      this.scores[winner]! += 3;
     }
+    this.schedule();
     const best = Math.max(...this.leaders.map((p) => this.differential[p]!));
     const winners = this.leaders.filter((p) => this.differential[p] === best);
     this.finish(winners.length === 1 ? 'Campione · ' + this.names[winners[0]!] : 'Titolo condiviso',
-      this.fixtures.length + ' incontri · 3 punti per vittoria, poi differenza categorie', winners);
+      (this.fixtures.length === 1 ? 'Un incontro' : this.fixtures.length + ' incontri') + ' · 3 punti per vittoria, poi differenza categorie', winners);
+  }
+
+  /** Rotate all but the first seat. A dummy seat gives each odd-sized league one bye per player.
+   * Results were resolved in canonical seat order, so presentation never affects a tie-break. */
+  private schedule(): void {
+    const ring = [...this.seats];
+    if (ring.length % 2) ring.push(-1);
+    for (let i = 0; i < ring.length - 1; i++) {
+      const games: Fixture[] = [];
+      let bye: number | null = null;
+      for (let j = 0; j < ring.length / 2; j++) {
+        const x = ring[j]!, y = ring[ring.length - j - 1]!;
+        const a = Math.min(x, y), b = Math.max(x, y);
+        if (a < 0) { bye = b; continue; }
+        const f = this.fixtures.find(({ seats }) => seats[0] === a && seats[1] === b)!;
+        games.push(f);
+        this.differential[a]! += f.scores[0] - f.scores[1];
+        this.differential[b]! += f.scores[1] - f.scores[0];
+        this.scores[f.winner]! += 3;
+      }
+      this.days.push({ games, bye, scores: [...this.scores], differential: [...this.differential] });
+      ring.splice(1, 0, ring.pop()!);
+    }
   }
 }

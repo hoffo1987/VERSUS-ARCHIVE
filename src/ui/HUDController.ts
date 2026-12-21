@@ -18,7 +18,7 @@ import type { SceneManager } from '../engine/SceneManager';
 import { PLAYER_COLORS, slotCenter, type PlayerId } from '../engine/layout';
 import { LightType } from '../engine/LightType';
 import { formFactor } from '../engine/formFactor';
-import { Instruments } from './instruments/Instruments';
+import { Instruments, type Exhibit } from './instruments/Instruments';
 import type { BoardCell, BoardSeat, BoardTitle } from './instruments/Backboard';
 import { GOLD, SEAT_LIGHT } from './instruments/kit';
 import type { CharacterEntry } from '../data/roster';
@@ -26,7 +26,7 @@ import { cinematicOf } from '../vfx/mythicCinematics';
 import type { GameState } from '../game/GameState';
 import type { SlotPreview } from '../game/MatchDirector';
 import type { SynergyLink } from '../game/synergy';
-import type { MatchMode, MatchSummary, ModifierDef, RoundResult, SuddenDeathResult } from '../game/types';
+import type { MatchMode, MatchSummary, ModifierDef, RoundCaption, RoundResult, SuddenDeathResult } from '../game/types';
 import { OnlineLobby } from './OnlineLobby';
 import { h } from './hud/dom';
 import { ZoneSolver, type ZoneSnapshot } from './hud/zones';
@@ -47,7 +47,7 @@ import { isCalm } from './hud/motion';
 import { Gallery } from './hud/Gallery';
 import { RotateHint } from './hud/RotateHint';
 import { installInputModality } from './hud/input';
-import { CAT_ICONS } from './hud/glyphs';
+import { CAT_ICONS, icon } from './hud/glyphs';
 import { CAT_WORDS, MOD_WORDS, catalogNo, sentence } from './hud/vocab';
 import { clearStamps, stampOver } from './hud/stamps';
 import { InspectOverlay } from './hud/Inspect';
@@ -65,6 +65,7 @@ const TITLE_SOUNDS = {
 export interface HudHandlers {
   start(mode: MatchMode): void;
   formats?(): void;
+  vault?(): void;
   online(): void;
   gallery(): void;
   galleryClose(): void;
@@ -138,6 +139,10 @@ export class HUDController {
   private readonly ticker: Ticker;
   private readonly sysCorner: SystemCorner;
   private readonly settings: Settings;
+  private readonly vaultKey = h('button', 'va-key va-key--enamel va-vault-key', {
+    type: 'button', 'aria-label': 'Esplora il caveau', 'aria-haspopup': 'dialog',
+    title: 'Esplora il caveau', 'data-vault': '',
+  }, icon('vault'), h('span', '', { text: 'Esplora il caveau' }));
   private readonly fullscreen: FullscreenControl;
   private readonly nowPlayingBadge: NowPlayingBadge;
   private readonly titleMenu: TitleMenu;
@@ -251,6 +256,8 @@ export class HUDController {
       if (this.gs && this.gs.phase !== 'TITLE' && this.handlers.pause) this.handlers.pause(true);
       else this.settings.open();
     });
+    this.vaultKey.addEventListener('click', () => this.handlers.vault?.());
+    this.settings.corner.appendChild(this.vaultKey);
     this.sheet = new Sheet(this.root, () => this.click(), this.settings, () => this.audio.toggleMute());
     this.nowPlayingBadge = new NowPlayingBadge(this.audio, music);
 
@@ -525,6 +532,7 @@ export class HUDController {
     this.lightType ??= new LightType(deps.table.scene);
     this.instruments ??= new Instruments({
       scene: deps.table.scene,
+      nameDrum: deps.table.nameDrum,
       camera: deps.rig.camera,
       soft: deps.table.impact !== null,
       bounce: deps.table.bounce,
@@ -565,6 +573,31 @@ export class HUDController {
     this.fullscreen.showCorner(false);
     this.rotateHint.off();
     this.titleMenu.hide();
+  }
+
+  /** Keep the live game canvas under a native modal. While viewing the bare table the
+   * title's plaques and the match backboard must both stay out of the picture. */
+  showVault(viewer: HTMLDialogElement): void {
+    this.hideMatch();
+    this.hideTitle();
+    this.root.dataset.vault = '1';
+    this.root.appendChild(viewer);
+    viewer.showModal();
+  }
+
+  exhibitControls(model: Exhibit | null, seconds = -1): void {
+    if (this.root.dataset.vault) this.instruments?.exhibit(model, seconds);
+  }
+
+  closeVault(viewer: HTMLDialogElement): void {
+    this.instruments?.exhibit(null);
+    viewer.close();
+    viewer.remove();
+    delete this.root.dataset.vault;
+  }
+
+  focusVaultKey(): void {
+    this.vaultKey.focus({ preventScroll: true });
   }
 
   /** The other tables share the safe area, instrument backboard, settings and live announcer. */
@@ -845,9 +878,9 @@ export class HUDController {
     this.gs = gs;
     this.ticker.push(`Scambio · <b>${CAT_WORDS[a]} ⇄ ${CAT_WORDS[b]}</b>`, PLAYER_COLORS[p]);
     this.stamp('Scambiato', `${CAT_WORDS[a]} ⇄ ${CAT_WORDS[b]}`, p);
-    void this.scheda.animateSwapCols(p, a, b, gs).then(() => {
-      this.scheda.hide(true);
-    });
+    // The next prompt or showdownStart owns the dock. A delayed animation
+    // from this turn must never dismiss the next player's controls.
+    this.scheda.commitSwap(p, a, b, gs);
   }
 
   swapPassed(_p: PlayerId, gs: GameState): void {
@@ -881,7 +914,8 @@ export class HUDController {
     this.targa.hideSlate();
   }
 
-  async roundPlate(index: number, _code: string, label: string): Promise<void> {
+  async roundPlate(index: number, _code: string, label: string, plate?: RoundCaption): Promise<void> {
+    const numeral = String(plate?.step ?? index + 1).padStart(2, '0');
     this.activeRound = index;
     this.syncMasthead();
     this.syncBoard();
@@ -892,16 +926,16 @@ export class HUDController {
     this.root.dataset.lighttype = '1';
     this.lightType?.show('showdown', {
       text: CAT_WORDS[index] ?? label,
-      numeral: String(index + 1).padStart(2, '0'),
+      numeral,
     });
     await this.targa.showSlate({
       title: CAT_WORDS[index] ?? sentence(label),
-      body: `Round ${index + 1} di 7`,
+      body: plate?.caption ?? `Round ${index + 1} di 7`,
       icon: CAT_ICONS[index],
       accent: '#C9A86A',
       level: 'l2',
       holdMs: 450,
-      num: String(index + 1).padStart(2, '0'),
+      num: numeral,
     });
   }
 
@@ -1063,9 +1097,9 @@ export class HUDController {
       inst.frame({
         menu: this.titleMenu.items,
         titleOn: !t.contains('va-hidden') && !t.contains('is-exiting') && !t.contains('va-title--lobby'),
-        boardOn: t.contains('va-hidden') && this.root.dataset.gallery !== '1',
+        boardOn: t.contains('va-hidden') && this.root.dataset.gallery !== '1' && !this.root.dataset.vault,
         active,
-        aside: this.root.dataset.inspect === '1' || this.root.dataset.cinema === '1' || this.root.dataset.gallery === '1',
+        aside: this.root.dataset.inspect === '1' || this.root.dataset.cinema === '1' || this.root.dataset.gallery === '1' || !!this.root.dataset.vault,
       });
       this.soundIcon(inst.plaques.hoveredIcon);
     }

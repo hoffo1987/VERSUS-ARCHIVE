@@ -50,6 +50,28 @@ function makeCanvas(w: number, h: number, readback = false): [HTMLCanvasElement,
   return [c, ctx];
 }
 
+/** A monochrome printing plate, including its mip chain, at one quarter
+ * of the RGBA memory. Source is the red channel. Data textures start with
+ * the bottom row, Canvas starts with the top row. */
+export function inkTexture(c: CanvasRenderingContext2D, name: string): THREE.DataTexture {
+  const page = c.canvas;
+  const W = page.width, H = page.height;
+  const source = c.getImageData(0, 0, W, H).data;
+  const channel = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    let dest = (H - y - 1) * W;
+    for (let j = y * W * 4, end = j + W * 4; j < end; j += 4) channel[dest++] = source[j]!;
+  }
+  const sheet = new THREE.DataTexture(channel, W, H, THREE.RedFormat);
+  sheet.name = name;
+  sheet.generateMipmaps = true;
+  sheet.minFilter = THREE.LinearMipmapLinearFilter;
+  sheet.magFilter = THREE.LinearFilter;
+  sheet.anisotropy = 4;
+  sheet.needsUpdate = true;
+  return sheet;
+}
+
 export function toTexture(canvas: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -849,12 +871,24 @@ export function paintOffscreen(job: SlabPrint): ImageBitmap {
   return canvas.transferToImageBitmap();
 }
 
-/** Engraved caption for a slot on the cream deck (dark incision + light lip). Transparent bg, 2× the 512×96 design grid. */
-export function engravingTexture(index: string, code: string, label: string): THREE.CanvasTexture {
-  const W = 512;
-  const H = 96;
-  const [c, ctx] = makeScaled(W, H, 2);
-  ctx.clearRect(0, 0, W, H);
+const CAPTION_HEIGHT = 96;
+const CAPTION_STEP = 128;
+/** A clear gutter between captions keeps the lip out of neighbouring mip levels. */
+export const CAPTION_FILL = CAPTION_HEIGHT / CAPTION_STEP;
+
+/** The seven engraved captions share one texture. Row zero is at the bottom, as in the shader's UVs. */
+export function engravingSheet(categories: readonly { code: string; label: string }[]): THREE.CanvasTexture {
+  const [canvas, ctx] = makeScaled(512, CAPTION_STEP * categories.length, 2);
+  categories.forEach(({ code, label }, i) => {
+    ctx.save();
+    ctx.translate(0, (categories.length - 1 - i) * CAPTION_STEP + (CAPTION_STEP - CAPTION_HEIGHT) / 2);
+    paintEngraving(ctx, String(i + 1).padStart(2, '0'), code, label);
+    ctx.restore();
+  });
+  return toTexture(canvas);
+}
+
+function paintEngraving(ctx: CanvasRenderingContext2D, index: string, code: string, label: string): void {
   const draw = (dx: number, dy: number, col: string) => {
     ctx.fillStyle = col;
     ctx.textBaseline = 'middle';
@@ -867,7 +901,6 @@ export function engravingTexture(index: string, code: string, label: string): TH
   };
   draw(0, 1.6, 'rgba(255,250,240,0.62)');
   draw(0, 0, 'rgba(40,32,22,0.95)');
-  return toTexture(c);
 }
 
 /** Pedestal engraving: circular legend, vernier ticks, compass rose and crosshair. 1024² transparent. */
@@ -962,76 +995,214 @@ export function pedestalEmblemTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Engraved legend of the central dial, for the blank ring of the pack's disc map (canvas radius 512 = the disc's
- * edge; the ring spans 382..434 px). 1024² transparent: dark incision + light lip, like the map's own engraving.
+ * Single set of masks on the dial. Gold lettering on the navy vitreous enamel occupies the
+ * outer ring. Two strokes a fraction apart give each cut on the steel a dark and a bright lip.
+ * One revolution of the spindle is 360 degrees, the chapter ring has 144 divisions.
  */
 export function dialLegendTexture(): THREE.CanvasTexture {
-  const S = 1024;
-  const [c, ctx] = makeCanvas(S, S);
-  ctx.clearRect(0, 0, S, S);
-  const legend = 'VERSUS // ARCHIVE — DRAFT COMPARATIVO MULTIVERSALE — CAVEAU 07 — ';
-  const chars = legend.split('');
-  ctx.font = `700 31px ${FONT_MONO}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const pass = (dy: number, col: string) => {
-    ctx.fillStyle = col;
-    for (let i = 0; i < chars.length; i++) {
-      const a = (i / chars.length) * Math.PI * 2 - Math.PI / 2;
-      ctx.save();
-      ctx.translate(S / 2 + Math.cos(a) * 408, S / 2 + dy + Math.sin(a) * 408);
-      ctx.rotate(a + Math.PI / 2);
-      ctx.fillText(chars[i]!, 0, 0);
-      ctx.restore();
+  const size = 1536;
+  const [canvas, c] = makeCanvas(size, size);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, size, size);
+  c.translate(size / 2, size / 2);
+  const px = size / (2 * 0.905);
+  c.scale(px / 1000, px / 1000);
+  const tau = 2 * Math.PI;
+  const stroke = (r: number, ink: string, w: number) => {
+    c.strokeStyle = ink;
+    c.lineWidth = w;
+    c.beginPath();
+    c.arc(0, 0, r, 0, tau);
+    c.stroke();
+  };
+  c.globalCompositeOperation = 'lighter';
+  // Eight fields, with clear lanes for the crosshair, the two pockets and the emitters.
+  const cuts = new Path2D();
+  for (let k = 0; k < 8; k++) {
+    const theta = (k + 0.5) * tau / 8;
+    for (let j = 0; j < 15; j++) {
+      const t = j / 14;
+      const a = theta + (t - 0.5) * 0.35;
+      const radius = 471 - t * 43;
+      const x = Math.cos(a) * radius, y = Math.sin(a) * radius;
+      const r = 171 + 43 * t;
+      const rot = a + (t - 0.5) * 0.205;
+      cuts.moveTo(x + Math.cos(rot) * r, y + Math.sin(rot) * r);
+      cuts.ellipse(x, y, r, 58 + 28 * (1 - t), rot, 0, tau);
+    }
+  }
+  c.save();
+  c.beginPath();
+  c.arc(0, 0, 634, 0, tau);
+  c.clip();
+  c.lineWidth = 3.8;
+  c.strokeStyle = '#ca0000';
+  c.stroke(cuts);
+  c.translate(1.6, 2.9);
+  c.lineWidth = 2.7;
+  c.strokeStyle = '#0000c7';
+  c.stroke(cuts);
+  c.restore();
+
+  for (const r of [272, 279, 638, 652, 671, 807, 854]) {
+    stroke(r, '#cf0000', 2.3);
+    stroke(r - 2, '#0000ba', 1.7);
+  }
+  for (const r of [663, 680, 849]) stroke(r, '#00e800', 3.2);
+  for (let i = 0; i < 144; i++) {
+    const main = i % 12 === 0;
+    const sub = i % 3 === 0;
+    const w = main ? 6.5 : sub ? 4.2 : 2.2;
+    const h = main ? 52 : sub ? 35 : 16;
+    c.fillStyle = sub ? '#00ff00' : '#00c300';
+    c.fillRect(-w / 2, -843, w, h);
+    if (main) {
+      c.beginPath();
+      c.arc(0, -781, 5.3, 0, tau);
+      c.fill();
+    }
+    c.rotate(tau / 144);
+  }
+
+  c.font = `660 57px ${FONT_MONO}`;
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const legend = (word: string, theta: number, spacing: number, flip = false) => {
+    const direction = flip ? -1 : 1;
+    for (let i = 0; i < word.length; i++) {
+      c.save();
+      const a = theta + (i - (word.length - 1) / 2) * direction * spacing;
+      c.rotate(a);
+      c.translate(0, -739);
+      if (flip) c.rotate(Math.PI);
+      c.fillStyle = '#00ff00';
+      c.fillText(word[i]!, 0, 0);
+      c.restore();
     }
   };
-  pass(1.6, 'rgba(255,255,255,0.42)');
-  pass(0, 'rgba(22,23,26,0.92)');
-  return toTexture(c);
+  legend('CAVEAU 07', 0, 0.093);
+  legend('ARCHIVE', Math.PI / 2, 0.114);
+  legend('COMPARATIVO', Math.PI, 0.098, true);
+  legend('VERSUS', -Math.PI / 2, 0.117);
+  for (let i = 0; i < 4; i++) {
+    c.save();
+    c.rotate((i + 0.5) * tau / 4);
+    c.fillStyle = '#00ef00';
+    c.translate(0, -739);
+    c.rotate(Math.PI * 0.12);
+    c.fillRect(-13, -17, 7, 34);
+    c.fillRect(4, -17, 7, 34);
+    c.restore();
+  }
+  return toTexture(canvas, false);
 }
 
-/**
- * The engine's engraving on the brass centre plaque, over the pack's etched "VERSUS // ARCHIVE" (1024×576, the
- * map's 16:9 band): double inset border with registration ticks, the vault caption and the archive reference.
- */
+/** Unrolled scale of the 72-tooth drive. Leave the repeat seam between the numbers. */
+export function gearScaleTexture(): THREE.CanvasTexture {
+  const w = 4032, h = 64;
+  const [canvas, c] = makeCanvas(w, h);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, w, h);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = `600 43px ${FONT_COND}`;
+  for (let j = 0; j < 144; j++) {
+    const x = j * w / 144;
+    const number = j % 12 === 6;
+    if (number) {
+      const degrees = ((j / 12 - 0.5 + 9) % 12) * 30;
+      c.fillStyle = '#ffff00';
+      c.fillText(String(degrees).padStart(3, '0'), x, 34, 65);
+    } else if (Math.abs(j % 12 - 6) > 1) {
+      const main = j % 4 === 2;
+      c.fillStyle = main ? '#ff5800' : '#c90000';
+      c.fillRect(x - (main ? 2 : 1.3), 9, main ? 4 : 2.6, main ? 43 : 21);
+    }
+  }
+  const t = toTexture(canvas, false);
+  t.wrapS = THREE.RepeatWrapping;
+  t.name = 'pedestal:index';
+  return t;
+}
+
+/** Etching plate, registered to the 1024 × 576 lettering of the original brass.
+ * Red is the recess, green the bright wire in its bed, blue the polished edge.
+ * Two samples per drawing unit keep the five fine lines distinct in a close shot. */
 export function plaqueOverlayTexture(): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 576;
-  const [c, ctx] = makeCanvas(W, H);
-  ctx.clearRect(0, 0, W, H);
-  const pass = (dy: number, col: string, faint: string) => {
-    ctx.strokeStyle = col;
-    ctx.fillStyle = col;
-    ctx.lineWidth = 5;
-    ctx.strokeRect(22, 22 + dy, W - 44, H - 44);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = faint;
-    ctx.strokeRect(36, 36 + dy, W - 72, H - 72);
-    // registration ticks on the inner border
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(W / 2, 36 + dy);
-    ctx.lineTo(W / 2, 56 + dy);
-    ctx.moveTo(W / 2, H - 36 + dy);
-    ctx.lineTo(W / 2, H - 56 + dy);
-    ctx.moveTo(36, H / 2 + dy);
-    ctx.lineTo(56, H / 2 + dy);
-    ctx.moveTo(W - 36, H / 2 + dy);
-    ctx.lineTo(W - 56, H / 2 + dy);
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `800 33px ${FONT_MONO}`;
-    ctx.fillText('CAVEAU 07 — DRAFT COMPARATIVO MULTIVERSALE', W / 2, 458 + dy);
-    ctx.fillStyle = faint;
-    ctx.textAlign = 'left';
-    ctx.font = `700 16px ${FONT_MONO}`;
-    ctx.fillText('REF. VS-ARC-01 // TECHNICAL DIVISION', 96, H - 58 + dy);
+  const w = 1024, h = 576;
+  const [canvas, c] = makeCanvas(w * 2, h * 2);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.scale(2, 2);
+  c.globalCompositeOperation = 'lighter';
+  const rim = new Path2D();
+  const r = 22, cut = 50;
+  // A pair of right-angle shoulders at each corner leaves the fastener on solid metal.
+  rim.moveTo(cut, r);
+  rim.lineTo(w - cut, r); rim.lineTo(w - cut, r + 17);
+  rim.lineTo(w - r, r + 17); rim.lineTo(w - r, h - r - 17);
+  rim.lineTo(w - cut, h - r - 17); rim.lineTo(w - cut, h - r);
+  rim.lineTo(cut, h - r); rim.lineTo(cut, h - r - 17);
+  rim.lineTo(r, h - r - 17); rim.lineTo(r, r + 17);
+  rim.lineTo(cut, r + 17);
+  rim.closePath();
+  const trace = (path: Path2D, width: number, colour: string) => {
+    c.strokeStyle = colour;
+    c.lineWidth = width;
+    c.stroke(path);
   };
-  pass(2, 'rgba(255,232,180,0.38)', 'rgba(255,232,180,0.22)');
-  pass(0, 'rgba(28,24,18,1)', 'rgba(28,24,18,0.8)');
-  return toTexture(c);
+  trace(rim, 25, '#0000d1');
+  trace(rim, 22.5, '#ff0000');
+  // Pass the same scalloped wire around each side. Taper both ends of a run onto
+  // a narrow connecting wire at the corner so the waves never break the channel.
+  trace(rim, 1.4, '#003a00');
+  for (const [x, y, angle, run] of [
+    [cut, r, 0, w - 2 * cut], [w - r, r + 17, Math.PI / 2, h - 2 * (r + 17)],
+    [w - cut, h - r, Math.PI, w - 2 * cut], [r, h - r - 17, -Math.PI / 2, h - 2 * (r + 17)],
+  ] as const) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    const paths = new Path2D();
+    for (let k = -2; k <= 2; k++) {
+      paths.moveTo(0, 0);
+      for (let i = 0; i <= run; i++) {
+        const a = i / run * Math.round(run / 36) * 2 * Math.PI;
+        const spread = Math.min(1, (run - i) / 18, i / 18);
+        paths.lineTo(i, (k * 2.82 + Math.sin(a + k * 0.63) * 1.86) * spread);
+      }
+    }
+    trace(paths, 1.18, '#00ff00');
+    c.restore();
+  }
+
+  // The maker's stamp is struck with the same die as the double slash on the room.
+  const stamp = new Path2D();
+  stamp.arc(512, 97, 30, 0, Math.PI * 2);
+  stamp.moveTo(151, 97); stamp.lineTo(466, 97);
+  stamp.moveTo(558, 97); stamp.lineTo(873, 97);
+  const slash = new Path2D();
+  for (const x of [501, 513]) {
+    slash.moveTo(x, 112);
+    slash.lineTo(x + 10, 82);
+  }
+  const strike = (col: string) => {
+    trace(stamp, 3.2, col);
+    trace(slash, 5.2, col);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '710 29px ' + FONT_MONO;
+    c.fillStyle = col;
+    c.fillText('CAVEAU 07 — DRAFT COMPARATIVO MULTIVERSALE', w / 2, 461, w - 216);
+  };
+  c.save();
+  c.translate(0, 1.55);
+  strike('#000099');
+  c.restore();
+  strike('#ff0000');
+  const sheet = toTexture(canvas, false);
+  sheet.name = 'table:hallmark';
+  return sheet;
 }
 
 export interface MonogramSpec {

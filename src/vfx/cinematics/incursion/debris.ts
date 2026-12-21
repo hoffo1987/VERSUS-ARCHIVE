@@ -1,21 +1,102 @@
 import * as THREE from 'three/webgpu';
 import { dot, normalLocal, normalView, positionGeometry, positionLocal, positionViewDirection, uniform, vec3, vertexStage } from 'three/tsl';
+import { DEVICE } from '../../../engine/device';
 import { fbm } from '../../../engine/noise';
 import { mulberry32 } from '../../../game/pool';
 import { SHOT_TIME } from './blocking';
 import type { FxScope } from '../../VFXManager';
 
 /** Split off two faces of a rough stone. The same corner always gets the same displacement. */
-function splinter(): THREE.BufferGeometry {
-  const geo = new THREE.IcosahedronGeometry(1, 1);
+function splinter(detail = 1): THREE.BufferGeometry {
+  const geo = new THREE.IcosahedronGeometry(1, detail);
   const p = geo.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const r = 0.94 + 0.22 * Math.sin(31 * x + 23 * y + 15 * z) + 0.12 * Math.cos(37 * y - 9 * z);
+    const r = 0.94 + 0.149 * Math.sin(31 * x + 23 * y + 15 * z) + 0.11 * Math.cos(37 * y - 9 * z);
     p.setXYZ(i, x * r, Math.min(y * r, 0.45 + 0.29 * x), Math.max(z * r, -0.5 + 0.24 * y));
   }
   geo.computeVertexNormals();
   return geo;
+}
+
+// As the street fractures, each slab sheds finer aggregate. Store an
+// intercept, velocity and spin. The intercept is the instant a family
+// crosses the rising pressure front, not the instant it leaves the ground.
+function ejecta(fx: FxScope, parent: THREE.Group, mat: THREE.Material) {
+  const rand = mulberry32(0xece432);
+  const bipolar = () => rand() * 2 - 1;
+  function seed(i: number) {
+    const side = i & 1 ? 1 : -1;
+    const near = i % 7 < 2;
+    const z = near ? 0.21 + 0.64 * rand() : 0.11 - rand() * 2.08;
+    const t = 0.31 + rand() * 2.61;
+    // The expanding column catches the finer pieces first. Outer jets
+    // are faster, and drift apart in depth on either side of the lens.
+    const distance = 0.654 + 0.558 * rand();
+    return {
+      t, side, z,
+      x: side * distance * (1 - 0.65 * z) - z * 0.15,
+      y: 0.483 - z * 0.574 + 0.24 * bipolar(),
+      dx: side * (0.18 + 0.28 * rand()), dy: 0.76 + 0.68 * rand(), dz: 0.37 * bipolar() + 0.122,
+    };
+  }
+  function breakOff(p: ReturnType<typeof seed>, chip: boolean) {
+    const spread = chip ? 1 - 0.33 * p.z : 0;
+    const radius = (chip ? 0.0015 + rand() ** 3.4 * 0.009 : 0.011 + rand() ** 2.7 * 0.048) * (1 - p.z * 0.38);
+    const velocity = p.dy + rand() * spread * 0.55;
+    const y = p.y + bipolar() * 0.235 * spread;
+    const t = p.t + spread * 0.278 * bipolar();
+    return {
+      t, y, side: p.side, dy: velocity, start: t - (1.85 + y) / velocity,
+      x: p.x + 0.14 * spread * bipolar(), z: p.z + 0.21 * spread * bipolar(),
+      dx: p.dx + spread * bipolar() * 0.25, dz: p.dz + spread * 0.14 * bipolar(),
+      phase: rand() * 6.283, spin: bipolar() * (chip ? 11.4 : 5.37),
+      axis: new THREE.Vector3(bipolar(), bipolar(), bipolar()).normalize(),
+      size: new THREE.Vector3(radius, radius * (0.37 + rand() * 0.64), radius * (0.19 + 0.63 * rand())),
+    };
+  }
+  const sources = Array.from({ length: DEVICE.handheld ? 84 : 117 }, (_, i) => seed(i));
+  const slabs = sources.map(p => breakOff(p, false));
+  const chips = Array.from({ length: DEVICE.handheld ? 741 : 2328 }, (_, i) =>
+    breakOff(i % 3 ? sources[i % sources.length] : seed(i), true));
+  const at = new THREE.Vector3(), q = new THREE.Quaternion();
+  const matrix = new THREE.Matrix4();
+
+  function batch(geometry: THREE.BufferGeometry, parts: typeof slabs) {
+    const mesh = fx.track(new THREE.InstancedMesh(geometry, mat, parts.length));
+    // Keep indices fixed even on launch. Previous instance transforms
+    // are used for both motion blur and temporal reconstruction.
+    parts.sort((a, b) => a.start - b.start);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    parent.add(mesh);
+    return (time: number, thrust: number) => {
+      mesh.visible = time >= 0;
+      if (!mesh.visible) return;
+      let i = 0;
+      for (const p of parts) {
+        if (time < p.start) break;
+        const t = time - p.t;
+        const drift = Math.max(0, t) ** 2 * 0.146 + thrust;
+        const wind = 0.071 * Math.sin(t * 3.42 + p.phase);
+        const x = p.x + p.dx * t + p.side * (drift * 0.66 + wind);
+        const y = p.y + p.dy * t + drift + wind * 0.27;
+        const z = p.z + p.dz * t + wind;
+        at.set(x, y, z);
+        q.setFromAxisAngle(p.axis, p.phase + p.spin * (t + 0.37 * drift));
+        mesh.setMatrixAt(i++, matrix.compose(at, q, p.size));
+      }
+      mesh.count = i;
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+  }
+  const stones = batch(splinter(3), slabs);
+  const grit = batch(new THREE.OctahedronGeometry(1), chips);
+  return (time: number) => {
+    const thrust = Math.max(0, time - SHOT_TIME.PUSH + 0.56) ** 2 * 1.76;
+    stones(time - SHOT_TIME.RELEASE, thrust);
+    grit(time - SHOT_TIME.RELEASE, thrust);
+  };
 }
 
 /** Two rising helices. Chips peel off the same stone at slightly different speeds.
@@ -42,44 +123,36 @@ export function createDebris(fx: FxScope, parent: THREE.Group): (time: number, p
     };
   });
 
-  // A second population of small spalls comes off the pavement in the
-  // pressure wave. Bring some of them close to the lens, outside the
-  // sightline to the face. The distant mass has already left the frame.
-  const spalls = Array.from({ length: 164 }, (_, i) => {
-    const size = 0.0017 + rand() ** 3.26 * (i % 5 ? 0.0083 : 0.023);
-    return {
-      side: i & 1 ? 1 : -1,
-      delay: rand() * 1.99, ratio: rand(), speed: 0.41 + rand() * 0.98, x: rand(),
-      phase: rand() * 6.283, depth: -1.73 + rand() * 2.71, spin: (rand() - 0.5) * 11.6,
-      axis: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(),
-      size: new THREE.Vector3(size, size * (0.32 + rand() * 0.62), size * (0.11 + 0.71 * rand())),
-    };
-  });
-
   // The sunset grazes the fractured faces, leaving the near sides in silhouette.
-  const sun = uniform(0);
+  const sun = uniform(0), light = uniform(0);
   const n = vertexStage(normalLocal.normalize());
   const solar = dot(n, vec3(0, 0.76, -1.78).sub(positionLocal).normalize()).max(0);
   const edge = dot(normalView, positionViewDirection).abs().oneMinus().max(0).pow(3.2);
-  const grain = fbm(positionGeometry.xy.add(positionGeometry.z).mul(3)).mul(0.64).add(0.9);
+  const uv = positionGeometry.xy.add(positionGeometry.z);
+  const pits = fbm(uv.mul(11.62)).mul(0.417);
+  const grain = fbm(uv.mul(3)).mul(0.83).add(0.713).add(pits);
   const fill = dot(n, vec3(-0.5, 0.79, 0.32)).max(0);
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
-  mat.colorNode = vec3(0.015, 0.014, 0.019).add(vec3(0.045, 0.052, 0.079).mul(fill))
-    .add(vec3(1, 0.52, 0.17).mul(solar).mul(edge.mul(2.1).add(0.45)).mul(sun)).mul(grain);
+  const mist = positionLocal.z.negate().mul(0.129).add(0.19).clamp(0.072, 0.43).mul(light);
+  const scatter = vec3(0.421, 0.258, 0.122).mul(mist);
+  mat.colorNode = vec3(0.015, 0.014, 0.019).add(vec3(0.045, 0.052, 0.079).mul(fill)).add(scatter.mul(0.328))
+    .add(vec3(0.86, 0.452, 0.16).mul(solar).mul(edge.mul(2.1).add(0.336)).mul(sun)).mul(grain)
+    .add(scatter.mul(0.67));
 
-  const rocks = fx.track(new THREE.InstancedMesh(splinter(), mat, pieces.length + spalls.length));
+  const fly = ejecta(fx, parent, mat);
+  const rocks = fx.track(new THREE.InstancedMesh(splinter(), mat, pieces.length));
   rocks.frustumCulled = false;
   rocks.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   parent.add(rocks);
   const at = new THREE.Vector3();
   const q = new THREE.Quaternion();
-  const scaleVector = new THREE.Vector3();
   const matrix = new THREE.Matrix4();
   const smooth = THREE.MathUtils.smoothstep;
   let groundedAt = NaN;
 
   const update = (time: number, push: number, floorDepth: number) => {
     const { RISE, PINCH, RELEASE, PUSH } = SHOT_TIME;
+    light.value = smooth(time, RELEASE + 0.08, RELEASE + 1.5);
     sun.value = 0.61 + smooth(time, RISE - 0.4, RISE + 4.4) * 0.48 + push * 0.67;
     if (time <= RISE - 0.38 && groundedAt === floorDepth) return;
     groundedAt = time <= RISE - 0.38 ? floorDepth : NaN;
@@ -114,25 +187,7 @@ export function createDebris(fx: FxScope, parent: THREE.Group): (time: number, p
       q.setFromAxisAngle(p.axis, p.phase + p.spin * (flight * 0.57 + release * 1.35));
       rocks.setMatrixAt(i, matrix.compose(at, q, p.size));
     }
-    const launch = time - RELEASE;
-    rocks.count = pieces.length;
-    if (launch > 0) {
-      const wind = smooth(launch, 0.34, 1.68);
-      for (const p of spalls) {
-        const age = launch - p.delay;
-        if (age <= 0) continue;
-        const height = age * p.speed + 0.21 * age * age;
-        const turn = age * p.speed * 1.26 + p.phase;
-        const x = 0.66 + p.x * 0.82 - 0.21 * Math.sin(turn) + wind * 0.134 * Math.sin(2.61 * turn);
-        const z = p.depth - 0.28 * Math.sin(turn + 0.6) + 0.4 * age * (p.ratio - 0.37);
-        at.set(p.side * x * (1 - 0.25 * z), p.ratio * 0.784 - 0.78 + height, z);
-        q.setFromAxisAngle(p.axis, turn + p.spin * age);
-        const scale = smooth(age, 0, 0.227);
-        matrix.compose(at, q, p.size);
-        matrix.scale(scaleVector.setScalar(scale));
-        rocks.setMatrixAt(rocks.count++, matrix);
-      }
-    }
+    fly(time);
     rocks.instanceMatrix.needsUpdate = true;
   };
   update(0, 0, 1.85);

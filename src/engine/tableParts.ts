@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { attribute, clamp, float, luminance, mix, positionLocal, pow, renderGroup, uniformArray, varying, vec3 } from 'three/tsl';
+import { BORE, Iris } from './Iris';
+import { boundDraw, instanceBoxes } from './drawBounds';
+import { Fn, attribute, clamp, luminance, mix, positionGeometry, positionPrevious, pow, renderGroup, uniformArray, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PANEL_TOP, PEDESTAL, SLAB, SLOT_WELL } from './layout';
+import { PANEL_TOP, PEDESTAL, SLAB, SLOT_WELL, registerPosition } from './layout';
 import { blasted, blued, brass, collarBrass, graphite, studio, well, type Lens } from '../ui/instruments/finishes';
-import { Assembly, arc, clipped, disc, finish, lieDown, loft, rounded, type Section } from '../ui/instruments/machining';
+import { Assembly, arc, clipped, disc, finish, lieDown, loft, rounded, screw, type Section } from '../ui/instruments/machining';
 
 /**
  * The table's moving hardware, cut with the instruments' workshop (`ui/instruments/machining.ts`) and finished like
@@ -92,6 +94,27 @@ const JAW_SPAN = 1 - 3 * JAW_STAGGER;
 /** Seconds for the four to come up, and to go down. */
 const JAW_UP = 0.3;
 const JAW_DOWN = 0.22;
+const MOUTH_R = SLOT_WELL.R;
+
+/** Four captive screws and their bosses share the spring travel of the collar. The centres
+ * lie on the middle land, clear of the jaws even at their highest point. */
+function collarParts(w: number, h: number): { frame: THREE.BufferGeometry; pins: THREE.BufferGeometry } {
+  const castings = [lieDown(loft(rounded(w, h, MOUTH_R), COLLAR, { segs: 7 }))];
+  const pins: THREE.BufferGeometry[] = [];
+  const offset = MOUTH_R - (MOUTH_R + 0.023) * Math.SQRT1_2;
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const x = sx * (w / 2 - offset);
+      const z = sz * (h / 2 - offset);
+      const { head, seat } = screw(0.026, sx * 0.32 + sz * 0.53, 12);
+      const boss = loft(disc(0.049), [[0.003, 0.008, 0.44], [0, 0.025, 0.97], [-0.007, 0.027, 1], [-0.024, 0.027, 0.52]],
+        { segs: 3, brush: 'along' });
+      castings.push(lieDown(boss).translate(x, 0, z), lieDown(seat).translate(x, 0.026, z));
+      pins.push(lieDown(head).translate(x, 0.026, z));
+    }
+  }
+  return { frame: merged(castings), pins: merged(pins) };
+}
 
 interface RingState {
   color: THREE.Color;
@@ -117,6 +140,7 @@ export class WellHardware {
   private readonly rise: THREE.Vector4[];
   private readonly rings: RingState[];
   private readonly jaws: JawState[];
+  private readonly jawMesh: THREE.Mesh;
 
   /** `centres`: the middle of every well, in the order their numbers are given in. */
   constructor(centres: readonly THREE.Vector3[]) {
@@ -129,8 +153,8 @@ export class WellHardware {
     this.rings = centres.map(() => ({ color: new THREE.Color('#6B5A44'), want: new THREE.Color('#6B5A44'), level: 0.1, base: 0.1, pulse: 0 }));
     this.jaws = centres.map(() => ({ want: 0, at: 0, wait: 0 }));
 
-    const collar = lieDown(loft(rounded(W, H, 0.038), COLLAR, { segs: 7 }));
-    this.collars = new THREE.InstancedMesh(collar, collarBrass(), centres.length);
+    const { frame, pins } = collarParts(W, H);
+    this.collars = new THREE.InstancedMesh(frame, collarBrass(), centres.length);
     this.collars.name = 'well-collars';
     this.collars.matrixAutoUpdate = false;
     this.collars.receiveShadow = true;
@@ -143,9 +167,21 @@ export class WellHardware {
     });
     this.collars.computeBoundingSphere();
     this.collars.boundingSphere!.radius += 0.1; // allow for hover overshoot and impact
-    this.group.add(this.collars);
+    const heads = new THREE.InstancedMesh(pins, blued(), centres.length);
+    heads.instanceMatrix = this.collars.instanceMatrix;
+    heads.boundingSphere = this.collars.boundingSphere;
+    heads.receiveShadow = true;
+    heads.matrixAutoUpdate = false;
+    heads.name = 'well-pins';
+    // A close view of the iris fits inside the gap between the two panels.
+    // Leave room for the collar's hover stretch and the lip's landing bounce.
+    const banks = instanceBoxes(this.collars, centres.length / 2);
+    for (const box of banks) box.expandByScalar(0.12);
+    boundDraw(this.collars, banks);
+    boundDraw(heads, banks);
+    this.group.add(this.collars, heads);
 
-    const mouth = rounded(W - 0.002, H - 0.002, 0.037);
+    const mouth = rounded(W - 0.002, H - 0.002, MOUTH_R - 0.001);
     const throats: THREE.BufferGeometry[] = [];
     const rings: THREE.BufferGeometry[] = [];
     const jaws: THREE.BufferGeometry[] = [];
@@ -159,6 +195,14 @@ export class WellHardware {
     centres.forEach((c, i) => {
       throats.push(lieDown(loft(mouth, THROAT, { segs: 6 })).translate(c.x, 0, c.z));
       rings.push(tag(lieDown(loft(mouth, RING, { segs: 6 })), 'slot', i).translate(c.x, 0, c.z));
+      // The index on the inner shoulder repeats the state of this exact light guide.
+      // Share its shader and uniform so the two cannot disagree during a rapid change.
+      const rx = registerPosition(c.x < 0 ? 0 : 1, i % 7);
+      const cup = loft(disc(0.031), [[0, 0, 0.3], [0, 0.004], [-0.005, 0.008], [-0.012, 0.005, 0.2]], { segs: 2 });
+      const lens = loft(disc(0.021), [[0, 0.004, 0.18], [-0.003, 0.009, 0.88], [-0.01, 0.011, 1]],
+        { segs: 2, cap: true });
+      throats.push(lieDown(cup).translate(rx.x, PANEL_TOP, rx.z));
+      rings.push(tag(lieDown(lens), 'slot', i).translate(rx.x, PANEL_TOP, rx.z));
       // round the slab: back left, back right, front right, front left
       const corners: [number, number][] = [
         [-1, -1],
@@ -170,8 +214,9 @@ export class WellHardware {
         // the bracket's outer corner, and its two arms along the slab's edges
         const ox = SLAB.W / 2 + clear + thick;
         const oz = SLAB.H / 2 + clear + thick;
-        const along = lieDown(loft(rounded(arm, thick, 0.007), bar, { cap: true, segs: 2 })).translate(c.x + sx * (ox - arm / 2), 0, c.z + sz * (oz - thick / 2));
-        const across = lieDown(loft(rounded(thick, arm, 0.007), bar, { cap: true, segs: 2 })).translate(c.x + sx * (ox - thick / 2), 0, c.z + sz * (oz - arm / 2));
+        const heel = 0.016; // the bracket follows the rounded inside of the new seat
+        const along = lieDown(loft(rounded(arm - heel, thick, 0.007), bar, { cap: true, segs: 2 })).translate(c.x + sx * (ox - (arm + heel) / 2), 0, c.z + sz * (oz - thick / 2));
+        const across = lieDown(loft(rounded(thick, arm - heel, 0.007), bar, { cap: true, segs: 2 })).translate(c.x + sx * (ox - thick / 2), 0, c.z + sz * (oz - (arm + heel) / 2));
         for (const g of [along, across]) jaws.push(tag(tag(g, 'slot', i), 'order', order));
       });
     });
@@ -188,9 +233,13 @@ export class WellHardware {
     const jaw = new THREE.Mesh(merged(jaws), this.jawMaterial());
     jaw.receiveShadow = true;
     jaw.matrixAutoUpdate = false;
-    // they move in the shader: the bounds of the mesh at rest are those of the jaws when they are up
-    jaw.frustumCulled = false;
+    // The full stroke in the shader is shorter than the above allowance.
+    // The register lenses also fall inside the envelope of their own bank.
+    boundDraw(jaw, banks);
+    boundDraw(ring, banks);
+    boundDraw(throat, banks);
     jaw.name = 'well-jaws';
+    this.jawMesh = jaw;
 
     this.group.add(throat, ring, jaw);
   }
@@ -211,13 +260,18 @@ export class WellHardware {
   /** The jaws' brass: each jaw stands as far out of the floor as its well's grip says, one after the other. */
   private jawMaterial(): THREE.MeshStandardNodeMaterial {
     const m = brass.fresh();
-    const grip = varying(numbers(this.rise).element(attribute('slot', 'float').toInt())).x as unknown as F;
+    const grip = numbers(this.rise).element(attribute('slot', 'float').toInt());
     const order = attribute<'float'>('order', 'float') as unknown as F;
-    const k = clamp(grip.sub(order.mul(JAW_STAGGER)).div(JAW_SPAN), 0, 1);
-    // it comes up past its mark and settles back on it
-    const q = k.sub(1);
-    const up = float(1).add(q.mul(q).mul(q).mul(2.6)).add(q.mul(q).mul(1.6));
-    m.positionNode = positionLocal.add(vec3(0, up.sub(1).mul(JAW_TRAVEL), 0));
+    const surface = (at: F) => {
+      const q = clamp(at.sub(order.mul(JAW_STAGGER)).div(JAW_SPAN), 0, 1).sub(1);
+      // The jaw overshoots, then settles on its mark.
+      const offset = q.mul(q).mul(q.mul(2.6).add(1.6)).mul(JAW_TRAVEL);
+      return positionGeometry.add(vec3(0, offset, 0));
+    };
+    m.positionNode = Fn(() => {
+      positionPrevious.assign(surface(grip.y));
+      return surface(grip.x);
+    })();
     m.name = 'well-jaw';
     return m;
   }
@@ -258,6 +312,7 @@ export class WellHardware {
     const tint = 1 - Math.exp(-14 * dt);
     let frequency = 0;
     let wave = 1;
+    let raised = false;
     for (let i = 0; i < this.rings.length; i++) {
       const lip = this.lips[i]!;
       const elements = lip.matrix.elements;
@@ -278,20 +333,25 @@ export class WellHardware {
       this.light[i]!.set(r.color.r * v, r.color.g * v, r.color.b * v, 0);
 
       const j = this.jaws[i]!;
+      const previous = j.at;
       if (j.wait > 0) j.wait -= dt;
       else if (j.at !== j.want) {
         const step = j.want > j.at ? dt / JAW_UP : -dt / JAW_DOWN;
         j.at = THREE.MathUtils.clamp(j.at + step, 0, 1);
         if (calm) j.at = j.want;
-        this.rise[i]!.x = j.at;
       }
+      this.rise[i]!.set(j.at, calm ? j.at : previous, 0, 0);
+      if (j.at > 0) raised = true;
     }
+    // At rest even the crown (0.024) is below the chassis (0.03). Keep the mesh in
+    // the initial shader warm-up, then skip the 56 concealed brackets until a landing.
+    this.jawMesh.visible = raised;
   }
 }
 
 /* ── the pedestal's stage ────────────────────────────────────────────── */
 
-/** Eight saddle clamps straddle the lower bead. Inside it, four fixed pointers cantilever over the
+/** Eight open, stationary brass pointers on saddle clamps cantilever over the
  * rotating scale (teeth at 0.235). All measurements are relative to the centre of the pedestal. */
 export function dialMounts(parent: THREE.Object3D): void {
   const parts = new Assembly(true);
@@ -308,30 +368,32 @@ export function dialMounts(parent: THREE.Object3D): void {
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4;
     const b = a + Math.PI / 8;
-    const x = Math.cos(b) * 1.362, y = Math.sin(b) * 1.362;
-    parts.add(loft(clipped(0.19, 0.134, 0.017, 0.004), [
-      [0, 0.04, 0.28], [0, 0.142, 0.77], [-0.003, 0.169], [-0.013, 0.179], [-0.023, 0.179, 0.88],
-    ], { cap: true, segs: 2 }), brass(), x, y, 0, b);
+    const x = Math.cos(a) * 1.362, y = Math.sin(a) * 1.362;
+    // The leg stands outside the moving teeth. A short lower land carries the tip
+    // of the bridge, with 0.012 of air under it for the highest part of the gear.
+    parts.add(loft(clipped(0.17, 0.151, 0.017, 0.005), [
+      [0, 0.04, 0.28], [0, 0.149, 0.8], [-0.008, 0.163], [-0.012, 0.169, 0.58],
+      [-0.012, 0.233, 0.7], [-0.004, 0.244], [-0.004, 0.265], [-0.011, 0.273],
+    ], { cap: true, segs: 2 }), brass(), x, y, 0, a);
     bolts.push([x, y]);
-    pins.push([Math.cos(a) * 1.362, Math.sin(a) * 1.362]);
-    parts.add(loft(disc(0.031), [
-      [0, 0.155, 0.3], [-0.004, 0.161], [-0.01, 0.161, 0.62], [-0.012, 0.156, 0.15],
-    ], { segs: 4, brush: 'along' }), brass(), Math.cos(b) * 1.22, Math.sin(b) * 1.22);
-    parts.add(loft(disc(0.019), [[0, 0.156], [-0.003, 0.162]], { segs: 4, cap: true }),
-      blued(), Math.cos(b) * 1.22, Math.sin(b) * 1.22);
-    if (i % 2 !== 0) continue;
-    const px = Math.cos(a) * 1.238, py = Math.sin(a) * 1.238;
-    const post = loft(clipped(0.084, 0.092, 0.012, 0.003), [
-      [0, 0.15, 0.18], [-0.009, 0.168, 0.8], [-0.009, 0.225, 0.58], [0, 0.249, 0.33],
-    ], { cap: true, segs: 2 });
-    parts.add(post, brass(), px, py, 0, a);
+    pins.push([Math.cos(b) * 1.362, Math.sin(b) * 1.362]);
+    const px = Math.cos(a) * 1.252, py = Math.sin(a) * 1.252;
+    parts.add(loft(clipped(0.098, 0.075, 0.016, 0.003), [
+      [0, 0.154, 0.23], [-0.009, 0.178, 0.75], [-0.009, 0.219, 0.59], [0, 0.247, 0.31],
+    ], { cap: true, segs: 1 }), graphite(), px, py, 0, a);
     const needle = loft([
-      { x: -0.164, y: 0, r: 0.0035 }, { x: 0.05, y: -0.064, r: 0.008 }, { x: 0.05, y: 0.064, r: 0.008 },
-    ], [[0, 0.245, 0.4], [0, 0.259, 0.8], [-0.007, 0.267], [-0.039, 0.291]], { cap: true, segs: 3 });
-    parts.add(needle, brass(), px, py, 0, a);
+      { x: -0.281, y: 0, r: 0.0035 }, { x: -0.06, y: -0.06, r: 0.008 }, { x: -0.06, y: 0.06, r: 0.008 },
+    ], [
+      [0, 0.247, 0.32], [0, 0.265, 0.8], [-0.006, 0.272], [-0.015, 0.272],
+      [-0.019, 0.268, 0.91], [-0.019, 0.248, 0.31],
+    ], { segs: 3, brush: 'along' });
+    parts.add(needle, brass(), x, y, 0, a);
+    // An enamel witness line on the stationary foot midway between successive pointers.
+    parts.add(loft(rounded(0.052, 0.013, 0.005), [[0, 0.155], [-0.003, 0.16]],
+      { segs: 2, cap: true }), brass(), Math.cos(b) * 1.235, Math.sin(b) * 1.235, 0, b);
   }
-  parts.screws(bolts, 0.031, graphite(), blued(), 0.18);
-  parts.screws(pins, 0.014, brass(), blued(), 0.081);
+  parts.screws(bolts, 0.033, graphite(), blued(), 0.273, 24);
+  parts.screws(pins, 0.014, brass(), blued(), 0.081, 24);
   for (const mesh of parts.into(parent, false)) mesh.matrixAutoUpdate = false;
 }
 
@@ -349,6 +411,7 @@ const STAGE_UP = 0.085;
 export class DialStage {
   readonly group = new THREE.Group();
   private readonly sleeve: Lens;
+  private readonly iris: Iris;
   private y = 0;
   private v = 0;
   private target = 0;
@@ -359,6 +422,7 @@ export class DialStage {
     this.group.position.y = PEDESTAL.discTopY;
     face.position.y = 0.0018;
     this.group.add(face);
+    this.iris = new Iris(this.group);
 
     this.sleeve = well('#8C8F94', 1);
     const sleeve = new THREE.Mesh(
@@ -387,12 +451,12 @@ export class DialStage {
     const brassParts: THREE.BufferGeometry[] = [lieDown(loft(disc(STAGE_R), rim, { segs: 24, brush: 'along' }))];
     // Machine the two mouths in register with the slot on the dial print. At macro distance
     // the bevels catch the sweep of the lamp while the occluded floor remains dark.
-    const pockets = [lieDown(loft(disc(0.065), [
-      [0, 0.004, 0.36], [-0.008, 0.0031, 0.18], [-0.024, 0.0026, 0.04],
-    ], { segs: 12, cap: true }))];
+    const pockets = [lieDown(loft(disc(BORE + 0.008), [
+      [0, 0.011, 0.36], [-0.012, 0.009, 0.51], [-0.013, -0.009, 0.04],
+    ], { segs: 22, brush: 'along' }))];
     for (const sign of [-1, 1]) {
-      const x = sign * 0.341;
-      const opening = rounded(0.516, 0.078, 0.013);
+      const x = sign * 0.422;
+      const opening = rounded(0.354, 0.078, 0.013);
       const lip = loft(opening, [
         [0, 0.0015, 0.18], [-0.003, 0.0048, 0.68], [-0.006, 0.0048, 0.55], [-0.011, 0.0025, 0.16],
       ], { segs: 4, brush: 'along' });
@@ -405,10 +469,23 @@ export class DialStage {
         [0, 0.0027, 0.18], [-0.002, 0.0048, 0.58], [-0.004, 0.0048, 0.38],
       ], { segs: 3, cap: true })).translate(sign * 0.57, 0, 0));
     }
-    this.group.add(new THREE.Mesh(merged(pockets), blasted()));
-    brassParts.push(lieDown(loft(disc(0.079), [
-      [0, 0.001, 0.45], [-0.003, 0.006], [-0.009, 0.006], [-0.015, 0.002, 0.22],
-    ], { segs: 12, brush: 'along' })));
+    // The brass collar hides the pivots of the eight blades. A blackened groove between the
+    // shoulders separates the fixed wheel from the glass beneath.
+    const irisRing = loft(disc(0.258), [
+      [0, 0.001, 0.24], [-0.001, 0.011, 0.58], [-0.004, 0.018, 0.93], [-0.009, 0.021],
+      [-0.013, 0.021, 0.62], [-0.015, 0.018, 0.3], [-0.019, 0.021, 0.77], [-0.043, 0.021],
+      [-0.048, 0.016, 0.85], [-0.05, 0.009, 0.31],
+    ], { segs: 22, brush: 'along' });
+    brassParts.push(lieDown(irisRing));
+    const heads: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      const x = Math.cos(a) * 0.227, z = Math.sin(a) * 0.227;
+      const { seat, head } = screw(0.0086, i * 0.39, 12);
+      pockets.push(lieDown(seat).translate(x, 0.021, z));
+      heads.push(lieDown(head).translate(x, 0.021, z));
+    }
+    this.group.add(new THREE.Mesh(merged(pockets), blasted()), new THREE.Mesh(merged(heads), blued()));
     const tipParts: THREE.BufferGeometry[] = [];
     const turned = [
       [0.041, 0],
@@ -421,7 +498,9 @@ export class DialStage {
       [0.029, 0.042],
       [0.029, 0.05],
       [0.021, 0.055],
-      [0, 0.055],
+      // Finish on the inner lip, just inside the bulb. Closing a lathe on
+      // the axis would collapse one triangle in every radial segment.
+      [0.015, 0.055],
     ].map(([u, v]) => new THREE.Vector2(u, v));
     for (let i = 0; i < 3; i++) {
       // one behind the slab, two in front of it at its sides
@@ -453,8 +532,12 @@ export class DialStage {
   }
 
   /** `color`, `intensity`: the pedestal's channel, which lights the sleeve. */
-  update(dt: number, color: THREE.Color, intensity: number): void {
-    if (this.y !== this.target || this.v !== 0) {
+  update(dt: number, color: THREE.Color, intensity: number, spin: number, still: boolean): void {
+    if (still) {
+      this.v = 0;
+      this.y = this.target;
+      this.group.position.y = PEDESTAL.discTopY + this.y;
+    } else if (this.y !== this.target || this.v !== 0) {
       const w = 3.4 * Math.PI * 2;
       const n = Math.max(1, Math.ceil(dt / 0.004));
       const h = dt / n;
@@ -473,6 +556,7 @@ export class DialStage {
       }
       this.group.position.y = PEDESTAL.discTopY + this.y;
     }
+    this.iris.update(dt, this.y, spin, still, color, intensity);
     this.sleeve.color.value.copy(color);
     this.sleeve.intensity.value = intensity * 1.5 * THREE.MathUtils.smoothstep(this.y, 0, 0.03);
   }

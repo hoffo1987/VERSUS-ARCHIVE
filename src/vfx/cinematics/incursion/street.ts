@@ -2,15 +2,17 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   abs, cameraPosition, dot, exp, float, fwidth, mix, modelWorldMatrixInverse, normalLocal, normalView,
-  positionLocal, positionViewDirection, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexStage,
+  positionLocal, positionViewDirection, screenUV, sin, smoothstep, texture, uniform, vec2, vec3, vec4, vertexStage,
 } from 'three/tsl';
 import { cells, fbm, n2 } from '../../../engine/noise';
 import { mulberry32 } from '../../../game/pool';
 import { SHOT_TIME } from './blocking';
-import { tarmac } from './atlas';
+import { distantPaving, eclipseAt } from './horizon';
+import { GROUND, type Puddles } from './puddles';
+import { createCrowns } from './crowns';
+import { tarmac, west } from './atlas';
 import type { FxScope } from '../../VFXManager';
 
-const GROUND = -1.85;
 type F = THREE.Node<'float'>;
 
 /** Project the fixed contact shadows and cracks into the most visible twelve metres.
@@ -95,7 +97,7 @@ function damage() {
   return { map, shade };
 }
 
-function asphalt(fx: FxScope, map: THREE.Texture, heat: F, wave: THREE.Node<'vec4'>) {
+function asphalt(fx: FxScope, map: THREE.Texture, puddles: Puddles, heat: F, eclipse: F, wave: THREE.Node<'vec4'>) {
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
   const p = positionLocal.xz;
   const grain = n2(p.mul(47));
@@ -118,7 +120,25 @@ function asphalt(fx: FxScope, map: THREE.Texture, heat: F, wave: THREE.Node<'vec
   const contact = toe.mul(vec2(11.9, 5.3)).div(wave.z.mul(1.76).add(1));
   const shadow = exp(dot(contact, contact).pow(2).negate()).mul(wave.z.mul(0.755).sub(0.996)).add(1);
   const shore = p.mul(vec2(1.18, 1.65)).length().add(stain.mul(0.22)).add(dust.mul(0.05));
-  const puddle = smoothstep(0.51, 0.79, shore).oneMinus();
+  const basin = p.sub(vec2(-0.623, 3.327)).mul(vec2(0.65, 0.746));
+  const seam = basin.length().add(stain.mul(0.136)).add(dust.mul(0.066)).add(gravel.g.mul(0.85));
+  const film = smoothstep(0.591, 1.153, seam).oneMinus().mul(0.984);
+  const puddle = smoothstep(0.51, 0.79, shore).oneMinus().max(film);
+  const time = puddles.clock;
+  const drop = (x: number, z: number, start: number, speed: number) => {
+    const delta = p.sub(vec2(x, z));
+    const r = delta.length().max(0.001), age = time.sub(start);
+    const phase = r.sub(age.mul(speed));
+    const k = phase.mul(73).add(phase.mul(phase).mul(36));
+    const fade = smoothstep(0, 0.083, age).mul(smoothstep(0.24, 1.48, age).oneMinus());
+    const envelope = exp(phase.add(0.063).abs().mul(-8.7)).mul(fade);
+    const aa = smoothstep(0.017, 0.055, fwidth(r)).oneMinus();
+    return delta.div(r).mul(sin(k)).mul(envelope).mul(aa);
+  };
+  const ripples = drop(-0.763, 3.571, 19.626, 0.46)
+    .add(drop(-0.391, 3.215, 20.332, 0.68))
+    .add(drop(-0.898, 3.051, 20.64, 0.59))
+    .add(drop(0.179, 2.094, 21.278, 0.47)).mul(film).mul(0.88);
   // Two capillary wave packets interfere at take-off. The later pressure
   // front is a single broader disturbance centred below the airborne figure.
   const packet = (centre: F) => {
@@ -140,7 +160,8 @@ function asphalt(fx: FxScope, map: THREE.Texture, heat: F, wave: THREE.Node<'vec
   const ripple = n2(p.mul(vec2(5.1, 64))).add(fbm(p.mul(vec2(2.4, 17))).mul(0.52));
   const wet = smoothstep(-0.2, 0.06, stain.add(dust.mul(0.48)).sub(grit.mul(0.36)).add(0.15)).max(puddle);
   const normal = ripple.mul(0.32).add(gravel.g.sub(0.066).mul(1.51)).add(grain.mul(0.21)).add(dust.mul(0.12))
-    .mul(puddle.mul(-0.79).add(1)).add(slope.mul(0.35)).add(wake.mul(0.126));
+    .mul(puddle.mul(-0.79).add(1)).add(slope.mul(0.35)).add(wake.mul(0.126))
+    .add(ripples.x.mul(0.428)).add(ripples.y.mul(0.146));
   const reflected = p.x.sub(eye.x).sub(t.mul(eye.x.negate().add(2.14))).add(normal);
   const glint = exp(reflected.mul(reflected).mul(-38)).mul(ripple.add(0.55).max(0).pow(2));
   const ray = exp(reflected.abs().mul(-3.1)).mul(wet.add(0.17));
@@ -148,14 +169,29 @@ function asphalt(fx: FxScope, map: THREE.Texture, heat: F, wave: THREE.Node<'vec
   const flecks = smoothstep(0.074, 0.21, gravel.g).mul(wet).mul(ripple.add(0.35).max(0));
   const spec = ray.mul(0.72).add(glint.mul(wet).mul(6.34)).add(flecks.mul(ray.add(0.071)).mul(4.93)).mul(pool);
   const sky = mix(vec3(0.028, 0.062, 0.092), vec3(0.39, 0.19, 0.094), exp(abs(p.x).mul(-1.3)));
-  // Mirror the ankles below the plane along the view ray; the reflected
-  // toes pull away from the contact shadows as the feet rise.
-  const ratio = eye.z.sub(0.06).div(eye.z.sub(p.y).max(0.02));
-  const reflectedX = p.x.sub(eye.x).mul(ratio).add(eye.x).add(normal.mul(0.064));
-  const height = ratio.sub(1).mul(eye.y.sub(GROUND)).sub(wave.z.mul(0.29));
-  const boot = smoothstep(0.025, 0.065, abs(abs(reflectedX).sub(0.11))).oneMinus()
-    .mul(smoothstep(-0.038, 0.013, height)).mul(smoothstep(0.05, 0.39, height).oneMinus()).mul(puddle);
-  const water = sky.mul(wet).mul(ripple.mul(0.23).add(0.59)).mul(slope.mul(0.53).add(1).max(0.07));
+  const offsetUV = vec2(normal.mul(0.021), normal.mul(0.063).add(slope.mul(0.013)).add(wake.mul(0.007)));
+  const form = puddles.map.sample(screenUV.add(offsetUV.mul(0.67).add(ripples.mul(vec2(0.025, 0.082))))).level(float(0.38));
+  const mask = puddles.map.sample(screenUV).level(wave.z.mul(1.79).add(1.758)).b;
+  const ink = mask.mul(0.69).oneMinus().max(0.013);
+  const boot = form.r.mul(wet.mul(0.56).add(0.443)).mul(0.935);
+  const underside = vec3(0.041, 0.061, 0.146).mul(form.g).add(vec3(0.346, 0.165, 0.058).mul(form.g.min(1.23).pow(6)));
+  const view = p.sub(eye.xz), span = view.y.negate().max(0.1);
+  const rise = eye.y.sub(GROUND).div(span);
+  const dir = vec2(view.x.div(span), rise)
+    .add(vec2(normal.mul(0.136), ripple.mul(0.034).add(slope.mul(0.142))))
+    .add(ripples.mul(vec2(0.048, 0.136)));
+  const walls = vec2(p.x, GROUND).add(dir.mul(p.y.add(12.85)));
+  const streetUV = walls.div(vec2(35.1252, 17.5626)).add(vec2(0.5513, 0.3202));
+  const buildings = texture(west, streetUV.clamp(0, 1)).level(float(1.29)).rgb;
+  const blue = vec3(0.024, 0.054, 0.109).mul(smoothstep(0.184, 0.433, dir.x.abs()));
+  const lamp = puddles.lamp;
+  const source = vec2(p.x, GROUND).add(dir.mul(p.y.sub(lamp.z)));
+  const led = source.sub(lamp.xy);
+  const tail = exp(led.x.mul(led.x).mul(-42).sub(abs(led.y).mul(0.74))).mul(lamp.w);
+  const pools = buildings.mul(vec3(0.82, 0.717, 0.691)).mul(1.434).add(blue)
+    .add(vec3(1.57, 0.043, 0.009).mul(tail).mul(0.818));
+  const water = mix(sky, pools, puddle.mul(0.912)).mul(wet).mul(ripple.mul(0.23).add(0.76))
+    .mul(slope.mul(0.53).add(1).add(ripples.y.mul(0.56)).max(0.07));
   const delta = vec2(abs(p.x).sub(0.86), p.y);
   const spill = exp(dot(delta, delta).mul(-0.78)).mul(rough).mul(0.26);
   const streak = delta.mul(vec2(3.9, 0.33)).add(normal.mul(1.6));
@@ -163,76 +199,16 @@ function asphalt(fx: FxScope, map: THREE.Texture, heat: F, wave: THREE.Node<'vec
   const gold = vec3(1, 0.53, 0.195).mul(spill.add(gleam).mul(heat).add(spec.mul(heat.mul(0.66).add(0.34))));
   const wetPaint = mix(paint, road, puddle.mul(0.78));
   const pebbles = gravel.g.mul(6.31).add(0.49).clamp(0.22, 1.86);
-  const surface = wetPaint.add(water.mul(0.73)).add(gold).mul(boot.mul(-0.87).add(1))
+  const surface = wetPaint.add(water.mul(0.73)).add(gold).mul(ink).mul(boot.oneMinus()).add(underside.mul(wet))
     .mul(mix(pebbles, 1, puddle.mul(0.934)))
     .add(vec3(1.3, 0.8, 0.36).mul(crest.add(wake.max(0).pow(2).mul(0.98)))).mul(shadow).mul(shade);
-  const distance = smoothstep(1.2, 9.1, p.y.negate().add(stain.mul(0.62)));
-  const air = vec3(0.083, 0.086, 0.11).add(vec3(0.76, 0.29, 0.068)
-    .mul(heat.add(0.24)).mul(exp(abs(p.x).mul(-0.47))).mul(stain.mul(0.29).add(0.94)));
-  mat.colorNode = mix(surface, air, distance);
+  const distance = smoothstep(2.84, 9.68, p.y.negate().add(stain.mul(0.418)));
+  const air = distantPaving(p, heat, eclipse);
+  const gleaming = ray.mul(0.073).add(glint.mul(wet).mul(0.89)).mul(eclipse.oneMinus());
+  const streaks = vec3(1.38, 0.679, 0.281).mul(gleaming).mul(smoothstep(-12.2, -6.13, p.y));
+  mat.colorNode = mix(surface, air.add(streaks), distance);
   const plane = new THREE.PlaneGeometry(28, 29).rotateX(-Math.PI / 2).translate(0, GROUND, 0.5);
   return new THREE.Mesh(plane, mat);
-}
-
-/** A capillary sheet follows each sole for an instant. Its lobed rim
- * ruptures into the independent ballistic drops below. */
-function meniscus(fx: FxScope, parent: THREE.Group) {
-  const N = 228, H = 9;
-  const geometry = new THREE.PlaneGeometry(1, 1, N, H);
-  const pos = geometry.attributes.position as THREE.BufferAttribute;
-  pos.setUsage(THREE.DynamicDrawUsage);
-  const mat = fx.track(new THREE.MeshBasicNodeMaterial({
-    fog: false, side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
-  }));
-  const strength = uniform(0);
-  const rim = dot(normalView, positionViewDirection).abs().oneMinus().clamp(0, 1);
-  const caustic = abs(dot(normalView, vec3(0.39, 0.63, 0.669))).pow(17);
-  const film = n2(uv().mul(vec2(141, 9.2))).mul(0.68).add(0.64);
-  const outline = smoothstep(0.74, 0.985, uv().y);
-  const bronze = vec3(1.16, 0.79, 0.477);
-  mat.colorNode = vec3(0.069, 0.045, 0.03)
-    .add(bronze.mul(rim.pow(3).mul(1.56).add(caustic.mul(2.16)).add(outline.mul(1.69))).mul(film));
-  mat.opacityNode = rim.mul(0.49).add(outline.mul(0.71)).add(film.mul(0.57))
-    .mul(smoothstep(0, 0.29, uv().y)).mul(strength).min(1);
-  const arcs = [-1, 1].map(s => {
-    const sheet = new THREE.Mesh(s > 0 ? geometry : geometry.clone(), mat);
-    sheet.position.set(0.126 * s, GROUND, 0.029);
-    sheet.rotation.y = 0.057 + s * 0.18;
-    sheet.frustumCulled = false;
-    sheet.scale.x = s;
-    parent.add(sheet);
-    return sheet;
-  });
-  const smooth = THREE.MathUtils.smoothstep;
-  return (age: number) => {
-    const active = age > -0.02 && age < 1.05;
-    for (const sheet of arcs) sheet.visible = active;
-    if (!active) return;
-    strength.value = smooth(age, -0.01, 0.25) * (1 - smooth(age, 0.56, 1.05));
-    for (const sheet of arcs) {
-      const s = sheet.scale.x;
-      const stamp = age + 0.046 * s;
-      const t = smooth(stamp, 0.02, 0.97);
-      const lift = smooth(stamp, 0.033, 0.49) * (1 - smooth(stamp, 0.49, 0.927));
-      const vertices = sheet.geometry.attributes.position;
-      for (let i = 0; i <= N; i++) {
-        const a = i * 2 * Math.PI / N;
-        const p = Math.sin(a), q = Math.cos(a);
-        const curl = Math.cos(a * 11 + s * 1.047 + 3 * t) + 0.73 * Math.sin(24 * a - 2.64 * t);
-        const peak = Math.pow(Math.max(0, Math.sin(17 * a + curl * 1.24 + t * 1.44)), 4);
-        const cavity = Math.sin(a * 3 + s * 2.3) - Math.sin(5 * a + s * 0.281 + t);
-        const splash = lift * Math.max(0, 0.01 + 0.012 * curl + 0.046 * peak + 0.014 * cavity);
-        for (let j = 0; j <= H; j++) {
-          const v = 1 - j / H;
-          const start = (0.023 - 0.018 * v) * (1 - v);
-          const r = 0.017 * curl * t + start + t * (0.108 + v * v * 0.025);
-          vertices.setXYZ(j * (N + 1) + i, p * (0.061 + r), 0.0007 + v * (0.004 + splash), q * (0.139 + r));
-        }
-      }
-      vertices.needsUpdate = true;
-      sheet.geometry.computeVertexNormals();
-    }
-  };
 }
 
 /** Short ballistic sprays from the soles. A single opaque instance batch
@@ -252,9 +228,12 @@ function spray(fx: FxScope, parent: THREE.Group) {
   });
   const mat = fx.track(new THREE.MeshBasicNodeMaterial({ fog: false }));
   const edge = dot(normalView, positionViewDirection).abs().oneMinus().max(0);
+  const horizon = normalView.y.mul(dot(normalView, positionViewDirection)).mul(2).sub(positionViewDirection.y);
+  const sky = mix(vec3(0.036, 0.074, 0.155), vec3(0.294, 0.105, 0.026), smoothstep(-0.241, 0.331, horizon));
   const catchLight = dot(normalView, vec3(0.38, 0.84, 0.38)).max(0).pow(4);
-  mat.colorNode = vec3(0.072, 0.054, 0.043).add(vec3(5.1, 3.21, 1.57).mul(catchLight.add(edge.pow(2))));
-  const mist = fx.track(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1), mat, drops.length));
+  const shine = catchLight.pow(3).mul(1.47).add(edge.pow(4).mul(0.623));
+  mat.colorNode = sky.add(vec3(6.217, 3.01, 0.844).mul(shine));
+  const mist = fx.track(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), mat, drops.length));
   mist.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mist.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, GROUND + 0.08, 0.06), 0.57);
   mist.count = 0;
@@ -278,10 +257,10 @@ function spray(fx: FxScope, parent: THREE.Group) {
         active++;
         const speed = d.speed * (shock ? 3.2 : 1);
         const r = speed * t;
-        const size = d.radius * (shock ? 1.45 : 1);
+        const size = d.radius * (shock ? 1.45 : 0.91) * THREE.MathUtils.smoothstep(h, 0, 0.008);
         position.set(d.side * 0.11 + d.dx * (0.057 + r), GROUND + h, 0.06 + d.dz * (0.093 + r));
         velocity.set(d.dx * speed, d.up - 9.81 * t, d.dz * speed);
-        scale.set(size, size * (1 + velocity.length() * 0.98), size);
+        scale.set(size, size * (1 + velocity.length() * 0.57), size);
         rotation.setFromUnitVectors(up, velocity.normalize());
         matrix.compose(position, rotation, scale);
       }
@@ -347,14 +326,14 @@ function steel(fx: FxScope, parent: THREE.Group, heat: F) {
 }
 
 /** Street, water displaced at lift-off, and the later pressure front. */
-export function createStreet(fx: FxScope, parent: THREE.Group): (time: number, heat: number) => void {
-  const glow = uniform(0);
+export function createStreet(fx: FxScope, parent: THREE.Group, puddles: Puddles): (time: number, heat: number) => void {
+  const glow = uniform(0), eclipse = uniform(0);
   const wave = uniform(new THREE.Vector4(0, 0, 0, 0));
   const { map, shade } = damage();
   fx.track(map);
-  parent.add(asphalt(fx, map, glow, wave));
+  parent.add(asphalt(fx, map, puddles, glow, eclipse, wave));
   const splash = spray(fx, parent);
-  const sheet = meniscus(fx, parent);
+  const sheet = createCrowns(fx, parent, puddles.reflect);
   steel(fx, parent, glow);
 
   const rand = mulberry32(1536);
@@ -452,15 +431,18 @@ export function createStreet(fx: FxScope, parent: THREE.Group): (time: number, h
     }
   }
   return (time, heat) => {
+    if (!parent.visible) return;
+    eclipse.value = eclipseAt(time);
     glow.value = heat * (1 + 0.042 * Math.sin(time * 17) + 0.021 * Math.cos(time * 27));
     const shock = time >= SHOT_TIME.RELEASE;
     const age = time - (shock ? SHOT_TIME.RELEASE : SHOT_TIME.RISE - 0.03);
     const strength = THREE.MathUtils.smoothstep(age, 0, 0.085) * Math.exp(-Math.max(0, age) * (shock ? 1.72 : 0.79));
-    wave.value.set(Math.max(0, age) * (shock ? 3.8 : 0.328) + 0.068, strength,
+    wave.value.set(Math.max(0, age) * (shock ? 3.8 : 0.307) + 0.068, strength,
       THREE.MathUtils.smoothstep(time, SHOT_TIME.RISE, SHOT_TIME.REVERSE - 0.21), shock ? 1 : 0);
     // Stretch the real ballistic trajectories over the slow dolly. The
     // second sheet leaves the ground a fraction after the soles release.
     sheet(shock ? -1 : age);
-    splash(shock ? age : (age - 0.293) * 0.41, shock);
+    puddles.update(time);
+    splash(shock ? age : (age - 0.392) * 0.468, shock);
   };
 }

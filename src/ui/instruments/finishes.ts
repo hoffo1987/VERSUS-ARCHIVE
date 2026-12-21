@@ -408,73 +408,48 @@ export interface Coat {
 const CHANGES = 0.004;
 const apart = (a: THREE.Color, b: THREE.Color): number => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
 
-/**
- * A surface to print on: satin ceramic, or (`metal`) brushed brass. Matte on the side that is read (a highlight on
- * it would wash the print out) and carrying most of its light itself there, so the print keeps its contrast
- * wherever the lamps point; the fillets and the flanks are glazed and take the studio in full, which is what gives
- * the part its body. The light on the face is not even: it falls from the top edge to the bottom one and dies
- * into the rim (the section's `ao`), as it would on a real key.
- *
- * `paint()` gives it a new coat; `step()` eases towards it.
- */
-export class Enamel {
-  readonly material: THREE.MeshPhysicalNodeMaterial;
-  private readonly color: THREE.UniformNode<'color', THREE.Color>;
-  private readonly glow: THREE.UniformNode<'float', number>;
-  private readonly metal: THREE.UniformNode<'float', number>;
+/** Eases one surface toward its coat. Both a standalone instrument and
+ * one member of a repeated row use precisely the same light response. */
+export class EnamelState {
+  protected readonly color: THREE.UniformNode<'color', THREE.Color>;
+  protected readonly glow: THREE.UniformNode<'float', number>;
+  protected readonly metal: THREE.UniformNode<'float', number>;
   /** light passing over the surface (a wave along the deck): added on top, it can bloom */
-  private readonly flareU = uniform(new THREE.Color(0, 0, 0));
+  protected readonly flareU = uniform(new THREE.Color(0, 0, 0));
   /** the light at the foot of the part (the well a cap stands in) */
-  private readonly footU = uniform(new THREE.Color(0, 0, 0));
+  protected readonly footU = uniform(new THREE.Color(0, 0, 0));
   private readonly want = new THREE.Color();
   private wantGlow: number;
   private wantMetal: number;
   /** 1 while its light changes: the temporal antialiasing keeps nothing of how it was */
-  private readonly renewed = uniform(0);
+  protected readonly renewed = uniform(0);
   private readonly was = { color: new THREE.Color(), glow: 0, metal: 0, flare: new THREE.Color(), foot: new THREE.Color() };
 
-  /** `axis`: the way the face looks; `half`: half its height (along its print's vertical), for the fall of light. */
-  constructor(coat: Coat, axis: 'y' | 'z', half = 0.5) {
-    const t = tableTextures();
+  constructor(coat: Coat) {
     this.want.set(coat.color);
     this.wantGlow = coat.glow;
     this.wantMetal = coat.metal ?? 0;
     this.color = uniform(new THREE.Color(coat.color));
     this.glow = uniform(coat.glow);
     this.metal = uniform(this.wantMetal);
-    const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.6 });
-    const k = this.metal as unknown as F;
-    const ink = this.color as unknown as V3;
-    const up = axis === 'y' ? normalLocal.y : normalLocal.z;
-    const face = smoothstep(0.55, 0.985, up) as unknown as F;
-    const q = partUV();
-    const foot = pixelFootprint(positionLocal as unknown as V3);
-    const ao = open();
-    // ceramic: a breath of speckle and a slow unevenness of the glaze; brass: the plate's brushing
-    const speck = n2(q.mul(120)).mul(detailFade(foot, 120));
-    const glaze = n1(q.mul(2.1));
-    const ahr = crisp(texture(t.chassisAhr, q.div(1.25)));
-    const plate = vec3(crisp(texture(t.chassisAlbedo, q.div(1.25))).g.div(0.03).sub(1).mul(0.7).add(1)).mul(vec3(1.02, 0.97, 0.86));
-    const body = mix(vec3(speck.mul(0.022).add(glaze.mul(0.018)).add(1)), plate, k);
-    const y = (axis === 'y' ? positionLocal.z.negate() : positionLocal.y).div(half);
-    const fall = y.mul(0.075).add(0.985);
-    const shade = fall.mul(mix(float(0.16), float(1), ao));
-    const tone = ink.mul(body).mul(shade);
-    m.colorNode = tone.mul(mix(float(1), mix(float(0.36), float(0.5), k), face));
-    m.emissiveNode = tone
-      .mul(this.glow)
-      .mul(mix(float(0.1), mix(float(0.9), float(0.66), k), face))
-      .add(this.flareU.mul(face.mul(0.75).add(0.25)))
-      // what shines at its foot climbs the skirt
-      .add((this.footU as unknown as V3).mul(ink.mul(0.75).add(0.25)).mul(pow(ao.oneMinus().clamp(0, 1), 1.6)));
-    m.metalnessNode = k.mul(0.95);
-    m.roughnessNode = mix(mix(float(0.34), float(0.66), face), mix(float(0.3), float(0.46), ahr.b), k);
-    m.specularIntensityNode = mix(float(1), float(0.45), face);
-    m.normalNode = proceduralBump(mix(speck.mul(0.0006), ahr.g.mul(0.0014), k) as unknown as F, 1);
-    m.aoNode = ao;
-    m.name = 'instrument-enamel';
-    renews(m, this.renewed);
-    this.material = studio(m, 1);
+  }
+
+  /** One row of the instance palette. The spare channels carry the
+   * response of the finish and the amount of fresh light for temporal AA. */
+  sample(coat: THREE.Vector4, flare: THREE.Vector4, foot: THREE.Vector4): void {
+    const ink = this.color.value, ray = this.flareU.value, lamp = this.footU.value;
+    coat.set(ink.r, ink.g, ink.b, this.glow.value);
+    flare.set(ray.r, ray.g, ray.b, this.metal.value);
+    foot.set(lamp.r, lamp.g, lamp.b, this.renewed.value);
+  }
+
+  /** Choose one ink while the enamel cools. Cross-fading the lettering
+   * with the coat makes both meet at grey halfway through a press.
+   * Work in linear light and include the wave passing over the cap. */
+  get whiteInk(): boolean {
+    const a = this.color.value, b = this.flareU.value;
+    const y = 0.2126 * (a.r + b.r) + 0.7152 * (a.g + b.g) + 0.0722 * (a.b + b.b);
+    return y < 0.172;
   }
 
   paint(coat: Coat): void {
@@ -498,6 +473,19 @@ export class Enamel {
     this.color.value.lerp(this.want, k);
     this.glow.value += (this.wantGlow - this.glow.value) * k;
     this.metal.value += (this.wantMetal - this.metal.value) * k;
+    this.remember(true);
+  }
+
+  /** A posed surface is painted only once, so a still exhibit must not
+   * leave the history rejection mask on for the entire visit. */
+  snap(animate: boolean): void {
+    this.color.value.copy(this.want);
+    this.glow.value = this.wantGlow;
+    this.metal.value = this.wantMetal;
+    this.remember(animate);
+  }
+
+  private remember(animate: boolean): void {
     const { was } = this;
     const change =
       apart(was.color, this.color.value) +
@@ -505,11 +493,78 @@ export class Enamel {
       Math.abs(was.metal - this.metal.value) +
       apart(was.flare, this.flareU.value) +
       apart(was.foot, this.footU.value);
-    this.renewed.value = Math.min(1, change / CHANGES);
+    this.renewed.value = animate ? Math.min(1, change / CHANGES) : 0;
     was.color.copy(this.color.value);
     was.glow = this.glow.value;
     was.metal = this.metal.value;
     was.flare.copy(this.flareU.value);
     was.foot.copy(this.footU.value);
+  }
+}
+
+interface EnamelNodes {
+  ink: V3;
+  glow: F;
+  metal: F;
+  flare: V3;
+  footLight: V3;
+  renewed: F;
+}
+
+/**
+ * A surface to print on: satin ceramic, or (`metal`) brushed brass. Matte on the side that is read (a highlight on
+ * it would wash the print out) and carrying most of its light itself there, so the print keeps its contrast
+ * wherever the lamps point; the fillets and the flanks are glazed and take the studio in full, which is what gives
+ * the part its body. The light on the face is not even: it falls from the top edge to the bottom one and dies
+ * into the rim (the section's `ao`), as it would on a real key.
+ */
+export function enamelSurface(axis: 'y' | 'z', half: number, inputs: EnamelNodes): THREE.MeshPhysicalNodeMaterial {
+  const t = tableTextures();
+  // Position before instancing keeps the ceramic grain and light falloff
+  // attached to the part when a plunger moves up and down the row.
+  const m = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, roughness: 0.6 });
+  const { ink, glow, metal: k, flare, footLight, renewed } = inputs;
+  const up = axis === 'y' ? normalGeometry.y : normalGeometry.z;
+  const face = smoothstep(0.55, 0.985, up) as unknown as F;
+  const q = partUV(positionGeometry, normalGeometry);
+  const foot = pixelFootprint(positionGeometry as unknown as V3);
+  const ao = open();
+  // ceramic: a breath of speckle and a slow unevenness of the glaze; brass: the plate's brushing
+  const speck = n2(q.mul(120)).mul(detailFade(foot, 120));
+  const glaze = n1(q.mul(2.1));
+  const ahr = crisp(texture(t.chassisAhr, q.div(1.25)));
+  const plate = vec3(crisp(texture(t.chassisAlbedo, q.div(1.25))).g.div(0.03).sub(1).mul(0.7).add(1)).mul(vec3(1.02, 0.97, 0.86));
+  const body = mix(vec3(speck.mul(0.022).add(glaze.mul(0.018)).add(1)), plate, k);
+  const y = (axis === 'y' ? positionGeometry.z.negate() : positionGeometry.y).div(half);
+  const fall = y.mul(0.075).add(0.985);
+  const shade = fall.mul(mix(float(0.16), float(1), ao));
+  const tone = ink.mul(body).mul(shade);
+  m.colorNode = tone.mul(mix(float(1), mix(float(0.36), float(0.5), k), face));
+  m.emissiveNode = tone
+    .mul(glow)
+    .mul(mix(float(0.1), mix(float(0.9), float(0.66), k), face))
+    .add(flare.mul(face.mul(0.75).add(0.25)))
+    // what shines at its foot climbs the skirt
+    .add(footLight.mul(ink.mul(0.75).add(0.25)).mul(pow(ao.oneMinus().clamp(0, 1), 1.6)));
+  m.metalnessNode = k.mul(0.95);
+  m.roughnessNode = mix(mix(float(0.34), float(0.66), face), mix(float(0.3), float(0.46), ahr.b), k);
+  m.specularIntensityNode = mix(float(1), float(0.45), face);
+  m.normalNode = proceduralBump(mix(speck.mul(0.0006), ahr.g.mul(0.0014), k) as unknown as F, 1);
+  m.aoNode = ao;
+  m.name = 'instrument-enamel';
+  renews(m, renewed);
+  return studio(m, 1);
+}
+
+export class Enamel extends EnamelState {
+  readonly material: THREE.MeshPhysicalNodeMaterial;
+
+  /** `axis`: face normal. `half`: half the height of the printed area. */
+  constructor(coat: Coat, axis: 'y' | 'z', half = 0.5) {
+    super(coat);
+    this.material = enamelSurface(axis, half, {
+      ink: this.color as unknown as V3, glow: this.glow, metal: this.metal,
+      flare: this.flareU as unknown as V3, footLight: this.footU as unknown as V3, renewed: this.renewed,
+    });
   }
 }

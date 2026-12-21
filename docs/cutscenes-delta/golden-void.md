@@ -30,15 +30,41 @@ I tempi partono dal primo fotogramma orbitale e seguono [la timeline di regia](.
 
 ## Modello, fisica e luce
 
-- Il corpo, il viso, le mani e il costume sono mesh Three.js. La cinematica [coordina la scena](../../src/vfx/cinematics/golden-void.ts) con il direttore delle entrate, lo scheletro del busto, la cinematica inversa delle braccia e l’articolazione delle dita. I punti di emissione seguono i polpastrelli. La luce dei palmi arriva anche sul viso e sui polsini.
-- Le due proiezioni del viso si incontrano sulle tempie. Le espressioni deformano il cranio, le palpebre e la mandibola. Nelle riprese di dialogo le labbra si separano lungo una curva modellata sul viso a riposo. L’arcata superiore resta fissa, quella inferiore segue il mento. I denti e la lingua sono superfici interne. Le battute sono sottotitolate.
-- Le guide dei capelli rispondono al movimento del capo e al vento. I peli della barba e delle sopracciglia restano ancorati ai triangoli della pelle. La simulazione del mantello a 120 Hz usa vincoli di lunghezza, taglio e flessione, collisioni con il corpo e la strada e contatti fra pieghe. Il tessuto continua a muoversi durante gli inserti.
-- Con l’antialiasing temporale attivo, capelli, mantello e forme animate conservano i dati della posa precedente. [Il calcolo delle velocità](../../src/vfx/cinematics/incursion/poseHistory.ts) tiene conto della deformazione della mesh prima del movimento delle ossa. Il primo piano del polso riduce temporaneamente la durata dell’esposizione. Il ripristino rispetta anche la preferenza di chi disattiva la sfocatura di movimento.
-- L’asfalto riflette le suole e il tramonto. Le increspature, le superfici d’acqua, i frammenti di vetro e le macerie si muovono nello spazio. La città lontana usa studi di architettura proiettati su superfici con profondità variabile. Le Terre hanno rilievo, oceani, atmosfera, nubi e luci notturne.
+[La scena](../../src/vfx/cinematics/golden-void.ts) usa le mesh di Three.js, lo scheletro del busto e del collo, la cinematica inversa delle braccia e l’articolazione delle dita. Le maniche si deformano alla flessione del gomito. I polpastrelli trascinano i filamenti e la luce dei palmi si riflette sul viso e sui polsini.
+
+### Testa e sguardo
+
+Le proiezioni del viso si incontrano sulle tempie e sotto la mandibola. Le otto forme del [cranio](../../src/vfx/cinematics/incursion/cranium.ts) agiscono su fronte, palpebre, guance, labbra e mento. I pori, le sopracciglia e la barba seguono la pelle. Le orecchie si raccordano alla superficie delle tempie. La luce radente attraversa le gocce di sudore, con un rivolo che scende sulla guancia.
+
+[Lo sguardo](../../src/vfx/cinematics/incursion/gaze.ts) anticipa il mento. Nel primo piano la cornea riflette il cielo, la rima palpebrale trattiene un velo d’acqua e le ciglia ruotano con la palpebra. Per il dettaglio estremo la regia passa a un secondo occhio, costruito alla scala della macrofotografia.
+
+Le due battute appaiono come sottotitoli. [La risposta](../../src/vfx/cinematics/incursion/diction.ts) scandisce le consonanti con la punta della lingua e arrotonda le labbra sulle due «u». I bordi delle labbra continuano all’interno, dove si vedono la mucosa e le corone dentali. Le due arcate hanno otto denti ciascuna. L’arcata superiore resta fissa, quella inferiore segue il mento.
+
+Il [raccordo fra mandibola e collo](../../src/vfx/cinematics/incursion/neck.ts) usa una mappa di 144 × 144 campioni calcolata dalla geometria della testa in quattro pose. Il materiale interpola la superficie inferiore del mento secondo l’apertura della bocca, il serraggio e lo sforzo. L’ombra sulla gola segue sia la mandibola sia la scollatura.
+
+### Capelli e mantello
+
+Le radici delle ciocche partono dall’interno della [superficie del cranio](../../src/vfx/cinematics/incursion/scalp.ts). Le fibre più corte disegnano l’attaccatura e la nuca. La chioma proietta sia un’ombra larga sia ombre sottili sulla fronte. Per illuminare le ciocche in controluce, [il calcolo delle ombre](../../src/vfx/cinematics/incursion/groom.ts) accumula la densità delle guide lungo i raggi del sole in una texture 3D. La preparazione riempie la mappa delle guide e il volume delle ombre nella posa di riposo. Il primo fotogramma visibile riparte dalla simulazione in corso.
+
+La [simulazione del mantello](../../src/vfx/cinematics/incursion/drape.ts) vincola lunghezza, taglio e flessione. Le pieghe reagiscono al contatto con le braccia, il dorso, la strada e le altre pieghe. Il bordo cucito al collo segue il busto. La raffica si propaga lungo il tessuto fino all’orlo. Su desktop, il [mantello](../../src/vfx/cinematics/incursion/cape.ts) interpola la griglia fisica di 32 × 26 celle su una superficie di 129 × 105 vertici. Una cordonatura a otto lati segue i tre bordi liberi. Su telefono la griglia fisica ha 24 × 20 celle e il bordo si legge nella trama.
+
+La costruzione della chioma e [la simulazione del movimento](../../src/vfx/cinematics/incursion/motion.ts) possono usare due Web Worker distinti. I capelli avanzano a 90 Hz, il mantello a 120 Hz, anche durante gli inserti. Il renderer interpola le pose. Durante una ripresa continua, se il worker si interrompe, il calcolo locale riparte dall’ultima posa disponibile conservando la velocità. Un salto lungo nella timeline reinizializza la simulazione.
+
+### Mani e scariche
+
+Per la stretta, [le dita](../../src/vfx/cinematics/incursion/hand.ts) si piegano in successione. Le articolazioni proiettano sulla stoffa un’ombra che si allarga con la distanza. Le cuciture seguono la curvatura del polsino. Su desktop, [gocce e peluria](../../src/vfx/cinematics/incursion/handRain.ts) condividono i pesi delle ossa e la deformazione della pelle.
+
+Quando la mano si riapre, [le scariche](../../src/vfx/cinematics/incursion/flux.ts) partono dal palmo. Altri archi attraversano i tre spazi tra indice e mignolo. Ogni biforcazione segue un punto dello stesso filamento. Lo stesso impulso illumina la pelle fra le dita. Nella spinta, la quota della volta e la posizione dei due polsi guidano i riflessi su fronte, capelli, tessuto e fibbie. Nelle inquadrature più larghe, lo shader calcola la luce di ogni scarica sulla larghezza di un pixel. Così i filamenti sottili restano leggibili anche in verticale.
+
+### Luce e movimento
+
+Quando l’antialiasing temporale è attivo, capelli, tessuto e forme animate conservano la posa precedente. [Il calcolo delle velocità](../../src/vfx/cinematics/incursion/poseHistory.ts) tiene conto della deformazione della mesh prima del movimento delle ossa. Nei primi piani il [filtro di profondità](../../src/engine/Temporal.ts) limita la sfocatura sul lato in primo piano dei bordi sottili. La scena ripristina l’impostazione iniziale anche in caso di interruzione. Il primo piano del palmo riduce la durata dell’esposizione. Il ripristino rispetta la preferenza di chi disattiva la sfocatura di movimento.
+
+Un [passaggio di rendering separato](../../src/vfx/cinematics/incursion/puddles.ts) riproduce le geometrie specchiate degli stivali e del mantello nel riflesso sull’asfalto. Le due [corone d’acqua](../../src/vfx/cinematics/incursion/crowns.ts) seguono le impronte delle suole. Le gocce si staccano dalle creste e ricadono. Macerie, vetro e polvere si muovono fra la camera e le facciate. La città lontana usa studi di architettura proiettati su superfici con profondità variabile. Le Terre hanno rilievo, oceani, atmosfera, nubi e luci notturne.
 
 ## Materiali e provenienza
 
-[Le mappe](../../src/vfx/cinematics/incursion/atlas.ts) si caricano con la cinematica. Sui telefoni il caricatore riduce le dimensioni in memoria delle immagini più grandi. Gli studi del personaggio, delle espressioni, dei tessuti, delle strade e delle nubi sono stati prodotti con ImageGen. La carta conserva il ritratto di Sentry fornito nell’Archivio.
+[Le mappe](../../src/vfx/cinematics/incursion/atlas.ts) si caricano con la cinematica. I telefoni scaricano la serie ridotta da `public/assets/textures/sd/`. Se manca una mappa, il caricatore ridimensiona l’originale. Dopo una modifica alle texture, rigenerare la serie con `node scripts/textures/incursion-sd.mjs`. Gli studi del personaggio, delle espressioni, dei tessuti, delle strade e delle nubi sono stati prodotti con ImageGen. La carta conserva il ritratto di Sentry fornito nell’Archivio.
 
 Le coste, i rilievi e le luci urbane derivano da NASA Earth Observatory, [Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) e [Black Marble 2016](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Per ricostruire `incursion.webp` eseguire `node scripts/textures/incursion.mjs <cartella>` con i due JPEG indicati [nello script](../../scripts/textures/incursion.mjs).
 
@@ -46,7 +72,7 @@ Ai suoni dell’Archivio si aggiungono sette effetti caricati alla preparazione 
 
 ## Prova locale
 
-Aprire `/?lab&id=sentry&clean` dal server del progetto. Un clic nell’immagine abilita l’audio se il browser attende un gesto. **H** mostra e nasconde i comandi e **Esc** salta l’entrata in corso. Per scegliere la qualità massima aggiungere `&q=ultra`. Il percorso `/?lab&id=sentry` conserva il pannello visibile.
+Aprire `/?lab&id=sentry&clean` dal server del progetto. Il laboratorio prepara materiali, shader e geometrie prima di avviare il cronometro. Un clic nell’immagine abilita l’audio se il browser attende un gesto. **H** mostra e nasconde i comandi e **Esc** salta l’entrata in corso. Per scegliere la qualità massima aggiungere `&q=ultra`. Il percorso `/?lab&id=sentry` conserva il pannello visibile.
 
 Con `/?lab&step&q=ultra` si può ispezionare un istante preciso dalla console del browser. I tempi includono il preludio e i cambi di velocità. Avanzare in ordine crescente e preparare di nuovo il personaggio per tornare indietro.
 
@@ -66,8 +92,10 @@ await __LAB.stepTo(26950)
 | 15580 e 16020 | Riflesso sulla cornea e contrazione della pupilla |
 | 17090, 17710 e 18030 | Articolazione della risposta e accensione degli occhi |
 | 21330 e 24000 | Scala umana, sollevamento delle macerie e impatto |
-| 25850, 26950 e 28900 | Compressione, tremito del polso e cedimento |
+| 25850, 26760, 26950 e 28900 | Compressione, archi fra le dita, tremito del polso e cedimento |
 | 30380, 31160 e 34300 | Volta di energia, reazione del tessuto e separazione dei mondi |
 | 37500 e 41500 | Titolo, carta e ripristino del caveau |
 
 Dopo la coda degli effetti, `__LAB.audit().problems` e `__LAB.errors` devono essere vuoti. Per verificare un’interruzione, richiamare `__LAB.skip()` durante una posa e avanzare di altri 2500 ms prima del controllo.
+
+Per verificare le radici, la geometria dei capelli, la proiezione delle ombre, la traiettoria della volta e la continuità del movimento eseguire `node scripts/test-incursion.mjs`. Il test controlla anche che la preparazione dei capelli lasci fermo l’orologio della simulazione. Per misurare la distanza fra l’ombra e la mandibola, proietta raggi dal collo verso il cranio in cinque espressioni. Il 95º percentile dell’errore deve restare sotto un millimetro. L’opzione `--full` estende il confronto delle pose fino all’ultima spinta, inclusi gli inserti con il personaggio fuori campo. Il controllo automatico va accompagnato da una prova visiva su WebGPU e WebGL 2.

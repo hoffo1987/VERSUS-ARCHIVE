@@ -57,7 +57,8 @@ export function encounter(
     }
     if (round.winner !== null) scores[round.winner]++;
     const shield = armor && !(id === 'sans' && i === 3) ? 'Scudo +' + armor : '';
-    bouts.push({ round, names: [owner, enemy.name], scores: [...scores], note: [shield, note].filter(Boolean).join(' · '), forfeit });
+    const plate = { step: i+1, caption: (rules ? 'Assalto ' : 'Sigillo ') + (i+1) + ' di 7' };
+    bouts.push({ round, plate, names: [owner, enemy.name], goal: rules ? 4 : 7, scores: [...scores], note: [shield, note].filter(Boolean).join(' · '), forfeit });
   }
   return { scores, bouts };
 }
@@ -138,7 +139,8 @@ export class Raid extends Match {
       this.bouts.push(...result.bouts);
       const win = this.scores[0]! >= this.goal;
       const title = this.goal === 7 ? (win ? 'Sette su sette' : 'Sigillo intatto') : (win ? 'Boss sconfitto' : 'Il boss resiste');
-      this.finish(title, this.enemy.name + ' · ' + this.scores[0] + ' duelli vinti su ' + this.goal + ' richiesti', [win ? 0 : 1], win);
+      this.finish(title, this.enemy.name + ' · ' + this.scores[0] + (this.scores[0] === 1 ? ' vittoria' : ' vittorie') +
+        ' su 7 · obiettivo ' + this.goal, [win ? 0 : 1], win);
     }
   }
 }

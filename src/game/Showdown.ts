@@ -22,7 +22,7 @@ import type { FxScope, VFXManager } from '../vfx/VFXManager';
 import type { HUDController } from '../ui/HUDController';
 import { markUnsealed } from './archiveRecord';
 import type { SynergyEngine } from './SynergyEngine';
-import type { MatchSummary, RoundResult, SuddenDeathResult } from './types';
+import type { MatchSummary, RoundCaption, RoundResult, SuddenDeathResult } from './types';
 import { FLAT, flyToSlot, hopSlab, killSlabTweens, landingFx, liftOffFx, wait } from './tableFx';
 import { strikeAccent } from './strikeStyles';
 import { BREATH, CHAMPION_Y, HANDS, approach, championShot, charge, closeUp, counting, faceOff, standing, struck, thrown, wonSway, wonTable } from './duelShots';
@@ -693,7 +693,7 @@ export class Showdown {
     gsap.delayedCall(1.5, () => fx.dispose());
   }
 
-  async round(r: RoundResult, scores: [number, number]): Promise<void> {
+  async round(r: RoundResult, scores: [number, number], plate?: RoundCaption): Promise<void> {
     const cat = CATEGORIES[r.index]!;
     const rig = this.sm.rig;
     this.sm.key.setColor(WARM, 0.4);
@@ -704,7 +704,7 @@ export class Showdown {
     fx.timeline()
       .call(() => void rig.frame(faceOff(r.index), { duration: 0.75, ease: 'power2.inOut' }), [], 0.42)
       .call(() => fx.dispose(), [], 1.2);
-    const platePromise = this.hud.roundPlate(r.index, cat.code, cat.label);
+    const platePromise = this.hud.roundPlate(r.index, cat.code, cat.label, plate);
     const pair = await this.rise(r.index);
     // the seal breaks under the spotlight: the stat strips print their real values only now
     pair.forEach((slab) => {

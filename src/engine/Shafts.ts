@@ -69,7 +69,7 @@ export interface ShaftLights {
 const BEAM_STEPS = 18;
 const FISSURE_STEPS = 12;
 /** The beam counts from the lens to below the table (the shadow map ends it on what it lands on). */
-const BEAM_NEAR = 0.5;
+const BEAM_NEAR = 0.165; // glass at 0.415 from an axle 0.25 above the source
 const BEAM_FAR = 14;
 /** Over the last stretch the dust thins out: seen from low (the duels), the beam crosses the whole backboard. */
 const THIN = { from: 5, to: 8, left: 0.25 };

@@ -12,9 +12,10 @@
   border-radius: 9px;
   padding: 8px calc(.036 * var(--w));
   color: #fff3da;
-  background: var(--grain-paper), linear-gradient(112deg, #162e2c, #204138 80%, #12332c);
+  background: var(--grain-paper), radial-gradient(ellipse at 70% 8%,#bbdc9e1d,transparent 71%),
+    linear-gradient(116deg, #132423, #24453e 34%, #16352f 84%, #0c211f);
   border: 2px solid #d6af6b;
-  box-shadow: inset 0 0 0 3px #162221, inset 0 0 0 4px #907444, 0 4px #593c1c, 0 8px #170f08, 0 18px 22px #0009;
+  box-shadow: inset 0 0 0 3px #162221, inset 0 0 0 4px #b58d50, inset 0 6px 5px #ffe4a629, 0 4px #593c1c, 0 8px #170f08, 0 18px 22px #0009;
   transition: filter .2s, translate .2s;
   z-index: 4;
 }
@@ -32,10 +33,36 @@
 }
 .va-formats-key__fan span:nth-child(2) { z-index: 1; bottom: 9%; left: 22%; rotate: 0deg; background: #d3a657; }
 .va-formats-key__fan span:nth-child(3) { right: 0; rotate: 14deg; background: #234465; }
-.va-formats-key__fan img { width: 100%; height: 100%; object-fit: cover; scale: 1.28; transform-origin: 50% 25%; }
+.va-formats-key__fan img {
+  position: absolute;
+  top: 8%;
+  left: 3%;
+  width: 94%;
+  height: 78%;
+  object-fit: cover;
+  border: 1px solid #754422;
+  border-radius: 2px;
+}
+.va-formats-key__fan span::before {
+  content: '';
+  position: absolute;
+  left: 13%;
+  bottom: 5.2%;
+  width: 74%;
+  height: 4%;
+  background: repeating-linear-gradient(90deg, #422513 0 9%, #ecbf79 9% 13%);
+}
+.va-formats-key__fan span::after {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  background: linear-gradient(120deg, transparent 37%, #fff2ca88 47%, transparent 57%);
+  translate: -106% 0;
+}
+.va-formats-key:is(:hover, :focus-visible) .va-formats-key__fan span::after { translate: 106% 0; transition: translate .71s ease-out; }
 .va-formats-key__text { text-align: left; flex: 1; display: grid; gap: 3px; }
 .va-formats-key__text small { font: 700 calc(.025 * var(--w))/1.2 var(--ff-mono, monospace); color: #f0c987; letter-spacing: .045em; }
-.va-formats-key__text b { font-size: calc(.062 * var(--w)); line-height: 1.06; font-stretch: 110%; font-weight: 850; }
+.va-formats-key__text b { font-size: calc(.062 * var(--w)); line-height: 1.06; font-stretch: 110%; font-weight: 850; text-shadow: 0 2px 3px #0008; }
 .va-formats-key .va-ico { width: 20px; height: 20px; color: #f8d999; }
 .va-formats-key:is(:hover, :focus-visible) { filter: brightness(1.16); translate: 0 -3px; }
 .va-formats-key:is(:hover, :focus-visible) span span:nth-child(1) { rotate: -21deg; translate: -5% -5%; }
@@ -60,5 +87,7 @@
   :root[data-form='phone-portrait'] .va-title:not(.va-title--lobby) .va-title__sub { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .va-formats-key, .va-formats-key__fan span { transition: none; }
+  .va-formats-key, .va-formats-key__fan span, .va-formats-key__fan span::after { transition: none !important; }
 }
+:root[data-reduce-motion] :is(.va-formats-key,.va-formats-key__fan span),
+:root[data-reduce-motion] .va-formats-key__fan span::after { transition:none !important; }

@@ -31,6 +31,11 @@
     "test:relay:redis": "node scripts/relay-test.mjs --redis",
     "test:relay:client": "node scripts/relay-client-test.cjs",
     "test:online": "node scripts/online-e2e.cjs",
+    "test:modes": "node scripts/test-modes.mjs",
+    "test:modes:online": "node scripts/test-table-relay.mjs",
+    "test:modes:ui": "node scripts/test-modes-ui.cjs",
+    "test:modes:3d": "node scripts/test-modes-ui.cjs --game",
+    "sim:modes": "node scripts/sim-modes.mjs",
     "verify": "npm run typecheck && npm run validate:roster && npm run audit && npm run build"
   },
   "dependencies": {

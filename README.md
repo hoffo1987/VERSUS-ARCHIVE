@@ -1,6 +1,8 @@
 # VERSUS // ARCHIVE
 
-Draft comparativo multiversale in 3D. Due giocatori allo stesso schermo (o 1P contro la CPU) pescano a turno 14 personaggi da un archivio di 602 schede tra anime, videogiochi e fumetti, li incastrano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
+Draft comparativo multiversale in 3D per 1–10 giocatori. Nella classica due avversari pescano a turno 14 personaggi da un archivio di 602 schede tra anime, videogiochi e fumetti, li piazzano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
+
+Dal titolo apri **Modalità di gioco** per i [tavoli Versus, Party, Co-op e Campagna](docs/MODALITA.md). Puoi giocare sullo stesso dispositivo, sfidare la CPU, aprire una stanza per amici o riprendere la tua corsa in Multiverse Survival.
 
 Il [registro del bilanciamento](docs/ROSTER-BALANCE.md) raccoglie i sette voti, le motivazioni e le fonti per ogni personaggio, insieme ai risultati delle simulazioni.
 
@@ -21,7 +23,7 @@ Requisiti:
 - Un browser con WebGPU (Chrome/Edge recenti). Senza WebGPU il renderer passa da solo a WebGL2; per forzarlo aggiungi `?webgl`.
 - Su un portatile collegalo alla corrente: il tavolo usa ombre, MSAA e bloom.
 
-## Come si gioca
+## Come si gioca alla classica
 
 1. **Modificatore di match**: all'inizio esce a sorte uno tra Standard, Overdrive Finale, Cult Chaos e Sinergia Doppia.
 2. Nel **draft** si alternano 14 estrazioni. Ogni carta ha un ingresso personale sul piedistallo. Le 165 Cult si presentano con un gesto breve, le 206 Rare aggiungono una seconda azione e le 164 Epic si aprono con un prologo in 3D. Le 67 Mythic hanno una cinematica dedicata. Si può saltare l'ingresso con un clic o con Spazio. Il giocatore di turno sceglie uno slot libero consultando il fascicolo del personaggio.
@@ -77,7 +79,9 @@ Per verificare la simulazione su Chrome desktop con WebGPU e Playwright, esegui 
 
 Dal titolo, *03 Online · con un amico*: scegli un nome e crea una stanza, poi manda all'amico il codice o il link `?room=CODE`. Ognuno gioca dal proprio schermo, con lo stesso tavolo e le stesse estrazioni. Se cade la linea o si ricarica la pagina si rientra da soli nella partita. A fine match la rivincita parte quando la vogliono tutti e due.
 
-Sotto c'è un relay WebSocket ospitato come Vercel Function (`api/relay.ts`) con Redis per lo stato condiviso. La partita non viaggia in rete: i due browser applicano lo stesso registro di mosse allo stesso seed (lockstep) e confrontano un hash dello stato a fine draft e a fine partita. In `npm run dev` e `npm run preview` il relay è già attivo con uno store in memoria, quindi si può giocare anche tra due PC della stessa rete.
+Per i nuovi tavoli scegli **Modalità di gioco → Configura → Stanza online**, imposta i posti e condividi il codice o il link `?table=ABCDE`. Nel catalogo gli invitati trovano **Entra con codice**. La rivincita richiede il voto di tutti.
+
+Il relay WebSocket (`api/relay.ts`) usa Redis per lo stato condiviso. I browser ricostruiscono la stessa partita dal seed e dal registro di mosse. In `npm run dev` e `npm run preview` il relay è già attivo con uno store in memoria, quindi si può giocare anche tra dispositivi della stessa rete. Client e relay devono usare il protocollo 4.
 
 Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`docs/ONLINE.md`](docs/ONLINE.md).
 
@@ -85,6 +89,9 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 
 | script | cosa fa |
 |---|---|
+| `test:modes` / `sim:modes` | verifica delle regole dei nuovi tavoli e simulazione del bilanciamento |
+| `test:modes:online` | tutte le modalità di rete da 2 a 10 posti, riconnessione e rivincita |
+| `test:modes:ui` / `test:modes:3d` | partite tramite i controlli in browser e prova sul tavolo 3D con Playwright |
 | `typecheck` | `tsc --noEmit` (strict) del client e del lato Node (`api/tsconfig.json`) |
 | `validate:roster` | schema, bilanciamento e tag di `src/data/roster.json` |
 | `audit` | verifica che ritratti e SFX siano locali al 100% e decodificabili. Controlla anche che ogni chiave SFX usata nel codice esista nel manifest, che ogni clip abbia i crediti e che ogni ritratto abbia la sua fonte |
