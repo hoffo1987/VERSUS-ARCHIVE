@@ -35,9 +35,7 @@ export interface EntranceRequest {
   cinematicId?: string;
 }
 
-export interface MythicCard {
-  title: string;
-  subtitle: string;
+export interface MythicCard extends Pick<CinematicDef, 'title' | 'subtitle' | 'titleLayout'> {
   /** cinema mode only: the card itself lands later (`CinematicDef.titleAt`) */
   pending?: boolean;
 }
@@ -207,7 +205,10 @@ class InternalHandle implements EntranceHandle {
     slab.group.visible = false;
 
     const meta = RARITY[character.rarity];
-    const isMythic = this.kind === 'mythic';
+    const card: MythicCard | null = cinematic
+      ? { ...cinematicCard(cinematic, character), titleLayout: cinematic.titleLayout }
+      : null;
+    const isMythic = card !== null;
     const pre = gsap.timeline();
     const preDur = isMythic ? 0.45 : 0.14;
     const shot = personalShot ?? ENTRANCE_SHOTS[character.vfx.archetype];
@@ -281,8 +282,7 @@ class InternalHandle implements EntranceHandle {
           .to(vfx.rm.post.edgeGlow, { value: 0.16, duration: 0.5, ease: 'power1.out' }, 0.5);
         vfx.sm.rig.level(0.4);
         void fx.cameraTo('mythic', { duration: 1.1, ease: 'power3.inOut' });
-        const card = cinematicCard(cinematic!, character);
-        req.onTitle?.(cinematic!.titleAt === undefined ? card : { ...card, pending: true });
+        req.onTitle?.(cinematic?.titleAt === undefined ? card : { ...card, pending: true });
       } else {
         void fx.cameraTo('reveal', { duration: 0.85, ease: 'power3.out' });
         vfx.sm.rig.frame(compose(shot.open), { duration: 0.42, ease: 'power2.out' });
@@ -318,8 +318,7 @@ class InternalHandle implements EntranceHandle {
     this.unregisterSlow = vfx.registerSlowable(this.master);
     this.master.add(pre, 0);
     this.master.add(tl, preDur);
-    if (cinematic?.titleAt !== undefined) {
-      const card = cinematicCard(cinematic, character);
+    if (card && cinematic?.titleAt !== undefined) {
       this.master.call(() => req.onTitle?.(card), [], preDur + Math.max(0, Math.min(cinematic.titleAt, tl.duration())));
     }
     // safety: never leave the slab hidden

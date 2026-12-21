@@ -81,6 +81,7 @@ const goldenVoid: CinematicDef = {
   subtitle: 'Sentry — La forza di un milione di soli',
   owner: 'sentry',
   titleAt: LAND,
+  titleLayout: 'letterbox',
   prepare: props,
   fn(ctx, tl) {
     const { fx, rest, slab, pedestalTop: p } = ctx;

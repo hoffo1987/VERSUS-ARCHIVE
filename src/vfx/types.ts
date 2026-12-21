@@ -63,6 +63,8 @@ export interface CinematicDef {
    * only steps back for the cinema; omitted, the card shows as soon as the prelude starts.
    */
   titleAt?: number;
+  /** Opt into a title inside the upper cinema bar. The standard title uses the HUD plaque. */
+  titleLayout?: 'letterbox';
   /** Build only reusable props. Camera, timers, sounds and animation belong in fn. */
   prepare?: (fx: FxScope) => void;
   fn: EntranceFn;

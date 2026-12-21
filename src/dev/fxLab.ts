@@ -20,6 +20,8 @@ import { volumeNoiseReady } from '../vfx/volume';
 import { EntranceDirector, type EntranceHandle } from '../vfx/EntranceDirector';
 import { CINEMATIC_IDS, loadCinematic } from '../vfx/mythicCinematics';
 import { InspectController } from '../game/InspectController';
+import { h } from '../ui/hud/dom';
+import { letterboxTitle } from '../ui/hud/letterboxTitle';
 
 /**
  * FX LAB — developer stage for entrance choreographies.
@@ -209,11 +211,6 @@ export async function runLab(): Promise<void> {
     ]);
     if (solar && !stepMode) await rm.afterCompiles();
     if (serial !== request) return null;
-    // Keep the solar title inside the upper 12.8% letterbox bar. The
-    // normal editor heading would cross the gold rule on the last shot.
-    titleEl.className = solar
-      ? 'fixed left-1/2 top-[6.4vh] -translate-x-1/2 -translate-y-1/2 text-center whitespace-nowrap pointer-events-none'
-      : 'fixed left-1/2 top-[8vh] -translate-x-1/2 text-center pointer-events-none';
     slab = factory.create(c);
     handle = director.play({
       character: c,
@@ -223,11 +220,18 @@ export async function runLab(): Promise<void> {
       cinematicId,
       cameraAfter: 'reveal',
       onTitle: (card) => {
-        titleEl.innerHTML = card && !card.pending
-          ? solar
-            ? `<div class="display text-paper" style="font-size:min(7vw,5.2vh,62px);letter-spacing:.035em">${card.title}</div><div class="label-mono" style="color:#e1b977;margin-top:.94vh;font-size:min(2.15vw,1.58vh,14px);letter-spacing:.18em">${card.subtitle}</div>`
-            : `<div class="display text-[clamp(28px,4vw,56px)] text-paper">${card.title}</div><div class="label-mono mt-2 text-paper-dim">${card.subtitle}</div>`
-          : '';
+        titleEl.replaceChildren();
+        if (!card || card.pending) return;
+        if (card.titleLayout === 'letterbox') {
+          titleEl.className = '';
+          titleEl.appendChild(letterboxTitle(card));
+          return;
+        }
+        titleEl.className = 'fixed left-1/2 top-[8vh] -translate-x-1/2 text-center pointer-events-none';
+        titleEl.append(
+          h('div', 'display text-[clamp(28px,4vw,56px)] text-paper', null, card.title),
+          h('div', 'label-mono mt-2 text-paper-dim', null, card.subtitle),
+        );
       },
     });
     const sequence = handle.cinematic?.id ?? (handle.kind === 'personal' ? 'PERSONALE' : c.vfx.archetype);

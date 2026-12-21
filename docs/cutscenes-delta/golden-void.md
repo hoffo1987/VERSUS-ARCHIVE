@@ -28,6 +28,8 @@ I tempi partono dal primo fotogramma orbitale e seguono [la timeline di regia](.
 | 31,02–35,55 | Separazione | La luce attraversa le nubi e si allarga sugli oceani. I due orizzonti si allontanano. |
 | 35,55–38,46 | Ritorno al piedistallo | Il sole fra gli orizzonti diventa un’eclissi dietro la carta. A 36,30 s compaiono il titolo e l’onda sul tavolo. |
 
+Nell’Archivio, in partita e nel laboratorio il titolo occupa la fascia nera superiore. Il [titolo condiviso](../../src/ui/hud/letterboxTitle.ts) usa una spaziatura fissa fra i caratteri per evitare di ricalcolare la larghezza della scritta durante l’arrivo della carta. Il salto e il ritorno al tavolo lo rimuovono insieme alla scena.
+
 ## Modello, fisica e luce
 
 [La scena](../../src/vfx/cinematics/golden-void.ts) usa le mesh di Three.js, lo scheletro del busto e del collo, la cinematica inversa delle braccia e l’articolazione delle dita. Le maniche si deformano alla flessione del gomito. I polpastrelli trascinano i filamenti e la luce dei palmi si riflette sul viso e sui polsini.

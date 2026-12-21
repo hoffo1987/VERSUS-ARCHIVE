@@ -23,6 +23,7 @@ import type { BoardCell, BoardSeat, BoardTitle } from './instruments/Backboard';
 import { GOLD, SEAT_LIGHT } from './instruments/kit';
 import type { CharacterEntry } from '../data/roster';
 import { cinematicOf } from '../vfx/mythicCinematics';
+import type { MythicCard } from '../vfx/EntranceDirector';
 import type { GameState } from '../game/GameState';
 import type { SlotPreview } from '../game/MatchDirector';
 import type { SynergyLink } from '../game/synergy';
@@ -749,7 +750,7 @@ export class HUDController {
     this.live.polite(`Estrazione ${gs.drawIndex + 1} di 14: ${c.name}, ${c.series}`);
   }
 
-  mythicTitle(card: { title: string; subtitle: string; pending?: boolean } | null): void {
+  mythicTitle(card: MythicCard | null): void {
     if (card) this.lightType?.hide(0);
     if (card && !card.pending) this.setBoardTitle({ text: card.title, kicker: card.subtitle.split(' — ')[0], color: GOLD });
     this.targa.showMythic(card);

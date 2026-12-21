@@ -1,4 +1,6 @@
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
+import type { MythicCard } from '../../vfx/EntranceDirector';
+import { letterboxTitle } from './letterboxTitle';
 import { flag, h, setText, setVar } from './dom';
 import { icon, playerGlyph, type IconName } from './glyphs';
 import { MotionScope, dismiss, flipTo, isCalm, present } from './motion';
@@ -39,6 +41,7 @@ export class Targa {
   private readonly mythicTitle: HTMLDivElement;
   private readonly mythicWho: HTMLSpanElement;
   private readonly mythicLine: HTMLSpanElement;
+  private letterbox?: HTMLDivElement;
 
   private scope = new MotionScope();
 
@@ -75,12 +78,22 @@ export class Targa {
     this.mythicEl.inert = true;
   }
 
+  private clearLetterbox(): void {
+    this.letterbox?.remove();
+    this.letterbox = undefined;
+  }
+
+  private clearMythic(immediate = true): void {
+    this.clearLetterbox();
+    delete this.hudRoot.dataset.cinema;
+    void dismiss(this.mythicEl, 'fade-lift', { immediate, duration: 200 });
+  }
+
   clear(): void {
     this.scope.clear();
     void dismiss(this.bannerEl, 'pop', { immediate: true });
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
-    void dismiss(this.mythicEl, 'fade', { immediate: true });
-    delete this.hudRoot.dataset.cinema;
+    this.clearMythic();
   }
 
   hideSlate(immediate = false): void {
@@ -91,8 +104,7 @@ export class Targa {
   async showTurnBanner(p: PlayerId, _drawIndex: number, playerName: string, isMe: boolean, targetSeat: HTMLElement): Promise<void> {
     this.scope.clear();
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
-    void dismiss(this.mythicEl, 'fade', { immediate: true });
-    delete this.hudRoot.dataset.cinema;
+    this.clearMythic();
 
     setVar(this.bannerEl, '--pc', PLAYER_COLORS[p]);
     flag(this.bannerEl, 'is-p1', p === 0);
@@ -111,8 +123,7 @@ export class Targa {
   async showSlate(opts: SlateOptions): Promise<void> {
     this.scope.clear();
     void dismiss(this.bannerEl, 'pop', { immediate: true });
-    void dismiss(this.mythicEl, 'fade', { immediate: true });
-    delete this.hudRoot.dataset.cinema;
+    this.clearMythic();
 
     this.plateEl.dataset.level = opts.level ?? 'l2';
     if (opts.num) this.plateEl.dataset.num = opts.num;
@@ -150,19 +161,20 @@ export class Targa {
   }
 
   /** Mythic title card (cinema mode: the rest of the chrome steps back). */
-  showMythic(card: { title: string; subtitle: string; pending?: boolean } | null): void {
+  showMythic(card: MythicCard | null): void {
     if (!card) {
-      delete this.hudRoot.dataset.cinema;
-      void dismiss(this.mythicEl, 'fade-lift', { duration: 200 });
+      this.clearMythic(false);
       return;
     }
+    this.clearLetterbox();
     this.scope.clear();
     void dismiss(this.bannerEl, 'pop', { immediate: true });
     void dismiss(this.plateEl, 'curtain-center', { immediate: true });
     this.hudRoot.dataset.cinema = '1';
     // a cutscene is starting: the chrome steps back now, the card lands on the cutscene's title beat
-    if (card.pending) {
+    if (card.pending || card.titleLayout === 'letterbox') {
       void dismiss(this.mythicEl, 'fade-lift', { immediate: true });
+      if (!card.pending) this.letterbox = this.hudRoot.appendChild(letterboxTitle(card));
       return;
     }
 
