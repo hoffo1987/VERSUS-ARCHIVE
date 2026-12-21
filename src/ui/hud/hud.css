@@ -665,8 +665,7 @@
   color: var(--brass-hi);
 }
 
-.va-title--lobby .va-title__menu,
-.va-title--lobby .va-title__foot {
+.va-title--lobby .va-title__sub {
   display: none;
 }
 
@@ -686,6 +685,15 @@
   overflow: auto;
   padding: clamp(18px, calc(2.6 * var(--u)), 30px);
 }
+.va-howto__head, .va-howto__switch, .va-howto__act {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.va-howto__head { justify-content: space-between; }
+.va-howto__switch .va-key { font-size: var(--t-small); min-height: var(--hit); }
+.va-howto__switch [aria-pressed='true'] { --k-face: var(--surf-brass); }
 .va-howto__title {
   font-size: var(--t-h2);
   font-weight: 900;
@@ -755,7 +763,6 @@
   color: var(--brass-hi);
 }
 .va-howto__act {
-  display: flex;
   justify-content: flex-end;
   margin-top: 16px;
 }

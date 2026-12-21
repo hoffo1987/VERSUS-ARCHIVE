@@ -124,7 +124,7 @@ export function plan(game: Game, seat: number): Move {
       });
     }
     case 'survival':
-      // Solo-only. Useful for exercising the state machine in automated play.
+      // The active commander decides for the shared team.
       if (game.phase === 'formation') return move('fight');
       if (game.phase === 'reward') return move('reward', 0);
       return sample(rng, legal.filter((m) => m.t !== 'back'));

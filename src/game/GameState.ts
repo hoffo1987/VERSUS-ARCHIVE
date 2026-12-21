@@ -175,12 +175,20 @@ export class GameState {
   }
 
   /* ── commands ───────────────────────────────────────────────── */
-  newMatch(o: MatchOptions): void {
+  newMatch(o: MatchOptions): void { this.start(o, true); }
+
+  /** The rules own their supply and random stream. Both kinds of match
+   * initialise the same public players, clocks, phase and instruments. */
+  newTable(mode: 'online' | 'pvp', seed: number, names: [string, string]): void {
+    this.start({ mode, seed, names, modifier: 'standard' }, false);
+  }
+
+  private start(o: MatchOptions, deal: boolean): void {
     if (this.phase !== 'TITLE' && this.phase !== 'VICTORY') this.go('TITLE');
     this.mode = o.mode;
     this.seed = o.seed ?? randomSeed();
     this.rng = mulberry32(this.seed ^ 0x9e3779b9);
-    this.deck = buildDeck(this.seed);
+    this.deck = deal ? buildDeck(this.seed) : null;
     this.modifier = o.modifier ?? rollModifier(this.rng);
     const names = o.names ?? DEFAULT_NAMES[o.mode];
     this.players = [
@@ -197,6 +205,45 @@ export class GameState {
     this.summary = null;
     this.swapTurn = this.first;
     this.go('MODIFIER');
+  }
+
+  /**
+   * Mirror just the two public rails of a table with its own turn order. The rules
+   * keep their private hands, next draw and relay cursor. Never synthesise a deal
+   * or a classic command to drive the instruments.
+   */
+  tableView(next: {
+    phase: Phase; turn: PlayerId; index: number; current: CharacterEntry | null;
+    sides: { name: string; team?: Team; score?: number; rerolls?: number; swaps?: number }[];
+  }): void {
+    this.deck = null;
+    this.drawIndex = next.index;
+    this.first = ((next.turn + next.index) % 2) as PlayerId;
+    this.swapTurn = next.turn;
+    this.current = next.current;
+    for (const p of this.players) {
+      const rail = next.sides[p.id]!;
+      p.name = rail.name;
+      p.team = rail.team?.length === 7 ? rail.team.slice() : emptyTeam();
+      p.score = rail.score ?? 0;
+      p.rerolls = rail.rerolls ?? 0;
+      p.swapDone = !rail.swaps;
+    }
+    const prev = this.phase;
+    this.phase = next.phase;
+    if (this.phase !== prev) this.emit({ type: 'phase', phase: this.phase, prev });
+  }
+
+  /** A seven-category result can use the same winner camera and prize sheet
+   * even when a wager, a market premium or a teammate decided a round. */
+  tableResult(s: MatchSummary): void {
+    this.summary = s;
+    this.rounds = s.rounds;
+    this.suddenDeath = s.suddenDeath;
+    for (const p of this.players) p.score = s.scores[p.id];
+    const prev = this.phase;
+    this.phase = 'VICTORY';
+    if (prev !== this.phase) this.emit({ type:'phase', phase:this.phase, prev });
   }
 
   /** Abort to the title screen from anywhere. */

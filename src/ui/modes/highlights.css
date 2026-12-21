@@ -1,7 +1,2 @@
-/* Championship results, individual throne scores and progress against a shared enemy. */
-.mx-raid-meter { display: flex; align-items: center; gap: .3em; margin-top: 3px; }
-.mx-raid-meter i { flex: 1; background: #292621; border-radius: 2px; border: 1px solid #9b824f; height: .65em; }
-.mx-raid-meter i.is-hit { background: linear-gradient(#fff4d8,var(--accent) 45%,var(--tone)); box-shadow: 0 0 8px var(--tone); }
-.mx-raid-meter span { margin-left: .3em; font: 730 .89em/1.1 var(--type); }
 .mx-fixtures > .mx-over { margin: 1.4em 0 .45em; }
 .mx-fixtures > .mx-band { flex-wrap: wrap; }

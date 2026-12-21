@@ -16,7 +16,6 @@
   border:1px solid #d5ab6959;
   box-shadow:inset 0 0 0 2px #12100ec9,inset 0 0 0 3px #f5cd7a21,inset 0 0 16px #020203,0 1px #ffffff20;
 }
-.mx-people > .mx-diagram { margin-block:auto; flex:1; max-height:min(28dvh,260px); }
 .mx-diagram figcaption { font-size:.94em; font-weight:660; color:var(--paper-2); text-wrap:balance; }
 .mx-model {
   display:flex;
@@ -159,11 +158,10 @@
 .mx-atlas .is-guard { color:#ffe4a8; background:radial-gradient(ellipse at top,#934333,#230e0c); border-color:#eca97c; box-shadow: var(--lift), 0 0 14px #f277524f; }
 .mx-atlas .is-guard.is-complete { background:var(--label); color:var(--ink); }
 .mx-hotkeys, .mx-hotkeys span { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.68em; font-size:.94em; }
-.mx-hotkeys { gap:.58em 1.2em; color:var(--paper-2); }
+.mx-hotkeys { gap:.58em 1.2em; color:var(--ink); }
 .mx .mx-hotkeys kbd { display:inline-flex; border:1px solid #e6be836b; background:var(--key); padding:.25em .6em; border-radius:4px; color:var(--gold); box-shadow:var(--lift); font:800 1em var(--type); }
 
 @media (max-width:740px), (max-height:530px) {
-  .mx-setup .mx-diagram { display:none; }
   .mx-diagram { padding:.85em .62em; font-size:.93em; }
   .mx-model { gap:.7em; }
   .mx-atlas span { width:2.34em; font-size:1em; }

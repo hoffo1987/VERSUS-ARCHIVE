@@ -1,12 +1,23 @@
 import type { ModifierDef } from '../../game/types';
+import type { OnlineSession } from '../../net/OnlineSession';
+import { pauseSeats } from './RoomSeats';
 import type { Settings } from './Settings';
 import { flag, h, setText, setVar } from './dom';
-import { icon, modIcon } from './glyphs';
+import { icon, modIcon, type IconName } from './glyphs';
 import { buildHowTo } from './HowTo';
 import { MotionScope, dismiss, flipTo, isCalm, present } from './motion';
 import { MOD_WORDS, sentence } from './vocab';
 
-type SheetKind = 'none' | 'modifier' | 'pause' | 'notice';
+export interface PauseOptions {
+  message: string;
+  rules(): void;
+  book(): void;
+  choose?(): void;
+  fast: boolean;
+  toggleSpeed(): boolean;
+}
+
+type SheetKind = 'none' | 'modifier' | 'pause' | 'notice' | 'record';
 
 const RISE: Keyframe[] = [
   { opacity: 0, transform: 'translateY(22px) scale(0.96)' },
@@ -37,6 +48,9 @@ export class Sheet {
   private readonly helpBtn: HTMLButtonElement;
   private readonly okBtn: HTMLButtonElement;
 
+  private pauseOptions?: PauseOptions;
+  private releaseSeats?: () => void;
+  private record?: { page:HTMLElement; close():void };
   private kind: SheetKind = 'none';
   private scope = new MotionScope();
   private quitDone: ((yes: boolean) => void) | null = null;
@@ -97,7 +111,11 @@ export class Sheet {
     });
     this.helpBtn.addEventListener('click', () => {
       this.onClickSfx();
-      this.setView('howto');
+      if (this.pauseOptions) {
+        const { rules } = this.pauseOptions;
+        this.resolveQuit(false);
+        queueMicrotask(rules);
+      } else this.setView('howto');
     });
     this.okBtn.addEventListener('click', () => {
       this.onClickSfx();
@@ -135,7 +153,8 @@ export class Sheet {
     this.el.inert = true;
 
     this.el.addEventListener('click', (e) => {
-      if (e.target === this.el && this.kind === 'pause') {
+      if (e.target === this.el && this.record) this.record.close();
+      else if (e.target === this.el && this.kind === 'pause') {
         this.resolveQuit(false);
       }
     });
@@ -146,7 +165,7 @@ export class Sheet {
   }
 
   get isBlocking(): boolean {
-    return this.kind === 'pause' || this.kind === 'notice';
+    return this.kind === 'pause' || this.kind === 'notice' || this.kind === 'record';
   }
 
   private setKind(kind: SheetKind): void {
@@ -175,15 +194,15 @@ export class Sheet {
   }
 
   private focusables(): HTMLElement[] {
-    return [...this.card.querySelectorAll<HTMLElement>('button, input')].filter(
-      (n) => !(n as HTMLButtonElement).disabled && n.offsetParent !== null,
+    return [...this.card.querySelectorAll<HTMLElement>('button, input, summary, select')].filter(
+      (n) => !(n as HTMLButtonElement).disabled && n.tabIndex >= 0 && n.offsetParent !== null,
     );
   }
 
   private installGuard(onEsc?: () => void): void {
     this.removeGuard();
     this.keyGuard = (e: KeyboardEvent) => {
-      if (this.kind !== 'pause' && this.kind !== 'notice') return;
+      if (!this.isBlocking || this.hudRoot.dataset.inspect || (e.target as Element)?.closest?.('.va-settings')) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -202,6 +221,7 @@ export class Sheet {
         return;
       }
       const inCard = this.card.contains(e.target as Node);
+      if (inCard && this.record) return;
       if (inCard && (e.key === 'Enter' || e.key === ' ')) {
         if (e.key === 'Enter' && e.repeat) e.preventDefault();
         return;
@@ -246,11 +266,24 @@ export class Sheet {
   }
 
   closeAll(animated = false): void {
+    // An online vote can replace this match while the menu is still open.
+    // Always release the director's pending pause, including on a handover.
+    const pending = this.quitDone;
+    this.quitDone = null;
+    pending?.(false);
     this.scope.clear();
     this.removeGuard();
     this.modFinish = null;
     this.noticeDone = null;
     const wasOpen = !this.el.classList.contains('va-hidden');
+    this.pauseOptions = undefined;
+    this.releaseSeats?.();
+    this.releaseSeats = undefined;
+    if (this.record) {
+      this.record.page.remove();
+      this.record = undefined;
+      this.card.removeAttribute('aria-label');
+    }
     this.setKind('none');
     delete this.hudRoot.dataset.modal;
     if (animated && !isCalm() && wasOpen) {
@@ -265,6 +298,30 @@ export class Sheet {
     } else {
       void dismiss(this.el, 'fade', { immediate: true });
     }
+  }
+
+  /** A rules leaflet or a match register uses the same modal, focus guard,
+   * dismissal and sound controls as the pause sheet. Its place is kept when
+   * the player picks up a slab or temporarily runs a replay. */
+  showRecord(page: HTMLElement, close: () => void): void {
+    this.settleQuit();
+    this.closeAll();
+    this.setKind('record');
+    this.record = {page,close};
+    this.hudRoot.dataset.modal = '1';
+    this.card.setAttribute('aria-modal','true');
+    this.card.setAttribute('aria-label', page.dataset.label!);
+    flag(this.howView,'va-hidden',true);
+    flag(this.mainView,'va-hidden',true);
+    this.card.dataset.view = 'record';
+    this.card.append(page);
+    this.rise();
+    this.installGuard(close);
+    page.querySelector<HTMLElement>('[data-mx=close-modal]')?.focus({preventScroll:true});
+  }
+
+  closeRecord(): void {
+    if (this.record) this.closeAll();
   }
 
   private layout(opts: { seal: SVGSVGElement; title: string; body: string; note: boolean; bar: boolean; keys: boolean; ok: string | null }): void {
@@ -344,18 +401,42 @@ export class Sheet {
   }
 
   /** Pause card. Resolves true when the player leaves («Abbandona»), false when they resume. */
-  confirmQuit(isOnline: boolean): Promise<boolean> {
+  confirmQuit(room: OnlineSession | null, options?: PauseOptions): Promise<boolean> {
     this.settleQuit();
     if (this.kind === 'modifier') this.modFinish?.();
     this.scope.clear();
     this.setKind('pause');
+    this.pauseOptions = options;
+    if (room) this.releaseSeats = pauseSeats(this.keys,room);
+    this.keys.querySelectorAll('[data-rule-action]').forEach(key => key.remove());
+    if (options) {
+      const add = (name: string, label: string, glyph: IconName, fn: () => void) => {
+        const b = h('button', 'va-key va-key--tall', { type: 'button', 'data-rule-action': name }, icon(glyph), h('span', '', { text: label }));
+        b.onclick = () => {
+          this.onClickSfx();
+          if (name !== 'speed') this.resolveQuit(false);
+          queueMicrotask(fn);
+        };
+        this.yesBtn.before(b);
+        return b;
+      };
+      add('book', 'Registro', 'archive', options.book);
+      const label = (fast: boolean) => fast ? 'Duelli rapidi' : 'Duelli completi';
+      const speed = add('speed', label(options.fast), 'bolt', () => {
+        const fast = options.toggleSpeed();
+        speed.setAttribute('aria-pressed', String(fast));
+        setText(speed.querySelector('span')!, label(fast));
+      });
+      speed.setAttribute('aria-pressed', String(options.fast));
+      if (options.choose) add('choose', 'Cambia modalità', 'grid', options.choose);
+    }
     this.hudRoot.dataset.modal = '1';
     this.card.setAttribute('aria-modal', 'true');
     setVar(this.card, '--cc', '#A68B5B');
     this.layout({
       seal: icon('pause'),
-      title: 'Partita in pausa',
-      body: isOnline ? 'L’avversario ti aspetta nella stanza.' : 'Riprendi quando vuoi.',
+      title: room ? 'Partita online' : 'Partita in pausa',
+      body: options?.message ?? (room ? 'Se abbandoni, la partita termina per entrambi.' : 'Riprendi quando vuoi.'),
       note: false,
       bar: false,
       keys: true,

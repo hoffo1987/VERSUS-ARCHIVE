@@ -16,11 +16,13 @@ Il [protocollo 4](../src/net/protocol.ts) aggiunge i tavoli fino a dieci posti. 
 
 ## Tavoli da 2 a 10 posti
 
-I [nuovi formati](MODALITA.md) usano `?table=ABCDE` e il comando **Entra con codice** nel catalogo. Il duello classico conserva `?room=ABCDE`. Il relay rifiuta l’ingresso dalla lobby sbagliata con `wrong_table`.
+Il titolo usa **Online con amici** per tutte le partite. Il link è `?room=ABCDE` e resta valido anche `?table=ABCDE`. [OnlineSession](../src/net/OnlineSession.ts) possiede il socket, il posto, le code di mosse e il controllo di sincronizzazione. La modalità si ricava dalla stanza. I vecchi client che richiedono esplicitamente un tipo di stanza incompatibile ricevono `wrong_table`.
 
 - [tableProtocol.ts](../src/net/tableProtocol.ts) definisce posti, regole opzionali, giorno del rompicapo e mosse ammesse. Il relay controlla configurazione, dimensioni e forma dei messaggi. A ogni ingresso assegna atomicamente il primo posto disponibile.
 - [TableRoom.ts](../src/net/TableRoom.ts) ricrea il tavolo quando sono occupati tutti i posti. Un messaggio `turn` specifica partita nella stanza, fase di decisione e mossa. Nei voti simultanei il numero di decisione avanza quando tutti hanno risposto. Se due invii competono, il client reinvia soltanto una scelta ancora valida.
-- Il posto si recupera in questa scheda tramite `sessionStorage`. I client confrontano il roster all’avvio e il riepilogo al termine di ciascuna partita. La rivincita richiede tutti i voti. Un’uscita esplicita termina la stanza.
+- Il posto si recupera da `sessionStorage` con `va.online.ticket`. Al primo rientro si può recuperare anche `va.table.ticket`. Tutti i client confrontano il roster all’avvio e il riepilogo al termine della partita. La rivincita richiede tutti i voti. Un’uscita esplicita termina la stanza.
+- [RoomSeries](../src/net/RoomSeries.ts) applica le stesse regole nel client e nel relay. Al verdetto ogni posto può scegliere la rivincita (`rematch` o `again`) o il cambio di modalità (`lobby`). Il comando `withdraw` ritira la richiesta di rivincita. Con `lobby` e `yes: false` si ritira il voto per il cambio. Ogni posto ha una sola scelta attiva e può cambiarla dopo il ritiro. I voti indicano l’ultima mossa, quindi i messaggi di sincronizzazione e i voti simultanei li lasciano validi. Una nuova mossa li azzera. Dopo l’unanimità il posto 0 può iniziare con `start` mantenendo il numero dei giocatori. Il nuovo seed deriva dal precedente e dalla posizione nel registro. Al rientro si applica al gioco attivo soltanto il segmento successivo all’ultimo cambio di regole.
+- Il relay annuncia la funzione in `welcome.reselect`. Finché il gruppo è nel menu, `preview` condivide il cassetto e le opzioni selezionate dal posto 0. Il messaggio passa nel canale della stanza e viene riproposto agli ospiti che rientrano. Il registro, il seed e il contatore delle mosse rimangono invariati.
 - Le carte e le votazioni riservate sono coperte nell’interfaccia. Le stanze sono pensate per amici. Un client modificato può ricostruire le carte o leggere i voti dal registro.
 
 ## Determinismo del duello classico
@@ -75,12 +77,13 @@ Ogni frame è JSON di testo, al massimo 2 KB.
 | messaggio | quando |
 |---|---|
 | `create {v, name, table?}` | apre una stanza e prende il posto 0. Il relay estrae il seed. Il campo facoltativo `table` contiene le opzioni del tavolo |
-| `join {v, room, name, table?}` | prende il primo posto libero. Per i tavoli del catalogo si invia `table: true` |
+| `join {v, room, name, table?}` | prende il primo posto libero. `table: "auto"` accetta sia Classica sia gli altri formati |
 | `hello {v, room, token, since}` | riprende un posto con il suo token; il relay rimanda il log da `since` |
-| `append {cid, expect?, body}` | aggiunge al registro `act` (classica), `turn` (nuovi tavoli), `sync` (hash di stato) o `bye` |
+| `append {cid, expect?, body}` | aggiunge al registro `act`, `turn`, `lobby`, `start`, `sync` o `bye` |
+| `preview {after, table?}` | invia agli ospiti l’anteprima delle regole. Solo per il posto 0 durante la scelta di gruppo |
 | `ping` | ogni 15 s: tiene viva la presenza e ripara eventuali messaggi persi |
 
-**Relay → client**: `welcome {seat, token, meta, peers, acts, length}`, `entries {from, entries[]}`, `ack {cid, seq}`, `nack {cid, reason, acts}`, `presence {peers}`, `error {code, message}`, `pong`.
+**Relay → client** · `welcome {seat, token, meta, peers, acts, length, reselect?}`, `entries {from, entries[]}`, `ack {cid, seq}`, `nack {cid, reason, acts}`, `presence {peers, names}`, `preview {after, table?}`, `error {code, message}`, `pong`.
 
 **Codici di chiusura**:
 - `4001`: handshake mancato entro 10 s;
@@ -152,8 +155,8 @@ Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta 
 | script | cosa verifica |
 |---|---|
 | `npm run test:relay` | protocollo completo contro `api/relay.ts` compilato come lo compila Vercel (store in memoria) |
-| `npm run test:modes:online` | Tutte le modalità di rete al massimo dei posti, tentativo di ingresso a stanza piena, voti simultanei, riconnessione, punteggi e rivincita. Con `VA_TEST_REDIS_PORT` usa due istanze e la porta Redis di prova indicata su localhost. |
-| `npm run test:modes:ui` | Il Banco su tre pagine reali, compreso il ricaricamento mentre sono aperte le votazioni. Con `-- --net-only` esegue solo la prova di rete. |
+| `npm run test:modes:online` | Tutte le modalità di rete al massimo dei posti, tentativo di ingresso a stanza piena, voti simultanei, riconnessione, punteggi e rivincita. I client si alternano fra due relay con un registro condiviso in memoria. Con `VA_TEST_REDIS_PORT` usano la porta Redis di prova indicata su localhost. |
+| `npm run test:modes:ui -- --rooms --invite --reload` | Due finestre di Chrome PC in WebGPU, client reali per gli altri posti, invito, ricaricamento e rivincita in ciascuna modalità. Con `--series --formats market,pairs` verifica anche il cambio di modalità nella stessa stanza. |
 | `npm run test:relay:redis` | lo stesso con `redis-server` locale e **due processi relay**: i giocatori stanno su istanze diverse. In più verifica la riparazione di un pub/sub perso, i TTL e gli hash dei token |
 | `npm run test:relay:client` | `RelayClient` in Chromium contro il dev server: stanza, ordine, socket caduto con mossa in coda, caduta subito dopo l'invio (nessun duplicato), resume da reload (la vecchia scheda riceve `replaced`), nack stale, uscita |
 | `npm run test:online` | **end-to-end con due browser** sul dev server: A crea la stanza dalla lobby, B entra dal link d'invito, giocano (bot `?netbot`). B ricarica a metà draft e riprende, ad A cade il socket nel final swap. A fine partita lo stato deve essere identico sui due schermi (hash). Poi rivincita a due voti, partita 2, A esce e B riceve l'avviso. Zero errori in entrambe le pagine |
@@ -167,7 +170,7 @@ Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta 
 
 ## Nel gioco classico
 
-**Lobby** (titolo → *03 Online · con un amico*): si sceglie un nome, poi *Crea una stanza* mostra il codice e il link `?room=CODE` da mandare all'amico, oppure si scrive il codice dell'amico in *Entra*. Il link apre direttamente la lobby con il codice già inserito. La partita parte quando entrambi sono nella stanza.
+**Ingresso** dal titolo con **Online con amici → Classica**. Inserisci il nome, crea la stanza e manda il codice o il link `?room=ABCDE`. In alternativa inserisci il codice ricevuto. Un link d’invito apre la stessa schermata con il codice già compilato. La partita parte quando entrambi sono nella stanza.
 
 **Lockstep** (`src/game/lockstep.ts`):
 - lo stato si valuta solo nelle **fasi di decisione**: `DRAFT_PLACE`, `FINAL_SWAP`, `VICTORY`;
@@ -185,7 +188,7 @@ Il relay può anche stare su un dominio diverso dal gioco: in quel caso imposta 
 - all'ingresso ogni schermo pubblica l'hash del contenuto del gioco (`sync` con `n = 0`). Due versioni diverse del roster vengono fermate subito, con un messaggio chiaro;
 - a fine draft e a fine partita ciascuno pubblica `sync(n, hash dello stato)`, dove `n` è il numero di mosse consumate. Un hash diverso allo stesso `n` segnala tavoli non allineati.
 
-**Rivincita**: dal tabellone di vittoria servono **entrambi i voti**. Chi vota per primo vede "in attesa di…", l'altro vede "vuole la rivincita" e il pulsante diventa *Accetta la rivincita*. La nuova partita usa `matchSeed(seed, k)` e inizia il vincitore precedente.
+**Rivincita**: dal tabellone di vittoria servono **entrambi i voti**. Chi vota per primo vede "in attesa di…", l'altro vede "vuole la rivincita" e il pulsante diventa *Accetta la rivincita*. Prima che l’altro accetti, *Annulla voto* consente di ritirare la richiesta. La nuova partita usa `matchSeed(seed, k)` e inizia il vincitore precedente.
 
 **Uscire**: *Titolo* o `esc` → *Sì* lascia la stanza (`bye`). L'altro schermo mostra "partita interrotta" (o, a fine partita, che la rivincita non è più possibile). Il ticket viene dimenticato.
 

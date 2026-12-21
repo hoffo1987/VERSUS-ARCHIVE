@@ -28,7 +28,7 @@ import { HUDController } from './ui/HUDController';
 import { GALLERY_PROPS, MatchDirector } from './game/MatchDirector';
 import { portraitSrc } from './data/portraitPaths';
 import { OnlineSession } from './net/OnlineSession';
-import { savedTableTicket } from './net/tableTicket';
+import { normalizeRoomCode } from './net/protocol';
 import { installFormFactor } from './engine/formFactor';
 import { installFullscreen } from './engine/fullscreen';
 import { DEVICE } from './engine/device';
@@ -278,22 +278,19 @@ async function boot(): Promise<void> {
   let last = performance.now();
   let t = 0;
   const pacer = new FramePacer();
-  let wasCovered = false;
   rm.setAnimationLoop((now) => {
-    const covered = !!director.formats?.coversTable;
-    if (!pacer.ready(now, preferences.graphics.fps, covered ? director.formats!.frameInterval : 0)) return;
+    if (!pacer.ready(now, preferences.graphics.fps)) return;
     // the frame clock follows gsap's global time scale (autoplay demo speed)
     const raw = now - last;
     const dt = Math.min(0.05, Math.max(0, raw / 1000)) * gsap.globalTimeline.timeScale();
     last = now;
-    if (!covered && !wasCovered) rm.sample(raw);
-    wasCovered = covered;
+    rm.sample(raw);
     t += dt;
     vfx.update(dt, t);
     director.update(dt, t);
     sm.update(dt, t);
     // after the camera rig: a held slab is placed relative to the lens of THIS frame
-    director.inspect.update(dt);
+    director.afterCamera(dt, now);
     sm.updateBounce(dt);
     // the HUD's prints are laid on their 3D surfaces with the camera of THIS frame
     hud.pin(sm.rig.camera);
@@ -302,7 +299,7 @@ async function boot(): Promise<void> {
     rm.setLens(held ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000), held ? 1.6 : sm.rig.aperture);
     gate.scan();
     if (warmPasses && framesDrawn === 0) rm.warmStage(sm.scene, sm.rig.camera);
-    else if (!director.formats?.drawCabinet(now)) rm.render(sm.scene, sm.rig.camera);
+    else rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;
   });
 
@@ -336,13 +333,9 @@ async function boot(): Promise<void> {
     director.toTitle();
     // online: a reload of this tab goes back into its room; an invite link opens the lobby
     const ticket = OnlineSession.savedTicket();
-    const room = params.get('room');
-    const table = params.get('table');
-    const saved = savedTableTicket();
-    if (table !== null) void director.openFormats(saved?.room === table.toUpperCase() ? saved : table);
-    else if (saved && room === null) void director.openFormats(saved);
-    else if (ticket) director.resumeOnline(ticket);
-    else if (room !== null) director.openOnline(room);
+    const invitation = params.get('room') ?? params.get('table');
+    if (ticket && (invitation === null || normalizeRoomCode(invitation) === ticket.room)) director.resumeOnline(ticket);
+    else if (invitation !== null) director.openOnline(invitation);
   }
   probe.ready = true;
 

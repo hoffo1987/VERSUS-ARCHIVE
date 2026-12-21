@@ -1373,7 +1373,10 @@
 }
 .va-hud[data-instruments='1'] .va-team {
   top: 20vh;
+  max-height: calc(80vh - var(--edge));
+  z-index: 9;
 }
+.va-dossier .vk-blank .vk__n { display: none; }
 /* now playing: beside the sound key it belongs to; after a few seconds only the bars stay */
 .va-hud[data-instruments='1']:not([data-gallery='1']) .va-nowplaying {
   top: var(--edge);
@@ -1385,7 +1388,20 @@
   display: none;
 }
 .va-hud[data-instruments='1']:has(.va-top:not(.va-hidden)) .va-net {
-  top: 20vh;
+  top: calc(var(--edge) + var(--hit) + 10px);
+  max-width: max(140px, 13vw);
+  padding: 6px 10px;
+  gap: 6px;
+  font-size: clamp(11px, .86vw, 15px);
+}
+
+.va-hud[data-instruments='1']:has(.va-top:not(.va-hidden)) .va-net:not([data-tone='ok']) {
+  max-width: min(320px, 40vw);
+  border-radius: 14px;
+}
+.va-hud[data-instruments='1'] .va-net:not([data-tone='ok']) .va-net__text {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* ══ victory: the record as one band, so the table and the board stay in view ══ */
@@ -1466,3 +1482,110 @@
     transition: opacity 180ms ease-out calc(var(--i, 7) * 20ms);
   }
 }
+
+/* Re-engraving the console never changes its projection, mesh or hit target. */
+.va-dossier[data-rules] .vk-act.is-row { padding-inline: 14px; gap: 8px; }
+.va-dossier[data-rules] .vk-act.is-row .vk-act__word { font-size: 32px; }
+.va-dossier[data-rules] .vk-act.is-long .vk-act__word {
+  max-width: 244px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 30px;
+  line-height: 1.03;
+  text-align: center;
+  font-stretch: 94%;
+}
+.va-dossier[data-rules] .vk-act.is-row.is-long .vk-act__word { font-size: 27px; }
+.va-dossier[data-rules] .vk-act.is-row.is-long .va-ico { display: none; }
+.va-dossier[data-rules] .vk-act :is(kbd,.vk-act__left):empty { display: none; }
+.va-dossier[data-rules] .va-dock__reroll:not(.is-idle) .vk-act.is-gold {
+  color: #201608;
+  text-shadow: 0 2px 0 #fff0c869;
+}
+.va-dossier[data-rules] .va-dock__reroll:not([data-mx='reroll']):hover .vk-act > .va-ico { transform: scale(1.09); }
+.va-dossier .vk-blank .vk > :not(.vk__ico) { display: none; }
+.va-dossier .vk-blank .vk__ico { top: 100px; left: 84px; width: 62px; height: 62px; opacity: .46; }
+.va-dossier .vk-order .vk__word.is-long {
+  white-space: normal;
+  font-size: 29px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1;
+  top: 115px;
+}
+.va-dossier .vk-order .vk__word:not(.is-long) { font-size: 43px; }
+.va-dossier .vk-order.vk-picked .vk { --k-ink: #271908; --k-soft: #33220d; }
+.va-dossier .vk-locked:not(.vk-blank) .vk { --k-ink: #b7daf7; --k-soft: #a7c3d9; }
+.vid.is-order { grid-template-columns: 134px minmax(0, 1fr); }
+.vid.is-order.is-empty { grid-template-columns: 1fr; }
+.vid.is-order.is-empty :is(.vid__pic,.vid__file) { display: none; }
+.vid.is-order .vid__col { padding: 18px 16px 16px 22px; }
+.vid.is-order .vid__name { margin-top: 9px; font-size: 41px; line-height: 1.02; }
+.vid.is-order .vid__rarity {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 23px;
+  font-stretch: 100%;
+}
+.vid.is-order .vid__ask {
+  margin-top: 9px;
+  line-height: 1.09;
+  font-stretch: 97%;
+  font-weight: 570;
+  font-size: 24px;
+  padding-right: 40px;
+  color: #f0e2c7;
+}
+.vid.is-order.is-empty .vid__ask { padding-right: 0; }
+.vid.is-order .vid__ask::before { display: none; }
+.vid.is-order .vid__ask-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.vid.is-order .vid__tags { order: 2; margin-top: auto; margin-right: 60px; }
+.vid.is-order.has-extras .vid__tags { display: none; }
+.vid.is-order.has-extras .vid__ask-text { -webkit-line-clamp: 2; }
+.vid.is-order.has-extras .vid__name { font-size: 36px; margin-top: 5px; }
+.vid.is-order.has-extras .vid__ask { margin-top: 5px; }
+.va-dock__extras { display: flex; align-items: center; gap: 10px; }
+.vid .va-dock__extras {
+  position: absolute;
+  bottom: 14px;
+  left: 154px;
+  right: 69px;
+  min-height: 54px;
+  z-index: 2;
+}
+.vid.is-empty .va-dock__extras { left: 25px; right: 20px; }
+.va-hud[data-deck='1'] .vid .va-dock__extras :is(input, button) { pointer-events: auto; }
+.vid .va-dock__extras input[type='text'] {
+  width: 100%;
+  height: 54px;
+  padding: 4px 12px;
+  background: #ede6d9;
+  color: var(--ink);
+  border-radius: 9px;
+  font-size: 25px;
+  font-weight: 660;
+}
+.vid .va-dock__extras .va-range { --mix-fill: var(--rc); height: 64px; }
+.vid .va-dock__extras .va-range::-webkit-slider-thumb { width: 35px; height: 35px; margin-top: -13px; }
+.vid .va-dock__extras .va-key { padding: 6px 13px; min-height: 54px; font-size: 24px; gap: 6px; }
+.vid .va-dock__extras .mx-error:not(:empty) {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  padding: 5px;
+  line-height: 1.1;
+  background: #20100f;
+  color: #ffc4b9;
+  font-size: 23px;
+}
+.vid .va-dock__extras .mx-error:empty { display: none; }

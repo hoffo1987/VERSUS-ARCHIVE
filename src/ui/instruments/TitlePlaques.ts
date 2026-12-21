@@ -4,6 +4,8 @@ import { isCalm } from '../hud/motion';
 import { beam, blasted, brass, graphite, lens, nameplate, niche, pane, steel, type Beam, type Finishes, type Lens, type Niche, type Pane } from './finishes';
 import { Pin, Spring } from './kit';
 import { Assembly, arc, clipped, disc, finish, grow, loft, moulding, pierced, rounded, type Section } from './machining';
+import type { RuleIcon } from './RuleIcon';
+import type { Format } from '../../net/tableProtocol';
 import type { Model } from './models';
 import { DuelIcon } from './DuelIcon';
 import { CpuIcon } from './CpuIcon';
@@ -91,6 +93,8 @@ interface Plaque {
   niche: Niche;
   glass: Pane;
   model: Model;
+  original: Model;
+  miniature?: RuleIcon;
   pocket: THREE.Mesh;
   /** height of its window, and where its middle is across the plaque */
   tall: number;
@@ -150,6 +154,9 @@ export class TitlePlaques {
   private readonly group = new THREE.Group();
   private readonly handheld = new THREE.Group();
   private compact = false;
+  private shelf = '';
+  private iconVersion = 0;
+  private readonly plates: Record<Kind['plate'], THREE.Material>;
   /** the cabinet: its origin is at the left edge of the plaques, half way up, its unit a plaque's width */
   private readonly rack = new THREE.Group();
   private readonly case = new THREE.Group();
@@ -240,7 +247,7 @@ export class TitlePlaques {
       new ArchiveIcon(inside, index),
       new ManualIcon(inside),
     ];
-    const plates = { brass: nameplate('brass', shell), dark: nameplate('dark', shell) };
+    const plates = this.plates = { brass: nameplate('brass', shell), dark: nameplate('dark', shell) };
     this.plaques = KINDS.map((kind, i) => this.plaque(kind, plates[kind.plate], models[i]!));
     this.group.add(this.shade.mesh, this.rack);
     this.bulb = lens('#FFE2B0', 3);
@@ -301,6 +308,7 @@ export class TitlePlaques {
       pocket,
       glass: pane(),
       model,
+      original: model,
       tall: 0.2,
       wx: 0,
       ratio: 0.16,
@@ -744,9 +752,41 @@ export class TitlePlaques {
     });
   }
 
+  /** Keep each hinge, moving glass, lamp, handle and printed face. Change only the exhibit behind the glass. */
+  private async replaceMiniatures(buttons: readonly HTMLElement[]): Promise<void> {
+    const version = ++this.iconVersion;
+    const loaded = this.shelf ? await import('./RuleIcon') : null;
+    if (version !== this.iconVersion) return;
+    for (const [i, p] of this.plaques.entries()) {
+      if (version !== this.iconVersion) return;
+      const id = buttons[i]?.dataset.format;
+      const rule = id && id !== 'classic' && id !== 'random' ? id as Format : undefined;
+      if (p.miniature?.id === rule) continue;
+      const model = loaded && rule ? new loaded.RuleIcon(rule, this.finishes.inner, p.original) : undefined;
+      const old = p.model.group;
+      const group = (model ?? p.original).group;
+      group.matrixAutoUpdate = !this.compact;
+      group.position.copy(old.position);
+      group.scale.copy(old.scale);
+      group.quaternion.copy(old.quaternion);
+      old.parent?.add(group);
+      old.removeFromParent();
+      p.miniature?.dispose();
+      p.miniature = model;
+      p.model = model ?? p.original;
+      // Stagger the machining across frames. Switching shelves cancels the pending work.
+      if (model) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    }
+  }
+
   /** Pose the cabinet over its buttons, light it, and pin the prints (for the camera given to `setView`). */
   frame(camera: THREE.PerspectiveCamera, dt: number, buttons: readonly HTMLElement[], on: boolean, compact: boolean): void {
     this.hoveredIcon = null;
+    const shelf = on ? buttons[0]?.dataset.format ?? '' : '';
+    if (this.shelf !== shelf) {
+      this.shelf = shelf;
+      void this.replaceMiniatures(buttons);
+    }
     const calm = isCalm();
     if (compact !== this.compact) this.setCompact(compact);
     if (compact) {
@@ -805,7 +845,16 @@ export class TitlePlaques {
     const kMax = Math.min(SIDE_TRAVEL / Math.max(x, 0.01), 1 - (1 + RIM) / limit);
     this.drawerReach = THREE.MathUtils.clamp(kMax * z, 0, REACH);
 
-    const active = here && this.selected ? buttons.indexOf(this.selected) : -1;
+    const chosen = shelf ? buttons.findIndex(b => b.getAttribute('aria-pressed') === 'true') : -1;
+    const brassIndex = Math.max(0, chosen);
+    for (let i = 0; i < this.plaques.length; ++i) {
+      const p = this.plaques[i]!;
+      const finish = i === brassIndex ? this.plates.brass : this.plates.dark;
+      if (p.plate === finish) continue;
+      for (const part of p.cut.children) if (part instanceof THREE.Mesh && part.material === p.plate) part.material = finish;
+      p.plate = finish;
+    }
+    const active = here && this.selected ? buttons.indexOf(this.selected) : chosen;
     this.lead(camera, active, dt, calm, here);
     this.poseLamp(dt, calm, drop);
     this.plaques.forEach((p, i) => this.pose(p, i, active, dt, calm));

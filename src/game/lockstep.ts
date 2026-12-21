@@ -118,6 +118,8 @@ export class Lockstep {
         return gs.phase === 'FINAL_SWAP' && gs.swapTurn === seat && !gs.player(seat).swapDone;
       case 'rematch':
         return gs.phase === 'VICTORY' && !this.votes[seat];
+      case 'withdraw':
+        return gs.phase === 'VICTORY' && this.votes[seat];
     }
   }
 
@@ -128,8 +130,8 @@ export class Lockstep {
   }
 
   /** Record a rematch vote; true when both seats have voted and the next match has started. */
-  vote(seat: Seat): boolean {
-    this.votes[seat] = true;
+  vote(seat: Seat, yes = true): boolean {
+    this.votes[seat] = yes;
     if (!this.votes[0] || !this.votes[1]) return false;
     this.nextMatch();
     return true;
@@ -155,7 +157,8 @@ export class Lockstep {
         gs.passSwap(seat);
         break;
       case 'rematch':
-        this.vote(seat);
+      case 'withdraw':
+        this.vote(seat, a.t === 'rematch');
         break;
     }
     return true;

@@ -1268,8 +1268,9 @@ export function railLabel(...parts: string[]): string {
 }
 
 /**
- * Rail lettering in Syne 800, `parts` joined with middots, shrunk to fit the canvas. When even the minimum size
- * overflows, only part `shrink` is ellipsized. Transparent bg.
+ * Fit long engravings without reducing letter height. At the smallest size,
+ * compress the wide Syne glyphs by up to 22% (e.g. SQUADRA ROSSA) before
+ * ellipsizing the name. The seat number and TU always stay legible.
  */
 function railTexture(parts: readonly string[], shrink: number, colorHex: string): THREE.CanvasTexture {
   const [c, ctx] = makeCanvas(RAIL_W, RAIL_H);
@@ -1277,7 +1278,8 @@ function railTexture(parts: readonly string[], shrink: number, colorHex: string)
   let text = railLabel(...parts);
   fitFont(ctx, text, '800', FONT_DISPLAY, RAIL_MAX_SIZE, RAIL_MIN_SIZE, maxW);
   const chars = Array.from(parts[shrink] ?? '');
-  while (chars.length > 1 && ctx.measureText(text).width > maxW) {
+  const lineLimit = maxW / .78;
+  while (chars.length > 1 && ctx.measureText(text).width > lineLimit) {
     chars.pop();
     const cut = `${chars.join('').trimEnd()}…`;
     text = railLabel(...parts.map((p, i) => (i === shrink ? cut : p)));
@@ -1286,7 +1288,7 @@ function railTexture(parts: readonly string[], shrink: number, colorHex: string)
   ctx.fillStyle = colorHex;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
-  ctx.fillText(text, RAIL_W / 2, RAIL_H / 2 + 4);
+  ctx.fillText(text, RAIL_W / 2, RAIL_H / 2 + 4, maxW);
   return toTexture(c);
 }
 

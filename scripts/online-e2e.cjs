@@ -3,7 +3,7 @@
  * Online end-to-end: two real browsers play each other through the relay of a running server
  * (`npm run preview` after a build, or `npm run dev`: both mount the relay at /api/relay with the
  * in-memory store; prefer preview, a source edit during the run would make dev hot-reload both pages).
- *   node scripts/online-e2e.cjs [outDir] [--base http://127.0.0.1:5173] [--speed 4]
+ *   node scripts/online-e2e.cjs [outDir] [--base http://127.0.0.1:5173] [--speed 4] [--webgpu]
  *
  * A (ALFA) opens a room from the lobby, B (BETA) comes in through the invite link (?room=CODE).
  * Both screens play their own seat with the test bot (?netbot): the decisions travel through the relay.
@@ -29,10 +29,18 @@ const outDir = args.find((a, i) => !a.startsWith('--') && !['--base', '--speed']
 fs.mkdirSync(outDir, { recursive: true });
 
 const LONG = 900000;
-const query = `webgl&netbot&skip&speed=${speed}`;
+const gpu = args.includes('--webgpu');
+const query = (gpu ? 'q=high' : 'webgl') + '&netbot&skip&speed=' + speed;
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const browser = await chromium.launch({
+    ...(gpu ? process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: process.env.CHROME_CHANNEL || 'chrome' } : {}),
+    args: [
+      ...(gpu ? ['--enable-gpu', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] :
+        ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']),
+      '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+    ],
+  });
   const problems = [];
   const report = { room: null, steps: [], problems };
   const step = (name, data = {}) => {
@@ -45,10 +53,21 @@ const query = `webgl&netbot&skip&speed=${speed}`;
   const open = async (who) => {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
+    if (gpu) {
+      await page.addInitScript(() => localStorage.setItem('versus-archive.settings', JSON.stringify({ graphics: { fps: 30 } })));
+      await page.route(url => url.origin !== new URL(base).origin, r => r.fulfill({
+        status: 200, headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"results":[]}',
+      }));
+    }
     page.on('pageerror', (e) => pageErrors[who].push(`pageerror: ${e.message}`));
     return page;
   };
-  const ready = (page) => page.waitForFunction(() => window.__GAME && window.__GAME.ready, null, { timeout: 180000 });
+  const ready = async (page) => {
+    await page.waitForFunction(() => window.__GAME && window.__GAME.ready, null, { timeout: 300000 });
+    if (gpu && !(await page.evaluate(() => __VA.backend === 'webgpu' && __VA.rm.quality === 'high'))) {
+      throw Error('WebGPU in qualità alta richiesto per entrambe le sessioni');
+    }
+  };
   const probe = (page) => page.evaluate(() => window.__VA.director.onlineProbe());
   const until = (page, fn, arg, timeout = LONG) => page.waitForFunction(fn, arg, { timeout, polling: 250 }).then((h) => h.jsonValue());
   const shot = (page, name) => page.screenshot({ path: path.join(outDir, `${name}.png`) });

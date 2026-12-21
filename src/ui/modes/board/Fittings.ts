@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu';
 import { PEDESTAL, WORKS, type PlayerId } from '../../../engine/layout';
 import { displayStyle, type DisplayId } from '../catalog';
-import { builders } from '../cabinet/Cabinet';
+import { builders } from '../cabinet/builders';
 import { Laurels } from '../cabinet/Laurels';
 import { Workshop, box, drum, ease, group, mesh, pi, repeat, rim, sides } from '../cabinet/Workshop';
 import type { Position } from './position';
@@ -77,7 +77,7 @@ export class Seals {
 
   /** Keep the two piles independent while the price dial moves. Only newly
    * added tokens fall. Lower coins keep their positions and their rotation. */
-  read(stacks: Position['stacks'], medal: boolean, vertical: boolean) {
+  read(stacks: Position['stacks'], medal: boolean, vertical: boolean, label: boolean) {
     const used = new Set<number>();
     const place = (id: number, x: number, y: number, z: number, r: number, yaw: number, delay: number) => {
       used.add(id);
@@ -103,7 +103,7 @@ export class Seals {
     if (medal) place(16,0,.303,WORKS.plaque.z,.613,vertical ? -HALF : 0,0);
     else if (stacks) for (const p of [0,1] as const) {
       for (let i=0;i<Math.min(8,stacks[p]);i++) {
-        place(8*p+i,(p ? 1 : -1)*1.063+.011*Math.sin(i),.235+i*.105,WORKS.plaque.z,.324,i*.42,i*.036);
+        place(8*p+i,(p ? 1 : -1)*(label ? 1.94 : 1.063)+.011*Math.sin(i), (label ? .084 : .235)+i*.105, label ? 2.135 : WORKS.plaque.z,.324,i*.42,i*.036);
       }
     }
     this.coins.forEach((c,i) => { if (!used.has(i)) c.mesh.visible = false; });
@@ -211,25 +211,7 @@ export function socket(k: Workshop, finish: T.Material) {
   }
 }
 
-/** The game's original drawer accepts a new plate, leaving the telescopic
- * runners, shutters, hinge, lighting and closing spring in the native rig. */
-export function adapter(k: Workshop) {
-  const g = k.root;
-  g.name = 'Consolle delle modalità';
-  box(g,k.black,15.92,.17,1.83,0,.046,.986,.052);
-  box(g,k.gold,15.81,.06,1.766,0,.136,.984,.026);
-  box(g,k.iron,15.75,.064,1.71,0,.168,.984,.022);
-  box(g,k.black,15.54,.021,1.58,0,.203,.984,.01);
-  for (const s of sides) {
-    box(g,k.tone,.084,.023,1.238,7.815*s,.217,.984,.01);
-    box(g,k.lamp,.035,.01,1.094,7.815*s,.232,.984,0);
-    for (let i=0;i<11;i++) box(g,k.gold,.048,.01,.024,7.815*s,.233,.54+.09*i,0);
-  }
-  return metal(k);
-}
-
-/** A miniature becomes a participating machine on the table. The forward
- * socket frees the spindle for dealing, the main bearing takes the trophy. */
+/** A brass mechanism sits on the unused strip beside the native name drum when it rises. */
 export class Mechanism {
   readonly root = new T.Group();
   private specimen?: Workshop;
@@ -284,6 +266,10 @@ export class Mechanism {
     this.pan = vertical ? -HALF : 0;
     this.socket.set(0, large ? PEDESTAL.discTopY+.02 : .208, large ? PEDESTAL.z :
       WORKS.plaque.z + (vertical && pos.hand.length>1 ? .117 : 0));
+    if (pos.panel.focus && !large) {
+      this.size = .35;
+      this.socket.set(-1.955,.059,1.22);
+    }
     this.root.position.copy(this.socket);
     this.root.position.y += 1.203*this.size;
     this.root.scale.setScalar(this.size);

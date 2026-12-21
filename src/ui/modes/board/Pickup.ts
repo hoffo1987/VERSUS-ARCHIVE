@@ -52,6 +52,12 @@ export class Pickup {
   }
 
   key(e: KeyboardEvent) {
+    // A close begins by removing data-inspect. Never let the same Escape
+    // reach the register's focus guard and close the open page as well.
+    if (e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
     if (!this.loan) {
       if (e.key === 'Escape') this.finish(false);
       return;

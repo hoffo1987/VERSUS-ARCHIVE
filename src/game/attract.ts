@@ -73,6 +73,8 @@ export class TitleAttract {
   private fx: FxScope | null = null;
   private token = 0;
   private running = false;
+  private previewing = false;
+  private selected: string | null = null;
 
   constructor(sm: SceneManager, vfx: VFXManager, factory: SlabFactory) {
     this.sm = sm;
@@ -90,12 +92,40 @@ export class TitleAttract {
     this.running = true;
     this.token++;
     this.sm.rig.sway = 0;
+    this.programme();
+    this.sm.ledIdle(true);
+    void this.next(true);
+  }
+
+  private programme(): void {
     this.sm.rig.startAttract((form) => {
       if (form === 'phone-portrait') return TITLE_SHOTS_PORTRAIT;
       return form === 'phone-landscape' ? TITLE_SHOTS_LANDSCAPE : TITLE_SHOTS;
     });
-    this.sm.ledIdle(true);
-    void this.next(true);
+  }
+
+  /** Use the pedestal, key light, entrance and SlabFactory of the title for the chosen game. */
+  spotlight(c: CharacterEntry | null): void {
+    if (!this.running) return;
+    if (!this.previewing) {
+      this.previewing = true;
+      void this.sm.rig.goTo({ position: [-1.4, 2.45, 6.35], target: [-0.12, 1.17, 0], fov: 34 }, { duration: .85 });
+    }
+    if (c?.id === this.selected) return;
+    if (!c && !this.selected) return;
+    this.selected = c?.id ?? null;
+    this.timer?.kill();
+    ++this.token;
+    void this.next(false, c ?? this.draw());
+  }
+
+  restoreProgramme(): void {
+    if (!this.running || !this.previewing) return;
+    this.previewing = false;
+    this.selected = null;
+    this.programme();
+    this.timer?.kill();
+    this.timer = gsap.delayedCall(SHOWCASE_EVERY, () => void this.next(false));
   }
 
   /** Hand the displayed slab to the archive without another print, upload or entrance. */
@@ -109,6 +139,8 @@ export class TitleAttract {
   stop(): void {
     this.token++;
     this.running = false;
+    this.previewing = false;
+    this.selected = null;
     this.timer?.kill();
     this.timer = null;
     this.fx?.dispose();
@@ -144,9 +176,8 @@ export class TitleAttract {
     return card;
   }
 
-  private async next(first: boolean): Promise<void> {
+  private async next(first: boolean, c = this.draw()): Promise<void> {
     const token = this.token;
-    const c = this.draw();
     const slab = await this.factory.createReady(c);
     if (token !== this.token) {
       slab.dispose();
@@ -162,6 +193,7 @@ export class TitleAttract {
       this.factory.trim([c.imagePath]);
     }
     this.present(slab, c, first);
+    if (this.selected) return;
     this.timer = gsap.delayedCall(SHOWCASE_EVERY, () => void this.next(false));
   }
 

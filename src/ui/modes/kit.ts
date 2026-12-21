@@ -14,29 +14,18 @@ export const band = (...children: Child[]) => h('div', 'mx-band', null, ...child
 export const over = (text: string) => h('span', 'mx-over', null, text);
 export const info = (text: string) => h('p', 'mx-info', null, text);
 export const pill = (text: string, cls = '') => h('span', 'mx-pill ' + cls, null, text);
-export const title = (text: string, caption?: string) =>
-  h('div', 'mx-head', null, h('h2', '', null, text), caption && info(caption));
 export const actions = (...children: Child[]) => h('div', 'mx-actions', null, ...children);
-export function exhibit(name: string, interaction?: string) {
-  const label = 'Ruota la miniatura di ' + name;
-  return h('button', 'mx-exhibit', {
-    type: 'button', 'aria-label': label,
-    title: interaction ? interaction + ' · Trascina per ruotare' : label,
-  }, h('span', 'mx-orbit', { 'aria-hidden': 'true' }, icon('orbit'), '360°',
-    interaction && h('span', 'mx-interaction', null, interaction)));
-}
-
 export function button(text: string, action: () => void, glyph?: IconName, cls = '', key?: string): HTMLButtonElement {
-  const b = h('button', 'mx-btn ' + cls, { type: 'button', 'data-mx': key }, glyph && icon(glyph), h('span', '', null, text));
+  const b = h('button', 'va-key ' + cls, { type: 'button', 'data-mx': key }, glyph && icon(glyph), h('span', '', null, text));
   b.addEventListener('click', action);
   return b;
 }
 export function primary(text: string, action: () => void, glyph: IconName = 'play', key?: string) {
-  return button(text, action, glyph, 'mx-primary', key);
+  return button(text, action, glyph, 'va-key--brass', key);
 }
 
 export function tiny(text: string, action: () => void, glyph: IconName, key?: string) {
-  const b = button(text, action, glyph, 'mx-tiny', key);
+  const b = button(text, action, glyph, 'va-key--icon mx-tiny', key);
   b.title = text;
   b.setAttribute('aria-label', text);
   return b;

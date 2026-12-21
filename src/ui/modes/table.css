@@ -1,12 +1,10 @@
-.mx-score, .mx-strip, .mx-net {
+.mx-score, .mx-strip {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: .55em;
   flex-wrap: wrap;
 }
-.mx-net { font: 500 .86em/1.35 var(--type); color: var(--dim); text-align: center; overflow-wrap: anywhere; }
-.mx-net .va-ico { color: var(--accent); }
 .mx-score {
   padding: .36em .74em;
   font-size: .95em;
@@ -118,3 +116,6 @@
 @media (hover: hover) {
   button.mx-plate:hover { translate: 0 -5px; border-color: #fff; }
 }
+
+
+.mx-score.is-out { opacity: .63; text-decoration: line-through; }

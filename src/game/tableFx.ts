@@ -57,6 +57,9 @@ export function flyToSlot(
   player: PlayerId,
   slot: number,
   o: {
+    /** A mount includes the physical envelope during a blind placement. */
+    mount?: THREE.Group;
+    signal?: AbortSignal;
     duration?: number;
     apex?: number;
     spin?: number;
@@ -77,8 +80,9 @@ export function flyToSlot(
     onCatch?: () => void;
   } = {},
 ): Promise<void> {
+  if (o.signal?.aborted) return Promise.resolve();
   killSlabTweens(slab);
-  const g = slab.group;
+  const g = o.mount ?? slab.group;
   const origin = g.position.clone();
   const from = origin.clone();
   const to = slotCenter(player, slot);
@@ -108,7 +112,19 @@ export function flyToSlot(
   const p = new THREE.Vector3();
   let stopTrail: ((fade?: number) => void) | null = null;
   return new Promise((resolve) => {
-    const tl = gsap.timeline({ onComplete: () => resolve() });
+    const finish = () => {
+      o.signal?.removeEventListener('abort', cancel);
+      resolve();
+    };
+    const tl = gsap.timeline({ onComplete: finish });
+    const cancel = () => {
+      tl.kill();
+      stopTrail?.(0);
+      physics.release(g);
+      slab.body.scale.setScalar(1);
+      finish();
+    };
+    o.signal?.addEventListener('abort', cancel, { once: true });
     if (windup > 0) {
       // it gathers itself: down a little and back from where it is going, its face turning up
       const away = origin.clone().sub(to).setY(0).normalize();

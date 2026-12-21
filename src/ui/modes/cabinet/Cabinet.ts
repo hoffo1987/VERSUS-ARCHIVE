@@ -7,17 +7,7 @@ import type { QualityTier } from '../../../engine/RendererManager';
 import { displayStyle, type DisplayId } from '../catalog';
 import { Workshop, tau } from './Workshop';
 import { rotunda } from './Rotunda';
-import { lock } from './Lock';
-import { mystery, scales, timepiece, venom, wager } from './versus';
-import { broadcast, diadem, gavel, radios, throne } from './party';
-import { cipher, odyssey, warden } from './quests';
-
-export const builders: Record<DisplayId, (k: Workshop) => void> = {
-  access: lock,
-  box: mystery, market: scales, gift: venom, allin: wager, comeback: timepiece,
-  bank: broadcast, pairs: radios, auction: gavel, thrones: throne, king: diadem,
-  raid: warden, puzzle: cipher, survival: odyssey,
-};
+import { builders } from './builders';
 
 const lamp = (scene: T.Scene, color: string, level: number, x: number, y: number, z: number) => {
   const d = new T.DirectionalLight(color, level);

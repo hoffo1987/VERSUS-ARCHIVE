@@ -1,26 +1,8 @@
 import { createGame, type Game } from '../game/modes';
-import { ordered, type Move, type TableOptions } from '../game/modes/match';
-import { RelayClient, type RelayClientOptions, type SeatTicket } from './RelayClient';
+import { ordered, type Move } from '../game/modes/match';
+import { OnlineSession, onlineError } from './OnlineSession';
 import { matchSeed, type LogEntry } from './protocol';
-import { TABLE_TICKET as TICKET, savedTableTicket } from './tableTicket';
 import { seatNames, type TableAction } from './tableProtocol';
-
-const explanations: Record<string, string> = {
-  not_found: 'Questo codice è scaduto o inesistente. Ricontrolla le cinque lettere e cifre.',
-  full: 'Tutti i posti sono già occupati.',
-  wrong_table: 'Il codice è di un duello classico. Usa «Online con un amico» nel menu principale.',
-  unauthorized: 'Il tuo posto è scaduto. Crea una nuova stanza.',
-  replaced: 'Un’altra scheda ha ripreso questo posto.',
-  bad_version: 'Il relay e il gioco hanno versioni diverse. Aggiorna la pagina.',
-  network: 'Connessione non riuscita. Verifica la rete e riprova.',
-  rate_limited: 'Troppi comandi ravvicinati. Riprova tra poco.',
-};
-
-export function roomURL(code: string): string {
-  const url = new URL(location.pathname, location.origin);
-  url.searchParams.set('table', code);
-  return url.href;
-}
 
 function signature(value: unknown): string {
   const s = JSON.stringify(value);
@@ -41,83 +23,74 @@ export function gameSignature(g: Game): string {
  * only after its conflicting prefix arrives, and only while this seat still has the same decision.
  */
 export class TableRoom {
-  readonly client: RelayClient;
+  get client() { return this.net.client; }
   game: Game | null = null;
   epoch = 0;
   error = '';
   readonly votes = new Set<number>();
   private pending: { action: TableAction; cid: string; retryAt?: number } | null = null;
-  private readonly queue: LogEntry[] = [];
-  private caughtAt = -1;
-  private readonly checks = new Map<number, string>();
-  private readonly reported = new Set<number>();
+  private readonly cleanup: (() => void)[] = [];
   private readonly expected = new Map<number, string>();
   private closed = false;
   private started = false;
   onChange: () => void = () => {};
 
-  constructor(options: RelayClientOptions = {}) {
-    const client = this.client = new RelayClient(options);
-    client.on('welcome', ({ ticket, meta, length }) => {
-      if (!meta.table) return this.fail(explanations.wrong_table!);
-      this.caughtAt = length;
-      try { sessionStorage.setItem(TICKET, JSON.stringify(ticket)); } catch { /* optional */ }
-      this.update();
-    });
-    client.on('status', () => this.update());
-    client.on('presence', () => this.update());
-    client.on('entry', (e) => {
-      this.queue.push(e);
-      if (e.seat === this.seat && e.cid === this.pending?.cid) this.pending = null;
-      this.update();
-    });
-    client.on('nack', (n) => {
-      if (n.reason === 'full') return this.fail('Registro della stanza pieno. Crea una nuova stanza per proseguire.');
-      if (!this.pending || this.pending.cid !== n.cid) return;
-      if (n.reason !== 'stale') return this.fail('Il relay non ha riconosciuto una mossa. Aggiorna il gioco.');
-      this.pending.retryAt = n.acts;
-      this.update();
-    });
-    client.on('fatal', ({ code }) => this.fail(explanations[code] ?? 'La stanza è stata chiusa. Riprova.'));
+  /** Rules adapter for the session that entered through OnlineLobby. The
+   * connection, ticket, identity, replay cursor and sync hashes stay there. */
+  constructor(readonly net: OnlineSession) {
+    this.cleanup.push(
+      net.on('ready', () => this.update()),
+      net.on('turn', () => this.update()),
+      net.on('change', () => this.update()),
+      net.on('desync', () => this.fail('Le copie del gioco non coincidono. Aggiornate la pagina prima di riprovare.')),
+      net.on('bye', seat => this.departed(seat)),
+      net.on('fatal', ({code}) => this.fail(onlineError(code))),
+      net.on('nack', (n) => {
+        if (n.reason === 'full') return this.fail(onlineError('log_full'));
+        if (!this.pending || this.pending.cid !== n.cid) return;
+        if (n.reason !== 'stale') return this.fail('Il server non ha riconosciuto una mossa. Aggiorna il gioco.');
+        this.pending.retryAt = n.acts;
+        this.update();
+      }),
+    );
+    this.update();
+  }
+
+  private departed(seat: number): void {
+    this.fail((this.names[seat] || 'Un giocatore') + ' ha lasciato la stanza.');
   }
 
   get seat(): number { return this.client.seat ?? -1; }
   get ready(): boolean { return this.started && !this.error && !this.closed; }
   get pendingMove(): boolean { return !!this.pending; }
-  get code(): string { return this.client.meta?.code ?? ''; }
-  get names(): string[] { return this.client.meta?.names ?? []; }
+  get code(): string { return this.net.meta?.code ?? ''; }
+  get names(): string[] { return this.net.meta?.names ?? []; }
   get offline(): string[] {
     return this.names.filter((name, i) => !!name && !this.client.peers[i]);
   }
 
-  create(name: string, cfg: TableOptions): void { this.client.create(name, cfg); }
-  join(name: string, code: string): void { this.client.join(code, name, true); }
-  resume(ticket: SeatTicket): void { this.client.resume(ticket); }
-
-  static savedTicket = savedTableTicket;
-
-  private forget(): void {
-    try { sessionStorage.removeItem(TICKET); } catch { /* optional */ }
+  detach(): void {
+    this.closed = true;
+    for (const off of this.cleanup.splice(0)) off();
   }
 
   close(): void {
     if (this.closed) return;
-    this.closed = true;
-    this.forget();
-    this.client.leave();
+    this.detach();
+    this.net.leave();
   }
 
   private fail(reason: string): void {
     if (this.closed || this.error) return;
     this.error = reason;
-    this.forget();
-    this.client.close();
+    this.close();
     this.onChange();
   }
 
   submit(move: Move): boolean {
     const g = this.game;
     if (!g || this.pending || !this.ready || this.client.status !== 'online') return false;
+    if (g.end && (this.net.choosing || this.net.votedLobby || move.t === 'withdraw' && !this.client.reselect)) return false;
     const action = { epoch: this.epoch, step: g.step, move };
     if (!this.legal(action, this.seat)) return false;
     this.pending = { action, cid: this.client.turn(action) };
@@ -128,25 +101,25 @@ export class TableRoom {
   private legal(a: TableAction, seat: number): boolean {
     const g = this.game;
     if (!g || this.epoch !== a.epoch || a.step !== g.step) return false;
-    if (g.end) return a.move.t === 'again' && !this.votes.has(seat);
+    if (g.end) return a.move.t === (this.votes.has(seat) ? 'withdraw' : 'again');
     return g.canPlay(seat, a.move);
   }
 
   private start(): void {
-    const meta = this.client.meta!;
+    const meta = this.net.meta!;
     this.votes.clear();
     this.game = createGame(meta.table!, seatNames(meta.names), matchSeed(meta.seed, this.epoch));
   }
 
   private apply(e: LogEntry): void {
     const b = e.body;
-    if (b.k === 'bye') {
-      this.fail((this.names[e.seat] || 'Un giocatore') + ' ha lasciato la stanza.');
-    } else if (b.k === 'sync') {
-      this.receiveCheck(b.n, b.h);
-      if (e.seat === this.seat) this.reported.add(b.n);
-    } else if (b.k === 'turn' && this.legal(b.action, e.seat)) {
+    if (e.seat === this.seat && e.cid === this.pending?.cid) this.pending = null;
+    if (b.k === 'turn' && this.legal(b.action, e.seat)) {
       if (this.game!.end) {
+        if (b.action.move.t === 'withdraw') {
+          this.votes.delete(e.seat);
+          return;
+        }
         this.votes.add(e.seat);
         if (this.votes.size === this.names.length) {
           this.epoch++;
@@ -158,40 +131,26 @@ export class TableRoom {
     }
   }
 
-  private receiveCheck(n: number, h: string): void {
-    const known = this.checks.get(n);
-    if (known && known !== h) this.fail('Le copie del gioco non coincidono. Aggiornate la pagina prima di riprovare.');
-    else this.checks.set(n, h);
-  }
-
   private update(): void {
     if (this.closed || this.error) return;
-    const c = this.client;
-    if (c.meta?.table && this.caughtAt >= 0 && c.length >= this.caughtAt) {
-      // A bye can arrive before all seats are occupied, while everyone is still in the lobby.
-      const bye = this.queue.find((e) => e.body.k === 'bye');
-      if (bye) return this.fail((this.names[bye.seat] || 'Un giocatore') + ' ha lasciato la stanza.');
-      if (this.names.every(Boolean)) {
-        if (!this.game) {
-          this.start();
-          this.expected.set(0, signature(ordered.map((p) => [p.id, p.stats, p.rarity, p.series, p.tags])));
-        }
-        for (const e of this.queue.splice(0)) this.apply(e);
-        if (this.error) return;
-        for (const [n, h] of this.expected) {
-          this.receiveCheck(n, h);
-          if (this.error) return;
-          if (!this.reported.has(n)) {
-            this.reported.add(n);
-            c.sync(n, h);
-          }
-        }
-        this.expected.clear();
-        this.started = true;
-        const p = this.pending;
-        if (p?.retryAt !== undefined && c.acts >= p.retryAt && c.status === 'online') {
-          this.pending = this.legal(p.action, this.seat) ? { action: p.action, cid: c.turn(p.action) } : null;
-        }
+    const net = this.net;
+    const left = net.left.indexOf(true);
+    if (left !== -1) return this.departed(left);
+    if (net.ready && net.meta?.table) {
+      if (!this.game) {
+        this.start();
+        this.expected.set(0, signature(ordered.map((p) => [p.id, p.stats, p.rarity, p.series, p.tags])));
+      }
+      for (const e of net.drainTurns()) this.apply(e);
+      for (const [n, h] of this.expected) {
+        net.report(n, h);
+        if (this.closed) return;
+      }
+      this.expected.clear();
+      this.started = true;
+      const p = this.pending;
+      if (p?.retryAt !== undefined && this.client.acts >= p.retryAt && net.status === 'online') {
+        this.pending = this.legal(p.action, this.seat) ? { action: p.action, cid: this.client.turn(p.action) } : null;
       }
     }
     this.onChange();

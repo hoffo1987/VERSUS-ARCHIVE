@@ -9,6 +9,8 @@ import {
   type GameAction,
   type LogEntry,
   type Peers,
+  type RoomCommand,
+  type RulePreview,
   type RoomMeta,
   type ServerMsg,
 } from './protocol';
@@ -44,6 +46,7 @@ export interface RelayEvents {
   welcome: { ticket: SeatTicket; meta: RoomMeta; peers: Peers; resumed: boolean; length: number };
   entry: LogEntry;
   presence: Peers;
+  preview: RulePreview;
   /** an append was refused; `body` is what was refused */
   nack: { cid: string; reason: 'stale' | 'invalid' | 'full'; acts: number; body: EntryBody };
   /** the client stopped for good (bad code, room expired, seat taken by another tab, …) */
@@ -78,6 +81,7 @@ export function defaultRelayUrl(): string {
 
 export class RelayClient {
   status: RelayStatus = 'idle';
+  reselect = false;
   ticket: SeatTicket | null = null;
   meta: RoomMeta | null = null;
   peers: Peers = [false, false];
@@ -121,8 +125,8 @@ export class RelayClient {
     this.start({ type: 'create', v: PROTOCOL, name, table });
   }
 
-  /** Join a room by code (seat 1). */
-  join(room: string, name: string, table = false): void {
+  /** The room chooses the rules, and the server assigns the next available seat. */
+  join(room: string, name: string, table: boolean | 'auto' = 'auto'): void {
     this.start({ type: 'join', v: PROTOCOL, room: normalizeRoomCode(room), name, table });
   }
 
@@ -152,6 +156,13 @@ export class RelayClient {
   turn(action: TableAction): string {
     return this.append({ k: 'turn', action }, this.acts);
   }
+
+  /** A preview never goes into the persistent outbox. */
+  preview(choice: RulePreview): void {
+    if (this.ws?.readyState === OPEN) this.ws.send(JSON.stringify(choice));
+  }
+
+  roomCommand(command: RoomCommand): string { return this.append(command); }
 
   /** Report the state hash after the first `n` actions (desync detection). */
   sync(n: number, h: string): string {
@@ -270,6 +281,7 @@ export class RelayClient {
         const resumed = this.meta !== null;
         this.ticket = { room: msg.meta.code, seat: msg.seat, token: msg.token };
         this.meta = msg.meta;
+        this.reselect = !!msg.reselect;
         this.attempts = 0;
         this.peers = msg.peers;
         this.flushAt = msg.length;
@@ -302,6 +314,9 @@ export class RelayClient {
         if (sent) this.emit('nack', { cid: msg.cid, reason: msg.reason, acts: msg.acts, body: sent.body });
         return;
       }
+      case 'preview':
+        this.emit('preview',msg);
+        break;
       case 'presence':
         this.peers = msg.peers;
         if (this.meta && msg.names) this.meta = { ...this.meta, names: msg.names };

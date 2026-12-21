@@ -7,6 +7,7 @@ import { renews } from '../../engine/Temporal';
 import { isReducedMotion } from '../../engine/preferences';
 import { CAT_ICONS, drawIcon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
+import { ScoreRail, type Ticket } from './ScoreRail';
 import { BoardWave, type WaveSpec } from './BoardWave';
 import { lens, type Lens } from './finishes';
 import { mountBoard } from './boardMount';
@@ -39,6 +40,7 @@ export interface BoardTitle {
 export type BoardCell = 'p1' | 'p2' | 'tie' | 'now' | '';
 
 export interface BoardState {
+  room?: Ticket[];
   /** `attract` (no match), `draft` (seats, counter), `duel` (low camera: scores between the slabs), `final` */
   mode: 'attract' | 'draft' | 'duel' | 'final';
   seats: [BoardSeat, BoardSeat];
@@ -111,6 +113,7 @@ function behindGlass(show: THREE.Node<'vec3'>): THREE.Node<'vec3'> {
 export class Backboard {
   readonly group = new THREE.Group();
   /** Only the housing rotates, never the base secured to the table. */
+  rail?: ScoreRail;
   private readonly body = new THREE.Group();
   /** the display's rectangle (the page pins the seats' buttons to it) */
   readonly face = new THREE.Group();
@@ -169,6 +172,8 @@ export class Backboard {
     const sig = JSON.stringify(state);
     if (sig === this.sig) return;
     this.sig = sig;
+    if (state.room?.length) this.rail ??= new ScoreRail(this.face);
+    this.rail?.update(state.room,animate);
     this.state = state;
     // in a batch, one change asked for at once makes the whole batch land at once
     this.animate = this.queued ? this.animate && animate : animate;
@@ -440,21 +445,25 @@ export class Backboard {
     this.panel(g, p, x, SEAT_W, lit);
 
     const ink = PAPER;
-    const scoreW = final ? 250 : 0;
+    const score = String(s.score);
+    // Standings and boss totals can exceed nine. Reserve the actual number
+    // of digits before fitting the player name to the rest of the plate.
+    const scoreW = final ? (score.length > 1 ? 332 : 224) : 0;
     // name, with the seat's shape (square, disc) before it
     const ms = 58;
     const cy = final ? PX_H / 2 : 113;
     this.mark(g, p, p === 0 ? at(64) : at(64) - ms, cy - ms / 2, ms, lit ? ink : SEAT_LIGHT[p]);
     g.textAlign = p === 0 ? 'left' : 'right';
-    const size = fitFace(g, s.name, 850, 132, 60, SEAT_W - 64 - ms - 30 - 56 - scoreW, 'expanded', -0.01);
+    const nameW = SEAT_W - 64 - ms - 30 - 56 - scoreW;
+    const size = fitFace(g, s.name, 850, 132, 52, nameW, 'expanded', -0.01);
     g.fillStyle = lit ? ink : PAPER;
-    g.fillText(s.name, at(64 + ms + 30), cy + size * 0.35);
+    g.fillText(s.name, at(64 + ms + 30), cy + size * 0.35, nameW);
 
     if (final) {
-      face(g, 900, 270, 'semi-expanded', -0.02);
+      const scoreSize = fitFace(g,score,900,270,156,scoreW - 20,'semi-expanded',-.02);
       g.textAlign = 'center';
       g.fillStyle = lit ? ink : PAPER;
-      g.fillText(String(s.score), at(SEAT_W - 160), PX_H / 2 + 95);
+      g.fillText(score, at(SEAT_W - 30 - scoreW / 2), PX_H / 2 + scoreSize * .35, scoreW - 20);
       return;
     }
 
