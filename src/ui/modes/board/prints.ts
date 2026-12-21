@@ -123,7 +123,7 @@ function consolePrint(pos: Position, see: Inspect) {
   const keys = pos.panel.keys ?? (active?.select && !active.select.marked && active.select.allowed.length ? keyset(active) : undefined);
   const team = active?.team;
   const focus = c && h('button','mt-id',{ type:'button','data-mx':'inspect','aria-label':'Fascicolo di '+c.name },
-    h('b','',null,c.name), h('span','',null, c.series), icon('search'));
+    h('b','',null,c.name), c.series !== c.name && h('span','',null,c.series), icon('search'));
   if (focus && c) {
     focus.style.setProperty('--rarity',RARITY_LOOK[c.rarity].color);
     focus.title = [RARITY_LOOK[c.rarity].label,c.name,c.series,...c.tags].join(' · ');

@@ -178,7 +178,7 @@ export function scoreboard(g: Game): HTMLElement {
     lives.prepend(h('span','mx-stones',{'aria-hidden':'true'},...[1,2,3].map(n=>h('i',n>g.lives?'is-empty':''))));
     return row(pill('Tappa ' + g.stage + '/10'), lives, pill('Cambi ' + g.rerolls));
   }
-  if (g.kind === 'auction' && !g.end) return h('div', 'mx-strip' + (g.names.some(n => n.length > 10) ? ' is-budget' : ''), null, ...g.seats.map((i) => {
+  if (g.kind === 'auction' && !g.end) return h('div', 'mx-strip is-budget', null, ...g.seats.map((i) => {
     const p = i === g.high ? ' is-gold' : g.passed.has(i) ? ' is-out' : i === g.actor ? ' is-active' : '';
     return h('span', 'mx-score' + p, {'data-seat':i}, h('b', '', null, g.names[i]), h('small', '', null, g.teams[i]!.filter(Boolean).length + '/7'), h('strong', '', null, g.credits[i]));
   }));

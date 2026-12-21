@@ -42,18 +42,3 @@
   .mx-rail .mx-cell, .mx-rail.is-small .mx-cell { height:clamp(58px,16.9dvh,75px); }
   .mx-strip:has(.mx-score:nth-child(8)) .mx-score { padding-inline:.36em; }
 }
-@media (max-width: 378px) {
-  .mx[data-format='auction'] .mx-strip .mx-score { padding-inline: .33em; gap: .28em; }
-  .mx[data-format='auction'] .mx-strip .mx-score b { font-size: 11px; }
-  .mx[data-format='auction'] .mx-strip.is-budget .mx-score {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) max-content;
-    flex-basis: calc(50% - .26em);
-    gap: 1px 5px;
-    padding: 3px 8px;
-    text-align: left;
-  }
-  .mx-strip.is-budget .mx-score b { grid-column: 1 / -1; }
-  .mx-strip.is-budget .mx-score small::before { content: 'Slot '; }
-  .mx-strip.is-budget .mx-score strong { font-size: 1.07em; }
-}

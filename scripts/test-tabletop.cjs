@@ -15,7 +15,8 @@ function geometry() {
   if (frame.querySelector('.mx-plate,.mx-decision,canvas')) errors.push('Seconda superficie di gioco');
   const strip = frame.querySelector('.mt-strip');
   if (strip) {
-    const active = strip.querySelector('[data-seat="'+strip.dataset.follow+'"]')?.getBoundingClientRect();
+    const player = strip.querySelector('[data-seat="'+strip.dataset.follow+'"]');
+    const active = player?.getBoundingClientRect();
     if (!active) errors.push('Punteggio del turno assente');
     if (app.game.kind==='king' && !app.game.end) {
       const order=[...strip.children].map(c=>Number(c.dataset.seat));
@@ -26,6 +27,15 @@ function geometry() {
     if (gear && bar.top < gear.bottom && bar.right > gear.left) errors.push('Punteggi sotto le impostazioni');
     if (active && (active.left < bar.left-1 || active.right > bar.right+1))
       errors.push('Punteggio nascosto del giocatore '+strip.dataset.follow);
+    const value=player?.querySelector('strong')?.getBoundingClientRect();
+    if (value && (value.left < active.left-1 || value.right > active.right+1))
+      errors.push('Valore tagliato nel segnapunti del giocatore '+strip.dataset.follow);
+  }
+  for (const rack of frame.querySelectorAll('.mt-insert:has(.mt-engraved)')) {
+    const name=rack.querySelector('.mt-engraved').getBoundingClientRect();
+    const badge=rack.nextElementSibling?.querySelector('.mt-label.is-large')?.getBoundingClientRect();
+    if (name.width && badge && badge.bottom > name.top+1)
+      errors.push('Targhetta coperta sul piedistallo '+rack.dataset.rack+' di '+Math.ceil(badge.bottom-name.top)+'px');
   }
   for(const node of frame.querySelectorAll('[data-pin][data-specimen]')) {
     const plate=table.plates.get(node.dataset.pin);
@@ -45,7 +55,11 @@ function geometry() {
     if(r.left< -2 || r.right>innerWidth+2 || r.top< -2 || r.bottom>innerHeight+2) errors.push(label+' fuori cornice '+where);
     if(r.width<21 || r.height<19) errors.push(label+' troppo piccolo '+Math.round(r.width)+'x'+Math.round(r.height));
   }
-  for (const el of [panel, ...frame.querySelectorAll('.mt-instruction,.mt-heading,.mt-actions,.mt-keys,.mt-message,.mt-cardname,.mt-id')]) {
+  for (const label of panel.querySelectorAll('.mt-increments button > span')) {
+    if (label.offsetHeight > parseFloat(getComputedStyle(label).lineHeight)+1)
+      errors.push('Etichetta offerta spezzata '+label.textContent);
+  }
+  for (const el of [panel, ...frame.querySelectorAll('.mt-instruction,.mt-heading,.mt-actions,.mt-keys,.mt-message,.mt-cardname,.mt-id,.mt-fields,.mt-increments')]) {
     const spill=el.scrollWidth-el.offsetWidth, depth=el.scrollHeight-el.offsetHeight;
     if(spill>3 || depth>5)errors.push(el.className+' testo eccedente '+spill+'x'+depth);
   }

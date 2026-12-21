@@ -120,6 +120,10 @@
 .mt-table[data-upright] .mt-engraved { bottom:25px; font-size:35px; }
 .mt-engraved small { color:#e7c696; font-size:.82em; }
 .mt-table .mt-insert:has(.mt-notes) .mt-engraved { display:none; }
+/* On a shallow view a two-line plinth rises behind the role or the score.
+   Hold that badge against the slab so both inscriptions stay legible. */
+.mt-table:not([data-drawer]) .mt-insert:has(.mt-engraved) + .mt-offer .mt-label.is-large { bottom:1px; }
+.mt-table:not([data-drawer]):not([data-upright]) .mt-insert:has(.mt-engraved small) + .mt-offer .mt-label.is-large { bottom:11px; }
 .mt-insert { display:flex; flex-direction:column; gap:12px; align-items:stretch; justify-content:center; padding:0 21px 12px; pointer-events:none; }
 .mt-legend { font-size:28px; letter-spacing:.075em; font-weight:780; text-transform:uppercase; text-align:center; color:var(--pale); }
 .mt-insert:has(.mt-legend) { justify-content:flex-start; }
@@ -185,7 +189,7 @@
 .mt-mobile { display:none; }
 .mt-event { margin:auto; font-size:clamp(11px,1vw,16px); font-weight:670; color:#e4d9c4; text-shadow:0 1px #000,0 0 6px #000; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .mt-cycle { pointer-events:auto; display:flex; align-items:center; padding:.46em .7em; max-width:15%; font-size:.91em; border:1px solid #675239; background:#12141b; color:var(--accent); gap:.3em; border-radius:6px; }
-.mt-select { color:inherit; background:#12141b; outline-offset:3px; font-weight:700; font-size:1em; }
+.mt-select { color:inherit; background:#12141b; outline-offset:3px; font-weight:700; font-size:1em; text-overflow:ellipsis; }
 .mt-table .mt-console { display:flex; gap:12px; font-size:24px; line-height:1.16; padding:7px; align-items:stretch; }
 .mt-console > * { min-width:0; }
 .mt-message, .mt-cardname, .mt-fields {
@@ -222,7 +226,7 @@
 .mt-fields .mx-input { min-height:3em; font-size:1em; padding-inline:.65em; color:#fff1df; }
 .mt-fields .mx-error { font-size:.8em; }
 .mt-increments { display:flex; gap:7px; justify-content:stretch; width:100%; }
-.mt-increments .mx-btn { flex:1; padding:.43em; }
+.mt-increments .mx-btn { flex:1; padding:.43em .12em; white-space:nowrap; }
 .mt-keys { display:flex; gap:10px; flex:3.2 1 0; }
 .mt-key {
   padding:7px 8px;
@@ -336,7 +340,21 @@
 .mt-table:not([data-drawer]) .mt-id span { font-size:.92em; }
 .mt-table:not([data-drawer]) .mt-key .mx-cat > span { display:none; }
 .mt-table:not([data-drawer]) .mt-key .mx-cat abbr { display:block; }
-.mt-table:not([data-drawer]) .mt-strip { flex:1; }
+.mt-table:not([data-drawer]) .mt-strip { flex:1; container: scores / inline-size; }
+.mt-table:not([data-drawer]) .mt-strip .mx-score { max-width:100%; }
+/* The team picker and the room indicator determine how many credits
+   fit alongside a name. The viewport alone can't predict that space. */
+@container scores (max-width:220px) {
+  .mt-strip.is-budget .mx-score {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) max-content;
+    flex-basis:clamp(86px,calc((100% - 7px)/2),108px);
+    gap:1px 5px; padding:3px 6px; text-align:left;
+  }
+  .mt-strip.is-budget .mx-score b { grid-column:1/-1; }
+  .mt-strip.is-budget .mx-score small::before { content:'Slot '; }
+  .mt-strip.is-budget .mx-score strong { font-size:1.07em; }
+}
 .mt-table:not([data-drawer]):not([data-upright]) .mx-net em { display:none; }
 .mt-table:not([data-drawer]):not([data-upright]) .mx-net span:not(.is-pending) { font-size:0; }
 .mt-table:not([data-drawer]):not([data-upright]) .mx-net span::before { font-size:12px; }
@@ -352,6 +370,11 @@
 .mt-table[data-upright] .mt-actions { flex:1 0 100%; }
 .mt-table[data-upright] .mt-actions .mx-btn { flex:1; max-width:none; flex-direction:row; min-height:39px; }
 .mt-table[data-upright] .mt-fields { flex:1 0 54%; }
+@media (max-height:700px) {
+  .mt-table[data-upright] .mt-fields:has(.mt-increments) {
+    display:grid; grid-template-columns:minmax(0,1fr) max(55%,158px); align-items:center;
+  }
+}
 .mt-table[data-upright] .mt-keys { flex:1 0 100%; height:clamp(46px,6.6vh,74px); }
 .mt-table[data-upright] .mt-cycle { max-width:39%; }
 .mt-table[data-upright] .mt-strip { flex:1 1 53%; max-width:100%; }
@@ -381,6 +404,9 @@
 }
 @media (max-width:680px) and (orientation:landscape) {
   .mt-table:not([data-drawer]) .mt-header { font-size:12px; }
+  .mt-table:not([data-drawer]) .mt-cycle { padding-inline:.25em; }
+  .mt-table:not([data-drawer]) .mt-cycle > .va-ico { display:none; }
+  .mt-table:not([data-drawer]) .mt-fields:has(.mt-increments) { flex-basis:38px; }
   .mt-mobile > .mx-signet, .mt-table:not([data-drawer]) .mt-cardname .mt-id span { display:none; }
   .mt-table:not([data-drawer]) .mt-id .va-ico { display:none; }
   .mt-table:not([data-drawer]) .mt-id { grid-template-columns:minmax(0,1fr); }
@@ -388,9 +414,13 @@
   .mt-table:not([data-drawer]) .mt-keys { gap:2px; }
   .mt-table:not([data-drawer]) .mt-message { font-size:11px; }
 }
-@media (max-width:619px) and (orientation:landscape) {
+.mt-table:not([data-drawer]):not([data-upright]) .mt-key { container: category / inline-size; }
+@container category (max-width:35px) {
   .mt-table:not([data-drawer]) .mt-punch kbd { display:none !important; }
   .mt-table:not([data-drawer]) .mt-punch { justify-content:center; }
+  .mt-table:not([data-drawer]) .mt-key .mt-short { font-size:clamp(10px,42cqw,.95em); }
+}
+@media (max-width:619px) and (orientation:landscape) {
   .mt-table:not([data-drawer]) .mt-console { padding:5px; gap:4px; }
   .mt-table:not([data-drawer]) .mt-key { padding-inline:1px; }
 }
