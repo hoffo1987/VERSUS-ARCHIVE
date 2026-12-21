@@ -1,25 +1,12 @@
-/* Top strip, deal and single-card detail. */
-.mx-toolbar { border-bottom: 1px solid var(--line); padding-bottom: var(--space); gap: 9px; }
-.mx-breadcrumb { display: grid; flex: 1; text-align: left; margin-left: .4em; }
-.mx-breadcrumb b { font-size: 1.38em; line-height: 1.1; font-weight: 840; letter-spacing: -.025em; }
-.mx-breadcrumb .mx-over { font-size: .73em; }
-/* The lamp bank is centred on the screen. On upright tablets the title
-   reaches its horizontal limit before the rest of the text reaches its height limit. */
-@media (min-width: 941px) and (min-height: 531px) {
-  .mx-toolbar:has(.mx-gauge) .mx-breadcrumb b { font-size: min(1.38em, 2vw); }
-}
-.mx-speed { min-width: 6.7em; color: var(--accent); }
-.mx-state, .mx-turn, .mx-score, .mx-strip, .mx-net, .mx-ticker {
+.mx-score, .mx-strip, .mx-net {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: .55em;
   flex-wrap: wrap;
 }
-.mx-state { justify-content: space-between; }
-.mx-net, .mx-ticker { font: 500 .86em/1.35 var(--type); color: var(--dim); text-align: center; overflow-wrap: anywhere; }
-.mx-net .va-ico, .mx-ticker .va-ico { color: var(--accent); }
-.mx-turn b { font-size: 1.22em; color: var(--accent); letter-spacing: -.015em; overflow-wrap: anywhere; }
+.mx-net { font: 500 .86em/1.35 var(--type); color: var(--dim); text-align: center; overflow-wrap: anywhere; }
+.mx-net .va-ico { color: var(--accent); }
 .mx-score {
   padding: .36em .74em;
   font-size: .95em;
@@ -35,36 +22,6 @@
 .mx-score.is-active { color: var(--paper); background: var(--tone); border-color: var(--accent); }
 .mx-score.is-gold { border-color: #e6b84cbb; color: #ffda7c; }
 .mx-strip .mx-score .va-ico { width: 1.05em; }
-.mx-decision, .mx-curtain {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: var(--space);
-  margin: clamp(2px, 1dvh, 15px) auto;
-}
-.mx-decision > .mx-band { flex-wrap: wrap; justify-content: center; gap: .9em; }
-.mx-decision > .mx-band .mx-cat { color: var(--accent); font-size: 1.26em; }
-.mx-decision > .mx-input { max-width: 580px; text-align: center; }
-.mx-decision .mx-actions > .mx-input { width: min(100%, 240px); }
-.mx-curtain { margin-block: clamp(26px, 8dvh, 130px); }
-.mx-hand {
-  --w: clamp(126px, min(18vw, 21.3dvh), 256px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(10px, 1.5vw, 26px);
-  width: 100%;
-}
-.mx-hand.mx-many {
-  display: grid;
-  grid-template-columns: repeat(min(var(--cards), 7), minmax(0, var(--w)));
-  gap: clamp(6px, .75vw, 14px);
-}
-@media (min-width: 581px) {
-  .mx-hand.mx-many .mx-plate { width: 100%; }
-}
 .mx-plate {
   --grade: var(--accent);
   --hero: var(--tone);
@@ -134,26 +91,6 @@
   rotate: -4deg;
   z-index: 2;
 }
-.mx-plate.is-picked {
-  translate: 0 -4px;
-  border-color: #131419;
-  box-shadow: 0 0 0 3px var(--accent), 0 6px 0 var(--tone), 0 13px 25px -6px #000d, inset 0 0 0 2px var(--accent);
-}
-.mx-plate__check {
-  position: absolute;
-  right: -5px;
-  top: -5px;
-  padding: 4px;
-  display: grid;
-  place-items: center;
-  color: #121316;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px #131419;
-  border-radius: 50%;
-  z-index: 3;
-}
-.mx-plate__check .va-ico { width: 1em; height: 1em; }
-.mx-plate.is-sealed { --grade: #e8c89b; background: var(--grain-paper), linear-gradient(140deg, #283641, #101416); }
 .is-sealed .mx-plate__seal { justify-content: center; color: var(--grade); }
 .is-sealed .mx-plate__art {
   display: grid;
@@ -178,27 +115,6 @@
   text-shadow: 0 2px #fff4;
   font-weight: 880;
 }
-.mx-vs { font-weight: 940; font-style: italic; font-size: clamp(20px, min(4vw, 6dvh), 78px); letter-spacing: -.05em; color: var(--accent); flex: none; margin-inline: .25em; }
-.mx-identity { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; }
-.mx-fullname { font-weight: 790; font-size: 1.12em; margin-right: .25em; overflow-wrap: anywhere; }
-.mx-specimen { display: flex; align-items: center; justify-content: center; gap: clamp(15px, 4vw, 72px); max-width: 100%; }
-.mx-specimen .mx-plate { width: clamp(195px, min(28vw, 28.5dvh), 315px); flex-shrink: 0; }
-.mx-copy { display: flex; flex-direction: column; gap: var(--space); align-items: start; max-width: 465px; text-align: left; }
-.mx-copy .mx-identity, .mx-copy .mx-row { justify-content: start; }
-.mx-quote { font-size: 1.14em; color: var(--paper-2); font-style: italic; text-wrap: pretty; }
-.mx-clue {
-  display: block;
-  background: var(--surf-ivory);
-  color: var(--ink);
-  padding: .5em .95em;
-  font-size: 1.2em;
-  font-weight: 740;
-  border-radius: 8px;
-  box-shadow: var(--sh-ivory);
-  overflow-wrap: anywhere;
-}
-.mx-clue::before { content: '«'; }
-.mx-clue::after { content: '»'; }
 @media (hover: hover) {
   button.mx-plate:hover { translate: 0 -5px; border-color: #fff; }
 }

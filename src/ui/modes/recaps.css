@@ -1,22 +1,10 @@
-/* League table, expandable scorecards, and the transport for live and replayed bouts. */
-.mx-final, .mx-book, .mx-ledger, .mx-fixtures, .mx-expanded, .mx-battle-detail {
+.mx-book, .mx-ledger, .mx-fixtures, .mx-expanded, .mx-battle-detail {
   display: grid;
   justify-items: stretch;
   gap: var(--space);
   width: min(100%, 1030px);
   margin-inline: auto;
 }
-.mx-final > .mx-info { text-align: center; }
-.mx-end-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: left;
-  padding-block: .9em;
-  gap: 1.25em;
-}
-.mx-end-title .va-ico { width: 3.9em; height: 3.9em; color: var(--accent); }
-.mx-end-title h2 { font-size: clamp(24px, 3.1vw, 48px); }
 .mx-places { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .55em; }
 .mx-place {
   display: flex;
@@ -200,70 +188,16 @@
 .mx-reel i { height:4px; background:#554e46; border-radius:1px; flex:1; }
 .mx-reel .is-here { background:var(--accent); box-shadow:0 0 7px var(--accent); }
 .mx-reel .is-done { background:var(--brass); }
-.mx-stage.is-quick {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  grid-template-rows: auto 1fr;
-  align-items: start;
-  padding-inline:max(88px,5vw);
-  gap: var(--space);
-  background:
-    var(--grain-paper),
-    radial-gradient(ellipse at 50% 0%, #ffc06621, transparent 76%),
-    radial-gradient(ellipse at 50% 54%,color-mix(in srgb,var(--tone) 74%,#0d0a08), #121110 69%,#080706);
-}
-.mx-film-dial {
-  position:absolute;
-  inset:0;
-  overflow:clip;
-  z-index:-1;
-  pointer-events:none;
-}
-.mx-film-dial::before, .mx-film-dial::after {
-  content: '';
-  position: absolute;
-  top:55%;
-  left:50%;
-  translate:-50% -50%;
-  width:min(93vw,83dvh);
-  aspect-ratio:1;
-  border-radius:50%;
-}
-.mx-film-dial::before {
-  background:
-    repeating-conic-gradient(#f7c17570 0deg .45deg, transparent .45deg 15deg),
-    repeating-conic-gradient(#dabe8030 0deg .2deg, transparent .2deg 3deg);
-  mask-image: radial-gradient(closest-side, transparent 91%,#000 91.2% 94%, transparent 94.2% 96%, #000 96.2%);
-  animation:mx-escapement 80s linear infinite;
-}
-.mx-film-dial::after {
-  border: 1px solid #dbb67155;
-  box-shadow:
-    0 0 0 6px #21170d50,0 0 0 7px #c5964d44,0 0 0 14px #23160e42,0 0 0 16px #f7bd722b,0 0 75px #dea65a0e,
-    inset 0 0 0 4dvh #1a161018,inset 0 0 32px #0006;
-}
 @keyframes mx-escapement { to { rotate:360deg; } }
-.mx-stage.is-quick .mx-film-label { justify-self: start; max-width: none; }
-.mx-flash { margin: auto; align-self: center; grid-column: 1/-1; animation: mx-up .28s var(--ease-out); }
-.mx-flash .mx-plate { width: clamp(130px, min(32vw, 29dvh), 330px); }
-.mx-flash .mx-matchup:has(.is-won) .mx-fighter:not(.is-won) { scale: .92; }
-.mx-flash .mx-fighter { --from:-22%; animation: mx-dash .38s cubic-bezier(.15,.83,.3,1.12) backwards; }
-.mx-flash .mx-fighter:last-child { --from:22%; }
-.mx-flash .mx-duel-seal { animation: mx-stamp .35s .16s var(--ease-out) backwards; }
-.mx-flash .mx-verdict { font-weight:875; text-shadow: 0 2px 3px #0007; }
 @keyframes mx-dash {
   from { opacity:0; transform: perspective(660px) translateX(var(--from)) rotateY(28deg); }
   to { opacity:1; transform: perspective(660px) translateX(0) rotateY(0); }
 }
 @media (max-width: 740px), (max-height: 530px) {
   .mx-stage { padding: 12px 66px 16px 10px; }
-  .mx-stage.is-quick { padding-right: 10px; }
-  .mx-stage.is-quick > .mx-btn { margin-right: 52px; }
   .mx-film-label { font-size: 12px; padding: .48em .65em; }
   .mx-film-label .mx-over { font-size: 10px; }
   .mx-film-label .mx-signet { width:2.68em; height:2.68em; }
-  .mx-end-title { gap: .75em; padding-block: .5em; }
-  .mx-end-title .va-ico { width: 2.6em; height: 2.6em; }
   .mx-place { padding: .45em .63em; gap: .42em; font-size: .93em; }
   .mx-battle-detail > .mx-band { font-size: 1.06em; gap: .5em; }
   .mx-battle-line { grid-template-columns: 4em 1fr 1fr 1.6em; gap: .62em; font-size: .94em; }

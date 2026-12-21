@@ -35,7 +35,9 @@ async function tableShell() {
         import { savedTableTicket } from '/src/net/tableTicket.ts';
         import { plan } from '/src/game/modes/players.ts';
         import { installFormFactor } from '/src/engine/formFactor.ts';
-        window.tableDeps = {ModeApp, savedTableTicket, plan, installFormFactor};
+        import * as THREE from 'three/webgpu';
+        import {slotCenter} from '/src/engine/layout.ts';
+        window.tableDeps = {ModeApp, savedTableTicket, plan, installFormFactor, THREE, slotCenter};
         ${studio ? `
           import * as T from 'three/webgpu';
           import {bakeStudio} from '/src/engine/studio.ts';
@@ -175,20 +177,45 @@ async function mountTable(page,invite='') {
       const { installFormFactor } = window.tableDeps || await import('/src/engine/formFactor.ts');
       installFormFactor();
       const noop = () => {};
+      // Run the same table projection even in the rules suite. Only GPU
+      // resources and the heavy photographic slab are replaced. --game
+      // independently exercises their real lighting, mounting and disposal.
+      const {THREE:T,slotCenter} = window.tableDeps;
+      const scene = new T.Scene(), camera = new T.PerspectiveCamera();
+      const slabRoot = new T.Group(); scene.add(slabRoot);
+      const snap = pose => {
+        if(typeof pose==='string')return;
+        camera.position.set(...pose.position);
+        camera.lookAt(...pose.target);
+        camera.aspect=innerWidth/innerHeight;
+        camera.fov=pose.fov;
+        camera.updateProjectionMatrix();camera.updateWorldMatrix();
+      };
+      const fakeSlab=()=>({group:new T.Group(),body:new T.Group(),caseLight:{},dim:{},setSealed:noop,sweep:noop,dispose:noop});
+      const lens=document.createElement('div');
+      document.querySelector('#hud').append(lens);
+      const inspect={
+        open(slab){this.active=true;this.slab=slab;return true;},
+        abort(){this.active=false;this.slab=null;},
+        handleKey(e){if(e.key==='Escape')this.abort();},
+      };
       const app = new ModeApp({
         rm: await window.makeStudio?.(),
         audio: {play:noop},
-        hud: {mountFormats: el=>document.querySelector('#hud').append(el),formatTitle:noop},
-        sm: {rig:{goTo:noop},setTurn:noop,hazePulse:noop},
-      },{clear:noop},noop,noop,savedTableTicket() || invite || undefined);
+        factory:{createReady:async()=>fakeSlab(),trim:noop},
+        hud: {inspectUi:{el:lens},mountFormats: el=>document.querySelector('#hud').append(el),formatTitle:noop,formatBoard:noop},
+        sm: {scene,slabRoot,rig:{camera,snap,goTo:snap,kick:noop},setTurn:noop,hazePulse:noop,resetScore:noop,
+          slots:[0,1].map(p=>Array.from({length:7},(_,i)=>({center:slotCenter(p,i),dock:noop,release:noop,flare:noop,setState:noop}))),
+          dock:noop,setScore:noop,setSideLabels:noop,scoreWave:noop,pedestal:{setGlow:noop,present:noop,launch:noop}},
+      },{clear:noop,root:new T.Group(),sync:noop,highlight:noop},noop,noop,inspect,savedTableTicket() || invite || undefined);
       app.stage.show = async () => {};
       app.fast = true;
       window.table = app;
       window.plan = plan;
-      if(window.makeStudio) {
+      {
         let last=0;
         const frame=now=>{
-          if (now-last>app.frameInterval) {app.drawCabinet(now);last=now;}
+          if (app.game || window.makeStudio && now-last>app.frameInterval) {app.drawCabinet(now);last=now;}
           requestAnimationFrame(frame);
         };
         requestAnimationFrame(frame);
@@ -202,6 +229,25 @@ const click = async (target) => {
     await target.evaluate(b=>b.click());
   } else await target.click();
 };
+// A projected control moves every frame with the camera, so Playwright's
+// pixel-perfect "stable" check cannot be used. Still go through a real pointer
+// and fail if the centre is clipped, obscured or covered by another control.
+async function press(target) {
+  if (!real) return click(target);
+  await target.waitFor({state:'visible'});
+  const point=await target.evaluate(async el=>{
+    let last=el.getBoundingClientRect();
+    for(let i=0;i<100;i++) {
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+      const r=el.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
+      if(r.width>1 && r.height>1 && Math.abs(last.x-r.x)+Math.abs(last.y-r.y)<1.5 &&
+        el.contains(document.elementFromPoint(x,y))) return {x,y};
+      last=r;
+    }
+    throw Error('Comando irraggiungibile sul tavolo '+el.outerHTML.slice(0,170)+' '+JSON.stringify(last));
+  });
+  await target.page().mouse.click(point.x,point.y);
+}
 const key = (page,k) => click(page.locator('[data-mx="'+k+'"]:visible').first());
 async function shot(page, name) {
   if (!screens) return;
@@ -213,14 +259,9 @@ async function shot(page, name) {
       return cabinet.arrive >= .998 && cabinet.format === window.table.lobby.format;
     },null,{timeout});
   }
-  if (real && await page.locator('.mx-page:visible .mx-specimen > div.mx-plate[data-specimen]:visible').count()) {
-    // The full-resolution portrait is printed asynchronously. Verify the cast
-    // instead of photographing the fast, flat print present during decoding.
-    await page.waitForFunction(() => {
-      const sheet = document.querySelector('.mx-specimen > div.mx-plate[data-specimen]');
-      const exhibit = window.table.exhibit;
-      return exhibit?.printed === sheet?.dataset.specimen && exhibit?.cabinet.cardAge >= .99;
-    },null,{timeout});
+  if (real && await page.locator('.mt-table:visible').count()) {
+    await page.waitForFunction(()=>window.table.table?.ready,null,{timeout});
+    await page.waitForTimeout(540);
   }
   await page.waitForTimeout(name.startsWith('vetrina-') ? 650 : 470);
   if (studio || real) {
@@ -273,7 +314,7 @@ async function catalog(page) {
 }
 
 /** Traverse the gameplay controls, including seat changes and private ballots, without calling Match.play. */
-async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, moves}) {
+async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, moves, online=false}) {
   const app = window.table;
   const game = app.game;
   const f = game.options.format;
@@ -283,7 +324,7 @@ async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, mo
   const get = (s) => cover.querySelector(s);
   function click(s) {
     const b = get(s);
-    if (!b || b.disabled || !b.getClientRects().length || b.closest('[inert]')) fail('Comando assente '+s);
+    if (!b || b.disabled || b.closest('[inert]')) fail('Comando assente '+s);
     b.click();
   }
   const action = s => click('[data-mx="'+s+'"]');
@@ -309,36 +350,22 @@ async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, mo
       if (get('[data-card], .mx-plate, .mx-decision, [data-slot], input')) fail('Informazione privata prima dello sblocco');
       action('unseal');
     }
-    const rect = cover.getBoundingClientRect();
-    const overflow = cover.scrollWidth - cover.clientWidth;
-    if (overflow > 1) fail('Scorrimento orizzontale di '+overflow);
-    if (!journal.length) {
-      const label=get('.mx-breadcrumb b');
-      const range=document.createRange();
-      range.selectNodeContents(label);
-      const bank=get('.mx-toolbar .mx-gauge');
-      const speed=get('.mx-speed').getBoundingClientRect().left;
-      let edge=speed;
-      if (bank?.getClientRects().length) {
-        const face=bank.getBoundingClientRect();
-        const diamond=1.25*parseFloat(getComputedStyle(bank).fontSize);
-        edge=face.left-diamond;
-        if (face.right+diamond>speed-1) fail('Indicatore di avanzamento coperto');
+    // The tight loop coalesces paints. Check the real geometry on the first
+    // decision and on any stop, not between two unrendered synchronous clicks.
+    if (!journal.length || ((stopAt || until) && before >= stopAt && (!until || phase === until))) {
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      if (app.table?.dirty) app.table.frame(performance.now());
+      if (!get('.mt-table[data-board]') || get('.mx-plate, .mx-decision, .mx-hand')) fail('Tabellone 3D assente');
+      // A fresh table slides its keyboard up from inside the cabinet.
+      for (let frame=0; frame<120 && get('.mt-console')?.hidden; frame++)
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+      if (get('.mt-console').clientWidth < 100) fail('Comandi non proiettati');
+      if (!app.table?.active || app.coversTable) fail('La partita non usa la scena del tavolo');
+      const surfaces=app.table.plates.live;
+      for(const node of cover.querySelectorAll('[data-pin][data-specimen]')) {
+        const rendered=surfaces.get(node.dataset.pin);
+        if (!rendered || rendered.piece.card.id!==node.dataset.specimen || !rendered.group.parent) fail('Lastra fuori scena '+node.dataset.pin);
       }
-      if (range.getBoundingClientRect().right>edge-1 || (!label.textContent.includes(' ') && range.getClientRects().length>1)) {
-        fail('Titolo della modalità coperto o spezzato');
-      }
-    }
-    const cards = [...cover.querySelectorAll('.mx-hand [data-card]')].map(b=>b.getBoundingClientRect());
-    for (const [i,r] of cards.entries()) for (const s of cards.slice(i+1)) {
-      if (Math.min(r.right,s.right)>Math.max(r.left,s.left)+1 && Math.min(r.bottom,s.bottom)>Math.max(r.top,s.top)+1) {
-        fail('Le carte della mano si sovrappongono');
-      }
-    }
-    for (const b of cover.querySelectorAll('button:not(:disabled)')) {
-      if (b.classList.contains('mx-exhibit') && !b.getClientRects().length) continue;
-      const r = b.getBoundingClientRect();
-      if (r.x < rect.x-1 || r.right > rect.right+1 || r.height < 15) fail('Fuori schermo '+b.outerHTML.slice(0,130));
     }
     if ((stopAt || until) && before >= stopAt && (!until || phase === until)) break;
     let m = moves ? moves[before] : window.plan ? window.plan(game,seat) : firstChoice(seat);
@@ -359,7 +386,7 @@ async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, mo
         action('hint');
         if (game.log.length !== before || !get('.mx-error')?.textContent) fail('Indizio illegale accettato');
         type(m.text); action('hint');
-        if (!get('.mx-plate.is-sealed') || get('.mx-portrait')?.closest('.mx-specimen') || get('.mx-specimen .mx-identity')) fail('Indizio non cieco');
+        if (!get('.mt-offer.is-secret') || get('.mt-offer[data-specimen], .mt-cardname')) fail('Indizio non cieco');
         break;
       case 'recruit':
       case 'attack':
@@ -383,8 +410,13 @@ async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, mo
         action('bid'); break;
       }
       case 'reward': click('[data-prize="'+game.prizes[m.a]+'"]'); break;
-      case 'train':
-      case 'tag': slot(m.a); if (m.t==='tag') action('tag-'+m.b); else click('[data-train="'+m.b+'"]'); break;
+      case 'train': slot(m.a); click('[data-train="'+m.b+'"]'); break;
+      case 'tag': {
+        slot(m.a);
+        for(let i=0;i<3 && !get('[data-mx="tag-'+m.b+'"]');i++) action('tag-next');
+        action('tag-'+m.b);
+        break;
+      }
       case 'refresh':
         if (phase === 'formation') { action('refresh'); break; }
         // fall through
@@ -393,6 +425,9 @@ async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, mo
         card(m.a); slot(m.b); break;
       default: action(m.t);
     }
+    // A real room commits only after the relay has acknowledged the command.
+    // The test runner waits for every other screen before the next decision.
+    if (online) return {phase,move:m.t,seat};
     await Promise.resolve();
     if (app.stage.busy) {
       const skip = document.querySelector('.mx-stage [data-mx="skip"]');
@@ -406,7 +441,7 @@ async function playUI({max=800, stopAt=0, until, fixed=false, voteBoth=false, mo
   }
   if (!game.end && journal.length>=max) fail('Troppi turni');
   if (game.end) {
-    if (!get('.mx-final') || !get('[data-mx="again"]')) fail('Verdetto mancante');
+    if (!get('.mt-table[data-final]') || !get('[data-mx="again"]')) fail('Verdetto mancante');
     if (fixed && game.scores[0]!==7) fail('La soluzione 7–0 non vince');
     if (get('.mx-clue b')) fail('Testo interpretato come HTML');
   }
@@ -439,8 +474,8 @@ async function allModes(page) {
     await key(page,'start');
     if (f === 'survival') {
       for (const k of ['refresh','back']) await key(page,k);
-      await page.locator('[data-slot="3"]').click();
-      await page.locator('[data-slot="0"]').click();
+      await press(page.locator('[data-slot="3"]'));
+      await press(page.locator('[data-slot="0"]'));
       await key(page,'swap');
       assert.equal(await page.evaluate(()=>window.table.game.log.at(-1)?.move.t),'swap');
       const team = () => page.evaluate(() => JSON.stringify([window.table.game.seed,window.table.game.crew.map(c=>c.id)]));
@@ -475,10 +510,12 @@ async function allModes(page) {
       }
     }
     const report = await page.evaluate(playUI,policy);
-    const width = await page.locator('.mx-page').evaluate(el=>el.scrollWidth-el.clientWidth);
-    assert.ok(width<3,'Podio '+f+' fuori dalla pagina di '+width+'px');
+    await page.waitForSelector('.mt-table[data-final][data-board]');
+    assert.equal(await page.locator('.mt-table[data-final] .mx-plate').count(),0);
     console.log(f, JSON.stringify(report));
     results.push(report);
+    if (args.includes('--moments') || ['box','raid','bank','survival','auction'].includes(f)) await shot(page,'fine-'+f);
+    await key(page,'book');
     if (f === 'auction') {
       assert.equal(await page.locator('[data-fixture]').count(),15);
       await page.locator('[data-fixture="0"]').click();
@@ -488,12 +525,12 @@ async function allModes(page) {
       await page.locator('.mx-recap > summary').first().click();
       await page.waitForSelector('.mx-expanded .mx-battle-detail');
     }
-    if (args.includes('--moments') || ['box','raid','bank','survival','auction'].includes(f)) await shot(page,'fine-'+f);
-    await key(page,'book');
     const tabs = page.locator('.mx-overlay .mx-divider');
     const count = await tabs.count();
     if (args.includes('--moments') && ['auction','king','survival','pairs'].includes(f)) await shot(page,'registro-'+f);
     if (args.includes('--keys') && f==='auction') {
+      // Return to the first focus stop after opening a fixture and its recap with the pointer.
+      await page.locator('.mx-overlay [data-mx="close-modal"]').focus();
       for (const k of ['Tab','ArrowRight','Tab','End']) await page.keyboard.press(k);
       assert.equal(await tabs.nth(1).getAttribute('aria-pressed'),'true');
       assert.equal(await page.evaluate(()=>document.activeElement?.dataset.review),'6');
@@ -518,12 +555,13 @@ async function allModes(page) {
         const last=cards.last();
         await last.evaluate(el=>el.scrollIntoView({block:'center'}));
         const id=await last.getAttribute('data-specimen');
+        const scroll=await page.locator('.mx-overlay').evaluate(el=>el.scrollTop);
         await last.click();
-        const scroll=await page.evaluate(()=>window.table.bookmark.scroll);
-        assert.equal(await page.locator('.mx-inspect > .mx-plate').getAttribute('data-specimen'),id);
-        if (real) await page.waitForFunction(id=>window.table.exhibit?.printed===id && window.table.exhibit.cabinet.cardAge>=.99,id,{timeout});
+        assert.equal(await page.locator('.mt-file').getAttribute('data-specimen'),id);
+        if (real) await page.waitForFunction(id=>window.__VA.director.inspect.slab?.spec.id===id,id,{timeout});
         if (args.includes('--moments')) await shot(page,'registro-fascicolo');
         await page.keyboard.press('Escape');
+        await page.waitForSelector('.mt-file',{state:'detached'});
         assert.equal(await tabs.nth(i).getAttribute('aria-pressed'),'true');
         assert.ok(await last.evaluate((el,top)=>el===document.activeElement && Math.abs(el.closest('.mx-overlay').scrollTop-top)<2,scroll),
           'Il registro ha perso il punto di lettura');
@@ -531,10 +569,10 @@ async function allModes(page) {
     }
     await key(page,'close-modal');
     await key(page,'again');
-    await page.waitForSelector('.mx-state');
+    await page.waitForSelector('.mt-table:not([data-final])');
     await key(page,'menu');
     if (args.includes('--moments') && ['comeback','raid','survival','pairs','auction'].includes(f)) {
-      if (real || studio) await page.waitForFunction(()=>window.table.exhibit?.visible && !window.table.exhibit?.printed,null,{timeout});
+      await page.waitForSelector('.mt-pause');
       await shot(page,'pausa-'+f);
       const spill = await page.locator('.mx-overlay').evaluate(el=>el.scrollWidth-el.clientWidth);
       assert.ok(spill < 3, 'Menu '+f+' fuori cornice di '+spill+'px');
@@ -566,36 +604,25 @@ async function highlightsTest(page, skip, waitIdle) {
       }
       if(!app.game.end) throw new Error('Girone bloccato');
     });
-    const grid = mode === 'auction' ? '.mx-day-row' : '.mx-contender';
-    await page.waitForSelector(grid);
-    assert.equal(await page.locator(grid).count(),6);
-    if (mode === 'thrones') {
-      // Even if this draw only produced two-digit totals, reserve a full
-      // three-digit score and check the line box at the current font size.
-      assert.equal(await page.locator('.mx-contender > strong').first().evaluate(el => {
-        const probe = el.cloneNode();
-        probe.style.cssText = 'position:fixed;visibility:hidden;width:max-content';
-        probe.textContent = '108';
-        el.parentElement.append(probe);
-        const fits = probe.clientWidth <= el.clientWidth && getComputedStyle(el).whiteSpace==='nowrap';
-        probe.remove();
-        return fits;
-      }),true,'Tre cifre devono restare sulla stessa riga');
-    }
-    assert.equal(await page.evaluate(()=>{const el=document.querySelector('.mx-stage');return el.scrollWidth-el.clientWidth}),0);
+    await page.waitForSelector('.mt-highlight .mt-standings');
+    assert.equal(await page.locator('.mt-highlight .mt-standings > span').count(),6);
+    assert.equal(await page.locator('.mt-highlight [data-specimen]').count(),6);
+    assert.equal(await page.locator('.mx-stage .mx-plate').count(),0);
     await shot(page,mode==='auction'?'giornata':'trono');
     await skip();
     if (mode==='auction') {
+      await key(page,'book');
       await key(page,'watch-league');
-      await page.waitForSelector('.mx-day');
+      await page.waitForSelector('.mt-highlight');
       await page.keyboard.press('Space');
-      await page.waitForFunction(()=>document.querySelector('.mx-film-label')?.textContent.includes('Giornata 2'));
+      await page.waitForFunction(()=>window.table.table?.pos.number==='Giornata 2');
       await skip();
       await click(page.locator('[data-fixture="0"]'));
       await key(page,'watch-fixture');
       await page.waitForFunction(()=>window.__VA.sm.slabRoot.children.length >= 2);
       await skip();
       await page.waitForSelector('.mx-fixture[open]');
+      await key(page,'close-modal');
     }
     await waitIdle();
     await key(page,'index');
@@ -672,10 +699,11 @@ async function stageTest(page) {
       await page.waitForFunction(()=>window.__VA.sm.slabRoot.children.length >= 2,null,{timeout});
       await shot(page,'duello');
       await waitIdle();
-      assert.equal(await page.evaluate(()=>window.__VA.sm.slabRoot.children.length),0);
+      await page.waitForFunction(()=>window.table.table?.ready);
+      assert.equal(await page.evaluate(()=>window.__VA.sm.slabRoot.children.filter(o=>o.visible).length),2);
     } else if (i===1) {
-      await page.waitForSelector('.mx-stage.is-quick .mx-duel-seal');
-      assert.equal(await page.locator('.mx-stage .mx-fighter').count(),2);
+      await page.waitForSelector('.mx-stage.is-quick .mt-highlight');
+      assert.equal(await page.locator('.mx-stage .mt-offer').count(),2);
       await shot(page,'rapido');
       await skip();
       await key(page,'speed');
@@ -684,10 +712,9 @@ async function stageTest(page) {
     } else await skip();
     if (i!==2) await key(page,'next');
   }
-  await click(page.locator('.mx-recap > summary').first());
-  await key(page,'watch-0');
+  await key(page,'replay');
   await skip();
-  await page.waitForSelector('.mx-final .mx-recap[open] [data-mx="watch-0"]');
+  await page.waitForSelector('.mt-table[data-final]');
   await key(page,'book');
   await click(page.locator('.mx-overlay .mx-recap > summary').first());
   await click(page.locator('.mx-overlay [data-mx="watch-0"]'));
@@ -706,7 +733,7 @@ async function stageTest(page) {
   await page.waitForSelector('.mx-raid-meter');
   await shot(page,'obiettivo');
   await skip();
-  assert.ok(await page.locator('.mx-final').isVisible());
+  assert.ok(await page.locator('.mt-table[data-final]').isVisible());
   await key(page,'index');
   if (args.includes('--highlights')) await highlightsTest(page,skip,waitIdle);
   await key(page,'close-index');
@@ -724,13 +751,13 @@ async function cpuTest(page) {
   await key(page,'cpu-1'); await key(page,'start');
   for(let i=0;i<15;i++) {
     await page.waitForFunction(()=>window.table.game.end || window.table.game.actor===0);
-    if(await page.locator('.mx-final').count()) break;
+    if(await page.locator('.mt-table[data-final]').count()) break;
     const g = await page.evaluate(()=>window.table.game.phase);
-    if (g==='offer') await page.locator('[data-slot]').first().click();
-    else if (g==='take') await page.locator('[data-card="1"]').click();
+    if (g==='offer') await press(page.locator('[data-slot]').first());
+    else if (g==='take') await press(page.locator('[data-card="1"]'));
     else throw new Error('CPU · '+g);
   }
-  assert.equal(await page.locator('.mx-final').count(),1);
+  assert.equal(await page.locator('.mt-table[data-final]').count(),1);
   await key(page,'index');
   console.log('Pacco contro la CPU OK');
 }
@@ -751,7 +778,7 @@ async function threeSeats(host, format) {
     await key(client,'enter');
     await client.waitForFunction(()=>window.table.room?.seat >= 0);
   }
-  await Promise.all(pages.map(c=>c.waitForSelector('.mx-play')));
+  await Promise.all(pages.map(c=>c.waitForSelector('.mt-table')));
   return pages;
 }
 
@@ -759,7 +786,7 @@ async function sealedTest(host) {
   const pages=await threeSeats(host,'thrones');
   const [a,b]=pages.slice(1);
   const hidden=async (page,phase)=>{
-    await page.waitForSelector('.mx-wait[data-watch="'+phase+'"] .mx-live');
+    await page.waitForSelector('.mt-table:has([data-watch="'+phase+'"]) .mt-pulse');
     const privateContent=page.locator('.mx-page [data-specimen], .mx-page [data-slot], .mx-flight, .mx[data-card-camera]');
     assert.equal(await privateContent.count(),0,'Carte rimaste sul tavolo dopo la conferma');
   };
@@ -769,7 +796,7 @@ async function sealedTest(host) {
         const g=window.table.game;
         return g.turn===n && !g.end && g.waiting.includes(window.table.room.seat);
       },turn);
-      await click(c.locator('[data-slot="'+slot+'"]'));
+      await press(c.locator('[data-slot="'+slot+'"]'));
     };
     const phase=turn===7?'bet':'deal';
     await pick(host,turn===7?4:turn);
@@ -778,7 +805,7 @@ async function sealedTest(host) {
     if(turn===0 || turn===7) {
       await hidden(a,phase);
       await host.waitForFunction(()=>window.table.game.locked.size===2);
-      assert.equal(await host.locator('.mx-wait .is-link').count(),2);
+      assert.equal(await host.locator('.mt-table [data-ink="good"]').count(),2);
       await shot(host,'attesa-'+phase);
       await shot(a,'telefono-'+phase);
       // The new book can inspect public rosters. Before the last bid, even
@@ -791,7 +818,7 @@ async function sealedTest(host) {
     }
     await pick(b,turn===7?0:turn);
   }
-  await Promise.all(pages.map(c=>c.waitForSelector('.mx-final')));
+  await Promise.all(pages.map(c=>c.waitForSelector('.mt-table[data-final]')));
   const results=await Promise.all(pages.map(c=>c.evaluate(()=>[window.table.game.scores,window.table.game.bets])));
   assert.deepEqual(results[0],results[1]);
   assert.deepEqual(results[0],results[2]);
@@ -807,11 +834,11 @@ async function netTest(host) {
   for (let i=0;i<3;i++) {
     const banker=pages[i], players=pages.filter(c=>c!==banker);
     await banker.locator('input[type="text"]').fill('Prendo A, davvero');
-    await banker.locator('[data-bank]').first().click();
+    await press(banker.locator('[data-bank]').first());
     await Promise.all(players.map(c=>c.waitForSelector('[data-card="1"]')));
-    await banker.waitForSelector('.mx-wait[data-watch="vote"] .mx-live');
-    assert.equal(await banker.locator('.mx-wait [data-specimen]').count(),2);
-    assert.equal(await banker.locator('.mx-wait [data-card]').count(),0);
+    await banker.waitForSelector('.mt-table:has([data-watch="vote"]) .mt-pulse');
+    assert.equal(await banker.locator('[data-watch] [data-specimen]').count(),2);
+    assert.equal(await banker.locator('[data-watch] [data-card]').count(),0);
     if (!i) {
       await shot(b,'voto-online');
       await shot(banker,'banco-attesa');
@@ -826,20 +853,21 @@ async function netTest(host) {
       assert.equal(await b.evaluate(()=>window.table.room.seat),2);
     }
     if (i===1) {
-      await players[0].locator('[data-card="0"]').click();
+      await press(players[0].locator('[data-card="0"]'));
       await banker.waitForFunction(()=>window.table.game.locked.size===1);
-      assert.match(await banker.locator('.mx-wait').innerText(),/1\/2 voti/);
+      await banker.waitForSelector('.mt-table[data-board] [data-watch] .mt-seal:visible');
+      assert.match(await banker.locator('[data-watch] .mt-seal').innerText(),/1\/2 voti/);
       await shot(banker,'banco-un-voto');
-      await players[1].locator('[data-card="1"]').click();
-    } else await Promise.all(players.map((c,n)=>c.locator('[data-card="'+n+'"]').click()));
+      await press(players[1].locator('[data-card="1"]'));
+    } else await Promise.all(players.map((c,n)=>press(c.locator('[data-card="'+n+'"]'))));
     if(i<2) await key(banker,'next');
   }
-  await Promise.all(pages.map(c=>c.waitForSelector('.mx-final')));
+  await Promise.all(pages.map(c=>c.waitForSelector('.mt-table[data-final]')));
   const scores = await Promise.all(pages.map(c=>c.evaluate(()=>window.table.game.scores)));
   assert.deepEqual(scores[0],scores[1]);
   assert.deepEqual(scores[0],scores[2]);
   await Promise.all(pages.map(c=>key(c,'again')));
-  await Promise.all(pages.map(c=>c.waitForSelector('.mx-state')));
+  await Promise.all(pages.map(c=>c.waitForSelector('.mt-table:not([data-final])')));
   await key(host,'menu'); await key(host,'exit');
   await a.waitForSelector('.mx-room');
   await b.waitForSelector('.mx-room');
@@ -1009,10 +1037,19 @@ async function reframeTest(page) {
 }
 
 async function cabinetTest(page) {
-  const waitForPrint=()=>page.waitForFunction(()=>{
-    const frame=window.table.exhibit?.cabinet;
-    return !!frame?.plate && frame.cardAge>=.99 && document.querySelector('.mx[data-card-camera] .mx-glass');
-  },null,{timeout});
+  const ready=async()=>{
+    await page.waitForFunction(()=>window.table.table?.ready && document.querySelector('.mt-table[data-board]:not([hidden])'),null,{timeout});
+    await page.waitForTimeout(770);
+  };
+  const raised=async()=>{
+    await page.waitForFunction(()=>window.__VA.director.inspect.active && !!document.querySelector('.mt-file'),null,{timeout});
+    await page.waitForTimeout(890);
+  };
+  const lower=async()=>{
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.mt-file',{state:'detached'});
+    await ready();
+  };
   await page.waitForSelector('.mx[data-lit] .mx-exhibit');
   await shot(page,'vetrina-baule');
   const grip=page.locator('.mx-exhibit').first();
@@ -1030,46 +1067,76 @@ async function cabinetTest(page) {
   },null,{timeout});
   const detent=await page.evaluate(()=>window.table.exhibit.cabinet.target*4/Math.PI);
   assert.ok(detent>0 && detent<8 && Math.abs(detent-Math.round(detent))<.001);
+  if (args.includes('--resize')) await reframeTest(page);
   await setup(page,'allin');
   if(!await page.evaluate(()=>window.table.fast)) await key(page,'speed');
   await key(page,'start');
-  await waitForPrint();
+  await ready();
   await shot(page,'lastra');
-  const printed = await page.evaluate(()=>window.table.exhibit.printed);
-  if (args.includes('--resize')) await reframeTest(page);
+  const held=()=>page.evaluate(()=>window.table.table.plates.get('hand-0').slab.spec.id);
+  const printed=await held();
   await page.keyboard.press('Escape');
-  await page.waitForSelector('.mx-overlay .is-pause .mx-exhibit');
-  await page.waitForFunction(()=>!window.table.exhibit.cabinet.plate && !document.querySelector('.mx[data-changing]'));
+  await page.waitForSelector('.mt-pause');
   await key(page,'resume');
-  await waitForPrint();
-  assert.equal(await page.evaluate(()=>window.table.exhibit.printed),printed);
+  await ready();
+  assert.equal(await held(),printed);
   await key(page,'inspect');
-  await waitForPrint();
+  await raised();
+  assert.ok(await page.evaluate(()=>{
+    const {table,d}=window.table;
+    const slab=window.__VA.director.inspect.slab;
+    return slab===table.plates.get('hand-0').slab && slab.group.parent===d.sm.slabRoot && !window.table.coversTable;
+  }),'Il fascicolo deve sollevare la lastra in gioco nello stesso ambiente');
   await shot(page,'fascicolo');
-  await click(page.locator('.mx-inspect .mx-glass'));
-  await page.waitForFunction(()=>Math.abs(window.table.exhibit.cabinet.rotation-Math.PI)<.04);
+  await page.keyboard.press('f');
+  await page.waitForFunction(()=>Math.abs(window.__VA.director.inspect.userQ.y)>.98);
   await shot(page,'rovescio');
   await key(page,'watch-intro');
   await page.waitForSelector('.mx-stage [data-mx=skip]');
   await key(page,'skip');
-  await waitForPrint();
-  await key(page,'close-modal');
+  await raised();
+  await lower();
   await key(page,'reroll');
-  await waitForPrint();
-  await click(page.locator('button[data-slot]').first());
-  await waitForPrint();
+  await ready();
+  assert.notEqual(await held(),printed);
+  await press(page.locator('button[data-slot]').first());
+  await ready();
   await key(page,'menu'); await key(page,'exit');
   await setup(page,'market'); await key(page,'start');
+  await ready();
   await shot(page,'mercato');
   await key(page,'inspect');
-  await waitForPrint();
-  await key(page,'close-modal');
-  await page.waitForFunction(()=>!window.table.exhibit.cabinet.plate);
+  await raised();
+  await lower();
   await key(page,'menu'); await key(page,'exit');
   await key(page,'close-index');
   await page.waitForFunction(()=>!window.__VA.director.formats);
   assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
   console.log('Vetrina, trascinamento, stampa fronte/retro, ingresso, nuova pesca e smontaggio OK');
+  if(args.includes('--classic')) {
+    // Same page, renderer, backboard and drawer. The very next draft has to
+    // accept a classic slot without inheriting the last variant's adapter.
+    await page.locator('[data-mode="pvp"]').click();
+    await page.waitForFunction(()=>{
+      if(window.__VA.entrance.active) window.__VA.entrance.skipActive();
+      return window.__GAME.director.gs.phase==='DRAFT_PLACE';
+    },null,{timeout});
+    const tile=page.locator('.va-dossier[data-mode="place"] .va-tile:enabled').first();
+    await tile.waitFor({state:'visible'});
+    await shot(page,'classica-dopo-modalita');
+    assert.equal(await page.evaluate(()=>{
+      const {sm,director}=window.__VA;
+      return !!(director.d.hud.formatDeck?.faceplate || sm.scene.getObjectByName('Apparati di gioco') ||
+        document.querySelector('.mt-table, .mt-file, .mx-stage'));
+    }),false,'Accessori rimasti nel draft classico');
+    await press(tile);
+    await page.waitForFunction(()=>window.__GAME.director.gs.drawIndex===1,null,{timeout});
+    await page.keyboard.press('Escape');
+    await page.locator('.va-modal:not(.va-hidden) [data-yes]').click({timeout:10000});
+    await page.waitForFunction(()=>window.__GAME.director.gs.phase==='TITLE');
+    assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
+    console.log('Ritorno alla classica, primo piazzamento e rientro al titolo OK');
+  }
 }
 
 async function main() {
@@ -1077,6 +1144,19 @@ async function main() {
     await session();
     const sizes = arg('--matrix')?.split(',').map(p=>p.split('x').map(Number)) ??
       [[Number(arg('--width') || 1366), Number(arg('--height') || 768)]];
+    if (args.includes('--rooms') || args.includes('--board') || args.includes('--soak')) {
+      const {boardTest,cycleTest,roomTest}=require('./test-tabletop.cjs');
+      const page = await screen(...sizes[0]);
+      const formats=arg('--formats')?.split(',') ?? Object.keys(sections);
+      if(args.includes('--rooms')) {
+        await roomTest({page,screen,formats,playUI,press,shot,real,timeout});
+      } else if(args.includes('--soak')) {
+        assert.ok(real,'Usa --game per la prova di memoria');
+        await cycleTest({page, key, formats, loops:Number(arg('--loops')??3), timeout});
+      } else await boardTest({page, sizes, real, names:args.includes('--names'), touch:args.includes('--touch'), press, shot, key, formats, timeout});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     for (const [i,[width,height]] of sizes.entries()) {
       if (output && sizes.length>1) screens=path.join(output,width+'x'+height);
       const page = await screen(width,height);

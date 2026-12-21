@@ -783,7 +783,7 @@ export class MatchDirector {
     try {
       const { ModeApp } = await import('../ui/modes/ModeApp');
       if (token !== this.session) return;
-      this.formats = new ModeApp(this.d, this.synergy, () => this.toTitle(), () => void this.startMatch('pvp'), invitation);
+      this.formats = new ModeApp(this.d, this.synergy, () => this.toTitle(), () => void this.startMatch('pvp'), this.inspect, invitation);
     } catch (e) {
       if (token !== this.session) return;
       console.error('[Modalità]', e);

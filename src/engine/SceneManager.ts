@@ -1098,7 +1098,7 @@ export class KeyLight {
  */
 export interface DiegeticTable {
   /** Side decals "P1 · ALFA" / "P2 · BETA" (+ " · TU" on the local seat); `null` restores the defaults. */
-  setSideLabels(names: readonly [string, string] | null, localSeat?: PlayerId | null): void;
+  setSideLabels(names: readonly [string, string] | null, localSeat?: PlayerId | null, showSeats?: boolean): void;
   /** Light the engravings of showdown category `i` (0..6) on both sides; `null` puts them all out. */
   highlightCategory(i: number | null): void;
   /** Optional well echo (only with `?diegetic=wells`, otherwise a no-op); `null` clears it. */
@@ -2204,7 +2204,7 @@ export class SceneManager implements DiegeticTable {
    * `null` restores "P1 · VERMIGLIO" / "P2 · COBALTO". A side is redrawn only when its label changes, after the
    * webfonts are in (`ensureFonts`); the replaced custom texture is disposed.
    */
-  setSideLabels(names: readonly [string, string] | null, localSeat: PlayerId | null = null): void {
+  setSideLabels(names: readonly [string, string] | null, localSeat: PlayerId | null = null, showSeats = true): void {
     const token = ++this.sideLabelToken;
     if (!names) {
       for (const d of this.sideDecals) this.applySideDecal(d, null, '');
@@ -2212,6 +2212,9 @@ export class SceneManager implements DiegeticTable {
     }
     const label = (p: PlayerId) => {
       const name = names[p].replace(/\s+/g, ' ').trim().toUpperCase();
+      // The left and right panels may hold a hand, an opponent or a ballot
+      // box for any seat in a multiplayer game.
+      if (!showSeats) return { name, tail: '' };
       // a player still named after the seat («P1») keeps the default decal, never «P1 · P1»
       return { name: name && name !== PLAYER_NAMES[p] ? name : SIDE_DEFAULT_NAMES[p], tail: localSeat === p ? 'TU' : '' };
     };
@@ -2222,13 +2225,13 @@ export class SceneManager implements DiegeticTable {
         if (token !== this.sideLabelToken) return; // a newer call owns the decals
         wanted.forEach((l, p) => {
           const d = this.sideDecals[p];
-          if (d) this.applySideDecal(d, l.name, l.tail);
+          if (d) this.applySideDecal(d, l.name, l.tail, showSeats ? d.seat : '');
         });
       });
   }
 
-  private applySideDecal(d: SideDecal, name: string | null, tail: string): void {
-    const text = name === null ? d.defaultText : railLabel(d.seat, name, tail);
+  private applySideDecal(d: SideDecal, name: string | null, tail: string, seat = d.seat): void {
+    const text = name === null ? d.defaultText : railLabel(seat, name, tail);
     if (text === d.text) return;
     d.text = text;
     const old = d.custom;
@@ -2236,7 +2239,7 @@ export class SceneManager implements DiegeticTable {
       d.custom = null;
       d.material.map = d.defaultTex;
     } else {
-      d.custom = sideDecalTexture(d.seat, name, tail, d.color);
+      d.custom = sideDecalTexture(seat, name, tail, d.color);
       d.material.map = d.custom;
     }
     old?.dispose();

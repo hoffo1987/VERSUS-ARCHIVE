@@ -1,6 +1,5 @@
 import type { DirectorDeps } from '../../../game/MatchDirector';
 import type { Format } from '../../../net/tableProtocol';
-import { getCharacter } from '../../../data/roster';
 import { exhibit } from '../kit';
 import { displayStyle, type DisplayId } from '../catalog';
 import { cabinetCue } from '../cues';
@@ -14,11 +13,9 @@ import { tau } from './Workshop';
 export class Exhibit {
   private cabinet: Cabinet;
   private lens?: Lens;
-  private inspecting = false;
   private observer: ResizeObserver;
   private marker: HTMLButtonElement | null = null;
   private pocket: HTMLButtonElement | null = null;
-  private format: Format = 'box';
   private piece: DisplayId = 'box';
   private visible = false;
   private frame: Framing | null = null;
@@ -29,11 +26,6 @@ export class Exhibit {
   private dragged = false;
   private last = 0;
   private wired = new WeakSet<HTMLElement>();
-  private wanted = '';
-  private printed = '';
-  private printJob = 0;
-  private hidden = false;
-  private moment = '';
   private gesture = false;
 
   constructor(private readonly d: DirectorDeps, private readonly root: HTMLElement, signal: AbortSignal) {
@@ -64,56 +56,28 @@ export class Exhibit {
     root.addEventListener('pointerleave', () => { this.x = this.y = 0; }, { signal });
   }
 
-  mount(body: HTMLElement, format: Format, turn?: string) {
+  mount(body: HTMLElement, format: Format) {
     this.stop();
     this.observer.disconnect();
-    this.format = format;
     const selected = body.dataset.opponent ?? null;
     if (selected !== null && selected !== this.cabinet.boss) this.gesture = true;
     this.cabinet.boss = selected;
-    const phase = body.querySelector<HTMLElement>('.mx-decision')?.dataset.phase;
-    if (turn !== undefined && phase && turn !== this.moment) {
-      this.moment = turn;
-      this.gesture = ['take', 'call', 'attack', 'reward', 'award', 'bet', 'formation', 'partner', 'return', 'vote', 'recruit'].includes(phase);
-    } else if (turn !== undefined && !phase) {
-      this.moment = '';
-      if (selected === null) this.gesture = false;
-    }
+    if (!selected) this.gesture = false;
     const prop = body.querySelector<HTMLElement>('.mx-exhibit[data-piece]');
     this.piece = (prop?.dataset.piece as DisplayId | undefined) ?? format;
     this.frame = null;
     this.active = false;
     this.observer.observe(body);
-    const podium = body.querySelector<HTMLElement>('.mx-podium');
-    const lamps = podium?.dataset.lamps ?? prop?.dataset.lamps ??
-      body.querySelector<HTMLElement>('.mx-specimen[data-price]')?.dataset.price;
-    this.cabinet.podium(podium ? podium.classList.contains('is-lost') ? 'lost' : 'won' : null,
-      lamps === undefined ? null : Number(lamps));
+    this.cabinet.count = prop?.dataset.lamps === undefined ? null : Number(prop.dataset.lamps);
     const input = body.querySelector<HTMLInputElement>('input.mx-code');
     if (input && !this.wired.has(input)) {
       this.wired.add(input);
-      input.addEventListener('input', () => this.cabinet.podium(null, input.value.length));
+      input.addEventListener('input', () => { this.cabinet.count = input.value.length; });
     }
-    // Only public, single-card displays have a 3D counterpart. Sealed backs and
-    // other people's selections never create a request in the portrait cache.
-    const sheet = body.querySelector<HTMLElement>('.mx-specimen > div.mx-plate[data-specimen], .mx-inspect > div.mx-plate[data-specimen]');
-    const id = sheet?.dataset.specimen;
-    const card = id && this.d.factory && getCharacter(id);
-    this.focus(!!card && !!sheet!.closest('.mx-inspect'));
-    if (card && !sheet!.querySelector('.mx-exhibit')) {
-      const view = exhibit(card.name);
-      view.classList.add('mx-glass');
-      view.setAttribute('aria-label', 'Gira la lastra di ' + card.name);
-      view.title = 'Gira la lastra · trascina per ruotare';
-      sheet!.append(view);
-    }
-    this.load(card ? card.id : '');
     this.marker = body.querySelector<HTMLButtonElement>('.mx-exhibit:not(.mx-pocket)');
     if (this.marker) this.wire(this.marker);
     this.pocket = null;
-    if (!sheet && (body.matches('.mx-setup') || (body.matches('.mx-play') && body.querySelector('.mx-decision')))) {
-      // Narrow hands cannot fit the object between the cards. Reuse that same
-      // object in the headroom above the controls, only when it already fits.
+    if (body.matches('.mx-setup')) {
       this.pocket = body.querySelector<HTMLButtonElement>('.mx-pocket');
       if (!this.pocket) {
         this.pocket = exhibit(displayStyle(this.piece).name);
@@ -143,56 +107,19 @@ export class Exhibit {
     });
     marker.addEventListener('click', e => {
       if (this.dragged && e.detail > 0) return;
-      this.cabinet.rotate(this.printed ? Math.PI : isCalm() ? Math.PI / 2 : tau, false);
+      this.cabinet.rotate(isCalm() ? Math.PI / 2 : tau, false);
       this.frame = null;
-      if (this.printed) this.d.audio.play('card_inspect_flip', { volume: .43, rate: .76 });
-      else {
-        const { key, volume, rate } = cabinetCue[this.piece];
-        this.d.audio.play(key, { volume, rate });
-      }
+      const { key, volume, rate } = cabinetCue[this.piece];
+      this.d.audio.play(key, { volume, rate });
     });
-  }
-
-  private load(id: string) {
-    if (this.wanted === id) return;
-    this.wanted = id;
-    const job = ++this.printJob;
-    // Hide the previous framebuffer at once. The replacement texture might
-    // arrive on a later frame, especially when passing a tablet to the next seat.
-    if (this.printed) this.root.setAttribute('data-changing', '');
-    this.cabinet.print(null);
-    this.printed = '';
-    this.root.removeAttribute('data-card-camera');
-    const c = id && getCharacter(id);
-    if (!c) return;
-    this.d.factory.trim([c.imagePath]);
-    void this.d.factory.createReady(c).then(slab => {
-      if (job !== this.printJob || !this.root.isConnected) { slab.dispose(); return; }
-      this.printed = id;
-      this.cabinet.print(slab);
-      this.frame = null;
-    }).catch(() => {
-      if (job === this.printJob) this.wanted = '';
-    });
-  }
-
-  private focus(on: boolean) {
-    if (this.inspecting === on) return;
-    this.inspecting = on;
-    this.d.rm.setFocus(on);
   }
 
   suspend() {
-    this.hidden = true;
-    this.focus(false);
-    this.load('');
-  }
-
-  resume() {
-    this.hidden = false;
-    const target = this.root.querySelector<HTMLElement>('.mx-overlay:not([hidden]) .mx-dialog:is(.is-file,.is-pause)') ??
-      this.root.querySelector<HTMLElement>('.mx-page > :first-child');
-    if (target) this.mount(target, this.format);
+    this.stop();
+    this.observer.disconnect();
+    this.marker = this.pocket = null;
+    this.frame = null;
+    this.last = 0;
   }
 
   private stop(now?: number) {
@@ -212,15 +139,13 @@ export class Exhibit {
     const body = pocket.parentElement!;
     const { width, height } = this.d.rm.size;
     let room = 0;
-    const setup = body.classList.contains('mx-setup');
-    const narrow = setup ? width < 1190 : height > width && (width <= 740 || width <= height * .9);
-    if (narrow && !this.marker?.offsetWidth) {
+    if (width < 1190 && !this.marker?.offsetWidth) {
       // Neither relative positioning nor the absolute pocket affects offsetHeight.
       // Subtract both safe areas, leaving at least 16px around each side.
       const page = body.parentElement!;
       const style = getComputedStyle(page);
       const margin = Math.max(16, parseFloat(style.paddingTop), parseFloat(style.paddingBottom));
-      room = Math.floor(Math.min(width * (setup ? .67 : .53), height * (setup ? .32 : .224),
+      room = Math.floor(Math.min(width * .67, height * .32,
         height - body.offsetHeight - 2 * margin));
     }
     if (room < 102) {
@@ -238,19 +163,16 @@ export class Exhibit {
     const { width, height } = this.d.rm.size;
     this.fitPocket();
     const marker = this.pocket && !this.pocket.hidden ? this.pocket : this.marker;
-    const rect = (!this.wanted || this.printed) ? marker?.getBoundingClientRect() : undefined;
+    const rect = marker?.getBoundingClientRect();
     const show = !!(rect?.width && rect.height);
     this.visible = show && rect!.bottom > 0 && rect!.top < height;
-    const side = !!rect && !!this.printed && !this.inspecting && width >= 965 && height >= 570 &&
-      rect.left + rect.width / 2 >= rect.height * .93;
-    this.root.toggleAttribute('data-tray', side);
-    this.cabinet.display(this.visible, side);
+    this.cabinet.display(this.visible);
     this.root.toggleAttribute('data-ambient', !show);
     if (rect && rect.width && rect.height) {
       const area = this.d.rm.canvas.getBoundingClientRect();
       const page = this.root.parentElement!.getBoundingClientRect();
       const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
-      const span = this.printed ? Math.min(rect.height, rect.width * 1.6) * 1.48 : Math.min(rect.width, rect.height);
+      const span = Math.min(rect.width, rect.height);
       this.root.style.setProperty('--ox', (cx - page.left) + 'px');
       this.root.style.setProperty('--oy', (cy - page.top) + 'px');
       this.root.style.setProperty('--span', span + 'px');
@@ -267,14 +189,13 @@ export class Exhibit {
   }
 
   draw(now: number) {
-    if (this.hidden) this.resume();
     const f = this.frame ??= this.measure();
     const dt = this.last ? (now - this.last) * .001 : .016;
     this.last = now;
     const scene = this.cabinet;
     scene.quality(this.d.rm.quality);
     scene.select(this.piece);
-    if (this.gesture && this.visible && !this.inspecting) {
+    if (this.gesture && this.visible) {
       scene.gesture();
       this.gesture = false;
     }
@@ -293,19 +214,12 @@ export class Exhibit {
     }
     if (!this.lens) this.d.rm.render(scene.scene, scene.camera);
     this.root.toggleAttribute('data-depth', !!this.lens && !!this.d.sm.scene);
-    this.root.toggleAttribute('data-card-camera', !!this.printed);
-    this.root.removeAttribute('data-changing');
     if (!this.root.hasAttribute('data-lit')) this.root.setAttribute('data-lit', '');
   }
 
   dispose() {
-    this.printJob++;
-    this.focus(false);
     this.lens?.dispose();
     this.root.removeAttribute('data-depth');
-    this.root.removeAttribute('data-tray');
-    this.root.removeAttribute('data-card-camera');
-    this.root.removeAttribute('data-changing');
     this.observer.disconnect();
     this.cabinet.dispose();
     this.root.removeAttribute('data-lit');

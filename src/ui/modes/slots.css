@@ -1,15 +1,10 @@
-/* One rail on a wide table. On phones the active choices use four plus three large targets. */
 .mx-rail { width: min(100%, 1120px); text-align: left; }
-.mx-line, .mx-links, .mx-links > span { display: flex; align-items: center; gap: .6em; }
+.mx-line { display: flex; align-items: center; gap: .6em; }
 .mx-line { margin-bottom: 9px; justify-content: space-between; font-size: .99em; }
 .mx-line > b { overflow-wrap: anywhere; max-width: 42%; font-weight: 780; }
 .mx-line > b::before { content:''; display: inline-block; vertical-align: middle; margin-right: .64em; height: .6em; width: .6em; rotate:45deg; background:var(--label); border: 1px solid #ffdf97; }
 .mx-line .mx-aura, .mx-line .mx-count { flex: none; }
-.mx-links > span { overflow-wrap: anywhere; }
-.mx-links { flex: 1; justify-content: center; font-size: .84em; color: #b7e7c2; }
-.mx-links > span { gap: .24em; }
 .mx-count { font: 700 .88em/1.1 var(--type); color: var(--gold); }
-.mx-links:empty::after { content:''; width: 100%; height: 1px; background: linear-gradient(90deg, #ab885482, #edc68035); }
 .mx-aura { display: flex; align-items: center; gap: .3em; font-weight: 720; font-size: .9em; color: #ffda7c; }
 .mx-cell__trained { display: grid; place-items: center; position: absolute; left: 3px; bottom: 1.8em; padding: 2px; color: var(--ink); background: #ffda7c; border-radius: 50%; }
 .mx-cell__trained .va-ico { width: .9em; height: .9em; }
@@ -162,8 +157,6 @@ button.mx-cell .mx-cell__empty::after { left: auto; right: 12%; }
   .mx-rail.is-small .mx-well-dial { font-size: 14px; }
   .mx-cell__empty::after, .mx-cell__empty::before { display:none; }
   .mx-slots { gap: 4px; }
-  .mx-links { flex-wrap: wrap; gap: .15em .55em; }
-  .mx-links .va-ico { width: 1em; }
   .mx-cell, .mx-rail.is-small .mx-cell { border-radius: 5px; font-size: clamp(10px,2.4vw,14px); height: clamp(88px, 17vw, 110px); }
   .mx-rail.is-small .mx-cell { height: clamp(75px, 14vw, 95px); }
   .mx-cell .mx-cat, .mx-rail.is-small .mx-cell .mx-cat { flex-direction: column; font-size: 1em; gap: 2px; padding: 3px 0; }

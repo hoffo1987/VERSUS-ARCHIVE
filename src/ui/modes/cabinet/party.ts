@@ -251,7 +251,8 @@ export function throne(k: Workshop) {
     lozenge(gem, k.lamp, .053, .092, 0, 0, 0);
     k.animate((t, m, _, action) => {
       const pulse = wave(t * 2.77 - i * .892 + tau * ease(action));
-      gem.scale.setScalar(.412 + .538 * pulse ** 2 + .141 * m);
+      const idle = .412 + .538 * pulse ** 2 + .141 * m;
+      gem.scale.setScalar(k.result === null ? idle : i+3 < k.result ? .65 + .35 * pulse ** 2 + .141 * m : .18 + .12*pulse);
     });
     if (i === -2 || i === 2) k.glint(blade, 0, h - .162, .102, .47, i < 0 ? 1.18 : 2.729);
   }

@@ -1,3 +1,5 @@
+import type { InspectController } from '../../game/InspectController';
+import { Pickup } from './board/Pickup';
 import type { DirectorDeps } from '../../game/MatchDirector';
 import type { SynergyEngine } from '../../game/SynergyEngine';
 import { markUnsealed } from '../../game/archiveRecord';
@@ -18,14 +20,16 @@ import { isCalm } from '../hud/motion';
 import { ACCESS, CATALOG, SECTIONS } from './catalog';
 import { tableCue } from './cues';
 import { diagram } from './diagrams';
-import { actions, band, button, exhibit, identity, info, over, pad, pill, plate, primary, tiny, title } from './kit';
+import { actions, band, button, info, over, pad, primary, tiny } from './kit';
 import { Lobby, type LobbyHost } from './Lobby';
 import { Play, type PlayHost } from './Play';
-import { finale, logbook, scoreboard, viewer } from './reports';
+import { logbook, scoreboard } from './reports';
+import { Tabletop } from './board/Tabletop';
+import { prints } from './board/prints';
 import { Stage } from './Stage';
 import { Exhibit } from './cabinet/Exhibit';
 import { Motion, type Screen } from './Motion';
-import { counterfoil, lights, signet } from './signet';
+import { counterfoil, signet } from './signet';
 import './modes.css';
 
 const SPEED = 'va.formats.fast';
@@ -42,16 +46,17 @@ export class ModeApp implements LobbyHost, PlayHost {
   private readonly root = h('div', 'mx');
   private readonly page = h('div', 'mx-page', { 'data-interactive': '', tabindex: -1 });
   private readonly stage: Stage;
+  private table: Tabletop | null = null;
   private exhibit: Exhibit | null = null;
   private readonly lobby = new Lobby(this);
   private readonly abort = new AbortController();
-  private readonly motion = new Motion(this.root,this.abort.signal);
+  private readonly motion = new Motion();
   private view: Play | null = null;
   private decision = '';
   private unlocked = '';
   private modal: HTMLElement | null = null;
   private focus: HTMLElement | null = null;
-  private bookmark?: { sheet: HTMLElement; focus: HTMLElement | null; scroll: number; revision: string };
+  private pickup?: Pickup;
   private bots = new Set<number>();
   private timer: number | null = null;
   private seen = 0;
@@ -67,7 +72,7 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   /** The stage takes the entire 3D surface during entrances and replays. */
   get coversTable(): boolean {
-    return !this.stage.busy || this.stage.el.classList.contains('is-quick');
+    return !this.stage.busy && !this.game;
   }
 
   get frameInterval(): number {
@@ -75,7 +80,13 @@ export class ModeApp implements LobbyHost, PlayHost {
   }
 
   drawCabinet(now: number): boolean {
-    if (this.stage.busy || !this.exhibit || this.disposed) return false;
+    if (this.disposed) return false;
+    if (this.stage.busy || this.game) {
+      this.pickup?.frame();
+      this.table?.frame(now);
+      return false;
+    }
+    if (!this.exhibit) return false;
     try {
       this.exhibit.draw(now);
       return true;
@@ -90,9 +101,10 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   constructor(
     private readonly d: DirectorDeps,
-    synergy: SynergyEngine,
+    private readonly synergy: SynergyEngine,
     readonly leave: () => void,
     readonly classic: () => void,
+    private readonly inspect: InspectController,
     invitation?: string | SeatTicket,
   ) {
     this.stage = new Stage(d, synergy);
@@ -132,7 +144,10 @@ export class ModeApp implements LobbyHost, PlayHost {
     if (this.disposed) return;
     this.disposed = true;
     this.abort.abort();
+    this.pickup?.dispose();
     this.exhibit?.dispose();
+    this.table?.dispose();
+    this.table = null;
     this.clearTimer();
     this.stage.destroy();
     this.cancelRoom();
@@ -151,6 +166,7 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   private onKey(e: KeyboardEvent): void {
     if (this.disposed || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element)?.closest?.('.va-audio, .va-settings')) return;
+    if (this.pickup) return this.pickup.key(e);
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -163,7 +179,20 @@ export class ModeApp implements LobbyHost, PlayHost {
       else this.lobby.index();
       return;
     }
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.target instanceof HTMLElement && e.target.classList.contains('mt-strip') &&
+        ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const strip = e.target;
+      if (e.key === 'Home') strip.scrollLeft = 0;
+      else if (e.key === 'End') strip.scrollLeft = strip.scrollWidth;
+      else {
+        const step = strip.querySelector<HTMLElement>('.mx-score')?.offsetWidth ?? 104;
+        strip.scrollLeft += (step + 7) * (e.key === 'ArrowRight' ? 1 : -1);
+      }
+      return;
+    }
     if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       return;
@@ -201,6 +230,21 @@ export class ModeApp implements LobbyHost, PlayHost {
     if (e.repeat || this.modal || this.stage.busy || !this.game) return;
     const k = e.key.toLowerCase();
     if (k === 's') return this.book();
+    if (k === 'i') {
+      const current = this.table?.underPointer;
+      if (current) this.see(current);
+      else this.page.querySelector<HTMLButtonElement>(shortcut('inspect'))?.click();
+      return;
+    }
+    if (['arrowleft','arrowright'].includes(k)) {
+      const choices = [...this.page.querySelectorAll<HTMLButtonElement>('[data-card][aria-pressed]')];
+      const i = choices.findIndex(o => o.getAttribute('aria-pressed') === 'true');
+      if (choices.length) {
+        e.preventDefault();
+        choices[(i + (k === 'arrowright' ? 1 : -1) + choices.length) % choices.length]!.click();
+      }
+      return;
+    }
     if (k === '?') return this.rules(this.game.options.format);
     const slot = Number(k) - 1;
     let selector = '';
@@ -224,8 +268,19 @@ export class ModeApp implements LobbyHost, PlayHost {
     const focused = document.activeElement as HTMLElement | null;
     const attr = focused && this.page.contains(focused) && preserve ? [...focused.attributes].find((a) => ['data-format','data-mx','data-card','data-slot','data-boss'].includes(a.name)) : null;
     const def = body.querySelector('.mx-exhibit[data-piece="access"]') ? ACCESS : CATALOG[format];
-    const screen: Screen = this.game ? (this.game.end ? 'final' : body.querySelector('.mx-curtain') ? 'private' : 'play') : this.lobby.view;
-    this.motion.take(this.page, screen);
+    const screen: Screen = this.game ? (this.game.end ? 'final' : body.hasAttribute('data-handover') ? 'private' : 'play') : this.lobby.view;
+    if (!this.game) {
+      this.table?.dispose();
+      this.table = null;
+      this.root.removeAttribute('data-table');
+    } else {
+      this.motion.clear();
+      if (!this.root.hasAttribute('data-table')) {
+        this.exhibit?.suspend();
+        this.root.setAttribute('data-table','');
+        for (const k of ['ambient','lit','depth']) delete this.root.dataset[k];
+      }
+    }
     this.root.dataset.format = format;
     this.root.dataset.view = screen;
     this.root.style.setProperty('--tone', def.ink);
@@ -235,8 +290,10 @@ export class ModeApp implements LobbyHost, PlayHost {
     }
     this.page.replaceChildren(body);
     this.page.scrollTop = scroll;
-    this.exhibit?.mount(body,format,this.decision);
-    this.motion.stage(body, screen, format, CATALOG[format].section, this.decision);
+    if (!this.game) {
+      this.exhibit?.mount(body,format);
+      this.motion.stage(body, screen, format, CATALOG[format].section);
+    }
     if (attr) this.page.querySelector<HTMLElement>('[' + attr.name + '="' + CSS.escape(attr.value) + '"]')?.focus({ preventScroll: true });
     else if (!preserve && !this.modal && !document.activeElement?.closest('.va-audio')) this.page.focus({ preventScroll: true });
   }
@@ -244,9 +301,6 @@ export class ModeApp implements LobbyHost, PlayHost {
   private overlay(label: string, content: HTMLElement): void {
     this.motion.clear();
     this.clearTimer();
-    if (this.modal?.querySelector('.mx-book') && content.classList.contains('mx-inspect')) {
-      this.bookmark = { sheet: this.modal, focus: this.focus, scroll: this.modal.scrollTop, revision: this.revision() };
-    }
     const active = document.activeElement as HTMLElement | null;
     this.modal?.remove();
     this.focus = active;
@@ -260,11 +314,8 @@ export class ModeApp implements LobbyHost, PlayHost {
         h('div', 'mx-imprint', null, over(label), h('h2', '', null, def.name)),
         counterfoil(this.game), close);
       if (isMenu) {
-        card.classList.add('is-pause');
-        const seal = exhibit(def.name, def.interaction);
-        const current = this.page.firstElementChild as HTMLElement | null;
-        if (current?.dataset.opponent) card.dataset.opponent = current.dataset.opponent;
-        card.append(seal, h('section', 'mx-console', null, head, content));
+        card.classList.add('mt-pause');
+        card.append(head,content);
       } else {
         card.classList.add('is-wide');
         const dividers = content.querySelector('.mx-dividers');
@@ -285,30 +336,16 @@ export class ModeApp implements LobbyHost, PlayHost {
     this.modal = wrap;
     this.root.append(wrap);
     if (content.classList.contains('mx-instructions')) this.motion.diagram(content);
-    if (content.classList.contains('mx-inspect')) card.classList.add('is-file');
-    if (card.matches('.is-file,.is-pause')) this.exhibit?.resume();
     this.page.inert = true;
     close.focus({ preventScroll: true });
     this.d.audio.play('ui_panel_open', { volume: 0.54 });
   }
 
   private dismiss(redraw = true): void {
-    const projected = !!this.modal?.querySelector('.is-file,.is-pause');
+    this.pickup?.dispose();
+    this.pickup = undefined;
     this.modal?.remove();
-    const mark = this.bookmark;
-    this.bookmark = undefined;
-    if (mark && redraw && mark.revision === this.revision()) {
-      this.modal = mark.sheet;
-      this.root.append(mark.sheet);
-      mark.sheet.scrollTop = mark.scroll;
-      this.focus?.focus({ preventScroll: true });
-      this.focus = mark.focus;
-      this.exhibit?.resume();
-      return;
-    }
-    if (mark) this.focus = mark.focus;
     this.modal = null;
-    if (projected) this.exhibit?.resume();
     this.page.inert = false;
     this.focus?.focus({ preventScroll: true });
     this.focus = null;
@@ -323,9 +360,16 @@ export class ModeApp implements LobbyHost, PlayHost {
     if (cfg.allIn && f !== 'allin') rules.push(...CATALOG.allin.rules.slice(1));
     if (cfg.comeback && f !== 'comeback') rules.push(...CATALOG.comeback.rules.slice(1));
     if (!['bank','king'].includes(f)) rules.push('Carte della stessa serie o con tag comuni ottengono bonus fino a +12. Il Capitano aiuta le altre sei categorie.');
+    if (!['bank','king'].includes(f)) {
+      const swap = ['box','thrones','auction'].includes(f) ? '' : ' Per scambiare, scegli due carte e premi Scambia.';
+      rules.push('Trascina una carta sulla categoria, oppure selezionala e tocca la sede.' + swap);
+    }
+    rules.push('Tieni premuta una carta scoperta o fai clic destro per esaminarla. Trascina il modello centrale per ruotarlo.');
     const keys = [f === 'bank' ? ['A / B', 'Vota'] : f === 'king' ? ['1–3', 'Scegli carta'] : ['1–7', 'Slot']];
+    if (['market','thrones','pairs','king','raid','puzzle','survival'].includes(f)) keys.push(['← →','Carta']);
+    keys.push(['I','Fascicolo']);
     if (['allin','comeback','raid','survival'].includes(f)) keys.push(['R', 'Cambia']);
-    if (def.section === 'versus' || f === 'pairs' || f === 'auction') keys.push(['P', 'Passa']);
+    if (def.section === 'versus' && f !== 'box' || f === 'pairs' || f === 'auction' || cfg.allIn || cfg.comeback) keys.push(['P', 'Passa']);
     keys.push(['S', 'Registro'], ['Esc', 'Menu'], ['Spazio', 'Salta']);
     this.overlay(def.name, h('section', 'mx-instructions', null,
       h('div','mx-manual-head',null,signet(f),h('div','',null,over(SECTIONS[def.section]),info(def.line))),
@@ -337,18 +381,26 @@ export class ModeApp implements LobbyHost, PlayHost {
   }
 
   see(c: Card, placement?: string): void {
-    this.overlay('Fascicolo', h('div', 'mx-inspect', null, plate(c, { big: true }),
-      h('div','mx-file-copy',null,
-        over('Archivio   /   Nº ' + String(c.serial).padStart(3,'0')),identity(c),
-        h('p','mx-quote',null,c.tagline),
-        placement ? h('div','mx-secrecy',null,icon('archive'),info(placement)) :
-          h('div','mx-secrecy',null,icon('lock'),info('Voti sigillati fino allo scontro.')),
-        h('div','mx-turn-note',null,icon('orbit'),'Trascina per ruotare o tocca per girare.'),
-        primary('Guarda l’entrata', () => this.present(c, [], false, true), 'play','watch-intro'))));
+    const table = this.table, g = this.game;
+    if (!table || !g || this.pickup || this.stage.busy || this.disposed) return;
+    this.clearTimer();
+    const before = this.revision();
+    const pickup: Pickup = this.pickup = new Pickup(this.inspect,this.d.hud,this.root,watch => {
+      if (this.pickup !== pickup) return;
+      this.pickup = undefined;
+      pickup.dispose();
+      if (this.disposed || this.game !== g) return;
+      if (before !== this.revision()) {
+        this.dismiss(false);
+        this.update(true);
+      } else if (watch) this.present(c,[],false,true,undefined,() => this.see(c,placement));
+      else if (!this.modal && (this.room || this.bots.has(this.seat))) this.update(true);
+    });
+    void pickup.take(table,c,!!g.end,placement);
   }
 
   book(): void {
-    if (this.game) this.overlay('Registro della partita', logbook(this.game, this.replay, this.reviewCard, true));
+    if (this.game) this.overlay('Registro della partita', logbook(this.game, this.replay, this.reviewCard));
   }
 
   private exitMenu(): void {
@@ -392,6 +444,7 @@ export class ModeApp implements LobbyHost, PlayHost {
     this.cancelRoom();
     this.bots.clear();
     const r = this.room = new TableRoom();
+    let displayed = '';
     r.onChange = () => {
       if (this.disposed || this.room !== r) return;
       if (r.error && this.game && !this.game.end) {
@@ -404,7 +457,15 @@ export class ModeApp implements LobbyHost, PlayHost {
         else this.lobby.waiting(r);
       } else if (this.game !== r.game) {
         this.start(r.game, r.game.log.length > 0);
-      } else if (!this.stage.busy) this.update(true);
+        displayed = this.revision();
+      } else if (!this.stage.busy) {
+        // A room also sends synchronisation entries with no change to the
+        // visible match. Never interrupt a gesture or a replay for those.
+        const next = this.revision();
+        if (next === displayed) return;
+        displayed = next;
+        this.update(true);
+      }
     };
     init(r);
   }
@@ -449,7 +510,7 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   send(m: Move): void {
     const g = this.game;
-    if (!g || this.disposed || this.stage.busy || this.modal || this.masked || this.bots.has(this.seat)) return;
+    if (!g || this.disposed || this.stage.busy || this.modal || this.pickup || this.masked || this.bots.has(this.seat)) return;
     if (this.room) {
       this.room.submit(m);
       return;
@@ -503,14 +564,15 @@ export class ModeApp implements LobbyHost, PlayHost {
   }
 
   private replay = (bouts: Bout[], league?: Auction) => this.present(null, bouts, false, true, league);
-  private reviewCard = (card: Card, placement: string) => this.see(card, placement);
+  private reviewCard = (card: Card, placement?: string) => this.see(card, placement);
 
   private revision(): string {
-    return [this.game?.log.length, this.room?.client.length, this.room?.client.status,
-      this.room?.offline.join(), this.room?.error, this.room?.pendingMove, this.room?.votes.size].join('/');
+    const r = this.room;
+    return JSON.stringify([this.game?.log.length,r?.epoch,r?.seat,r?.client.status,
+      r?.offline,r?.error,r?.pendingMove,r?.votes.size]);
   }
 
-  private present(c: Card | null, bouts: Bout[], fast: boolean, manual = false, league?: Auction): void {
+  private present(c: Card | null, bouts: Bout[], fast: boolean, manual = false, league?: Auction, reopen?: () => void): void {
     const g = this.game!;
     this.clearTimer();
     // Keep an expanded fixture, chapter or profile where the player left it. The room
@@ -521,17 +583,24 @@ export class ModeApp implements LobbyHost, PlayHost {
     if (modal) modal.hidden = true;
     this.motion.clear();
     this.exhibit?.suspend();
+    const table = this.table, restore = table?.bookmark();
+    const teams = g.kind === 'versus' || g.kind === 'raid' || g.kind === 'survival' ? g.teams : [];
+    const placed = !manual && ['put','take','swap','return'].includes(g.log.at(-1)?.move.t ?? '');
+    if (table) {
+      if (!manual && teams.length && (!fast || placed)) table.background(teams);
+      else table.suspend();
+    }
     this.page.hidden = true;
-    void this.stage.show(c, bouts, fast, g.options.format, league).then(() => {
+    void this.stage.show(c, bouts, fast, g.options.format, league, table, placed && !!table && !!teams.length).then(() => {
       if (this.disposed || this.stage.busy) return;
       this.page.hidden = false;
       if (this.game !== g) return;
       if (manual && before === this.revision()) {
-        const def = CATALOG[g.options.format];
         if (modal) modal.hidden = false;
         if (previous?.isConnected) previous.focus({ preventScroll: true });
-        this.d.hud.formatTitle(g.end ? 'Verdetto' : g.names[this.seat] ?? def.name, def.name, def.accent);
         this.music(g);
+        restore?.();
+        reopen?.();
         return;
       }
       if (modal) this.dismiss(false);
@@ -546,7 +615,7 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   private update(preserve = false): void {
     const g = this.game;
-    if (!g || this.disposed || this.stage.busy || this.modal || this.formatting) return;
+    if (!g || this.disposed || this.stage.busy || this.modal || this.pickup || this.formatting) return;
     this.clearTimer();
     if (this.advance(g)) return;
     const seat = this.seat;
@@ -556,17 +625,12 @@ export class ModeApp implements LobbyHost, PlayHost {
       this.view = new Play(this);
       this.decision = key;
     }
-    const def = CATALOG[g.options.format];
     if (g.end && !this.ended) {
       this.ended = true;
       this.d.audio.play(g.verdict?.success === false ? 'ui_denied' : 'match_victory', { volume: 0.65 });
     }
     this.music(g);
-    if (changed) {
-      this.d.hud.formatTitle(g.end ? 'Verdetto' : g.names[seat] ?? def.name, def.name, def.accent);
-      this.d.sm.setTurn(!g.end && g.kind === 'versus' ? g.active : null);
-    }
-    this.paint(preserve && !changed);
+    this.paint(preserve && !changed,!!this.room && !changed && preserve);
     if (!g.end && this.bots.has(seat) && !this.room) {
       this.timer = window.setTimeout(() => {
         if (g !== this.game || this.disposed || this.modal || this.stage.busy || this.decision !== key) return;
@@ -577,57 +641,52 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   refresh(): void { this.paint(true); }
 
-  private paint(preserve: boolean): void {
+  private paint(preserve: boolean, remote = false): void {
     if (!this.game || this.disposed) return;
     this.formatting = true;
     const g = this.game;
     const net = this.room;
     const seat = this.seat;
-    const def = CATALOG[g.options.format];
-    const nav = h('header', 'mx-toolbar', null, tiny('Menu', () => this.exitMenu(), 'menu', 'menu'),
-      signet(g.options.format),
-      h('div', 'mx-breadcrumb', null, over(SECTIONS[def.section]), h('b', '', null, def.name)),
-      lights(g),
-      button(this.fast ? 'Rapido' : '3D', () => { this.toggleSpeed(); this.refresh(); },
-        this.fast ? 'bolt' : 'play', 'mx-speed', 'speed'),
-      tiny('Regole', () => this.rules(g.options.format), 'help', 'guide'),
-      tiny('Registro', () => this.book(), 'archive', 'book'));
-    const speed = nav.querySelector<HTMLButtonElement>(shortcut('speed'))!;
-    speed.title = this.fast ? 'Attiva gli scontri 3D' : 'Attiva i duelli rapidi';
-    speed.setAttribute('aria-label', speed.title);
+    const cpu = this.bots.has(seat);
+    const watching = !g.end && (cpu || !g.waiting.includes(seat) || !!net?.pendingMove || !!net && net.client.status !== 'online');
+    const who = net && !watching ? 'Tocca a te' : g.waiting.length > 1 && watching ? 'Scelte segrete' : 'Tocca a ' + g.names[g.waiting[0] ?? 0];
+    const vote = net?.votes.has(seat) ? 'Pronti ' + net.votes.size + '/' + g.names.length : '';
+    const pos = this.view!.render(g, {
+      seat, who, progress: progress(g), watching, sent: !!net?.pendingMove,
+      unlock: !watching && this.masked ? () => { this.unlocked = this.decision; this.update(); } : undefined,
+      again: this.rematch, index: () => this.index(), vote: net?.error ? 'Stanza chiusa' : vote, replay: this.replay,
+    });
+    const body = prints(pos,{
+      see: (c, place) => this.see(c,place), pause: () => this.exitMenu(), guide: () => this.rules(g.options.format),
+      book: () => this.book(), fast: this.fast, speed: () => { this.toggleSpeed(); this.refresh(); },
+    },g.phase);
+    const head = body.querySelector<HTMLElement>('.mt-header')!;
     const network = net ? h('div', 'mx-net', { role: 'status' }, icon('globe'),
-      h('b', '', null, net.code), g.names[seat],
+      h('b', '', null, net.code), h('em','',null,g.names[seat]),
       h('span', net.error || net.client.status !== 'online' || net.offline.length ? 'is-pending' : '', null,
         net.error || (net.client.status !== 'online' ? 'Riconnessione…' : net.offline.length ? 'Offline · ' + net.offline.join(', ') : 'Connesso'))) : null;
-    const body = h('div', 'mx-play', null, nav, network, this.saveFailed && info('Salvataggio non disponibile su questo dispositivo.'));
-    if (g.end) {
-      const vote = net?.votes.has(seat) ? 'Pronti ' + net.votes.size + '/' + g.names.length : '';
-      body.append(finale(g, this.replay, this.reviewCard, this.rematch, () => this.index(), net?.error ? 'Stanza chiusa' : vote));
-    } else {
-      const cpu = this.bots.has(seat);
-      const watching = cpu || !g.waiting.includes(seat) || !!net?.pendingMove || !!net && net.client.status !== 'online';
-      const waiting = g.waiting;
-      const who = net && !watching ? 'Tocca a te' : waiting.length > 1 && watching ? 'Scelte segrete' : 'Tocca a ' + g.names[waiting[0]!];
-      body.append(h('div', 'mx-state', null,
-        h('div', 'mx-turn', null, h('b', '', null, who), pill(progress(g))), scoreboard(g)));
-      if (watching) body.append(viewer(g, !!net?.pendingMove, () => this.book()));
-      else if (this.masked) {
-        body.append(h('section', 'mx-curtain', null, exhibit(def.name),
-          h('div','mx-private',null, h('div','mx-secrecy',null,icon('lock'),over('Scelta privata')),
-            title('Passa a ' + g.names[seat], 'Solo chi gioca deve guardare lo schermo.'),
-            primary('Sono ' + g.names[seat], () => { this.unlocked = this.decision; this.update(); }, 'eye', 'unseal'))));
-      } else body.append(this.view!.render(g, seat));
-      if (g.kind === 'king') {
-        const order = g.phase === 'attack' ? g.queue.slice(1) : g.queue;
-        const names = order.map((p) => g.names[p]);
-        body.append(h('footer', 'mx-ticker mx-queue', null, icon('crown'),
-          h('b', '', null, 'Prossimi sfidanti'), names.join('  →  ')));
-      } else if (g.kind !== 'bank' && g.feed[0] && !['result', 'return', 'raise', 'call', 'report', 'reward'].includes(g.phase)) {
-        body.append(h('footer', 'mx-ticker', { role: 'status' }, icon('dot'), g.feed[0]));
-      }
-    }
+    if (network) head.append(network);
+    if (this.saveFailed) head.append(info('Salvataggio non disponibile su questo dispositivo.'));
+    if (['bank','king','auction','thrones'].includes(g.kind) && !pos.private) {
+      const strip = scoreboard(g);
+      strip.classList.add('mt-strip');
+      strip.setAttribute('role','group');
+      strip.setAttribute('aria-label',g.kind==='king' && !g.end ? 'Campione, sfidanti in ordine di turno e punteggi' : 'Punteggi dei partecipanti');
+      strip.dataset.follow = String(g.verdict?.winners[0] ?? (g.waiting.includes(seat) ? seat : g.waiting[0] ?? g.actor));
+      head.append(strip);
+    } else if (pos.event) head.append(h('div','mt-event',{role:'status'},pos.event));
     const key = [g.kind,g.phase,seat,g.step].join('/');
+    // Another ballot may arrive during a local drag or between pointerdown
+    // and pointerup. Update the public register, never rebuild that hand.
+    if (remote && this.table && key === this.zone && !watching && !g.end && this.table.tally(pos,body)) {
+      this.formatting = false;
+      return;
+    }
     this.show(body, g.options.format, preserve || key === this.zone && !!net);
+    if (this.d.sm.scene) {
+      this.table ??= new Tabletop(this.d,this.synergy,this.root,this.reviewCard);
+      this.table.show(pos,body);
+    }
     this.zone = key;
     this.formatting = false;
   }

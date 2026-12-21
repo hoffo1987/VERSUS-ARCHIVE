@@ -7,25 +7,6 @@ export function rivet(k: Workshop, p: T.Object3D, x: number, y: number, z: numbe
   ball(p, k.bright, radius, x, y, z + .01, 1, .48);
 }
 
-/** A second, smaller seat projects from the plinth during single-card deals.
- * The raised bearing leaves the team label clear of its reflective lip. */
-export function sideTray(k: Workshop) {
-  const arm = k.pivot(k.root, -1.57, -.942, .214);
-  box(arm, k.black, 1.15, .12, .56, .53, -.379);
-  box(arm, k.gold, 1.13, .04, .57, .53, -.356);
-  drum(arm, k.iron, .277, .19, 0, -.244, 0, .318, 36);
-  drum(arm, k.gold, .322, .036, 0, -.309, 0, .322, 36);
-  rim(arm, k.bronze, .293, .021, -.224);
-  drum(arm, k.bronze, .641, .165, 0, -.093, 0, .54, 72);
-  drum(arm, k.iron, .651, .067, 0, -.051, 0, .65, 72);
-  drum(arm, k.lacquer, .609, .032, 0, -.018, 0, .633, 72);
-  rim(arm, k.bright, .635, .013, -.01);
-  rim(arm, k.bronze, .547, .009, -.002);
-  rim(arm, k.gold, .648, .012, -.075);
-  arm.visible = false;
-  return arm;
-}
-
 export function keyhole(k: Workshop, p: T.Object3D, r: number, x: number, y: number, z: number) {
   const key = group(p, x, y, z);
   key.scale.setScalar(r);

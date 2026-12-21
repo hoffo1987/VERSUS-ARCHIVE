@@ -14,5 +14,4 @@
 
 @import './props.css';
 @import './binding.css';
-
-.mx[data-changing] .mx-page, .mx[data-changing] .mx-overlay { background-color: #111214 !important; }
+@import './board/tabletop.css';

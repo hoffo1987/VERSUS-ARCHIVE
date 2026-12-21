@@ -1,5 +1,5 @@
 /* Brass casings for the controls, the invitation desk and the final honours. */
-.mx-options, .mx-room, .mx-dialog, .mx-prize-plaque, .mx-private, .mx-book {
+.mx-options, .mx-room, .mx-dialog, .mx-book {
   --pin: radial-gradient(circle at center, #f8dc9c 0 1px, #775631 2px, #140e099c 3px, transparent 3.5px);
   --pins: var(--pin) left top/20px 20px no-repeat, var(--pin) right top/20px 20px no-repeat,
     var(--pin) left bottom/20px 20px no-repeat, var(--pin) right bottom/20px 20px no-repeat;
@@ -59,7 +59,6 @@
 }
 .mx-options .mx-name .mx-input { min-width: 0; padding-inline: .75em; }
 .mx-unit { border-bottom: 2px solid var(--brass); line-height: 1.6; font-weight: 850; }
-.mx-options .mx-identity { justify-content: start; }
 .mx-bosses button { color: var(--paper-2); border-radius: 4px; background: var(--key); transition: translate .24s var(--ease-out); }
 .mx-bosses .mx-face { border-radius: 3px; border: 1px solid #e8c27077; }
 .mx-bosses button.is-picked { box-shadow: 0 2px var(--brass-edge); color: var(--ink); border-color: var(--gold); background: var(--label); }
@@ -88,43 +87,13 @@
   position: relative;
 }
 .mx-preview-case .mx-exhibit { width: 100%; aspect-ratio: 1; }
-.mx-preview-case .mx-orbit, .mx-podium .mx-orbit, .mx-curtain .mx-orbit { display: none; }
+.mx-preview-case .mx-orbit { display: none; }
 .mx-preview-case .mx-over { padding: .47em 1.04em; font-weight: 800; border-radius: 3px; background: var(--label); color: var(--ink); box-shadow: var(--lift); }
 .mx[data-lit] .mx-setup .mx-columns { grid-template-columns: minmax(0, .85fr) minmax(0,1.07fr) minmax(0,1.14fr); gap: clamp(13px,1.76vw,33px); }
 .mx[data-lit] .mx-setup .mx-options { min-height: min(52dvh, 598px); }
 .mx-options .mx-tabs.mx-pairtabs { gap: 4px; padding: 4px; }
 .mx-options .mx-tabs.mx-pairtabs .mx-btn { padding-inline: .27em; }
 .mx-pairtabs .mx-btn.is-picked::after { display:none; }
-.mx-private, .mx-prize-plaque {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(10px,1.83dvh,22px);
-  padding: clamp(20px,3vw,54px);
-  text-align: center;
-}
-.mx-curtain, .mx-podium {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  gap: 4vw;
-  margin: 0;
-  padding-block: var(--space);
-}
-.mx-private { flex: 0 1 555px; min-height: min(33dvh, 380px); }
-.mx-private h2 { font-size: clamp(25px,3.8vw,52px); }
-.mx-private .mx-head p { margin-block: .4em; }
-.mx-secrecy { display: inline-flex; gap: .46em; align-items: center; color: var(--accent); }
-.mx-curtain .mx-exhibit { width: min(46%, 55dvh); aspect-ratio: 1; flex: none; }
-.mx-podium { gap: min(3vw,36px); }
-.mx-prize-plaque { flex: 1; padding-block: clamp(19px,2.95dvh,46px); }
-.mx-prize-plaque .mx-end-title { padding: 0; gap: 1em; }
-.mx-prize-plaque .mx-end-title .va-ico { color: var(--gold); filter: drop-shadow(0 3px 0 #825c37); }
-.is-lost .mx-end-title .va-ico { color: var(--paper-2); filter: none; }
-.mx-prize-plaque .mx-place.is-gold { background: var(--label); }
-.mx-podium .mx-exhibit { width: min(31%, 35dvh); aspect-ratio: 1; flex: none; }
 .mx-book { margin-top: 0; padding: clamp(15px,2vw,26px); }
 .mx-dialog .mx-book { padding: 0; background: none; border: none; box-shadow: none; }
 @media (max-width: 1189px) {
@@ -134,27 +103,18 @@
 }
 @media (max-width: 740px) {
   .mx[data-lit] .mx-setup .mx-columns { grid-template-columns: 1fr; }
-  .mx-room-frame, .mx-curtain, .mx-podium { flex-direction: column; gap: 12px; }
-  .mx-curtain { padding-block: 0; }
+  .mx-room-frame { flex-direction: column; gap: 12px; }
   .mx-room-frame { flex: none; }
-  .mx-curtain .mx-private { flex: none; min-height: 0; width: min(100%, 470px); }
-  .mx-curtain .mx-exhibit { width: min(79%, 34dvh); }
   .mx-room-frame .mx-exhibit { width: min(62%, 27dvh); }
   .mx-room .mx-lobby-head { padding-right: 0; }
   .mx-room-frame .mx-orbit { display:none; }
-  .mx-podium .mx-exhibit { width: min(56%, 23dvh); }
-  .mx-prize-plaque { padding: 18px 13px; width: 100%; }
   .mx-book { padding: 14px 6px; border: none; box-shadow: none; background: transparent; }
   .mx-setup > .mx-actions { gap: 9px; }
   .mx-setup > .mx-actions .mx-btn { padding-inline: .88em; min-width: 0; }
 }
 @media (max-height: 540px) and (min-width: 610px) {
-  .mx-room-frame, .mx-curtain, .mx-podium { flex-direction: row; gap: 18px; }
+  .mx-room-frame { flex-direction: row; gap: 18px; }
   .mx-room-frame .mx-exhibit { width: min(35%, 55dvh); }
-  .mx-curtain .mx-private { flex: 1; }
-  .mx-curtain .mx-exhibit { width: min(34%, 52dvh); }
-  .mx-podium .mx-exhibit { width: min(25%, 45dvh); }
-  .mx-private,.mx-prize-plaque { padding-block: 14px; gap: 9px; }
 }
 
 /* Latching switches for independent rules, distinct from a single choice. */

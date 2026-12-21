@@ -10,8 +10,11 @@ import { h } from '../hud/dom';
 import { isCalm } from '../hud/motion';
 import { CAT_WORDS } from '../hud/vocab';
 import { button, over } from './kit';
-import { battleLine } from './reports';
-import { coronation, matchday, raidMeter } from './highlights';
+import { raidMeter } from './highlights';
+import type { Tabletop } from './board/Tabletop';
+import type { Position } from './board/position';
+import { prints } from './board/prints';
+import { instantResult, leagueDay } from './board/highlights';
 import { CATALOG } from './catalog';
 import { signet } from './signet';
 
@@ -44,7 +47,7 @@ export class Stage {
     this.el.remove();
   }
 
-  async show(entrance: Card | null, bouts: Bout[], fast: boolean, format: Format, league?: Auction): Promise<void> {
+  async show(entrance: Card | null, bouts: Bout[], fast: boolean, format: Format, league?: Auction, table?: Tabletop | null, landing = false): Promise<void> {
     this.cancel();
     if (!this.alive || (!entrance && !bouts.length && !league)) return;
     const { audio, factory, hud, sm, vfx, music } = this.d;
@@ -64,6 +67,8 @@ export class Stage {
       this.stop = this.next = null;
       this.el.hidden = true;
       this.el.replaceChildren();
+      this.el.classList.remove('is-quick');
+      table?.suspend();
       this.d.entrance.skipActive();
       stage.reset();
       this.synergy.clear();
@@ -103,7 +108,13 @@ export class Stage {
       return slab;
     };
 
-    const caption = (text: string, n: number, light = false) => {
+    const caption = (text: string, n: number) => {
+      if (this.el.classList.contains('is-quick')) {
+        table?.suspend();
+        for (const piece of slabs) piece.group.visible = true;
+        this.el.classList.remove('is-quick');
+        void sm.rig.goTo('showdown', { duration:.48 });
+      }
       const count = league?.days.length ?? bouts.length;
       const multi = n > 0 && count > 1;
       const reel = multi && !bouts[n - 1]?.goal && h('div', 'mx-reel', { 'aria-hidden': 'true' },
@@ -112,36 +123,55 @@ export class Stage {
         over(theme + (multi ? '   /   ' + n + ' di ' + count : '')), h('b', '', null, text), reel);
       const skip = button(multi ? 'Salta tutto' : 'Salta', cleanup, 'chevron', '', 'skip');
       this.el.replaceChildren(label, skip);
-      if (light) this.el.prepend(h('div', 'mx-film-dial', { 'aria-hidden': 'true' }));
-      this.el.classList.toggle('is-quick', light);
       this.el.scrollTop = 0;
       return label;
     };
 
-    const slide = async (frame: HTMLElement, delay: number) => {
-      frame.classList.add('mx-flash');
-      this.el.append(frame);
-      audio.play('round_plate', { volume: 0.52 });
+    const slide = async (position: Position, delay: number, count: number) => {
+      // The short presentation uses the two physical stands or the two hand
+      // racks. Text is confined to the same backboard and drawer as decisions.
+      if (!table) return;
+      for (const piece of slabs) piece.group.visible = false;
+      const advance = () => this.next?.();
+      const skip = button(count > 1 ? 'Salta tutto' : 'Salta',cleanup,'chevron','','skip');
+      if (count > 1) position.panel.controls.push(button('Avanti',advance,'chevron','','forward'));
+      position.panel.controls.push(skip);
+      const frame = prints(position,{ see:advance, pause:cleanup, guide:advance, book:advance, speed:advance, fast },'highlight');
+      frame.querySelector('.mt-nav')?.remove();
+      frame.querySelector<HTMLElement>('.mt-surface')!.inert = true;
+      frame.classList.add('mt-highlight');
+      this.el.classList.add('is-quick');
+      this.el.replaceChildren(frame);
+      table.show(position,frame);
       const next = new Promise<void>((resolve) => { this.next = resolve; });
-      await Promise.race([wait(delay), next]);
+      const exposure = async () => {
+        // Start the hold after the portraits, even on a cold GPU. Skip also
+        // cancels this preparation and never commits an extra round.
+        const end = performance.now() + 4000;
+        while (!stopped && frame.isConnected && !table.ready && performance.now()<end) await wait(.034);
+        if (stopped || !frame.isConnected) return;
+        audio.play('round_plate', { volume: .52 });
+        await wait(delay);
+      };
+      await Promise.race([exposure(),next]);
       check();
       this.next = null;
     };
 
-    const flash = async (b: Bout, n: number) => {
-      const label = caption(b.sudden ? 'Spareggio' : b.ranking ? 'Esito delle puntate' : b.plate?.caption ?? CAT_WORDS[b.round.index]!, n, true);
-      if (b.goal) label.append(raidMeter(b, true));
-      if (b.ranking) await slide(coronation(b), fast ? 1.65 : 3.1);
-      else await slide(battleLine(b, true), isCalm() ? 0.86 : 1.32);
-    };
+    const flash = (b: Bout, n: number) => slide(instantResult(format,b,n,bouts.length),
+      b.ranking ? fast ? 1.94 : 3.1 : isCalm() ? 1.08 : 1.52, bouts.length);
 
     const run = async () => {
+      if (landing && !isCalm()) {
+        caption('Piazzamento',0);
+        await wait(.58);
+        check();
+      }
       if (league) {
         music?.playPhase('showdown', { fadeIn: 0.45 });
         for (const [k,d] of league.days.entries()) {
           check();
-          caption('Giornata ' + (k+1), k+1, true);
-          await slide(matchday(league, d), fast ? 1.7 : 3.4);
+          await slide(leagueDay(league,d,k+1),fast ? 1.98 : 3.4,league.days.length);
         }
         return;
       }
@@ -184,11 +214,14 @@ export class Stage {
         check();
         const r = b.round;
         const subtitle = b.votes && b.plate ? b.plate.caption : b.names.join('  /  ');
-        hud.formatTitle(CAT_WORDS[r.index]!, subtitle, tint);
-        if (fast || b.sudden || b.forfeit) {
+        const summaryOnly = fast || b.sudden || b.forfeit;
+        if (summaryOnly) {
           await flash(b, k+1);
           continue;
         }
+        sm.setSideLabels(b.names,null,false);
+        hud.formatTitle(CAT_WORDS[r.index]!, subtitle, tint, true);
+        table?.takePair(r.index);
         const label = caption(subtitle, k + 1);
         if (b.goal) label.append(raidMeter(b, false));
         if (rows[0][r.index] || rows[1][r.index]) {
@@ -221,7 +254,11 @@ export class Stage {
         await stage.round(r, b.scores, b.plate);
         check();
         if (b.goal) label.querySelector('.mx-raid-meter')?.replaceWith(raidMeter(b, true));
-        if (b.ranking) await flash(b, k+1);
+        if (b.ranking) {
+          await stage.settled();
+          check();
+          await flash(b,k+1);
+        }
       }
       await stage.settled();
     };

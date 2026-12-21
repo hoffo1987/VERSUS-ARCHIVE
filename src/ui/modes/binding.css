@@ -1,5 +1,3 @@
-/* The book and the table menu share a stamped header. Keep the index within
-   reach when browsing a complete league, and keep the game under it still. */
 .mx-binding {
   display: grid;
   align-items: center;
@@ -80,54 +78,6 @@
 @keyframes mx-leaf { from { opacity: .44; transform: perspective(860px) rotateX(-3deg) translateY(6px); } }
 
 /* Full projection on the left. The title menu's enamel keys are on the right. */
-.mx:has(.mx-overlay:not([hidden]) .is-pause) .mx-page { visibility: hidden; }
-.mx-overlay:has(.is-pause) { background: var(--grain-paper), linear-gradient(125deg,#191714,#101114); }
-.mx[data-lit] .mx-overlay:has(.is-pause) {
-  background:
-    var(--grain-paper),
-    radial-gradient(circle var(--span) at var(--ox) var(--oy), transparent 36%, #0c0b0c28 53%, #100f0fb0 79%, #100f0fd6);
-}
-.mx .mx-dialog.is-pause {
-  width: min(100%,1080px);
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: clamp(12px,4vw,56px);
-  animation: none;
-}
-.mx-dialog.is-pause > .mx-exhibit {
-  width: min(53%,64dvh);
-  flex-shrink: 1;
-  aspect-ratio: 1;
-}
-.mx-dialog.is-pause .mx-orbit { top: calc(50% + var(--span) * .485); }
-.mx-dialog.is-pause .mx-interaction { display: inline; white-space: nowrap; color: var(--accent); }
-.mx-console {
-  --pin: radial-gradient(circle, #f8dc9c 0 1px, #775631 2px, #140e099c 3px, transparent 3.5px);
-  display: grid;
-  gap: var(--space);
-  width: min(100%,463px);
-  flex: none;
-  padding: clamp(18px,2.55vw,34px);
-  border-radius: 8px;
-  border: 1px solid #d5b17a;
-  box-shadow: inset 0 0 0 3px #181613, inset 0 0 0 4px #dfc28e44, var(--lift), 0 8px 26px #0009;
-  background:
-    var(--pin) left top/20px 20px no-repeat, var(--pin) right top/20px 20px no-repeat,
-    var(--pin) left bottom/20px 20px no-repeat, var(--pin) right bottom/20px 20px no-repeat,
-    var(--grain-paper), linear-gradient(144deg,color-mix(in srgb,var(--tone) 58%,#231f19),#1a1816 64%);
-  animation: mx-up .28s var(--ease-out);
-}
-.mx-console .mx-binding { grid-template-columns: auto minmax(0,1fr) auto; }
-.mx-console .mx-counterfoil {
-  grid-column: 1 / -1;
-  padding-block: 1.04em;
-  border-block: 1px solid #cfb17d52;
-}
 .mx-intermission, .mx-intermission .mx-actions { display: grid; gap: var(--space); }
 .mx-intermission .mx-actions { justify-content: stretch; }
 .mx-intermission .mx-btn {
@@ -160,25 +110,12 @@
   .mx-dividers .mx-btn { gap: .52em; }
 }
 @media (max-width: 740px) and (orientation: portrait), (max-width: 560px) {
-  .mx .mx-dialog.is-pause { flex-direction: column; gap: 27px; }
-  .mx-dialog.is-pause > .mx-exhibit { width: min(74vw,34dvh,calc(100dvh - 411px)); min-width: 110px; }
-  .mx-dialog.is-pause .mx-orbit { font-size:10px; }
-  .mx-console { padding: 20px 17px; }
-  .mx-console .mx-imprint h2 { font-size: 21px; }
-  .mx-console .mx-imprint .mx-over { font-size: 10px; }
   .mx-intermission .mx-btn { min-height: max(45px,5.9dvh); }
 }
 @media (max-height: 550px) and (min-width: 561px), (max-width: 740px) and (orientation: landscape) {
-  .mx-overlay:has(.is-pause) { padding-block: 14px; padding-right: 60px; }
-  .mx .mx-dialog.is-pause { gap: 14px; }
-  .mx-console { padding: 16px; width: min(63%,382px); }
-  .mx-console .mx-binding, .mx-intermission, .mx-intermission .mx-actions, .mx-console { gap: 8px; }
-  .mx-console .mx-counterfoil { padding-block: 7px; }
-  .mx-console .mx-imprint h2 { font-size:19px; }
-  .mx-console .mx-imprint .mx-over, .mx-console .mx-counterfoil { font-size:10px; }
+  .mx-intermission, .mx-intermission .mx-actions { gap: 8px; }
   .mx-intermission .mx-btn { font-size:14px; min-height: 40px; }
   .mx-intermission .mx-exit-note { font-size:12px; }
-  .mx-dialog.is-pause .mx-orbit { font-size: 10px; }
 }
 @media (max-width: 530px), (max-height: 540px) {
   .mx-dialog.is-wide { margin-top:0; --inset: 10px; }
@@ -197,8 +134,8 @@
   .mx-dialog.is-wide .mx-imprint h2 { font-size: 18px; }
 }
 @media (max-width: 355px) {
-  .mx-dialog.is-wide .mx-signet, .mx-console .mx-signet { display: none; }
-  .mx-dialog.is-wide .mx-binding, .mx-console .mx-binding { grid-template-columns: minmax(0,1fr) auto; }
+  .mx-dialog.is-wide .mx-signet { display: none; }
+  .mx-dialog.is-wide .mx-binding { grid-template-columns: minmax(0,1fr) auto; }
 }
 
 /* A roster is browsable after its slots have been revealed. Paid prices carry a

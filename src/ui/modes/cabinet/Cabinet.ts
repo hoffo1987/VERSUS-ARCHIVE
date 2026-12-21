@@ -3,18 +3,15 @@ import { studioMap } from '../../../engine/studio';
 import { preferences } from '../../../engine/preferences';
 import { DEVICE } from '../../../engine/device';
 import type { QualityTier } from '../../../engine/RendererManager';
-import type { Slab } from '../../../engine/SlabFactory';
 import { displayStyle, type DisplayId } from '../catalog';
 import { Workshop, tau } from './Workshop';
 import { rotunda } from './Rotunda';
-import { sideTray } from './hardware';
-import { Laurels } from './Laurels';
 import { lock } from './Lock';
 import { mystery, scales, timepiece, venom, wager } from './versus';
 import { broadcast, diadem, gavel, radios, throne } from './party';
 import { cipher, odyssey, warden } from './quests';
 
-const builders: Record<DisplayId, (k: Workshop) => void> = {
+export const builders: Record<DisplayId, (k: Workshop) => void> = {
   access: lock,
   box: mystery, market: scales, gift: venom, allin: wager, comeback: timepiece,
   bank: broadcast, pairs: radios, auction: gavel, thrones: throne, king: diadem,
@@ -44,18 +41,13 @@ export class Cabinet {
   readonly camera = new T.PerspectiveCamera(23, 1, .1, 55);
   private readonly set = new Workshop('#244468', '#a2d9ff');
   private readonly tint = rotunda(this.set);
-  private readonly tray = sideTray(this.set);
   private readonly light = lamp(this.scene, '#ffe5ba', 3.13, -3.85, 5.9, 4.2);
   private readonly back = lamp(this.scene, '#82cfff', 3.35, 2.4, 2.6, -4);
   private readonly low = new T.PointLight('#91ceff', 4.1, 5, 2);
   private readonly turntable = new T.Group();
   private specimen: Workshop | null = null;
-  private laurels?: Laurels;
-  private outcome: 'won' | 'lost' | null = null;
-  private count: number | null = null;
+  count: number | null = null;
   boss: string | null = null;
-  private plate: Slab | null = null;
-  private cardAge = 0;
   private format?: DisplayId;
   private time = 0;
   private arrive = 0;
@@ -126,12 +118,12 @@ export class Cabinet {
     this.dragging = false;
   }
 
-  /** Eight detents around the plinth, two on a printed slab. A fast flick
+  /** Eight detents around the plinth. A fast flick
    * coasts a little further, but a grip held still has no residual motion. */
   release(velocity: number) {
     this.dragging = false;
     this.turn = T.MathUtils.clamp(velocity, -8, 8);
-    const step = this.plate ? Math.PI : Math.PI / 4;
+    const step = Math.PI / 4;
     this.target = Math.round((this.rotation + this.turn * .13) / step) * step;
   }
 
@@ -142,51 +134,23 @@ export class Cabinet {
       this.target = this.rotation;
       this.turn = 0;
     } else {
-      const snap = this.plate ? Math.PI : tau;
+      const snap = tau;
       if (amount === tau && this.action === 1) this.action = 0;
       // On a double tap the first turn might not yet be halfway through.
       // Keep at most one more turn queued, including on slow touchscreens.
       if (amount === Math.PI / 2) this.target += amount;
       else if (this.target - this.rotation <= snap * 1.03) {
-        this.target = this.plate ? this.target + amount : Math.ceil(this.target / snap + .28) * snap;
+        this.target = Math.ceil(this.target / snap + .28) * snap;
       }
     }
   }
 
-  podium(outcome: 'won' | 'lost' | null, count: number | null) {
-    this.count = count;
-    if (outcome === this.outcome) return;
-    this.outcome = outcome;
-    if (outcome === 'won') {
-      this.laurels ??= new Laurels();
-      this.laurels.reset();
-      this.scene.add(this.laurels.root);
-    } else {
-      this.laurels?.root.removeFromParent();
-    }
-    if (outcome) this.arrive = 0;
-  }
-
-  display(show: boolean, companion = false) {
-    if (this.plate) this.plate.group.visible = show;
-    this.tray.visible = show && companion && !!this.plate;
-    this.turntable.visible = show && (!this.plate || this.tray.visible);
+  display(show: boolean) {
+    this.turntable.visible = show;
   }
 
   gesture() {
     if (this.action === 1) this.action = 0;
-  }
-
-  print(slab: Slab | null) {
-    this.plate?.dispose();
-    this.plate = slab;
-    this.rotation = this.turn = this.target = this.cardAge = 0;
-    this.set.root.position.y = slab ? -.196 : 0;
-    if (!slab) return;
-    slab.setSealed(true);
-    slab.group.scale.setScalar(1.6);
-    slab.group.traverse(o => { if (o instanceof T.Mesh) o.castShadow = o.receiveShadow = false; });
-    this.scene.add(slab.group);
   }
 
   frame(f: Framing, delta: number, calm: boolean, x: number, y: number, active: boolean) {
@@ -206,7 +170,7 @@ export class Cabinet {
       const step = (d + h) * e - d;
       // The detents settle with a spring. The bearing limits the initial
       // angular speed so that a full turn remains readable at 30 Hz.
-      const limit = this.plate ? 9 : 12;
+      const limit = 12;
       this.rotation += T.MathUtils.clamp(step, -limit * dt, limit * dt);
       this.turn = T.MathUtils.clamp((this.turn - k * h) * e, -limit, limit);
     }
@@ -216,47 +180,21 @@ export class Cabinet {
     this.camera.position.set(this.pointerX * .43, 1.96 - this.pointerY * .42, 9.82);
     this.camera.lookAt(0, -.076, 0);
     const a = 1 - this.arrive;
-    if (this.tray.visible) {
-      // The card has its own bearing. Turning it never swings the companion
-      // through the card, and swapping cards keeps the tray in its seat.
-      this.turntable.position.copy(this.tray.position);
-      this.turntable.position.y += .259;
-      this.turntable.rotation.y = .225 * Math.sin(t * .93) - .16 + .18 * this.pointerX;
-      this.turntable.scale.setScalar(.375);
-    } else {
-      this.turntable.rotation.y = -.282 + .085 * Math.sin(t * .92) + .203 * this.pointerX - a * a * a * .95 + this.rotation;
-      this.turntable.position.set(0, -.6 * a * a * a + .039 * Math.sin(a * 7) * a, 0);
-      this.turntable.scale.setScalar(1 - .12 * a * a * a);
-    }
+    this.turntable.rotation.y = -.282 + .085 * Math.sin(t * .92) + .203 * this.pointerX - a * a * a * .95 + this.rotation;
+    this.turntable.position.set(0, -.6 * a * a * a + .039 * Math.sin(a * 7) * a, 0);
+    this.turntable.scale.setScalar(1 - .12 * a * a * a);
     this.set.step(t, this.hover, this.arrive);
     if (this.turntable.visible && this.specimen) {
       this.specimen.result = this.count;
       this.specimen.boss = this.boss;
       this.specimen.step(t, this.hover, this.arrive, this.action);
-      if (this.outcome === 'won') this.laurels?.frame(dt, calm);
     }
-    if (this.laurels) this.laurels.root.visible = this.turntable.visible;
-    const dim = this.outcome === 'lost' ? .61 : 1;
-    this.light.intensity = 3.13 * dim;
-    this.low.intensity = 4.1 * dim;
-    if (this.plate) {
-      const card = this.plate;
-      this.cardAge = calm ? 1 : Math.min(1, this.cardAge + dt * 1.52);
-      card.group.position.y = -.065 + .023 * Math.sin(t * 1.28);
-      card.group.rotation.set(-.196 - .07 * this.pointerY,
-        this.rotation + .16 * this.pointerX + .077 * Math.sin(t * 1.16) - .46 * (1 - this.cardAge) ** 3,
-        .015 * this.pointerX, 'YXZ');
-      card.sweepIntensity.value = calm ? 0 : .58 * Math.sin(Math.PI * this.cardAge) * preferences.graphics.flashes / 100;
-      card.sweepPos.value = -1.24 + this.cardAge * 2.48;
-      card.caseLight.value = .63 + .42 * this.hover;
-      card.inspectionKey.value.set(-1.6 + this.pointerX * 3, 2.4 - this.pointerY * 2.37, 3, .54 + .2 * this.hover);
-    }
+    this.light.intensity = 3.13;
+    this.low.intensity = 4.1;
   }
 
   dispose() {
-    this.print(null);
     this.specimen?.dispose();
-    this.laurels?.dispose();
     this.set.dispose();
     this.light.shadow.dispose();
     this.scene.clear();

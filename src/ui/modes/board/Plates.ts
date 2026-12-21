@@ -1,0 +1,367 @@
+import * as T from 'three/webgpu';
+import type { DirectorDeps } from '../../../game/MatchDirector';
+import type { Slab } from '../../../engine/SlabFactory';
+import type { Card } from '../../../game/modes/match';
+import { tablePan, type PlayerId } from '../../../engine/layout';
+import { killSlabTweens } from '../../../game/tableFx';
+import { isCalm } from '../../hud/motion';
+import type { Seals } from './Fittings';
+
+export interface Pose {
+  at: T.Vector3;
+  q: T.Quaternion;
+  size: number;
+}
+export interface Piece extends Pose {
+  key: string;
+  card: Card | null;
+  packet?: boolean;
+  well?: [PlayerId, number];
+  hot?: boolean;
+  dim?: boolean;
+  publicScore?: boolean;
+  hand?: boolean;
+}
+
+export function pose(x: number, y: number, z: number, size: number, pitch: number, yaw = 0, roll = 0): Pose {
+  return {
+    at: new T.Vector3(x,y,z), size,
+    q: new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')),
+  };
+}
+
+interface Flight extends Pose {
+  end: Piece;
+  elapsed: number;
+  length: number;
+  height: number;
+  landing: boolean;
+}
+
+export interface Plate {
+  group: T.Group;
+  piece: Piece;
+  slab?: Slab;
+  cover?: T.Group;
+  reveal?: number;
+  opening?: boolean;
+  flight?: Flight;
+  hover: number;
+  disposed: boolean;
+}
+
+const spin = new T.Quaternion();
+const angles = new T.Euler();
+const align = new T.Vector3();
+const along = new T.Vector3();
+
+/** Each slab has exactly one owner, even while its portrait is being printed.
+ * A decision reuses the other thirteen slabs. Moving a hand to a well changes
+ * the destination, never the object or the texture. */
+export class Plates {
+  private live = new Map<string, Plate>();
+  private clock = 0;
+  private lift?: Plate;
+  private drag?: Plate;
+  private dropped?: Plate;
+  private pending = false;
+  private aim = new T.Vector3();
+  private held = new T.Vector3();
+  private lean = 0;
+  private docking = false;
+
+  constructor(private readonly d: DirectorDeps, private readonly seals: Seals) {}
+
+  get(key: string) { return this.live.get(key); }
+  get dockingTeam() {
+    for (const item of this.live.values()) if (item.piece.well && item.flight) return true;
+    return false;
+  }
+  /** Hand the real piece to InspectController, under the same unscaled root
+   * used in classic play. Its own mount can finish travelling while it's up. */
+  borrow(c: Card, preferred?: string) {
+    const same = (v: Plate) => v.piece.card === c && v.group.visible && !!v.slab;
+    const over = preferred && this.live.get(preferred);
+    const source = over && same(over) ? over : [...this.live.values()].find(same);
+    if (!source?.slab) return;
+    const { slab,group } = source;
+    this.uncover(source);
+    const origin = slab.group.position.clone(), rotation = slab.group.quaternion.clone(), size = slab.group.scale.clone();
+    this.d.sm.slabRoot.attach(slab.group);
+    slab.dim.value = 0;
+    return {
+      slab, revealed:!!source.piece.publicScore,
+      putBack() {
+        slab.group.removeFromParent();
+        if (source.disposed) return;
+        group.add(slab.group);
+        slab.group.position.copy(origin);
+        slab.group.quaternion.copy(rotation);
+        slab.group.scale.copy(size);
+      },
+    };
+  }
+  get ready() {
+    for (const item of this.live.values()) if (item.piece.card && (!item.slab || item.cover)) return false;
+    return true;
+  }
+
+  private create(piece: Piece, packet?: Plate): Plate {
+    const group = piece.card ? new T.Group() : this.seals.cover();
+    group.name = 'Lastra · ' + (piece.card?.id ?? 'sigillata');
+    this.d.sm.slabRoot.add(group);
+    const item: Plate = { group, piece, hover: 0, disposed: false };
+    const c = piece.card;
+    if (c) {
+      // Slow portrait loads never leave an empty mount, or expose a previous
+      // player's face. Cards still in flight have their own physical reverse.
+      if (packet) {
+        // The sealed slab is now the reverse of the incoming card. Only the
+        // committed move gives us its identity, so decoding starts here.
+        item.piece = packet.piece;
+        item.opening = true;
+        packet.disposed = true;
+        group.position.copy(packet.group.position);
+        group.quaternion.copy(packet.group.quaternion);
+        group.scale.copy(packet.group.scale);
+        item.cover = packet.group;
+        item.cover.position.set(0,0,0);
+        item.cover.quaternion.identity();
+        item.cover.scale.setScalar(1);
+      } else item.cover = this.seals.cover();
+      group.add(item.cover);
+      const start = this.clock;
+      // A late completion after handover can never enter the room.
+      void this.d.factory.createReady(c).then(slab => {
+        if (item.disposed) { slab.dispose(); return; }
+        item.slab = slab;
+        slab.setSealed(!item.piece.publicScore);
+        group.add(slab.group);
+        if (isCalm() || !item.opening && (this.clock-start < .085 || !item.piece.hand)) this.uncover(item);
+        else {
+          slab.group.visible = false;
+          item.reveal = 0;
+        }
+        if (!isCalm() && item.piece.hand) slab.sweep(.52,.92);
+      }).catch(e => {
+        if (!item.disposed) console.warn('[Tavolo] Impossibile preparare la lastra',e);
+      });
+    }
+    if (!packet) {
+      group.scale.setScalar(piece.size);
+      group.position.copy(piece.at);
+      group.quaternion.copy(piece.q);
+    }
+    return item;
+  }
+
+  private uncover(item: Plate) {
+    item.cover?.removeFromParent();
+    item.cover = undefined;
+    item.opening = false;
+    if (item.reveal !== undefined && item.slab) {
+      item.slab.group.visible = true;
+      item.slab.group.rotation.y = 0;
+      item.reveal = undefined;
+    }
+  }
+
+  private remove(item: Plate) {
+    item.disposed = true;
+    item.group.removeFromParent();
+    if (item.slab) {
+      killSlabTweens(item.slab);
+      item.slab.dispose();
+    }
+  }
+
+  private target(item: Plate, end: Piece, fresh: boolean, immediate: boolean) {
+    const { group: g, piece: last } = item;
+    const different = end.key !== last.key || !end.at.equals(last.at) || end.size !== last.size || !end.q.equals(last.q);
+    const wasDocked = last.well && end.well && last.key === end.key;
+    item.piece = end;
+    item.slab?.setSealed(!end.publicScore);
+    if (!fresh && !different && !immediate && item !== this.drag) return;
+    if (last.well && !wasDocked && !fresh) this.d.sm.slots[last.well[0]][last.well[1]]!.release();
+    const landing = !fresh && !!end.well && !wasDocked;
+    if (fresh && !immediate) {
+      if (end.well) {
+        g.position.y += .41;
+        g.rotation.z += .06;
+      } else {
+        g.position.y -= .35;
+        g.scale.multiplyScalar(.71);
+        g.rotateY(-.76);
+        g.rotateZ(.09);
+      }
+    }
+    const length = immediate ? 0 : fresh ? .4 : landing ? .55 : end.key === last.key ? .255 : .465;
+    item.flight = {
+      at: g.position.clone(), q: g.quaternion.clone(), size: g.scale.x, end,
+      elapsed: 0, length, height: landing ? 1.24 : fresh ? .18 : !end.well && end.hand ? .125 : .42,
+      landing,
+    };
+    if (landing && !immediate && !this.docking) {
+      this.docking = true;
+      this.d.audio.play('card_whoosh', { volume: .36, pan: tablePan(g.position.x), panEnd: tablePan(end.at.x) });
+      this.d.sm.pedestal.launch(1);
+    }
+    if (end.hot && !last.hot && !immediate) item.slab?.sweep(.55,1.05);
+    if (!length) this.tick(item,0,true);
+  }
+
+  set(pieces: Piece[], instant: boolean, pending = false) {
+    this.pending = pending;
+    this.docking = false;
+    const next = new Map<string,Plate>();
+    const old = new Set(this.live.values());
+    const same = (i: Plate, p: Piece) => i.piece.card === p.card;
+    const bind = (p: Piece, item?: Plate) => {
+      if (item) old.delete(item);
+      const entry = item ?? this.create(p);
+      next.set(p.key,entry);
+      this.target(entry,p,!item,instant || isCalm());
+      entry.group.visible = true;
+    };
+    // Two cards can leave the pedestal at once. The known face already has
+    // a matching mount. The only new face assigned to a well opens the seal.
+    const packet = [...old].find(i => i.piece.packet);
+    if (packet) {
+      const known = new Set([...old].map(i => i.piece.card));
+      const opening = pieces.find(p => p.well && p.card && !known.has(p.card));
+      if (opening) {
+        old.delete(packet);
+        bind(opening,this.create(opening,packet));
+      }
+    }
+    // Now reserve exact matches. A card can also appear on the central
+    // spindle and in a comparison rack; never steal its stationary copy.
+    for (const p of pieces) {
+      const current = this.live.get(p.key);
+      if (current && old.has(current) && same(current,p)) bind(p,current);
+    }
+    for (const p of pieces) {
+      if (next.has(p.key)) continue;
+      const candidates = [...old].filter(i => same(i,p));
+      // The selected card may also have an enlarged copy on the pedestal.
+      // Prefer the piece the player actually moved, even on a delayed turn.
+      const match = candidates.find(i => i === (this.drag ?? this.dropped)) ??
+        candidates.find(i => i.piece.key.startsWith('hand')) ?? candidates[0];
+      bind(p,match);
+    }
+    for (const i of old) this.remove(i);
+    this.live = next;
+    this.lift = this.drag = undefined;
+    // The relay can take several frames to confirm a move. Keep the piece
+    // at the drop point until the new owner or the cancellation arrives.
+    if (!pending || this.dropped?.disposed) this.dropped = undefined;
+    this.d.factory.trim(new Set(pieces.flatMap(p => p.card ? [p.card.imagePath] : [])));
+  }
+
+  point(item?: Plate, at?: T.Vector3) {
+    this.lift = item;
+    if (at) this.aim.copy(at);
+    this.lean = at ? 1 : 0;
+  }
+
+  carry(item: Plate, v: T.Vector3) {
+    this.drag = item;
+    this.held.copy(v);
+  }
+
+  release(placed: boolean) {
+    const item = this.drag;
+    this.dropped = placed ? item : undefined;
+    if (item) this.target(item,item.piece,false,isCalm());
+    this.drag = undefined;
+  }
+
+  private land(item: Plate, animate: boolean) {
+    const dest = item.piece.well;
+    if (!dest) return;
+    const [p,i] = dest;
+    const { sm } = this.d;
+    const col = item.piece.card!.vfx.primaryColor;
+    sm.dock(p,i,col,animate ? .78 : 0);
+    if (!animate) return;
+    sm.slots[p][i]!.flare(1.48,.46);
+    sm.rig.kick((p ? 1 : -1)*.025,.014,0);
+    item.slab?.sweep(.65,.94);
+    this.d.audio.play('card_place',{ volume: .34, rate: 1.08, pan: tablePan(item.piece.at.x) });
+  }
+
+  private tick(item: Plate, dt: number, calm: boolean) {
+    const { group: g, piece: p, slab, flight: f } = item;
+    const selected = this.lift === item || this.drag === item;
+    if (item.reveal !== undefined && item.cover && slab) {
+      item.reveal += dt;
+      const duration = item.opening ? .47 : .31;
+      if (calm || !item.opening && !p.hand || item.reveal >= duration) this.uncover(item);
+      else {
+        const k = T.MathUtils.smoothstep(item.reveal,0,duration);
+        item.cover.rotation.y = -k*Math.PI;
+        item.cover.visible = k < .5;
+        slab.group.visible = !item.cover.visible;
+        slab.group.rotation.y = (1-k)*Math.PI;
+      }
+    }
+    item.hover = calm ? Number(selected) : T.MathUtils.damp(item.hover,Number(selected),15,dt);
+    const h = item.hover;
+    if (slab && slab.group.parent === g) {
+      slab.caseLight.value = (p.hot ? 1.1 : .62) + .58*h;
+      slab.dim.value = (p.dim ? .41 : 0) * (1-h);
+    }
+    if (this.drag === item || this.pending && this.dropped === item) {
+      g.position.lerp(this.held,calm ? 1 : 1-Math.exp(-dt*38));
+      g.scale.setScalar(T.MathUtils.damp(g.scale.x,1.09,21,dt));
+      return;
+    }
+    if (f) {
+      f.elapsed += dt;
+      const u = calm || !f.length ? 1 : Math.min(1,f.elapsed/f.length);
+      const k = f.landing ? T.MathUtils.smoothstep(u,0,.94) : 1-(1-u)**3;
+      g.position.lerpVectors(f.at,p.at,k);
+      const arc = 4*u*(1-u);
+      g.position.y += f.height*arc;
+      g.quaternion.slerpQuaternions(f.q,p.q,k);
+      const bank = f.landing ? Math.sign(p.at.x-f.at.x)*-.23 : .045;
+      g.quaternion.multiply(spin.setFromEuler(angles.set(.12*arc,bank*arc,bank*arc*.52)));
+      g.scale.setScalar(T.MathUtils.lerp(f.size,p.size,k));
+      if (u < 1) return;
+      this.land(item,f.landing && !calm);
+      item.flight = undefined;
+    }
+    g.position.copy(p.at);
+    g.quaternion.copy(p.q);
+    g.scale.setScalar(p.size);
+    if (calm) return;
+    if (p.hand) {
+      g.position.y += Math.sin(this.clock*1.7+p.at.x)*.025;
+      g.scale.multiplyScalar(1+h*.052);
+      g.position.y += .074*h;
+    } else g.position.y += .045*h;
+    if ((p.hot || p.key === 'hand-0' && this.live.get('hand-1') === undefined) && this.lean && p.hand) {
+      along.subVectors(this.aim,p.at);
+      align.set(Math.min(.09,Math.max(-.09,-along.z*.03)),Math.atan2(along.x,10)*.24,-along.x*.01);
+      g.quaternion.multiply(spin.setFromEuler(angles.set(align.x,align.y,align.z)));
+      g.position.x += along.x*.024;
+    }
+  }
+
+  frame(dt: number) {
+    const calm = isCalm();
+    this.clock += dt;
+    for (const item of this.live.values()) this.tick(item,dt,calm);
+  }
+
+  visible(on: boolean) {
+    for (const item of this.live.values()) item.group.visible = on;
+  }
+
+  clear() {
+    this.pending = false;
+    for (const item of this.live.values()) this.remove(item);
+    this.live.clear();
+    this.drag = this.lift = this.dropped = undefined;
+  }
+}

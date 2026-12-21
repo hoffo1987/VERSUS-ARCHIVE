@@ -16,6 +16,8 @@ import { loft, rounded } from './machining';
 
 export interface BoardSeat {
   name: string;
+  /** A non-classic station can replace the seven category lamps with its own reading. */
+  reading?: string;
   /** whose turn it is: the seat's panel fills with its colour */
   active: boolean;
   winner: boolean;
@@ -457,6 +459,12 @@ export class Backboard {
     }
 
     // the seven categories: a mark lights up when its slot is filled
+    if (s.reading !== undefined) {
+      const size = fitFace(g, s.reading, 700, 76, 44, SEAT_W - 128, 'semi-expanded');
+      g.fillStyle = lit ? PAPER : DIM;
+      g.fillText(s.reading, at(64), 268 + size * .32, SEAT_W - 128);
+      return;
+    }
     const c = 76;
     const gap = 10;
     const y = PX_H - PAD - 40 - c;

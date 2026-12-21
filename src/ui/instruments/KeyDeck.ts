@@ -191,6 +191,9 @@ export class KeyDeck {
   private shownSeat: PlayerId | null = null;
   private shownMode = '';
   private readonly slide: DrawerSlide;
+  /** An interchangeable faceplate on the very same rails. The classic console
+   * retains its prints and key bindings while a different game is in charge. */
+  faceplate: THREE.Group | null = null;
   private readonly tint = new THREE.Color();
   private readonly idTint = new THREE.Color('#B5B0A6');
   private idLit = false;
@@ -727,7 +730,7 @@ export class KeyDeck {
     this.stage(on);
 
     // the drawer: a critically damped spring (it starts and lands softly), held home while its print leaves
-    const want = on && (this.want === 1 || (this.leaving && this.clock < this.leaveAt)) ? 1 : 0;
+    const want = this.faceplate || on && (this.want === 1 || (this.leaving && this.clock < this.leaveAt)) ? 1 : 0;
     const w = want > this.out ? SPRING_OUT : SPRING_HOME;
     const e = this.out - want;
     const decay = Math.exp(-w * dt);
@@ -740,11 +743,16 @@ export class KeyDeck {
     }
     const g = this.group;
     this.slide.set(this.out);
+    if (this.faceplate) {
+      // The plungers lock down while the adapter clears the lintel.
+      this.faceplate.position.y = Math.min(0, this.slide.limit - .14);
+      this.faceplate.visible = this.out > .51;
+    }
 
     for (const cap of this.allCaps) {
       if (cap.pending && this.clock >= cap.at) this.look(cap, cap.pending);
       // pressed it stops dead, let go it springs back
-      cap.group.position.y = Math.min(this.slide.limit, cap.y.step(cap.ty, dt));
+      cap.group.position.y = this.faceplate ? -.19 : Math.min(this.slide.limit, cap.y.step(cap.ty, dt));
       // Bring the glaze to its full colour while the plunger is rising.
       cap.face.step(dt, cap.pressed || cap.ty === HOVER_LIFT ? 24 : undefined);
       // the light under it eases to its level, and flares in the colour of a front passing over it

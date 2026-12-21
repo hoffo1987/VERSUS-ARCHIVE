@@ -607,8 +607,17 @@ export class HUDController {
     this.root.appendChild(el);
   }
 
-  formatTitle(text: string, kicker: string, color: string): void {
-    this.setBoardTitle({ text, kicker, color });
+  /** The same two instruments serve the classic game and the alternative table rules. */
+  get formatDeck() { return this.instruments?.deck; }
+
+  formatBoard(state: import('./instruments/Backboard').BoardState, announcement?: string): void {
+    this.instruments?.setBoard(state);
+    if (announcement) this.live.polite(announcement);
+  }
+
+  formatTitle(text: string, kicker: string, color: string, projected = false): void {
+    // A staged duel already projects its category above the cards. Still announce it to screen readers.
+    this.setBoardTitle(projected ? null : { text, kicker, color });
     this.live.polite(kicker + ' · ' + text);
   }
 
