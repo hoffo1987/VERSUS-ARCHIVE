@@ -1,8 +1,11 @@
 import * as THREE from 'three/webgpu';
 import type { EntranceContext } from '../../types';
-import { parts, type XYZ } from '../../signatures/sets/miniature';
-import type { Draw } from '../../signatures/kit';
+import { parts, strand, type XYZ } from '../../signatures/sets/miniature';
+import { solidMat, type Draw } from '../../signatures/kit';
+import { hand } from '../../signatures/sets/hand';
 import { drape } from './cloth';
+import { contacts, type Foot } from './contact';
+import { instrument } from '../instruments';
 import type { Take, View } from '../score';
 
 type Cue = Take['effects'][number];
@@ -44,7 +47,9 @@ export function rig(ctx: EntranceContext, tl: gsap.core.Timeline) {
   stage.position.copy(ctx.rest.position);
   stage.scale.setScalar(0.01);
   const calm = ctx.sm.rig.calm;
+  const narrow = 1 - THREE.MathUtils.smoothstep(ctx.fx.camera.aspect, 0.46, 0.8);
   const rotations = new WeakMap<THREE.Object3D, ReturnType<typeof angles>>();
+  const feet: Foot[] = [];
   const floor = 100 * (ctx.pedestalTop.y - ctx.rest.position.y);
   const place = (obj: THREE.Object3D, p: XYZ, r: XYZ = origin) => {
     obj.position.set(...p);
@@ -97,6 +102,50 @@ export function rig(ctx: EntranceContext, tl: gsap.core.Timeline) {
       mesh.scale.set(...radii);
       return mesh;
     }
+    function surface(color: string, options: Parameters<typeof solidMat>[2]) {
+      return solidMat(ctx, color, options);
+    }
+    function grip(parent: THREE.Object3D, skin: string, nail = skin) {
+      const palm = hand(ctx, parent, skin, nail);
+      palm.root.scale.setScalar(100);
+      const state = { curl: 0, spread: 0.1, thumb: 0 };
+      function curl(at: number, span: number, amount: number, spread: number, thumb: number) {
+        tl.to(state, { curl: amount, spread, thumb, duration: span / 100, ease: 'power2.inOut',
+          onUpdate: () => palm.pose(state.curl, state.spread, state.thumb) }, at / 100);
+      }
+      return { ...palm, curl };
+    }
+    /** A slack lead or a helical cord. Both sockets can be in separate
+     * animated assemblies. Sag relaxes under tension and the windings
+     * taper at the plugs. Anchor the phase to the bend, not the camera. */
+    function cord(color: string, radius: number, from: THREE.Object3D, to: THREE.Object3D, sag: XYZ, loops = 0, coil = 0) {
+      const count = Math.max(28, loops * 9);
+      const line = strand(ctx, root, surface(color, { rough: 0.38, metal: 0.29, emissive: color, emissiveIntensity: 0.51 }), count);
+      const start = new THREE.Vector3(), delta = new THREE.Vector3(), bow = new THREE.Vector3(...sag);
+      const tangent = new THREE.Vector3(), normal = new THREE.Vector3(), binormal = new THREE.Vector3();
+      const sync = () => {
+        if (!mount.visible) return;
+        root.worldToLocal(from.getWorldPosition(start));
+        root.worldToLocal(to.getWorldPosition(delta)).sub(start);
+        const slack = 1 / Math.sqrt(1 + delta.lengthSq() / Math.max(1, bow.lengthSq() * 3));
+        normal.crossVectors(delta, bow);
+        if (normal.lengthSq() < 1e-6) normal.set(0, 0, 1);
+        normal.normalize();
+        for (let j = 0; j <= count; j++) {
+          const t = j / count, phase = t * loops * 2 * Math.PI;
+          const p = line.pts[j]!.copy(start).addScaledVector(delta, t).addScaledVector(bow, 4 * t * (1 - t) * slack);
+          if (!loops) continue;
+          tangent.copy(delta).addScaledVector(bow, 4 * (1 - 2 * t) * slack);
+          binormal.crossVectors(normal, tangent).normalize();
+          const r = coil * Math.min(1, t * 10, (1 - t) * 10);
+          p.addScaledVector(normal, r * Math.cos(phase)).addScaledVector(binormal, r * Math.sin(phase));
+        }
+        line.bend(radius);
+      };
+      const stop = ctx.fx.onUpdate(sync);
+      tl.call(sync, [], at / 100);
+      tl.call(stop, [], end / 100);
+    }
     /** A taut line between articulated points. On release the loose end
      * reels back into the first anchor, even when both parents are moving. */
     function cable(color: string, radius: number, from: THREE.Object3D, to: THREE.Object3D, release: number, rewind = 12) {
@@ -123,7 +172,12 @@ export function rig(ctx: EntranceContext, tl: gsap.core.Timeline) {
       parent.add(mesh);
       return mesh;
     }
-    return { ...m, root, mount, tube, gem, cable, cloth };
+    /** Point of contact in the moving part's own coordinates, and the two
+     * radii of the penumbra on the ground, in hundredths of a card width. */
+    function contact(p: XYZ, x: number, z = x, density = 0.8, object: THREE.Object3D = root) {
+      feet.push({ mount, object, offset: new THREE.Vector3(...p), x, z, density, end });
+    }
+    return { ...m, root, mount, tube, gem, surface, grip, cord, cable, cloth, contact };
   }
   function spark(obj: THREE.Object3D, at: number, local: XYZ, color: string, strength = 1) {
     tl.call(() => {
@@ -139,5 +193,9 @@ export function rig(ctx: EntranceContext, tl: gsap.core.Timeline) {
     tl.call(() => { stop = ctx.fx.trail(obj, { color, width: width / 100, length: 11, intensity: 1.6 }); }, [], start / 100);
     tl.call(() => stop?.(0.17), [], end / 100);
   }
-  return { floor, group, move, turn, size, model, spark, trail };
+  function notes(name: Parameters<typeof instrument>[1]) {
+    const play = instrument(ctx, name);
+    return (at: number, ...args: Parameters<typeof play>) => tl.call(() => { play(...args); }, [], at / 100);
+  }
+  return { floor, narrow, group, move, turn, size, model, spark, trail, notes, finish: () => contacts(ctx, tl, feet) };
 }

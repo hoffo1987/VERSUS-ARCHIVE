@@ -28,6 +28,8 @@ import {
   text,
   word,
 } from '../kit';
+import { parts, strand } from './miniature';
+import { hand as makeHand } from './hand';
 
 /**
  * Signatures — set "halftone-b" (see ../kit.ts for the contract).
@@ -351,73 +353,6 @@ const drawBlueprint: Draw = (c, w, h) => {
   }
 };
 
-/** Orb web (512²). */
-const drawWeb: Draw = (c, w, h) => {
-  const cx = w / 2;
-  const cy = h / 2;
-  const R = w * 0.48;
-  const N = 12;
-  c.strokeStyle = '#FFFFFF';
-  c.lineWidth = 2.4;
-  glow(c, '#BFD4FF', 6, () => {
-    for (let i = 0; i < N; i++) {
-      const a = (i / N) * TAU;
-      c.beginPath();
-      c.moveTo(cx, cy);
-      c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
-      c.stroke();
-    }
-    for (let r = R * 0.16; r < R; r += R * 0.14) {
-      c.beginPath();
-      for (let i = 0; i <= N; i++) {
-        const a = (i / N) * TAU;
-        const x = cx + Math.cos(a) * r;
-        const y = cy + Math.sin(a) * r;
-        if (i === 0) c.moveTo(x, y);
-        else {
-          const am = ((i - 0.5) / N) * TAU;
-          c.quadraticCurveTo(cx + Math.cos(am) * r * 0.86, cy + Math.sin(am) * r * 0.86, x, y);
-        }
-      }
-      c.stroke();
-    }
-  });
-};
-
-/** Little spider (128²), paper-rimmed. */
-const drawSpider: Draw = (c, w) => {
-  c.scale(w / 128, w / 128);
-  const legs = (col: string, lw: number) => {
-    c.strokeStyle = col;
-    c.lineWidth = lw;
-    for (const sd of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const y0 = 50 + i * 6;
-        const ky = 30 + i * 16;
-        c.beginPath();
-        c.moveTo(64, y0);
-        c.lineTo(64 + sd * 30, ky);
-        c.lineTo(64 + sd * 46, ky + 22 - i * 4);
-        c.stroke();
-      }
-    }
-  };
-  // thick paper outline: the spider has to read against the dark wall and the web
-  legs(PAPER, 13);
-  legs('#111116', 5.5);
-  for (const [col, g] of [[PAPER, 6], ['#111116', 0]] as const) {
-    c.fillStyle = col;
-    blob(c, 64, 80, 17 + g, 21 + g);
-    c.fill();
-    blob(c, 64, 50, 11 + g, 11 + g);
-    c.fill();
-  }
-  c.fillStyle = PAPER;
-  blob(c, 59, 46, 2.5, 2.5);
-  c.fill();
-  blob(c, 69, 46, 2.5, 2.5);
-  c.fill();
-};
 
 /** Bushy squirrel tail (256×512), base at the bottom centre, curl at the top. */
 const drawTail =
@@ -570,7 +505,14 @@ const SET: SignatureSet = {
   // Waluigi — Mario Tennis: a purple racket whips across and smashes a tennis ball off into the dark.
   waluigi: (s) => {
     const fr = frame(s);
-    const piv = group(s, fr, -0.98, -0.8, 0.2);
+    const reach = s.fit(-0.97, -0.82);
+    const piv = group(s, fr, reach, -0.78, 0.2);
+    const kit = parts(s, piv);
+    for (let i = 0; i < 6; i++) kit.ring('#9A6BE9', [0, 0.021 + 0.029 * i, 0], 0.025, 0.006).rotation.x = 1.42;
+    for (const k of [-1, 1]) {
+      kit.rod('#E8BB2E', [0, 0.218, 0], [k * 0.094, 0.411, 0], 0.011);
+      kit.rod('#8F5AE1', [k * 0.156, 0.509, 0], [k * 0.156, 0.611, 0], 0.015);
+    }
     part(s, piv, rodGeo(0.026, 0.26, 10), solidMat(s, '#24162F', { metal: 0, rough: 0.85 }));
     part(s, piv, rodGeo(0.015, 0.11, 8), solidMat(s, s.c.secondary, { metal: 0.6, rough: 0.3 }), 0, 0.26, 0);
     part(s, piv, new THREE.TorusGeometry(0.15, 0.021, 8, 34), solidMat(s, s.c.primary, { metal: 0.35, rough: 0.35 }), 0, 0.56, 0).scale.set(1, 1.28, 1);
@@ -579,16 +521,17 @@ const SET: SignatureSet = {
     piv.rotation.z = -1.1;
     popIn(s, piv, 0, 0.1);
     const ball = part(s, fr, new THREE.SphereGeometry(0.055, 16, 12), solidMat(s, '#D6EC3F', { metal: 0, rough: 0.9, emissive: '#3A4410' }));
-    fly(s, ball, { from: [-0.86, -0.62, 0.22], to: [-0.98, -0.22, 0.22], t: 0, dur: 0.16, ease: 'power2.out', spin: [0, 0, 8] });
+    fly(s, ball, { from: [reach + 0.125, -0.62, 0.22], to: [reach, -0.22, 0.22], t: 0, dur: 0.16, ease: 'power2.out', spin: [0, 0, 8] });
     // the swing: the head passes the ball at ~0.185
     s.tl.to(piv.rotation, { z: -1.3, duration: 0.08, ease: 'power2.out' }, 0.02);
-    s.tl.to(piv.rotation, { z: 1.45, duration: 0.11, ease: 'power3.in' }, 0.1);
-    s.tl.to(piv.rotation, { z: 1.85, duration: 0.2, ease: 'power2.out' }, 0.21);
+    s.tl.to(piv.rotation, { z: 1.45, duration: 0.103, ease: 'power3.in' }, 0.1);
+    s.tl.to(piv.rotation, { z: 1.665, duration: 0.096, ease: 'power2.out' }, 0.203);
+    s.tl.to(piv.rotation, { z: 0.292, duration: 0.221, ease: 'back.out(1.47)' }, 0.302);
     sfx(s, 0.1, 'card_whoosh', 0.38, 1.25);
     const out = new THREE.Vector3().addScaledVector(s.right, -2.3).addScaledVector(s.up, 0.95).normalize();
     let stop: ((fade?: number) => void) | null = null;
     s.at(0.185, () => {
-      const p = s.p(-0.98, -0.22, 0.22);
+      const p = s.p(reach, -0.22, 0.22);
       sparks(s, p, { color: ['#E8F56A', PAPER], count: 14, dir: out, cone: 0.7, speed: [3, 6] });
       glint(s, p, { size: 0.36 });
       streaks(s, p, out, { color: [PAPER, '#E8F56A'], count: 10, spread: 0.12 });
@@ -670,33 +613,73 @@ const SET: SignatureSet = {
     );
     const st = stand(s, HX, HZ);
     const carrot = group(s, st, 0, -0.5, 0);
-    const bodyGeo = new THREE.ConeGeometry(0.085, 0.52, 18);
-    bodyGeo.rotateX(Math.PI);
-    bodyGeo.translate(0, -0.26, 0);
-    const body = part(s, carrot, bodyGeo, solidMat(s, '#F57C00', { metal: 0, rough: 0.55 }));
-    const leafGeo = new THREE.ConeGeometry(0.025, 0.24, 6);
-    leafGeo.translate(0, 0.12, 0);
-    const green = solidMat(s, '#43A047', { metal: 0, rough: 0.7 });
-    for (let i = 0; i < 3; i++) part(s, carrot, leafGeo, green).rotation.z = (i - 1) * 0.38;
+    const garden = parts(s, carrot);
+    // Reveal the pale cut face at three different depths, without shrinking
+    // the whole carrot. The shoulders and peel marks stay put between bites.
+    const cuts = [0, -0.139, -0.326, -0.512, -0.764] as const;
+    const sizes = [0.087, 0.124, 0.103, 0.071, 0.006] as const;
+    const pieces = Array.from({ length: 4 }, (_, j) => {
+      const piece = group(s, carrot, 0, cuts[j], 0);
+      const h = cuts[j]! - cuts[j + 1]!, r = sizes[j]!, b = sizes[j + 1]!;
+      garden.rod('#F57614', [0, 0, 0], [0, -h, 0], r, b, piece);
+      garden.rod('#FFCC74', [0, -h, 0], [0, -h - 0.009, 0], b * 0.86, b * 0.85, piece);
+      for (let k = 1; k < 4; k++) {
+        const y = h * k * -0.237;
+        const rad = r + (b - r) * k * 0.236;
+        const sign = k % 2 ? 1 : -1;
+        garden.rod(k % 2 ? '#9D3A14' : '#FBA044', [-sign * rad * 0.12, y, rad], [sign * rad * 0.618, y + 0.012, rad * 0.854], 0.004, 0.011, piece);
+      }
+      return piece;
+    });
+    for (let i = 0; i < 5; i++) {
+      const sprig = group(s, carrot);
+      sprig.rotation.z = (i - 2) * 0.379;
+      sprig.rotation.y = Math.sin(i * 3.114) * 0.44;
+      const emerald = i % 2 ? '#68B243' : '#438830';
+      garden.rod(emerald, [0, 0, 0], [0, 0.32, 0], 0.018, 0.003, sprig);
+      for (const d of [-1, 1]) garden.ball(emerald, [d * 0.031, 0.182 + d * 0.027, 0], [0.034, 0.123, 0.026], sprig).rotation.z = -d * 0.38;
+      garden.ball('#9DC348', [0, 0.312, 0], [0.033, 0.082, 0.038], sprig);
+      s.tl.to(sprig.rotation, { z: sprig.rotation.z - 0.42, duration: 0.086, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.21 + i * 0.006);
+    }
+    const burrow = group(s, st, -0.064, 0, -0.091);
+    for (const d of [-1, 1]) {
+      const ear = group(s, burrow, 0.063 * d, 0, 0);
+      const grey = '#A1A7B4';
+      garden.ball(grey, [0, 0.477, 0], [0.129, 0.551, 0.091], ear);
+      garden.ball('#F6A2AC', [0, 0.511, 0.042], [0.085, 0.427, 0.066], ear);
+      const base = d === 1 ? 0.124 : s.fit(0.586, 0.382);
+      ear.rotation.z = base;
+      ear.scale.y = 0.001;
+      s.tl.to(ear.scale, { y: d === 1 ? 1.643 : 1.728, duration: 0.171, ease: 'back.out(2.83)' }, d === 1 ? 0.056 : 0.029);
+      for (let i = 0; i < 3; i++) s.tl.to(ear.rotation, { z: base + 0.229 * d, duration: 0.057, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.385 + i * 0.12);
+      s.tl.to(ear.rotation, { z: base + 0.513, duration: 0.158, ease: 'power2.out' }, 0.746);
+      s.tl.to(ear.scale, { y: 0.003, duration: 0.149, ease: 'power2.in' }, d === 1 ? 0.787 : 0.84);
+    }
+    const fit = s.fit(1, 0.751);
+    st.scale.set(fit, fit, fit);
     // beat 1: yanked out of the ground, tip swung away from the slab
-    s.tl.to(carrot.position, { y: 0.62, duration: 0.2, ease: 'back.out(1.8)' }, 0.06);
-    s.tl.to(carrot.rotation, { z: -1.2, duration: 0.18, ease: 'power2.out' }, 0.2);
-    // beat 2: chomp, chomp, chomp
-    [0.68, 0.42, 0.16].forEach((k, i) => {
+    s.tl.to(carrot.position, { x: -0.584, y: 0.921, z: 0.124, duration: 0.241, ease: 'back.out(1.448)' }, 0.06);
+    s.tl.to(carrot.rotation, { z: 1.138, duration: 0.197, ease: 'power2.out' }, 0.182);
+    // Each bite feeds the rest into the same spot on the left edge.
+    [3, 2, 1].forEach((j, i) => {
       const t = 0.4 + i * 0.12;
-      s.tl.to(body.scale, { y: k, duration: 0.035, ease: 'power4.out' }, t);
-      s.tl.fromTo(carrot.scale, { x: 1.12, y: 0.9, z: 1.12 }, { x: 1, y: 1, z: 1, duration: 0.1, ease: 'power2.out', immediateRender: false }, t);
+      const length = -cuts[j]!;
+      const piece = pieces[j]!;
+      s.tl.to(piece.scale, { y: 0.01, duration: 0.027, ease: 'power4.out' }, t);
+      s.at(t + 0.028, () => { piece.visible = false; });
+      s.tl.to(carrot.position, { x: -length * 0.858, y: 0.642 + length * 0.419, duration: 0.092, ease: 'sine.inOut' }, t + 0.014);
+      s.tl.to(carrot.rotation, { z: 1.252, duration: 0.055, repeat: 1, yoyo: true }, t);
       s.at(t, () => {
         carrot.updateWorldMatrix(true, false);
-        const tip = carrot.localToWorld(new THREE.Vector3(0, -0.52 * k - 0.01, 0));
-        flakes(s, tip, { color: ['#F57C00', '#FFB74D', '#FFE0B2'], shape: 'square', count: 9, size: [0.02, 0.035], speed: [1, 2.2], cone: 1.4, gravity: 6, spread: 0.03, life: [0.35, 0.6] });
+        const tip = carrot.localToWorld(new THREE.Vector3(0, -length, 0));
+        flakes(s, tip, { color: ['#F57C00', '#FFB74D', '#FFE0B2'], shape: 'square', count: 11, size: [0.021, 0.037], speed: [1, 2.2], cone: 1.4, gravity: 6, spread: 0.03, life: [0.275, 0.454] });
       });
     });
-    sfx(s, 0.4, 'ui_click', 0.45, 0.55);
-    sfx(s, 0.64, 'ui_click', 0.45, 0.5);
     // the stub goes over the shoulder
-    s.tl.to(carrot.position, { x: -0.5, y: 1.25, duration: 0.32, ease: 'power2.out' }, 0.72);
-    s.tl.to(carrot.rotation, { z: 5.8, duration: 0.32, ease: 'none' }, 0.72);
+    s.tl.to(carrot.position, { x: -0.675, z: -0.108, duration: 0.279, ease: 'sine.out' }, 0.745);
+    s.tl.to(carrot.position, { y: 1.623, duration: 0.162, ease: 'power2.out' }, 0.745);
+    s.tl.to(carrot.position, { y: 0.449, duration: 0.195, ease: 'power2.in' }, 0.907);
+    s.tl.to(carrot.rotation, { z: 6.638, duration: 0.311, ease: 'none' }, 0.745);
     s.drop(st, 1.0, 0.14);
     s.drop(hole.obj, 1.05, 0.2);
   },
@@ -704,30 +687,55 @@ const SET: SignatureSet = {
   // Captain America — the star shield snaps up and deflects a hail of bullets; then Mjolnir whirls in and calls the lightning: worthy.
   'captain-america': (s) => {
     const fr = frame(s);
-    const shield = group(s, fr, -0.95, -1.2, 0.22);
-    const rings: [number, string, number][] = [
-      [0.3, '#B3202A', 0.7],
-      [0.238, '#DCE0E6', 0.9],
-      [0.178, '#B3202A', 0.7],
-      [0.118, s.c.primary, 0.6],
+    const x = s.fit(-1.043, -0.886);
+    const shield = group(s, fr, x, -1.2, 0.216);
+    const kit = parts(s, shield);
+    const steel = '*#E2E6EF', ruby = '*#CA2138';
+    // Each annulus runs along the same spherical cap. The star sits on
+    // the crown, and the leather cuffs are visible in the wind-up.
+    const rings: [number, number, string][] = [
+      [0.29, 0.366, ruby], [0.215, 0.29, steel], [0.139, 0.215, ruby], [0, 0.139, '*#25458E'],
     ];
-    rings.forEach(([r, col, metal], i) => {
-      part(s, shield, new THREE.CylinderGeometry(r, r, 0.024, 48), solidMat(s, col, { metal, rough: 0.28 }), 0, 0, i * 0.008).rotation.x = Math.PI / 2;
+    const curve = 0.829, z = (r: number) => Math.sqrt(curve * curve - r * r) - 0.743;
+    rings.forEach(([a, b, color]) => {
+      const t = Math.asin(a / curve);
+      const shell = kit.part(new THREE.SphereGeometry(curve, 56, 6, 0, TAU, t, Math.asin(b / curve) - t), color, [0, 0, -0.743]);
+      shell.rotation.x = Math.PI / 2;
+      if (a) kit.ring('*#745564', [0, 0, z(a)], a, 0.0025);
     });
-    part(s, shield, shapeGeo(starShape(0.105, 0.042), 0.012), solidMat(s, '#EEF1F5', { metal: 0.9, rough: 0.22 }), 0, 0, 0.04);
-    popIn(s, shield, 0, 0.14);
-    s.tl.to(shield.position, { y: -0.2, duration: 0.16, ease: 'back.out(1.6)' }, 0);
-    s.tl.fromTo(shield.rotation, { y: 1.3 }, { y: 0.12, duration: 0.2, ease: 'power3.out' }, 0);
-    // beat 1: the ricochets off the face
+    kit.ring(steel, [0, 0, -0.004], 0.362, 0.012);
+    kit.cut(steel, [0, 0, 0.092], starShape(0.136, 0.055), 0.013);
+    for (const sign of [-1, 1]) {
+      const cuff = kit.ring('*#86503B', [sign * 0.141, 0, 0.028], 0.094, 0.022);
+      cuff.rotation.y = Math.PI / 2;
+      kit.ball(steel, [sign * 0.14, 0.1, 0.06], [0.03, 0.026, 0.021]);
+    }
+    const size = s.fit(1.235, 0.971);
+    popIn(s, shield, 0, 0.133, size, 'power2.out');
+    s.tl.to(shield.position, { y: -0.141, duration: 0.159, ease: 'back.out(1.5)' }, 0);
+    s.tl.fromTo(shield.rotation, { y: 2.724, z: -2.189 }, { y: -0.238, z: 0.041, duration: 0.169, ease: 'power2.out' }, 0);
     const defl = new THREE.Vector3().addScaledVector(s.right, -0.7).addScaledVector(s.up, 0.35).addScaledVector(s.toCam, 0.6).normalize();
     [0.17, 0.23, 0.29].forEach((t, i) => {
+      const u = -0.176 + i * 0.136, v = [0.077, 0.223, 0.054][i]!;
+      const p = s.p(x + size * (u - 0.015), -0.141 + size * v, 0.216 + size * z(Math.hypot(u, v)));
+      const incoming = s.p(-2.436, 0.733 - 0.428 * i, 0.799);
+      const out = s.p(-1.817, 1.33 - i * 1.08, 1.318);
+      const shot = prop(s, new THREE.CylinderGeometry(0.007, 0.014, 0.294, 7), glowMat(s, '#FFC78A', { intensity: 1.833 }).material);
+      const longitudinal = new THREE.Vector3(0, 1, 0);
+      shot.quaternion.setFromUnitVectors(longitudinal, p.clone().sub(incoming).normalize());
+      fly(s, shot, { from: incoming, to: p, t: t - 0.073, dur: 0.073, ease: 'none' });
+      fly(s, shot, { from: p, to: out, t, dur: 0.088, ease: 'none' });
       s.at(t, () => {
-        const p = s.p(-1.10 + i * 0.14, -0.20 + [0.09, 0.19, 0.12][i]!, 0.30);
-        sparks(s, p, { color: ['#FFF4E0', '#FFD58A'], count: 10, dir: defl, cone: 0.8, speed: [3, 6], gravity: 4 });
-        glint(s, p, { size: 0.16, life: 0.12 });
+        shot.quaternion.setFromUnitVectors(longitudinal, out.clone().sub(p).normalize());
+        const contact = shield.localToWorld(new THREE.Vector3(u, v, z(Math.hypot(u, v))));
+        sparks(s, contact, { color: ['#FFF4E0', '#FFD58A'], count: 10, dir: defl, cone: 0.8, speed: [3, 6], gravity: 4 });
+        glint(s, contact, { size: 0.192, life: 0.116 });
       });
-      s.tl.fromTo(shield.position, { x: -0.99 }, { x: -0.95, duration: 0.06, ease: 'power2.out', immediateRender: false }, t);
+      s.tl.to(shield.rotation, { y: i % 2 ? -0.441 : 0.057, duration: 0.028, ease: 'power2.out', yoyo: true, repeat: 1 }, t);
+      s.drop(shot, t + 0.078, 0.016);
     });
+    s.tl.to(shield.rotation, { y: 0.453, z: 0.101, x: -0.142, duration: 0.391, ease: 'sine.inOut' }, 0.358);
+    s.tl.to(shield.position, { y: 0.135, z: 0.063, duration: 0.437, ease: 'sine.inOut' }, 0.36);
     s.at(0.17, () => s.fx.light(s.p(-1.32, 0.22, 0.69), { color: '#E8F0FF', intensity: 1.8, duration: 0.22 }));
     sfx(s, 0.17, 'clash_hit', 0.35, 1.7);
     // beat 2: Mjolnir — whirls in and lands the way it rests: head down on the pedestal top, handle up.
@@ -735,12 +743,27 @@ const SET: SignatureSet = {
     const HAM_Z = 0.2;
     const st = stand(s, HAM_X, HAM_Z);
     const ham = group(s, st);
-    ham.scale.setScalar(1.4);
-    part(s, ham, new THREE.BoxGeometry(0.22, 0.13, 0.13), solidMat(s, '#B8C0CA', { metal: 0.8, rough: 0.34, emissive: '#56606C', emissiveIntensity: 0.7 }), 0, 0.13, 0);
-    part(s, ham, rodGeo(0.032, 0.2, 10), solidMat(s, '#8D6E63', { metal: 0.05, rough: 0.7 }), 0, -0.135, 0);
-    part(s, ham, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), solidMat(s, '#8D949C', { metal: 0.9, rough: 0.3 }), 0, -0.15, 0);
-    // upside down (z = π): the head's face (0.195 · 1.4 below the rig origin) touches the pedestal top
-    const REST = 0.273;
+    const design = parts(s, ham);
+    const heft = s.fit(1.963, 1.758);
+    ham.scale.setScalar(heft);
+    const iron = '*#858C9C', silver = '*#CCD2DC', leather = '#643831';
+    design.box(iron, [0, 0.122, 0], [0.228, 0.153, 0.146]);
+    for (const sign of [-1, 1]) {
+      const face = design.part(new THREE.CylinderGeometry(0.081, 0.099, 0.039, 8), silver, [sign * 0.126, 0.122, 0]);
+      face.rotation.z = -sign * Math.PI / 2;
+      design.box('*#545866', [sign * 0.098, 0.122, 0], [0.012, 0.158, 0.151]);
+      for (let j = -1; j < 2; j++) design.rod(silver, [0.043 * j, 0.156, 0.076], [0.042 * j + sign * 0.022, 0.088, 0.076], 0.005);
+    }
+    design.ring(silver, [0, 0.122, 0.077], 0.042, 0.006);
+    design.rod(leather, [0, -0.252, 0], [0, 0.064, 0], 0.025);
+    for (let i = 0; i < 7; i++) design.ring(iron, [0, -0.223 + i * 0.04, 0], 0.026, 0.006).rotation.x = 1.411;
+    design.rod(silver, [0, -0.262, 0], [0, -0.227, 0], 0.039, 0.034);
+    const strap = group(s, ham, 0, -0.251);
+    design.ring(leather, [0, -0.061, 0], 0.061, 0.009, strap).scale.x = 0.466;
+    s.tl.to(strap.rotation, { z: 1.462, duration: 0.193, ease: 'power1.in' }, 0.359);
+    s.tl.to(strap.rotation, { z: -2.811, duration: 0.349, ease: 'elastic.out(1,0.66)' }, 0.556);
+    // Head down. The bevel touches the tabletop and the strap settles.
+    const REST = 0.201 * heft;
     ham.rotation.z = Math.PI + 5.6;
     fly(s, ham, {
       from: [1.3, 1.15, -0.1],
@@ -751,8 +774,7 @@ const SET: SignatureSet = {
       spin: [0, 0, -28],
       trail: { color: '#BFD9FF', width: 0.05 },
       onArrive: () => {
-        const pommel = floorPt(s, HAM_X, HAM_Z);
-        pommel.y += REST + 0.23;
+        const pommel = ham.localToWorld(new THREE.Vector3(0, -0.262, 0));
         const mid = floorPt(s, HAM_X, HAM_Z);
         s.fx.crack(mid.clone(), { color: '#A6CBFA', radius: 0.54, duration: 0.6, intensity: s.ctx.sm.rig.calm ? 0.89 : 2.45, scale: 2.7 });
         mid.y += 0.2;
@@ -774,7 +796,7 @@ const SET: SignatureSet = {
     const fr = frame(s);
     // grip hidden behind the slab: the raised head peeks out past its top-left corner, the swing lands it on the
     // pedestal's left rim with the handle sloping back behind the slab
-    const piv = group(s, fr, -0.25, -0.5, -0.12);
+    const piv = group(s, fr, s.fit(-0.19, -0.097), s.fit(-0.468, -0.543), -0.12);
     part(s, piv, rodGeo(0.036, 0.95, 10), solidMat(s, '#2B2B33', { metal: 0.4, rough: 0.45 }));
     const hGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.32, 28);
     const capGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.056, 28);
@@ -787,15 +809,21 @@ const SET: SignatureSet = {
       [0.344, red, capGeo],
     ];
     for (const [x, m, g] of pieces) part(s, piv, g, m, x, 1.05, 0).rotation.z = Math.PI / 2;
+    const trim = parts(s, piv);
+    for (const k of [-1, 1]) {
+      trim.ring('*#C3B59B', [k * 0.282, 1.05, 0], 0.238, 0.013).rotation.y = Math.PI / 2;
+      trim.box(k === 1 ? '#EF2C52' : '#1E1A20', [k * 0.146, 1.05, 0.237], [0.105, 0.105, 0.018]).rotation.z = Math.PI / 4;
+    }
+    for (let i = 0; i < 8; i++) trim.ring(i % 2 ? '#E6E0C0' : '#A82749', [0, 0.18 + i * 0.067, 0], 0.037, 0.009).rotation.x = 1.42;
     piv.rotation.z = 0.45;
-    popIn(s, piv, 0, 0.1);
+    popIn(s, piv, 0, 0.1, s.fit(1, 0.847));
     s.tl.to(piv.rotation, { z: 0.22, duration: 0.12, ease: 'power2.out' }, 0);
     s.tl.to(piv.rotation, { z: 2.0, duration: 0.11, ease: 'power3.in' }, 0.12);
     s.tl.to(piv.rotation, { z: 1.62, duration: 0.09, ease: 'power2.out' }, 0.23);
     s.tl.to(piv.rotation, { z: 2.0, duration: 0.22, ease: 'bounce.out' }, 0.32);
     sfx(s, 0.23, 'clash_hit', 0.45, 0.85);
     s.at(0.23, () => {
-      const hit = s.p(-1.08, -1.2, -0.05);
+      const hit = s.p(s.fit(-1.08, -0.832), -1.18, -0.05);
       s.fx.shockwave(hit, { color: s.c.primary, radius: 0.55, duration: 0.32, facing: 'camera', intensity: 2 });
       burst(s, {
         count: 26,
@@ -812,7 +840,7 @@ const SET: SignatureSet = {
         blend: 'alpha',
         intensity: 1,
       });
-      glint(s, s.p(-1.2, -0.8, 0.15), { color: '#FFE3EC', size: 0.35 });
+      glint(s, s.p(s.fit(-1.15, -0.876), -0.8, 0.15), { color: '#FFE3EC', size: 0.35 });
       s.fx.shake(0.2);
       s.fx.hitStop(0.04);
     });
@@ -851,30 +879,48 @@ const SET: SignatureSet = {
   // Howard the Duck — a fat cigar glows beside the slab and puffs three lazy smoke rings while white duck feathers drift.
   'howard-the-duck': (s) => {
     const fr = frame(s);
-    const cig = group(s, fr, -0.76, -0.34, 0.16);
-    cig.rotation.z = -0.22;
-    const tube = (r0: number, r1: number, len: number, mat: THREE.Material, x: number) => {
-      part(s, cig, new THREE.CylinderGeometry(r0, r1, len, 14), mat, x, 0, 0).rotation.z = Math.PI / 2;
-    };
-    tube(0.036, 0.031, 0.34, solidMat(s, '#6B4226', { metal: 0, rough: 0.85 }), 0);
-    tube(0.038, 0.034, 0.04, solidMat(s, '#C9A13B', { metal: 0.85, rough: 0.3 }), 0.08);
-    const ember = glowMat(s, '#FF6A1F', { intensity: 2 });
-    tube(0.036, 0.036, 0.026, ember.material, -0.182);
+    const x = s.fx.camera.aspect < 0.756 ? 0.838 : 0.926;
+    const cig = group(s, fr, -x, -0.317, 0.146);
+    cig.rotation.z = -0.364;
+    const m = parts(s, cig);
+    m.rod('#834125', [-0.279, 0, 0], [0.288, 0, 0], 0.094, 0.074);
+    m.rod('#164D90', [0.053, 0, 0], [0.185, 0, 0], 0.089);
+    for (const k of [0.05, 0.192]) m.ring('#F9B616', [k, 0, 0], 0.089, 0.012).rotation.y = Math.PI / 2;
+    m.box('#F7D470', [0.093, 0, 0.091], [0.016, 0.09, 0.008]);
+    m.box('#F7D470', [0.146, 0, 0.091], [0.016, 0.09, 0.008]);
+    m.box('#F7D470', [0.119, 0, 0.091], [0.07, 0.014, 0.008]);
+    const ember = glowMat(s, '#FF6A1F', { intensity: 1.7 });
+    m.part(new THREE.CylinderGeometry(0.094, 0.09, 0.041, 16), ember.material, [-0.283, 0, 0]).rotation.z = Math.PI / 2;
     popIn(s, cig, 0, 0.14);
-    const TIP: [number, number, number] = [-0.95, -0.3, 0.18];
-    s.tl.to(ember.intensity, { value: 6.5, duration: 0.14, ease: 'power2.in' }, 0.04);
+    const TIP: [number, number, number] = [-x - 0.269, -0.216, 0.17];
+    // A soft felt brim, two pinches and a jaunty feather. The hat tips to the last puff.
+    const hat = group(s, fr, x + 0.039, 0.255, 0.18);
+    const felt = parts(s, hat);
+    felt.ball('#4E352C', [0, -0.087, 0], [0.408, 0.049, 0.315]);
+    felt.rod('#A67144', [0, -0.073, 0], [0, 0.143, 0], 0.281, 0.221);
+    felt.rod('#433029', [0, -0.051, 0], [0, 0.028, 0], 0.284, 0.269);
+    for (const side of [-1, 1]) felt.ball('#B37D4D', [side * 0.101, 0.129, 0], [0.13, 0.098, 0.231]);
+    felt.rod('#FCFAE2', [0.197, -0.004, 0.174], [0.316, 0.354, 0.198], 0.008, 0.006);
+    for (let i = 0; i < 5; i++)
+      felt.ball(i % 2 ? '#FFE18B' : '#F6F1DF', [0.246 + i * 0.017, 0.142 + i * 0.048, 0.187],
+        [0.04, 0.062, 0.012]).rotation.z = -0.67;
+    felt.ball('#BE3122', [0.204, -0.006, 0.183], [0.038, 0.04, 0.017]);
+    popIn(s, hat, 0.131, 0.195, 1, 'back.out(1.33)');
+    s.tl.fromTo(hat.rotation, { z: 0.673, x: -0.426 }, { z: -0.224, x: 0.206, duration: 0.344, ease: 'back.out(1.51)' }, 0.11);
+    s.tl.to(hat.rotation, { z: 0.073, x: 0.68, duration: 0.164, repeat: 1, yoyo: true, ease: 'sine.inOut' }, 0.469);
+    s.tl.to(ember.intensity, { value: 3.9, duration: 0.14, ease: 'power2.in' }, 0.04);
     s.tl.to(ember.intensity, { value: 2.6, duration: 0.25, ease: 'power2.out' }, 0.18);
-    s.at(0.08, () => s.fx.light(s.p(...TIP), { color: '#FF7A2E', intensity: 7, duration: 0.45, attack: 0.08 }));
-    const ringGeo = new THREE.TorusGeometry(0.07, 0.018, 8, 28);
+    s.at(0.08, () => s.fx.light(s.p(...TIP), { color: '#FF7A2E', intensity: 2.45, duration: 0.45, attack: 0.08 }));
+    const ringGeo = new THREE.TorusGeometry(0.087, 0.015, 8, 28);
     for (let i = 0; i < 3; i++) {
       const g = glowMat(s, '#D9D4CB', { intensity: 1.1, opacity: 0, blend: 'alpha' });
       const ring = part(s, fr, ringGeo, g.material, TIP[0], TIP[1], TIP[2]);
-      ring.rotation.y = 0.55;
+      ring.rotation.set(-0.664, 0.38, -0.173);
       ring.scale.setScalar(0.5);
-      const t = 0.18 + i * 0.13;
+      const t = 0.148 + i * 0.153;
       s.tl.set(g.opacity, { value: 0.8 }, t);
-      s.tl.to(ring.position, { x: TIP[0] - 0.2 - i * 0.07, y: TIP[1] + 0.5 + i * 0.16, duration: 0.6, ease: 'power2.out' }, t);
-      s.tl.to(ring.scale, { x: 2.4, y: 2.4, z: 2.4, duration: 0.6, ease: 'power2.out' }, t);
+      s.tl.to(ring.position, { x: TIP[0] + 0.151 + 0.091 * i, y: TIP[1] + 1.147 - i * 0.234, duration: 0.6, ease: 'power2.out' }, t);
+      s.tl.to(ring.scale, { x: 2.751 - 0.31 * i, y: 2.751 - 0.31 * i, z: 2.4, duration: 0.6, ease: 'power2.out' }, t);
       s.tl.to(g.opacity, { value: 0, duration: 0.45, ease: 'power1.in' }, t + 0.2);
       s.at(t, () => smoke(s, s.p(...TIP), { count: 4, size: [0.06, 0.12], opacity: [0.12, 0.22], rise: [0.3, 0.6], spread: 0.03 }));
     }
@@ -882,7 +928,7 @@ const SET: SignatureSet = {
       flakes(s, s.p(-0.62, 0.35, 0.05), { color: ['#FFFFFF', '#EDE7DD'], shape: 'feather', count: 10, spread: 0.2, speed: [0.6, 1.4], dir: s.up.clone().sub(s.right).normalize(), cone: 0.8, gravity: 0.8, life: [0.9, 1.3] }),
     );
     sfx(s, 0.18, 'vfx_stealth', 0.3, 1.35);
-    s.drop(fr, 1.0, 0.2);
+    s.drop(fr, 0.824, 0.186);
   },
 
   // Joker — his own card is flicked in spinning and sticks in the pedestal; then a toy-gun BANG! flag springs out of it.
@@ -969,53 +1015,85 @@ const SET: SignatureSet = {
     s.drop(fr, 0.95, 0.12);
   },
 
-  // Mister Fantastic — rubber genius: arms shoot out to the frame edges and snap back, his stretched body wraps the slab
-  // like a rubber band with a BOING, then a blueprint of equations glows behind it.
+  // Mister Fantastic catches both halves of the emblem and joins them over the slab.
   'mr-fantastic': (s) => {
     const fr = frame(s);
-    const suit = solidMat(s, s.c.primary, { metal: 0.15, rough: 0.42 });
-    const glove = solidMat(s, s.c.secondary, { metal: 0.05, rough: 0.6 });
-    const armGeo = rodGeo(0.042, 1, 12);
-    const fistGeo = new THREE.SphereGeometry(0.075, 16, 12);
-    const arms = [
-      { a: new THREE.Vector3(-0.42, 0.1, -0.05), d: new THREE.Vector3(-1, 0.16, 0.08).normalize(), L: 1.3 },
-      { a: new THREE.Vector3(0.42, -0.22, -0.05), d: new THREE.Vector3(1, -0.1, 0.08).normalize(), L: 1.2 },
-    ].map((sp) => {
-      const arm = part(s, fr, armGeo, suit, sp.a.x, sp.a.y, sp.a.z);
-      arm.quaternion.setFromUnitVectors(Y_AXIS, sp.d);
-      arm.scale.set(1, 0.001, 1);
-      const fist = part(s, fr, fistGeo, glove, sp.a.x, sp.a.y, sp.a.z);
-      fist.scale.setScalar(0.001);
-      return { ...sp, arm, fist };
-    });
-    const u = { v: 0 };
-    const upd = () => {
-      for (const k of arms) {
-        const len = Math.max(0.001, u.v * k.L);
-        k.arm.scale.y = len;
-        k.fist.position.copy(k.a).addScaledVector(k.d, len);
-        k.fist.scale.setScalar(u.v > 0.03 ? 1 : 0.001);
-      }
-    };
-    // beat 1: the stretch
-    s.tl.to(u, { v: 1, duration: 0.36, ease: 'elastic.out(1, 0.32)', onUpdate: upd }, 0);
-    s.tl.to(u, { v: 0, duration: 0.14, ease: 'back.in(1.7)', onUpdate: upd }, 0.4);
+    const kit = parts(s, fr);
+    const suit = solidMat(s, '#2175CE', { metal: 0.19, rough: 0.38, emissive: '#1553B9', emissiveIntensity: 0.48 });
+    // The stretch is one continuous sleeve from shoulder to wrist.
+    // Two halves are caught separately and pressed together above the glass.
+    const radius = 0.298, outer = s.fit(1.273, 0.929);
+    for (const d of [-1, 1]) {
+      const t = d < 0 ? 0.061 : 0;
+      const arm = strand(s, fr, suit, 34);
+      const hand = makeHand(s, fr, '#AAC8E3', '#BBCFDF');
+      const cuff = new THREE.Group();
+      fr.add(cuff);
+      kit.rod('#1C2143', [0, -0.293, 0], [0, -0.137, 0], 0.109, 0.115, cuff);
+      kit.rod('+#82F7FF', [0, -0.251, 0], [0, -0.218, 0], 0.116, 0.116, cuff);
+      const seal = new THREE.Group();
+      fr.add(seal);
+      const relief = new THREE.Group();
+      seal.add(relief);
+      relief.scale.x = d;
+      kit.part(new THREE.CylinderGeometry(radius, radius, 0.061, 32, 1, false, 0, Math.PI), '*#A8D9F3', [0, 0, 0], relief).rotation.x = Math.PI / 2;
+      kit.print((c, w, h) => {
+        if (d < 0) { c.translate(w, 0); c.scale(-1, 1); }
+        const x = d < 0 ? w : 0;
+        c.fillStyle = '#F7FFFF';
+        c.beginPath(); c.arc(x, h / 2, w * 0.993, 0, TAU); c.fill();
+        c.strokeStyle = '#133EA3'; c.lineWidth = 19;
+        c.beginPath(); c.arc(x, h / 2, w * 0.858, 0, TAU); c.stroke();
+        c.fillStyle = '#091C4B'; c.font = '900 354px Arial'; c.textAlign = 'center';
+        c.fillText('4', x, h * 0.748);
+      }, [radius / 2, 0, 0.037], radius, radius * 2, relief);
+      const u = { reach: 0, fold: 0, grip: 0, retreat: 0 };
+      const goal = new THREE.Vector3(), start = new THREE.Vector3(0.387 * d, -0.247 - d * 0.139, -0.206);
+      const tangent = new THREE.Vector3();
+      const update = () => {
+        const stretch = Math.max(0.001, u.reach * (1 - u.retreat)), fold = u.fold;
+        const hx = d * ((1 - fold) * outer + fold * 0.361);
+        const hy = 0.119 - d * 0.326 + (1.012 + d * 0.326) * fold;
+        hand.root.position.set(hx, hy, 0.116).lerp(start, 1 - stretch);
+        hand.root.rotation.set(0.526, -d * 0.568, d * (fold * 0.922 - 0.311));
+        hand.root.scale.set(d * stretch * 0.917, stretch * 0.917, stretch * 0.917);
+        hand.pose(u.grip * 0.702, 0.129, u.grip * 0.862);
+        cuff.position.copy(hand.root.position);
+        cuff.quaternion.copy(hand.root.quaternion);
+        cuff.scale.setScalar(stretch * 0.917);
+        tangent.set(0, -0.205, 0).applyQuaternion(hand.root.quaternion).multiplyScalar(stretch);
+        goal.copy(hand.root.position).add(tangent);
+        for (let i = 0; i < arm.pts.length; i++) {
+          const k = i / 34, l = Math.sin(k * Math.PI) * stretch;
+          arm.pts[i]!.lerpVectors(start, goal, k);
+          arm.pts[i]!.x += d * l * ((0.578 + 0.047 * d) * Math.sin(2.139 * k) + 0.317 * fold);
+          arm.pts[i]!.y -= (0.413 + 0.283 * Math.cos(5.77 * k - 1.49 * fold)) * l;
+          arm.pts[i]!.z -= Math.sin(2 * Math.PI * k) * l * 0.179;
+        }
+        arm.bend(0.093 - 0.026 * stretch);
+        arm.mesh.visible = stretch > 0.024;
+        seal.position.set(d * (outer - 0.361) * (1 - fold), hy + 0.064, 0.229);
+        seal.rotation.y = d * (1 - fold) * 0.734;
+      };
+      update();
+      popIn(s, seal, t, 0.116);
+      s.tl.to(u, { reach: 1, duration: 0.216, ease: 'back.out(1.64)', onUpdate: update }, t);
+      s.tl.to(u, { grip: 1, duration: 0.085, ease: 'power2.in', onUpdate: update }, 0.128 + t);
+      s.tl.to(u, { fold: 1, duration: 0.305 - t, ease: 'power2.inOut', onUpdate: update }, 0.254 + t);
+      s.tl.to(u, { grip: 0.039, duration: 0.121, ease: 'power2.out', onUpdate: update }, 0.561);
+      s.tl.to(u, { retreat: 1, duration: 0.196, ease: 'power3.in', onUpdate: update }, 0.669 + t);
+      s.at(0.213 + t, () => glint(s, hand.root.getWorldPosition(new THREE.Vector3()), { size: 0.313 }));
+    }
     sfx(s, 0, 'card_whoosh', 0.4, 0.7);
-    s.at(0.1, () => {
-      for (const k of arms) {
-        const p = s.p(k.a.x + k.d.x * k.L, k.a.y + k.d.y * k.L, k.a.z + k.d.z * k.L);
-        glint(s, p, { size: 0.28 });
-        sparks(s, p, { color: [s.c.light, PAPER], count: 8, speed: [1.5, 3] });
-      }
+    s.at(0.557, () => {
+      const p = s.p(0, 1.195, 0.231);
+      glint(s, p, { size: 0.47 });
+      sparks(s, p, { color: [s.c.light, PAPER], count: 15, speed: [1.5, 3] });
     });
-    // beat 2: the rubber band wrap
-    const band = part(s, fr, new THREE.TorusGeometry(1, 0.026, 10, 80), solidMat(s, s.c.primary, { metal: 0.15, rough: 0.35, emissive: s.c.primary, emissiveIntensity: 0.35 }));
-    band.scale.set(0.001, 0.001, 1);
-    s.tl.fromTo(band.scale, { x: 2.1, y: 2.5 }, { x: 0.76, y: 1.16, duration: 0.5, ease: 'elastic.out(1.15, 0.28)', immediateRender: false }, 0.44);
     sfx(s, 0.5, 'ui_swap', 0.4, 0.8);
     s.at(0.52, () => {
       motes(s, s.center, { color: [s.c.light, '#FFFFFF'], count: 26, spread: [1.4, 1.8, 0.3] });
-      s.fx.light(s.p(0, 0, 0.7), { color: s.c.light, intensity: 10, duration: 0.5 });
+      s.fx.light(s.p(0, 0, 0.7), { color: s.c.light, intensity: 5.4, duration: 0.437 });
     });
     // beat 3: the blueprint
     emblem(s, drawBlueprint, { t: 0.58, w: 2.5, aspect: 0.625, px: 512, where: 'behind', blend: 'add', color: '#9CC8FF', opacity: 0.85, hold: 0.28, drift: 1.07 });
@@ -1099,60 +1177,112 @@ const SET: SignatureSet = {
   // and a little spider drops in on its thread.
   'spider-man': (s) => {
     const fr = frame(s);
-    const silk = glowMat(s, '#F4F6FA', { intensity: 1.6 });
-    const lineGeo = rodGeo(0.0075, 1, 5);
-    const lines: [number, number, number, number][] = [
-      [-0.47, 0.77, -1.9, 1.4],
-      [0.47, 0.77, 1.95, 1.3],
-      [-0.47, -0.77, -1.95, -1.25],
-      [0.47, -0.77, 1.85, -1.3],
+    const silk = glowMat(s, '#E2EFFB', { intensity: 1.467 });
+    const weave = parts(s, fr);
+    const reach = s.fit(1.846, 1.183);
+    const anchors: [number, number, number, number][] = [
+      [-0.472, 0.756, -reach, 1.382], [0.472, 0.756, reach, 1.311],
+      [-0.472, -0.756, -reach, -1.139], [0.472, -0.756, reach, -1.18],
     ];
-    lines.forEach(([cx, cy, ex, ey], i) => {
-      const piv = group(s, fr, cx, cy, -0.02);
-      const rot = aim(ex - cx, ey - cy);
-      piv.rotation.z = rot;
-      const line = part(s, piv, lineGeo, silk.material);
-      line.scale.set(1, 0.001, 1);
+    // Both ends stay attached after impact. Oscillation travels down
+    // the line and decays while the plate straightens under tension.
+    anchors.forEach(([cx, cy, ex, ey], i) => {
       const t = i * 0.045;
-      s.tl.to(line.scale, { y: Math.hypot(ex - cx, ey - cy), duration: 0.08, ease: 'power3.out' }, t);
-      s.tl.fromTo(piv.rotation, { z: rot + (i % 2 ? -0.035 : 0.035) }, { z: rot, duration: 0.45, ease: 'elastic.out(1.4, 0.1)', immediateRender: false }, t + 0.08);
+      const shot = strand(s, fr, silk.material, 19);
+      const end = new THREE.Vector3(ex, ey, -0.071);
+      const root = new THREE.Vector3(), state = { time: 0 };
+      const twang = () => {
+        fr.worldToLocal(s.onSlab(cx, cy, 0.052, root));
+        const elapsed = state.time;
+        const u = 1 - (1 - Math.min(1, elapsed / 0.08)) ** 2;
+        const settle = Math.max(0, elapsed - 0.08);
+        for (let j = 0; j < shot.pts.length; j++) {
+          const f = j / 19;
+          const p = shot.pts[j]!.lerpVectors(root, end, f * u);
+          const amp = Math.sin(f * Math.PI) * Math.exp(-7.3 * settle) * u;
+          p.y += amp * (0.079 * Math.cos(37 * elapsed - 9 * f) + 0.081 * u);
+          p.z += amp * 0.111 * Math.sin(elapsed * 53 - 5 * f);
+        }
+        shot.bend(0.0082);
+      };
+      shot.mesh.visible = false;
+      s.at(t, () => { twang(); shot.mesh.visible = true; });
+      s.tl.to(state, { time: 1.094 - t, duration: 1.094 - t, ease: 'none', onUpdate: twang }, t);
+      const lock = group(s, fr, ex, ey, -0.071);
+      for (let j = 0; j < 5; j++) {
+        const a = TAU * j / 5 + i * 1.33;
+        weave.rod('#D2E5F7', [0, 0, 0], [0.134 * Math.cos(a), 0.134 * Math.sin(a), 0], 0.019, 0.002, lock);
+      }
+      popIn(s, lock, t + 0.08, 0.118);
       s.at(t + 0.08, () => {
-        const p = s.p(ex, ey, -0.02);
+        const p = s.p(ex, ey, -0.071);
         glint(s, p, { size: 0.22 });
         motes(s, p, { color: ['#FFFFFF', '#DDE6F5'], count: 6, spread: 0.06, speed: [0.3, 0.9] });
       });
     });
-    s.tl.to(silk.intensity, { value: 3.2, duration: 0.05, yoyo: true, repeat: 3 }, 0.16);
+    s.tl.to(silk.intensity, { value: 2.64, duration: 0.05, yoyo: true, repeat: 3 }, 0.16);
     sfx(s, 0, 'card_whoosh', 0.32, 1.9);
-    // beat 2: the web and the spider
-    emblem(s, drawWeb, { t: 0.26, w: 2.7, px: 512, where: 'behind', blend: 'add', color: '#E8EEFF', opacity: 0.5, hold: 0.42, spin: 0.12, pop: 0.2, ease: 'power3.out' });
-    // a short, dim thread of its own (not the pulsing silk) so the eye lands on the spider, not the line
-    const top = 1.1;
-    const X = -0.8;
-    const thread = part(s, fr, lineGeo, glowMat(s, '#E8ECF4', { intensity: 0.8 }).material, X, top, 0.04);
+
+    const spinner = group(s, fr, 0, 0, -0.432);
+    const silk2 = glowMat(s, '#C0DCFB', { intensity: 1.197, opacity: 0.642 });
+    const radial = rodGeo(0.006, 1.415, 5);
+    for (let i = 0; i < 12; i++) {
+      const rayon = part(s, spinner, radial, silk2.material);
+      rayon.rotation.z = i * TAU / 12;
+    }
+    const turns: THREE.Vector3[] = [];
+    for (let i = 0; i <= 144; i++) {
+      const a = TAU * i / 24;
+      const r = (0.244 + 1.165 * (1 - i / 144)) * (i % 2 ? 0.923 : 1);
+      turns.push(new THREE.Vector3(r * Math.cos(a), r * Math.sin(a), 0.081 * Math.sin(a * 2)));
+    }
+    const loop = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(turns), 288, 0.0071, 5, false);
+    const spiral = part(s, spinner, loop, silk2.material);
+    const draw = { progress: 0 };
+    spiral.visible = false;
+    s.at(0.221, () => { spiral.visible = true; loop.setDrawRange(0, 30); });
+    s.tl.to(draw, { progress: 288, duration: 0.346, ease: 'sine.inOut', onUpdate() {
+      loop.setDrawRange(0, 30 * Math.max(1, Math.ceil(draw.progress)));
+    } }, 0.221);
+    popIn(s, spinner, 0.139, 0.247, s.fit(1, 0.918), 'back.out(1.531)');
+    s.tl.to(spinner.rotation, { z: 0.248, y: 0.153, duration: 0.832, ease: 'sine.inOut' }, 0.162);
+
+    // Eight legs contract in alternating sets as the dragline recoils.
+    const top = 1.253, X = s.fit(-1.074, -0.86);
+    const thread = part(s, fr, rodGeo(0.006, 1, 6), glowMat(s, '#E8ECF4', { intensity: 0.923 }).material, X, top, 0.115);
     thread.rotation.z = Math.PI;
-    thread.scale.set(1, 0.001, 1);
-    const spider = flat(s, fr, spriteMat(s, canvasTex(s, drawSpider, 128), { blend: 'alpha' }), 0.36, 0.36, X, top, 0.05);
-    spider.visible = false;
+    thread.scale.y = 0.001;
+    const hanging = group(s, fr, X, top, 0.119);
+    const spider = group(s, hanging);
+    const blue = '*#131B39', red = '#D33242';
+    weave.ball(blue, [0, 0.067, 0], [0.089, 0.123, 0.086], spider);
+    weave.ball(red, [0, -0.078, 0.012], [0.079, 0.082, 0.075], spider);
+    weave.cut(red, [0, 0.071, 0.082], [[-0.037, 0.07], [0.037, 0.07], [-0.019, 0], [0.033, -0.074], [-0.033, -0.074], [0.018, 0]], 0.006, spider);
+    for (const d of [-1, 1]) {
+      weave.ball('#F6FFFF', [d * 0.032, -0.089, 0.078], [0.021, 0.035, 0.013], spider).rotation.z = -d * 0.435;
+      for (let i = 0; i < 4; i++) {
+        const thigh = group(s, spider, d * 0.053, 0.033 - i * 0.027, 0);
+        const x = d * (0.117 - (i === 0 || i === 3 ? 0.031 : 0));
+        const y = 0.156 - i * 0.089;
+        weave.rod(blue, [0, 0, 0], [x, y, 0.026], 0.019, 0.016, thigh);
+        const knee = group(s, thigh, x, y, 0.026);
+        weave.ball(red, [0, 0, 0], [0.019, 0.019, 0.019], knee);
+        weave.rod(blue, [0, 0, 0], [d * 0.106, -0.104, -0.056], 0.015, 0.002, knee);
+        const flip = d * (i % 2 ? 1 : -1);
+        s.tl.to(thigh.rotation, { z: flip * 0.472, duration: 0.118, repeat: 4, ease: 'sine.inOut', yoyo: true }, 0.321 + i * 0.023);
+        s.tl.to(knee.rotation, { z: -flip * 0.783, duration: 0.118, repeat: 4, ease: 'sine.inOut', yoyo: true }, 0.356 + i * 0.023);
+      }
+    }
+    popIn(s, spider, 0.311, 0.153, s.fit(1.21, 0.948));
     const drop = { y: top };
-    s.at(0.34, () => {
-      spider.visible = true;
-    });
-    s.tl.to(
-      drop,
-      {
-        y: 0.42,
-        duration: 0.42,
-        ease: 'elastic.out(1, 0.45)',
-        onUpdate: () => {
-          spider.position.y = drop.y;
-          thread.scale.y = Math.max(0.001, top - drop.y - 0.07);
-        },
-      },
-      0.34,
-    );
-    sfx(s, 0.34, 'ui_hover', 0.4, 0.75);
-    s.drop(fr, 1.0, 0.18);
+    const lower = () => {
+      hanging.position.y = drop.y;
+      thread.scale.y = Math.max(0.001, top - drop.y - 0.109);
+    };
+    s.tl.to(drop, { y: 0.129, duration: 0.51, ease: 'elastic.out(1,0.637)', onUpdate: lower }, 0.34);
+    s.tl.to(hanging.rotation, { y: 0.512, z: 0.123, duration: 0.394, ease: 'sine.inOut', repeat: 1, yoyo: true }, 0.271);
+    s.tl.to(drop, { y: 1.416, duration: 0.187, ease: 'power2.in', onUpdate: lower }, 0.881);
+    s.drop(fr, 0.907, 0.17);
   },
 
   // SpongeBob — the Krabby Patty flip: the spatula tosses a patty end over end and catches it, soap bubbles drifting up.

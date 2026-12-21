@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { view, fire, orbit, scatter, shock, pulse, bolt, sound, dial, fan } from '../score';
+import { view, foley, fire, orbit, scatter, shock, pulse, bolt, sound, dial, fan } from '../score';
 import { act, type Openings } from './rig';
 
 export const arena: Openings = {
@@ -31,7 +31,10 @@ export const arena: Openings = {
       turn(bag.mount, t, 14, [0, 11, sign * (i === 2 ? 68 : 14)], 'power2.out');
     }
     turn(bag.mount, 78, 51, [-51, 11, 124]);
-  }, sound(21, 'clash_hit', 1.51), sound(43, 'clash_hit', 1.13), sound(62, 'mythic_punch', 0.84),
+  },
+    foley(21, 'knock', 3, 0.29, -0.17), foley(43, 'knock', -2, 0.32, 0.18), foley(62, 'drum', -2, 0.32),
+    foley(66, 'chain', -3, 0.2),
+    sound(21, 'clash_hit', 1.51), sound(43, 'clash_hit', 1.13), sound(62, 'mythic_punch', 0.84),
     scatter(44, 'smoke', [13, 4], 133, '#D4B493', 8, 71), pulse(63, [-23, 37, -23], 103, '#F08B41')),
 
   // The key swings like a pendulum, turns in the lock, and the gate splits
@@ -67,7 +70,9 @@ export const arena: Openings = {
     turn(cord, 62, 16, [-79, -85, 0]);
     move(key.mount, 70, 38, [0, -119, -143]);
     trail(key.root, 59, 105, '#EF9734', 8);
-  }, sound(28, 'mythic_coin', 0.61), sound(66, 'clash_crack', 0.68), sound(78, 'mythic_rumble', 0.78),
+  },
+    foley(19, 'chain', 3, 0.23, -0.29, 0.22), foley(48, 'latch', -6, 0.39), foley(71, 'rubble', -10, 0.34, 0.13, -0.38),
+    sound(28, 'mythic_coin', 0.61), sound(66, 'clash_crack', 0.68), sound(78, 'mythic_rumble', 0.78),
     bolt(67, [0, 194, -59], [0, -61, -51], 'gold', 1.12), scatter(81, 'smoke', [0, -53, -31], 93, '#DBD6BB', 21, 147),
     fan(86, 'stone', [-9, -73, -19], 79, 159, 146, '#886953', 15)),
 
@@ -94,7 +99,9 @@ export const arena: Openings = {
     move(cap.mount, 71, 41, [74, 91, -91]);
     turn(cap.mount, 71, 47, [3, -23, -14]);
     trail(group(cap.root, [-3, 7, 63]), 74, 111, '#ECC55B', 5);
-  }, sound(19, 'mythic_coin', 0.75), sound(42, 'mythic_timestop', 0.96), sound(74, 'mythic_snap', 0.89),
+  },
+    foley(15, 'chain', 0, 0.29, -0.18, 0.3), foley(39, 'pulse', -4, 0.27), foley(72, 'latch', 1, 0.29),
+    sound(19, 'mythic_coin', 0.75), sound(42, 'mythic_timestop', 0.96), sound(74, 'mythic_snap', 0.89),
     dial(38, 'clock', [0, 16, -69], 196, '#CEA1FF', -10, -9), pulse(74, [0, 13, -21], 147, '#8536EA')),
 
   kaido: act(103, view(0, -19, -8, 24, 4, -11, 12), ({ model, group, move, turn, spark, trail }) => {
@@ -130,13 +137,16 @@ export const arena: Openings = {
     turn(flask.mount, 63, 54, [-13, 41, 119]);
     move(flask.mount, 87, 52, [-147, 73, -45]);
     trail(flask.root, 89, 131, '#AF73EC', 5);
-  }, sound(11, 'mythic_rumble', 0.74), sound(60, 'mythic_thunder', 0.72), orbit(21, 79, '#8249E4', 15, 137, -91, 70, 206, 641, -26),
+  },
+    foley(13, 'rubble', -7, 0.23), foley(42, 'wood', -6, 0.27, -0.22), foley(80, 'splash', -3, 0.27, -0.32, 0.06),
+    sound(11, 'mythic_rumble', 0.74), sound(60, 'mythic_thunder', 0.72), orbit(21, 79, '#8249E4', 15, 137, -91, 70, 206, 641, -26),
     bolt(59, [141, 183, -37], [92, -54, -44], '#AD78FE', 0.89), scatter(67, 'ember', [71, 24], 107, '#FC6B29', 13, 59)),
 
   kenshiro: act(98, view(0, 18, -16, 32, -1, 11, 22), ({ model, group, move, turn, spark, floor }) => {
     // Seven points of pressure stay lit until a single beat collapses
     // the whole stone practice dummy.
     const dummy = model(0, 149, [0, floor + 11, -8], [0, -36, 0], 22, 38);
+    dummy.contact([0, -10, 0], 59, 52, 0.89);
     dummy.rod('#494558', [0, -9, 0], [0, 57, 0], 29, 21);
     for (let i = 0; i < 6; i++) {
       const row = group(dummy.root, [0, 58 + i * 19, 0]);
@@ -159,7 +169,10 @@ export const arena: Openings = {
     });
     turn(dummy.mount, 3, 51, [3, 9, -1]);
     move(dummy.mount, 82, 44, [0, floor - 115, -11]);
-  }, sound(22, 'clash_hit', 1.65), sound(43, 'clash_hit', 1.49), sound(65, 'clash_hit', 1.24), sound(75, 'clash_crack', 0.72),
+  },
+    foley(21, 'wood', -8, 0.36, -0.17), foley(31, 'wood', -6, 0.32, 0.2), foley(43, 'wood', -3, 0.3, -0.08),
+    foley(55, 'wood', -1, 0.3, 0.16), foley(74, 'rubble', 3, 0.31),
+    sound(22, 'clash_hit', 1.65), sound(43, 'clash_hit', 1.49), sound(65, 'clash_hit', 1.24), sound(75, 'clash_crack', 0.72),
     pulse(75, [0, 9, -4], 143, '#F53D34'), fan(76, 'stone', [0, -9, -37], 96, 266, 136, '#A88167', 17)),
 
   meruem: act(106, view(0, -22, -9, 32, 1, -8, 18, 19), ({ model, group, move, turn, spark, trail }) => {
@@ -191,11 +204,14 @@ export const arena: Openings = {
       turn(piece.root, 91, 48, [0, 22, 0]);
       trail(piece.root, 48, 87, '#74CBB0', 3);
     }
-  }, sound(29, 'mythic_wings', 0.68, 0.27), sound(73, 'mythic_void', 1.3, 0.27), sound(91, 'mythic_coin', 0.83),
+  },
+    foley(22, 'cloth', -2, 0.27), foley(46, 'wood', 2, 0.34, -0.29), foley(72, 'wood', 4, 0.34, 0.32), foley(90, 'glass', 4, 0.15),
+    sound(29, 'mythic_wings', 0.68, 0.27), sound(73, 'mythic_void', 1.3, 0.27), sound(91, 'mythic_coin', 0.83),
     scatter(81, 'feather', [0, 19, -11], 38, '#601730', 22, 357), pulse(93, [0, -33, -29], 94, '#C7D994')),
 
   'shao-kahn': act(96, view(0, -19, -6, 33, -1, -6, 19, 37), ({ model, group, move, turn, spark, floor }) => {
     const throne = model(0, 189, [0, floor - 97, -86], [0, 44, 0], 24, 58);
+    throne.contact([0, 0, 21], 147, 84, 0.86);
     throne.box('#592425', [0, 42, 0], [92, 33, 71]);
     throne.box('#581C1D', [0, 103, -25], [97, 142, 17]);
     for (let j = 0; j < 3; j++) throne.box('*#634642', [0, 6 + j * 12, 0], [184 - j * 23, 12, 139 - j * 21]);
@@ -216,7 +232,9 @@ export const arena: Openings = {
     move(throne.mount, 3, 37, [0, floor, -78], 'power3.out');
     turn(throne.mount, 6, 48, [0, -9, 0]);
     move(throne.mount, 72, 83, [0, floor - 29, -214]);
-  }, sound(9, 'mythic_rumble', 0.57), sound(45, 'mythic_wings', 0.85), sound(72, 'clash_hit', 0.74),
+  },
+    foley(14, 'drum', -7, 0.32), foley(47, 'wing', -8, 0.24), foley(72, 'hammer', -7, 0.39),
+    sound(9, 'mythic_rumble', 0.57), sound(45, 'mythic_wings', 0.85), sound(72, 'clash_hit', 0.74),
     fire(53, 52, '#FF6118', 24, [-129, -86], [-132, -18], [-166, 54]), fire(57, 48, '#FF7321', 21, [124, -91], [136, -11], [162, 46]),
     shock(71, 0.84, '#CF8633')),
 
@@ -248,7 +266,9 @@ export const arena: Openings = {
     }
     turn(sky.root, 12, 49, [0, 0, -73], 'power2.out');
     turn(sky.root, 74, 54, [0, 0, -344], 'power1.in');
-  }, sound(13, 'mythic_charge', 0.74), sound(45, 'mythic_sword_draw', 0.72), sound(78, 'mythic_rumble', 1.18),
+  },
+    foley(26, 'steel', -9, 0.31, -0.31, 0.21), foley(42, 'steel', -7, 0.27, 0.26, -0.28), foley(77, 'surge', -9, 0.26),
+    sound(13, 'mythic_charge', 0.74), sound(45, 'mythic_sword_draw', 0.72), sound(78, 'mythic_rumble', 1.18),
     bolt(49, [-97, 67, -29], [33, 51, -29], '#945EE1'), pulse(73, [0, 29, -56], 163, '#824DE3')),
 
   hulk: act(82, view(0, 18, -17, 32, -4, 18, 12), ({ model, group, move, turn, size, spark, trail }) => {
@@ -280,7 +300,10 @@ export const arena: Openings = {
     }
     turn(shackles.mount, 0, 46, [0, 7, 0]);
     move(shackles.mount, 71, 44, [0, -85, -149]);
-  }, sound(14, 'mythic_rumble', 0.72), sound(50, 'clash_crack', 0.59), sound(60, 'mythic_punch', 0.88),
+  },
+    foley(16, 'chain', -8, 0.35, -0.34), foley(25, 'chain', -5, 0.29, 0.3), foley(50, 'steel', -8, 0.43),
+    foley(61, 'land', -6, 0.33),
+    sound(14, 'mythic_rumble', 0.72), sound(50, 'clash_crack', 0.59), sound(60, 'mythic_punch', 0.88),
     pulse(49, [0, -4, 7], 147, '#95F145'), scatter(53, 'spark', [0, -7], 97, '#DEE4BD', 23, 243), fan(59, 'steel', [1, -18, -31], 85, 292, 92, '#777386', 7)),
 
   invincible: act(88, view(0, -16, -16, 29, 6, -8, 24), ({ model, group, move, turn, size, spark, trail }) => {
@@ -315,7 +338,9 @@ export const arena: Openings = {
     spark(ball.root, 84, [0, 0, 43], '#FFE561', 0.83);
     move(ball.mount, 88, 23, [191, 131, -32], 'power1.out');
     size(ball.root, 74, 26, 0.67);
-  }, sound(16, 'mythic_punch', 1.27), sound(53, 'card_whoosh', 1.5), sound(85, 'clash_hit', 1.36),
+  },
+    foley(16, 'knock', 6, 0.35, -0.22, 0.38), foley(41, 'cloth', 9, 0.29, 0.47, -0.45), foley(84, 'knock', 2, 0.34, -0.43, 0.06),
+    sound(16, 'mythic_punch', 1.27), sound(53, 'card_whoosh', 1.5), sound(85, 'clash_hit', 1.36),
     pulse(86, [0, -14, 19], 145, 'gold'), scatter(89, 'star', [1, -14, 11], 134, '#FFCC0E', 12, 133)),
 
   lobo: act(91, view(0, -17, -11, 28, -6, -18, 19), ({ model, group, move, turn, spark, trail }) => {
@@ -345,7 +370,9 @@ export const arena: Openings = {
     turn(bike.mount, 9, 36, [-14, -52, -13]);
     turn(bike.mount, 46, 38, [13, 14, 28]);
     move(bike.mount, 49, 63, [261, 161, -141], 'power2.in');
-  }, sound(8, 'mythic_drill', 0.78), sound(65, 'mythic_explosion', 1.06, 0.23),
+  },
+    foley(4, 'bike', -3, 0.33, -0.43, 0.31), foley(36, 'chain', -5, 0.25, 0.27), foley(65, 'fire', 6, 0.26, 0.34, -0.32),
+    sound(8, 'mythic_drill', 0.78), sound(65, 'mythic_explosion', 1.06, 0.23),
     scatter(54, 'smoke', [-106, 19], 176, '#878390', 13, 61), fire(66, 39, '#F14D23', 22, [-179, -41], [-56, -9], [66, 43], [175, 119])),
 
   'omni-man': act(96, view(0, 13, -5, 21, -1, 9, 17), ({ model, group, move, turn, spark, trail }) => {
@@ -370,12 +397,15 @@ export const arena: Openings = {
     spark(streak.root, 49, [0, 0, 31], '#FFB98D', 1.21);
     move(streak.mount, 49, 33, [169, -88, 3], 'power2.out');
     trail(streak.root, 35, 82, '#E8241B', 12);
-  }, sound(7, 'mythic_rumble', 0.62), sound(48, 'clash_crack', 0.72), sound(61, 'mythic_explosion', 0.81),
+  },
+    foley(39, 'gust', 6, 0.31, 0.44, 0), foley(49, 'rubble', -4, 0.37), foley(65, 'land', -9, 0.21),
+    sound(7, 'mythic_rumble', 0.62), sound(48, 'clash_crack', 0.72), sound(61, 'mythic_explosion', 0.81),
     pulse(50, [0, 7, -22], 183, '#FFC189'), scatter(51, 'smoke', [0, 6, -68], 39, '#8A766E', 23, 360),
     fan(54, 'ray', [0, 14, -66], 0, 360, 201, '#F85937', 18)),
 
   raoh: act(107, view(0, -17, -9, 24, 4, -14, 11), ({ model, group, move, turn, spark, trail, floor }) => {
     const steed = model(0, 157, [-172, floor + 61, -81], [0, -21, 0], 24, 29);
+    steed.contact([0, -36, 0], 94, 51, 0.86);
     steed.ball('#241D25', [0, 0, 0], [59, 27, 24]);
     steed.rod('#211C26', [37, 7, 0], [48, 57, 0], 25, 16);
     steed.ball('#38313B', [53, 52, 0], [22, 18, 17]);
@@ -395,6 +425,7 @@ export const arena: Openings = {
         const hoof = group(leg, [0, -26, 0]);
         steed.rod('#211E27', [0, 0, 0], [0, -26, 0], 6, 4, hoof);
         steed.box('*#C49756', [2, -26, 0], [16, 8, 12], hoof);
+        steed.contact([2, -30, 0], 21, 16, 0.89, hoof);
         // The trailing foot lifts first. The suspended pose has the
         // four feet gathered under the body, then the hind pair land.
         const lead = s < 0 ? 0 : 5;
@@ -429,7 +460,10 @@ export const arena: Openings = {
     move(steed.mount, 73, 22, [-18, floor + 61, 0], 'power2.in');
     spark(steed.root, 95, [33, -56, 9], '#E49835', 0.76);
     move(steed.mount, 95, 43, [229, floor + 77, -101], 'power2.in');
-  }, sound(9, 'clash_hit', 0.7), sound(36, 'clash_hit', 0.81), sound(94, 'mythic_punch', 0.61),
+  },
+    foley(9, 'hoof', -1, 0.42, -0.44), foley(16, 'hoof', 2, 0.29, -0.34), foley(34, 'hoof', -3, 0.43, -0.19),
+    foley(43, 'hoof', 1, 0.36, -0.04), foley(94, 'hoof', -6, 0.53, 0.12),
+    sound(9, 'clash_hit', 0.7), sound(36, 'clash_hit', 0.81), sound(94, 'mythic_punch', 0.61),
     shock(95, 1.1, 'gold', 13), scatter(96, 'smoke', [13, -91, 24], 173, '#AB9071', 17, 91)),
 
   'pain-nagato': act(99, view(0, 14, -19, 17, 0, 9, 12), ({ model, group, move, turn, size, spark, trail }) => {
@@ -456,12 +490,15 @@ export const arena: Openings = {
     size(star.root, 66, 14, 0.81);
     size(star.root, 81, 26, 1.44);
     move(star.mount, 83, 49, [0, 139, -151]);
-  }, sound(11, 'mythic_void', 1.16), sound(53, 'mythic_rumble', 0.66), sound(82, 'mythic_explosion', 0.77),
+  },
+    foley(8, 'surge', -9, 0.25, 0.33, -0.31), foley(44, 'rubble', -6, 0.31, -0.44, 0.09), foley(81, 'land', -6, 0.33),
+    sound(11, 'mythic_void', 1.16), sound(53, 'mythic_rumble', 0.66), sound(82, 'mythic_explosion', 0.77),
     orbit(27, 45, '#BA8EDD', 7, 104, -31, 119, -64, 311, 11), pulse(82, [0, 16, -24], 207, '#E6C7FC'),
     scatter(88, 'smoke', [0, 17, -13], 13, '#927E87', 23, 343)),
 
   garou: act(82, view(0, -25, -13, 23, 5, -17, -19), ({ model, group, move, turn, spark, trail, floor }) => {
     const boulder = model(0, 144, [0, floor + 53, -11], [11, 19, 0], 23, 46);
+    boulder.contact([0, -52, 0], 87, 67, 0.89);
     for (let i = 0; i < 9; i++) {
       const shard = group(boulder.root, [Math.cos(i * 2.4) * i * 5, Math.sin(i * 2.4) * i * 6, 9 * (i % 3)]);
       boulder.part(new THREE.DodecahedronGeometry(35 + i % 3 * 7), i % 2 ? '#645E63' : '#87868B', [0, 0, 0], shard);
@@ -482,12 +519,14 @@ export const arena: Openings = {
       trail(fist, 9, 83, '#61B9EF', 11);
     }
     move(boulder.mount, 53, 58, [0, -97, -68]);
-  }, sound(19, 'vfx_stealth', 1.14), sound(56, 'clash_crack', 0.73),
+  },
+    foley(8, 'splash', -1, 0.25, -0.23, 0.21), foley(41, 'cloth', 4, 0.27, 0.27, -0.22), foley(55, 'rubble', 1, 0.28),
+    sound(19, 'vfx_stealth', 1.14), sound(56, 'clash_crack', 0.73),
     pulse(56, [0, -27, -6], 122, '#83F0F7'), scatter(58, 'shard', [2, -48], 87, '#AAB9C4', 21, 230)),
 
   // A shield within folded wings. The wrist follows the shoulder on
   // recovery. Each row of coverts hides the bases of the flight feathers.
-  albedo: act(105, view(0, -17, -8, 24, 3, -11, 16), ({ model, group, move, turn, spark, trail }) => {
+  albedo: act(105, view(0, -17, -8, 24, 3, -11, 16), ({ model, group, move, turn, spark, trail, narrow }) => {
     const aegis = model(0, 159, [0, -13, -17], [7, 51, -17], 23, 41);
     const shield = group(aegis.root);
     aegis.cut('*#C6A15B', [0, 0, 0], [[0, 61], [47, 42], [31, -27], [0, -69], [-31, -27], [-47, 42]], 11, shield);
@@ -519,37 +558,72 @@ export const arena: Openings = {
       trail(wrist, 64, 121, '#A67BDC', 6);
       aegis.tube('#E1DACE', 5, [[s * 22, 38, 6], [s * 45, 59, 0], [s * 36, 79, -8], [s * 16, 86, 0]], shield);
     }
-    move(aegis.mount, 7, 54, [0, 1, -3]);
+    move(aegis.mount, 7, 54, [0, 1, -3 - 44 * narrow]);
     turn(aegis.mount, 3, 54, [-5, -6, -2]);
     spark(shield, 61, [3, 7, 22], '#FFB245', 0.48);
     turn(shield, 78, 42, [27, 159, -13]);
     move(shield, 76, 43, [0, -149, -99], 'power2.in');
-  }, sound(31, 'mythic_wings', 0.69, 0.43), sound(69, 'vfx_shadow', 1.31),
+  },
+    foley(19, 'wing', -5, 0.37, -0.37), foley(29, 'wing', -3, 0.34, 0.39), foley(66, 'wing', -8, 0.32),
+    foley(84, 'steel', -8, 0.23),
+    sound(31, 'mythic_wings', 0.69, 0.43), sound(69, 'vfx_shadow', 1.31),
     scatter(73, 'feather', [-86, 22], 124, '#302249', 18, 123), scatter(76, 'feather', [91, 39], 26, '#55386B', 19, 151),
     pulse(91, [0, 17, -76], 143, '#F7E2B9')),
 
-  'toguro-minore': act(90, view(0, 16, -14, 29, 1, 13, -24), ({ model, group, move, turn, spark, floor }) => {
+  'toguro-minore': act(90, view(0, 16, -14, 29, 1, 13, -24), ({ model, group, move, turn, size, spark, floor, narrow }) => {
     const weights = model(0, 153, [0, floor + 44, -7], [0, -38, 0], 14, 34);
     for (const s of [-1, 1]) {
       const bar = group(weights.root);
       weights.rod('*#AFB2AF', [0, 0, 0], [s * 141, 0, 0], 6, 6, bar);
+      weights.rod('#29312E', [s * 22, 0, 0], [s * 49, 0, 0], 8, 8, bar);
+      const grip = group(bar, [s * 35, -28, 54], [21, 180, 0]);
+      grip.scale.set(0.001, 0.001, 0.001);
+      const fist = weights.grip(grip, '#AE6749', '#D18A68');
+      fist.root.scale.set(-s * 117, 117, 117);
+      size(grip, 12, 14, 1);
+      move(grip, 12, 16, [s * 35, -3, 14], 'power2.out');
+      turn(grip, 15, 13, [0, 180, 0]);
+      fist.curl(21, 12, 0.844, 0.009, 0.79);
+      fist.curl(61, 13, 0.19, 0.14, 0.29);
+      size(grip, 64, 18, 0.001);
+      for (let j = 0; j < 3; j++) {
+        const x = s * (8 + 4 * j);
+        weights.ring('*#787D77', [x, 0, 0], 6.1, 0.65, bar).rotation.y = Math.PI / 2;
+        const edge = weights.rod('*#B5B7A2', [0, -4 + 4 * j, 0], [-s * (8 - j), -4 + 4 * j, 0], 2.45, 0.31, bar);
+        edge.scale.x = 0.001;
+        size(edge, 56, 6, 1);
+      }
+      weights.rod('*#BBCBB7', [s * 60, 0, 0], [s * 68, 0, 0], 14, 12, bar);
       for (let j = 0; j < 4; j++) {
         const x = 68 + 14 * j, r = 43 - j * 4;
         const plate = group(bar, [s * 171, 0, 0]);
+        if (j < 2) weights.contact([s * 6.5, -r, 0], 24, 43, 0.79, plate);
         weights.rod(j % 2 ? '*#333E37' : '*#343137', [0, 0, 0], [s * 13, 0, 0], r, r, plate);
         weights.ring('*#7E9370', [s * 14, 0, 0], r * 0.75, 2, plate).rotation.y = Math.PI / 2;
+        weights.ring('*#829584', [s * 6.5, 0, 0], r, 1.5, plate).rotation.y = Math.PI / 2;
+        if (j === 3) weights.print((c, w, h) => {
+          c.fillStyle = '#FBD683';
+          c.font = 'bold ' + h * 0.88 + 'px sans-serif';
+          c.textAlign = 'center';
+          c.fillText('45 KG', w / 2, h * 0.86, w);
+        }, [s * 14, 14, 0], 25, 11, plate).rotation.y = s * Math.PI / 2;
         move(plate, 1 + j * 7, 14, [s * x, 0, 0], 'power2.in');
         move(plate, 61 + j * 3, 45, [s * (116 + 29 * j), (j % 2 ? 99 : -87) + j * 14, j * 11], 'power2.out');
         turn(plate, 62 + j * 3, 47, [s * 124, s * 132, s * 24]);
       }
       spark(bar, 34, [s * 99, 32, 0], '#B9CE87', 0.51);
-      turn(bar, 52, 16, [0, 0, s * -23], 'power3.out');
+      turn(bar, 37, 10, [0, 0, s * -6], 'power2.out');
+      turn(bar, 47, 7, [0, 0, s * 3]);
+      turn(bar, 54, 14, [0, 0, s * -23], 'power3.out');
       move(bar, 65, 53, [s * 122, 18, -38]);
     }
     turn(weights.mount, 10, 48, [0, 3, 0]);
-    move(weights.mount, 33, 23, [0, 31, 0], 'power3.out');
+    move(weights.mount, 33, 23, [0, 31, -59 * narrow], 'power3.out');
     move(weights.mount, 62, 43, [0, 163, -87], 'power2.in');
-  }, sound(15, 'clash_hit', 0.77), sound(33, 'clash_hit', 0.68), sound(55, 'clash_crack', 0.53),
+  },
+    foley(15, 'hammer', -6, 0.31, -0.24), foley(22, 'hammer', -4, 0.27, 0.26), foley(29, 'hammer', -7, 0.31, -0.26),
+    foley(36, 'hammer', -8, 0.32, 0.26), foley(57, 'steel', -9, 0.3),
+    sound(15, 'clash_hit', 0.77), sound(33, 'clash_hit', 0.68), sound(55, 'clash_crack', 0.53),
     shock(35, 0.68, '#9EA25C'), scatter(59, 'spark', [0, 21], 79, '#EECE82', 23, 253), pulse(61, [0, 29, 8], 121, '#BDDE52')),
 
   godfrey: act(103, view(0, -31, -11, 24, 3, -19, 13), ({ model, group, move, turn, spark, trail }) => {
@@ -581,7 +655,9 @@ export const arena: Openings = {
     spark(lion.root, 51, [21, 13, 39], '#FFD986', 0.39);
     move(lion.mount, 68, 61, [-89, 143, -136], 'power2.in');
     trail(jaw, 69, 119, '#FBC253', 12);
-  }, sound(11, 'mythic_charge', 0.56), sound(53, 'mythic_rumble', 0.63, 0.49), pulse(56, [0, -17, 18], 112, 'gold'),
+  },
+    foley(19, 'roar', -5, 0.294), foley(54, 'roar', -3, 0.392), foley(79, 'chain', -8, 0.21),
+    sound(11, 'mythic_charge', 0.56), sound(53, 'mythic_rumble', 0.63, 0.49), pulse(56, [0, -17, 18], 112, 'gold'),
     pulse(70, [0, -13, -21], 166, '#E28F34'), scatter(73, 'ember', [0, -11, 6], 12, '#EFBD74', 25, 331)),
 
   vilgax: act(89, view(0, 23, -11, 29, -3, 17, 13), ({ model, group, turn, move, size, spark, trail }) => {
@@ -610,7 +686,9 @@ export const arena: Openings = {
     spark(cruiser.root, 55, [0, 0, 65], '#C3F53C', 0.81);
     move(cruiser.mount, 72, 81, [127, 119, -197]);
     turn(cruiser.mount, 69, 66, [24, 121, -116]);
-  }, sound(11, 'vfx_mech', 0.77), sound(53, 'mythic_laser', 0.93), dial(39, 'sight', [0, 17, 15], 123, '#6FDE35', 73, 4),
+  },
+    foley(13, 'engine', 8, 0.16, 0.38, -0.37), foley(39, 'servo', -1, 0.29), foley(54, 'ray', -8, 0.25, 0.19, -0.21),
+    sound(11, 'vfx_mech', 0.77), sound(53, 'mythic_laser', 0.93), dial(39, 'sight', [0, 17, 15], 123, '#6FDE35', 73, 4),
     scatter(71, 'square', [1, 18], 18, '#7CFC4D', 24, 354)),
 
   doomsday: act(95, view(0, -22, -9, 27, -4, -17, 8), ({ model, group, move, turn, spark, trail }) => {
@@ -639,6 +717,9 @@ export const arena: Openings = {
     }
     turn(vault.mount, 1, 39, [2, -11, -6], 'power2.out');
     turn(vault.mount, 41, 27, [-4, 5, 5], 'elastic.out(1,0.41)');
-  }, sound(12, 'mythic_rumble', 0.52), sound(37, 'clash_crack', 0.83), sound(68, 'mythic_explosion', 0.69),
+  },
+    foley(7, 'hammer', -12, 0.26, -0.18), foley(36, 'chain', -8, 0.29, 0.27), foley(62, 'roar', -6, 0.316),
+    foley(69, 'rubble', -8, 0.26),
+    sound(12, 'mythic_rumble', 0.52), sound(37, 'clash_crack', 0.83), sound(68, 'mythic_explosion', 0.69),
     pulse(69, [0, 13, -51], 159, '#B49F7D'), scatter(71, 'smoke', [0, 4, -73], 38, '#AEA395', 19, 334), shock(79, 1.21, 'alt')),
 };

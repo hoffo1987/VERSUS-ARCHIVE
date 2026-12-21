@@ -11,26 +11,26 @@ import { SLAB } from '../../engine/layout';
 /**
  * FIRME D'ARCHIVIO — signature kit.
  *
- * A signature is a short, character-specific flourish layered on top of the character's archetype entrance
- * (Spider-Man's web lines, Wolverine's three claws, Mario's coin, Spike's cigarette smoke...). The archetype
- * owns the slab's motion; the signature only adds effects around it.
+ * A signature is a character-specific flourish layered on top of the card choreography
+ * (Spider-Man's web lines, Wolverine's three claws, Mario's coin, Spike's cigarette smoke...).
+ * The player owns the slab's motion. The signature adds the effects around it.
  *
  * CONTRACT (every SigFn):
- *  - Fires once at the archetype's `sig` label (the climax: the slab is at or near its rest pose), or at the
- *    very start for an `intro`. Sequence everything on `s.tl` (a fresh timeline that starts at fire time,
+ *  - Fires once at the `sig` label. The optional `intro` starts when the card appears (`reveal`),
+ *    after any Epic prologue. Sequence everything on `s.tl` (a fresh timeline that starts at fire time,
  *    killed on skip) with `s.tl.call(fn, [], t)` / `s.tl.to(...)` / the helpers below.
- *  - NEVER move, rotate or scale `ctx.slab.group` / `ctx.slab.body` (the archetype owns them) and never
+ *  - NEVER move, rotate or scale `ctx.slab.group` / `ctx.slab.body` (the player owns them) and never
  *    parent anything to the slab. Table slabs only through `fx.jolt` (restored exactly).
  *  - Spawn only through `fx` / the kit (tracked, removed on skip). No scene.add, no new lights (fx.light).
  *  - Do not touch post / ambience / key lamp (fx.post, fx.ambience, fx.key, fx.edgeGlow, fx.cameraTo): the
- *    archetype and the director drive them. Allowed screen effects: fx.flash (≤ 0.25), fx.shake (≤ 0.25),
+ *    player and the director drive them. Allowed screen effects: fx.flash (≤ 0.25), fx.shake (≤ 0.25),
  *    fx.fov (≤ 3), fx.shock, fx.hitStop (≤ 0.05 s).
  *  - Materials ONLY from the kit (`spriteMat`, `glowMat`, `solidMat`, or the helpers that use them): they
  *    share a handful of GPU programs warmed at boot, so a signature never stalls the first frame on a shader
  *    compile. No custom TSL node graphs, no other material classes.
  *  - Visible for ~0.4–1.0 s after firing; every custom object is faded and removed (`s.drop(obj, t)`) within
- *    1.3 s. Particles may linger on their own.
- *  - SFX: the archetype already plays the character's `sfxKey`. A signature may add at most two extra
+ *    1.3 s. Use separate materials for objects fading at different times. Particles may linger on their own.
+ *  - SFX: the player already plays the character's `sfxKey`. A signature may add at most two extra
  *    one-shots from the existing manifest (see config/sfxManifest.ts), quiet (volume ≤ 0.6), pitched with
  *    `rate` to fit (e.g. mythic_coin at rate 1.5 for a coin, ui_click for a lighter, card_whoosh for a throw).
  *  - Scale ambition with `s.k` (rarity): commons are a crisp single idea, rares add a second beat, epics are
@@ -69,6 +69,9 @@ export interface Sig {
   readonly c: SigPalette;
   /** Deterministic per-character random in [0, 1). */
   readonly rng: Rng;
+  /** Size, reach or placement of a prop. The portrait shot gives a little
+   * under one card width on each side. Keep matching contact points together. */
+  fit(wide: number, portrait: number): number;
   /**
    * Point in the slab's screen plane around its rest centre: x along `right`, y along `up`, z toward the camera
    * (world units: the slab is 1.0 wide and 1.6 tall, so x = ±0.5 / y = ±0.8 are its edges).
@@ -548,9 +551,12 @@ export function word(
     if (o.halo) glow(c, o.halo, size * 0.35, () => text(c, str, opts));
     else text(c, str, opts);
   };
-  return emblem(s, draw, {
+  const narrow = s.ctx.rarity === 'mythic' ? 0 : 1 - THREE.MathUtils.smoothstep(s.fx.camera.aspect, 0.46, 0.79);
+  const width = o.w ?? 1.5;
+  const w = THREE.MathUtils.lerp(width, Math.min(width, 2.03), narrow);
+  const h = emblem(s, draw, {
     t: o.t,
-    w: o.w ?? 1.5,
+    w,
     aspect,
     px: 512,
     where: o.where ?? 'above',
@@ -558,8 +564,23 @@ export function word(
     blend: o.blend ?? 'alpha',
     hold: o.hold ?? 0.5,
     pop: 0.16,
-    ease: 'back.out(3)',
+    ease: narrow > 0.5 ? 'back.out(1.35)' : 'back.out(3)',
   });
+  if (narrow) {
+    // Measure along the camera basis at launch, as for s.p(). Leave room for
+    // the overshoot and the closing dolly. Long side captions arc above the
+    // nameplate instead of sliding across the face. Keep the original depth.
+    const offset = h.obj.position.clone().sub(s.center);
+    const x = offset.dot(s.right), y = offset.dot(s.up);
+    const limit = Math.max(0, 1.14 - w * 0.55);
+    const dx = THREE.MathUtils.clamp(x, -limit, limit) - x;
+    h.obj.position.addScaledVector(s.right, dx * narrow);
+    if (Math.abs(dx) > 0.015 && limit - 0.5 * w < 0.56 && Math.abs(y) < 1.08) {
+      const top = y < -0.3 ? -1.02 : 1.13;
+      h.obj.position.addScaledVector(s.up, (top - y) * narrow);
+    }
+  }
+  return h;
 }
 
 /* ── 3D props ───────────────────────────────────────────────────────────── */
@@ -926,7 +947,7 @@ export function makeSig(ctx: EntranceContext): Sig {
   const center = rest.position.clone();
   const toCam = new THREE.Vector3().subVectors(cam.position, center).normalize();
   const tl = fx.timeline();
-  const unSlow = vfx.registerSlowable(tl);
+  const unSlow = vfx.registerSlowable(tl, { preserveCues: true });
   tl.eventCallback('onComplete', unSlow);
   fx.onDispose(unSlow);
 
@@ -942,6 +963,7 @@ export function makeSig(ctx: EntranceContext): Sig {
     dark: mixHex(prim, '#000000', 0.78),
   };
 
+  const width = THREE.MathUtils.smoothstep(cam.aspect, 0.74, 1.04);
   const s: Sig = {
     ctx,
     fx,
@@ -954,6 +976,7 @@ export function makeSig(ctx: EntranceContext): Sig {
     toCam,
     c,
     rng: mulberry(strHash(character.id)),
+    fit: (wide, portrait) => THREE.MathUtils.lerp(portrait, wide, width),
     p: (x, y, z = 0, out = new THREE.Vector3()) => out.copy(center).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(toCam, z),
     onSlab: (x, y, z = 0.08, out = new THREE.Vector3()) => slabPoint(ctx, x * (SLAB.W / 1.0), y * (SLAB.H / 1.6), z, out),
     at: (t, fn) => {

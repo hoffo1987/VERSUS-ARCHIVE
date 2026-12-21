@@ -31,6 +31,7 @@ import { InspectController } from '../game/InspectController';
  *   &clean                       hide the picker during playback (H toggles it, Esc skips)
  *   &step                        deterministic mode for headless capture:
  *                                window.__LAB.prepare(key) then await __LAB.stepTo(ms)
+ *   &hz=30                       simulation rate in step mode (default 60)
  *   &webgl                       force the WebGL2 backend (headless SwiftShader)
  */
 
@@ -41,6 +42,9 @@ interface LabApi {
   skip(): void;
   prepare(key: string): Promise<{ duration: number; kind: string }>;
   stepTo(ms: number): Promise<void>;
+  /** Simulation time in seconds, including the individual ticks within a seek. */
+  clock?(): number;
+  hz?: number;
   keys(): string[];
   /** Contract audit of the current entrance (call ≥ duration + 2.2 s after prepare). */
   audit(): LabAudit;
@@ -154,7 +158,7 @@ export async function runLab(): Promise<void> {
 
   // baselines for the contract audit
   const tableBase = tableSlabs.map((s) => ({ p: s.group.position.clone(), r: s.group.rotation.clone(), b: s.body.position.clone() }));
-  const internals = vfx as unknown as { updatables: Set<unknown>; slowables: Set<unknown> };
+  const internals = vfx as unknown as { updatables: Set<unknown>; slowables: Map<unknown, boolean> };
   const base0 = {
     vfx: vfx.root.children.length,
     scene: sm.scene.children.length,
@@ -309,9 +313,12 @@ export async function runLab(): Promise<void> {
     // deterministic: gsap and the particle clock advance only through stepTo()
     gsap.ticker.remove(gsap.updateRoot);
     let simMs = 0;
+    api.clock = () => simMs / 1000;
+    const hz = Number(params.get('hz'));
+    api.hz = Number.isInteger(hz) && hz >= 24 && hz <= 240 ? hz : 60;
+    const step = 1000 / api.hz;
     gsap.updateRoot(0);
     const advance = (ms: number) => {
-      const step = 1000 / 60;
       while (simMs < ms) {
         const d = Math.min(step, ms - simMs);
         simMs += d;
@@ -337,7 +344,10 @@ export async function runLab(): Promise<void> {
       if (rm.isQualityPinned) rm.sample(Math.max(1000 / 240, base + ms - simMs));
       advance(base + ms);
       rm.render(sm.scene, sm.rig.camera);
-      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      // A seek can create several shaders at once. Let the submitted image
+      // reach the canvas before a screenshot reads the previous frame.
+      if (rm.backend === 'webgpu') await rm.afterFrame();
+      else await new Promise((r) => requestAnimationFrame(() => r(null)));
     };
     // warm-up frame; the volumes' noise is baked in a worker: wait for it, or the first frames have no fire
     advance(16);

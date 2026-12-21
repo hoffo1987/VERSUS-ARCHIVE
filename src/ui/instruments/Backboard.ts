@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { float, max, min, mix, smoothstep, uv, vec2, vec3 } from 'three/tsl';
+import { float, max, min, mix, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { ensureFonts } from '../../engine/textures';
 import { BOARD } from '../../engine/layout';
 import { renews } from '../../engine/Temporal';
@@ -114,6 +114,7 @@ export class Backboard {
   static readonly FACE = { w: SW, h: SH, pw: PX_W, ph: PX_H, seat: SEAT_W, pad: PAD } as const;
 
   private readonly wave = new BoardWave(new Screen(PX_W, PX_H, BG), new Screen(PX_W, PX_H, BG), SW / SH);
+  private readonly reveal = uniform(0);
   private readonly frames = new WeakMap<Screen, string>();
   private readonly lamps: [Lens, Lens];
   /** the latest state asked for, and the one the display shows (or is turning into) */
@@ -150,7 +151,12 @@ export class Backboard {
     const at = glass.getAttribute('position');
     const map = glass.getAttribute('uv');
     for (let i = 0; i < at.count; i++) map.setXY(i, at.getX(i) / SW + 0.5, at.getY(i) / SH + 0.5);
-    const display = displayMaterial(behindGlass(this.wave.content), this.wave.light);
+    // Let the turn call step back while the pedestal is in front of it. The
+    // two seats remain readable and the board keeps its live state and wave.
+    const ends = smoothstep(0.23, 0.32, uv().x.sub(0.5).abs());
+    const dim = this.reveal.mul(float(1).sub(ends.mul(0.49)));
+    const face = mix(this.wave.content, vec3(0.008, 0.008, 0.014), dim);
+    const display = displayMaterial(behindGlass(face), this.wave.light.mul(float(1).sub(dim)));
     renews(display, this.wave.renewed);
     this.face.add(new THREE.Mesh(glass, display));
     g.add(this.face);
@@ -264,6 +270,13 @@ export class Backboard {
       this.frames.set(next, this.sig);
     }
     this.shown = st;
+  }
+
+  stepReveal(active: boolean, dt: number): void {
+    const target = active ? 1 : 0;
+    const delta = target - this.reveal.value;
+    this.reveal.value = Math.abs(delta) < 0.001 ? target
+      : target - delta * Math.exp(-dt * (active ? 22 : 9));
   }
 
   /** How much light a seat's panel gives to the table in front of it. */

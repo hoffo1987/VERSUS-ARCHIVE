@@ -1,5 +1,6 @@
 import type { SfxKey } from '../../config/sfxManifest';
 import type { ParticleShape } from '../particles';
+import type { Surface } from './foley';
 
 /**
  * Key sheets for the physical cards. Times in hundredths of a second, measured from the end of
@@ -79,6 +80,7 @@ export interface Setting {
   kind: 'setting';
   at: number;
   sky: 'moon' | 'sun' | 'binary' | 'eclipse' | 'stars' | 'storm' | 'dawn' | 'code' | 'ink' | 'rift';
+  moon?: { light: `#${string}`; lit: number; tilt: number; radius: number };
   ground: 'spire' | 'city' | 'works' | 'forest' | 'sea' | 'peaks' | 'shrine' | 'ruins' | 'arena' | 'lava'
     | 'grid' | 'debris' | 'rays' | 'orbit' | 'clouds' | 'hall';
   dusk: `#${string}`;
@@ -124,6 +126,7 @@ type Effect = Stroke | Scatter | Dial | Fan | Setting | Rim | Gobo
   | { kind: 'pulse'; at: number; point: Point; tone: Tone; size: number }
   | { kind: 'bolt'; at: number; a: Point; b: Point; tone: Tone; power: number }
   | { kind: 'sound'; at: number; id: SfxKey; rate: number; volume: number }
+  | { kind: 'foley'; at: number; surface: Surface; rate: number; volume: number; pan: number; panEnd: number }
   | { kind: 'blink'; at: number; span: number };
 
 export interface Take {
@@ -221,6 +224,9 @@ export const bolt = (at: number, a: Point, b: Point, tone: Tone, power = 1): Eff
   ({ kind: 'bolt', at, a, b, tone, power });
 export const sound = (at: number, id: SfxKey, rate = 1, volume = 0.32): Effect =>
   ({ kind: 'sound', at, id, rate, volume });
+/** A prop heard at its physical mark. Pitch in semitones, pan follows its motion across the frame. */
+export const foley = (at: number, surface: Surface, pitch = 0, volume = 0.32, pan = 0, panEnd = pan): Effect =>
+  ({ kind: 'foley', at, surface, rate: 2 ** (pitch / 12), volume, pan, panEnd });
 export const blink = (at: number, span: number): Effect => ({ kind: 'blink', at, span });
 export const shout = (at: number, line: string, x: number, y: number, width: number, tilt = 8): Effect =>
   ({ kind: 'print', at, line, x, y, width, tilt });
@@ -241,3 +247,8 @@ export const gobo = (tint: Gobo['tint'], x: number, y: number, drift: number, sh
 /** Brief world behind the action. The distant source of light and near drift are in card units. */
 export const scene = (sky: Setting['sky'], ground: Setting['ground'], dusk: Setting['dusk'], glow: Setting['glow'],
   x: number, y: number, drift: number, at = 0): Setting => ({ kind: 'setting', at, sky, ground, dusk, glow, x, y, drift });
+
+/** Lit fraction of the disc and the angle of the illuminated limb in degrees. */
+export const moon = (ground: Setting['ground'], dusk: Setting['dusk'], glow: Setting['glow'],
+  x: number, y: number, drift: number, light: Setting['glow'], lit: number, tilt: number, radius: number): Setting =>
+  ({ ...scene('moon', ground, dusk, glow, x, y, drift), moon: { light, lit, tilt, radius } });

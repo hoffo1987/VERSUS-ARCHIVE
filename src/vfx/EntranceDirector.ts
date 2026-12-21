@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import type { Slab } from '../engine/SlabFactory';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { PEDESTAL, REST_TILT, pedestalAnchor } from '../engine/layout';
+import { formFactor } from '../engine/formFactor';
 import { RARITY } from '../config/rarity';
 import type { CharacterData } from '../data/roster';
 import type { FxScope, VFXManager } from './VFXManager';
@@ -95,7 +96,7 @@ export class EntranceDirector {
   }
 
   loadSignatures(): Promise<void> {
-    return loadSignatures().catch(missed);
+    return loadSignatures(this.vfx.audio).catch(missed);
   }
 
   /** Only upcoming draws and the spare are candidates. Never run the timeline speculatively. */
@@ -210,23 +211,59 @@ class InternalHandle implements EntranceHandle {
     const shot = personalShot ?? ENTRANCE_SHOTS[character.vfx.archetype];
     // On a narrow screen keep ~3 card widths for side props. Ease back in for the
     // unobstructed portrait once the action has cleared. Read aspect again after a turn.
+    // At fixed vertical FOV, keeping the side margins takes a distance
+    // proportional to 1 / aspect. Below 390/844 the rig fits horizontally.
+    const portraitWeight = () => THREE.MathUtils.clamp(
+      (0.8 / vfx.sm.rig.camera.aspect - 1) / (0.8 / (390 / 844) - 1), 0, 1,
+    );
     const compose = (mark: EntranceShot['open'], closing = false) => {
+      if (!personalShot) return mark;
       const aspect = vfx.sm.rig.camera.aspect;
-      if (!personalShot || aspect >= 0.76) return mark;
-      const fit = THREE.MathUtils.smoothstep(aspect, 0.46, 0.76);
-      const backing = closing ? 0.17 : 0.51;
-      return { ...mark, dolly: (mark.dolly ?? 0) - (1 - fit) * backing };
+      const gallery = req.cameraAfter === 'gallery';
+      const draft = req.cameraAfter === 'idle';
+      // Blended sparks, ink and lettering inherit the depth of the wall behind
+      // them. Widen the sharp band during the action, then isolate the portrait.
+      const aperture = closing ? 0.48 : 0.3;
+      // In the match the nameplate is a real object in the foreground. In
+      // the archive the dossier covers the foot of the image. Keep the
+      // signature and the lower corners of the case clear of both.
+      if (formFactor() === 'desktop' && (draft || gallery)) {
+        const [x, y, z] = mark.aim ?? [0, 0, 0];
+        const pull = draft ? (closing ? 0.1 : 0.068) : 0.055;
+        return {
+          ...mark,
+          aim: [x, y - (draft ? 0.27 : 0.25), z] as const,
+          pitch: (mark.pitch ?? 0) + (draft ? 0.095 : 0.035),
+          dolly: (mark.dolly ?? 0) - pull,
+          aperture,
+        };
+      }
+      if (aspect >= 0.8) return { ...mark, aperture };
+      // Reduced motion attenuates camera moves by 75%. Keep the framing margin
+      // through the action even there, with a much smaller change at the end.
+      const backing = vfx.sm.rig.calm ? (closing ? 0.86 : 1.65) : (closing ? 0.26 : 0.6);
+      return { ...mark, aperture, dolly: (mark.dolly ?? 0) - portraitWeight() * backing };
     };
 
     // ── prelude: the vault wakes up ──
     pre.call(() => {
-      fx.sfx('card_draw', { volume: isMythic ? 0.35 : 0.8 });
+      // Only the catch releases here. The card's rush of air belongs to its
+      // first movement, which can be a whole opening scene later.
+      if (personalShot) fx.sfx('foley/deal', { volume: 0.32, duration: 0.154, rate: 1.08 });
+      else fx.sfx('card_draw', { volume: isMythic ? 0.35 : 0.8 });
       fx.pedestalGlow(meta.accent, 2 + meta.lightBoost * 1.2, 0.25);
       fx.pedestalKick(isMythic ? 14 : 5 + meta.tier * 2, 1.4);
       const keyCol = WARM.clone().lerp(primary, isMythic ? 0.35 : 0.22);
       fx.key({ color: keyCol, intensity: isMythic ? 0.55 : 1.05 + meta.tier * 0.1, angle: isMythic ? 0.22 : 0.3, duration: 0.3 });
-      if (character.rarity === 'rare') fx.sfx('rarity_rare', { volume: 0.7, delay: 0.05 });
-      if (character.rarity === 'epic') fx.sfx('rarity_epic', { volume: 0.75, delay: 0.05 });
+      // The short tail leaves room for the first physical action or note.
+      if (character.rarity === 'rare') {
+        if (personalShot) fx.sfx('foley/unlock', { volume: 0.26, delay: 0.046 });
+        else fx.sfx('rarity_rare', { volume: 0.7, delay: 0.05 });
+      }
+      if (character.rarity === 'epic') {
+        if (personalShot) fx.sfx('foley/vault', { volume: 0.34, delay: 0.038 });
+        else fx.sfx('rarity_epic', { volume: 0.75, delay: 0.05 });
+      }
       if (isMythic) {
         fx.sfx('rarity_mythic_alert', { volume: 1 });
         // the mythic look over the match's own, until the entrance settles
@@ -290,7 +327,10 @@ class InternalHandle implements EntranceHandle {
     else {
       this.duration = end + HOLD[character.rarity];
       for (const m of shot.moves) {
-        const at = preDur + m.at;
+        // On tall displays allow the physical gesture to finish before pushing
+        // back in. Keep the end of the move on the same musical beat.
+        const hold = personalShot && m.over === undefined ? 0.37 * portraitWeight() : 0;
+        const at = preDur + m.at + hold;
         this.master.call(() => void vfx.sm.rig.frame(compose(m.to, m.over === undefined), { duration: m.over ?? this.duration - at, ease: m.ease }), [], at);
       }
       this.master.call(() => this.land(), [], end);

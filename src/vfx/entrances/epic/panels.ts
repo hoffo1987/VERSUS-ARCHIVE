@@ -1,5 +1,5 @@
 import { starShape } from '../../signatures/kit';
-import { view, silk, wire, orbit, scatter, shock, pulse, sound, dial, fan, fracture } from '../score';
+import { view, foley, silk, wire, orbit, scatter, shock, pulse, sound, dial, fan, fracture } from '../score';
 import { act, type Openings } from './rig';
 
 export const panels: Openings = {
@@ -41,7 +41,9 @@ export const panels: Openings = {
     spark(fist.root, 55, [0, 3, 37], '#FFE562', 0.6);
     move(fist.mount, 66, 38, [120, 162, -14], 'power1.in');
     trail(fist.root, 54, 92, '#EFB724', 21);
-  }, sound(15, 'card_inspect_flip', 1.07), sound(53, 'mythic_punch', 0.93, 0.47),
+  },
+    foley(21, 'paper', -5, 0.36, -0.3, 0.24), foley(53, 'land', 4, 0.32), foley(59, 'paper', 4, 0.27, 0.21),
+    sound(15, 'card_inspect_flip', 1.07), sound(53, 'mythic_punch', 0.93, 0.47),
     pulse(55, [0, 16, -36], 145, 'gold'), fan(55, 'ray', [0, 15, -47], 32, 360, 211, '#FFE151', 14)),
 
   'monkey-d-luffy': act(96, view(0, -27, -13, 22, -9, -27, -4), ({ model, group, move, turn, spark, trail }) => {
@@ -71,12 +73,15 @@ export const panels: Openings = {
     turn(hull.mount, 53, 47, [-16, -12, 27]);
     move(hull.mount, 52, 55, [245, 163, -135], 'power2.in');
     trail(group(hull.root, [-71, 4, 0]), 52, 113, '#A6F4FC', 23);
-  }, sound(8, 'mythic_wings', 0.68), sound(61, 'mythic_explosion', 1.42, 0.29),
+  },
+    foley(8, 'splash', -3, 0.23, -0.29, 0.23), foley(38, 'wood', -7, 0.32), foley(61, 'shot', -11, 0.28),
+    sound(8, 'mythic_wings', 0.68), sound(61, 'mythic_explosion', 1.42, 0.29),
     silk(12, 65, '#76E6FC', 13, [-242, -16], [-132, -61, -41], [47, -38, 29], [201, -63]),
     scatter(54, 'dot', [61, -31, 14], 27, '#CAEDFF', 18, 83), pulse(69, [-79, -33, -73], 108, '#A6FEFF')),
 
   mario: act(88, view(0, -21, -19, 28, -3, -15, -29), ({ model, move, turn, size, spark, trail, floor }) => {
     const pipe = model(0, 153, [-56, floor - 97, 0], [0, 0, 0], 7, 37);
+    pipe.contact([0, 0, 0], 68, 68, 0.9);
     pipe.rod('#147625', [0, 0, 0], [0, 54, 0], 36, 36);
     pipe.rod('#1EA831', [0, 51, 0], [0, 79, 0], 44, 44);
     pipe.rod('#0A2716', [0, 79, 0], [0, 81, 0], 37, 37);
@@ -84,6 +89,7 @@ export const panels: Openings = {
     pipe.box('#629B25', [-11, 23, 34], [9, 49, 3]);
     move(pipe.mount, 0, 22, [-56, floor, 0], 'back.out(1.42)');
     const cap = model(23, 137, [-56, floor + 64, 0], [0, -17, 0], 12, 31);
+    cap.contact([0, -18, 0], 62, 43, 0.83);
     cap.ball('#FADEBA', [0, -4, 0], [25, 22, 23]);
     cap.ball('#D4121B', [0, 18, 0], [39, 31, 39]);
     cap.ball('#FFF5EA', [0, 24, 35], [15, 15, 5]);
@@ -102,7 +108,9 @@ export const panels: Openings = {
     move(cap.mount, 94, 31, [139, 23, -47], 'power2.out');
     trail(cap.root, 57, 97, '#FFBA37', 5);
     move(pipe.mount, 91, 29, [-56, floor - 91, 0], 'back.in(1.34)');
-  }, sound(14, 'vfx_mech', 1.67, 0.17), sound(29, 'mythic_coin', 1.33), sound(92, 'mythic_coin', 1.69),
+  },
+    foley(10, 'spring', -7, 0.19), foley(43, 'knock', 8, 0.23), foley(71, 'chip', 5, 0.19),
+    sound(14, 'vfx_mech', 1.67, 0.17), sound(29, 'mythic_coin', 1.33), sound(92, 'mythic_coin', 1.69),
     scatter(29, 'square', [-56, -27, -6], 95, '#71DB3F', 14, 140), shock(93, 0.55, '#FFF542', 79)),
 
   'mr-fantastic': act(96, view(0, 19, -21, 17, 8, 24, 8), ({ model, group, move, turn, size, spark, trail }) => {
@@ -137,7 +145,9 @@ export const panels: Openings = {
     door.ring('+#A1EEFF', [0, 0, 0], 77, 1);
     size(door.root, 44, 39, [1.7, 0.39, 1]);
     size(door.root, 83, 44, [0.87, 1.17, 1], 'elastic.out(1,0.6)');
-  }, sound(8, 'vfx_mech', 1.17), sound(53, 'mythic_portal', 1.25), sound(81, 'card_inspect_flip', 1.54),
+  },
+    foley(17, 'engine', 8, 0.16), foley(44, 'latch', 3, 0.29, -0.23), foley(60, 'spring', -6, 0.12, 0.24),
+    sound(8, 'vfx_mech', 1.17), sound(53, 'mythic_portal', 1.25), sound(81, 'card_inspect_flip', 1.54),
     orbit(46, 63, '#669BFF', 8, 106, -75, 141, 35, 428, -29), scatter(81, 'square', [1, 2, -69], 46, 'ice', 18, 331)),
 
   accelerator: act(79, view(0, -22, -19, 34, 3, -17, -17), ({ model, group, move, turn, spark, trail }) => {
@@ -163,35 +173,78 @@ export const panels: Openings = {
       move(arrow, 55, 33, [0, 331, 0], 'power2.in');
       if (i % 2 === 0) trail(arrow, 53, 87, '#DA1526', 4);
     }
-  }, sound(41, 'mythic_snap', 1.53), sound(50, 'vfx_glitch', 1.17),
+  },
+    foley(19, 'heart', 5, 0.21), foley(42, 'latch', 7, 0.34, 0.22), foley(51, 'spark', 1, 0.23),
+    sound(41, 'mythic_snap', 1.53), sound(50, 'vfx_glitch', 1.17),
     pulse(45, [0, 4, -42], 129, '#DA3B39'), wire(47, 21, 'light', 5, [-159, -82], [-23, 3], [-139, 54])),
 
   // Check: the knight jumps in two axes. Pawns fall in a staggered wave,
   // leaving the black king to finish the game on the pedestal.
-  'lelouch-vi-britannia': act(99, view(0, 25, -9, 21, -2, 0, -23), ({ model, group, move, turn, spark, trail }) => {
+  'lelouch-vi-britannia': act(99, view(0, 25, -13, 21, -2, 0, -23), ({ model, group, move, turn, size, spark, trail }) => {
     const board = model(0, 164, [0, -41, -21], [31, 27, 0], 16, 55);
     board.box('*#B68D56', [0, -4, 0], [201, 7, 201]);
-    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
-      board.box((i + j) % 2 ? '#1A1029' : '#E5CFB7', [24 * i - 84, 0, 24 * j - 84], [24, 2, 24]);
-    }
+    // A single satin inlay keeps the pale squares from blooming into the
+    // ivory men as the board tips towards the spotlight.
+    board.print((c, w) => {
+      const step = w / 8;
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+        const x = step * i, y = step * j;
+        c.fillStyle = (i + j) % 2 ? '#241732' : '#B5987F';
+        c.fillRect(x, y, step, step);
+        c.strokeStyle = '#E5B5757C'; c.lineWidth = 0.6;
+        c.strokeRect(x + 1.4, y + 1.4, step - 2.8, step - 2.8);
+      }
+    }, [0, 0, 0], 192, 192).rotation.x = -Math.PI / 2;
+    const path = group(board.root, [-12, 0.57, 36]);
+    const rank = group(board.root, [-12, 0.57, -12]);
+    path.renderOrder = rank.renderOrder = 33;
+    board.box('+#F42B4E', [0, 0, -24], [2, 0.34, 48], path);
+    board.box('+#F42B4E', [12, 0, 0], [24, 0.34, 2], rank);
+    path.scale.z = rank.scale.x = 0.001;
+    size(path, 13, 24, 1, 'none'); size(rank, 37, 17, 1, 'none');
+    size(path, 61, 14, [0.001, 1, 1]); size(rank, 61, 14, [1, 1, 0.001]);
+    // e6–e5, then the black knight jumps from d3 to e5. The captured
+    // pawn goes first, and the rest of the rank falls outwards in a wave.
     for (let i = 0; i < 8; i++) {
-      const pawn = group(board.root, [24 * i - 84, 1, -36]);
-      board.rod('*#E9DBC7', [0, 0, 0], [0, 23, 0], 10, 4, pawn);
-      board.ball('#E2DAD6', [0, 23, 0], [8, 8, 8], pawn);
-      turn(pawn, 56 + Math.abs(4 - i) * 6, 19, [-91, 0, 0], 'bounce.out');
+      const x = 24 * i - 84, pawn = group(board.root, [x, 0.28, -36]);
+      board.rod('*#8D6647', [0, 0, 0], [0, 3, 0], 10, 10, pawn);
+      board.rod('#D2C0A2', [0, 3, 0], [0, 6, 0], 10, 6, pawn);
+      board.rod('#CFB99C', [0, 6, 0], [0, 17, 0], 5.3, 3.2, pawn);
+      board.rod('*#BB8D5A', [0, 16, 0], [0, 18, 0], 6.8, 6.5, pawn);
+      board.ball('#ECDABC', [0, 23, 0], [7, 7, 7], pawn);
+      if (i === 4) {
+        move(pawn, 7, 18, [x, 0.28, -12]);
+        move(pawn, 54, 18, [18, 63, -61], 'power1.out');
+        move(pawn, 72, 26, [51, -14, -145], 'power1.in');
+        turn(pawn, 54, 49, [-293, 32, -98]); trail(pawn, 55, 96, '#FFE6A5', 3);
+      } else {
+        const t = 57 + Math.abs(4 - i) * 6;
+        turn(pawn, t, 19, [-91, 0, i < 4 ? 12 : -12], 'bounce.out');
+        move(pawn, t, 12, [x, 10, -44], 'power2.out');
+      }
     }
-    const knight = group(board.root, [-12, 0, 36]);
-    board.rod('*#282034', [0, 0, 0], [0, 12, 0], 15, 11, knight);
-    board.ring('*#DDB471', [0, 9, 0], 13, 2, knight).rotation.x = Math.PI / 2;
-    board.cut('*#423453', [5, 32, 0], [[-14, 0], [-9, 27], [3, 43], [7, 35], [24, 23], [20, 16], [6, 20], [12, 0]], 15, knight);
-    board.gem('+#F60336', [10, 39, 8], [2, 3, 2], knight);
+    const knight = group(board.root, [-12, 0.4, 36]);
+    board.rod('*#282034', [0, 0, 0], [0, 12, 0], 11, 8, knight);
+    board.ring('*#DDB471', [0, 9, 0], 9, 1.46, knight).rotation.x = Math.PI / 2;
+    board.cut('*#463752', [2, 31, 0], [[-10, 0], [-14, 11], [-13, 24], [-8, 33], [-8, 43],
+      [-1, 36], [7, 35], [17, 25], [17, 19], [13, 18], [5, 22], [2, 19], [9, 4], [9, 0]], 13, knight);
+    for (const z of [-1, 1]) {
+      board.ball('*#644B65', [1, 38, z * 5], [6, 6, 3], knight);
+      board.gem('+#F60336', [6, 41, z * 7], [1.7, 2.2, 1.6], knight);
+      board.tube('*#D5A760', 0.82, [[-7, 44, z * 7], [5, 36, z * 8], [13, 32, z * 7], [16, 36, z * 7]], knight);
+    }
+    for (let j = 0; j < 5; j++) board.gem('*#796477', [-11 + j * 0.46, 26 + j * 4, 0], [4, 5, 6], knight);
+    turn(knight, 11, 31, [12, 12, 9]);
+    turn(knight, 42, 17, [0, 19, 0], 'power2.in');
     move(knight, 12, 26, [-12, 84, -12], 'power1.out');
-    move(knight, 38, 21, [12, 2, -12], 'power2.in');
+    move(knight, 38, 21, [12, 0.4, -12], 'power2.in');
     trail(knight, 16, 58, '#DC0E29', 5);
     spark(knight, 59, [0, 8, 8], '#FB142D', 0.41);
-    turn(board.mount, 9, 59, [9, -12, 2]);
+    turn(board.mount, 9, 59, [16, -12, 2]);
     move(board.mount, 74, 62, [0, -158, -162], 'power2.in');
-  }, sound(8, 'mythic_coin', 0.79), sound(59, 'mythic_snap', 0.83), sound(76, 'mythic_glass', 1.39, 0.23),
+  },
+    foley(26, 'wood', -2, 0.42, -0.25), foley(45, 'wood', 2, 0.39, 0.23), foley(58, 'wood', -7, 0.43), foley(69, 'rubble', 6, 0.14),
+    sound(8, 'mythic_coin', 0.79), sound(59, 'mythic_snap', 0.83), sound(76, 'mythic_glass', 1.39, 0.23),
     pulse(60, [0, -41, -31], 107, '#D7213F'), scatter(63, 'square', [1, -46], 78, 'gold', 13, 149)),
 
   kang: act(99, view(0, -26, -17, 26, -2, -22, 7), ({ model, group, move, turn, spark, trail }) => {
@@ -219,7 +272,9 @@ export const panels: Openings = {
     turn(throne.mount, 47, 29, [-7, 86, 0]);
     move(throne.mount, 76, 51, [-153, 77, -74], 'power1.in');
     turn(throne.mount, 76, 42, [12, 27, 21]);
-  }, sound(12, 'vfx_mech', 0.73), sound(45, 'mythic_timestop', 1.53), sound(78, 'vfx_mech', 1.36),
+  },
+    foley(16, 'servo', -6, 0.29), foley(37, 'latch', 2, 0.24, 0.32), foley(71, 'latch', 2, 0.24, -0.31),
+    sound(12, 'vfx_mech', 0.73), sound(45, 'mythic_timestop', 1.53), sound(78, 'vfx_mech', 1.36),
     wire(41, 25, '#73FCC9', 7, [-211, 37, -67], [217, 37, -67]), wire(54, 25, '#985EE4', 9, [217, -23], [-211, -23]),
     pulse(79, [0, -21, -71], 121, 'alt')),
 
@@ -255,7 +310,10 @@ export const panels: Openings = {
     spark(staff.root, 66, [0, 0, 17], '#52DAFE', 0.71);
     turn(staff.mount, 54, 51, [3, 15, -19]);
     move(staff.mount, 68, 51, [108, 72, -28]);
-  }, sound(13, 'mythic_coin', 1.34), sound(39, 'mythic_coin', 1.18), sound(66, 'mythic_portal', 1.26),
+  },
+    foley(13, 'wood', 4, 0.31, -0.39), foley(38, 'wood', 1, 0.32, 0.02), foley(59, 'wood', 5, 0.35, 0.36),
+    foley(74, 'glass', -4, 0.21),
+    sound(13, 'mythic_coin', 1.34), sound(39, 'mythic_coin', 1.18), sound(66, 'mythic_portal', 1.26),
     scatter(67, 'shard', [2, 13, 1], 81, '#24D26F', 19, 260), orbit(63, 48, '#FFE174', 4, 112, -46, 116, -121, 273, 17)),
 
   'tomura-shigaraki': act(87, view(0, -19, -32, 28, 4, -26, -9), ({ model, group, turn, move, size, spark, floor }) => {
@@ -267,6 +325,7 @@ export const panels: Openings = {
       const t = 35 + (Math.abs(i) + Math.abs(j)) * 9;
       for (let k = 0; k < 3; k++) {
         const floor = group(facades, [0, h * (k + 0.5) / 3, 0]);
+        if (!k) block.contact([0, -h / 6, 0], 33, 39, 0.74, floor);
         block.box(k % 2 ? '#666779' : '#817E81', [0, 0, 0], [33, h / 3, 35], floor);
         block.box('#282630', [0, 1, 18], [28, 6, 2], floor);
         block.box('#302C37', [17, 1, 0], [3, 5, 28], floor);
@@ -278,7 +337,9 @@ export const panels: Openings = {
     }
     turn(block.mount, 0, 84, [0, -16, 0]);
     spark(block.root, 32, [0, 63, 26], '#FB3F22', 0.68);
-  }, sound(32, 'mythic_rumble', 1.18), sound(54, 'vfx_glitch', 0.73), fracture(36, [0, -22], 137, '#A72629'),
+  },
+    foley(33, 'knock', -10, 0.34), foley(46, 'rubble', -5, 0.31, -0.36, 0), foley(67, 'rubble', 4, 0.26, 0.05, 0.42),
+    sound(32, 'mythic_rumble', 1.18), sound(54, 'vfx_glitch', 0.73), fracture(36, [0, -22], 137, '#A72629'),
     scatter(59, 'smoke', [-60, -57, 7], 142, '#5C515D', 15, 94), scatter(67, 'smoke', [71, -68, -11], 45, '#90817B', 16, 112)),
 
   giygas: act(103, view(0, -13, -9, 29, -2, -11, 0, 37), ({ model, group, move, turn, size, spark }) => {
@@ -310,80 +371,148 @@ export const panels: Openings = {
     }
     spark(spiral, 76, [8, 1, 0], '#DD0823', 0.38);
     move(device.mount, 78, 61, [0, 0, -223], 'power2.in');
-  }, sound(21, 'mythic_void', 0.84), sound(51, 'mythic_void', 0.74), sound(73, 'vfx_glitch', 0.6),
+  },
+    foley(6, 'heart', -6, 0.29), foley(43, 'heart', -3, 0.23), foley(76, 'spark', -8, 0.22),
+    sound(21, 'mythic_void', 0.84), sound(51, 'mythic_void', 0.74), sound(73, 'vfx_glitch', 0.6),
     pulse(24, [0, 2, -38], 101, '#B8202E'), pulse(56, [0, 2, -38], 138, '#F11D21'),
     fan(82, 'pixel', [-8, 6, 25], 0, 359, 176, '#BF021C', 22)),
 
-  'g-man': act(100, view(0, -19, -13, 32, 0, -23, 8, 51), ({ model, move, turn, spark, trail }) => {
-    // At the last station the clock stops, but the rail car keeps moving.
-    const tracks = model(0, 171, [0, 111, -38], [0, -11, 0], 13, 51);
-    for (const s of [-1, 1]) tracks.box('*#615E53', [0, 0, s * 24], [601, 9, 6]);
-    for (let j = -5; j < 6; j++) tracks.box('#4D4036', [51 * j, 4, 0], [9, 7, 68]);
-    const tram = model(0, 134, [-203, -8, -66], [0, -11, 0], 12, 21);
-    tram.box('#B2AC8B', [0, 0, 0], [179, 91, 79]);
-    tram.box('#34373B', [0, 46, 0], [184, 9, 85]);
+  'g-man': act(100, view(0, -19, -13, 32, 0, -23, 8, 51), ({ model, group, move, turn, spark, trail }) => {
+    // At the last station the clock stops. The bogies brake on the
+    // overhead rails while the cabin keeps swinging below their axles.
+    const tracks = model(0, 164, [0, 103, -38], [0, -11, 0], 13, 48);
     for (const s of [-1, 1]) {
-      tram.box('*#39373B', [s * 57, 77, 0], [13, 61, 21]);
-      tram.box('#E0782E', [0, -21, s * 40], [179, 12, 3]);
-      tram.box('#312F30', [s * 90, 14, 0], [5, 41, 64]);
-      tram.ball('+#F9E195', [89, -23, s * 23], [7, 7, 7]);
+      tracks.box('*#615E53', [0, 0, s * 24], [691, 8, 7]);
+      tracks.box('*#938572', [0, -4, s * 24], [691, 3, 10]);
     }
-    for (let i = -2; i < 3; i++) {
-      tram.box('#21283D', [i * 34, 15, 41], [27, 38, 4]);
-      tram.box('#475547', [i * 34, 25, 44], [26, 13, 2]);
+    for (let j = -6; j <= 6; j++) tracks.box('#4D4036', [51 * j, 8, 0], [9, 7, 68]);
+    const bogie = group(tracks.root, [-225, -14, 0]);
+    const swing = group(bogie);
+    const car = group(swing, [0, -95, 0]);
+    tracks.box('*#2E383A', [0, -3, 0], [146, 8, 23], bogie);
+    for (const s of [-1, 1]) {
+      const x = s * 57;
+      tracks.rod('*#B8BDA7', [x, 0, -31], [x, 0, 31], 4, 4, bogie);
+      for (const z of [-24, 24]) {
+        const wheel = group(bogie, [x, 0, z]);
+        tracks.rod('*#3D3A39', [0, 0, -4], [0, 0, 4], 8.5, 8.5, wheel);
+        tracks.ring('*#AA9E7A', [0, 0, 4], 7, 1.5, wheel);
+        tracks.box('*#C19757', [0, 0, 4.5], [12, 3, 1], wheel);
+        turn(wheel, 0, 38, [0, 0, 225 / 8.5 * 180 / Math.PI], 'power2.out');
+        turn(wheel, 67, 43, [0, 0, 555 / 8.5 * 180 / Math.PI], 'power2.in');
+      }
+      tracks.rod('*#434647', [x, 0, 0], [x, -44, 0], 6, 8, swing);
+      tracks.box('*#BB8A43', [x, -31, 0], [15, 5, 17], swing);
+      tracks.rod('*#797863', [x, -17, 0], [x - s * 21, -48, 0], 3, 3, swing);
+      tracks.box('*#394446', [x, -43, 0], [21, 8, 56], swing);
     }
-    tram.box('#1D2033', [0, -4, 45], [19, 52, 4]);
-    tram.box('#B1A38B', [0, 5, 48], [10, 13, 1]);
-    tram.box('#DEF386', [0, 40, 42], [86, 5, 2]);
-    tram.ball('#171521', [0, 21, 45], [8, 12, 5]);
-    tram.gem('#941A2A', [0, 0, 50], [3, 9, 2]);
-    move(tram.mount, 0, 38, [0, -7, -31], 'power3.out');
-    turn(tram.root, 39, 11, [0, 0, -4]);
-    turn(tram.root, 50, 19, [0, 0, 0]);
-    spark(tram.root, 41, [88, -19, 27], '#F6E199', 0.61);
-    move(tram.mount, 64, 42, [302, -9, 16], 'power2.in');
-    trail(tram.root, 81, 113, '#A6CB72', 7);
-  }, sound(9, 'vfx_mech', 0.69), sound(42, 'mythic_timestop', 0.82), sound(78, 'vfx_glitch', 0.92),
+    tracks.box('#B2AC8B', [0, 0, 0], [179, 91, 79], car);
+    tracks.box('#34373B', [0, 46, 0], [184, 9, 85], car);
+    tracks.box('*#4B4D49', [0, -45, 0], [182, 5, 82], car);
+    for (const s of [-1, 1]) {
+      tracks.box('#E0782E', [s * 55, -21, 40], [69, 12, 3], car);
+      tracks.box('#312F30', [s * 90, 14, 0], [5, 41, 64], car);
+      tracks.ball('+#F9E195', [89, -23, s * 23], [7, 7, 7], car);
+      for (const x of [37, 71]) {
+        tracks.box('*#596561', [s * x, 15, 41], [30, 42, 4], car);
+        tracks.box('#16283D', [s * x, 15, 44], [26, 38, 2], car);
+        tracks.cut('*#688580', [s * x, 23, 45], [[-12, 11], [12, 11], [12, 7], [-12, -11]], 1, car);
+      }
+    }
+    tracks.box('#1C1C1C', [0, -4, 41], [42, 76, 4], car);
+    tracks.box('+#EFDB8B', [0, -1, 44], [38, 67, 1], car);
+    // Silhouette and briefcase stand behind the two sliding doors.
+    tracks.box('#172339', [-3, -9, 46], [15, 27, 3], car);
+    tracks.ball('#201D22', [-3, 14, 47], [7, 10, 4], car);
+    tracks.box('#171B26', [11, -22, 47], [13, 12, 3], car);
+    tracks.ring('#232133', [11, -15, 47], 3, 1, car);
+    tracks.cut('#EAE7E2', [-3, 0, 48], [[-5, 6], [5, 6], [0, -6]], 1, car);
+    tracks.gem('#941A2A', [-3, -4, 50], [2, 8, 1], car);
+    for (const s of [-1, 1]) {
+      tracks.box('#151627', [-3 + s * 4, -30, 46], [6, 19, 3], car);
+      tracks.rod('#1B2133', [-3 + s * 7, 3, 46], [-3 + s * 11, -14, 46], 3, 2, car);
+      const door = group(car, [s * 10, -4, 52]);
+      tracks.box('*#B5B99E', [0, 0, 0], [20, 76, 3], door);
+      tracks.box('#283C42', [0, 15, 2], [15, 37, 2], door);
+      tracks.box('#EB822D', [0, -17, 2], [19, 12, 2], door);
+      move(door, 27, 14, [s * 30, -4, 52], 'power2.inOut');
+      move(door, 68, 11, [s * 10, -4, 52], 'power2.inOut');
+    }
+    tracks.box('+#DEF386', [0, 39, 43], [86, 4, 2], car);
+    move(bogie, 0, 38, [0, -14, 0], 'power2.out');
+    turn(swing, 12, 24, [0, 0, 5]);
+    turn(swing, 36, 16, [0, 0, -2.5]);
+    turn(swing, 52, 14, [0, 0, 0.6]);
+    turn(swing, 67, 38, [0, 0, -9], 'power1.in');
+    spark(car, 41, [88, -23, 27], '#F6E199', 0.61);
+    move(bogie, 67, 43, [330, -14, 0], 'power2.in');
+    trail(car, 81, 113, '#A6CB72', 7);
+  },
+    foley(5, 'engine', -12, 0.2, -0.37, 0), foley(24, 'steel', -10, 0.24, 0.26), foley(41, 'latch', -2, 0.23),
+    foley(79, 'latch', -4, 0.25, 0.08), foley(81, 'engine', -7, 0.19, 0.04, 0.62),
+    sound(9, 'vfx_mech', 0.69), sound(42, 'mythic_timestop', 0.82), sound(78, 'vfx_glitch', 0.92),
     scatter(36, 'spark', [62, 97, -21], 166, '#FFBD71', 16, 45), dial(45, 'clock', [-129, 42, -61], 76, '#DCE872', -16, 0),
     wire(85, 24, '#CAED68', 4, [-241, -27], [211, -26])),
 
-  'agente-smith': act(88, view(0, 25, -25, 33, 2, 15, -12), ({ model, group, move, turn, size, spark, trail }) => {
-    const phone = model(0, 171, [-7, -21, -22], [15, -51, 0], 23, 38);
-    phone.box('#131E21', [0, -11, 0], [133, 31, 82]);
-    phone.box('*#324042', [0, 5, -12], [127, 21, 63]);
-    const dial = group(phone.root, [0, 13, 7], [-72, 0, 0]);
-    phone.rod('*#566769', [0, 0, 0], [0, 0, 5], 30, 30, dial);
-    phone.ring('*#A6B6A3', [0, 0, 6], 17, 2, dial);
+  'agente-smith': act(88, view(0, 25, -25, 33, 2, 15, -12), ({ model, group, move, turn, spark, trail }) => {
+    const phone = model(0, 152, [0, -26, -18], [15, -49, 0], 18, 38);
+    phone.box('*#121A1F', [0, -15, 0], [130, 26, 93]);
+    phone.box('#152321', [0, -26, 0], [134, 6, 96]);
+    const shell = phone.cut('*#202C2D', [0, 11, -1], [[-46, -3], [46, -3], [44, 25], [17, 25], [-42, 0]], 127);
+    shell.rotation.y = Math.PI / 2;
+    const plate = group(phone.root, [0, 12, 14], [-65, 0, 0]);
+    phone.rod('*#121715', [0, 0, 0], [0, 0, 5], 36, 36, plate);
+    phone.ring('*#647874', [0, 0, 5], 35, 1, plate);
+    phone.print((c, w) => {
+      c.fillStyle = '#F9FFE8';
+      c.font = 'bold ' + w * 0.111 + 'px sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      for (let i = 0; i < 10; i++) {
+        const a = i * Math.PI / 6 + 0.42;
+        c.fillText(String((i + 1) % 10), w * (0.5 + 0.446 * Math.cos(a)), w * (0.5 - 0.446 * Math.sin(a)));
+      }
+    }, [0, 0, 5.2], 69, 69, plate);
+    const dial = group(plate);
+    phone.rod('*#879893', [0, 0, 5], [0, 0, 8], 26, 26, dial);
+    phone.ring('*#BCD1BB', [0, 0, 8], 14, 1, dial);
+    phone.rod('#CAD0BA', [0, 0, 8], [0, 0, 9], 12, 12, dial);
+    phone.box('#2F3734', [0, 0, 10], [17, 1.6, 1], dial);
+    phone.box('*#DAE6D8', [24, -12, 11], [17, 4, 3], plate).rotation.z = -0.36;
     for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI / 5.5;
-      phone.ball('#0C1613', [23 * Math.cos(a), 23 * Math.sin(a), 5], [5, 5, 2], dial);
+      const a = i * Math.PI / 6 + 0.42;
+      phone.ball('#0C1613', [20 * Math.cos(a), 20 * Math.sin(a), 8], [4.6, 4.6, 1.4], dial);
     }
-    turn(dial, 23, 26, [-72, 0, -123]);
-    turn(dial, 49, 16, [-72, 0, 0], 'back.out(1.47)');
-    const receiver = group(phone.root, [0, 24, -23]);
-    phone.tube('#101B20', 9, [[-58, 0, 0], [-43, 16, 0], [0, 19, 0], [44, 16, 0], [58, 0, 0]], receiver);
+    turn(dial, 23, 23, [0, 0, -118], 'power1.inOut');
+    turn(dial, 46, 26, [0, 0, 0], 'back.out(1.37)');
+    const receiver = group(phone.root, [0, 35, -28]);
+    phone.tube('*#192827', 9, [[-58, 0, 0], [-43, 16, 0], [0, 19, 0], [44, 16, 0], [58, 0, 0]], receiver);
     for (const s of [-1, 1]) {
-      phone.rod('*#1E282A', [s * 53, -7, 0], [s * 53, 12, 0], 21, 11, receiver);
-      phone.ring('+#34C35B', [s * 53, -7, 0], 17, 1, receiver).rotation.x = Math.PI / 2;
+      phone.box('*#1E2625', [s * 33, 32, -28], [9, 21, 21]);
+      phone.rod('*#A6B594', [s * 33, 42, -28], [s * 33, 48, -28], 3.4);
+      phone.rod('*#1E282A', [s * 53, -9, 0], [s * 53, 12, 0], 20, 12, receiver);
+      phone.rod('#334944', [s * 53, -10, 0], [s * 53, -8, 0], 17, 17, receiver);
+      phone.ring('+#34C35B', [s * 53, -9, 0], 17, 1, receiver).rotation.x = Math.PI / 2;
+      for (let j = 0; j < 8; j++) {
+        const a = j * Math.PI / 4;
+        phone.ball('#0C1315', [s * 53 + Math.cos(a) * 9, -10, Math.sin(a) * 9], [2, 1.3, 2], receiver);
+      }
     }
-    const cord = group(receiver, [-57, 0, 0]);
-    phone.tube('#2A4437', 2, Array.from({ length: 68 }, (_, j) => [
-      -24 * Math.sin(j / 67 * Math.PI) + 6 * Math.sin(j), -j, 6 * Math.cos(j),
-    ]), cord);
-    cord.scale.y = 0.56;
-    size(cord, 41, 33, [1, 1.65, 1]);
-    turn(cord, 40, 35, [0, -37, 19]);
-    size(cord, 73, 33, [1, 2.4, 1]);
-    turn(cord, 76, 35, [0, -24, 72]);
-    move(receiver, 21, 9, [0, 31, -23]);
-    move(receiver, 30, 8, [0, 24, -23]);
-    move(receiver, 41, 33, [-5, 86, 0], 'power2.out');
-    turn(receiver, 42, 33, [-12, 5, -21]);
-    spark(receiver, 65, [52, 6, 5], '#59FF8D', 0.72);
-    turn(phone.mount, 1, 48, [21, 8, -4]);
+    phone.rod('*#5F7471', [-62, -16, -18], [-72, -16, -18], 5, 3);
+    phone.rod('*#304039', [-64, 0, 0], [-74, 0, 0], 6, 3, receiver);
+    phone.cord('#354F46', 1.95, group(phone.root, [-72, -16, -18]), group(receiver, [-74, 0, 0]), [-48, -34, 41], 14, 5.8);
+    move(receiver, 13, 9, [0, 41, -28]);
+    move(receiver, 22, 7, [0, 35, -28]);
+    move(receiver, 36, 7, [0, 41, -28]);
+    move(receiver, 43, 29, [-5, 99, 0], 'power2.out');
+    turn(receiver, 42, 33, [-39, 5, -17]);
+    spark(receiver, 65, [52, -9, 5], '#59FF8D', 0.72);
+    turn(phone.mount, 1, 48, [27, 8, -4]);
     move(receiver, 72, 47, [-143, 166, 42], 'power1.in');
     trail(receiver, 67, 117, '#3EE954', 6);
-    move(phone.mount, 74, 46, [119, -114, -61]);
-  }, sound(17, 'mythic_coin', 1.56), sound(39, 'mythic_coin', 1.63), sound(62, 'vfx_glitch', 1.31),
+    move(phone.mount, 74, 46, [119, -143, -61]);
+  },
+    foley(13, 'glass', 7, 0.26, -0.14), foley(36, 'glass', 7, 0.26, -0.14), foley(45, 'latch', -3, 0.28),
+    foley(51, 'chip', 3, 0.19), foley(56, 'chip', 2, 0.17), foley(61, 'chip', 1, 0.16), foley(66, 'chip', 0, 0.16),
+    sound(17, 'mythic_coin', 1.56), sound(39, 'mythic_coin', 1.63), sound(62, 'vfx_glitch', 1.31),
     scatter(72, 'square', [11, 49, 24], 76, '#23FF66', 16, 175), wire(68, 21, '#64DE87', 4, [32, 31], [32, 91], [110, 91], [110, 152])),
 };

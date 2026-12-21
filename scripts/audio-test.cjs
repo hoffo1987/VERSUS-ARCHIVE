@@ -22,10 +22,14 @@ async function main() {
       const { Settings } = await import('/src/ui/hud/Settings.ts');
       const { SFX_MANIFEST, ALL_SFX_FILES } = await import('/src/config/sfxManifest.ts');
       const { FOLEY } = await import('/src/vfx/cinematics/incursion/foley.ts');
+      const { RECORDINGS, prepareSounds } = await import('/src/vfx/entrances/recordings.ts');
       const audio = window.audio = new AudioManager();
       const music = window.music = new MusicManager(audio);
       audio.attachUnlock();
-      await audio.load({ ...SFX_MANIFEST, ...FOLEY });
+      const lobby = prepareSounds(audio);
+      const draw = prepareSounds(audio);
+      await Promise.all([audio.load({ ...SFX_MANIFEST, ...FOLEY }), lobby, draw]);
+      const samples = Object.values(RECORDINGS).reduce((n, def) => n + 1 + (def.variants?.length ?? 0), 0);
       await music.init();
       music.playPhase('title');
       const settings = new Settings(audio);
@@ -33,10 +37,12 @@ async function main() {
       return {
         missing: audio.missing,
         decoded: [...audio.pools.values()].flat().length,
-        expected: ALL_SFX_FILES.length + Object.keys(FOLEY).length,
+        expected: ALL_SFX_FILES.length + Object.keys(FOLEY).length + samples,
+        sharedBank: lobby === draw && prepareSounds(audio) === lobby,
       };
     });
     assert.deepEqual(counts.missing, []);
+    assert.ok(counts.sharedBank, 'the lobby and first draw should share a single sample bank');
     assert.equal(counts.decoded, counts.expected);
     await page.click('[data-settings]');
     await page.click('[data-tab="audio"]');

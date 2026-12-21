@@ -1,0 +1,74 @@
+[
+  {
+    "file": "piano.wav",
+    "author": "Versilian Studios",
+    "title": "Versilian Community Sample Library - Steinway B grand piano, close microphone (JHPiano_NoSus_Close_E4_vl3_rr1.wav)",
+    "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers/Grand%20Piano%2C%20Steinway%20B/NoSus/JHPiano_NoSus_Close_E4_vl3_rr1.wav",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Fine-tuned to E4. Shaped the hammer attack, body EQ and string decay. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "lyre.wav",
+    "author": "Versilian Studios",
+    "title": "Versilian Community Sample Library - Concert harp, mezzo forte (KSHarp_D4_mf1.wav)",
+    "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Composite%20Chordophones/Concert%20Harp/KSHarp_D4_mf1.wav",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Fine-tuned the D4 pluck. Softened low rumble and shortened the resonant tail. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "comb.wav",
+    "author": "moodyfingers",
+    "title": "Hand Crank Music Box [B6 Note]",
+    "url": "https://freesound.org/people/moodyfingers/sounds/732941/",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Used the public high-quality MP3, re-pitched the plucked tine to C6, softened the mechanical attack and lifted the ringing tail. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "bell.wav",
+    "author": "Versilian Studios",
+    "title": "Versilian Community Sample Library - Nepalese hand bell no. 2 (HB_2.wav)",
+    "url": "https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Hand%20Bells%2C%20Nepalese/HB_2.wav",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Fine-tuned the lower resonance to 941 Hz, attenuated hard overtones and lifted the ringing tail. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "guitar.wav",
+    "author": "roberto@zenvoid.org / FreePats",
+    "title": "Spanish classical guitar, 2019-06-18 (E2, B2, E3, G3, B3, E4)",
+    "url": "https://freepats.zenvoid.org/Guitar/acoustic-guitar.html",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Fine-tuned and layered six recorded string attacks in E minor at 0, 39, 75, 108, 139 and 168 ms. Equalized the pick and shortened individual strings. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "bamboo.wav",
+    "author": "Versilian Studios",
+    "title": "VSCO 2 Community Edition - Concert flute, sustained non-vibrato (LDFlute_susNV_A3_v3_1.wav)",
+    "url": "https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/Woodwinds/Flute/susNV/LDFlute_susNV_A3_v3_1.wav",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Retimed one unbroken recorded breath from G4 to F4 at 217 ms and D4 at 368 ms. Shaped breath EQ and release. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "choir.wav",
+    "author": "blackbar",
+    "title": "Chorus Chord Progression.wav",
+    "url": "https://freesound.org/people/blackbar/sounds/508722/",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Extracted the opening sung chord. Used the public high-quality MP3, reduced room rumble and shaped the vocal presence. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  },
+  {
+    "file": "chant.wav",
+    "author": "blackbar",
+    "title": "Choral Chant.wav",
+    "url": "https://freesound.org/people/blackbar/sounds/508718/",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Selected two adjacent sung pulses and lowered them by two semitones. Used the public high-quality MP3, reduced room rumble and shaped the vocal presence. Mixed to mono, trimmed, level-matched and faded to PCM16 / 44.1 kHz."
+  }
+]

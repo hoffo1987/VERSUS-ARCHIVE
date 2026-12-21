@@ -1,5 +1,5 @@
 import type { SignatureSet } from '../kit';
-export { entranceFor } from '../../entrances';
+export { entranceFor, prepareSounds } from '../../entrances';
 import halftone from './halftone';
 import halftoneB from './halftone-b';
 import impact from './impact';

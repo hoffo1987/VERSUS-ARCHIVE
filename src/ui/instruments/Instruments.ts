@@ -124,6 +124,7 @@ export class Instruments {
     this.counters.place(f.active, off.x, off.y);
     this.plaques.frame(camera, dt, f.menu, f.titleOn, !f.active);
     this.archive.frame(root, f.active, now, off.x, off.y);
+    this.board.stepReveal(on && !!s.reveal && scheda.el.dataset.rarity !== 'mythic', dt);
     this.board.group.visible = f.active && f.boardOn;
     if (this.board.group.visible) {
       this.board.face.updateWorldMatrix(true, false);

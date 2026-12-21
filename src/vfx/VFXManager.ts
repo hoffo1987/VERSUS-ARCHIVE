@@ -181,7 +181,7 @@ export class VFXManager {
   /** Speed ramp (cutscene slow motion), multiplies hit-stop: 1 = real time. */
   private warp = 1;
   /** Timelines slowed by hit-stop (the active entrance / showdown choreography). */
-  private readonly slowables = new Set<gsap.core.Animation>();
+  private readonly slowables = new Map<gsap.core.Animation, boolean>();
 
   constructor(rm: RendererManager, sm: SceneManager, audio: AudioManager, music: MusicManager | null = null) {
     this.rm = rm;
@@ -329,13 +329,26 @@ export class VFXManager {
   }
 
   /** Register a choreography timeline that hit-stop should slow down. Returns unregister. */
-  registerSlowable(anim: gsap.core.Animation): () => void {
-    this.slowables.add(anim);
+  registerSlowable(anim: gsap.core.Animation, options?: { preserveCues: boolean }): () => void {
+    this.slowables.set(anim, options?.preserveCues ?? false);
     if (this.hitStopLeft > 0 || this.warp !== 1) anim.timeScale(this.slowScale());
     return () => {
       this.slowables.delete(anim);
       anim.timeScale(1);
     };
+  }
+
+  private syncSlowables(): void {
+    // A hit on the card can fire before GSAP visits the prop on this tick.
+    // timeScale catches that second timeline up to the parent clock and
+    // suppresses callbacks by default, losing the very contact that caused
+    // the freeze. Let those timelines deliver their sparks and sound once.
+    for (const [anim, preserveCues] of this.slowables) {
+      // On the last tick GSAP skips realignment. Changing the rate there
+      // would send a finished prop backwards through its fade and removal.
+      if (preserveCues && anim.rawTime() >= anim.totalDuration()) continue;
+      anim.timeScale(this.slowScale(), !preserveCues);
+    }
   }
 
   /**
@@ -346,14 +359,12 @@ export class VFXManager {
   hitStop(duration = 0.07, scale = 0.04): void {
     this.hitStopLeft = Math.max(this.hitStopLeft, duration);
     this.hitStopScale = scale;
-    const s = this.slowScale();
-    for (const a of this.slowables) a.timeScale(s);
+    this.syncSlowables();
   }
 
   private endHitStop(): void {
     this.hitStopLeft = 0;
-    const s = this.slowScale();
-    for (const a of this.slowables) a.timeScale(s);
+    this.syncSlowables();
   }
 
   /** Current playback rate of the slowable timelines: hit-stop × speed ramp. */
@@ -374,8 +385,7 @@ export class VFXManager {
     const v = Math.min(4, Math.max(0.05, scale));
     if (v === this.warp) return;
     this.warp = v;
-    const s = this.slowScale();
-    for (const a of this.slowables) a.timeScale(s);
+    this.syncSlowables();
   }
 
   /** Create a scoped toolkit: everything it spawns is cleaned up by `dispose()`. */

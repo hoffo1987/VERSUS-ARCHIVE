@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { miniature, parts, strand } from './miniature';
 import {
   type Draw,
   type Sig,
@@ -133,33 +134,6 @@ const drawGeass: Draw = (c, w) => {
   });
 };
 
-/** Shinji's S-DAT player with the LCD reading `track`. */
-function drawSdat(track: string): Draw {
-  return (c, w, h) => {
-    // earphone cord curling away from the top edge
-    c.strokeStyle = '#D8DDE2';
-    c.lineWidth = 4;
-    c.beginPath();
-    c.moveTo(w * 0.78, h * 0.22);
-    c.bezierCurveTo(w * 0.85, h * 0.05, w * 0.6, h * 0.02, w * 0.68, h * -0.1);
-    c.stroke();
-    c.fillStyle = '#8E979F';
-    c.beginPath();
-    c.roundRect(w * 0.12, h * 0.2, w * 0.76, h * 0.72, 14);
-    c.fill();
-    c.fillStyle = '#5D656C';
-    c.fillRect(w * 0.12, h * 0.2, w * 0.76, h * 0.06);
-    c.fillStyle = '#B9E2A6';
-    c.fillRect(w * 0.2, h * 0.34, w * 0.6, h * 0.26);
-    text(c, `TRACK ${track}`, { x: w * 0.5, y: h * 0.47, size: h * 0.13, font: 'mono', weight: 700, fill: '#203018' });
-    c.fillStyle = '#3B4146';
-    for (let i = 0; i < 4; i++) {
-      c.beginPath();
-      c.arc(w * (0.28 + i * 0.15), h * 0.76, h * 0.045, 0, TAU);
-      c.fill();
-    }
-  };
-}
 
 /** Alphonse's helmet: grey dome, crest spike, a dark slit with two glowing eye-lights. */
 const drawAlHelmet: Draw = (c, w, h) => {
@@ -423,39 +397,64 @@ const SET: SignatureSet = {
 
   // Suzaku Kururugi — the Lancelot's two Slash Harkens shoot out on their cables, bite and reel back... then the Geass flares: «VIVI!».
   'suzaku-kururugi': (s) => {
-    const cable = solidMat(s, '#B8BDC4', { metal: 0.9, rough: 0.3 });
-    const headMat = solidMat(s, '#EEEBE2', { metal: 0.7, rough: 0.3, emissive: '#C9A43A', emissiveIntensity: 0.25 });
+    const cable = solidMat(s, '#B8BDC4', { metal: 0.9, rough: 0.3, emissive: '#F1E8D0', emissiveIntensity: 0.429 });
     const box = s.fx.add(new THREE.Group());
-    const shots = [
-      { a: s.p(-0.3, 0.25, -0.32), b: s.p(-2.05, 1.05, -0.2), t: 0 },
-      { a: s.p(0.3, -0.1, -0.32), b: s.p(2.0, -0.55, -0.2), t: 0.06 },
-    ];
-    shots.forEach(({ a, b, t }, i) => {
-      const rod = prop(s, rodGeo(0.012), cable, undefined, box);
-      const head = prop(s, new THREE.ConeGeometry(0.05, 0.16, 4), headMat, undefined, box);
-      const dir = b.clone().sub(a).normalize();
-      head.quaternion.setFromUnitVectors(Y_AXIS, dir);
-      const st = { u: 0.001 };
-      const tip = new THREE.Vector3();
-      const upd = (): void => {
-        tip.copy(a).lerp(b, st.u);
-        span(rod, a, tip);
-        head.position.copy(tip);
+    const pearl = '*#F1F1E4', gold = '*#DEAA3C', black = '*#282339';
+    for (const [i, side] of [-1, 1].entries()) {
+      const t = i * 0.06;
+      const a = s.p(side * 0.418, side < 0 ? 0.128 : -0.116, -0.152);
+      const b = s.p(side * s.fit(1.622, 1.034), side < 0 ? 0.83 : -0.543, 0.122);
+      const head = new THREE.Group();
+      box.add(head);
+      const size = s.fit(1.136, 0.793);
+      const cableRun = strand(s, box, cable, 19);
+      const m = parts(s, head);
+      m.rod(black, [-0.307, 0, 0], [0.049, 0, 0], 0.053, 0.082);
+      m.rod(gold, [-0.241, 0, 0], [-0.194, 0, 0], 0.084, 0.087);
+      m.rod(pearl, [-0.172, 0, 0], [-0.046, 0, 0], 0.097, 0.079);
+      m.rod(gold, [0.04, 0, 0], [0.239, 0, 0], 0.074, 0.002);
+      m.ring(gold, [0, 0, 0.088], 0.062, 0.013);
+      m.ball('+#81ECD2', [0, 0, 0.093], [0.041, 0.041, 0.022]);
+      m.rod('+#F9E67C', [-0.18, 0, 0.094], [-0.083, 0, 0.094], 0.009);
+      for (const d of [-1, 1]) {
+        const claw = new THREE.Group();
+        head.add(claw);
+        claw.position.y = d * 0.063;
+        claw.scale.y = d;
+        m.cut(pearl, [0.057, 0.057, 0], [[-0.186, 0.067], [0.01, 0], [0.286, 0.033], [0.177, 0.129], [-0.043, 0.119]], 0.054, claw);
+        m.cut(gold, [0.183, 0.012, 0.029], [[0.073, 0.031], [0.291, 0.041], [0.196, -0.04]], 0.029, claw);
+        s.tl.to(claw.rotation, { z: d * 0.619, duration: 0.062, ease: 'power1.inOut' }, t + 0.037);
+        s.tl.to(claw.rotation, { z: d * -0.215, duration: 0.054, ease: 'power1.in' }, t + 0.107);
+        s.tl.to(claw.rotation, { z: d * 0.192, duration: 0.073, ease: 'power1.out' }, t + 0.231);
+      }
+      const st = { u: 0.02, loose: 0.326 };
+      const attach = new THREE.Vector3();
+      const angle = Math.atan2(b.clone().sub(a).dot(s.up), Math.abs(b.clone().sub(a).dot(s.right)));
+      const update = () => {
+        head.position.copy(a).lerp(b, st.u);
+        head.quaternion.copy(s.fx.camera.quaternion);
+        head.rotateZ(side * angle);
+        const scale = size * Math.min(1, st.u * 3);
+        head.scale.set(side * scale, scale, scale);
+        wp(head, -0.306, 0, 0, attach);
+        for (const [j, p] of cableRun.pts.entries()) {
+          const u = j / 19;
+          const sag = Math.sin(Math.PI * u) * st.loose * st.u;
+          p.copy(a).lerp(attach, u).addScaledVector(s.up, -sag).addScaledVector(s.toCam, sag * 0.461);
+        }
+        cableRun.bend(0.015);
       };
-      upd();
-      rod.visible = false;
-      head.visible = false;
-      s.at(t, () => {
-        rod.visible = true;
-        head.visible = true;
-      });
-      s.tl.to(st, { u: 1, duration: 0.14, ease: 'power2.out', onUpdate: upd }, t);
-      s.at(t + 0.14, () => {
-        sparks(s, b, { count: 12, color: ['#FFF3C0', '#C9A43A'], speed: [1.5, 3.2] });
+      update();
+      head.visible = cableRun.mesh.visible = false;
+      s.at(t, () => { head.visible = cableRun.mesh.visible = true; });
+      s.tl.to(st, { u: 1, duration: 0.14, ease: 'power2.out', onUpdate: update }, t);
+      s.tl.to(st, { loose: 0.007, duration: 0.074, ease: 'back.out(1.57)', onUpdate: update }, t + 0.095);
+      s.at(t + 0.156, () => {
+        sparks(s, wp(head, 0.235, 0, 0), { count: 12, color: ['#FFF3C0', '#C9A43A'], speed: [1.5, 3.2] });
         if (i === 0) s.fx.sfx('clash_hit', { volume: 0.32, rate: 1.6 });
       });
-      s.tl.to(st, { u: 0.001, duration: 0.14, ease: 'power2.in', onUpdate: upd }, t + 0.24);
-    });
+      s.tl.to(st, { loose: 0.392, u: 0.002, duration: 0.151, ease: 'power2.in', onUpdate: update }, t + 0.24);
+    }
     s.at(0, () => s.fx.sfx('ui_swap', { volume: 0.35, rate: 1.4 }));
     s.drop(box, 0.46, 0.04);
     emblem(s, drawGeass, { t: 0.42, where: 'behind', w: 1.6, blend: 'add', hold: 0.32, pop: 0.12, ease: 'power3.out', drift: 1.15 });
@@ -468,22 +467,92 @@ const SET: SignatureSet = {
 
   // Shinji Ikari — the S-DAT clicks over from track 25 to 26 beside the slab... and he steels himself: «NON DEVO SCAPPARE».
   'shinji-ikari': (s) => {
-    const at = s.p(1.5, 0.2, 0.12);
-    const tracks = ['25', '26'].map((n, i) => {
-      const h = sprite(s, { draw: drawSdat(n), w: 0.82, aspect: 0.9, px: 220, at, blend: 'alpha', opacity: 0 });
-      h.mesh.rotation.z = -0.1;
-      return { h, i };
+    const x = s.fit(1.192, 0.899);
+    const unit = miniature(s, s.p(x, 0.062, 0.115));
+    const deck = unit.pivot;
+    const steel = '*#AEBAC7', edge = '*#404753', glass = '#BDE795', ink = '#213D32';
+    const outline: [number, number][] = [[-0.372, 0.296], [-0.332, 0.336], [0.328, 0.336], [0.372, 0.291], [0.372, -0.307], [0.34, -0.337], [-0.344, -0.337], [-0.372, -0.31]];
+    unit.cut(edge, [0, 0, -0.037], outline, 0.16);
+    unit.cut(steel, [0, 0, 0.064], outline, 0.067);
+    unit.box(edge, [0, 0.071, 0.099], [0.662, 0.297, 0.012]);
+    unit.box(glass, [0, 0.071, 0.111], [0.609, 0.247, 0.012]);
+    unit.print((c, w, h) => {
+      text(c, 'S-DAT', { x: w / 2, y: h / 2, size: h * 0.93, fill: '#151C22', font: 'display', weight: 800, italic: true });
+    }, [-0.185, 0.271, 0.105], 0.294, 0.081);
+    unit.print((c, w, h) => {
+      text(c, 'TRACK', { x: w / 2, y: h * 0.5, size: h * 0.913, fill: '#152819', font: 'mono', weight: 700 });
+    }, [-0.155, 0.131, 0.12], 0.223, 0.061);
+    for (let i = 0; i < 10; i++) {
+      const meter = unit.box(ink, [-0.266 + i * 0.024, -0.019, 0.121], [0.016, 0.012, 0.005]);
+      const phase = i * 1.097;
+      const sweep = { f: 0 };
+      s.tl.to(sweep, { f: 1, duration: 0.768, ease: 'none', onUpdate() {
+        const h = 0.0091 + 0.0382 * (0.5 + 0.5 * Math.sin(sweep.f * 25 + phase));
+        meter.scale.y = h * 2 / 0.012;
+        meter.position.y = h - 0.019;
+      } }, 0.088);
+    }
+    const lcd = (x: number, pattern: string) => {
+      for (let i = 0; i < 7; i++) {
+        const vx = i < 3 ? 0 : (i % 2 ? -0.048 : 0.048);
+        const vy = i < 3 ? 0.087 - i * 0.087 : (i < 5 ? 0.043 : -0.043);
+        const segment = unit.box(ink, [x + vx, 0.069 + vy, 0.123], i < 3 ? [0.078, 0.017, 0.004] : [0.017, 0.067, 0.004]);
+        segment.visible = pattern.includes(String(i));
+        if (x > 0.147 && i === 5) s.at(0.24, () => { segment.visible = true; });
+      }
+    };
+    lcd(0.06, '01245');
+    lcd(0.211, '01236');
+    unit.box(edge, [0, -0.19, 0.1], [0.647, 0.148, 0.016]);
+    for (let i = 0; i < 4; i++) {
+      const end = i === 3;
+      const button = new THREE.Group();
+      deck.add(button);
+      button.position.set(-0.233 + i * 0.154, -0.193, 0.109);
+      unit.box(end ? '*#CF7449' : steel, [0, 0, 0], [0.131, 0.096, 0.042], button);
+      if (i === 0) unit.box(edge, [0, 0, 0.024], [0.036, 0.036, 0.006], button);
+      for (let j = 0; j < (i === 0 ? 0 : i === 2 ? 1 : 2); j++) {
+        const sign = i === 1 ? -1 : 1;
+        unit.cut(edge, [0.046 * (j - 0.5) + (i === 2 ? 0.023 : 0), 0, 0.026], [[-0.018, 0.026], [0.019, 0], [-0.018, -0.026]], 0.003, button).scale.x = sign;
+      }
+      if (end) s.tl.to(button.position, { z: 0.089, duration: 0.061, repeat: 1, yoyo: true }, 0.179);
+    }
+    for (let i = 0; i < 8; i++) unit.box(edge, [0.126 + 0.026 * i, 0.271, 0.105], [0.012, 0.046, 0.004]);
+    unit.rod(edge, [0.278, 0.336, -0.023], [0.278, 0.496, -0.023], 0.043, 0.029);
+    unit.rod('*#DDDAD6', [0.278, 0.393, -0.023], [0.278, 0.423, -0.023], 0.045);
+    const wire = solidMat(s, '#E5EBEF', { emissive: '#CCD4D8', emissiveIntensity: 0.51 });
+    const phones = [-1, 1].map(side => {
+      const cord = strand(s, deck, wire, 29);
+      const ear = new THREE.Group();
+      deck.add(ear);
+      unit.rod('#F1F4F6', [0, -0.083, 0], [0, 0.071, 0], 0.026, 0.045, ear);
+      unit.ball('#E2E6ED', [0, 0.084, 0], [0.091, 0.091, 0.07], ear);
+      unit.ball(edge, [0, 0.084, 0.044], [0.073, 0.073, 0.049], ear);
+      unit.ring(steel, [0, 0.084, 0.072], 0.062, 0.007, ear);
+      return { cord, ear, side };
     });
-    const first = tracks[0]!.h;
-    const second = tracks[1]!.h;
-    popIn(s, first.obj, 0, 0.14, 1, 'back.out(2.2)');
-    s.tl.set(first.mat, { opacity: 1 }, 0);
-    second.obj.scale.setScalar(1);
-    s.tl.set(second.mat, { opacity: 1 }, 0.24);
-    s.tl.set(first.mat, { opacity: 0 }, 0.24);
-    s.at(0.24, () => s.fx.sfx('ui_click', { volume: 0.45, rate: 1.1 }));
-    s.drop(first.obj, 0.3, 0.02);
-    s.drop(second.obj, 0.86, 0.16);
+    const swing = { t: 0 };
+    const pendulum = () => {
+      for (const { cord, ear, side } of phones) {
+        const t = swing.t, xa = -0.062 + side * 0.171 + 0.119 * Math.sin(9 * t + side) * (1 - 0.692 * t);
+        const y = 0.626 - side * 0.079 + 0.093 * Math.sin(10.3 * t + side * 0.673);
+        ear.position.set(xa, y, 0.151);
+        ear.rotation.y = side * 0.543 + 0.385 * Math.sin(11.469 * t + side);
+        for (const [j, p] of cord.pts.entries()) {
+          const u = j / 29;
+          p.set(0.278 * (1 - u) + xa * u + 0.165 * Math.sin(TAU * u), 0.484 * (1 - u) + (y - 0.083) * u + Math.sin(TAU * u) * 0.306, -0.023 + 0.174 * u);
+        }
+        cord.bend(0.009);
+      }
+    };
+    pendulum();
+    s.tl.to(swing, { t: 1, duration: 0.913, ease: 'none', onUpdate: pendulum }, 0);
+    deck.rotation.set(-0.26, 1.291, 0.371, 'ZXY');
+    s.tl.to(deck.rotation, { x: 0.07, y: -0.137, z: -0.082, duration: 0.186, ease: 'power2.out' }, 0.012);
+    s.tl.to(deck.rotation, { z: 0.062, y: -0.247, duration: 0.318, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.232);
+    popIn(s, deck, 0, 0.167, s.fit(1.191, 0.895), 'power2.out');
+    s.at(0.24, () => s.fx.sfx('ui_click', { volume: 0.42, rate: 1.1 }));
+    s.drop(unit.carrier, 0.798, 0.168);
     s.at(0.34, () => {
       motes(s, s.p(0, 0.95, -0.2), { color: ['#8BE04E', '#B38BE0'], count: 16, spread: 0.5, speed: [0.2, 0.6] });
       s.fx.light(s.p(0, 0.6, -0.3), { color: '#8BE04E', intensity: 2.5, duration: 0.4, distance: 4 });
@@ -497,10 +566,24 @@ const SET: SignatureSet = {
     const glove = solidMat(s, '#E8E2D5', { metal: 0.4, rough: 0.4 });
     const box = s.fx.add(new THREE.Group());
     const a = s.p(-0.35, 0.05, -0.32);
-    const b = s.p(-2.05, 0.95, -0.05);
-    const rod = prop(s, rodGeo(0.016), cable, undefined, box);
-    const hand = prop(s, new THREE.BoxGeometry(0.11, 0.13, 0.06), glove, undefined, box);
+    const b = s.p(-1.27, 0.68, -0.05);
+    const rod = prop(s, rodGeo(0.024), cable, undefined, box);
+    const hand = prop(s, new THREE.BoxGeometry(0.23, 0.26, 0.12), glove, undefined, box);
     hand.quaternion.copy(s.fx.camera.quaternion);
+    hand.rotateZ(0.94);
+    const claw = parts(s, hand);
+    claw.rod('*#735437', [0, -0.18, 0], [0, -0.08, 0], 0.14);
+    claw.ring('*#83542D', [0, 0, 0.06], 0.065, 0.013);
+    claw.ball('+#FFCA75', [0, 0, 0.063], [0.05, 0.05, 0.02]);
+    for (let j = -2; j <= 2; j++) {
+      const joint = new THREE.Group();
+      joint.position.set(j * 0.055, j === -2 ? 0 : 0.11, 0.017);
+      joint.rotation.z = j === -2 ? 1.24 : -j * 0.17;
+      hand.add(joint);
+      claw.rod('*#C3A370', [0, 0, 0], [0, 0.13, 0], 0.033, 0.024, joint);
+      claw.rod('*#EADEBB', [0, 0.13, 0], [0, 0.19, 0.04], 0.026, 0.021, joint);
+      s.tl.to(joint.rotation, { x: 1.67, duration: 0.074, ease: 'power3.in' }, 0.104 + j * 0.009);
+    }
     const st = { u: 0.001 };
     const tip = new THREE.Vector3();
     const upd = (): void => {
@@ -516,7 +599,7 @@ const SET: SignatureSet = {
     s.tl.to(st, { u: 0.001, duration: 0.16, ease: 'power2.in', onUpdate: upd }, 0.24);
     s.drop(box, 0.42, 0.04);
     // the Incinerator: a palm glow charging beside the slab, then the beam
-    const palm = s.p(1.3, -0.35, 0.12);
+    const palm = s.p(1.06, -0.35, 0.12);
     const core = prop(s, new THREE.SphereGeometry(0.1, 16, 12), glowMat(s, '#FFE8A3', { intensity: 3 }).material, palm);
     core.scale.setScalar(0.1);
     s.tl.to(core.scale, { x: 1.3, y: 1.3, z: 1.3, duration: 0.22, ease: 'power2.in' }, 0.2);
@@ -537,11 +620,11 @@ const SET: SignatureSet = {
     });
     s.at(0.44, () => {
       core.visible = false;
-      s.fx.beam(palm, s.p(2.7, 2.5, -0.25), { color: '#FFF4D0', width: 0.26, duration: 0.38, intensity: 5, attack: 0.03 });
-      s.fx.beam(palm, s.p(2.7, 2.5, -0.25), { color: '#FF6A3A', width: 0.42, duration: 0.3, intensity: 1.8, attack: 0.03 });
+      s.fx.beam(palm, s.p(2.7, 2.5, -0.25), { color: '#FFF4D0', width: 0.12, duration: 0.38, intensity: 3.2, attack: 0.03 });
+      s.fx.beam(palm, s.p(2.7, 2.5, -0.25), { color: '#FF6A3A', width: 0.25, duration: 0.3, intensity: 1.45, attack: 0.03 });
       glint(s, palm, { color: '#FFFFFF', size: 0.6 });
       s.fx.light(palm, { color: '#FFE8A3', intensity: 7, duration: 0.35, distance: 5 });
-      s.fx.flash('#FFF4E0', 0.18, 0.25);
+      s.fx.flash('#FFF4E0', 0.053, 0.14);
       s.fx.shake(0.2);
       s.fx.sfx('mythic_laser', { volume: 0.4, rate: 0.7 });
     });
@@ -550,8 +633,19 @@ const SET: SignatureSet = {
 
   // Genos — both palms flare beside the slab and the Incineration Cannons blast outward... then his notebook: Saitama-sensei's training secrets.
   genos: (s) => {
-    const palms = [-1, 1].map((sx) => s.p(sx * 1.25, 0.1, 0.1));
-    const cores = palms.map((p) => {
+    const palms = [-1, 1].map((sx) => s.p(sx * 1.03, 0.1, 0.06));
+    const cores = palms.map((p, i) => {
+      const vents = miniature(s, p);
+      vents.ring('*#565254', [0, 0, -0.06], 0.19, 0.052);
+      vents.ring('+#DA5812', [0, 0, -0.01], 0.15, 0.014);
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4;
+        const fin = vents.box('*#C09969', [0.22 * Math.cos(a), 0.22 * Math.sin(a), -0.03], [0.13, 0.077, 0.085]);
+        fin.rotation.z = a + 0.33;
+        s.tl.to(fin.position, { x: 0.29 * Math.cos(a), y: 0.29 * Math.sin(a), duration: 0.1, yoyo: true, repeat: 1 }, 0.15);
+      }
+      vents.show(0, 0.46, 0.12);
+      s.tl.to(vents.pivot.rotation, { z: i ? 1.41 : -1.41, duration: 0.31, ease: 'power1.inOut' }, 0);
       const h = glowMat(s, '#FFB347', { intensity: 2.6 });
       const m = prop(s, new THREE.CircleGeometry(0.11, 20), h.material, p);
       m.quaternion.copy(s.fx.camera.quaternion);
@@ -565,8 +659,8 @@ const SET: SignatureSet = {
       palms.forEach((p, i) => {
         const sx = i === 0 ? -1 : 1;
         const end = s.p(sx * 3.2, 0.35, -0.1);
-        s.fx.beam(p, end, { color: '#FF7A1A', width: 0.22, duration: 0.3, intensity: 3, attack: 0.03 });
-        s.fx.beam(p, end, { color: '#FFF1C4', width: 0.09, duration: 0.28, intensity: 4.5, attack: 0.02 });
+        s.fx.beam(p, end, { color: '#FF7A1A', width: 0.17, duration: 0.3, intensity: 2.1, attack: 0.03 });
+        s.fx.beam(p, end, { color: '#FFF1C4', width: 0.06, duration: 0.28, intensity: 3.2, attack: 0.02 });
         embers(s, p, { count: 10, color: ['#FFE0A0', '#FF7A1A'], spread: 0.1 });
         streaks(s, p, sdir(s, sx, 0.08), { color: ['#FFE0A0', '#FFB347'], count: 10, spread: 0.08 });
       });
@@ -652,38 +746,45 @@ const SET: SignatureSet = {
 
   // Dr. Neo Cortex — the big yellow «N» stamps itself over the slab like his forehead, and he shrieks for his nemesis: «CRASH BANDICOOOT!».
   'neo-cortex': (s) => {
-    emblem(
-      s,
-      (c, w, h) => {
-        glow(c, '#E2C044', 20, () =>
-          poly(c, [
-            [w * 0.2, h * 0.88],
-            [w * 0.2, h * 0.12],
-            [w * 0.38, h * 0.12],
-            [w * 0.62, h * 0.58],
-            [w * 0.62, h * 0.12],
-            [w * 0.8, h * 0.12],
-            [w * 0.8, h * 0.88],
-            [w * 0.62, h * 0.88],
-            [w * 0.38, h * 0.42],
-            [w * 0.38, h * 0.88],
-          ], { fill: '#F4D03F', stroke: '#3B2A10', lineWidth: 10 }),
-        );
-      },
-      { t: 0, at: s.p(0, 1.2, 0.05), w: 0.75, blend: 'alpha', hold: 0.5, pop: 0.16, ease: 'back.out(3)' },
-    );
-    s.at(0, () => {
+    const logo = miniature(s, s.p(0, 1.174, 0.045));
+    const letter: [number, number][] = [[-0.218, -0.248], [-0.218, 0.248], [-0.093, 0.248], [0.087, -0.036],
+      [0.087, 0.248], [0.218, 0.248], [0.218, -0.248], [0.091, -0.248], [-0.085, 0.037], [-0.085, -0.248]];
+    logo.cut('#503249', [0, -0.017, 0], letter, 0.128).scale.set(1.118, 1.106, 1);
+    logo.cut('#F8C52F', [0, 0, 0.072], letter, 0.038);
+    logo.show(0, 0.659, 0.177);
+    s.tl.fromTo(logo.pivot.rotation, { y: -1.329 }, { y: 0.168, duration: 0.241, ease: 'back.out(1.29)' }, 0);
+    s.at(0.126, () => {
       s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.3 });
-      sparks(s, s.p(0, 1.2, 0.1), { count: 14, color: ['#FFF3C0', '#E2C044'], speed: [1.2, 2.6] });
+      sparks(s, s.p(0, 1.165, 0.11), { count: 11, color: ['#FFF3C0', '#E2C044'], speed: [1.2, 2.6] });
     });
-    s.at(0.22, () => {
-      // a quick shot from his ray gun, green and blue
-      for (const [i, col] of (['#7CFF6B', '#5FB8FF'] as const).entries()) {
-        const a = s.p(-1.7, -0.5 + i * 0.12, 0.1);
-        s.fx.beam(a, s.p(-3.2, -0.3 + i * 0.2, 0.1), { color: col, width: 0.06, duration: 0.18, intensity: 4, attack: 0.02 });
-        glint(s, a, { color: col, size: 0.3 });
-      }
-    });
+    const mobile = s.fx.camera.aspect < 0.78;
+    const blaster = miniature(s, s.p(mobile ? -0.89 : -1.067, -0.259, 0.128));
+    blaster.cut('#713563', [0.134, -0.154, 0], [[0, 0.217], [0.151, 0.217], [0.208, -0.093], [0.191, -0.14],
+      [-0.014, -0.139], [0.043, 0.014]], 0.108);
+    blaster.ball('#EDD245', [0.048, 0, 0], [0.265, 0.141, 0.143]);
+    blaster.rod('*#754893', [-0.343, 0, 0], [-0.101, 0, 0], 0.073, 0.113);
+    blaster.rod('*#85438E', [0.198, 0, 0], [0.343, 0, 0], 0.136, 0.043);
+    for (let i = 0; i < 3; i++)
+      blaster.ring(i % 2 ? '#852D69' : '*#80C1DA', [-0.319 + 0.061 * i, 0, 0],
+        0.102 + 0.015 * i, 0.018).rotation.y = Math.PI / 2;
+    const lens = blaster.ball('+#8FF459', [-0.384, 0, 0], [0.089, 0.088, 0.088]);
+    const cell = blaster.ball('#12A357', [0.06, 0, 0.131], [0.107, 0.079, 0.04]);
+    blaster.show(0, 0.742, 0.154);
+    if (mobile) blaster.carrier.scale.setScalar(0.74);
+    const gun = blaster.pivot;
+    s.tl.fromTo(gun.rotation, { z: 0.688 }, { z: -0.286, duration: 0.22, ease: 'power2.out' }, 0);
+    for (const [i, col] of ['#7CFF6B', '#5FB8FF'].entries()) {
+      const t = 0.222 + i * 0.203;
+      s.tl.to(gun.rotation, { z: i ? -0.847 : -0.681, duration: 0.056, repeat: 1, yoyo: true, ease: 'power2.out' }, t);
+      s.tl.to(cell.scale, { x: 0.052, duration: 0.073, yoyo: true, repeat: 1 }, t);
+      s.at(t, () => {
+        const a = lens.getWorldPosition(new THREE.Vector3());
+        const b = s.p(mobile ? -1.246 : -2.356, 0.946 - i * 0.38, 0.281);
+        s.fx.beam(a, b, { color: col, width: 0.044, duration: 0.13, intensity: 3.26, attack: 0.014 });
+        glint(s, a, { color: col, size: 0.292, life: 0.136 });
+        sparks(s, b, { count: 9, color: [col, '#FFFFAE'], speed: [1.1, 2.4] });
+      });
+    }
     word(s, 'CRASH BANDICOOOT!', { t: 0.26, where: 'below', w: 1.7, fill: '#F4D03F', stroke: '#5A2A8C', skew: -0.16, hold: 0.42 });
   },
 
@@ -709,22 +810,49 @@ const SET: SignatureSet = {
 
   // Clank — his heli-pack unfolds above the slab: twin rotors whir up, green eye-lights blink, downwash streaks blow past.
   clank: (s) => {
-    const g = frame(s, 0, 1.12, -0.05);
-    g.rotateX(-0.45);
-    const blade = solidMat(s, '#C9D2D9', { metal: 0.8, rough: 0.3 });
-    const hub = solidMat(s, '#66E05A', { metal: 0.3, rough: 0.4, emissive: '#66E05A', emissiveIntensity: 0.6 });
-    [-0.34, 0.34].map((x, i) => {
-      const r = new THREE.Group();
-      r.position.x = x;
-      g.add(r);
-      for (const ry of [0, Math.PI / 2]) {
-        const b = prop(s, new THREE.BoxGeometry(0.56, 0.015, 0.06), blade, undefined, r);
-        b.rotation.y = ry;
+    const mobile = s.fx.camera.aspect < 0.78;
+    const g = frame(s, 0, 1.078, -0.07);
+    const assembly = new THREE.Group();
+    g.add(assembly);
+    const kit = parts(s, assembly);
+    kit.ball('*#B5C1C6', [0, -0.036, 0], [0.247, 0.124, 0.17]);
+    kit.rod('*#789294', [0, 0.004, 0], [0, 0.164, 0], 0.024);
+    kit.ball('+#FF4E3D', [0, 0.169, 0], [0.038, 0.039, 0.039]);
+    kit.box('#415059', [0, -0.064, 0.138], [0.349, 0.113, 0.071]);
+    kit.box('#1B272A', [0, -0.161, 0.024], [0.166, 0.041, 0.155]);
+    popIn(s, assembly, 0, 0.16, mobile ? 0.863 : 1);
+    for (const sign of [-1, 1]) {
+      const arm = new THREE.Group();
+      assembly.add(arm);
+      arm.position.set(0.124 * sign, 0.01, 0);
+      arm.rotation.z = sign * 1.137;
+      const t = sign < 0 ? 0.04 : 0.078;
+      s.tl.to(arm.rotation, { z: sign * 0.07, duration: 0.176, ease: 'back.out(1.465)' }, t);
+      kit.rod('*#8896A5', [0, 0, 0], [sign * 0.234, 0, 0], 0.046, 0.036, arm);
+      kit.rod('*#D6E4EC', [sign * 0.214, 0, 0], [sign * 0.484, 0, 0], 0.023, 0.023, arm);
+      kit.rod('*#899299', [sign * 0.484, -0.041, 0], [sign * 0.484, 0.099, 0], 0.084, 0.048, arm);
+      const rotor = new THREE.Group();
+      rotor.position.set(sign * 0.484, 0.089, 0);
+      rotor.rotation.x = 0.448;
+      arm.add(rotor);
+      kit.ball('#5FCF58', [0, 0.016, 0], [0.07, 0.057, 0.07], rotor);
+      for (let k = 0; k < 3; k++) {
+        const blade = new THREE.Group();
+        blade.rotation.y = TAU * k / 3;
+        rotor.add(blade);
+        kit.box('*#CBDBE2', [0.222, 0, 0], [0.407, 0.021, 0.059], blade).rotation.x = 0.223;
+        kit.box('#F4C84C', [0.411, 0, 0], [0.052, 0.022, 0.062], blade).rotation.x = 0.223;
       }
-      prop(s, new THREE.SphereGeometry(0.04, 12, 8), hub, undefined, r);
-      popIn(s, r, i * 0.05, 0.14, 1, 'back.out(2.4)');
-      s.tl.to(r.rotation, { y: (i ? -1 : 1) * 26, duration: 0.85, ease: 'power2.in' }, 0);
-    });
+      const speed = sign * (s.ctx.sm.rig.calm ? 3.124 : 19);
+      s.tl.to(rotor.rotation, { y: speed * 0.197, duration: 0.23, ease: 'power1.in' }, t);
+      s.tl.to(rotor.rotation, { y: speed, duration: 0.467, ease: 'none' }, t + 0.23);
+      s.tl.to(rotor.rotation, { y: speed * 1.17, duration: 0.18, ease: 'power1.out' }, t + 0.697);
+      kit.ring('*#616F79', [0.107 * sign, -0.047, 0.18], 0.062, 0.016);
+      const eye = kit.ball('+#70FA5A', [0.107 * sign, -0.047, 0.185], [0.059, 0.056, 0.026]);
+      s.tl.to(eye.scale, { y: 0.006, duration: 0.048, yoyo: true, repeat: 1 }, 0.424);
+    }
+    s.tl.to(assembly.position, { y: 0.148, duration: 0.224, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.235);
+    s.tl.to(assembly.rotation, { z: -0.113, duration: 0.198, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.257);
     s.at(0, () => s.fx.sfx('ui_swap', { volume: 0.35, rate: 1.7 }));
     for (const t of [0.2, 0.4, 0.6])
       s.at(t, () => {
@@ -846,10 +974,41 @@ const SET: SignatureSet = {
 
   // Cyberdemon — the arm-launcher thumps out three rockets that arc over the slab and blow up the far side; then a hoof stomp cracks the pedestal.
   cyberdemon: (s) => {
-    const launcher = s.p(-1.55, 0.45, 0.0);
+    const launchX = s.fit(-0.967, -0.738);
+    const launcher = s.p(launchX, 0.61, -0.079);
+    const mount = frame(s, launchX, 0.61, -0.079);
+    const cannon = new THREE.Group();
+    mount.add(cannon);
+    const armor = parts(s, cannon);
+    const steel = '*#89939B', iron = '*#383742', copper = '*#A75B38', flesh = '#903624';
+    cannon.rotation.z = 0.543;
+    cannon.scale.setScalar(s.fit(1.047, 0.767));
+    armor.rod(flesh, [-0.792, -0.189, 0], [-0.477, 0, 0], 0.21, 0.234);
+    armor.ball(flesh, [-0.632, 0, 0], [0.186, 0.221, 0.192]);
+    for (let i = 0; i < 3; i++)
+      armor.rod('*#CCB392', [-0.716 + i * 0.091, 0.148, 0], [-0.841 + i * 0.091, 0.394 - i * 0.059, 0.026], 0.068, 0.001);
+    armor.rod(iron, [-0.56, 0, 0], [-0.171, 0, 0], 0.241, 0.214);
+    armor.rod(steel, [-0.46, 0, 0], [-0.246, 0, 0], 0.257, 0.25);
+    for (let i = 0; i < 7; i++) {
+      const a = i * TAU / 7, y = 0.206 * Math.cos(a), z = 0.206 * Math.sin(a);
+      armor.rod(copper, [-0.543, y, z], [-0.182, y, z], 0.056);
+      armor.rod('+#FF4C13', [-0.412, y * 1.206, z * 1.206], [-0.257, y * 1.206, z * 1.206], 0.018);
+    }
+    const slide = new THREE.Group();
+    cannon.add(slide);
+    armor.rod(iron, [-0.316, 0, 0], [-0.052, 0, 0], 0.168, 0.133, slide);
+    armor.rod(steel, [-0.092, 0, 0], [-0.012, 0, 0], 0.16, 0.158, slide);
+    armor.rod(iron, [-0.016, 0, 0], [0.001, 0, 0], 0.129, 0.125, slide);
+    armor.rod('+#FE5117', [-0.003, 0, 0], [0.009, 0, 0], 0.08, 0.071, slide);
+    for (let i = 0; i < 3; i++) {
+      s.tl.to(slide.position, { x: -0.136, duration: 0.032, ease: 'power2.out' }, i * 0.1);
+      s.tl.to(slide.position, { x: 0, duration: 0.064, ease: 'power1.inOut' }, i * 0.1 + 0.032);
+      s.tl.to(cannon.rotation, { z: 0.612, duration: 0.041, repeat: 1, yoyo: true }, i * 0.1);
+    }
+    s.drop(mount, 0.341, 0.172);
     const shellMat = solidMat(s, '#8A8E94', { metal: 0.8, rough: 0.35 });
     const tipMat = solidMat(s, '#B0352A', { metal: 0.4, rough: 0.4 });
-    const targets = [s.p(1.55, -0.55, 0.2), s.p(2.05, 0.2, -0.1), s.p(1.75, -1.0, 0.4)];
+    const targets = [s.p(s.fit(1.283, 0.946), -0.459, 0.143), s.p(s.fit(1.625, 0.96), 0.503, -0.144), s.p(s.fit(1.416, 0.834), -0.914, 0.241)];
     targets.forEach((tgt, i) => {
       const r = s.fx.add(new THREE.Group());
       const body = prop(s, new THREE.CylinderGeometry(0.03, 0.03, 0.2, 8), shellMat, undefined, r);
@@ -858,7 +1017,11 @@ const SET: SignatureSet = {
       nose.rotation.z = -Math.PI / 2;
       nose.position.x = 0.13;
       r.quaternion.copy(s.fx.camera.quaternion);
-      r.scale.setScalar(1.5);
+      r.rotateZ(0.606);
+      const rocket = parts(s, r);
+      rocket.rod('+#FF8923', [-0.09, 0, 0], [-0.257, 0, 0], 0.024, 0.001);
+      for (const sign of [-1, 1]) rocket.cut(iron, [-0.074, sign * 0.033, 0], [[0, 0.064], [0.073, 0], [0.019, 0]], 0.013).scale.y = sign;
+      r.scale.setScalar(s.fit(1.688, 1.307));
       const t = i * 0.1;
       s.at(t, () => {
         glint(s, launcher, { color: '#FFB060', size: 0.35, life: 0.12 });
@@ -870,9 +1033,9 @@ const SET: SignatureSet = {
         to: tgt,
         t,
         dur: 0.26,
-        arc: 0.5,
+        arc: 0.614 + 0.049 * i,
         ease: 'power1.in',
-        spin: [0, 0, -2.6],
+        spin: [0, 0, -5.31],
         trail: { color: '#BBB4A8', width: 0.05, length: 14, intensity: 0.8 },
         onArrive: () => {
           r.visible = false;
@@ -882,10 +1045,33 @@ const SET: SignatureSet = {
           if (i === 0) s.fx.light(tgt, { color: '#FF8A3A', intensity: 6, duration: 0.35, distance: 4 });
         },
       });
-      s.drop(r, t + 0.28, 0.02);
+      s.at(t + 0.28, () => s.fx.remove(r));
     });
+    const foot = floorFrame(s);
+    const shin = new THREE.Group();
+    foot.add(shin);
+    shin.position.set(-0.708, 0.823, 0.419);
+    const hoof = parts(s, shin);
+    hoof.rod(flesh, [0, 0.143, 0], [-0.186, 0.704, -0.102], 0.198, 0.141);
+    hoof.rod(iron, [-0.033, 0.226, 0], [-0.132, 0.498, -0.061], 0.229, 0.212);
+    for (let i = 0; i < 4; i++) {
+      const r = hoof.ring(i % 2 ? copper : steel, [-0.026 - i * 0.031, 0.217 + i * 0.079, -0.019 * i], 0.216, 0.027);
+      r.rotation.set(Math.PI / 2 - 0.18, 0.302, 0, 'ZXY');
+    }
+    for (const side of [-1, 1]) {
+      const toe = hoof.rod('*#614433', [side * 0.124, 0.022, 0.097], [side * 0.091, 0.214, 0.033], 0.137, 0.098);
+      toe.scale.z = 1.517;
+      hoof.rod('*#C6B187', [side * 0.103, 0.135, 0.218], [side * 0.168, 0.031, 0.332], 0.066, 0.004);
+    }
+    shin.rotation.x = -0.524;
+    shin.rotation.y = 0.298;
+    popIn(s, shin, 0.292, 0.167, s.fit(1.184, 0.944), 'power2.out');
+    s.tl.to(shin.position, { y: 0.022, duration: 0.133, ease: 'power3.in' }, 0.427);
+    s.tl.to(shin.rotation, { x: 0, duration: 0.135, ease: 'power2.in' }, 0.425);
+    s.tl.to(shin.scale, { y: s.fit(0.953, 0.804), duration: 0.049, yoyo: true, repeat: 1 }, 0.56);
+    s.drop(foot, 0.792, 0.17);
     s.at(0.56, () => {
-      const p = s.disc.clone().addScaledVector(s.right, -0.62).addScaledVector(s.toCam, 0.25);
+      const p = s.disc.clone().addScaledVector(s.right, -0.708).addScaledVector(s.toCam, 0.431);
       p.y = s.disc.y + 0.02;
       s.fx.crack(p, { color: '#FF5A1F', radius: 0.55, duration: 0.6, intensity: 4 });
       s.fx.shockwave(p, { color: '#FFB060', radius: 1.1, duration: 0.35, facing: 'y', intensity: 2.2 });
@@ -899,28 +1085,23 @@ const SET: SignatureSet = {
   'wolf-odonnell': (s) => {
     const ship = s.fx.add(new THREE.Group());
     ship.quaternion.copy(s.fx.camera.quaternion);
-    ship.scale.setScalar(1.5);
-    const hull = solidMat(s, '#3E3550', { metal: 0.7, rough: 0.3 });
-    const wingMat = solidMat(s, '#B0BEC5', { metal: 0.7, rough: 0.3, emissive: '#C62828', emissiveIntensity: 0.25 });
-    const nose = new THREE.ConeGeometry(0.045, 0.34, 6);
-    nose.rotateZ(Math.PI / 2);
-    prop(s, nose, hull, undefined, ship);
-    // the Wolfen's four splayed, swept wings (an X seen head-on)
-    for (const [sy, sz] of [
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ] as const) {
-      const w = prop(s, new THREE.BoxGeometry(0.16, 0.012, 0.28), wingMat, undefined, ship);
-      w.position.set(0.02, sy * 0.06, sz * 0.12);
-      w.rotation.x = sy * sz * 0.7;
-      const tip = prop(s, new THREE.BoxGeometry(0.06, 0.02, 0.03), solidMat(s, '#C62828', { metal: 0.4, rough: 0.4 }), undefined, ship);
-      tip.position.set(0.08, sy * 0.13, sz * 0.24);
+    const bank = new THREE.Group();
+    ship.add(bank);
+    const hull = parts(s, bank);
+    hull.rod('*#B4ABBA', [0.26, 0, 0], [-0.46, 0, 0], 0.105, 0.008);
+    hull.ball('#4A2158', [-0.04, 0.06, 0], [0.17, 0.087, 0.089]);
+    hull.rod('+#B388FF', [0.23, 0, 0], [0.46, 0, 0], 0.079, 0.001);
+    for (const top of [-1, 1]) for (const side of [-1, 1]) {
+      const wing = new THREE.Group();
+      bank.add(wing);
+      wing.rotation.x = top * side * 0.67;
+      hull.cut('#BB274D', [0, 0, 0], [[-0.18, 0], [0.26, top * 0.51], [0.28, top * 0.35], [0.13, 0]], 0.023, wing);
+      hull.rod('*#B3BAD3', [-0.17, 0, 0.02], [0.23, top * 0.47, 0.02], 0.04, 0.006, wing);
+      hull.rod('*#E6DFDF', [0.25, top * 0.38, 0], [0, top * 0.38, 0], 0.033, 0.008, wing);
     }
-    const eng = prop(s, new THREE.SphereGeometry(0.035, 10, 8), glowMat(s, '#B388FF', { intensity: 3 }).material, undefined, ship);
-    eng.position.x = 0.17;
-    fly(s, ship, { from: s.p(2.3, 1.35, 0.1), to: s.p(-2.4, 0.95, 0.2), dur: 0.5, arc: 0.04, ease: 'none', trail: { color: '#D1B8FF', width: 0.03, length: 16, intensity: 1.2 } });
+    bank.rotation.set(0.13, -0.5, 0.2);
+    s.tl.to(bank.rotation, { x: 2.85, y: 0.36, z: -0.2, ease: 'sine.inOut', duration: 0.61 }, 0);
+    fly(s, ship, { from: s.p(s.fit(2.5, 1.753), 1.14, 0.1), to: s.p(s.fit(-2.61, -1.84), 0.85, 0.2), dur: 0.61, arc: 0.32, ease: 'none', trail: { color: '#D1B8FF', width: 0.053, length: 14, intensity: 1.15 } });
     s.at(0, () => s.fx.sfx('card_whoosh', { volume: 0.4, rate: 1.1 }));
     const v = new THREE.Vector3();
     for (const t of [0.16, 0.24])
@@ -929,16 +1110,26 @@ const SET: SignatureSet = {
         s.fx.beam(v, v.clone().addScaledVector(sdir(s, -1, -0.12), 2.2), { color: '#FF3B30', width: 0.04, duration: 0.12, intensity: 4.5, attack: 0.01 });
         if (t < 0.2) s.fx.sfx('mythic_laser', { volume: 0.3, rate: 1.9 });
       });
-    s.drop(ship, 0.52, 0.04);
-    word(s, "CAN'T LET YOU DO THAT, STAR FOX!", { t: 0.3, where: 'below', w: 1.9, aspect: 0.2, fill: '#E9DDFF', stroke: '#4A2C6E', skew: -0.14, hold: 0.45 });
+    s.drop(ship, 0.61, 0.04);
+    word(s, "CAN'T LET YOU DO THAT, STAR FOX!", { t: 0.3, where: 'below', w: 2.45, aspect: 0.18, fill: '#E9DDFF', stroke: '#4A2C6E', skew: -0.14, hold: 0.45 });
   },
 
   // Jack Cooper — the grapple fires and snaps taut to the upper right; BT-7274's link lights up: Protocol 1, Protocol 3.
   'jack-cooper': (s) => {
-    const a = s.p(-1.25, -0.4, 0.1);
-    const b = s.p(2.2, 1.45, -0.1);
-    const rod = prop(s, rodGeo(0.008), glowMat(s, '#F28C28', { intensity: 2 }).material);
-    const hook = prop(s, new THREE.OctahedronGeometry(0.045), solidMat(s, '#5B6B4A', { metal: 0.7, rough: 0.35 }));
+    const a = s.p(-1.1, -0.38, -0.26);
+    const b = s.p(s.fx.camera.aspect < 1 ? 1.05 : 1.73, 1.18, -0.11);
+    const rod = prop(s, rodGeo(0.009), glowMat(s, '#F28C28', { intensity: 1.55 }).material);
+    const hook = frame(s);
+    const latch = parts(s, hook);
+    hook.rotateZ(Math.atan2(1.56, b.clone().sub(a).dot(s.right)));
+    latch.rod('*#B8B8AA', [-0.13, 0, 0], [0.15, 0, 0], 0.049, 0.018);
+    latch.ring('+#7FD3FF', [-0.04, 0, 0.023], 0.053, 0.009);
+    for (const side of [-1, 1]) {
+      const claw = latch.cut('*#CACDBC', [0.083, 0, 0], [[0.04, 0], [-0.04, side * 0.15], [-0.17, side * 0.1], [-0.06, side * 0.09], [-0.03, 0]], 0.041);
+      claw.rotation.z = side * 0.88;
+      s.tl.to(claw.rotation, { z: 0, duration: 0.052, ease: 'power3.out' }, 0.09);
+      s.tl.to(claw.rotation, { z: side * 0.76, duration: 0.08 }, 0.32);
+    }
     const st = { u: 0.001 };
     const tip = new THREE.Vector3();
     const upd = (): void => {
@@ -955,11 +1146,11 @@ const SET: SignatureSet = {
     s.drop(hook, 0.48, 0.02);
     // BT's cyclopean optic over the slab, then the protocols
     glint(s, s.p(0, 1.2, 0.05), { color: '#7FD3FF', size: 0.5 });
-    emblem(s, panel(['PILOTA: COOPER // LINK STABILITO', 'PROTOCOLLO 1: COLLEGARSI AL PILOTA', 'PROTOCOLLO 3: PROTEGGERE IL PILOTA'], { fill: '#FFE2C0', halo: '#F28C28', bg: 'rgba(80,40,10,0.45)' }), {
+    emblem(s, panel(['COOPER // LINK STABILITO', '01  COLLEGARSI AL PILOTA', '03  PROTEGGERE IL PILOTA'], { fill: '#FFE2C0', halo: '#F28C28', bg: 'rgba(80,40,10,0.45)' }), {
       t: 0.2,
-      at: s.fx.camera.aspect < 1.46 ? s.p(0, 1.34, 0.15) : s.p(-1.95, 1.05, 0.15),
+      at: s.fx.camera.aspect < 1.46 ? s.p(0, 1.34, 0.15) : s.p(-1.48, 0.99, -0.07),
       w: 2.0,
-      aspect: 0.24,
+      aspect: 0.268,
       px: 512,
       blend: 'add',
       hold: 0.52,
@@ -971,24 +1162,33 @@ const SET: SignatureSet = {
 
   // War Machine — the shoulder rotary cannon spins up and hoses tracers off-frame, then a micro-missile salvo ripples up from the other shoulder.
   'war-machine': (s) => {
-    const g = frame(s, 1.3, 0.78, 0.05);
+    const g = frame(s, 1.02, 0.67, -0.04);
     const gun = new THREE.Group();
     g.add(gun);
-    gun.scale.setScalar(1.5);
-    const metal = solidMat(s, '#5A6068', { metal: 0.9, rough: 0.3 });
+    const mk = parts(s, gun);
+    mk.box('*#A7AFC3', [-0.133, -0.04, 0], [0.108, 0.184, 0.178]);
+    mk.box('#25304D', [-0.131, 0.003, 0.087], [0.085, 0.083, 0.016]);
+    mk.box('+#EF3428', [-0.135, 0.005, 0.096], [0.059, 0.011, 0.012]);
+    mk.rod('*#BDB9B7', [-0.145, -0.051, 0], [-0.26, -0.222, 0], 0.074, 0.05);
+    mk.box('#364256', [-0.19, -0.199, 0], [0.22, 0.056, 0.14]);
+    const metal = solidMat(s, '#5A6068', { metal: 0.9, rough: 0.3, emissive: '#5E6C83', emissiveIntensity: 0.63 });
     const housing = prop(s, new THREE.BoxGeometry(0.16, 0.12, 0.12), metal, undefined, gun);
     housing.position.x = -0.06;
     const barrels = new THREE.Group();
     gun.add(barrels);
+    for (const x of [0.054, 0.204, 0.25]) mk.rod('*#919EB3', [x, 0, 0], [x + 0.026, 0, 0], 0.063, 0.061, barrels);
+    mk.rod('#232634', [0.02, 0, 0], [0.269, 0, 0], 0.024, 0.022, barrels);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU;
       const geo = new THREE.CylinderGeometry(0.012, 0.012, 0.3, 6);
       geo.rotateZ(Math.PI / 2);
-      const b = prop(s, geo, solidMat(s, '#C0C6CC', { metal: 0.95, rough: 0.2 }), undefined, barrels);
+      const b = prop(s, geo, solidMat(s, '#C0C6CC', { metal: 0.92, rough: 0.2, emissive: '#B1BEC6', emissiveIntensity: 0.45 }), undefined, barrels);
       b.position.set(0.14, Math.cos(a) * 0.035, Math.sin(a) * 0.035);
     }
     gun.rotation.z = 0.35;
-    popIn(s, gun, 0, 0.12, 1.5, 'back.out(2)');
+    gun.rotation.y = -0.47;
+    s.tl.to(gun.position, { x: -0.072, duration: 0.035, repeat: 7, yoyo: true, ease: 'power2.out' }, 0.16);
+    popIn(s, gun, 0, 0.12, s.fx.camera.aspect < 1 ? 1.63 : 2.27, 'back.out(2)');
     s.tl.to(barrels.rotation, { x: 40, duration: 0.6, ease: 'power2.in' }, 0);
     s.at(0, () => s.fx.sfx('ui_swap', { volume: 0.3, rate: 0.8 }));
     const v = new THREE.Vector3();
@@ -1028,7 +1228,7 @@ const SET: SignatureSet = {
 
   // Kevin Levin — he soaks up the steel around him: metal flakes are sucked into his fist beside the slab, which hardens into a spiked mace and slams the disc.
   'kevin-levin': (s) => {
-    const fist = s.p(-1.35, 0.45, 0.1);
+    const fist = s.p(-1.19, 0.45, 0.1);
     s.at(0, () => {
       burst(s, {
         count: 30,
@@ -1036,7 +1236,7 @@ const SET: SignatureSet = {
         ring: { radius: [0.45, 0.7], axis: 'z' },
         velocity: { radial: [-2.6, -2.0] },
         life: [0.22, 0.26],
-        size: [0.03, 0.05],
+        size: [0.043, 0.08],
         color: ['#B8C2C8', '#7D8A92', '#E0E6EA'],
         drag: 0,
         shape: 'shard',
@@ -1048,8 +1248,14 @@ const SET: SignatureSet = {
     });
     const mace = s.fx.add(new THREE.Group());
     mace.position.copy(fist);
-    const steel = solidMat(s, '#9AA4AB', { metal: 0.95, rough: 0.25, emissive: '#2E7D32', emissiveIntensity: 0.15 });
-    prop(s, new THREE.SphereGeometry(0.15, 18, 12), steel, undefined, mace);
+    const steel = solidMat(s, '#9AA4AB', { metal: 0.95, rough: 0.25, emissive: '#2E7D32', emissiveIntensity: 0.29 });
+    prop(s, new THREE.DodecahedronGeometry(0.156, 0), steel, undefined, mace);
+    const alloy = parts(s, mace);
+    for (const a of [-0.74, 0.74]) {
+      const seam = alloy.ring('+#76F965', [0, 0, 0], 0.144, 0.006);
+      seam.rotation.set(a, 0.22, 0);
+    }
+    const tips = solidMat(s, '#DBDEE5', { metal: 0.78, rough: 0.28, emissive: '#B9C1D4', emissiveIntensity: 0.45 });
     for (const d of [
       [1, 0, 0],
       [-1, 0, 0],
@@ -1061,18 +1267,18 @@ const SET: SignatureSet = {
       [0.7, -0.7, 0],
       [-0.7, -0.7, 0],
     ] as const) {
-      const sp = prop(s, new THREE.ConeGeometry(0.04, 0.14, 6), steel, undefined, mace);
+      const sp = prop(s, new THREE.ConeGeometry(0.043, 0.154, 6), tips, undefined, mace);
       const n = new THREE.Vector3(...d).normalize();
       sp.position.copy(n).multiplyScalar(0.17);
       sp.quaternion.setFromUnitVectors(Y_AXIS, n);
     }
-    popIn(s, mace, 0.24, 0.12, 1.7, 'back.out(2.4)');
+    popIn(s, mace, 0.24, 0.12, 1.98, 'back.out(2.4)');
     s.at(0.24, () => {
       glint(s, fist, { color: '#E8F5E9', size: 0.45 });
       s.fx.sfx('clash_hit', { volume: 0.3, rate: 1.4 });
     });
     const floor = s.disc.clone().addScaledVector(s.right, -0.8).addScaledVector(s.toCam, 0.3);
-    floor.y = s.disc.y + 0.28;
+    floor.y = s.disc.y + 0.41;
     s.tl.to(mace.position, { x: floor.x, y: floor.y, z: floor.z, duration: 0.14, ease: 'power3.in' }, 0.42);
     s.tl.to(mace.rotation, { z: -1.4, duration: 0.14, ease: 'power3.in' }, 0.42);
     s.at(0.56, () => {
@@ -1088,26 +1294,48 @@ const SET: SignatureSet = {
 
   // Generale Grievous — four arms, four lightsabers: a whirling wheel of blue and green blades beside the slab. «Generale Kenobi…» *cough cough*.
   'generale-grievous': (s) => {
-    const g = frame(s, 1.55, 0.05, 0.1);
+    const narrow = s.fx.camera.aspect < 1.1;
+    const g = frame(s, narrow ? 1.02 : 1.31, 0.05, -0.12);
+    if (narrow) g.scale.setScalar(0.76);
     const wheel = new THREE.Group();
     g.add(wheel);
-    const cols = ['#00B0FF', '#4CFF4C', '#00B0FF', '#4CFF4C'];
-    const hilt = solidMat(s, '#C9C2B0', { metal: 0.9, rough: 0.25 });
-    cols.forEach((col, i) => {
+    const rig = parts(s, wheel);
+    rig.ring('*#D6C9A6', [0, 0, 0], 0.117, 0.042);
+    rig.ring('+#98CDDE', [0, 0, 0], 0.066, 0.009);
+    // Four offset, hinged grips. Ignite the opposing pairs a few frames apart.
+    for (let i = 0; i < 4; i++) {
+      const cyan = i % 2 === 0;
       const arm = new THREE.Group();
-      arm.rotation.z = (i / 4) * TAU + 0.4;
+      arm.rotation.z = i * Math.PI / 2 + 0.41;
       wheel.add(arm);
-      const h = prop(s, new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), hilt, undefined, arm);
-      h.position.y = 0.1;
-      const blade = prop(s, new THREE.CylinderGeometry(0.018, 0.018, 0.62, 8), glowMat(s, '#FFFFFF', { intensity: 3 }).material, undefined, arm);
-      blade.position.y = 0.48;
-      const halo = prop(s, new THREE.CylinderGeometry(0.045, 0.045, 0.64, 10), glowMat(s, col, { intensity: 2.2, fresnel: true }).material, undefined, arm);
-      halo.position.y = 0.48;
-    });
-    popIn(s, wheel, 0, 0.14, 1, 'back.out(1.8)');
-    s.tl.to(wheel.rotation, { z: -14, duration: 0.75, ease: 'power1.inOut' }, 0);
+      rig.rod('*#D5C9B2', [0, 0.081, 0], [-0.108, 0.22, 0], 0.044, 0.031, arm);
+      rig.ball('#283135', [-0.108, 0.22, 0], [0.056, 0.055, 0.055], arm);
+      const hand = new THREE.Group();
+      arm.add(hand);
+      hand.position.set(-0.109, 0.216, 0);
+      rig.rod('*#CAC2AC', [0, 0, 0], [0.118, 0.058, 0], 0.035, 0.042, hand);
+      rig.rod('#3F4845', [0.12, -0.014, 0], [0.12, 0.13, 0], 0.037, 0.031, hand);
+      rig.rod('*#EAD8A5', [0.12, 0.107, 0], [0.12, 0.148, 0], 0.041, 0.051, hand);
+      const plasma = new THREE.Group();
+      plasma.position.set(0.12, 0.153, 0);
+      hand.add(plasma);
+      const hue = cyan ? '#008AFF' : '#12EF44';
+      const core = glowMat(s, cyan ? '#A0DEFF' : '#B5FFAE', { intensity: 1.25 }).material;
+      const shell = glowMat(s, hue, { intensity: 1.35, opacity: 0.72, fresnel: true }).material;
+      rig.part(new THREE.CylinderGeometry(0.01, 0.014, 0.49, 8), core, [0, 0.245, 0], plasma);
+      rig.part(new THREE.CylinderGeometry(0.021, 0.042, 0.5, 10), shell, [0, 0.25, 0], plasma);
+      plasma.scale.y = 0;
+      hand.rotation.z = -1.65;
+      const start = cyan ? 0.035 : 0.098;
+      s.tl.to(hand.rotation, { z: 0.31, duration: 0.175, ease: 'back.out(1.8)' }, start);
+      s.tl.to(plasma.scale, { y: 1, duration: 0.123, ease: 'power1.inOut' }, start + 0.04);
+      s.tl.to(hand.rotation, { z: -0.49, duration: 0.26, ease: 'sine.inOut' }, 0.46);
+      s.tl.to(plasma.scale, { y: 0, duration: 0.11, ease: 'power2.in' }, start + 0.66);
+    }
+    popIn(s, wheel, 0, 0.1, 1, 'back.out(1.8)');
+    s.tl.to(wheel.rotation, { z: -8.25, x: -0.15, y: -0.24, duration: 0.73, ease: 'power1.inOut' }, 0.06);
     s.at(0, () => s.fx.sfx('mythic_sword_draw', { volume: 0.35, rate: 1.3 }));
-    s.at(0.12, () => s.fx.light(s.p(1.55, 0.05, 0.3), { color: '#40C4FF', intensity: 3, duration: 0.6, distance: 3, attack: 0.1 }));
+    s.at(0.12, () => s.fx.light(s.p(1.28, 0.05, 0.3), { color: '#40C4FF', intensity: 1.65, duration: 0.6, distance: 3, attack: 0.1 }));
     s.drop(g, 0.78, 0.14);
     word(s, 'GENERALE KENOBI…', { t: 0.22, where: 'above', w: 1.5, font: 'serif', italic: true, fill: '#EDE7D8', stroke: '#2A3A4A', halo: '#00B0FF', hold: 0.36 });
     word(s, 'COF COF', { t: 0.58, at: s.p(-1.25, -0.6, 0.15), w: 0.55, fill: '#E6DFCF', stroke: '#5A5246', skew: -0.1, hold: 0.24 });
@@ -1189,59 +1417,113 @@ const SET: SignatureSet = {
   // Mechagodzilla — the eyes kindle over the slab and fire the rainbow Space Beam across the floor, the finger missiles ripple out, and the
   // neck shield spins up behind it to deflect the counter-fire.
   mechagodzilla: (s) => {
-    const eyes = [-0.16, 0.16].map((x) => s.p(x, 1.22, 0.05));
-    for (const e of eyes) glint(s, e, { color: '#FFE08A', size: 0.4, life: 0.5 });
-    s.at(0, () => {
-      s.fx.light(s.p(0, 1.2, 0.3), { color: '#FFD54F', intensity: 3, duration: 0.4, distance: 3 });
-      s.fx.sfx('mythic_charge', { volume: 0.3, rate: 1.1 });
+    const machine = miniature(s, s.p(0, 1.229, -0.417));
+    const head = machine.pivot;
+    const steel = '*#9EABB7', graphite = '*#444E60';
+    machine.rod(graphite, [0, -0.68, -0.09], [0, -0.046, -0.09], 0.278, 0.174);
+    for (let j = 0; j < 5; j++) machine.ring(steel, [0, -0.282 - 0.064 * j, -0.09], 0.197 + j * 0.015, 0.024).rotation.x = 1.571;
+    const skull = new THREE.Group();
+    head.add(skull);
+    machine.rod(steel, [0, 0.021, 0], [0, 0.225, 0], 0.278, 0.183, skull);
+    machine.rod(graphite, [0, 0.176, -0.042], [0, 0.362, 0.022], 0.087, 0.008, skull);
+    machine.box('#242733', [0, -0.031, 0.026], [0.454, 0.174, 0.33], skull);
+    machine.box(steel, [0, -0.093, 0.268], [0.304, 0.119, 0.318], skull);
+    const jaw = new THREE.Group();
+    jaw.position.set(0, -0.139, -0.041);
+    skull.add(jaw);
+    machine.box(graphite, [0, -0.101, 0.205], [0.317, 0.097, 0.468], jaw);
+    machine.box('+#FF4B1D', [0, -0.055, 0.191], [0.201, 0.036, 0.34], jaw);
+    for (let i = -2; i < 3; i++) {
+      machine.rod(steel, [i * 0.053, -0.143, 0.399], [i * 0.053, -0.208, 0.399], 0.022, 0, skull);
+      machine.rod(steel, [i * 0.052, -0.064, 0.418], [i * 0.052, -0.012, 0.418], 0.022, 0, jaw);
+    }
+    const eyes = [-1, 1].map(sign => {
+      machine.rod(steel, [sign * 0.185, -0.074, -0.041], [sign * 0.249, -0.074, -0.041], 0.163, 0.141, skull);
+      machine.rod(graphite, [sign * 0.239, -0.074, -0.041], [sign * 0.267, -0.074, -0.041], 0.096, 0.086, skull);
+      machine.box(steel, [sign * 0.154, 0.081, 0.192], [0.254, 0.089, 0.159], skull).rotation.z = 0.37 * sign;
+      machine.rod(graphite, [sign * 0.083, -0.086, 0.414], [sign * 0.083, -0.081, 0.445], 0.026, 0.024, skull);
+      const lens = machine.ball('+#FFB618', [sign * 0.149, 0.001, 0.214], [0.084, 0.044, 0.04], skull);
+      lens.rotation.z = sign * 0.246;
+      s.at(0.113, () => glint(s, lens.getWorldPosition(new THREE.Vector3()), { color: '#FFD44F', size: 0.314, life: 0.122 }));
+      return lens;
     });
-    // Space Beam: three-colour beam sweeping across the floor to the left
-    const sweep = { u: 0 };
+    machine.show(0, 0.876, 0.158);
+    skull.rotation.set(-0.253, 0.656, 0, 'YXZ');
+    s.tl.to(skull.rotation, { y: -0.526, x: 0.347, duration: 0.239, ease: 'power2.out' }, 0.021);
+    s.tl.to(skull.rotation, { y: -0.179, x: 0.172, duration: 0.191, ease: 'sine.inOut' }, 0.261);
+    s.tl.to(jaw.rotation, { x: 0.389, duration: 0.156, ease: 'power2.out' }, 0.191);
+    s.tl.to(jaw.rotation, { x: 0.029, duration: 0.127, ease: 'power2.in' }, 0.429);
+    s.tl.to(skull.rotation, { y: s.ctx.sm.rig.calm ? 0.045 : TAU, x: 0, duration: 0.374, ease: 'power1.inOut' }, 0.5);
+    s.at(0.02, () => s.fx.sfx('mythic_charge', { volume: 0.3, rate: 1.1 }));
+    // All three beams start on the moving lenses. The floor contact
+    // sweeps inward and throws sparks from the current point of impact.
+    const impact = new THREE.Vector3();
+    const origin = new THREE.Vector3();
+    const mark = new THREE.Vector3();
     const cols = ['#FF3B30', '#FFD54F', '#40C4FF'];
-    s.at(0.12, () => {
-      cols.forEach((col, i) => {
-        const tgt = s.p(-2.3, -1.0 + i * 0.07, 0.4);
-        s.fx.beam(eyes[0]!, tgt, { color: col, width: 0.05, duration: 0.3, intensity: 4, attack: 0.02, delay: i * 0.02 });
-      });
-      s.fx.sfx('mythic_laser', { volume: 0.35, rate: 1.0 });
+    const beams = s.fx.add(new THREE.Group());
+    const sets = eyes.flatMap(eye => cols.map((color, i) => ({
+      eye, d: i - 1, line: prop(s, rodGeo(0.009, 6), glowMat(s, color, { intensity: 1.923 }).material, undefined, beams),
+    })));
+    beams.visible = false;
+    const sweep = { u: 0 };
+    const floor = floorFrame(s);
+    s.at(0.124, () => {
+      s.fx.sfx('mythic_laser', { volume: 0.323, rate: 1.047 });
+      beams.visible = true;
     });
-    s.tl.to(sweep, {
-      u: 1,
-      duration: 0.3,
-      ease: 'none',
-      onUpdate: () => {
-        if (s.rng() < 0.5) return;
-        const p = s.p(-2.3 + sweep.u * 0.6, -1.0, 0.4);
-        sparks(s, p, { count: 3, color: cols, speed: [1, 2.5] });
-      },
-    }, 0.12);
-    s.at(0.2, () => {
-      const p = s.p(-2.1, -1.0, 0.4);
-      s.fx.sphere(p, { color: '#FF8A3A', radius: 0.35, duration: 0.35, mode: 'energy', intensity: 2.2, grow: 0.08 });
-      smoke(s, p, { count: 6, size: [0.2, 0.34], opacity: [0.3, 0.45] });
+    s.tl.to(sweep, { u: 1, duration: 0.297, ease: 'sine.inOut', onUpdate: () => {
+      wp(floor, -s.fit(1.678, 1.264) + sweep.u * s.fit(0.85, 0.546), 0.006, -0.141 + sweep.u * 0.634, impact);
+      for (const { eye, d, line } of sets) {
+        eye.getWorldPosition(origin);
+        span(line, origin, mark.copy(impact).addScaledVector(s.right, d * 0.077));
+      }
+    } }, 0.124);
+    for (let i = 0; i < 8; i++) s.at(0.144 + 0.037 * i, () => {
+      sparks(s, impact.clone(), { count: 4, color: cols, speed: [1, 2.5] });
+      if (i % 3 === 0) smoke(s, impact.clone(), { count: 3, size: [0.124, 0.211], opacity: [0.24, 0.39] });
     });
-    // finger missiles from the right hand
-    const box = s.fx.add(new THREE.Group());
-    const hand = s.p(1.35, 0.1, 0.1);
-    for (let i = 0; i < 10; i++) {
-      const m = prop(s, new THREE.SphereGeometry(0.02, 8, 6), glowMat(s, '#FFE6B0', { intensity: 3 }).material, undefined, box);
-      const tgt = s.p(2.0 + (i % 5) * 0.12, 1.5 - (i % 5) * 0.35 + Math.floor(i / 5) * 0.15, -0.1);
-      fly(s, m, {
-        from: hand,
-        to: tgt,
-        t: 0.36 + i * 0.022,
-        dur: 0.22,
-        arc: 0.08,
-        trail: { color: '#BFC6CC', width: 0.025, length: 8, intensity: 0.8 },
-        onArrive: () => {
-          m.visible = false;
-          sparks(s, tgt, { count: 5, color: ['#FFE0A0', '#FF6A1A'], speed: [1, 2.4] });
-        },
-      });
+    s.drop(beams, 0.425, 0.051);
+    // Each finger retracts after launching its own tapered projectile.
+    for (const sign of [-1, 1]) {
+      const arm = miniature(s, s.p(sign * s.fit(0.973, 0.831), -0.416, -0.047));
+      arm.pivot.rotation.set(0.132, sign * 0.201, -sign * 0.279, 'ZYX');
+      arm.rod(graphite, [0, -0.463, 0], [0, -0.074, 0], 0.169, 0.132);
+      for (let j = 0; j < 4; j++) arm.ring(steel, [0, -0.412 + 0.081 * j, 0], 0.171 - 0.009 * j, 0.026).rotation.x = 1.571;
+      arm.box(steel, [0, -0.007, 0], [0.392, 0.232, 0.234]);
+      arm.box(graphite, [0, 0.063, 0.111], [0.421, 0.082, 0.032]);
+      arm.show(0.211, 0.848, 0.148);
+      for (let j = -2; j < 3; j++) {
+        const t = 0.368 + (sign > 0 ? 0.111 : 0) + (j + 2) * 0.022;
+        const socket = new THREE.Group();
+        arm.pivot.add(socket);
+        socket.position.set(0.085 * j, 0.089, 0.046);
+        socket.rotation.z = -j * 0.073;
+        arm.rod(graphite, [0, 0, 0], [0, 0.151, 0], 0.039, 0.033, socket);
+        arm.ring(steel, [0, 0.116, 0], 0.036, 0.009, socket).rotation.x = 1.571;
+        const shell = new THREE.Group();
+        socket.add(shell);
+        shell.position.y = 0.147;
+        arm.rod(steel, [0, -0.094, 0], [0, 0.073, 0], 0.027, 0.028, shell);
+        arm.rod('#BD2B21', [0, 0.073, 0], [0, 0.144, 0], 0.029, 0, shell);
+        const fire = arm.ball('+#FFA640', [0, -0.11, 0], [0.029, 0.062, 0.032], shell);
+        fire.visible = false;
+        let stop: ((fade?: number) => void) | undefined;
+        s.at(t, () => {
+          arm.carrier.attach(shell);
+          fire.visible = true;
+          stop = s.fx.trail(fire, { color: '#FCE1AC', length: 8, width: 0.025, intensity: 0.79 });
+        });
+        s.tl.to(socket.position, { y: 0.029, duration: 0.064, repeat: 1, yoyo: true }, t);
+        s.tl.to(shell.position, { x: sign * s.fit(0.418, 0.219) + j * 0.203, y: 1.641 + 0.106 * j, z: -0.324, duration: 0.229, ease: 'power2.in' }, t);
+        s.at(t + 0.229, () => {
+          stop?.(0.103);
+          sparks(s, shell.getWorldPosition(new THREE.Vector3()), { count: 5, color: ['#FFE0A0', '#FF6A1A'], speed: [1, 2.4] });
+          shell.visible = false;
+        });
+      }
     }
     s.at(0.36, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 2 }));
-    s.at(0.5, () => s.fx.light(s.p(2.1, 0.8, 0), { color: '#FF8A3A', intensity: 4, duration: 0.3, distance: 4 }));
-    s.drop(box, 0.82, 0.04);
     // neck shield: a spinning hexagon of blue light behind the slab
     emblem(
       s,

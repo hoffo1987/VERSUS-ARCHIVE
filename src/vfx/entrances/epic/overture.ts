@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { starShape } from '../../signatures/kit';
-import { view, silk, wire, blade, vapor, fire, scatter, shock, pulse, bolt, sound, fan, fracture } from '../score';
+import { view, foley, silk, wire, blade, vapor, fire, scatter, shock, pulse, sound, fan, fracture, discharge } from '../score';
 import { act, type Openings } from './rig';
 
 export const overture: Openings = {
@@ -29,7 +29,9 @@ export const overture: Openings = {
     turn(pod.mount, 5, 50, [0, 4, 0]);
     turn(seed, 6, 62, [0, 347, 0]);
     size(seed, 53, 24, [1.5, 134, 1.5], 'power3.in');
-  }, sound(17, 'mythic_charge', 0.89), wire(39, 27, 'ice', 5, [-215, -2], [213, -2]),
+  },
+    foley(12, 'chant', -5, 0.262), foley(62, 'ice', 3, 0.21),
+    sound(17, 'mythic_charge', 0.89), wire(39, 27, 'ice', 5, [-215, -2], [213, -2]),
     pulse(66, [0, -2, 12], 106, '#ABDDFE'), scatter(71, 'shard', [2, 16], 90, 'light', 17, 174)),
 
   // The observatory's storybook opens on a brass spine. A single star lifts off
@@ -84,7 +86,9 @@ export const overture: Openings = {
     turn(star.root, 42, 59, [0, 360, 43]);
     trail(star.root, 52, 109, '#FFE78B', 5);
     spark(star.root, 68, [1, 0, 9], '#FFE48E', 0.7);
-  }, sound(19, 'card_inspect_open', 0.83), sound(51, 'mythic_star', 1.07),
+  },
+    foley(28, 'paper', -2, 0.3), foley(55, 'glass', 5, 0.19, 0.24),
+    sound(19, 'card_inspect_open', 0.83), sound(51, 'mythic_star', 1.07),
     scatter(54, 'star', [1, 22, 38], 83, '#FFE788', 13, 144), silk(68, 34, 'ice', 7, [1, 28], [-83, 81], [-174, 76], [-196, 25])),
 
   // The two halves of the gold helm lock round an empty, star-lit gaze.
@@ -115,7 +119,9 @@ export const overture: Openings = {
     move(helm.mount, 61, 54, [0, 96, -52]);
     size(helm.root, 57, 62, 0.41);
     turn(helm.root, 64, 67, [0, -182, 0]);
-  }, sound(19, 'mythic_portal', 0.71), sound(49, 'clash_hit', 1.42),
+  },
+    foley(25, 'steel', -9, 0.26, -0.28, 0.08), foley(49, 'latch', -4, 0.31),
+    sound(19, 'mythic_portal', 0.71), sound(49, 'clash_hit', 1.42),
     wire(3, 42, 'gold', 6, [-129, -58, -45], [0, 114, -45], [129, -58, -45], [-129, -58, -45]),
     pulse(51, [0, 18, -61], 154, '#FFD864'), scatter(72, 'star', [0, 66, -13], 112, 'gold', 17, 137)),
 
@@ -153,7 +159,9 @@ export const overture: Openings = {
     moon.tube('+#F45623', 1.1, [[-19, 63, 5], [27, 45, 5], [43, 13, 5], [30, -34, 5], [-8, -54, 5]]);
     turn(moon.mount, 22, 37, [0, 0, 19]);
     move(moon.mount, 55, 44, [122, 102, -85]);
-  }, sound(11, 'mythic_rumble', 0.69, 0.22), sound(51, 'vfx_slash', 1.11),
+  },
+    foley(13, 'paper', -7, 0.26, -0.31), foley(39, 'fire', 4, 0.21, 0.29),
+    sound(11, 'mythic_rumble', 0.69, 0.22), sound(51, 'vfx_slash', 1.11),
     blade(47, 23, '#FFB444', 23, [209, 98], [0, 112], [-221, 88]), scatter(61, 'ember', [74, 43], 107, 'gold', 29, 61),
     fire(52, 34, '#FF2A19', 29, [45, 99], [64, -7], [-9, -42], [-74, 11], [-44, 91])),
 
@@ -192,13 +200,16 @@ export const overture: Openings = {
       spark(bubble.root, 89 + i * 3, [0, r, 0], '#FF9DDD', 0.73);
       move(bubble.mount, 101, 29, [-83, 24, -45], 'power2.in');
     }
-  }, sound(16, 'stat_tick', 1.1), sound(37, 'stat_tick', 0.91), sound(63, 'mythic_snap', 0.9),
+  },
+    foley(9, 'cloth', 3, 0.19), foley(43, 'drop', 6, 0.16, 0.26), foley(57, 'drop', 1, 0.11, -0.22),
+    sound(16, 'stat_tick', 1.1), sound(37, 'stat_tick', 0.91), sound(63, 'mythic_snap', 0.9),
     silk(53, 49, '#DEB0FF', 7, [1, 55], [-91, -15], [-112, 62], [-47, 71], [-21, 21], [-85, -8])),
 
   // A crown of hammered gold sinks onto a cold bonfire. Its leaves detach
   // one by one and become the sparks which catch on the falling sword.
   gwyn: act(96, view(0, -17, -4, 33, -3, 0, -21, 18), ({ model, group, floor, move, turn, spark, trail }) => {
     const crown = model(1, 146, [0, 59, -17], [-31, 0, 15], 27, 34);
+    crown.contact([0, -13, 0], 81, 81, 0.75);
     for (const h of [-9, 7]) crown.ring('*#C8833A', [0, h, 0], 49, 3.3).rotation.x = 1.571;
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6;
@@ -220,7 +231,9 @@ export const overture: Openings = {
       pyre.rod('#302125', [-37, 0, 0], [34, 0, 0], 5, 4, log);
       pyre.rod('+#D04D0D', [-36, 4, 0], [31, 4, 1], 0.9, 0.56, log);
     }
-  }, sound(33, 'mythic_void', 1.28, 0.23), sound(74, 'clash_crack', 0.67), shock(75, 0.89, '#FF9220'),
+  },
+    foley(49, 'chain', -8, 0.22, 0.23, -0.12), foley(73, 'fire', -4, 0.32),
+    sound(33, 'mythic_void', 1.28, 0.23), sound(74, 'clash_crack', 0.67), shock(75, 0.89, '#FF9220'),
     scatter(76, 'ember', [0, -86, 21], 91, '#ED801B', 39, 112),
     fire(74, 42, '#F08722', 46, [-5, -97], [19, -43], [-24, -7], [9, 44], [-8, 121])),
 
@@ -250,7 +263,9 @@ export const overture: Openings = {
     move(quill.mount, 200, 19, [-85, -28, 29], 'power2.out');
     trail(bead, 199, 222, '#CEF73E', 2);
     spark(bead, 220, [0, 0, 1], '#BFF446');
-  }, sound(21, 'vfx_shadow', 0.82), sound(65, 'mythic_snap', 0.67),
+  },
+    foley(14, 'paper', -6, 0.21, 0.19, -0.34), foley(33, 'paper', 1, 0.17, -0.34, 0.16),
+    sound(21, 'vfx_shadow', 0.82), sound(65, 'mythic_snap', 0.67),
     wire(24, 43, '#8CBF3D', 8, [-69, 37, 9], [49, -42, 9], [-16, 55, 9], [-82, -49, 9]),
     wire(46, 28, '#DD3A24', 7, [79, 24], [-87, 21], [45, -41]), pulse(68, [-2, -2, -24], 131, '#95F246')),
 
@@ -278,7 +293,9 @@ export const overture: Openings = {
       spark(rank.root, 55, [-side * 33, 14, 16], '#FFDD83');
       move(rank.mount, 56, 51, [side * 114, -61, -42], 'power3.out');
     }
-  }, sound(10, 'mythic_rumble', 0.73, 0.21), sound(55, 'clash_hit', 0.66),
+  },
+    foley(13, 'drum', -4, 0.28, -0.23), foley(31, 'drum', 1, 0.29, 0.26), foley(55, 'hammer', -5, 0.39),
+    sound(10, 'mythic_rumble', 0.73, 0.21), sound(55, 'clash_hit', 0.66),
     scatter(54, 'spark', [0, 1, 14], 91, 'gold', 26, 102), shock(57, 0.84, '#D39B4D'),
     blade(56, 19, '#FFBC58', 9, [0, -111], [0, 143])),
 
@@ -323,7 +340,9 @@ export const overture: Openings = {
     size(egg.root, 71, 49, 0.26);
     move(egg.mount, 67, 64, [-139, -14, -31]);
     move(egg.mount, 131, 43, [-94, 29, 2]);
-  }, sound(17, 'vfx_shadow', 0.73), sound(48, 'clash_crack', 0.9), sound(68, 'mythic_void', 1.46, 0.22),
+  },
+    foley(11, 'chain', -5, 0.35), foley(51, 'heart', -7, 0.25),
+    sound(17, 'vfx_shadow', 0.73), sound(48, 'clash_crack', 0.9), sound(68, 'mythic_void', 1.46, 0.22),
     pulse(66, [0, 0, -55], 98, '#E61C2B'), blade(72, 22, 'light', 11, [-115, -114], [112, 142])),
 
   // A living edge with six independent lids. It twists out of the scabbard
@@ -356,7 +375,9 @@ export const overture: Openings = {
     turn(sword.mount, 56, 31, [0, 19, -112], 'power3.inOut');
     move(sword.mount, 53, 38, [-89, 46, -93], 'power2.in');
     move(sword.mount, 91, 33, [142, -9, -157], 'power3.in');
-  }, sound(18, 'vfx_shadow', 0.85), sound(64, 'mythic_sword_draw', 0.82),
+  },
+    foley(22, 'heart', 4, 0.24), foley(58, 'steel', -1, 0.3, 0.25, -0.23),
+    sound(18, 'vfx_shadow', 0.85), sound(64, 'mythic_sword_draw', 0.82),
     blade(61, 28, '#BD65FB', 19, [-178, 59, -35], [16, 143], [101, 69], [122, -36]),
     scatter(81, 'star', [94, 72], 147, 'gold', 13, 61)),
 
@@ -368,6 +389,7 @@ export const overture: Openings = {
       const steel = '*#566656';
       const x = sign * 39;
       tank.box('#272B25', [x, 0, 0], [76, 35, 54]);
+      tank.contact([x, -21, 0], 70, 63, 0.89);
       tank.cut(steel, [x, 27, 0], [[0, 0], [77 * sign, 0], [66 * sign, 24], [0, 24]], 55);
       tank.box('*#333E37', [x, 16, 0], [77, 5, 62]);
       for (let i = 0; i < 3; i++) {
@@ -394,7 +416,9 @@ export const overture: Openings = {
       turn(tank.mount, 58, 42, [14, -sign * 34, -sign * 26]);
       spark(turret, 56, [-sign * 19, 10, 24], '#F9E6BA', 0.76);
     }
-  }, sound(9, 'vfx_mech', 0.69, 0.31), sound(47, 'vfx_slash', 1.4),
+  },
+    foley(4, 'engine', -9, 0.18), foley(21, 'servo', -7, 0.34, 0.22, 0.02), foley(66, 'hammer', -7, 0.24),
+    sound(9, 'vfx_mech', 0.69, 0.31), sound(47, 'vfx_slash', 1.4),
     blade(45, 13, '#FFF5CB', 11, [0, 196, 39], [0, -114, 39]), fracture(57, [0, 32], 63, '#E7CA76'),
     scatter(57, 'spark', [0, -53, 42], 100, 'gold', 24, 132), vapor(61, 42, '#6F7672', 54, [-87, -72], [-124, -22], [-149, 39])),
 
@@ -424,7 +448,9 @@ export const overture: Openings = {
     move(nail.mount, 28, 37, [42, 59, -21], 'power3.in');
     trail(nail.root, 31, 68, '#FFF5CB', 8);
     spark(rose.root, 66, [0, 10, 19], '#FFD98B');
-  }, sound(12, 'mythic_charge', 1.12, 0.22), sound(65, 'mythic_glass', 0.86),
+  },
+    foley(19, 'chant', 4, 0.251), foley(56, 'hammer', 6, 0.28, 0.05),
+    sound(12, 'mythic_charge', 1.12, 0.22), sound(65, 'mythic_glass', 0.86),
     scatter(66, 'shard', [2, 34, -26], 92, '#69B9E0', 23, 249), pulse(67, [0, 30, -61], 133, '#FFEAB5')),
 
   // Seven nested soul vessels separate on seven different planes. The
@@ -446,7 +472,9 @@ export const overture: Openings = {
     turn(crown.mount, 0, 56, [-7, 4, 97], 'power2.out');
     turn(crown.root, 45, 70, [0, -22, 134]);
     spark(crown.root, 89, [0, 0, 31], '#FFDF65');
-  }, sound(19, 'mythic_star', 1.14), sound(63, 'synergy_link', 0.8), sound(90, 'mythic_sword_draw', 1.17),
+  },
+    foley(17, 'glass', -4, 0.22, -0.26), foley(34, 'glass', 3, 0.19, 0.33), foley(51, 'glass', 8, 0.16),
+    sound(19, 'mythic_star', 1.14), sound(63, 'synergy_link', 0.8), sound(90, 'mythic_sword_draw', 1.17),
     pulse(70, [0, 1, -52], 122, '#5F87FD'), blade(86, 23, 'gold', 13, [-207, 48], [5, 0], [174, -47])),
 
   // The empty chair rolls into moonlight. The wheels keep going for one
@@ -469,6 +497,8 @@ export const overture: Openings = {
       chair.box('#241C1E', [s * 0.73, 10, 40], [18, 3, 21], seat);
       chair.rod('*#453737', [s, 9, 39], [s + side * 4, 9, 39], 8, 8, seat);
       const fork = group(chair.root, [side * 37, 37, -4], [0, 90, 0]);
+      chair.contact([side * 37, -1, -4], 18, 39, 0.93);
+      chair.contact([s + side * 2, 0, 39], 12, 17, 0.84, seat);
       const wheel = group(fork);
       chair.ring('#241F25', [0, 0, 0], 35, 2.8, wheel);
       chair.ring('*#BA9658', [0, 0, side * 2], 31.7, 1.25, wheel);
@@ -486,7 +516,9 @@ export const overture: Openings = {
     turn(chair.mount, 9, 77, [0, -23, 0]);
     spark(back, 72, [-28, 76, 2], '#D6EBFF', 0.66);
     size(seat, 80, 31, 0.001, 'power2.in');
-  }, sound(23, 'card_inspect_flip', 0.56, 0.27), sound(79, 'vfx_shadow', 0.72),
+  },
+    foley(18, 'wood', -8, 0.39, 0.27), foley(39, 'wood', -7, 0.28, 0.21), foley(62, 'wood', -10, 0.26, 0.12),
+    sound(23, 'card_inspect_flip', 0.56, 0.27), sound(79, 'vfx_shadow', 0.72),
     vapor(1, 78, '#DCE4E6', 41, [-155, -95], [3, -99], [168, -92]), fan(88, 'petal', [1, -68, 12], 90, 131, 171, '#F1EEEA', 19),
     scatter(94, 'feather', [-41, -21], 142, '#BBC9D9', 10, 109)),
 
@@ -517,7 +549,9 @@ export const overture: Openings = {
     turn(insignia.mount, 5, 45, [-5, -9, 0]);
     move(insignia.mount, 58, 37, [121, 145, -121], 'power3.in');
     size(insignia.root, 64, 34, 0.4, 'power2.in');
-  }, sound(24, 'card_place', 0.87), sound(40, 'mythic_wings', 1.15), scatter(72, 'feather', [-41, 12], -132, '#9995E5', 13, 82),
+  },
+    foley(23, 'latch', 2, 0.28), foley(46, 'wing', -4, 0.3, 0.22, -0.14),
+    sound(24, 'card_place', 0.87), sound(40, 'mythic_wings', 1.15), scatter(72, 'feather', [-41, 12], -132, '#9995E5', 13, 82),
     silk(60, 32, '#F5D385', 13, [-123, -17], [-43, -49], [65, 17], [136, 158])),
 
   // A swallow flying through three slivers of different skies. Copper,
@@ -549,7 +583,9 @@ export const overture: Openings = {
       turn(shard.root, 32 + i * 15, 25, [0, -91, 0]);
       spark(shard.root, 35 + i * 14, [0, 25, 6], '#83EFCB', 0.67);
     }
-  }, sound(17, 'mythic_wings', 1.38), sound(46, 'mythic_portal', 1.31),
+  },
+    foley(11, 'wing', 4, 0.3, -0.37), foley(29, 'wing', 6, 0.23, 0.22), foley(56, 'ice', 7, 0.14),
+    sound(17, 'mythic_wings', 1.38), sound(46, 'mythic_portal', 1.31),
     wire(35, 25, '#AFEBD7', 4, [164, -106], [122, 33], [23, 28], [-98, 21], [-138, -88]),
     scatter(63, 'feather', [-75, 37], 178, '#B6F4DB', 13, 48)),
 
@@ -579,7 +615,9 @@ export const overture: Openings = {
     }
     turn(beam, 15, 37, [0, 0, 22]); turn(beam, 52, 31, [0, 0, -18]);
     move(judge.mount, 84, 37, [0, 243, -65], 'power2.in');
-  }, sound(23, 'clash_standoff', 1.27), sound(73, 'synergy_link', 0.72),
+  },
+    foley(12, 'chain', -4, 0.23, -0.3), foley(27, 'chain', 1, 0.21, 0.3), foley(69, 'gong', 6, 0.28),
+    sound(23, 'clash_standoff', 1.27), sound(73, 'synergy_link', 0.72),
     blade(52, 23, '#FF5846', 13, [-112, -94], [-125, 62], [-62, 131]),
     blade(75, 18, '#60C5FF', 15, [122, -97], [135, 49], [58, 141])),
 
@@ -587,6 +625,7 @@ export const overture: Openings = {
   // is guided past it. It powers down over the sand as the hilt is cast away.
   'luke-skywalker': act(96, view(0, 16, -14, 33, -2, 24, 4), ({ model, group, move, turn, spark, trail, floor }) => {
     const remote = model(0, 255, [24, 7, 42], [0, -49, -19], 21, 33);
+    remote.contact([0, -27, 0], 49, 49, 0.79, remote.mount);
     remote.ball('*#B5B8B8', [0, 0, 0], [27, 27, 27]);
     remote.ring('#4C4D55', [0, 0, 0], 26, 2.3).rotation.x = 1.57;
     const gimbal = group(remote.root);
@@ -608,45 +647,99 @@ export const overture: Openings = {
     turn(remote.root, 193, 39, [30, 66, -41]);
     for (const t of [33, 62, 86]) spark(gimbal, t, [-9, 4, 18], '#FF3A19', 0.63);
     const pebble = model(35, 183, [-77, floor + 5, -24], [0, 0, 0], 12, 31);
+    pebble.contact([0, -12, 0], 32, 28, 0.84, pebble.mount);
     pebble.part(new THREE.DodecahedronGeometry(17), '#996343', [0, 0, 0]).scale.y = 0.75;
     move(pebble.mount, 41, 31, [-71, 3, 3], 'power2.out');
     move(pebble.mount, 78, 28, [-88, 52, -13]);
     turn(pebble.root, 36, 82, [95, 231, 49]);
     move(pebble.mount, 126, 46, [-78, floor, 12], 'power2.in');
     trail(pebble.root, 66, 118, '#53EDB3', 3);
-  }, sound(33, 'mythic_laser', 1.64), sound(62, 'mythic_laser', 1.39), sound(86, 'mythic_laser', 1.58),
+  },
+    foley(12, 'servo', 4, 0.23, 0.28), foley(47, 'spark', -3, 0.12, -0.2), foley(75, 'spark', 3, 0.15, 0.21),
+    sound(33, 'mythic_laser', 1.64), sound(62, 'mythic_laser', 1.39), sound(86, 'mythic_laser', 1.58),
     wire(35, 9, '#FF2D19', 6, [79, 32], [-166, -27]), wire(62, 11, '#FF5935', 6, [91, -29], [-75, 4], [-178, 113]),
     wire(87, 13, '#F0461C', 7, [88, 38], [-81, 44], [128, 119]), scatter(92, 'spark', [-83, 47, -24], 31, '#7CFF8A', 11, 76)),
 
   // The purple crystal holds the floor-to-ceiling windows together until
   // lightning finds the edges. Each panel separates on a different hinge.
-  'mace-windu': act(81, view(0, -21, -6, 24, 3, -19, 17), ({ model, group, turn, move, spark, trail }) => {
+  'mace-windu': act(81, view(0, -21, -6, 24, 3, -19, 17), ({ model, group, turn, move, size, spark, trail }) => {
     const window = model(0, 127, [0, 0, -63], [0, 21, -3], 12, 28);
+    // Each face tiles a real pane. The fissures propagate outwards before
+    // the same faces separate, tumble, and let the skyline through.
+    const glass = ['#7B8FB0', '#786C99', '#A8A2C0'].map(color => {
+      const mat = window.surface(color, { rough: 0.13, metal: 0.34, opacity: 0.29, emissive: '#453B73', emissiveIntensity: 0.35 });
+      mat.depthWrite = false;
+      return mat;
+    });
     for (let j = -3; j <= 3; j++) {
       const frame = group(window.root, [51 * j, 0, j * j * 2], [0, -j * 6, 0]);
       window.box('*#685768', [-25, 0, 0], [3, 276, 5], frame);
       window.box('*#56415A', [0, -64, 0], [51, 4, 4], frame);
       window.box('*#8C6455', [0, 75, 0], [51, 3, 4], frame);
-      for (let i = 0; i < 3; i++) {
-        const glass = group(frame, [0, -45 + 61 * i, 0]);
-        window.cut(i % 2 ? '*#4D467A' : '*#887B9D', [1, 0, -1], [[-24, -23], [23, 28], [20, 1], [4, -9], [-3, -27]], 1, glass);
-        window.rod('+#B784FF', [-21, -18, 0], [21, 28, 1], 0.86, 0.35, glass);
-        const t = 57 + Math.abs(j) * 3 + i * 2;
-        move(glass, t, 45, [j * 22, i * 113 - 79, -157 - i * 48], 'power3.out');
-        turn(glass, t, 44, [81 + 73 * j, 98 + 37 * i, -131]);
+      for (const y of [-102, 106]) {
+        window.part(new THREE.PlaneGeometry(50, 64), glass[0]!, [0, y, -1], frame);
+      }
+      const x0 = Math.sin(j * 7) * 13, y0 = 11 + Math.sin(j * 4) * 27;
+      const rim: [number, number][] = [[-25, -64], [25, -64], [25, 8 - 7 * j], [25, 75], [-25, 75], [-25, 15 + j * 6]];
+      const failure = 55 + Math.abs(j) * 3;
+      for (let i = 0; i < rim.length; i++) {
+        const [x1, y1] = rim[i]!, [x2, y2] = rim[(i + 1) % rim.length]!;
+        const x = (x0 + x1 + x2) / 3, y = (y0 + y1 + y2) / 3;
+        const panel = group(frame, [x, y, -1]);
+        const vertices = [x0 - x, y0 - y, 0, x1 - x, y1 - y, 0, x2 - x, y2 - y, 0];
+        const triangle = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+        triangle.computeVertexNormals();
+        window.part(triangle, glass[(i + j + 3) % 3]!, [0, 0, 0], panel);
+        const edge = group(panel, [x0 - x, y0 - y, 0.6]);
+        edge.scale.setScalar(0.001);
+        window.rod('+#B19BE3', [0, 0, 0], [x1 - x0, y1 - y0, 0], 0.74, 0.25, edge);
+        size(edge, failure - 13 + (i % 3), 9, 1, 'power1.in');
+        const t = failure + (i % 2 ? 3 : 0);
+        move(panel, t, 49, [j * 21 + x * 3, y * 3, -154 - 71 * Math.cos(i * 5 + j * 7)], 'power2.out');
+        turn(panel, t, 47, [73 + 47 * j, 71 + 67 * i, i % 2 ? -131 : 169]);
       }
       move(frame, 62, 42, [j * 74, -71, -47], 'power2.in');
     }
     turn(window.mount, 6, 59, [-4, -4, 0]);
-    const crystal = model(9, 114, [0, -21, 19], [6, 9, 14], 21, 28);
-    crystal.gem('*#5918BC', [0, 0, 0], [19, 52, 16]);
-    crystal.gem('+#D1AAFC', [0, 0, 15], [2, 37, 2]);
-    turn(crystal.root, 6, 51, [18, 359, -18]);
-    move(crystal.mount, 21, 36, [0, 20, 15]);
-    spark(crystal.root, 55, [0, 23, 10], '#CCA2FF');
-    move(crystal.mount, 60, 48, [126, 23, -83], 'power3.inOut');
+
+    // A six-sided quartz with a point at either end. Each sector lifts
+    // away from the core under charge, then locks back around the light.
+    const crystal = model(2, 108, [0, -17, 26], [3, 0, 16], 14, 23);
+    const hues = ['#7443C8', '#421387', '#A269EA'];
+    const facets = hues.map(color => crystal.surface(color, {
+      metal: 0.23, rough: 0.13, opacity: 0.94, emissive: color, emissiveIntensity: 0.61,
+    }));
+    for (let i = 0; i < 6; i++) {
+      const side = group(crystal.root, [0, 0, 0], [0, i * 60, 0]);
+      const petal = group(side);
+      const h = 22 + (i % 2) * 8, k = 30 - (i % 2) * 8;
+      const a = [-14, -25, 24.25], b = [14, -25, 24.25], c = [14, k, 24.25], d = [-14, h, 24.25];
+      const faces = [...a, ...b, ...c, ...c, ...d, ...a, ...d, ...c, 0, 57, 0, ...b, ...a, 0, -49, 0];
+      const shell = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(faces, 3));
+      shell.computeVertexNormals();
+      crystal.part(shell, facets[i % 3]!, [0, 0, 0], petal);
+      crystal.rod('+#BC88F9', [-14, -25, 24.25], [-14, h, 24.25], 0.57, 0.94, petal);
+      crystal.rod('+#EDD5FF', [-14, h, 24.25], [0, 57, 0], 0.92, 0.18, petal);
+      const tilt = i % 2 ? -6 : 6;
+      move(petal, 23 + i, 19, [0, tilt, 15]);
+      turn(petal, 23 + i, 19, [tilt, 0, 0]);
+      move(petal, 47, 9, [0, 0, 0], 'power3.in');
+      turn(petal, 47, 9, [0, 0, 0], 'power3.in');
+    }
+    crystal.gem('+#D9AAFF', [0, 0, 0], [11, 42, 11]);
+    crystal.gem('+#F9E8FC', [0, 0, 0], [5, 37, 5]);
+    turn(crystal.root, 2, 57, [14, 233, -36]);
+    move(crystal.mount, 12, 39, [0, 14, 23]);
+    spark(crystal.root, 55, [0, 41, 5], '#CCA2FF', 0.83);
+    size(crystal.root, 57, 18, 0.44);
+    move(crystal.mount, 60, 41, [126, 23, -83], 'power3.inOut');
     trail(crystal.root, 56, 103, '#BD65FF', 7);
-  }, bolt(22, [-202, 122, 7], [4, 11, 6], '#AD78FF', 0.62), bolt(42, [158, -94, 8], [0, 38, 17], '#CF93FD', 0.78),
-    sound(24, 'mythic_thunder', 1.4, 0.26), sound(61, 'mythic_glass', 0.95),
-    pulse(58, [0, 23, -11], 134, '#933EE8'), scatter(63, 'shard', [15, 41], 165, 'ice', 23, 179)),
+  },
+    foley(17, 'glass', -5, 0.28), foley(35, 'spark', 5, 0.27, 0.32, -0.25), foley(57, 'glass', 5, 0.3),
+    ...discharge(17, 9, '#B27FFC', 0.85, [[-205, 103, 0], [-131, 77, 9], [-136, 55, 9], [-69, 61], [-27, 31, 14]],
+      [1, [-98, 109], [-53, 117]], [2, [-144, 33], [-121, -5]]),
+    ...discharge(35, 10, '#CD86FB', 1.07, [[188, -65], [121, -33], [111, -58], [71, -11], [32, -19, 13]],
+      [1, [140, 8], [103, 35]], [3, [58, 25], [67, 55]]),
+    sound(24, 'mythic_thunder', 1.4, 0.26), sound(58, 'mythic_glass', 0.95),
+    pulse(58, [0, 23, -11], 134, '#933EE8'), scatter(63, 'shard', [15, 41], 165, 'ice', 16, 179)),
 };

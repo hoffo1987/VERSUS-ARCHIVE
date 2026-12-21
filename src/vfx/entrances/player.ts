@@ -8,15 +8,16 @@ import { paint } from './strokes';
 import { turnDial, volley } from './accents';
 import { project, stage } from './stage';
 import { reflect } from './reflection';
+import { foleySound } from './recordings';
 import { rig, sequence, type Opening } from './epic/rig';
 import { emblem, makeSig, poly, starPts, text } from '../signatures/kit';
 
 type Tier = 'common' | 'rare' | 'epic';
 const DEG = Math.PI / 180;
 const LIMITS = {
-  common: { tail: 59, rest: 22, dolly: 0.15, fill: 0.74, backlight: 5, gain: 0.65 },
-  rare:   { tail: 76, rest: 26, dolly: 0.19, fill: 0.58, backlight: 8, gain: 0.79 },
-  epic:   { tail: 124, rest: 36, dolly: 0.22, fill: 0.43, backlight: 11, gain: 0.89 },
+  common: { tail: 59, rest: 22, dolly: 0.15, fill: 0.74, backlight: 5, gain: 0.46 },
+  rare:   { tail: 76, rest: 26, dolly: 0.19, fill: 0.58, backlight: 8, gain: 0.54 },
+  epic:   { tail: 124, rest: 36, dolly: 0.22, fill: 0.43, backlight: 11, gain: 0.58 },
 };
 
 function frame(v: View) {
@@ -111,10 +112,24 @@ function lightAndSound(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take,
   }, [], 0);
   const sound = character.vfx.sfxKey;
   const offset = accentOffset(sound);
-  // The swells need a little room before the flash. Leave sharp attacks on the beat.
+  // Aura includes a spoken line. Keep the smoke bomb for actual puffs of
+  // smoke so quieter props (e.g. the watch and guitar) can stand on their own.
+  const smoke = sound === 'vfx_stealth';
+  const accent = sound !== 'vfx_aura' && (!smoke || take.effects.some(e => e.kind === 'scatter' && e.shape === 'smoke'));
+  const approach = take.beat / 100 - tl.labels.reveal;
   tl.call(() => {
+    // Follow the moving slab into the centre. Leave the contact transient
+    // and the quieter details immediately after it to the character.
+    fx.sfx('foley/slide', {
+      duration: approach + 0.07,
+      volume: tier === 'common' ? 0.3 : tier === 'rare' ? 0.32 : 0.34,
+      rate: THREE.MathUtils.clamp(1.38 - approach * 0.52 + z * 0.00059, 0.83, 1.38),
+      pan: THREE.MathUtils.clamp(x / 200, -0.48, 0.48), panEnd: 0,
+    });
+  }, [], tl.labels.reveal);
+  if (accent) tl.call(() => {
     fx.sfx(sound, {
-      volume: gain, rate: THREE.MathUtils.clamp(1.13 - take.beat * 0.002 + z * 0.0006, 0.8, 1.22),
+      volume: smoke ? gain * 0.42 : gain * 0.82, rate: THREE.MathUtils.clamp(1.18 - approach * 0.17 + z * 0.00067, 0.8, 1.22),
       offset, pan: THREE.MathUtils.clamp(x / 300, -0.28, 0.28), panEnd: 0,
     });
   }, [], Math.max(0, take.beat / 100 - (offset ? Math.min(0.11, offset / 2) : 0)));
@@ -163,14 +178,22 @@ function accents(ctx: EntranceContext, tl: gsap.core.Timeline, take: Take): void
       tl.call(() => fx.sfx(e.id, { volume: e.volume, rate: e.rate }), [], t);
       continue;
     }
+    if (e.kind === 'foley') {
+      const key = foleySound(e.surface, e.rate);
+      const { volume, rate, pan, panEnd } = e;
+      // Short gestures on Cult cards often have just one audible contact.
+      const gain = ctx.rarity === 'common' ? volume * 1.18 : volume;
+      tl.call(() => fx.sfx(key, { volume: gain, rate, pan, panEnd }), [], t);
+      continue;
+    }
     if (e.kind === 'print') {
       tl.call(() => {
         const s = makeSig(ctx);
         const ink = '#161422';
         const narrow = 1 - THREE.MathUtils.smoothstep(fx.camera.aspect, 0.47, 0.84);
-        const x = THREE.MathUtils.lerp(e.x, Math.sign(e.x) * 55, narrow);
+        const x = THREE.MathUtils.lerp(e.x, Math.sign(e.x) * 38, narrow);
         const y = THREE.MathUtils.lerp(e.y, 122, narrow);
-        const width = THREE.MathUtils.lerp(e.width * 1.12, Math.min(119, e.width * 1.16), narrow);
+        const width = THREE.MathUtils.lerp(e.width * 1.12, Math.min(116, e.width * 1.16), narrow);
         const lettersColor = '#' + colors.secondary.clone().lerp(new THREE.Color('#FFF6D8'), 0.48).getHexString();
         const print = emblem(s, (c, w, h) => {
           c.save();
@@ -281,7 +304,11 @@ export function production(score: Take, tier: Tier, opening?: Opening): { fn: En
   const fn: EntranceFn = (ctx, tl) => {
     // Keep the portrait legible under the signature's original full-screen flashes.
     ctx.fx.flashGain = ctx.sm.rig.calm ? 0 : tier === 'epic' ? 0.38 : tier === 'rare' ? 0.28 : 0.2;
-    opening?.build(rig(ctx, tl));
+    if (opening) {
+      const props = rig(ctx, tl);
+      opening.build(props);
+      props.finish();
+    }
     perform(ctx, tl, take, tier, opening?.lead ?? 0);
     lightAndSound(ctx, tl, take, tier);
     accents(ctx, tl, take);

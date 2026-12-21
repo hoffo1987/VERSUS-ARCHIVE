@@ -1,4 +1,4 @@
-import { view, wire, blade, vapor, orbit, scatter, shock, pulse, bolt, sound, dial, fan, fracture } from '../score';
+import { view, foley, wire, blade, vapor, orbit, scatter, shock, pulse, bolt, sound, dial, fan, fracture } from '../score';
 import { act, type Openings } from './rig';
 
 export const machines: Openings = {
@@ -33,7 +33,9 @@ export const machines: Openings = {
     move(seat, 65, 36, [-23, 249, -39], 'power2.in');
     trail(seat, 63, 107, '#7CC8FF', 15);
     move(hatch.mount, 66, 51, [0, -196, -121], 'power1.in');
-  }, sound(11, 'vfx_mech', 0.81), sound(36, 'mythic_snap', 0.62), sound(67, 'mythic_explosion', 1.31, 0.27),
+  },
+    foley(12, 'servo', -7, 0.32), foley(39, 'latch', -9, 0.34), foley(65, 'shot', -8, 0.27), foley(69, 'gust', 4, 0.21),
+    sound(11, 'vfx_mech', 0.81), sound(36, 'mythic_snap', 0.62), sound(67, 'mythic_explosion', 1.31, 0.27),
     scatter(66, 'smoke', [0, -38, 24], -96, '#9EACB5', 17, 127), wire(75, 23, '#FF822C', 9, [3, -44, 8], [-21, 201, 12])),
 
   'master-chief': act(97, view(0, 27, -7, 33, 2, 12, 12, 28), ({ model, group, move, turn, spark, trail }) => {
@@ -67,7 +69,9 @@ export const machines: Openings = {
     spark(helmet, 66, [22, 17, 56], '#FFC24B', 0.34);
     trail(group(helmet, [21, 16, 49]), 67, 117, '#EFCC64', 5);
     move(pod.mount, 71, 49, [-159, -39, -136], 'power2.in');
-  }, sound(7, 'mythic_rumble', 0.82, 0.25), sound(25, 'vfx_mech', 1.06), sound(64, 'stat_bonus', 1.12, 0.23),
+  },
+    foley(7, 'ice', -5, 0.23), foley(25, 'servo', -8, 0.33, -0.29, 0.37), foley(63, 'latch', -4, 0.27),
+    sound(7, 'mythic_rumble', 0.82, 0.25), sound(25, 'vfx_mech', 1.06), sound(64, 'stat_bonus', 1.12, 0.23),
     vapor(28, 39, '#93C6D9', 56, [0, -69, 24], [-87, -13], [-137, 79]),
     vapor(30, 37, '#9ED6E5', 48, [0, -61, 21], [89, -13], [126, 54]), wire(58, 25, '#F5AF27', 4, [-84, 27, 55], [116, 22, 49])),
 
@@ -100,7 +104,9 @@ export const machines: Openings = {
     move(dart, 62, 18, [2, 2, 16], 'power1.in');
     trail(dart, 45, 80, '#48B8ED', 7);
     move(arm.mount, 70, 38, [-122, -67, -42]);
-  }, sound(15, 'vfx_mech', 1.19), sound(45, 'mythic_laser', 1.42), sound(67, 'mythic_snap', 0.91),
+  },
+    foley(12, 'latch', 2, 0.31), foley(43, 'string', -8, 0.31, -0.21, 0.46), foley(65, 'servo', 5, 0.28, 0.39, 0.06),
+    sound(15, 'vfx_mech', 1.19), sound(45, 'mythic_laser', 1.42), sound(67, 'mythic_snap', 0.91),
     bolt(49, [14, 25, 33], [137, 16, 35], '#39C5FF', 0.8), pulse(76, [-48, -9, 8], 82, '#167ADA')),
 
   'samus-aran': act(87, view(0, -19, -9, 29, -7, -19, 9), ({ model, group, move, turn, size, spark, trail }) => {
@@ -131,7 +137,9 @@ export const machines: Openings = {
     move(charge, 58, 24, [-149, 53, 201], 'power1.in');
     trail(charge, 57, 86, '#6FC628', 21);
     move(cannon.mount, 59, 39, [122, -37, -96], 'power3.out');
-  }, sound(14, 'mythic_charge', 1.13), sound(58, 'mythic_laser', 0.64), pulse(61, [-12, 13, 27], 99, '#96FB31'),
+  },
+    foley(21, 'surge', 4, 0.25, 0.26), foley(57, 'ray', -4, 0.33, 0.23, -0.46),
+    sound(14, 'mythic_charge', 1.13), sound(58, 'mythic_laser', 0.64), pulse(61, [-12, 13, 27], 99, '#96FB31'),
     scatter(59, 'spark', [-7, 18, 13], 147, '#AEFD4B', 19, 67)),
 
   'iron-man': act(98, view(0, 22, -13, 29, 4, 17, 17, 27), ({ model, group, move, turn, size, spark }) => {
@@ -161,18 +169,30 @@ export const machines: Openings = {
     spark(insert, 69, [0, 0, 11], '#82DFFF', 0.68);
     move(core.mount, 73, 52, [0, -26, -136]);
     turn(core.mount, 68, 61, [73, 2, 206]);
-  }, sound(7, 'vfx_mech', 1.41), sound(49, 'mythic_snap', 0.89), sound(57, 'mythic_charge', 1.51),
+  },
+    foley(21, 'servo', 1, 0.24, -0.21, 0.12), foley(48, 'latch', -2, 0.3), foley(59, 'surge', 5, 0.2),
+    sound(7, 'vfx_mech', 1.41), sound(49, 'mythic_snap', 0.89), sound(57, 'mythic_charge', 1.51),
     dial(65, 'reactor', [0, 4, -16], 171, '#5FCFEB', 65, 4), pulse(77, [0, 9, 11], 143, '#69D9FE')),
 
-  magneto: act(107, view(0, 27, -17, 24, 5, 26, -8), ({ model, group, move, turn, spark, trail }) => {
-    const bridge = model(0, 182, [0, -7, -83], [0, -16, 0], 21, 43);
+  magneto: act(107, view(0, 27, -17, 24, 5, 26, -8), ({ model, group, move, turn, spark, trail, narrow }) => {
+    const bridge = model(0, 182, [0, -7, -83 - 72 * narrow], [0, -16, 0], 21, 43);
+    const decks = Array.from({ length: 9 }, (_, i) => group(bridge.root, [(i - 4) * 43, -36, 0]));
     for (const s of [-1, 1]) {
       const tower = group(bridge.root, [s * 97, 0, 0]);
       for (const a of [-1, 1]) {
         bridge.box('*#B53D32', [0, -8, a * 25], [11, 176, 12], tower);
         bridge.tube('*#DD624A', 2, [[s * 107, -37, a * 25], [s * 31, 24, a * 25], [0, 69, a * 25],
           [-s * 33, 37, a * 25], [-s * 95, 4, a * 25]], tower);
-        bridge.rod('*#DD624A', [-s * 35, 38, a * 25], [-s * 35, -37, a * 25], 1, 1, tower);
+        // The hangers stay attached to their own dislodged section until it
+        // snaps free. The first span fails at the centre, then the outer bays.
+        for (const [x, y, section] of [[-78, 11, 0], [-33, 37, 1], [31, 24, 3], [68, -7, 4]] as const) {
+          const top = group(tower, [s * x, y, a * 25]);
+          const deck = decks[4 + section * s]!;
+          const socket = group(deck, [s * (97 + x - 43 * section), 6, 25 * a]);
+          const sever = 36 + section * 7 + a * 2;
+          bridge.cable('*#FA8862', 0.89, top, socket, sever, 9);
+          if (a === 1 && section % 2 === 0) spark(socket, sever, [0, 0, 0], '#FFA757', 0.39);
+        }
       }
       for (const y of [65, 19, -21, -47]) bridge.box('#99352B', [0, y, 0], [10, 9, 57], tower);
       turn(tower, 38, 41, [-s * 16, s * 24, -s * 23]);
@@ -180,7 +200,7 @@ export const machines: Openings = {
       spark(tower, 49, [0, -37, 25], '#F8376A', 0.58);
     }
     for (let i = -4; i <= 4; i++) {
-      const deck = group(bridge.root, [i * 43, -36, 0]);
+      const deck = decks[i + 4]!;
       bridge.box('*#6A6D76', [0, 0, 0], [43, 13, 53], deck);
       bridge.box('#F1C458', [0, 7, 0], [26, 2, 2], deck);
       bridge.box('#A54034', [0, 0, 27], [43, 9, 3], deck);
@@ -192,7 +212,10 @@ export const machines: Openings = {
     }
     turn(bridge.mount, 13, 64, [6, 14, -4]);
     move(bridge.mount, 85, 77, [0, 99, -186]);
-  }, sound(15, 'mythic_rumble', 0.68), sound(58, 'vfx_mech', 0.71), sound(81, 'mythic_charge', 1.21),
+  },
+    foley(14, 'steel', -12, 0.26, -0.22), foley(42, 'rubble', -5, 0.27, 0.32, -0.12), foley(57, 'chain', -8, 0.28, -0.23, 0.36),
+    foley(76, 'string', -9, 0.32, 0.35),
+    sound(15, 'mythic_rumble', 0.68), sound(58, 'vfx_mech', 0.71), sound(81, 'mythic_charge', 1.21),
     bolt(49, [-91, -28, -52], [0, 108, -43], '#D41F4A', 0.71), bolt(61, [94, -21, -59], [12, 97, -21], '#AF317E', 0.77),
     orbit(48, 62, '#C62067', 7, 147, -64, 144, -22, 319, 19)),
 
@@ -231,13 +254,16 @@ export const machines: Openings = {
     spark(turret, 48, [0, 0, 119], '#C338EF', 0.6);
     turn(turret, 51, 48, [37, 127, 24]);
     move(tank.mount, 61, 58, [112, 137, -138], 'power2.in');
-  }, sound(9, 'mythic_drill', 0.71), sound(50, 'vfx_mech', 0.94), sound(82, 'mythic_charge', 1.33),
+  },
+    foley(10, 'engine', -10, 0.25), foley(35, 'servo', -8, 0.36, -0.32, 0.31), foley(70, 'latch', -5, 0.29),
+    sound(9, 'mythic_drill', 0.71), sound(50, 'vfx_mech', 0.94), sound(82, 'mythic_charge', 1.33),
     vapor(28, 41, '#6F6079', 34, [139, -39, -77], [86, -27], [167, -11]), scatter(61, 'spark', [57, -8, 24], 31, '#B499F6', 13, 62)),
 
   'optimus-prime': act(102, view(0, 22, -9, 23, -2, 22, -15), ({ model, group, move, turn, spark, floor }) => {
     // Cab splits on the centre seam. The axle and wheel assemblies stay
     // with the lower frame as the windshields hinge into a breastplate.
     const cab = model(0, 169, [-161, floor + 29, -184], [0, 58, 0], 24, 37);
+    cab.contact([0, -11, -7], 89, 138, 0.76);
     for (const s of [-1, 1]) {
       const half = group(cab.root, [s * 31, 0, 0]);
       const hood = group(half, [0, 36, 0]);
@@ -250,6 +276,7 @@ export const machines: Openings = {
       cab.box('*#253C81', [0, 0, -38], [49, 37, 164], half);
       for (let i = 0; i < 3; i++) {
         const tire = group(half, [s * 23, -8, i ? -29 - 41 * i : 16]);
+        cab.contact([s * 23, -30, tire.position.z], 24, 33, 0.91, half);
         cab.ring('#131522', [0, 0, 0], 16, 6, tire).rotation.y = Math.PI / 2;
         cab.rod('*#BBBBBC', [0, 0, 0], [s * 12, 0, 0], 13, 12, tire);
         cab.box('*#646871', [s * 13, 0, 0], [2, 17, 4], tire);
@@ -270,7 +297,9 @@ export const machines: Openings = {
     move(cab.mount, 0, 51, [-6, floor + 29, -6], 'power2.out');
     turn(cab.mount, 9, 49, [0, -16, 0]);
     move(cab.mount, 65, 53, [0, -28, -78]);
-  }, sound(5, 'mythic_rumble', 1.19), sound(48, 'vfx_mech', 0.87), sound(78, 'mythic_snap', 0.68),
+  },
+    foley(3, 'engine', -7, 0.32, -0.32, 0.17), foley(40, 'servo', -2, 0.33, -0.24, 0.31), foley(76, 'hammer', -3, 0.31),
+    sound(5, 'mythic_rumble', 1.19), sound(48, 'vfx_mech', 0.87), sound(78, 'mythic_snap', 0.68),
     scatter(54, 'smoke', [-61, -91, -8], 151, '#AFAFB2', 9, 67), pulse(88, [0, -21, -32], 122, '#5FCAEB')),
 
   ultron: act(95, view(0, -12, -16, 29, 1, -8, 19), ({ model, group, move, turn, spark, trail }) => {
@@ -303,11 +332,15 @@ export const machines: Openings = {
     move(bar, 55, 33, [-7, 159, -98]);
     turn(puppet.mount, 3, 54, [-5, -7, -9]);
     move(puppet.mount, 66, 48, [0, -167, -77], 'power2.in');
-  }, sound(11, 'mythic_drill', 0.92, 0.22), sound(49, 'mythic_snap', 1.11), sound(60, 'mythic_snap', 0.73),
+  },
+    foley(13, 'servo', -4, 0.26), foley(43, 'string', 4, 0.27, 0.28), foley(57, 'string', 1, 0.24, -0.33),
+    foley(70, 'knock', -3, 0.25),
+    sound(11, 'mythic_drill', 0.92, 0.22), sound(49, 'mythic_snap', 1.11), sound(60, 'mythic_snap', 0.73),
     blade(41, 27, '#EE1908', 7, [-161, 98, 12], [-56, 74, 12], [66, 61, 9], [177, 69, 14]), scatter(60, 'spark', [67, 63], 83, '#F23719', 12, 97)),
 
   mechagodzilla: act(96, view(0, 16, -12, 27, 2, 11, 31), ({ model, group, move, turn, spark, floor }) => {
     const foot = model(0, 161, [27, 107, -48], [-26, -48, 12], 17, 35);
+    foot.contact([0, -12, 4], 103, 91, 0.93);
     foot.rod('*#A4B0B5', [0, 17, 0], [0, 136, 0], 29, 56);
     for (let i = 0; i < 5; i++) {
       const r = 37 + i * 6;
@@ -318,6 +351,7 @@ export const machines: Openings = {
     for (let j = -1; j <= 1; j++) {
       const toe = group(foot.root, [33 * j, 1, 49], [-47, j * 7, 0]);
       foot.box('*#525869', [0, 1, 8], [32, 28, 46], toe);
+      foot.contact([0, -14, 17], 27, 49, 0.74, toe);
       foot.rod('*#B5BAC0', [0, 3, 19], [0, -14, 63], 17, 0.4, toe);
       turn(toe, 45 + j * 2, 12, [0, 14 * j, 0], 'back.out(1.31)');
     }
@@ -327,7 +361,9 @@ export const machines: Openings = {
     spark(foot.root, 51, [18, -6, 79], '#FF983E', 0.61);
     turn(foot.mount, 71, 37, [24, 25, -9]);
     move(foot.mount, 68, 43, [-152, 163, -61], 'power2.in');
-  }, sound(11, 'vfx_mech', 0.59), sound(50, 'mythic_explosion', 0.65, 0.43),
+  },
+    foley(14, 'servo', -10, 0.3), foley(50, 'land', -10, 0.37), foley(56, 'rubble', -7, 0.28, 0.27, -0.34),
+    sound(11, 'vfx_mech', 0.59), sound(50, 'mythic_explosion', 0.65, 0.43),
     shock(51, 1.29, '#FD4F1D'), fracture(51, [15, 0], 129, '#E74327'),
     fan(52, 'stone', [-21, -96, 7], 101, 151, 148, '#868892', 16), scatter(54, 'smoke', [32, -81, 26], 75, '#9A9896', 12, 98)),
 };

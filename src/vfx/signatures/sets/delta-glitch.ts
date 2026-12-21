@@ -5,6 +5,7 @@ import {
   type Sig,
   type SignatureSet,
   burst,
+  canvasTex,
   emblem,
   flakes,
   glint,
@@ -19,10 +20,13 @@ import {
   solidMat,
   sparks,
   sprite,
+  spriteMat,
   streaks,
   text,
   word,
 } from '../kit';
+import { miniature, parts } from './miniature';
+import { hand } from './hand';
 
 /**
  * Signatures — delta 2026-12-08, archetype "glitch" (see ../kit.ts for the contract).
@@ -97,10 +101,10 @@ const STEPS = (n: number) => `steps(${n})`;
 
 /* ── shapes (world units) ───────────────────────────────────────────────── */
 
-/** Agent Smith's narrow rectangular shades (two lenses + bridge). */
-const SMITH_SHADES: P2[] = [
-  [-0.2, 0.035], [-0.02, 0.035], [0, 0.022], [0.02, 0.035], [0.2, 0.035], [0.2, -0.03], [0.04, -0.03], [0.02, 0.0],
-  [-0.02, 0.0], [-0.04, -0.03], [-0.2, -0.03],
+/** Right lens. The left one mirrors its lower taper. */
+const SMITH_LENS: P2[] = [
+  [-0.078, 0.029], [0.061, 0.04], [0.084, 0.03], [0.078, -0.02],
+  [0.066, -0.034], [-0.046, -0.04], [-0.067, -0.023], [-0.082, 0.011],
 ];
 
 /** T-1000's arm-blade (a long stabbing spike, base at y = 0). */
@@ -211,46 +215,6 @@ const drawHyperion: Draw = (c, w, h) => {
   text(c, 'HYPERION', { x: w / 2, y: h * 0.92, size: h * 0.09, font: 'display', weight: 700, fill: '#FFE9A0' });
 };
 
-/** Butt Stallion: a pony carved from one big diamond. */
-const drawPony: Draw = (c, w, h) => {
-  const P: [number, number][] = [
-    [0.18, 0.4], [0.26, 0.22], [0.3, 0.1], [0.36, 0.2], [0.4, 0.3], [0.72, 0.36], [0.82, 0.3], [0.92, 0.36],
-    [0.84, 0.46], [0.8, 0.62], [0.82, 0.9], [0.74, 0.9], [0.7, 0.64], [0.44, 0.64], [0.36, 0.9], [0.28, 0.9],
-    [0.32, 0.6], [0.26, 0.48], [0.12, 0.5], [0.08, 0.44],
-  ];
-  c.beginPath();
-  P.forEach(([x, y], i) => (i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h)));
-  c.closePath();
-  const g = c.createLinearGradient(0, 0, w, h);
-  g.addColorStop(0, '#FFFFFF');
-  g.addColorStop(0.4, '#BFEFFF');
-  g.addColorStop(0.7, '#F3D9FF');
-  g.addColorStop(1, '#9FD8FF');
-  glow(c, '#DFF6FF', w * 0.05, () => {
-    c.fillStyle = g;
-    c.fill();
-  });
-  c.save();
-  c.clip();
-  // diamond facets
-  c.strokeStyle = 'rgba(255,255,255,0.9)';
-  c.lineWidth = w * 0.006;
-  const F: [number, number, number, number][] = [
-    [0.3, 0.1, 0.5, 0.64], [0.4, 0.3, 0.28, 0.9], [0.72, 0.36, 0.44, 0.64], [0.72, 0.36, 0.82, 0.9], [0.18, 0.4, 0.6, 0.36],
-    [0.5, 0.33, 0.74, 0.9], [0.84, 0.46, 0.6, 0.64],
-  ];
-  for (const [x0, y0, x1, y1] of F) {
-    c.beginPath();
-    c.moveTo(x0 * w, y0 * h);
-    c.lineTo(x1 * w, y1 * h);
-    c.stroke();
-  }
-  c.restore();
-  c.fillStyle = '#2A3A5A';
-  c.beginPath();
-  c.arc(w * 0.22, h * 0.36, w * 0.012, 0, TAU);
-  c.fill();
-};
 
 /** Giygas: the swirling red face of the unknowable (concentric warped rings, hollow eyes). */
 const drawGiygas =
@@ -369,23 +333,47 @@ const drawCoinFace =
     c.beginPath();
     c.arc(cx, cy, w * 0.4, 0, TAU);
     c.stroke();
-    // a profile bust
-    c.fillStyle = scarred ? '#4A443C' : '#A8ACB4';
-    c.beginPath();
-    c.ellipse(cx, cy - h * 0.04, w * 0.14, h * 0.17, 0, 0, TAU);
-    c.fill();
-    c.fillRect(cx - w * 0.1, cy + h * 0.1, w * 0.2, h * 0.12);
-    if (scarred) {
-      c.strokeStyle = '#1A1612';
-      c.lineWidth = w * 0.018;
-      for (let i = 0; i < 6; i++) {
-        c.beginPath();
-        const x = cx - w * 0.25 + i * w * 0.09;
-        c.moveTo(x, cy - h * 0.3);
-        c.lineTo(x + w * 0.12, cy + h * 0.3);
-        c.stroke();
-      }
+    // A Liberty profile and a radiate crown, struck on both faces.
+    c.save();
+    c.scale(w / 100, h / 100);
+    const ink = scarred ? '#382E38' : '#666B7D';
+    const edge = scarred ? '#AAA195' : '#FFFEED';
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    for (let k = 0; k < 48; k++) {
+      const a = TAU * k / 48;
+      c.fillStyle = k % 2 ? ink : edge;
+      c.beginPath();
+      c.arc(50 + Math.sin(a) * 44.6, 50 + Math.cos(a) * 44.6, 1.14, 0, TAU);
+      c.fill();
     }
+    const liberty = new Path2D('M26 78Q45 74 42 61L35 60L34 56L31 54L33 51L30 49L31 46L26 45L33 36C29 20 62 18 70 34Q77 48 65 54L60 57Q59 70 74 78Z');
+    c.lineWidth = 2.4;
+    c.fillStyle = scarred ? '#8D8492' : '#D8D6D1';
+    c.fill(liberty);
+    c.strokeStyle = ink;
+    c.stroke(liberty);
+    const tiara = new Path2D('M34 33L26 22L39 26L37 14L47 24L52 11L54 25L67 16L61 29L77 28L64 36Q52 20 34 33Z');
+    c.fillStyle = edge;
+    c.fill(tiara);
+    c.stroke(tiara);
+    c.fillStyle = ink;
+    c.fill(new Path2D('M39 31Q56 24 68 35Q82 44 66 55L77 70Q63 69 57 56Q48 50 51 44T39 31Z'));
+    c.lineWidth = 1.8;
+    c.stroke(new Path2D('M34 36L41 35L38 38H35 M32 52L38 52 M42 61L49 56 M41 72L55 70'));
+    c.strokeStyle = edge;
+    c.stroke(new Path2D('M47 31Q70 29 66 51M52 34Q67 43 57 49L65 59 M37 44L42 42'));
+    if (scarred) {
+      const cuts = new Path2D('M20 17L45 40L38 39L73 76L69 66L83 75M23 77L42 43L46 50L71 18M26 71L23 56M57 58L72 61L78 78M61 35L79 32');
+      c.lineWidth = 4.93;
+      c.strokeStyle = '#21171F';
+      c.stroke(cuts);
+      c.translate(0.7, 1.8);
+      c.lineWidth = 1.07;
+      c.strokeStyle = '#D6B9E0';
+      c.stroke(cuts);
+    }
+    c.restore();
   };
 
 /** Miguel's wrist-comm hologram: the canon web (nodes and threads). */
@@ -394,8 +382,8 @@ const drawCanonWeb =
   (c, w, h) => {
     const cx = w / 2;
     const cy = h / 2;
-    c.strokeStyle = 'rgba(80,170,255,0.75)';
-    c.lineWidth = w * 0.005;
+    c.strokeStyle = 'rgba(103,192,255,0.95)';
+    c.lineWidth = w * 0.009;
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * TAU;
       c.beginPath();
@@ -430,27 +418,6 @@ const drawCanonWeb =
     text(c, 'CANON EVENT', { x: cx, y: h * 0.94, size: h * 0.06, font: 'mono', weight: 800, fill: '#FF6A6A' });
   };
 
-/** The T-1000's wagging index finger, in chrome. */
-const drawFinger: Draw = (c, w, h) => {
-  const g = c.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, '#6E7680');
-  g.addColorStop(0.45, '#F4F7FA');
-  g.addColorStop(0.6, '#AEB6C0');
-  g.addColorStop(1, '#4A525C');
-  c.fillStyle = g;
-  rrect(c, w * 0.4, h * 0.06, w * 0.2, h * 0.5, w * 0.1);
-  c.fill();
-  rrect(c, w * 0.22, h * 0.48, w * 0.56, h * 0.46, w * 0.14);
-  c.fill();
-  c.strokeStyle = '#2A3038';
-  c.lineWidth = w * 0.02;
-  c.beginPath();
-  c.moveTo(w * 0.3, h * 0.66);
-  c.lineTo(w * 0.7, h * 0.66);
-  c.moveTo(w * 0.3, h * 0.8);
-  c.lineTo(w * 0.7, h * 0.8);
-  c.stroke();
-};
 
 /** A column of falling green glyphs (bright head at the bottom). */
 const drawRain =
@@ -484,7 +451,6 @@ const SET: SignatureSet = {
     s.tl.to(brain.mat, { opacity: 1, duration: 0.12, ease: STEPS(4) }, 0);
     s.tl.fromTo(brain.obj.scale, { x: 1.15, y: 0.2, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.12, ease: STEPS(3), immediateRender: false }, 0);
     s.at(0.02, () => s.fx.light(at, { color: '#FF8A70', intensity: 10, duration: 0.5, distance: 2.5 }));
-    sfx(s, 0, 'vfx_glitch', 0.3, 1.3);
     // compressed into a packet that zips into the slab
     s.tl.to(brain.obj.scale, { x: 0.08, y: 0.08, z: 0.08, duration: 0.18, ease: 'power3.in' }, 0.42);
     s.tl.to(brain.obj.position, { x: s.center.x, y: s.center.y, z: s.center.z, duration: 0.18, ease: 'power3.in' }, 0.42);
@@ -499,21 +465,50 @@ const SET: SignatureSet = {
 
   // Herobrine — fog thickens off to one side, two white eyes open in it, blink... and are gone. The changelog insists he was removed.
   herobrine: (s) => {
-    const at = s.p(-1.15, 0.45, -0.35);
-    smoke(s, at, { color: ['#2A2E33', '#3A4046'], count: 12, spread: 0.35, size: [0.3, 0.5], rise: [0.05, 0.2], opacity: [0.35, 0.5], life: [0.9, 1.2] });
-    const eyes = sprite(s, { w: 0.6, aspect: 0.32, at: s.p(-1.15, 0.5, -0.1), blend: 'add', opacity: 0, draw: drawEyes });
+    const x = s.fx.camera.aspect < 0.756 ? -0.886 : -1.074;
+    const at = s.p(x, 0.258, -0.208);
+    const ruin = rig(s, at);
+    const voxel = parts(s, ruin);
+    const blocks = new THREE.Group();
+    ruin.add(blocks);
+    const voidMat = solidMat(s, '#080F14', { metal: 0.06, rough: 1 });
+    const well = voxel.part(new THREE.BoxGeometry(0.527, 0.613, 0.057), voidMat, [0, -0.037, -0.029]);
+    const wall = ['.xx.xx', 'xx..xx', 'x....x', 'x....x', 'x....x', 'xx...x', '.xxxxx'];
+    const size = 0.134;
+    for (const [j, line] of wall.entries()) {
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === '.') continue;
+        const x0 = (i - 2.5) * size, y0 = (3 - j) * size;
+        const color = j === 0 ? '#417C65' : s.rng() < 0.481 ? '#39494C' : '#212F32';
+        const brick = voxel.box(color, [x0, y0, s.rng() * 0.049], [size, size, size], blocks);
+        if (i % 3 === j % 3) voxel.box('#618681', [0.018, 0.029, 0.069], [0.044, 0.02, 0.004], brick);
+        const t = 0.011 + s.rng() * 0.114;
+        s.tl.from(brick.position, { x: x0 * 1.37, y: y0 - 0.261, z: -0.347, duration: 0.167, ease: STEPS(5) }, t);
+        popIn(s, brick, t, 0.144, 1, STEPS(4));
+        const cut = 0.613 + 0.015 * (6 - j);
+        s.tl.to(brick.position, { x: x0 * 1.48, y: y0 - 0.328, z: 0.176, duration: 0.168, ease: STEPS(4) }, cut);
+        s.tl.to(brick.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.14, ease: STEPS(3) }, cut + 0.019);
+      }
+    }
+    popIn(s, well, 0.118, 0.138, 1, STEPS(4));
+    s.tl.set(well, { visible: false }, 0.656);
+    if (s.fx.camera.aspect < 0.756) ruin.scale.setScalar(0.826);
+    s.drop(ruin, 0.87, 0.057);
+    const focus = s.p(x, 0.308, -0.093);
+    smoke(s, at, { color: ['#182526', '#3A4046'], count: 15, spread: 0.38, size: [0.29, 0.481], rise: [0.05, 0.2], opacity: [0.23, 0.42], life: [0.831, 1.003] });
+    const eyes = sprite(s, { w: 0.659, aspect: 0.32, at: focus, blend: 'add', opacity: 0, draw: drawEyes });
     s.tl.to(eyes.mat, { opacity: 1, duration: 0.14, ease: 'power2.in' }, 0.12);
     // one blink
     s.tl.to(eyes.mesh.scale, { y: 0.08, duration: 0.04, yoyo: true, repeat: 1, ease: STEPS(2) }, 0.44);
-    s.at(0.14, () => s.fx.light(s.p(-1.15, 0.5, 0), { color: '#F5F5F5', intensity: 5, duration: 0.5, distance: 1.6 }));
+    s.at(0.14, () => s.fx.light(focus, { color: '#F5F5F5', intensity: 1.671, duration: 0.5, distance: 1.6 }));
     sfx(s, 0.12, 'vfx_stealth', 0.3, 0.6);
     // gone between two frames
     s.at(0.66, () => {
       eyes.obj.visible = false;
-      motes(s, s.p(-1.15, 0.5, -0.1), { color: ['#FFFFFF', '#2FA7A0'], count: 8, spread: 0.12, shape: 'square', speed: [0.2, 0.6], life: [0.3, 0.5] });
+      motes(s, focus, { color: ['#FFFFFF', '#2FA7A0'], count: 8, spread: 0.12, shape: 'square', speed: [0.2, 0.6], life: [0.3, 0.5] });
     });
     s.drop(eyes.obj, 0.7, 0.02);
-    emblem(s, drawChangelog, { t: 0.58, w: 2.06, aspect: 0.14, px: 512, at: s.p(-0.06, -1.02, 0.25), blend: 'alpha', pop: 0.06, hold: 0.4, ease: STEPS(3) });
+    emblem(s, drawChangelog, { t: 0.56, w: 2.13, aspect: 0.152, px: 512, at: s.p(-0.021, 1.106, 0.107), blend: 'alpha', pop: 0.06, hold: 0.4, ease: STEPS(3) });
     sfx(s, 0.7, 'ui_click', 0.35, 1.4);
   },
 
@@ -560,40 +555,48 @@ const SET: SignatureSet = {
 
   // Two-Face — the scarred silver dollar: flipped high, it spins, and lands on the disc. The face decides.
   'due-facce': (s) => {
+    const x = s.fx.camera.aspect < 0.756 ? 0.872 : 0.991;
     const coin = s.fx.add(new THREE.Group());
-    const R = 0.22;
-    prop(s, new THREE.CylinderGeometry(R, R, 0.022, 36), solidMat(s, '#C9CCD2', { metal: 0.95, rough: 0.18 }), undefined, coin);
-    const face = (scarred: boolean, y: number, flip: boolean) => {
-      const tex = sprite(s, { w: R * 2, draw: drawCoinFace(scarred), blend: 'alpha', billboard: false }).mesh;
-      coin.add(tex);
-      tex.position.set(0, y, 0);
-      tex.rotation.set(flip ? Math.PI / 2 : -Math.PI / 2, 0, 0);
-    };
-    face(false, 0.012, false);
-    face(true, -0.012, true);
+    const m = parts(s, coin);
+    const R = 0.307;
+    m.rod('*#B8BAC8', [0, -0.02, 0], [0, 0.02, 0], R);
+    for (const sign of [-1, 1]) {
+      const face = m.print(drawCoinFace(sign < 0), [0, 0.024 * sign, 0], R * 1.923, R * 1.923);
+      face.material.side = THREE.FrontSide;
+      face.rotation.x = -sign * Math.PI / 2;
+      m.ring('*#EEF1FC', [0, sign * 0.019, 0], R - 0.011, 0.012).rotation.x = Math.PI / 2;
+    }
     const top = s.rng() < 0.5;
-    const from = s.p(0.62, -0.5, 0.4);
-    const apex = s.p(0.75, 1.15, 0.4);
-    const land = floorAt(s, 0.78, 0.5, 0.012);
+    const from = s.p(0.753, -0.455, 0.357);
+    const apex = s.p(x, 0.782, 0.342);
+    const land = floorAt(s, 0.792, 0.417, 0.026);
     coin.position.copy(from);
-    coin.rotation.y = Math.atan2(s.toCam.x, s.toCam.z);
-    popIn(s, coin, 0, 0.06);
-    sfx(s, 0.02, 'mythic_coin', 0.45, 1.5);
-    s.tl.to(coin.position, { x: apex.x, y: apex.y, z: apex.z, duration: 0.3, ease: 'power2.out' }, 0.02);
-    s.tl.to(coin.position, { x: land.x, y: land.y, z: land.z, duration: 0.26, ease: 'power2.in' }, 0.32);
-    // tumble: an even number of half-turns lands clean face up, odd the scar
-    const turns = (top ? 8 : 9) * Math.PI;
-    s.tl.fromTo(coin.rotation, { x: 0.3 }, { x: turns, duration: 0.56, ease: 'power1.out', immediateRender: false }, 0.02);
-    s.at(0.32, () => glint(s, apex, { color: '#FFFFFF', size: 0.3 }));
+    coin.rotation.set(0.313, Math.atan2(s.toCam.x, s.toCam.z), 0, 'YXZ');
+    popIn(s, coin, 0, 0.073);
+    sfx(s, 0.02, 'mythic_coin', 0.391, 1.5);
+    // Slow the flight at the apex just long enough to show the gouges.
+    s.tl.to(coin.position, { x: apex.x, y: apex.y, z: apex.z, duration: 0.266, ease: 'power1.out' }, 0.02);
+    s.tl.to(coin.position, { x: land.x, y: land.y, z: land.z, duration: 0.228, ease: 'power1.in' }, 0.352);
+    const spin = s.ctx.sm.rig.calm ? 0 : TAU;
+    s.tl.to(coin.rotation, { x: spin + 3.975, duration: 0.253, ease: 'power1.out' }, 0.02);
+    s.tl.to(coin.rotation, { x: spin + 4.469, duration: 0.092, ease: 'none' }, 0.273);
+    const end = TAU + 2 * spin + (top ? 0 : Math.PI);
+    s.tl.to(coin.rotation, { x: end, duration: 0.215, ease: 'power1.in' }, 0.365);
+    s.at(0.303, () => glint(s, s.p(x - 0.177, 0.978, 0.362), { color: '#FFFAD3', size: 0.258 }));
     s.at(0.58, () => {
       sparks(s, land, { color: ['#FFFFFF', '#C9CCD2'], count: 8, speed: [0.8, 2], gravity: 8 });
-      s.fx.light(land, { color: top ? '#E9E4D8' : '#8E5EC4', intensity: 10, duration: 0.4, distance: 2 });
+      s.fx.light(land, { color: top ? '#E9E4D8' : '#8E5EC4', intensity: 3.68, duration: 0.35, distance: 2 });
     });
-    sfx(s, 0.58, 'card_place', 0.35, 1.9);
-    // the little wobble of a coin settling
-    s.tl.to(coin.rotation, { z: 0.12, duration: 0.05, yoyo: true, repeat: 3, ease: 'sine.inOut' }, 0.58);
-    word(s, top ? 'TESTA. VIVI.' : 'CROCE.', { t: 0.59, w: 1.22, at: s.p(0.62, -0.72, 0.5), fill: top ? '#E9E4D8' : '#B68CE0', stroke: '#1A1220', hold: 0.38 });
-    s.drop(coin, 1.08, 0.18);
+    sfx(s, 0.58, 'card_place', 0.31, 1.94);
+    // The lower edge stays on the pedestal as the wobble damps away.
+    const roll = { f: 0 };
+    s.tl.to(roll, { f: 1, duration: 0.266, ease: 'none', onUpdate: () => {
+      const angle = 0.414 * (1 - roll.f) ** 2 * Math.sin(TAU * roll.f * 2.247);
+      coin.rotation.z = angle;
+      coin.position.y = land.y + R * Math.abs(Math.sin(angle));
+    } }, 0.58);
+    word(s, top ? 'TESTA. VIVI.' : 'CROCE.', { t: 0.597, w: 1.42, where: 'above', fill: top ? '#E9E4D8' : '#B68CE0', stroke: '#1A1220', hold: 0.23 });
+    s.drop(coin, 0.852, 0.172);
   },
 
   /* ── rares: two beats ────────────────────────────────────────────────── */
@@ -606,49 +609,191 @@ const SET: SignatureSet = {
     s.tl.fromTo(logo.obj.scale, { x: 1, y: 0.05, z: 1 }, { x: 1, y: 1, z: 1, duration: 0.24, ease: STEPS(6), immediateRender: false }, 0);
     s.at(0, () => {
       burst(s, { count: 26, at: s.p(0, 1.25, -0.3), spread: [0.7, 0.7, 0.05], velocity: { dir: [0, 1, 0], cone: 0.2, speed: [0.1, 0.4] }, life: [0.3, 0.6], size: [0.02, 0.035], color: ['#7FD8FF', '#F2B705'], shape: 'square', intensity: [1.6, 2.4] });
-      s.fx.light(s.p(0, 0.6, -0.3), { color: '#F2B705', intensity: 14, duration: 0.6, distance: 3 });
+      s.fx.light(s.p(0, 0.6, -0.3), { color: '#F2B705', intensity: 7.8, duration: 0.498, distance: 3 });
     });
     sfx(s, 0, 'vfx_mech', 0.3, 1.4);
-    s.drop(logo.obj, 0.5, 0.2);
+    s.drop(logo.obj, 0.432, 0.143);
     // beat 2: Butt Stallion
-    const a = floorAt(s, -1.5, 0.55, 0.32);
-    const b = floorAt(s, 1.55, 0.6, 0.32);
-    const pony = sprite(s, { w: 0.75, at: a, blend: 'alpha', opacity: 0, draw: drawPony });
-    s.tl.to(pony.mat, { opacity: 1, duration: 0.06 }, 0.36);
-    s.tl.fromTo(pony.obj.position, { x: a.x, z: a.z }, { x: b.x, z: b.z, duration: 0.7, ease: 'none', immediateRender: false }, 0.36);
-    // a little gallop bounce
-    s.tl.fromTo(pony.obj.position, { y: a.y }, { y: a.y + 0.12, duration: 0.087, yoyo: true, repeat: 7, ease: 'sine.out', immediateRender: false }, 0.36);
-    s.tl.to(pony.mesh.rotation, { z: 0.12, duration: 0.087, yoyo: true, repeat: 7, ease: 'sine.inOut' }, 0.36);
-    [0.45, 0.62, 0.8, 0.96].forEach((t) => {
-      s.at(t, () => {
-        glint(s, pony.obj.position.clone().addScaledVector(s.up, 0.12), { color: '#E8FBFF', size: 0.28 });
-        motes(s, pony.obj.position, { color: ['#FFFFFF', '#BFEFFF', '#F3D9FF'], count: 6, spread: 0.15, shape: 'star' });
+    const distance = s.fit(2.954, 2.501);
+    const start = floorAt(s, -distance / 2, 0.596, 0);
+    const finish = floorAt(s, distance / 2, 0.596, 0);
+    const pony = upright(s, start);
+    const torso = new THREE.Group();
+    pony.add(torso);
+    const cut = parts(s, torso);
+    const opal = '*#8FB7F4', rose = '*#E06FB8', snow = '#AADAEF', violet = '*#8442B8';
+    const facet = s.fx.track(new THREE.DodecahedronGeometry(1));
+    const crystal = (color: string, x: number, y: number, z: number, w: number, h: number, depth: number, parent = torso) => {
+      const gem = cut.part(facet, color, [x, y, z], parent);
+      gem.scale.set(w, h, depth);
+      return gem;
+    };
+    crystal(opal, 0, 0, 0, 0.273, 0.126, 0.105);
+    crystal(snow, -0.162, 0.009, 0, 0.131, 0.122, 0.112);
+    crystal(snow, 0.156, -0.004, 0, 0.119, 0.137, 0.111);
+    const head = new THREE.Group();
+    torso.add(head);
+    head.position.set(0.126, 0.038, 0);
+    crystal(opal, 0.079, 0.091, 0, 0.095, 0.162, 0.075, head).rotation.z = -0.449;
+    crystal(snow, 0.142, 0.203, 0, 0.112, 0.094, 0.074, head);
+    crystal(opal, 0.222, 0.157, 0, 0.102, 0.058, 0.059, head).rotation.z = -0.672;
+    for (const sign of [-1, 1]) {
+      cut.rod(rose, [0.102, 0.238, sign * 0.038], [0.062, 0.358, sign * 0.059], 0.037, 0.001, head);
+      cut.ball('#2F2956', [0.179, 0.214, sign * 0.066], [0.021, 0.018, 0.011], head);
+      cut.ball('+#F0FCFF', [0.187, 0.217, sign * 0.077], [0.006, 0.006, 0.005], head);
+      cut.rod('*#E9DEBD', [0.209, 0.254, sign * 0.021], [0.349, 0.389, sign * 0.037], 0.026, 0.001, head);
+      for (let k = 0; k < 4; k++)
+        crystal(k % 2 ? rose : violet, 0.028 - k * 0.031, 0.229 - k * 0.046, sign * 0.027, 0.11, 0.041, 0.043, head).rotation.z = 0.396;
+    }
+    const tail = new THREE.Group();
+    torso.add(tail);
+    tail.position.set(-0.253, 0.058, 0);
+    for (let k = 0; k < 5; k++) {
+      const plume = crystal([violet, rose, opal][k % 3]!, -0.092 - k * 0.033, 0.02 - 0.028 * k, 0.009 * k, 0.136, 0.034, 0.041, tail);
+      plume.rotation.z = 0.084 * k;
+    }
+    const legs: { hip: THREE.Group; knee: THREE.Group; hoof: THREE.Group; forward: number; phase: number }[] = [];
+    const length = 0.18;
+    for (const forward of [-1, 1]) for (const side of [-1, 1]) {
+      const hip = new THREE.Group(), knee = new THREE.Group(), hoof = new THREE.Group();
+      torso.add(hip);
+      hip.position.set(0.157 * forward, -0.006, side * 0.059);
+      hip.add(knee);
+      knee.position.y = -length;
+      knee.add(hoof);
+      hoof.position.y = -length;
+      crystal(opal, 0, -0.072, 0, 0.057, 0.12, 0.05, hip);
+      cut.rod(snow, [0, -0.076, 0], [0, -length, 0], 0.041, 0.025, hip);
+      crystal(rose, 0, 0, 0, 0.031, 0.031, 0.033, knee);
+      cut.rod(opal, [0, 0, 0], [0, -length, 0], 0.024, 0.019, knee);
+      cut.rod(violet, [0.013, -0.022, 0], [0, 0.025, 0], 0.041, 0.024, hoof);
+      legs.push({ hip, knee, hoof, forward, phase: side === forward ? 0 : 0.5 });
+    }
+    // A diagonal pair touches down every 170 ms. Subtract the forward
+    // motion in stance, then solve the two segments to reach each hoof.
+    const run = { t: 0 };
+    const stride = 0.34, stance = 0.245, span = 0.71;
+    const half = distance / span * stride * stance * 0.5;
+    const trot = () => {
+      const phase = (run.t - 0.117) * span / stride;
+      const beat = phase * 4 * Math.PI;
+      const height = 0.313 - 0.034 * Math.cos(beat - 1.438);
+      torso.position.y = height;
+      pony.position.copy(start).lerp(finish, run.t);
+      head.rotation.z = 0.165 * Math.sin(beat - 0.231);
+      tail.rotation.z = 0.314 * Math.sin(beat - 1.13) - 0.037;
+      tail.rotation.y = Math.cos(beat * 0.5) * 0.234;
+      for (const leg of legs) {
+        const f = (phase + leg.phase + 1) % 1;
+        const swing = Math.max(0, (f - stance) / (1 - stance));
+        const dx = f <= stance ? half * (1 - 2 * f / stance) : -half * Math.cos(swing * Math.PI);
+        const dy = height - 0.028 - (leg.forward > 0 ? 0.162 : 0.106) * Math.sin(swing * Math.PI);
+        const bend = Math.acos(Math.min(1, Math.hypot(dx, dy) / (2 * length))) * leg.forward;
+        leg.hip.rotation.z = Math.atan2(dx, dy) + bend;
+        leg.knee.rotation.z = -2 * bend;
+        leg.hoof.rotation.z = -leg.hip.rotation.z + 2 * bend + Math.sin(swing * Math.PI) * -0.579;
+      }
+    };
+    trot();
+    popIn(s, pony, 0.265, 0.097, 1, 'power2.out');
+    s.tl.to(run, { t: 1, duration: span, ease: 'none', onUpdate: trot }, 0.269);
+    for (let i = 0; i < 4; i++) {
+      const foot = legs[i % 2]!.hoof;
+      s.at(0.353 + i * 0.17, () => {
+        const at = foot.getWorldPosition(new THREE.Vector3());
+        glint(s, at, { color: '#E8FBFF', size: 0.121, life: 0.123 });
+        motes(s, at, { color: ['#FFFFFF', '#BFEFFF', '#F3D9FF'], count: 3, spread: 0.06, shape: 'star', life: [0.134, 0.213], speed: [0.107, 0.306] });
       });
-    });
+    }
     sfx(s, 0.44, 'rarity_epic', 0.3, 1.6);
-    s.drop(pony.obj, 1.06, 0.06);
-    word(s, 'BUTT STALLION!', { t: 0.4, w: 1.2, at: s.p(0, -1.05, 0.4), fill: '#F2B705', stroke: '#2A1E00', skew: -0.1, hold: 0.45 });
+    s.drop(pony, 0.899, 0.118);
+    word(s, 'BUTT STALLION!', { t: 0.575, w: 1.376, where: 'above', fill: '#F2B705', stroke: '#2A1E00', skew: -0.1, hold: 0.356 });
   },
 
   // Spider-Man 2099 — his wrist-comm throws up the canon web of the Spider-Society; then the talons: three red rips across the air.
   'spider-man-2099': (s) => {
-    const at = s.p(-1.0, 0.3, 0.1);
-    const web = sprite(s, { w: 1.0, at, blend: 'add', opacity: 0, draw: drawCanonWeb(s.rng) });
-    s.tl.to(web.mat, { opacity: 0.95, duration: 0.1, ease: STEPS(3) }, 0);
-    s.tl.fromTo(web.obj.scale, { x: 0.2, y: 0.2, z: 0.2 }, { x: 1, y: 1, z: 1, duration: 0.18, ease: 'back.out(1.8)', immediateRender: false }, 0);
-    s.tl.to(web.mesh.rotation, { z: 0.6, duration: 0.6, ease: 'power1.out' }, 0);
+    const cx = s.fit(-1.114, -0.886);
+    const at = s.p(cx, 0.461, 0.133);
+    const wrist = rig(s, s.p(cx, -0.111, 0.142));
+    const m = parts(s, wrist);
+    const red = '*#DB1C35', blue = '*#123672', black = '*#0B1933';
+    m.rod(blue, [-0.073, -0.611, -0.053], [0.029, 0.195, -0.076], 0.197, 0.117);
+    for (let k = 0; k < 2; k++) {
+      const y = -0.217 + k * 0.227;
+      m.rod(black, [0.011, y - 0.074, -0.063], [0.017, y + 0.023, -0.064], 0.178, 0.16);
+      m.rod(red, [0.006, y - 0.056, -0.066], [0.016, y - 0.034, -0.065], 0.186, 0.179);
+    }
+    const dial = new THREE.Group();
+    wrist.add(dial);
+    dial.position.set(0, -0.13, 0.13);
+    const hex = (r: number, colour: string, z: number) => {
+      const points: [number, number][] = [];
+      for (let j = 0; j < 6; j++) points.push([r * Math.sin(j * TAU / 6), r * Math.cos(j * TAU / 6)]);
+      return m.cut(colour, [0, 0, z], points, 0.019, dial);
+    };
+    hex(0.251, '#59261B', 0);
+    hex(0.226, '*#F2A337', 0.024);
+    hex(0.186, black, 0.041);
+    const pulse = hex(0.145, '+#FC6930', 0.057);
+    hex(0.112, '#751F1F', 0.077);
+    m.ring('+#FCC56A', [0, 0, 0.088], 0.073, 0.005, dial);
+    dial.rotation.z = 0.486;
+    s.tl.to(dial.rotation, { z: -1.558, duration: 0.361, ease: STEPS(9) }, 0.039);
+    s.tl.to(pulse.scale, { x: 1.199, y: 1.199, duration: 0.095, yoyo: true, repeat: 3 }, 0.111);
+    popIn(s, wrist, 0, 0.128, s.fit(1.151, 0.94), 'power2.out');
+    for (let k = -1; k <= 1; k++) s.at(0.102 + 0.018 * (k + 1), () => {
+      const source = dial.localToWorld(new THREE.Vector3(0, 0, 0.12));
+      s.fx.beam(source, s.p(cx + k * 0.331, 0.327 + Math.abs(k) * 0.074, 0.148), { color: '#58A9FC', width: 0.009, duration: 0.415, intensity: 1.29, attack: 0.054 });
+    });
+    s.drop(wrist, 0.538, 0.154);
+    const web = sprite(s, { w: s.fit(1.132, 0.908), at, blend: 'add', opacity: 0, draw: drawCanonWeb(s.rng) });
+    s.tl.to(web.mat, { opacity: 1, duration: 0.1, ease: STEPS(3) }, 0.106);
+    s.tl.fromTo(web.obj.scale, { x: 0.2, y: 0.2, z: 0.2 }, { x: 1, y: 1, z: 1, duration: 0.18, ease: 'back.out(1.8)', immediateRender: false }, 0.099);
+    s.tl.to(web.mesh.rotation, { z: 0.264, duration: 0.6, ease: 'power1.out' }, 0);
     s.at(0.02, () => s.fx.light(at, { color: '#3F8CFF', intensity: 10, duration: 0.5, distance: 2.5 }));
-    sfx(s, 0, 'vfx_glitch', 0.3, 1.1);
     s.drop(web.obj, 0.5, 0.12);
-    // beat 2: talons
-    [0, 1, 2].forEach((i) => {
-      const t = 0.42 + i * 0.03;
-      s.at(t, () => s.fx.slash(s.p(0.82 + i * 0.12, 0.05 - i * 0.04, 0.25), { color: '#FF3B30', angle: -1.0, length: 1.3, width: 0.05, duration: 0.3, intensity: 3.2 }));
+    const claw = rig(s, s.center);
+    const talons = hand(s, claw, blue);
+    const plates = parts(s, talons.root);
+    talons.pose([0.389, 0.424, 0.437, 0.831], 0.142, 0.626);
+    plates.rod(blue, [0, -0.346, 0], [0, -0.102, 0], 0.118, 0.076);
+    plates.cut(red, [0, -0.04, -0.061], [[-0.108, 0.078], [-0.034, 0.03], [0, 0.097], [0.023, 0.031], [0.11, 0.089], [0.022, -0.04], [0, -0.121], [-0.024, -0.037]], 0.011);
+    const tips = talons.fingers.slice(0, 3).map((finger, i) => {
+      const holder = new THREE.Group();
+      finger.end.add(holder);
+      plates.rod(red, [0, -0.052, 0], [0, 0.071, 0.031], 0.039, 0.023, holder);
+      plates.rod('+#FB3831', [0, 0.062, 0.026], [0, 0.147, 0.132], 0.027, 0.001, holder);
+      const tip = new THREE.Group();
+      holder.add(tip);
+      tip.position.set(0, 0.147, 0.132);
+      holder.scale.y = 0.005;
+      s.tl.to(holder.scale, { y: 1, duration: 0.076, ease: 'power1.in' }, 0.264 + i * 0.016);
+      return tip;
     });
-    s.at(0.44, () => {
-      sparks(s, s.p(0.95, 0.0, 0.25), { color: ['#FF6A5A', '#FFFFFF'], count: 16, dir: dirOf(s, 1, -0.6), cone: 0.6, speed: [2, 4.5] });
-      s.fx.shake(0.14);
-    });
+    const sweep = { t: 0 };
+    const x = s.fit(1.134, 0.879);
+    const path = () => {
+      const t = sweep.t;
+      s.p(x - 0.245 + 0.368 * t, 0.758 - t * 1.126, 0.106 + 0.144 * Math.sin(Math.PI * t), claw.position);
+      talons.root.rotation.set(0.302, -2.585 - t * 0.612, -0.799 - 1.642 * t, 'ZXY');
+    };
+    path();
+    popIn(s, claw, 0.197, 0.139, s.fit(1.38, 1.082), 'power2.out');
+    s.tl.to(sweep, { t: 1, duration: 0.217, ease: 'power2.inOut', onUpdate: path }, 0.337);
+    for (const [i, tip] of tips.entries()) {
+      s.at(0.378 + 0.012 * i, () => {
+        const stop = s.fx.trail(tip, { color: '#FF1D36', width: 0.042, length: 10, intensity: 1.857 });
+        s.at(0.565 + 0.007 * i, () => stop(0.132));
+      });
+      const hit = new THREE.Vector3();
+      s.at(0.433 + i * 0.014, () => {
+        tip.getWorldPosition(hit);
+        sparks(s, hit, { color: ['#FF6A5A', '#FFFFFF'], count: 6, dir: dirOf(s, 1, -0.6), cone: 0.6, speed: [2, 4.5] });
+        if (i === 1) s.fx.shake(0.14);
+      });
+    }
+    s.tl.to(talons.root.rotation, { z: -1.244, x: -0.429, duration: 0.211, ease: 'sine.inOut' }, 0.563);
+    s.drop(claw, 0.736, 0.16);
     sfx(s, 0.42, 'vfx_slash', 0.4, 1.3);
     word(s, 'EVENTO CANONICO', { t: 0.5, w: 1.3, where: 'below', fill: '#FFFFFF', stroke: '#0D2B6B', halo: '#E53935', font: 'mono', hold: 0.42 });
   },
@@ -670,15 +815,22 @@ const SET: SignatureSet = {
       drops.push(d);
     }
     drops.forEach((d) => s.drop(d, 0.34, 0.03));
-    const puddle = prop(s, new THREE.SphereGeometry(0.3, 24, 12), chrome, pool);
+    const puddle = prop(s, new THREE.SphereGeometry(0.3, 24, 12), s.fx.track(chrome.clone()), pool);
     puddle.scale.set(0.01, 0.01, 0.01);
     s.tl.to(puddle.scale, { x: 1, y: 0.1, z: 1, duration: 0.14, ease: 'back.out(2)' }, 0.28);
     s.at(0.3, () => glint(s, pool.clone().setY(pool.y + 0.05), { color: '#FFFFFF', size: 0.26 }));
     sfx(s, 0.28, 'vfx_mech', 0.3, 0.7);
     // beat 2: the blade
     const bladeG = upright(s, pool);
-    const blade = prop(s, shapeGeo(BLADE, 0.03, 0.006), chrome, undefined, bladeG);
+    const blade = prop(s, shapeGeo(BLADE, 0.03, 0.006), s.fx.track(chrome.clone()), undefined, bladeG);
     blade.geometry.translate(0, 0.36, 0);
+    const fluid = parts(s, bladeG);
+    for (let k = 0; k < 7; k++) {
+      const t = TAU * k / 7;
+      const x = Math.cos(t), z = Math.sin(t);
+      fluid.rod('*#B4CEE5', [x * 0.073, 0.027, z * 0.073], [0, 0.313 + k * 0.039, 0], 0.039, 0.002);
+    }
+    fluid.rod('*#ECFAFF', [-0.037, 0.144, 0.027], [-0.001, 0.714, 0.01], 0.009, 0.001);
     bladeG.scale.set(1.7, 0.01, 1.7);
     s.tl.to(bladeG.scale, { y: 1.8, duration: 0.1, ease: 'power4.out' }, 0.42);
     s.at(0.5, () => {
@@ -690,11 +842,30 @@ const SET: SignatureSet = {
     s.tl.to(puddle.scale, { x: 0.01, z: 0.01, duration: 0.16, ease: 'power2.in' }, 0.86);
     s.drop(bladeG, 0.9, 0.04);
     s.drop(puddle, 1.02, 0.06);
-    const fing = sprite(s, { w: 0.45, aspect: 1.4, at: s.p(-0.85, 0.2, 0.3), blend: 'alpha', opacity: 0, draw: drawFinger });
-    fing.mesh.geometry.translate(0, 0.2, 0);
-    s.tl.to(fing.mat, { opacity: 1, duration: 0.06 }, 0.5);
-    s.tl.fromTo(fing.mesh.rotation, { z: -0.3 }, { z: 0.3, duration: 0.09, yoyo: true, repeat: 4, ease: 'sine.inOut', immediateRender: false }, 0.52);
-    s.drop(fing.obj, 0.98, 0.14);
+    const finger = rig(s, s.p(s.fit(-1.053, -0.909), -0.286, 0.136));
+    const alloy = hand(s, finger, '*#B6CFDE', '*#F2FBFF');
+    const steel = parts(s, alloy.root);
+    alloy.pose([0.019, 0.936, 0.983, 0.964], 0.023, 0.99);
+    steel.rod('*#93ACCB', [0, -0.413, -0.02], [0, -0.152, -0.012], 0.133, 0.094);
+    for (let k = 0; k < 7; k++) {
+      const angle = k * TAU / 7;
+      const x = Math.sin(angle), z = Math.cos(angle);
+      const drip = steel.ball('*#D6EDFA', [0.105 * x, -0.314, 0.096 * z], [0.033, 0.126, 0.033]);
+      s.tl.to(drip.position, { y: -0.136, duration: 0.212, ease: 'power2.out' }, 0.414 + 0.019 * k);
+      s.tl.to(drip.scale, { y: 0.017, duration: 0.177, ease: 'sine.inOut' }, 0.494 + 0.014 * k);
+    }
+    alloy.root.rotation.set(-0.15, 2.337, 0.141, 'ZXY');
+    popIn(s, finger, 0.341, 0.154, s.fit(1.912, 1.582), 'power2.out');
+    const level = s.p(s.fit(-1.053, -0.91), 0.021, 0.127);
+    s.tl.to(finger.position, { x: level.x, y: level.y, z: level.z, duration: 0.181, ease: 'power1.out' }, 0.35);
+    const index = alloy.fingers[0]!;
+    s.tl.to(alloy.root.rotation, { z: -0.124, y: 2.762, duration: 0.142, ease: 'sine.inOut' }, 0.434);
+    index.base.rotation.z = -0.397;
+    s.tl.to(index.base.rotation, { z: 0.362, duration: 0.092, repeat: 3, yoyo: true, ease: 'sine.inOut' }, 0.531);
+    for (let i = 0; i < 2; i++) s.at(0.623 + 0.184 * i, () => {
+      glint(s, index.end.getWorldPosition(new THREE.Vector3()), { color: '#BDEBFF', size: 0.177 });
+    });
+    s.drop(finger, 0.897, 0.111);
   },
 
   /* ── epics: small set pieces ─────────────────────────────────────────── */
@@ -702,10 +873,61 @@ const SET: SignatureSet = {
   // Shigaraki — five fingers press the stone: Decay. The disc cracks out from the handprint, the stone turns to dust that climbs into the air, GAME OVER.
   'tomura-shigaraki': (s) => {
     const at = floorAt(s, -0.62, 0.42, 0.016);
-    const hand = sprite(s, { w: 1.1, at, floor: true, blend: 'alpha', opacity: 0, draw: drawDecayHand });
-    hand.mesh.rotation.z = -0.5;
-    s.tl.to(hand.mat, { opacity: 1, duration: 0.08 }, 0);
-    s.tl.fromTo(hand.obj.scale, { x: 1.25, y: 1.25, z: 1.25 }, { x: 1, y: 1, z: 1, duration: 0.14, ease: 'power3.in', immediateRender: false }, 0);
+    const mark = sprite(s, { w: 1.1, at, floor: true, blend: 'alpha', opacity: 0, draw: drawDecayHand });
+    mark.mesh.rotation.z = -0.5;
+    s.tl.to(mark.mat, { opacity: 1, duration: 0.051 }, 0.131);
+    const palm = miniature(s, at);
+    const fwd = s.toCam.clone().setY(0).normalize();
+    const down = new THREE.Vector3(0, -1, 0);
+    const side = new THREE.Vector3().crossVectors(fwd, down);
+    palm.carrier.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, fwd, down));
+    palm.carrier.scale.setScalar(1.775);
+    const touch = hand(s, palm.pivot, '#AD9994', '#362232');
+    touch.pose(0, 0.234, 0);
+    palm.rod('#A7958E', [0, -0.468, -0.216], [0, -0.211, -0.012], 0.095, 0.089);
+    palm.rod('#322833', [0, -0.491, -0.234], [0, -0.349, -0.125], 0.127, 0.113);
+    palm.rod('*#B57847', [0, -0.354, -0.13], [0, -0.323, -0.106], 0.111);
+    palm.pivot.rotation.set(0.411, -0.448, -0.514, 'ZXY');
+    palm.pivot.position.set(-0.233, -0.153, -0.769);
+    palm.show(0, 0.57, 0.079);
+    s.tl.to(palm.pivot.position, { x: 0, z: -0.069, duration: 0.126, ease: 'power2.in' }, 0);
+    s.tl.to(palm.pivot.rotation, { x: 0, y: 0, duration: 0.126, ease: 'power1.in' }, 0);
+    // Flatten each finger to its own pad height. The thumb lands last.
+    [...touch.fingers, touch.thumb].forEach(({ base, joints, end }, i) => {
+      const t = 0.099 + i * 0.01;
+      const length = [0.269, 0.286, 0.264, 0.199, 0.194][i]!;
+      const r = [0.026, 0.026, 0.025, 0.023, 0.036][i]!;
+      const bend = Math.asin((0.069 - base.position.z - r) / length);
+      const spread = i === 4 ? 1.174 : base.rotation.z;
+      base.rotation.set(-0.406, 0, spread, 'ZXY');
+      if (i === 4) joints[1]!.rotation.x = 0;
+      s.tl.to(base.rotation, { x: bend, duration: 0.093, ease: 'power2.in' }, t - 0.093);
+      s.at(Math.max(0.126, t), () => {
+        const p = end.getWorldPosition(new THREE.Vector3()).setY(at.y + 0.013);
+        s.fx.sphere(p, { radius: 0.073, duration: 0.17, color: '#CC1E27', grow: 0.037, intensity: 1.6 });
+      });
+      s.tl.to(base.rotation, { x: 1.074, duration: 0.196, ease: 'sine.inOut' }, 0.303 + 0.024 * i);
+      s.tl.to(joints[1]!.rotation, { x: 1.334, duration: 0.15 }, 0.357 + 0.021 * i);
+    });
+    s.tl.to(palm.pivot.position, { x: -0.134, y: -0.012, z: -0.818, duration: 0.436, ease: 'power1.in' }, 0.234);
+    s.tl.to(palm.pivot.rotation, { x: -0.965, y: -0.807, z: 0.387, duration: 0.375 }, 0.299);
+    const mosaic = miniature(s, at);
+    mosaic.carrier.quaternion.copy(palm.carrier.quaternion);
+    for (let i = 0; i < 17; i++) {
+      const angle = Math.PI * 2 * i / 17;
+      const a = angle + Math.PI * 2 / 17;
+      const x = 0.353 * Math.cos(angle), y = 0.353 * Math.sin(angle);
+      const start = 0.151 + (1 + Math.cos(a)) * 0.084;
+      const slab = mosaic.cut(i % 3 ? '#6A6470' : '#9D8F87', [x, y, -0.009],
+        [[-0.21, -0.026], [0.169, -0.097], [0.244, 0.005], [0.144, 0.089], [-0.16, 0.041]], 0.043);
+      slab.rotation.z = angle;
+      slab.visible = false;
+      s.tl.set(slab, { visible: true }, start);
+      s.tl.to(slab.position, { x: x * 2.44, y: y * 2.44, z: -0.796 - (i % 5) * 0.152, duration: 0.438, ease: 'power2.in' }, start);
+      s.tl.to(slab.rotation, { x: 2.212 * Math.sin(a), z: angle + 1.573, duration: 0.384 }, start);
+      s.tl.to(slab.scale, { x: 0.037, y: 0.012, z: 0.037, duration: 0.368, ease: 'power1.in' }, start + 0.046);
+    }
+    s.drop(mosaic.carrier, 0.664, 0.138);
     sfx(s, 0.12, 'card_place', 0.4, 0.55);
     s.at(0.14, () => {
       s.fx.crack(at, { color: '#A3121E', radius: 1.4, duration: 0.95, intensity: 1.2, scale: 7 });
@@ -738,7 +960,7 @@ const SET: SignatureSet = {
     sfx(s, 0.3, 'vfx_shadow', 0.3, 1.4);
     // the slab-side table slabs shiver once
     s.at(0.2, () => flakes(s, s.p(-0.5, 0.6, 0), { shape: 'square', color: ['#9DB0C2', '#C9D2DA'], count: 12, spread: [0.4, 0.3, 0.1], speed: [0.2, 0.6], gravity: -0.3, life: [0.7, 1.0] }));
-    s.drop(hand.obj, 0.78, 0.2);
+    s.drop(mark.obj, 0.78, 0.2);
     // GAME OVER, in the corrupted UI of the game he thinks the world is
     const go = emblem(
       s,
@@ -758,13 +980,84 @@ const SET: SignatureSet = {
     s.tl.fromTo(sw.obj.scale, { x: 0.6, y: 0.6, z: 1 }, { x: 1.08, y: 1.08, z: 1, duration: 0.22, ease: STEPS(4), immediateRender: false }, 0);
     s.tl.to(sw.obj.scale, { x: 0.94, y: 0.94, duration: 0.12, yoyo: true, repeat: 3, ease: STEPS(2) }, 0.24);
     s.at(0.02, () => {
-      s.fx.light(s.p(0, 0.3, -0.4), { color: '#C8102E', intensity: 22, attack: 0.1, duration: 0.9, distance: 5 });
+      s.fx.light(s.p(0, 0.3, -0.4), { color: '#C8102E', intensity: 13.716, attack: 0.1, duration: 0.9, distance: 5 });
       s.fx.shake(0.1);
     });
     s.at(0.36, () => s.fx.shake(0.12));
     s.at(0.6, () => s.fx.shake(0.1));
     sfx(s, 0, 'mythic_void', 0.35, 0.7);
     s.drop(sw.obj, 1.0, 0.2);
+    // The rolling damage counter stops at one. A pixel heart comes
+    // together as the three drums reverse on the prayer cue.
+    const calm = s.ctx.sm.rig.calm;
+    const counter = miniature(s, s.p(s.fit(-1.086, -0.812), 0.181, 0.094));
+    counter.carrier.scale.setScalar(s.fit(1.11, 0.877));
+    counter.box('#E2DBDF', [0, 0, -0.101], [0.628, 0.397, 0.099]);
+    counter.box('#120B1B', [0, 0, -0.024], [0.597, 0.369, 0.074]);
+    counter.print((c, w, h) => {
+      text(c, 'HP', { x: w / 2, y: h / 2, size: h * 0.921, font: 'mono', weight: 900, fill: '#FFDFDA' });
+    }, [-0.168, 0.109, 0.162], 0.196, 0.093);
+    // Only the curved viewing window is exposed. Feed a strip of
+    // numbers through it, so the off-screen digits never protrude.
+    const strip = canvasTex(s, (c, w) => {
+      c.fillStyle = '#09060C'; c.fillRect(0, 0, w, w * 10);
+      for (let i = 0; i < 10; i++)
+        text(c, String(i), { x: w / 2, y: w * (0.517 + i), size: w * 0.937, font: 'mono', weight: 900, fill: '#F6EFF1' });
+    }, 128, 10);
+    const numbers = spriteMat(s, strip, { blend: 'alpha' });
+    for (let i = 0; i < 3; i++) {
+      const geo = new THREE.PlaneGeometry(0.144, 0.153, 1, 8);
+      const pos = geo.getAttribute('position');
+      const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
+      uv.setUsage(THREE.DynamicDrawUsage);
+      const drum = counter.part(geo, numbers, [-0.174 + i * 0.174, -0.047, 0.127]);
+      drum.renderOrder = 29;
+      for (let k = 0; k < pos.count; k++) pos.setZ(k, 0.021 * Math.sin((k >> 1) * Math.PI / 8));
+      const n = [1, 4, 9][i]!;
+      const roll = { digit: n };
+      const tick = () => {
+        for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (roll.digit + (k >> 1) / 8) * 0.1);
+        uv.needsUpdate = true;
+      };
+      tick();
+      s.tl.to(roll, { digit: i === 2 ? 1 : 0, duration: 0.246 + i * 0.071, ease: STEPS(calm ? 3 : n + 4), onUpdate: tick }, 0.127 + 0.057 * (2 - i));
+      s.tl.to(roll, { digit: n, duration: 0.163 + 0.036 * i, ease: 'power2.out', onUpdate: tick }, 0.722);
+    }
+    for (const d of [-1, 1]) {
+      counter.box('#150F1C', [0, d > 0 ? 0.104 : -0.15, 0.144], [0.566, d > 0 ? 0.143 : 0.047, 0.023]);
+      counter.box('#F1EDE5', [0, -0.047 + 0.083 * d, 0.159], [0.541, 0.011, 0.017]);
+    }
+    const health = new THREE.Group();
+    counter.pivot.add(health);
+    health.position.set(0.019, 0.102, 0.174);
+    counter.box('+#EE2F48', [0.122, 0, 0], [0.244, 0.034, 0.009], health);
+    s.tl.to(health.scale, { x: 0.058, duration: 0.374, ease: STEPS(8) }, 0.141);
+    s.tl.to(health.scale, { x: 1, duration: 0.19, ease: STEPS(5) }, 0.714);
+    counter.show(0.017, 0.953, 0.118);
+    const heart = miniature(s, s.p(s.fit(1.021, 0.798), 0.161, 0.163));
+    heart.carrier.scale.setScalar(s.fit(1.04, 0.862));
+    const pixels = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+    let n = 0;
+    for (const [j, line] of pixels.entries()) {
+      for (let k = 0; k < line.length; k++) {
+        if (line[k] !== '#') continue;
+        const x = (k - 3) * 0.086;
+        const y = (2.5 - j) * 0.086;
+        const px = heart.box(j === 1 && (k === 1 || k === 2) ? '#FFF3D6' : '#C31126', [x, y, 0], [0.084, 0.084, 0.116]);
+        const light = heart.box('#EEA340', [x, y, 0.067], [0.069, 0.069, 0.013]);
+        light.visible = false;
+        const a = n * 2.419;
+        const z = n % 3 * 0.061;
+        const t = 0.233 + (n % 11) * 0.019;
+        s.tl.fromTo(px.position, { x: 0.471 * Math.cos(a), y: 1.074 * Math.sin(a), z: -z },
+          { x, y, z: 0, duration: 0.261, ease: STEPS(calm ? 4 : 9) }, t);
+        s.tl.fromTo(px.rotation, { z: a % 2, y: 1.31 }, { z: 0, y: 0, duration: 0.247 }, t);
+        s.tl.set(light, { visible: true }, 0.718 + 0.016 * (5 - j));
+        n++;
+      }
+    }
+    heart.show(0.102, 0.942, 0.194);
+    s.tl.to(heart.pivot.scale, { x: 1.24, y: 1.24, duration: 0.086, yoyo: true, repeat: 1, ease: 'sine.inOut' }, 0.714);
     // red static flecks
     burst(s, { count: 30, at: s.p(0, 0.3, -0.4), spread: [1.4, 1.0, 0.1], velocity: { dir: [0, 1, 0], cone: Math.PI, speed: [0.05, 0.25] }, life: [0.1, 0.25], size: [0.02, 0.04], color: ['#FF2A3A', '#1A0508', '#FFFFFF'], shape: 'square', intensity: [1.4, 2.4], delay: [0, 0.8] });
     emblem(s, drawEBText(['YOU CANNOT GRASP THE TRUE', "FORM OF GIYGAS' ATTACK!"]), {
@@ -772,7 +1065,7 @@ const SET: SignatureSet = {
       w: 1.75,
       aspect: 0.27,
       px: 512,
-      at: s.p(0, -1.05, 0.35),
+      at: s.p(0, -0.97, 0.35),
       blend: 'alpha',
       pop: 0.06,
       ease: STEPS(2),
@@ -781,7 +1074,7 @@ const SET: SignatureSet = {
     sfx(s, 0.16, 'ui_click', 0.4, 0.7);
     // ...and the only answer: pray (a soft rise of golden light)
     s.at(0.7, () => motes(s, s.p(0, -0.5, 0.2), { color: ['#FFE9A8', '#FFFFFF'], count: 18, spread: [0.6, 0.2, 0.2], speed: [0.4, 1.0], gravity: -0.6, shape: 'star' }));
-    word(s, 'PREGA.', { t: 0.72, w: 0.65, at: s.p(0.9, 0.85, 0.2), fill: '#FFF4D0', stroke: '#1A0508', hold: 0.3 });
+    word(s, 'PREGA.', { t: 0.72, w: 0.65, at: s.p(s.fit(1.022, 0.817), 0.756, 0.203), fill: '#FFF4D0', stroke: '#1A0508', hold: 0.3 });
   },
 
   // G-Man — time stops: his briefcase sets down beside the slab, a door of pure light swings open in the void... "Rise and shine, Mr. Freeman."
@@ -843,20 +1136,37 @@ const SET: SignatureSet = {
       cols.push(r.obj);
     }
     s.at(0, () => s.fx.light(s.p(0, 0.5, -0.4), { color: '#00E676', intensity: 14, attack: 0.15, duration: 0.9, distance: 4 }));
-    sfx(s, 0, 'vfx_glitch', 0.3, 0.75);
     // the copies multiply
-    const shadesGeo = shapeGeo(SMITH_SHADES, 0.012, 0.003);
-    const black = solidMat(s, '#101412', { metal: 0.9, rough: 0.08, emissive: '#00B85E', emissiveIntensity: 0.12 });
+    const lens = s.fx.track(shapeGeo(SMITH_LENS, 0.009, 0.002));
     const spots: [number, number, number][] = [
-      [0, 0.38, 0.12], [-0.95, 0.55, 0.0], [0.95, 0.5, 0.0], [-0.65, -0.35, 0.2], [0.7, -0.3, 0.2], [-1.35, 0.05, -0.1], [1.35, 0.1, -0.1],
+      [0, 1.03, -0.07], [-0.99, 0.59, 0.0], [1.01, 0.55, 0.0], [-0.92, -0.42, 0.12], [0.94, -0.38, 0.12],
+      [-1.4, 0.08, -0.23], [1.4, 0.04, -0.23],
     ];
-    spots.forEach(([x, y, z], i) => {
+    spots.forEach(([side, y, z], i) => {
+      const x = side * s.fit(1, i > 4 ? 0.737 : 0.875);
       const g = rig(s, s.p(x, y, z));
-      prop(s, shadesGeo, black, undefined, g);
-      g.scale.setScalar(i === 0 ? 1.5 : 2.2);
+      const m = parts(s, g);
+      const glass = solidMat(s, '#0B1C16', { metal: 0.68, rough: 0.12, emissive: '#063A2D', emissiveIntensity: 0.39 });
+      const scale = s.fit(i === 0 ? 2.43 : 2.18, i === 0 ? 2.06 : 1.66);
       const t = 0.16 + i * 0.07;
-      popIn(s, g, t, 0.06, i === 0 ? 1.5 : 2.2, STEPS(2));
-      s.at(t, () => glint(s, s.p(x + 0.18, y + 0.03, z + 0.05), { color: '#B9FFD6', size: i === 0 ? 0.3 : 0.2 }));
+      m.rod('*#B5D9C3', [-0.036, 0.017, 0], [0.036, 0.017, 0], 0.008);
+      for (const dir of [-1, 1]) {
+        const half = new THREE.Group();
+        g.add(half);
+        half.scale.x = dir;
+        half.rotation.y = 0.17 * dir;
+        m.part(lens, glass, [0.104, 0, 0], half);
+        m.rod('*#8CD4A9', [0.026, 0.034, 0], [0.19, 0.043, 0], 0.006, 0.006, half);
+        m.rod('*#728F86', [0.184, 0.03, 0], [0.18, 0.017, -0.256], 0.009, 0.006, half);
+        m.rod('*#333F36', [0.18, 0.017, -0.256], [0.175, -0.045, -0.308], 0.008, 0.006, half);
+        m.rod('+#779D8A', [0.116, -0.02, 0.008], [0.14, 0.031, 0.008], 0.006, 0.003, half);
+        m.rod('+#62A182', [0.131, -0.02, 0.008], [0.155, 0.031, 0.008], 0.002, 0.002, half);
+      }
+      g.rotation.y = Math.sign(side) * 0.83;
+      s.tl.to(g.rotation, { y: -Math.sign(side) * 0.25, x: -0.14, duration: 0.22, ease: STEPS(5) }, t);
+      popIn(s, g, t, 0.092, scale, STEPS(3));
+      s.at(t + 0.075, () => glint(s, g.localToWorld(new THREE.Vector3(0.135, 0.029, 0.018)),
+        { color: '#B9FFD6', size: i === 0 ? 0.27 : 0.16 }));
       if (i % 2 === 1) sfx(s, t, 'stat_tick', 0.3, 0.8 + i * 0.05);
       s.drop(g, 0.92 + i * 0.015, 0.14);
     });

@@ -24,7 +24,7 @@ Requisiti:
 ## Come si gioca
 
 1. **Modificatore di match**: all'inizio esce a sorte uno tra Standard, Overdrive Finale, Cult Chaos e Sinergia Doppia.
-2. Nel **draft** si alternano 14 estrazioni. Il piedistallo rivela il personaggio con la sua entrata. Le 535 schede Cult, Rare ed Epic combinano 12 archetipi con firme personali come il cappello di Luffy o la scatola di Snake. Le 67 schede Mythic prevedono una cinematica, saltabile con un clic o Spazio. Il giocatore di turno sceglie uno slot libero consultando il fascicolo del personaggio.
+2. Nel **draft** si alternano 14 estrazioni. Ogni carta ha un ingresso personale sul piedistallo. Le 165 Cult si presentano con un gesto breve, le 206 Rare aggiungono una seconda azione e le 164 Epic si aprono con un prologo in 3D. Le 67 Mythic hanno una cinematica dedicata. Si può saltare l'ingresso con un clic o con Spazio. Il giocatore di turno sceglie uno slot libero consultando il fascicolo del personaggio.
    - **Reroll ×1**: scarta la lastra estratta e ne pesca un'altra.
    - **Sinergie**: due o più personaggi con un tag in comune sono collegati da filamenti luminosi e ricevono un bonus.
 3. Nel **Final Swap** ciascun giocatore può scambiare due dei suoi slot una volta, oppure passare. Chi ha pescato per primo decide per ultimo e vede la mossa avversaria. Le statistiche restano nascoste fino allo scontro.
@@ -59,9 +59,15 @@ L’ingranaggio apre le impostazioni anche durante un duello e mette in pausa la
 | `?autoplay&speed=4&skip&seed=7` | partita dimostrativa CPU vs CPU (velocità 0.25–8, salto delle entrate, mazzo riproducibile) |
 | `?seed=1234` | mazzo riproducibile |
 | `?flow=0` | disattiva il campo locale di velocità e calore su WebGPU desktop mantenendo la simulazione delle particelle |
-| `?lab` | FX Lab: `&id=<personaggio>`, `&arch=<archetipo>`, `&cine=<cinematica>`, `&step` per la cattura headless |
+| `?lab` | Nel laboratorio `&id=barbanera` ripete l'ingresso di Barbanera. Usa `&arch=<archetipo>` per il movimento di base, `&cine=<cinematica>` per una cinematica, `&clean` per nascondere i comandi, `&nomusic` per isolare gli effetti sonori o `&step` per la cattura fotogramma per fotogramma |
 
 L'**Archive Gallery**, dal menu del titolo, permette di sfogliare tutto il roster e riprodurre l'entrata di ogni personaggio sul tavolo.
+
+Le 165 Cult, 206 Rare e 164 Epiche hanno ciascuna una coreografia in [entrances](src/vfx/entrances) e una mossa caratteristica in [signatures](src/vfx/signatures/sets). Le prime due rarità proiettano una sagoma di luce sullo sfondo. Le Epiche aprono con un oggetto animato in 3D e uno scenario a più piani. Le Mitiche seguono la propria regia separata.
+
+La [guida agli ingressi](docs/INGRESSI.md) spiega come sincronizzare un gesto, un oggetto e il suo suono, con esempi di Izuku Midoriya e The Boss e i comandi per provarli su entrambi i renderer.
+
+Per ritoccare una carta, cerca il suo ID in `cult.ts`, `rare.ts` o `epic.ts`. I tempi nella coreografia sono in centesimi di secondo. `reveal` segna la comparsa della lastra e `sig` l'inizio della mossa caratteristica. Il prologo di un'Epica sposta entrambi i punti di sincronizzazione. Sagome e sorgenti luminose si disegnano in [scenery.ts](src/vfx/entrances/epic/scenery.ts) e [stage.ts](src/vfx/entrances/stage.ts). Per rivedere il risultato usa per esempio `?lab&id=ellie-williams&nomusic`, `?lab&id=giyu-tomioka&nomusic` o `?lab&id=barbanera&nomusic`.
 
 Il primo tocco, clic o comando da tastiera attiva l'audio. Effetti e musica hanno interruttori e volumi indipendenti, salvati nel browser. Il silenzio generale resta attivo mentre regoli effetti e musica. Riattivando un canale portato a zero, il volume riparte dal 50%.
 
@@ -84,7 +90,8 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `audit` | verifica che ritratti e SFX siano locali al 100% e decodificabili. Controlla anche che ogni chiave SFX usata nel codice esista nel manifest, che ogni clip abbia i crediti e che ogni ritratto abbia la sua fonte |
 | `fetch:portraits` / `fetch:sfx` | scaricano e validano gli asset dalle fonti già scoperte con Firecrawl (`scripts/*-sources.json`). Con `FIRECRAWL_API_KEY` impostata, `fetch:portraits` risolve anche le voci che hanno solo la pagina wiki. I ritratti che il gioco usa li fa lo studio (`scripts/portraits/README.md`) |
 | `fx:snap` / `fx:audit` | cattura headless e audit di contratto delle entrate, dal FX Lab |
-| `fx:audit:roster` | gioca l'entrata di tutti i personaggi (archetipo + firma, o cinematica) e controlla il contratto a fine animazione e dopo uno skip; `--shots 0.7` salva un fotogramma per entrata |
+| `test:entrances` | controlla copertura, sequenze di movimento e suono, inquadrature, prologhi, firme, maschere di luce, fondali, registrazioni e crediti senza avviare il browser |
+| `fx:audit:roster` | verifica il ripristino del tavolo a fine ingresso e dopo il salto. `--personal` prova le 535 carte da Cult a Epica e controlla ogni evento degli oggetti. `--audio` verifica anche le voci e `--hz 30` cambia il passo della simulazione. `--skip-at 0.16,0.72` prova due interruzioni, `--shots 0.2,0.6` salva due fotogrammi. Sono disponibili anche `--phone`, `--calm`, `--gpu` per WebGPU e `--native-gl` per WebGL2 col driver del browser |
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
 | `test:audio` | verifica nel browser la decodifica dei campioni, il mixer, la pausa, le transizioni e i temi locali con le anteprime esterne bloccate. Usa il dev server e accetta `--base` |
 | `test:settings` | verifica il pannello su desktop e telefono, la tastiera, il salvataggio e il ripristino per scheda. Usa il dev server e accetta `--base` |
@@ -119,7 +126,13 @@ src/
   config/            categorie, sinergie, rarità, manifest SFX
   data/              roster.json (602 schede) + tipi e helper
   engine/            renderer WebGPU/WebGL2 e post, scena e tavolo, rig camera, lastre, audio
-  vfx/               particelle, luci e shake, 12 archetipi, firme per personaggio e cinematiche mythic
+  vfx/               particelle, luci, 12 archetipi di riserva e cinematiche mythic
+    entrances/       movimenti di carta e camera, scenari, effetti e suoni personali
+      foley.ts       suoni degli oggetti, dal fruscio della carta agli zoccoli
+      instruments.ts pianoforte, arpa, carillon, campanella, chitarra e flauto
+      recordings.ts  campioni locali, varianti e livelli del mix
+      epic/          prologhi 3D, meccanismi articolati e tessuti
+    signatures/      oggetti di scena ed effetti che accompagnano la carta
   game/              state machine, regole, sinergie, CPU, showdown, regia del match, lockstep online
   ui/                HUD editoriale, galleria e lobby online
   net/               protocollo online condiviso, RelayClient (browser), OnlineSession (stanza vista dal gioco)
@@ -138,6 +151,7 @@ scripts/             pipeline asset, audit, test headless e test del relay
 
 ## Asset e crediti
 
+- Le 535 entrate personali usano [121 campioni CC0 e i relativi crediti](docs/INGRESSI.md#suono-e-fonti). I WAV sono in `public/assets/entrances`.
 - Gli [effetti sonori](public/assets/sfx/CREDITS.md) usano campioni di Mixkit, Freesound, Kenney e altre raccolte. Le [sette registrazioni di Tra due mondi](public/assets/cinematics/golden-void/CREDITS.md) si caricano solo per la sequenza dedicata.
 - La [musica locale](public/assets/music/CREDITS.md) comprende cinque tracce per le fasi di gioco e quattordici temi di riserva. Per ogni personaggio il gioco cerca prima un brano personalizzato, poi l'anteprima iTunes indicata in `src/data/themes.json`. Se manca o tarda ad arrivare, usa il tema locale associato.
 - **Ritratti**: immagini di personaggi protetti da copyright, © dei rispettivi titolari, prese da wiki pubbliche. La fonte di ogni ritratto è in [`public/assets/portraits/SOURCES.md`](public/assets/portraits/SOURCES.md). Questo è un progetto di fan, non commerciale: sostituisci i ritratti con immagini licenziate prima di qualsiasi distribuzione pubblica.

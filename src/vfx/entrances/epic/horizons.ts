@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { starShape } from '../../signatures/kit';
-import { view, silk, wire, blade, fire, orbit, scatter, pulse, bolt, sound, dial, fan } from '../score';
+import { view, foley, silk, wire, blade, fire, orbit, scatter, pulse, bolt, sound, dial, fan } from '../score';
 import { act, type Openings } from './rig';
 
 export const horizons: Openings = {
@@ -29,7 +29,9 @@ export const horizons: Openings = {
     spark(pod.root, 61, [0, -17, 66], '#DA48F3', 0.49);
     turn(pod.mount, 60, 32, [13, 65, 27]);
     move(pod.mount, 64, 49, [188, 131, -124], 'power2.in');
-  }, sound(11, 'mythic_charge', 1.17, 0.21), sound(63, 'mythic_laser', 0.67),
+  },
+    foley(10, 'servo', 6, 0.23, 0.17), foley(34, 'chip', -4, 0.14, 0.31), foley(64, 'ray', 1, 0.22, 0.31, -0.41),
+    sound(11, 'mythic_charge', 1.17, 0.21), sound(63, 'mythic_laser', 0.67),
     dial(24, 'sight', [-111, 58, -63], 104, '#64FC93', -65, 4),
     wire(62, 15, '#E93CFC', 4, [28, 8, 48], [-110, 59, -57]), scatter(74, 'dot', [-107, 58, -65], 30, '#83FCAF', 18, 340)),
 
@@ -56,7 +58,9 @@ export const horizons: Openings = {
     turn(fan.mount, 57, 19, [-12, -43, -37], 'power3.in');
     move(fan.mount, 61, 43, [-146, 6, -99], 'power1.out');
     trail(group(fan.root, [0, 82, 0]), 52, 114, '#D10D2D', 8);
-  }, sound(9, 'mythic_wings', 0.96), sound(47, 'vfx_lightning', 1.28), sound(69, 'vfx_flame', 0.96),
+  },
+    foley(12, 'cloth', -6, 0.32, -0.31, 0.24), foley(48, 'gust', -8, 0.24, 0.32, -0.41), foley(70, 'fire', -5, 0.27),
+    sound(9, 'mythic_wings', 0.96), sound(47, 'vfx_lightning', 1.28), sound(69, 'vfx_flame', 0.96),
     bolt(38, [187, 51, 0], [4, 12, 12], 'ice'), pulse(46, [0, 12, 8], 81, 'ice'),
     fire(67, 33, '#E03622', 43, [-23, 6, 11], [36, 21, 27], [131, 11], [250, 81]),
     scatter(72, 'ember', [-29, 1, 26], 13, '#FD4A1A', 25, 53)),
@@ -82,7 +86,9 @@ export const horizons: Openings = {
     turn(jet.mount, 0, 37, [32, 18, 19], 'power1.out');
     turn(jet.mount, 37, 43, [-21, 64, 197]);
     move(jet.mount, 47, 53, [256, 91, 109], 'power2.in');
-  }, sound(8, 'vfx_mech', 0.86), sound(52, 'mythic_charge', 1.48),
+  },
+    foley(4, 'jet', 5, 0.316, -0.43, 0.36), foley(49, 'servo', 2, 0.24, 0.4),
+    sound(8, 'vfx_mech', 0.86), sound(52, 'mythic_charge', 1.48),
     silk(30, 55, '#3376FB', 9, [-211, -56], [-81, 5, -30], [65, 34], [194, 110]), pulse(64, [51, 32, -47], 164, 'gold')),
 
   // The planet crests an iridescent wave. The ring breaks at the point
@@ -115,7 +121,9 @@ export const horizons: Openings = {
     move(comet.mount, 64, 29, [171, 130, -11], 'power1.in');
     turn(comet.mount, 6, 66, [0, -7, 43]);
     spark(comet.root, 57, [6, 0, 0], '#A8DDFE');
-  }, sound(14, 'mythic_portal', 1.4, 0.28), sound(50, 'mythic_glass', 1.32),
+  },
+    foley(23, 'choir', -2, 0.17), foley(43, 'splash', 5, 0.22, 0.43, -0.42),
+    sound(14, 'mythic_portal', 1.4, 0.28), sound(50, 'mythic_glass', 1.32),
     scatter(54, 'shard', [54, 27, -56], -21, '#9EC6EE', 21, 135),
     silk(16, 66, '#DCEBFF', 8, [-209, 113], [-103, -6, -51], [16, 12, 19], [132, 84], [206, 129])),
 
@@ -153,7 +161,9 @@ export const horizons: Openings = {
     spark(clock.root, 39, [1, 4, 33], '#7EDCFF', 0.6);
     turn(clock.mount, 74, 26, [-2, 37, 181], 'power2.out');
     move(clock.mount, 84, 55, [0, 159, -102]);
-  }, sound(38, 'mythic_timestop', 1.28), sound(76, 'mythic_glass', 1.14),
+  },
+    foley(13, 'ice', 4, 0.25, 0.27, -0.06), foley(33, 'glass', -3, 0.25), foley(74, 'ice', -6, 0.2, -0.29),
+    sound(38, 'mythic_timestop', 1.28), sound(76, 'mythic_glass', 1.14),
     pulse(37, [0, 6, -83], 102, 'ice'), scatter(81, 'shard', [2, 7, -18], 90, '#86CAE6', 24, 360)),
 
   frieren: act(105, view(0, -31, -15, 23, 3, -27, -2), ({ model, group, move, turn, size, trail, spark }) => {
@@ -186,7 +196,9 @@ export const horizons: Openings = {
     }
     turn(flower.root, 39, 107, [-7, -23, 83]);
     size(flower.root, 100, 34, [1.13, 1.13, 0.13]);
-  }, sound(12, 'mythic_star', 0.71), sound(44, 'mythic_wings', 1.34, 0.24), sound(96, 'mythic_coin', 1.09, 0.23),
+  },
+    foley(19, 'wood', 3, 0.34), foley(43, 'chime', 7, 0.19, 0.07, -0.26),
+    sound(12, 'mythic_star', 0.71), sound(44, 'mythic_wings', 1.34, 0.24), sound(96, 'mythic_coin', 1.09, 0.23),
     scatter(54, 'dot', [9, 21, -21], 35, '#E2FFE5', 27, 340), scatter(97, 'feather', [0, -18, 16], 103, '#AABEFF', 18, 310)),
 
   // Eight enamel badges in their hinged case. The last one locks into its
@@ -219,13 +231,16 @@ export const horizons: Openings = {
     });
     move(kit.mount, 73, 37, [0, -186, -114], 'power2.in');
     turn(kit.mount, 73, 31, [-94, 7, 0]);
-  }, sound(23, 'card_inspect_flip', 1.31), sound(47, 'mythic_coin', 1.26), sound(71, 'mythic_coin', 1.53),
+  },
+    foley(28, 'latch', 1, 0.31, -0.29), foley(67, 'chip', 2, 0.16, 0.27),
+    sound(23, 'card_inspect_flip', 1.31), sound(47, 'mythic_coin', 1.26), sound(71, 'mythic_coin', 1.53),
     scatter(74, 'square', [42, -28, 14], 119, '#DCF3FD', 19, 122), fan(87, 'pixel', [-43, 76, -73], -62, 154, 203, '#B8DEFC', 23)),
 
   bowser: act(87, view(0, -19, -6, 25, -5, -12, 21), ({ model, group, move, turn, spark, floor }) => {
     const keep = model(0, 199, [0, floor + 61, -76], [0, 28, 0], 24, 47);
     for (const s of [-1, 1]) {
       const wall = group(keep.root, [s * 89, 0, 0]);
+      keep.contact([0, -57, 0], 65, 66, 0.88, wall);
       keep.rod('#5E4944', [0, -57, 0], [0, 92, 0], 36, 29, wall);
       keep.rod('#3D2F32', [0, 78, 0], [0, 92, 0], 40, 40, wall);
       for (let j = 0; j < 8; j++) {
@@ -248,7 +263,9 @@ export const horizons: Openings = {
     }
     turn(keep.mount, 7, 37, [0, -4, 0]);
     move(keep.mount, 81, 77, [0, floor + 67, -218]);
-  }, sound(14, 'mythic_rumble', 0.91), sound(40, 'vfx_impact', 0.74), sound(61, 'vfx_flame', 1.16),
+  },
+    foley(22, 'rubble', -6, 0.29), foley(56, 'roar', -3, 0.36, 0.23, 0.02),
+    sound(14, 'mythic_rumble', 0.91), sound(40, 'vfx_impact', 0.74), sound(61, 'vfx_flame', 1.16),
     fire(53, 61, '#FF600E', 54, [0, -82, -89], [-34, -22, -35], [17, 15, 17], [9, 118, 24]),
     scatter(66, 'ember', [-6, -23], 84, 'gold', 26, 91)),
 
@@ -276,7 +293,9 @@ export const horizons: Openings = {
     turn(heart, 50, 37, [9, -114, 28]);
     move(heart, 50, 57, [157, 125, -78], 'power2.in');
     trail(heart, 44, 101, '#FF0D22', 13);
-  }, sound(34, 'mythic_snap', 0.91), sound(51, 'mythic_glass', 1.29),
+  },
+    foley(15, 'heart', 5, 0.27), foley(31, 'latch', 1, 0.3), foley(52, 'chain', 4, 0.21, 0.32, -0.3),
+    sound(34, 'mythic_snap', 0.91), sound(51, 'mythic_glass', 1.29),
     wire(35, 19, '#FFFFFF', 11, [-184, -41, 23], [14, 16, 22], [-19, 2, 21], [207, 114, 24]),
     fan(46, 'steel', [0, 8, -29], 43, 220, 147, '#EFF4FE', 8), scatter(61, 'shard', [-4, 15], 129, '#E80019', 19, 205)),
 
@@ -305,7 +324,9 @@ export const horizons: Openings = {
     spark(drop, 78, [0, 0, 1], '#FD2842', 0.57);
     turn(tower.mount, 10, 59, [-5, 4, 1]);
     move(tower.mount, 78, 80, [0, 61, -145]);
-  }, sound(23, 'mythic_coin', 0.64), sound(52, 'mythic_coin', 0.77), sound(79, 'mythic_sword_draw', 0.94),
+  },
+    foley(13, 'latch', -3, 0.28, -0.23), foley(42, 'latch', 2, 0.28, 0.23), foley(65, 'gong', 6, 0.24),
+    sound(23, 'mythic_coin', 0.64), sound(52, 'mythic_coin', 0.77), sound(79, 'mythic_sword_draw', 0.94),
     blade(69, 33, '#E90A21', 13, [119, 8], [48, -34], [-31, -41], [-137, 7]),
     scatter(81, 'ember', [0, -39, -7], 166, '#CE1332', 20, 98)),
 
@@ -340,7 +361,9 @@ export const horizons: Openings = {
     spark(claw.root, 48, [0, -19, -12], '#FA7130', 0.9);
     move(claw.mount, 48, 34, [-164, -87, -5], 'power1.out');
     move(core, 49, 37, [-156, -67, 4], 'power1.out');
-  }, sound(11, 'vfx_glitch', 0.84, 0.23), sound(47, 'mythic_glass', 0.93), sound(60, 'mythic_wings', 0.7),
+  },
+    foley(23, 'servo', -8, 0.28), foley(44, 'roar', 3, 0.316, 0.36, 0.11), foley(61, 'wing', -8, 0.31),
+    sound(11, 'vfx_glitch', 0.84, 0.23), sound(47, 'mythic_glass', 0.93), sound(60, 'mythic_wings', 0.7),
     scatter(51, 'shard', [-4, 4, 11], 201, '#87FBD3', 28, 149), blade(43, 24, '#FEB13C', 9, [113, 141], [-7, 3, 35], [-171, -117])),
 
   // The headband's limiter disengages a tooth at a time, then the red
@@ -374,7 +397,9 @@ export const horizons: Openings = {
     turn(belt.mount, 1, 37, [-4, -7, -12]);
     turn(belt.mount, 54, 59, [289, 19, -18]);
     move(belt.mount, 57, 57, [-31, 134, -71], 'power1.in');
-  }, sound(17, 'vfx_mech', 1.24), sound(51, 'mythic_explosion', 1.39, 0.27),
+  },
+    foley(13, 'latch', -3, 0.31, -0.2), foley(31, 'latch', -1, 0.26, 0.16), foley(49, 'cloth', -3, 0.3, -0.34, 0.37),
+    sound(17, 'vfx_mech', 1.24), sound(51, 'mythic_explosion', 1.39, 0.27),
     fire(53, 41, '#FE531B', 27, [-104, -97], [-68, -47], [6, 18], [17, 112]), scatter(52, 'spark', [12, -9, 12], 117, '#FAB441', 21, 109)),
 
   dormammu: act(104, view(0, -8, -8, 23, -7, 3, 19, 31), ({ model, group, move, turn, size, spark, trail }) => {
@@ -403,7 +428,9 @@ export const horizons: Openings = {
     size(star, 77, 31, 0.07);
     spark(star, 65, [0, 1, 40], '#62FF80');
     move(chaos.mount, 77, 63, [0, 119, -203]);
-  }, sound(17, 'mythic_void', 1.34), sound(39, 'mythic_timestop', 1.16), sound(79, 'mythic_void', 1.34),
+  },
+    foley(11, 'fire', -8, 0.21), foley(42, 'pulse', -8, 0.25), foley(79, 'pulse', -8, 0.24),
+    sound(17, 'mythic_void', 1.34), sound(39, 'mythic_timestop', 1.16), sound(79, 'mythic_void', 1.34),
     orbit(37, 29, '#3EE576', 9, 123, 13, 0, 426, -117, -56), pulse(76, [0, 13, -69], 168, '#F44C10'),
     scatter(87, 'ember', [0, 14, -67], 89, '#FC4C19', 29, 353)),
 
@@ -432,13 +459,16 @@ export const horizons: Openings = {
     move(skull.mount, 7, 43, [0, -8, 1], 'power2.out');
     turn(skull.mount, 59, 49, [-31, 4, 11]);
     move(skull.mount, 68, 62, [0, 136, -153]);
-  }, sound(11, 'mythic_rumble', 0.79), sound(36, 'vfx_flame', 0.86),
+  },
+    foley(11, 'growl', -6, 0.24), foley(39, 'fire', -5, 0.32, 0.18, -0.15),
+    sound(11, 'mythic_rumble', 0.79), sound(36, 'vfx_flame', 0.86),
     fire(23, 58, '#FF6F13', 48, [-23, 3, -12], [-37, 48, -5], [-34, 79], [-18, 123]),
     fire(25, 63, '#FF390E', 48, [21, -16, -14], [29, 36, -18], [13, 61, -25], [74, 118]),
     scatter(54, 'ember', [6, 39], 74, '#FF6B11', 19, 112)),
 
   homelander: act(95, view(0, -13, -7, 36, 1, -8, -12, 26), ({ model, group, turn, move, spark, floor }) => {
     const podium = model(0, 149, [0, floor - 12, -44], [1, -26, 0], 19, 28);
+    podium.contact([0, 0, 0], 119, 56, 0.92);
     podium.box('#162342', [0, 43, 0], [116, 87, 48]);
     podium.box('*#C59956', [0, 87, 0], [124, 6, 56]);
     podium.rod('#203668', [0, 51, 22], [0, 51, 31], 31, 31);
@@ -465,12 +495,15 @@ export const horizons: Openings = {
     move(podium.mount, 3, 26, [0, floor, 7]);
     turn(podium.mount, 7, 43, [0, 8, 0]);
     move(podium.mount, 69, 59, [0, floor - 181, -104], 'power2.in');
-  }, sound(23, 'mythic_snap', 1.35, 0.24), sound(51, 'mythic_snap', 1.56, 0.25), sound(59, 'mythic_laser', 0.89),
+  },
+    foley(20, 'latch', 5, 0.23, -0.25), foley(47, 'latch', 3, 0.2, 0.24), foley(60, 'ray', -1, 0.2, 0.2, -0.3),
+    sound(23, 'mythic_snap', 1.35, 0.24), sound(51, 'mythic_snap', 1.56, 0.25), sound(59, 'mythic_laser', 0.89),
     wire(55, 17, '#FF1107', 5, [-5, 223], [-43, -30, 18]), wire(61, 17, '#FF1107', 5, [5, 223], [49, -32, 21]),
     scatter(70, 'spark', [47, -15], 30, '#F05721', 17, 74)),
 
   sauron: act(109, view(0, 31, -10, 28, -1, 22, 14), ({ model, group, move, turn, size, spark, floor }) => {
     const fortress = model(0, 233, [0, floor, -39], [0, -73, 0], 28, 48);
+    fortress.contact([0, 0, 0], 123, 123, 0.89);
     for (let i = 0; i < 4; i++) {
       const level = group(fortress.root, [0, 34 * i, 0]);
       const r = 51 - 8 * i;
@@ -498,7 +531,9 @@ export const horizons: Openings = {
     spark(pupil.root, 66, [20, 1, 11], '#FC5A0C', 0.57);
     move(pupil.mount, 79, 56, [0, 83, -82]);
     move(fortress.mount, 79, 56, [0, floor, -113]);
-  }, sound(4, 'mythic_rumble', 0.67), sound(57, 'mythic_void', 1.17),
+  },
+    foley(14, 'rubble', -10, 0.27), foley(49, 'fire', -6, 0.31), foley(76, 'growl', -10, 0.2),
+    sound(4, 'mythic_rumble', 0.67), sound(57, 'mythic_void', 1.17),
     fire(63, 47, '#FF7C15', 21, [0, 56, -47], [-51, 69, -44], [-89, 136]), fire(66, 49, '#FE4712', 23, [0, 57, -42], [58, 76], [82, 121]),
     scatter(75, 'ember', [2, 58, -45], 77, '#FC7012', 29, 161)),
 };

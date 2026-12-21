@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { spriteMat } from '../signatures/kit';
 import type { EntranceContext } from '../types';
 import { wireSteps, type Stroke } from './score';
+import { palette } from './bake';
 
 /**
  * A stroke is drawn in the room. One indexed strip, with a bright spine and soft penumbra
@@ -9,11 +10,13 @@ import { wireSteps, type Stroke } from './score';
  * Same shader and sampling as the signature kit. The four small brushes live across draws.
  */
 type Brush = Exclude<Stroke['style'], 'smoke'>;
-const brushes = new Map<Brush, THREE.DataTexture>();
+const brushes = palette(brush);
 
-function brush(style: Brush): THREE.DataTexture {
-  const cached = brushes.get(style);
-  if (cached) return cached;
+export function* brushJobs() {
+  for (const style of ['flame', 'blade', 'silk', 'wire'] as const) yield* brushes.prime(style);
+}
+
+function* brush(style: Brush) {
   const w = style === 'flame' ? 512 : 128, h = style === 'flame' ? 128 : 64;
   const rgba = new Uint8Array(w * h * 4);
   for (let x = 0; x < w; x++) {
@@ -62,6 +65,7 @@ function brush(style: Brush): THREE.DataTexture {
       rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
       rgba[i + 3] = 255 * Math.min(1, a);
     }
+    if ((x + 1) % 8 === 0) yield;
   }
   const map = new THREE.DataTexture(rgba, w, h);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -69,7 +73,6 @@ function brush(style: Brush): THREE.DataTexture {
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
-  brushes.set(style, map);
   return map;
 }
 
@@ -136,7 +139,7 @@ export function paint(ctx: EntranceContext, tl: gsap.core.Timeline, s: Stroke, c
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(indices);
   geo.setDrawRange(0, 0);
-  const mat = spriteMat(ctx, brush(s.style), {
+  const mat = spriteMat(ctx, brushes.get(s.style), {
     color: color.clone().multiplyScalar(s.style === 'blade' ? 3.2 : 2.45),
   });
   mat.forceSinglePass = true;
@@ -147,11 +150,12 @@ export function paint(ctx: EntranceContext, tl: gsap.core.Timeline, s: Stroke, c
   const time = { head: 0, tail: 0 };
   const trim = () => {
     const start = Math.floor(time.tail * n);
-    geo.setDrawRange(start * 6, Math.max(0, Math.ceil(time.head * n) - start) * 6);
+    const count = Math.max(0, Math.ceil(time.head * n) - start);
+    mesh.visible = count > 0;
+    geo.setDrawRange(start * 6, count * 6);
   };
   const fade = s.style === 'wire' ? 0.26 : s.style === 'blade' ? 0.29 : 0.22;
   const chase = s.style === 'wire' ? 1.12 : s.style === 'blade' ? 0.86 : 0.54;
-  tl.set(mesh, { visible: true }, at);
   tl.to(time, { head: 1, ease: 'none', duration: span, onUpdate: trim }, at);
   tl.to(time, { tail: 1, ease: 'power1.in', duration: span * (1 - chase) + fade, onUpdate: trim }, at + span * chase);
   tl.to(mat, { opacity: 0, ease: 'power1.in', duration: fade }, at + span);

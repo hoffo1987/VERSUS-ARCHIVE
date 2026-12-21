@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { type SignatureSet, flakes, fly, glint, motes, path, smoke, sparks, text } from '../kit';
 import { miniature } from './miniature';
+import { instrument, STRUM } from '../../entrances/instruments';
 
 /** Pieces for the Cult cards that previously had only their archetype. */
 const cult: SignatureSet = {
@@ -62,24 +63,94 @@ const cult: SignatureSet = {
   },
 
   'ellie-williams': (s) => {
-    // Wood, rosette and six vibrating strings.
-    const m = miniature(s, s.p(0.98, 0, 0.14));
-    m.ball('#A66B35', [0, -0.3, 0], [0.27, 0.27, 0.09]);
-    m.ball('#BF844A', [0, -0.08, 0], [0.22, 0.19, 0.088]);
-    m.ring('#F3D69A', [0, -0.18, 0.09], 0.092, 0.008);
-    m.rod('#261617', [0, -0.18, 0.077], [0, -0.18, 0.09], 0.085);
-    m.box('#402722', [0, 0.3, 0.05], [0.098, 0.61, 0.06]);
-    m.box('#774535', [0, 0.62, 0.04], [0.146, 0.22, 0.06]);
-    m.box('#392015', [0, -0.39, 0.085], [0.23, 0.041, 0.026]);
-    for (let i = 0; i < 6; i++) {
-      const x = (i - 2.5) * 0.014;
-      const string = m.rod('*#FFF2CA', [x, -0.4, 0.103], [x, 0.63, 0.1], 0.003);
-      s.tl.to(string.position, { x: x + 0.009, duration: 0.04, repeat: 3, yoyo: true }, 0.14 + i * 0.033);
+    const m = miniature(s, s.p(s.fx.camera.aspect < 0.8 ? 0.932 : 1.064, -0.023, 0.14));
+    const body = new THREE.Shape();
+    body.moveTo(0, 0.077);
+    body.bezierCurveTo(0.232, 0.077, 0.271, -0.068, 0.209, -0.189);
+    body.bezierCurveTo(0.162, -0.28, 0.308, -0.299, 0.308, -0.414);
+    body.bezierCurveTo(0.308, -0.564, 0.179, -0.623, 0, -0.623);
+    body.bezierCurveTo(-0.179, -0.623, -0.308, -0.564, -0.308, -0.414);
+    body.bezierCurveTo(-0.308, -0.299, -0.162, -0.28, -0.209, -0.189);
+    body.bezierCurveTo(-0.271, -0.068, -0.232, 0.077, 0, 0.077);
+    const edge = (depth: number) => new THREE.ExtrudeGeometry(body, { curveSegments: 7, depth, bevelEnabled: false });
+    m.part(edge(0.131), '#45221D', [0, 0, -0.068]);
+    const hole = new THREE.Path();
+    hole.absarc(0, -0.185, 0.079, 0, 2 * Math.PI, false);
+    body.holes.push(hole);
+    m.part(edge(0.012), '#F8DE9B', [0, 0, 0.063]);
+    const top = m.part(edge(0.006), '#BD743F', [0, -0.004, 0.075]);
+    top.scale.set(0.973, 0.98, 1);
+    m.rod('#170D12', [0, -0.185, 0.066], [0, -0.185, 0.069], 0.081);
+    m.ring('#5F3322', [0, -0.185, 0.083], 0.095, 0.012);
+    m.ring('#FFE7A6', [0, -0.185, 0.091], 0.095, 0.006);
+    m.cut('#522425', [0.129, -0.245, 0.086],
+      [[-0.045, -0.09], [0.079, -0.068], [0.023, -0.008], [0.006, 0.099], [-0.031, 0.063], [-0.008, -0.011]], 0.004);
+    const bridge = -0.412, nut = 0.491;
+    m.box('#422425', [0, bridge - 0.013, 0.093], [0.24, 0.055, 0.022]);
+    m.box('#FFE2AB', [0, bridge, 0.112], [0.137, 0.009, 0.016]);
+    m.box('#6E352A', [0, 0.26, 0.034], [0.115, 0.47, 0.096]);
+    m.box('#372120', [0, 0.21, 0.088], [0.121, 0.569, 0.031]);
+    m.cut('#6D3325', [0, 0.601, 0.06],
+      [[-0.056, -0.11], [-0.089, 0.082], [-0.052, 0.111], [0.052, 0.111], [0.089, 0.082], [0.056, -0.11]], 0.063);
+    m.box('#FFE9C0', [0, nut, 0.108], [0.119, 0.013, 0.019]);
+    for (let i = 1; i <= 17; i++) {
+      const y = bridge + (nut - bridge) * 2 ** (-i / 12);
+      m.box('*#C59963', [0, y, 0.106], [0.121, 0.006, 0.005]);
+      if ([3, 5, 7, 9, 15].includes(i)) m.ball('#F0CF82', [0, y + 0.014, 0.107], [0.006, 0.008, 0.003]);
     }
-    m.pivot.rotation.z = -0.83;
-    m.show(0, 0.73, 0.28);
-    s.tl.to(m.pivot.rotation, { z: -0.31, y: -0.18, duration: 0.5, ease: 'sine.out' }, 0);
-    motes(s, m.carrier.position, { color: '#FFD198', count: 11 });
+    // A pearly moth at the octave.
+    for (const sign of [-1, 1]) {
+      m.ball('#FEE6AC', [sign * 0.021, 0.06, 0.107], [0.021, 0.009, 0.005]).rotation.z = sign * 0.45;
+      m.ball('#DDA96C', [sign * 0.014, 0.045, 0.107], [0.014, 0.006, 0.005]).rotation.z = -sign * 0.41;
+    }
+    const division = 18, vertices = (division + 1) * 2;
+    const wires = new THREE.BufferGeometry();
+    const positions = new THREE.BufferAttribute(new Float32Array(STRUM.length * vertices * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    const triangles: number[] = [];
+    for (let i = 0; i < STRUM.length; i++) {
+      const side = i < 3 ? -1 : 1, y = 0.534 + Math.min(i, 5 - i) * 0.064;
+      const pin = (i - 2.5) * 0.02;
+      m.ball('#F6DEA0', [pin, bridge - 0.027, 0.109], [0.007, 0.007, 0.005]);
+      m.rod('*#C79A62', [side * 0.049, y, 0.068], [side * 0.113, y, 0.068], 0.006);
+      m.ball('*#F7D69A', [side * 0.115, y, 0.068], [0.012, 0.022, 0.012]);
+      m.rod('*#F1C583', [side * 0.05, y, 0.094], [side * 0.05, y, 0.114], 0.012);
+      m.rod('*#ECD6B8', [pin * 0.84, nut, 0.119], [side * 0.05, y, 0.112], 0.0026);
+      for (let j = 0; j < division; j++) {
+        const k = i * vertices + j * 2;
+        triangles.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+      }
+    }
+    wires.setAttribute('position', positions);
+    wires.setIndex(triangles);
+    const play = instrument(s.ctx, 'guitar');
+    const pick = { time: 0 };
+    const ring = () => {
+      for (let i = 0; i < STRUM.length; i++) {
+        const [at, hz] = STRUM[i]!;
+        const t = pick.time - at;
+        // Slow the oscillation for the eye. Both ends stay fixed and the two
+        // fretted strings stop at the second fret when sounding E minor.
+        const length = i === 1 || i === 2 ? 2 ** (-2 / 12) : 1;
+        const delta = t <= 0 ? 0 : 0.008 * Math.exp(-t * 6) * Math.sin(t * (38 + hz * 0.17));
+        for (let j = 0; j <= division; j++) {
+          const u = j / division, k = i * vertices + j * 2;
+          const x = (i - 2.5) * (0.02 - 0.0032 * u) + delta * Math.sin(Math.PI * Math.min(1, u / length));
+          const y = bridge + (nut - bridge) * u;
+          positions.setXYZ(k, x - 0.003, y, 0.121);
+          positions.setXYZ(k + 1, x + 0.003, y, 0.121);
+        }
+      }
+      positions.needsUpdate = true;
+    };
+    ring();
+    wires.computeVertexNormals();
+    m.part(wires, '*#FCE2B0', [0, 0, 0]);
+    m.pivot.rotation.set(0.07, -0.71, -0.83);
+    m.show(0, 0.74, 0.19);
+    s.tl.to(m.pivot.rotation, { z: -0.31, y: -0.16, duration: 0.47, ease: 'sine.out' }, 0);
+    s.at(0.14, () => play(0, 0.76, 0.31));
+    s.tl.to(pick, { time: 0.62, duration: 0.62, ease: 'none', onUpdate: ring }, 0.14);
+    s.at(0.3, () => motes(s, m.carrier.position, { color: '#FFD198', count: 11 }));
   },
 
   'vedova-nera': (s) => {
@@ -102,7 +173,7 @@ const cult: SignatureSet = {
     // Four volumes fanned open at different angles under water.
     for (let i = 0; i < 4; i++) {
       const sign = i % 2 ? 1 : -1;
-      const m = miniature(s, s.p(sign * (i < 2 ? 1.13 : 0.84), i < 2 ? 0.27 : -0.34, 0.05));
+      const m = miniature(s, s.p(sign * (i < 2 ? s.fit(1.13, 0.968) : 0.84), i < 2 ? 0.27 : -0.34, 0.05));
       for (const side of [-1, 1]) {
         m.box(i < 2 ? '#744134' : '#305052', [0.123 * side, 0, -0.04], [0.25, 0.34, 0.056]).rotation.y = -side * 0.26;
         m.box('#E2C79A', [0.115 * side, 0, 0], [0.218, 0.292, 0.049]).rotation.y = -side * 0.26;
@@ -120,8 +191,11 @@ const cult: SignatureSet = {
     m.ball('#DE2F26', [-0.15, 0, 0], [0.218, 0.164, 0.13]);
     m.ball('#CB281E', [-0.063, -0.106, 0.06], [0.09, 0.094, 0.09]);
     m.rod('#F0ECD9', [0, 0, 0], [0.1, 0, 0], 0.115);
-    fly(s, m.carrier, { from: s.p(0.24, -0.55, -0.26), to: s.p(-1.36, -0.31, 0.25), dur: 0.23, ease: 'power2.in',
-      onArrive: () => { sparks(s, s.p(-1.67, -0.31, 0.24), { color: '#FCD558', count: 14 }); s.fx.sfx('clash_hit', { volume: 0.4, rate: 1.25 }); } });
+    const hit = s.fit(-1.36, -0.913);
+    const glove = new THREE.Vector3(-0.31, 0, 0);
+    fly(s, m.carrier, { from: s.p(0.24, -0.55, -0.26), to: s.p(hit, -0.31, 0.25), dur: 0.23, ease: 'power2.in',
+      onArrive: () => { sparks(s, m.pivot.localToWorld(glove), { color: '#FCD558', count: 14 }); s.fx.sfx('clash_hit', { volume: 0.4, rate: 1.25 }); } });
+    s.tl.to(m.pivot.scale, { x: 0.77, y: 1.21, z: 1.21, duration: 0.038, yoyo: true, repeat: 1, ease: 'power1.out' }, 0.23);
     s.tl.to(m.pivot.rotation, { z: 0.36, duration: 0.24, ease: 'back.out(3)' }, 0.23);
     s.drop(m.carrier, 0.59);
   },
@@ -137,7 +211,7 @@ const cult: SignatureSet = {
       m.rod('*#D6A340', [sign * 0.433, 0.08, 0], [sign * 0.38, 0.07, -0.29], 0.023);
     }
     m.box('*#EDC869', [0, 0.044, 0], [0.12, 0.042, 0.04]);
-    fly(s, m.carrier, { from: s.p(1.6, -0.25), to: s.p(0.88, 0.59, 0.25), dur: 0.42, arc: 0.33, spin: [0, 0, 15.4] });
+    fly(s, m.carrier, { from: s.p(1.6, -0.25), to: s.p(s.fit(0.88, 0.79), 0.624, 0.25), dur: 0.42, arc: 0.33, spin: [0, 0, s.ctx.sm.rig.calm ? 0.388 : 15.4] });
     s.at(0.43, () => glint(s, s.p(1.16, 0.75, 0.31), { size: 0.41 }));
     s.drop(m.carrier, 0.72);
   },
@@ -167,7 +241,8 @@ const cult: SignatureSet = {
 
   'jake-il-cane': (s) => {
     // The top pancake flips into the syrup.
-    const m = miniature(s, s.p(1.05, -0.36, 0.23));
+    const m = miniature(s, s.p(s.fit(1.05, 0.896), -0.36, 0.23));
+    m.carrier.scale.setScalar(s.fit(1, 0.898));
     m.pivot.rotation.x = 0.39;
     m.rod('#E9F1FA', [0, -0.19, 0], [0, -0.15, 0], 0.33, 0.43);
     for (let i = 0; i < 4; i++) {
@@ -256,7 +331,7 @@ const cult: SignatureSet = {
       m.rod('*#8E827E', [side * 0.32, -0.094, -0.158], [side * 0.32, -0.094, 0.158], 0.023);
       for (const z of [-0.141, 0.141]) m.rod('#E8491B', [side * 0.32, -0.094, z - 0.043], [side * 0.32, -0.094, z + 0.043], 0.089);
     }
-    fly(s, m.carrier, { from: s.p(-1.64, -0.82, 0.22), to: s.p(1.08, -0.88, 0.32), arc: 0.41, dur: 0.31, ease: 'none', spin: [Math.PI * 2 / 0.31, 0, 0] });
+    fly(s, m.carrier, { from: s.p(-1.64, -0.82, 0.22), to: s.p(s.fit(1.08, 0.827), -0.88, 0.32), arc: 0.41, dur: 0.31, ease: 'none', spin: [Math.PI * 2 / 0.31, 0, 0] });
     s.at(0.31, () => s.fx.sfx('card_place', { volume: 0.4, rate: 1.4 }));
     s.drop(m.carrier, 0.62);
   },

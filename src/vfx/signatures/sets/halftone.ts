@@ -31,6 +31,8 @@ import {
   text,
   word,
 } from '../kit';
+import { parts, strand } from './miniature';
+import { hand } from './hand';
 
 /**
  * Signatures — set "halftone" (see ../kit.ts for the contract).
@@ -400,6 +402,38 @@ const SET: SignatureSet = {
   // hair springs up behind the slab, then the inevitable cough of blood ("COF!").
   'all-might': (s) => {
     const gold = s.c.secondary;
+    // The foreshortened glove breaks out of the panel on the upstroke.
+    const gauntlet = plane(s, s.p(s.fit(1.161, 0.959), -0.084, 0.066));
+    const arm = child(gauntlet);
+    const fist = hand(s, arm, '#D38419');
+    const ink = parts(s, arm);
+    ink.rod('#1C429A', [0, -0.426, 0], [0, -0.21, 0], 0.137, 0.083);
+    ink.rod('#BE2C32', [0, -0.395, 0], [0, -0.335, 0], 0.134, 0.127);
+    ink.rod('#F0EAD1', [0, -0.334, 0], [0, -0.295, 0], 0.127, 0.123);
+    ink.rod('*#EAA82B', [0, -0.299, 0], [0, -0.105, 0], 0.146, 0.103);
+    for (let j = 0; j < 3; j++) {
+      const y = -0.288 + j * 0.052;
+      ink.rod('#FAD658', [0, y, 0], [0, y + 0.024, 0], 0.152 - j * 0.011, 0.147 - j * 0.011);
+    }
+    const curl = { f: 0.33 };
+    fist.pose(curl.f, 0.04, 0.58);
+    s.tl.to(curl, { f: 0.974, duration: 0.179, ease: 'power2.in', onUpdate: () => fist.pose(curl.f, 0.009, 0.85) }, 0.03);
+    arm.rotation.set(0.13, -1.244, 0.204);
+    arm.position.y = -0.39;
+    popIn(s, arm, 0, 0.189, 1.04, 'power2.out');
+    const peak = s.fit(2.288, 1.834);
+    s.tl.to(arm.scale, { x: peak, y: peak, z: peak, duration: 0.169, ease: 'power3.in' }, 0.191);
+    s.tl.to(arm.rotation, { x: 1.316, y: -0.504, z: -0.141, duration: 0.187, ease: 'power2.in' }, 0.173);
+    s.tl.to(arm.position, { x: -0.058, y: 0.467, duration: 0.186, ease: 'power2.in' }, 0.174);
+    s.tl.to(arm.position, { y: 0.562, duration: 0.154, ease: 'power2.out' }, 0.36);
+    s.tl.to(arm.rotation, { x: 0.34, y: -0.86, duration: 0.236 }, 0.507);
+    s.tl.to(arm.position, { x: 0.238, y: -0.34, duration: 0.265, ease: 'power2.in' }, 0.516);
+    s.at(0.36, () => {
+      const at = arm.localToWorld(new THREE.Vector3(0, 0.119, -0.042));
+      s.fx.shockwave(at, { color: '#FFD951', radius: 0.861, duration: 0.299, thickness: 0.053, facing: 'camera' });
+      streaks(s, at, s.up, { count: 15, spread: [0.26, 0.031, 0.169], speed: [2, 6], life: [0.11, 0.23], color: ['#F6E787', PAPER] });
+    });
+    s.drop(gauntlet, 0.565, 0.189);
     s.fx.pillar(floorAt(s, 0, -0.9), { color: '#D6E2FF', radius: 0.36, height: 4.2, duration: 0.8, intensity: 1.6, swirl: 2.6 });
     streaks(s, s.p(0, -0.1, -0.3), s.up, { count: 22, spread: [0.85, 0.7, 0.2], speed: [10, 16], life: [0.1, 0.2], color: [PAPER, '#CFE0FF'] });
     burst(s, {
@@ -420,7 +454,7 @@ const SET: SignatureSet = {
     s.fx.shake(0.2);
     s.fx.fov(-2.2);
     s.fx.shock(s.p(0, 0, 0.1), { strength: 0.022, duration: 0.45, radius: 0.7 });
-    s.fx.sfx('mythic_punch', { volume: 0.45, rate: 0.85 });
+    s.at(0.36, () => s.fx.sfx('mythic_punch', { volume: 0.42, rate: 0.85 }));
     s.fx.light(s.p(0, 1.1, 0.4), { color: gold, intensity: 10, duration: 0.7 });
 
     // the V: two golden blades of hair spring up from behind the top edge
@@ -443,7 +477,7 @@ const SET: SignatureSet = {
     s.drop(hair, 0.95, 0.22);
 
     // ...and the cough
-    word(s, 'COF!', { t: 0.6, at: s.p(-0.74, 0.55, 0.15), w: 0.7, fill: PAPER, stroke: '#7E0F16', skew: -0.15, hold: 0.28 });
+    word(s, 'COF!', { t: 0.6, at: s.p(s.fit(-1.04, -0.889), 0.55, 0.15), w: s.fit(0.7, 0.59), fill: PAPER, stroke: '#7E0F16', skew: -0.15, hold: 0.28 });
     s.at(0.6, () => {
       const dir = s.right.clone().negate().addScaledVector(s.up, 0.7).normalize();
       burst(s, {
@@ -529,20 +563,30 @@ const SET: SignatureSet = {
     const wood = solidMat(s, '#C9A06A', { metal: 0.05, rough: 0.75, emissive: '#C9A06A', emissiveIntensity: 0.22 });
     const dark = solidMat(s, '#2E2620', { metal: 0.25, rough: 0.55, emissive: '#2E2620', emissiveIntensity: 0.2 });
     const LEAN = -0.2;
-    const land = s.p(-0.86, -0.4, 0.06);
+    const land = s.p(-0.856, -0.274, 0.07);
     const sw = plane(s, land);
     const spin = child(sw);
-    spin.rotation.z = LEAN + TAU * 2;
-    prop(s, new THREE.BoxGeometry(0.075, 1.05, 0.04), wood, [0, -0.18, 0], spin);
-    prop(s, new THREE.CylinderGeometry(0.085, 0.085, 0.025, 20), dark, [0, 0.36, 0], spin);
-    prop(s, new THREE.BoxGeometry(0.062, 0.3, 0.05), dark, [0, 0.53, 0], spin);
-    const kanji = quad(s, canvasTex(s, drawToya, 128, 3), 0.1, 0.3, spin, { at: [0, -0.22, 0.024], color: '#FFB070' });
+    spin.rotation.z = LEAN + (s.ctx.sm.rig.calm ? 0.52 : TAU);
+    const oak = parts(s, spin);
+    // Slightly curved spine, chamfered edge and a clipped wooden point.
+    const edge = shapeGeo([[-0.065, 0.355], [-0.059, -0.33], [-0.044, -0.594],
+      [-0.011, -0.819], [0.074, -0.886], [0.057, -0.55], [0.062, 0.355]], 0.062, 0.012);
+    prop(s, edge, wood, [0, -0.2655, 0], spin);
+    oak.rod('#E8BB84', [-0.056, 0.343, 0.039], [-0.05, -0.37, 0.039], 0.009, 0.006);
+    oak.rod('#E8BB84', [-0.05, -0.37, 0.039], [-0.009, -0.81, 0.039], 0.006, 0.009);
+    oak.rod('#815432', [0.045, 0.331, 0.043], [0.041, -0.586, 0.043], 0.007, 0.005);
+    oak.rod('#815432', [0.041, -0.586, 0.043], [0.053, -0.833, 0.043], 0.005, 0.003);
+    prop(s, new THREE.CylinderGeometry(0.118, 0.118, 0.034, 20), dark, [0, 0.36, 0], spin);
+    oak.rod('#AE7546', [0, 0.379, 0], [0, 0.751, 0], 0.064, 0.057).scale.z = 0.733;
+    oak.rod('#64381D', [0, 0.739, 0], [0, 0.769, 0], 0.062, 0.057).scale.z = 0.733;
+    for (let j = 0; j < 5; j++) oak.rod('#7C4F2C', [-0.051, 0.43 + j * 0.062, 0.018], [-0.006, 0.473 + j * 0.062, 0.046], 0.006);
+    const kanji = quad(s, canvasTex(s, drawToya, 128, 3), 0.113, 0.339, spin, { at: [0, 0.093, 0.048], color: '#FFB070' });
     kanji.mat.opacity = 0;
-    fly(s, sw, { from: s.p(-1.95, 1.45, 0.1), to: land, t: 0, dur: 0.24, ease: 'power2.in' });
+    fly(s, sw, { from: s.p(s.fit(-1.86, -1.08), 1.321, 0.1), to: land, t: 0, dur: 0.24, ease: 'power2.in' });
     s.tl.to(spin.rotation, { z: LEAN, duration: 0.24, ease: 'power1.in' }, 0);
     s.tl.to(spin.rotation, { z: LEAN - 0.09, duration: 0.05, ease: 'sine.inOut', yoyo: true, repeat: 3 }, 0.24);
     s.at(0.24, () => {
-      const tip = s.p(-1.0, -1.06, 0.08);
+      const tip = spin.localToWorld(new THREE.Vector3(0.074, -0.884, 0));
       burst(s, {
         count: 12,
         at: tip,
@@ -566,11 +610,11 @@ const SET: SignatureSet = {
     s.tl.to(kanji.mat, { opacity: 1, duration: 0.08 }, 0.26);
     const burnt = new THREE.Color('#5A3218');
     s.tl.to(kanji.mat.color, { r: burnt.r, g: burnt.g, b: burnt.b, duration: 0.45, ease: 'power1.in' }, 0.32);
-    s.at(0.28, () => embers(s, s.p(-0.9, -0.6, 0.1), { count: 8, spread: 0.08, color: ['#FFB070', '#FF7A2A'] }));
+    s.at(0.28, () => embers(s, s.p(-0.84, -0.221, 0.116), { count: 8, spread: 0.08, color: ['#FFB070', '#FF7A2A'] }));
     s.drop(sw, 1.0, 0.2);
 
     // strawberry milk
-    const at = s.p(0.84, -0.6, 0.14);
+    const at = s.p(0.863, -0.551, 0.156);
     const carton = plane(s, at);
     const pink = solidMat(s, '#F5A3BF', { metal: 0.05, rough: 0.6, emissive: '#F5A3BF', emissiveIntensity: 0.3 });
     const pinkL = solidMat(s, '#FBD5E2', { metal: 0.05, rough: 0.6, emissive: '#FBD5E2', emissiveIntensity: 0.3 });
@@ -578,14 +622,34 @@ const SET: SignatureSet = {
     prop(s, shapeGeo([[-0.075, 0], [0.075, 0], [0, 0.065]], 0.15), pinkL, [0, 0.1325, 0], carton);
     const straw = prop(s, new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6), solidMat(s, '#FFFFFF', { metal: 0, rough: 0.5, emissive: '#FFFFFF', emissiveIntensity: 0.3 }), [0.035, 0.2, 0], carton);
     straw.rotation.z = -0.3;
+    const pack = parts(s, carton);
+    pack.box('#D4517B', [0, 0.169, 0], [0.014, 0.02, 0.153]);
+    for (const y of [-0.092, 0.083]) pack.box('#FFF1F1', [0, y, 0], [0.154, 0.01, 0.153]);
+    const neck = child(carton);
+    neck.position.set(0.059, 0.276, 0);
+    for (let j = 0; j < 3; j++) pack.ring('#F87888', [0, 0.008 * j, 0], 0.008, 0.0019, neck).rotation.x = Math.PI / 2;
+    pack.rod('#FFFAEE', [0, 0.006, 0], [0, 0.087, 0], 0.007, 0.007, neck);
+    neck.rotation.z = -0.24;
+    s.tl.to(neck.rotation, { z: -1.167, duration: 0.198, ease: 'elastic.out(1,0.68)' }, 0.562);
+    s.tl.to(carton.rotation, { z: '+=0.19', y: '-=0.317', duration: 0.32, ease: 'back.out(1.7)' }, 0.438);
+    for (let i = 0; i < 3; i++) {
+      const drop = pack.ball('#FFDBE6', [0.128, 0.311, 0], [0.012, 0.017, 0.012]);
+      drop.visible = false;
+      const t = 0.634 + i * 0.044;
+      s.tl.set(drop, { visible: true }, t);
+      s.tl.to(drop.position, { x: s.fit(0.314, 0.177) - i * 0.016, z: 0.031, duration: 0.269 }, t);
+      s.tl.to(drop.position, { y: 0.399 + i * 0.028, duration: 0.091, ease: 'power1.out' }, t);
+      s.tl.to(drop.position, { y: 0.116, duration: 0.178, ease: 'power1.in' }, t + 0.091);
+      s.tl.to(drop.scale, { x: 0.001, y: 0.001, z: 0.001, duration: 0.093 }, t + 0.176);
+    }
     quad(s, canvasTex(s, drawMilk, 128), 0.13, 0.13, carton, { at: [0, -0.01, 0.077] });
-    popIn(s, carton, 0.42, 0.22);
+    popIn(s, carton, 0.42, 0.219, s.fit(2.215, 1.92));
     s.tl.to(carton.position, { y: at.y + 0.1, duration: 0.1, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.66);
     s.at(0.42, () => {
       s.fx.sfx('ui_click', { volume: 0.4, rate: 1.5 });
       motes(s, at, { count: 10, spread: 0.18, color: ['#FFC2D6', '#FFFFFF'] });
     });
-    s.at(0.7, () => glint(s, s.p(0.9, -0.42, 0.2), { color: '#FFE4EE', size: 0.26 }));
+    s.at(0.7, () => glint(s, s.p(0.971, 0.144, 0.201), { color: '#FFE4EE', size: 0.26 }));
     s.drop(carton, 1.0, 0.2);
   },
 
@@ -662,13 +726,16 @@ const SET: SignatureSet = {
     const vines = paths.map((pts) => {
       const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => s.p(x, y, z)));
       const geo = new THREE.TubeGeometry(curve, SEG, 0.022, RAD, false);
-      geo.setDrawRange(0, 0);
       const mesh = prop(s, geo, vineMat);
+      mesh.visible = false;
       return { curve, geo, mesh };
     });
     const apply = (): void => {
       const n = Math.min(FULL, Math.floor(grow.u * SEG) * RAD * 6);
-      for (const v of vines) v.geo.setDrawRange(0, n);
+      for (const v of vines) {
+        v.mesh.visible = n > 0;
+        v.geo.setDrawRange(0, n);
+      }
     };
     s.tl.to(grow, { u: 1, duration: 0.3, ease: 'power2.out', onUpdate: apply }, 0);
     s.tl.to(grow, { u: 0, duration: 0.2, ease: 'power2.in', onUpdate: apply }, 0.62);
@@ -693,26 +760,37 @@ const SET: SignatureSet = {
   // Luffy — Gomu Gomu no Pistol: a rubber arm rockets out of the slab's edge, punches the air (shockwave), snaps back
   // wobbling like elastic; then the straw hat sails in and lands on his "head", while Gear Second steam rises.
   'monkey-d-luffy': (s) => {
-    const skin = solidMat(s, '#E9B98E', { metal: 0.05, rough: 0.6, emissive: '#E9B98E', emissiveIntensity: 0.22 });
-    const A = s.p(-0.4, 0.06, -0.08);
-    const B = s.p(-2.2, 0.22, 0.34);
-    const AB = new THREE.Vector3().subVectors(B, A);
-    const arm = prop(s, new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), skin);
-    const fist = prop(s, new THREE.SphereGeometry(0.11, 16, 12), skin);
-    fist.scale.set(1.12, 0.92, 0.92);
-    const st = { u: 0, wob: 0 };
+    const skin = solidMat(s, '#DC8960', { metal: 0.05, rough: 0.57, emissive: '#DE9362', emissiveIntensity: 0.33 });
+    const A = s.onSlab(-0.45, 0.071, -0.084);
+    const B = s.p(s.fit(-1.368, -0.946), 0.226, 0.384);
+    const arm = s.fx.add(new THREE.Group());
+    const rubber = strand(s, arm, skin, 18);
+    const fist = plane(s, A);
+    const palm = hand(s, fist, '#DB8B60', '#F6BD95');
     const fp = new THREE.Vector3();
-    const update = (): void => {
-      const u = Math.max(-0.06, st.u);
-      fp.copy(A).addScaledVector(AB, u).addScaledVector(s.up, Math.sin(u * 10) * 0.06 * st.wob * Math.min(1, Math.abs(u) * 2));
-      fist.position.copy(fp);
-      span(arm, A, fp, 0.05 - 0.02 * Math.max(0, Math.min(1, u)));
+    const st = { reach: 0.001, curl: 0.5, flex: 0, whip: 0, size: 0.001 };
+    // Track both ends. The travelling kink runs back up the forearm on recoil.
+    const update = () => {
+      s.onSlab(-0.45, 0.071, -0.084, A);
+      fist.position.lerpVectors(A, B, st.reach).addScaledVector(s.up, st.flex);
+      fist.scale.setScalar(st.size);
+      palm.root.rotation.set(1.126, -1.285 + 0.548 * st.reach, -0.239 - 0.414 * st.reach, 'YXZ');
+      palm.pose(st.curl, 0.013, st.curl);
+      palm.root.localToWorld(fp.set(0, -0.184, -0.008));
+      rubber.pts.forEach((v, i) => {
+        const u = i / 18;
+        v.lerpVectors(A, fp, u).addScaledVector(s.up, Math.sin(Math.PI * u) *
+          (Math.sin(u * 7.5 + st.whip) * st.flex * 1.14 - 0.116 * (1 - st.reach)));
+      });
+      rubber.bend((0.083 - 0.029 * st.reach) * Math.min(1, st.size));
     };
     update();
-    s.tl.to(st, { u: 1, duration: 0.09, ease: 'power4.out', onUpdate: update }, 0);
-    s.tl.set(st, { wob: 1 }, 0.1);
-    s.tl.to(st, { u: 0, duration: 0.34, ease: 'elastic.out(1, 0.38)', onUpdate: update }, 0.16);
-    s.at(0.09, () => {
+    s.tl.to(st, { reach: 0.308, size: 1.24, curl: 0.972, flex: -0.11, duration: 0.081, ease: 'power2.out', onUpdate: update }, 0);
+    s.tl.to(st, { reach: 1, size: s.fit(1.892, 1.523), flex: 0, duration: 0.093, ease: 'power2.in', onUpdate: update }, 0.081);
+    s.tl.to(st, { reach: 0.832, flex: 0.082, duration: 0.113, ease: 'back.out(2)', onUpdate: update }, 0.174);
+    s.tl.to(st, { reach: 0.245, size: 1.051, flex: -0.178, whip: 7.8, duration: 0.091, ease: 'power2.in', onUpdate: update }, 0.287);
+    s.tl.to(st, { reach: 0.088, flex: 0, whip: 14.23, size: 0.001, duration: 0.122, ease: 'sine.inOut', onUpdate: update }, 0.378);
+    s.at(0.174, () => {
       s.fx.shockwave(B, { facing: 'camera', color: PAPER, radius: 0.55, duration: 0.3, intensity: 2 });
       streaks(s, B, s.right.clone().negate(), { count: 12, spread: [0.2, 0.25, 0.1], color: [PAPER, s.c.light] });
       sparks(s, B, { count: 10, color: [PAPER, s.c.secondary] });
@@ -725,30 +803,42 @@ const SET: SignatureSet = {
     s.drop(arm, 0.48, 0.08);
     s.drop(fist, 0.48, 0.08);
 
-    // the straw hat
-    const straw = solidMat(s, '#EBCB7A', { metal: 0.05, rough: 0.8, emissive: '#EBCB7A', emissiveIntensity: 0.28 });
-    const band = solidMat(s, '#C8102E', { metal: 0.05, rough: 0.7, emissive: '#C8102E', emissiveIntensity: 0.25 });
-    const hatAt = s.p(0.02, 0.84, 0.02);
-    const hat = s.fx.add(new THREE.Group());
-    hat.rotation.z = -0.12;
+    // Braided concentric rows, a rolled edge, and the red band tied round the crown.
+    const hat = plane(s, s.p(0, 1.2, 0));
     const hatSpin = child(hat);
-    prop(s, new THREE.CylinderGeometry(0.15, 0.17, 0.13, 24), straw, [0, 0.07, 0], hatSpin);
-    prop(s, new THREE.CylinderGeometry(0.173, 0.173, 0.04, 24, 1, true), band, [0, 0.025, 0], hatSpin);
-    prop(s, new THREE.CylinderGeometry(0.34, 0.34, 0.012, 32), straw, undefined, hatSpin);
-    fly(s, hat, {
-      from: s.p(1.9, 1.7, 0.3),
-      to: hatAt,
-      t: 0.36,
-      dur: 0.3,
-      arc: 0.22,
-      ease: 'power2.out',
-      onArrive: () => {
-        flakes(s, hatAt, { count: 8, color: ['#EBCB7A', '#C9A44E'], shape: 'square', size: [0.015, 0.03], spread: 0.25 });
-        glint(s, s.p(0.3, 0.88, 0.1), { color: '#FFF3C4', size: 0.28 });
-      },
+    const braid = parts(s, hatSpin);
+    braid.ball('#E1B455', [0, 0.081, 0], [0.226, 0.174, 0.226]);
+    braid.rod('#DFAB46', [0, 0.006, 0], [0, 0.11, 0], 0.236, 0.224);
+    braid.rod('#BC1024', [0, 0.009, 0], [0, 0.088, 0], 0.245, 0.235);
+    braid.rod('#F1C86B', [0, -0.008, 0], [0, 0.006, 0], 0.452);
+    for (let j = 0; j < 11; j++) {
+      const dome = j >= 6;
+      const r = dome ? 0.224 * Math.cos(0.193 + 0.264 * (j - 6)) : 0.253 + 0.04 * j;
+      const y = dome ? 0.081 + 0.174 * Math.sin(0.193 + 0.264 * (j - 6)) : 0;
+      braid.ring(j === 5 || j & 1 ? '#B88037' : '#F6D375', [0, y, 0], r, j === 5 ? 0.012 : 0.007).rotation.x = Math.PI / 2;
+    }
+    for (let i = 0; i < 21; i++) {
+      const a = i * TAU / 21;
+      braid.box('#FAD87B', [0.45 * Math.sin(a), 0, 0.45 * Math.cos(a)], [0.014, 0.029, 0.032]).rotation.set(0, a, 0.414, 'YXZ');
+    }
+    braid.ball('#901C2B', [0.192, 0.042, 0.158], [0.046, 0.042, 0.061]);
+    const from = s.p(s.fit(1.894, 1.317), 1.477, 0.215);
+    const move = { u: 0, bob: 0 };
+    const seat = () => {
+      s.onSlab(-0.079, 0.853, 0.067, hat.position).lerp(from, 1 - move.u);
+      hat.position.addScaledVector(s.up, 0.15 * Math.sin(Math.PI * move.u) + move.bob);
+    };
+    seat();
+    popIn(s, hat, 0.347, 0.12, 1.101);
+    s.tl.to(move, { u: 1, duration: 0.326, ease: 'sine.inOut', onUpdate: seat }, 0.347);
+    s.tl.to(move, { bob: 0.064, repeat: 1, yoyo: true, duration: 0.069, ease: 'power2.out', onUpdate: seat }, 0.673);
+    s.tl.to(move, { bob: 0, duration: 0.359, onUpdate: seat }, 0.811);
+    s.tl.fromTo(hatSpin.rotation, { x: 1.34, z: 0.842, y: -7.667 }, { x: 0.269, z: 0.14, y: 0.25,
+      duration: 0.343, ease: 'power1.out', immediateRender: false }, 0.347);
+    s.at(0.673, () => {
+      flakes(s, hat.position, { count: 8, color: ['#EBCB7A', '#C9A44E'], shape: 'square', size: [0.015, 0.03], spread: 0.25 });
+      glint(s, s.onSlab(0.277, 0.879, 0.122), { color: '#FFF3C4', size: 0.28 });
     });
-    s.tl.fromTo(hatSpin.rotation, { y: 0 }, { y: 14, duration: 0.36, ease: 'power2.out', immediateRender: false }, 0.36);
-    s.tl.to(hat.position, { y: hatAt.y + 0.06, duration: 0.08, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.66);
     s.at(0.36, () => s.fx.sfx('card_whoosh', { volume: 0.3, rate: 1.1 }));
     s.drop(hat, 1.05, 0.2);
 
@@ -1111,28 +1201,63 @@ const SET: SignatureSet = {
   // Mario — a "?" block pops beside the slab and gets bumped: a coin spins out with its "ding", then a Super Star
   // bounces off across the pedestal trailing rainbow sparkles, leaving the block spent.
   mario: (s) => {
-    const B = s.p(-0.84, 1.0, 0.04);
+    const x = s.fit(-1.029, -0.88);
+    const B = s.p(x, 0.621, 0.07);
     const block = plane(s, B);
+    const cube = child(block);
     const boxMat = solidMat(s, '#F0A818', { metal: 0.1, rough: 0.5, emissive: '#F0A818', emissiveIntensity: 0.35 });
-    prop(s, new THREE.BoxGeometry(0.3, 0.3, 0.3), boxMat, undefined, block);
-    const face = quad(s, canvasTex(s, drawQ, 128), 0.3, 0.3, block, { at: [0, 0, 0.152] });
-    popIn(s, block, 0, 0.14);
-    const bump = B.clone().addScaledVector(s.up, 0.08);
-    s.tl.to(block.position, { x: bump.x, y: bump.y, z: bump.z, duration: 0.06, ease: 'power2.out', yoyo: true, repeat: 1 }, 0.12);
+    prop(s, new THREE.BoxGeometry(0.411, 0.411, 0.411), boxMat, undefined, cube);
+    const ink = canvasTex(s, drawQ, 192);
+    const faces = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map(a => {
+      const wall = child(cube);
+      wall.rotation.y = a;
+      return quad(s, ink, 0.411, 0.411, wall, { at: [0, 0, 0.207] });
+    });
+    const details = parts(s, cube);
+    for (const a of [-1, 1]) for (const b of [-1, 1])
+      details.ball('*#874514', [0.148 * a, 0.148 * b, 0.21], [0.016, 0.016, 0.007]);
+    cube.rotation.set(-0.177, -0.268, 0);
+    popIn(s, block, 0, 0.104, 1, 'back.out(1.233)');
+    const bump = B.clone().addScaledVector(s.up, 0.117);
+    const glove = plane(s, s.p(x, -0.435, 0.096));
+    const arm = hand(s, glove, '#FFF5E7');
+    arm.pose(0.946, 0.017, 0.963);
+    arm.root.rotation.y = 2.45;
+    const handwear = parts(s, glove);
+    handwear.rod('#F0E5D3', [0, -0.219, 0], [0, -0.162, 0], 0.133, 0.12);
+    handwear.rod('#D01623', [0, -0.412, 0], [0, -0.215, 0], 0.109, 0.096);
+    for (const sign of [-1, 0, 1])
+      handwear.rod('#A9A7AD', [sign * 0.063, -0.068, -0.062], [sign * 0.067, 0.043, -0.07], 0.006, 0.004, arm.root);
+    popIn(s, glove, 0, 0.118, 1.195, 'power2.out');
+    const touch = s.p(x, 0.212, 0.079);
+    for (const t of [0.12, 0.463]) {
+      moveTo(s, glove, touch, t - 0.117, 0.117, 'power1.in');
+      moveTo(s, glove, s.p(x, -0.186, 0.119), t, 0.149, 'power1.out');
+      s.tl.to(block.position, { x: bump.x, y: bump.y, z: bump.z, duration: 0.061, ease: 'power2.out', yoyo: true, repeat: 1 }, t);
+      s.tl.to(cube.rotation, { z: t < 0.2 ? 0.116 : -0.198, duration: 0.062, ease: 'power1.out', repeat: 1, yoyo: true }, t);
+    }
+    s.drop(glove, 0.51, 0.111);
     s.at(0.12, () => {
       s.fx.sfx('mythic_coin', { volume: 0.45, rate: 1.5 });
       s.fx.light(B, { color: '#FFD45A', intensity: 8, duration: 0.5 });
-      sparks(s, s.p(-0.84, 0.84, 0.1), { count: 6, color: ['#FFE08A', '#FFFFFF'], dir: s.up.clone().negate(), cone: 0.8, speed: [1, 2] });
+      sparks(s, s.p(x, 0.444, 0.147), { count: 6, color: ['#FFE08A', '#FFFFFF'], dir: s.up.clone().negate(), cone: 0.8, speed: [1, 2] });
     });
 
     // the coin
     const gold = solidMat(s, '#F6C232', { metal: 0.9, rough: 0.25, emissive: '#F6C232', emissiveIntensity: 0.45 });
-    const coinTop = s.p(-0.84, 1.16, 0.06);
-    const coinHigh = s.p(-0.84, 1.72, 0.06);
-    const coinFall = s.p(-0.84, 1.52, 0.06);
+    const coinTop = s.p(x, 0.872, 0.142);
+    const coinHigh = s.p(x + 0.174, 1.381, 0.151);
+    const coinFall = s.p(x + 0.36, 1.124, 0.17);
     const coin = plane(s, coinTop);
     const coinSpin = child(coin);
-    prop(s, new THREE.CylinderGeometry(0.1, 0.1, 0.024, 28), gold, undefined, coinSpin).rotation.x = Math.PI / 2;
+    const edge = parts(s, coinSpin);
+    prop(s, new THREE.CylinderGeometry(0.144, 0.144, 0.034, 32), gold, undefined, coinSpin).rotation.x = Math.PI / 2;
+    coinSpin.scale.y = 1.141;
+    for (const z of [-1, 1]) {
+      edge.ring('*#FFECA0', [0, 0, z * 0.024], 0.117, 0.011);
+      edge.box('#C7800A', [0.005, -0.007, z * 0.021], [0.061, 0.168, 0.014]);
+      edge.box('#FFF484', [-0.006, 0.007, z * 0.032], [0.042, 0.156, 0.014]);
+    }
     fly(s, coin, { from: coinTop, to: coinHigh, t: 0.13, dur: 0.22, ease: 'power2.out' });
     s.tl.fromTo(coinSpin.rotation, { y: 0 }, { y: TAU * 3, duration: 0.34, ease: 'none', immediateRender: false }, 0.13);
     moveTo(s, coin, coinFall, 0.35, 0.1, 'power1.in');
@@ -1145,34 +1270,44 @@ const SET: SignatureSet = {
     // the Super Star
     const starMat = solidMat(s, '#FFD21F', { metal: 0.3, rough: 0.35, emissive: '#FFD21F', emissiveIntensity: 0.75 });
     const eyeMat = solidMat(s, INK, { metal: 0, rough: 0.6 });
-    const P0 = s.p(-0.84, 1.18, 0.08);
-    const P1 = s.p(-1.28, 0.05, 0.16);
-    const P2 = s.p(-1.6, -0.82, 0.2);
-    const P3 = s.p(-2.5, -0.1, 0.2);
+    const P0 = s.p(x, 0.939, 0.114);
+    const P1 = floorAt(s, s.fit(-0.787, -0.624), 0.584, 0.203);
+    const P2 = floorAt(s, s.fit(0.321, 0.246), 0.745, 0.203);
+    const P3 = s.p(s.fit(1.096, 0.846), -0.083, 0.318);
     const star = plane(s, P0);
     const starSpin = child(star);
-    prop(s, shapeGeo(starShape(0.15, 0.068), 0.05, 0.012), starMat, undefined, starSpin);
-    const eyeGeo = new THREE.BoxGeometry(0.018, 0.05, 0.01);
-    prop(s, eyeGeo, eyeMat, [-0.03, 0.012, 0.043], starSpin);
-    prop(s, eyeGeo, eyeMat, [0.03, 0.012, 0.043], starSpin);
+    const yellow = shapeGeo(starShape(0.249, 0.124), 0.067, 0.026);
+    prop(s, yellow, starMat, undefined, starSpin);
+    const shine = parts(s, starSpin);
+    for (const sign of [-1, 1]) {
+      const pupil = prop(s, new THREE.SphereGeometry(1, 12, 8), eyeMat, [0.048 * sign, 0.028, 0.056], starSpin);
+      pupil.scale.set(0.019, 0.055, 0.018);
+      shine.ball('#FFF5D4', [0.048 * sign - 0.003, 0.061, 0.074], [0.009, 0.012, 0.005]);
+      s.tl.to(pupil.scale, { y: 0.009, yoyo: true, repeat: 1, duration: 0.045 }, 0.614);
+    }
     const RAINBOW = ['#FF4D4D', '#FFB020', '#FFF04D', '#4DDB6B', '#4DA6FF', '#B86BFF'] as const;
     const sparkle = (p: V3): void => {
       motes(s, p, { count: 14, spread: 0.12, color: RAINBOW, speed: [0.3, 1] });
-      glint(s, p, { size: 0.3, color: '#FFF6C8' });
+      glint(s, p, { size: 0.249, color: '#FFF6C8' });
+      s.fx.shockwave(p.clone().setY(s.disc.y + 0.026), { radius: 0.364, facing: 'y', duration: 0.163, color: '#FFDF25' });
     };
-    fly(s, star, { from: P0, to: P1, t: 0.48, dur: 0.2, arc: 0.22, ease: 'none', onArrive: () => sparkle(P1) });
-    fly(s, star, { from: P1, to: P2, t: 0.68, dur: 0.15, arc: 0.12, ease: 'none', onArrive: () => sparkle(P2) });
-    fly(s, star, { from: P2, to: P3, t: 0.83, dur: 0.2, arc: 0.3, ease: 'none' });
-    s.tl.fromTo(star.scale, { x: 0.3, y: 0.3, z: 0.3 }, { x: 1, y: 1, z: 1, duration: 0.12, ease: 'back.out(2.4)', immediateRender: false }, 0.48);
-    s.tl.fromTo(starSpin.rotation, { y: 0 }, { y: TAU * 2, duration: 0.55, ease: 'none', immediateRender: false }, 0.48);
-    s.at(0.48, () => s.fx.sfx('mythic_star', { volume: 0.3, rate: 1.3 }));
-    s.drop(star, 1.02, 0.08);
-
+    fly(s, star, { from: P0, to: P1, t: 0.463, dur: 0.209, arc: 0.29, ease: 'power1.in',
+      trail: { width: 0.06, length: 7, color: '#FFC723', intensity: 1.422 }, onArrive: () => sparkle(P1) });
+    fly(s, star, { from: P1, to: P2, t: 0.672, dur: 0.219, arc: 0.374, ease: 'none', onArrive: () => sparkle(P2) });
+    fly(s, star, { from: P2, to: P3, t: 0.891, dur: 0.172, arc: 0.102, ease: 'power1.out' });
+    popIn(s, star, 0.463, 0.095, 0.949);
+    for (const t of [0.672, 0.891]) {
+      s.tl.to(starSpin.scale, { x: 1.18, y: 0.744, duration: 0.039, repeat: 1, yoyo: true, ease: 'sine.inOut' }, t - 0.027);
+      s.tl.to(starSpin.rotation, { z: t < 0.75 ? -0.372 : 0.325, duration: 0.133, ease: 'back.out(1.564)' }, t);
+    }
+    s.tl.to(starSpin.rotation, { y: TAU, duration: 0.179, ease: 'power1.inOut' }, 0.711);
+    s.at(0.463, () => s.fx.sfx('mythic_star', { volume: 0.3, rate: 1.3 }));
+    s.drop(star, 1.014, 0.126);
     // ...and the block is spent
     const used = new THREE.Color('#8A5A2E');
     s.tl.to(boxMat.color, { r: used.r, g: used.g, b: used.b, duration: 0.1 }, 0.5);
     s.tl.to(boxMat, { emissiveIntensity: 0.06, duration: 0.1 }, 0.5);
-    s.tl.to(face.mat, { opacity: 0, duration: 0.1 }, 0.5);
+    for (const face of faces) s.tl.to(face.mat, { opacity: 0, duration: 0.1 }, 0.5);
     s.drop(block, 1.0, 0.2);
   },
 

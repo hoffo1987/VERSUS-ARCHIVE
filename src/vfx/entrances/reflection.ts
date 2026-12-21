@@ -3,6 +3,7 @@ import { RIM_TOP, W, H, slabRimPath } from '../../engine/slabParts';
 import { spriteMat } from '../signatures/kit';
 import type { EntranceContext } from '../types';
 import type { Rim } from './score';
+import { palette } from './bake';
 
 type Finish = Rim['finish'];
 const { clamp, lerp, euclideanModulo, smoothstep } = THREE.MathUtils;
@@ -41,14 +42,32 @@ function rail(rarity: EntranceContext['rarity']) {
 }
 
 const rails = new Map<string, ReturnType<typeof rail>>();
-const lenses = new Map<string, THREE.DataTexture>();
+const points = palette((style: Finish) => lens(style, true));
+const strips = palette((style: Finish) => lens(style, false));
+
+function rimTrack(rarity: EntranceContext['rarity']) {
+  const cached = rails.get(rarity);
+  if (cached) return cached;
+  const track = rail(rarity);
+  rails.set(rarity, track);
+  return track;
+}
+
+/** Separate idle jobs so one slot never bakes every finish. */
+export function* reflectionJobs() {
+  for (const tier of ['epic', 'rare', 'common'] as const) {
+    rimTrack(tier);
+    yield;
+  }
+  for (const finish of ['spark', 'blade', 'silk', 'star', 'prism', 'ember', 'frost', 'pixel', 'ink'] as const) {
+    yield* points.prime(finish);
+    yield* strips.prime(finish);
+  }
+}
 
 /** One shared strip and optical point-spread texture per finish. All colour
  * is supplied by the actual scene light. The black stroke uses alpha ink. */
-function lens(finish: Finish, point: boolean) {
-  const key = finish + (point ? '-tip' : '-line');
-  const cached = lenses.get(key);
-  if (cached) return cached;
+function* lens(finish: Finish, point: boolean) {
   const w = 128, h = point ? 128 : 64;
   const rgba = new Uint8Array(w * h * 4);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -87,6 +106,7 @@ function lens(finish: Finish, point: boolean) {
     rgba[z + 1] = prism ? 255 - 103 * d : 255;
     rgba[z + 2] = prism ? 255 - 158 * Math.max(0, -y * 3) ** 0.42 : 255;
     rgba[z + 3] = 255 * clamp(a, 0, 1);
+    if (i === w - 1 && (j + 1) % 8 === 0) yield;
   }
   const map = new THREE.DataTexture(rgba, w, h);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -94,7 +114,6 @@ function lens(finish: Finish, point: boolean) {
   map.minFilter = THREE.LinearMipmapLinearFilter;
   map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
-  lenses.set(key, map);
   return map;
 }
 
@@ -102,9 +121,7 @@ function lens(finish: Finish, point: boolean) {
  * children. Keeping both meshes in the effect scope makes a skip in mid-glint safe. */
 export function reflect(ctx: EntranceContext, tl: gsap.core.Timeline, e: Rim, tint: THREE.Color) {
   const { fx, slab, sm, rarity } = ctx;
-  const track = rails.get(rarity) ?? rail(rarity);
-  rails.set(rarity, track);
-  const { edge, vectors, locate } = track;
+  const { edge, vectors, locate } = rimTrack(rarity);
   const { finish } = e;
   const ink = finish === 'ink';
   const power = e.power * (sm.rig.calm ? 0.48 : 1);
@@ -113,8 +130,8 @@ export function reflect(ctx: EntranceContext, tl: gsap.core.Timeline, e: Rim, ti
   const color = tint.clone().multiplyScalar(ink ? 0.59 : 2.8);
   const blend = ink ? 'alpha' : 'add';
   const root = fx.add(new THREE.Group());
-  const line = spriteMat(ctx, lens(finish, false), { color, blend });
-  const face = spriteMat(ctx, lens(finish, true), {
+  const line = spriteMat(ctx, strips.get(finish), { color, blend });
+  const face = spriteMat(ctx, points.get(finish), {
     color: ink ? color : tint.clone().lerp(new THREE.Color(1, 1, 1), 0.39).multiplyScalar(4.6), blend,
   });
   line.forceSinglePass = face.forceSinglePass = true;

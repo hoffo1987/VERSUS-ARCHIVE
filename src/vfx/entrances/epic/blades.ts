@@ -1,5 +1,5 @@
 import { starShape } from '../../signatures/kit';
-import { view, silk, wire, blade, vapor, fire, orbit, scatter, pulse, bolt, sound, fan, strike } from '../score';
+import { view, foley, silk, wire, blade, vapor, fire, orbit, scatter, pulse, bolt, sound, fan, strike } from '../score';
 import { act, type Openings } from './rig';
 
 export const blades: Openings = {
@@ -41,7 +41,9 @@ export const blades: Openings = {
     turn(suit.mount, 4, 59, [4, -7, 0], 'power2.out');
     move(suit.mount, 5, 77, [0, 3, -23]);
     size(chest, 71, 23, [0.01, 1.7, 0.01], 'power3.in');
-  }, sound(15, 'mythic_charge', 1.49, 0.24), sound(42, 'mythic_sword_draw', 1.54), sound(81, 'mythic_wings', 1.35),
+  },
+    foley(23, 'latch', 2, 0.31, -0.19), foley(42, 'latch', 5, 0.25, 0.19), foley(71, 'chain', 4, 0.18),
+    sound(15, 'mythic_charge', 1.49, 0.24), sound(42, 'mythic_sword_draw', 1.54), sound(81, 'mythic_wings', 1.35),
     orbit(29, 45, '#FF2A51', 5, 89, -47, 132, 331, -236, 22), scatter(84, 'feather', [0, 42], 100, 'ice', 26, 329),
     pulse(89, [0, 23, -61], 110, '#FFAB95')),
 
@@ -77,7 +79,9 @@ export const blades: Openings = {
     move(arm.mount, 62, 16, [93, 2, -39], 'power4.out');
     turn(arm.mount, 62, 28, [-14, 29, -36], 'power3.out');
     move(arm.mount, 82, 44, [157, -129, -69], 'power2.in');
-  }, sound(31, 'vfx_mech', 0.82), sound(62, 'mythic_explosion', 0.83, 0.51),
+  },
+    foley(21, 'latch', -9, 0.34, 0.22), foley(55, 'shot', -8, 0.37, 0.33, -0.14),
+    sound(31, 'vfx_mech', 0.82), sound(62, 'mythic_explosion', 0.83, 0.51),
     fire(61, 16, '#FF6C19', 43, [-13, 13, 52], [-91, 29, 107], [-172, 43, 191]),
     strike(63, [-21, 11, 23], '#FFB641', 1.23), scatter(64, 'spark', [-16, 17, 51], 162, '#FF7C2C', 27, 63),
     vapor(67, 55, '#746461', 76, [-91, 14, 13], [14, 32, -15], [122, 76, -58])),
@@ -114,7 +118,9 @@ export const blades: Openings = {
     }
     move(mask.mount, 2, 57, [0, 5, 9], 'power2.out');
     turn(mask.mount, 5, 53, [-9, 1, -6]);
-  }, sound(18, 'vfx_shadow', 1.34), sound(68, 'mythic_glass', 0.71, 0.42),
+  },
+    foley(29, 'chain', -7, 0.32, -0.39, 0.33), foley(62, 'ice', -6, 0.21),
+    sound(18, 'vfx_shadow', 1.34), sound(68, 'mythic_glass', 0.71, 0.42),
     blade(56, 20, '#FF321C', 12, [-136, -97, 18], [-4, 6, 24], [132, 136, 18]), scatter(69, 'shard', [2, 2], 128, '#FFEED8', 22, 294)),
 
   // A pair of gas-powered reels work in opposition, changing the course of
@@ -149,7 +155,9 @@ export const blades: Openings = {
       move(rig.mount, 53, 41, [92 + s * 44, 173, -86], 'power3.in');
     }
     move(roof.mount, 12, 121, [-68, -103, 226], 'power1.in');
-  }, sound(26, 'vfx_mech', 1.58), sound(45, 'vfx_mech', 1.36), sound(63, 'vfx_stealth', 1.18),
+  },
+    foley(21, 'string', 9, 0.34, -0.31), foley(39, 'string', 6, 0.27, 0.37), foley(53, 'cloth', -2, 0.3, 0.28, -0.41),
+    sound(26, 'vfx_mech', 1.58), sound(45, 'vfx_mech', 1.36), sound(63, 'vfx_stealth', 1.18),
     wire(27, 16, 'ice', 3, [-43, 22], [-198, 165]), wire(45, 16, 'light', 3, [52, 14], [241, 161]),
     vapor(40, 37, '#DEE3DD', 33, [-62, -23], [-102, -75], [-146, -81]),
     scatter(54, 'smoke', [51, -38], -112, '#E7EDF4', 15, 23)),
@@ -185,7 +193,9 @@ export const blades: Openings = {
     trail(needle, 71, 107, '#45E69D', 6);
     move(compass.mount, 74, 56, [-112, -47, -38], 'power3.out');
     turn(compass.mount, 71, 71, [-41, -96, -173]);
-  }, sound(33, 'mythic_coin', 1.37), sound(68, 'mythic_snap', 0.8), scatter(72, 'spark', [5, -12], 33, 'gold', 13),
+  },
+    foley(19, 'latch', 4, 0.24), foley(48, 'latch', -1, 0.29), foley(62, 'wood', -4, 0.27),
+    sound(33, 'mythic_coin', 1.37), sound(68, 'mythic_snap', 0.8), scatter(72, 'spark', [5, -12], 33, 'gold', 13),
     blade(75, 25, '#B1FFAD', 7, [84, 121], [42, 58], [-102, -111])),
 
   // The golden scabbard floats above the Round Table. The chairs bow in
@@ -222,7 +232,9 @@ export const blades: Openings = {
     move(avalon.mount, 78, 51, [-97, -21, -55]);
     turn(avalon.mount, 78, 68, [-11, -34, -9]);
     trail(avalon.root, 83, 143, '#F5C45A', 9);
-  }, sound(7, 'mythic_star', 0.81), sound(68, 'mythic_sword_draw', 0.85),
+  },
+    foley(18, 'wood', -7, 0.34, -0.26), foley(36, 'wood', -3, 0.33, 0.23), foley(56, 'choir', 5, 0.24),
+    sound(7, 'mythic_star', 0.81), sound(68, 'mythic_sword_draw', 0.85),
     orbit(16, 76, '#EAC458', 6, 96, -57, 11, -173, 372), pulse(71, [0, 17, -47], 130, 'gold'),
     fan(82, 'ray', [0, -46, -27], 90, 122, 161, '#EDDD91', 13)),
 
@@ -260,7 +272,9 @@ export const blades: Openings = {
     turn(hound.mount, 60, 35, [-21, -42, 18]);
     move(hound.mount, 62, 66, [-117, 139, -201], 'power2.in');
     trail(jaw, 54, 118, '#6EEE84', 12);
-  }, vapor(5, 55, '#C0C7EF', 70, [-222, 82, -66], [-71, -9, -64], [46, 22, -53]),
+  },
+    foley(16, 'cloth', -8, 0.21), foley(42, 'roar', -3, 0.371),
+    vapor(5, 55, '#C0C7EF', 70, [-222, 82, -66], [-71, -9, -64], [46, 22, -53]),
     sound(12, 'vfx_frost', 0.69, 0.22), sound(56, 'mythic_rumble', 1.29),
     scatter(59, 'smoke', [0, -3, 16], -56, '#5FE176', 19, 71), silk(60, 36, '#AAFF66', 7, [3, -9], [92, -21], [155, -52], [167, -121])),
 
@@ -291,15 +305,19 @@ export const blades: Openings = {
       turn(ship, 64 + Math.abs(i) * 7, 36, [-49, i * 13, i < 0 ? 107 : -117], 'power2.in');
       move(ship, 68 + Math.abs(i) * 7, 57, [107 * i, -92, 0], 'power2.in');
     }
-  }, silk(9, 49, '#FFBA73', 7, [-231, -69], [-43, -39], [62, -53], [208, -46]),
+  },
+    foley(7, 'gust', -4, 0.26, 0.39, -0.31), foley(25, 'splash', -3, 0.23, -0.24), foley(62, 'knock', -8, 0.28),
+    silk(9, 49, '#FFBA73', 7, [-231, -69], [-43, -39], [62, -53], [208, -46]),
     sound(61, 'mythic_thunder', 0.71), pulse(62, [0, -42, -57], 184, '#CA131F'),
     bolt(69, [-180, 95, -97], [-76, -25, -113], '#FF2D29', 0.94), bolt(79, [156, 95, -99], [111, -38, -111], '#FF4637')),
 
   // Rubber meets wet steel. Each wheel has its own axle under the suspension.
   'cloud-strife': act(97, view(0, -27, -9, 27, 4, -41, -32), ({ model, group, move, turn, trail, spark, floor }) => {
     const bike = model(0, 135, [-198, floor + 37, -67], [0, 31, 0], 15, 20);
+    bike.contact([0, -16, 0], 86, 38, 0.72);
     for (const s of [-1, 1]) {
       const wheel = group(bike.root, [s * 63, 0, 0]);
+      bike.contact([s * 63, -37, 0], 34, 24, 0.91);
       bike.ring('#141722', [0, 0, 0], 27, 10, wheel);
       bike.ring('*#A3AAB3', [0, 0, 8], 22, 3, wheel);
       for (let i = 0; i < 5; i++) bike.box('*#818B99', [0, 0, 0], [45, 5, 9], wheel).rotation.z = i * Math.PI / 5;
@@ -321,7 +339,9 @@ export const blades: Openings = {
     turn(bike.mount, 55, 22, [3, -18, 31]);
     move(bike.mount, 77, 41, [316, 44, -33], 'power2.in');
     trail(group(bike.root, [-75, 35, 21]), 61, 119, '#1ADDA7', 9);
-  }, sound(11, 'mythic_drill', 0.74), sound(62, 'vfx_mech', 1.05), scatter(47, 'spark', [-68, -96, 7], 159, 'gold', 22, 33),
+  },
+    foley(9, 'engine', 3, 0.32, -0.38, 0.21), foley(62, 'chain', -6, 0.25, 0.21),
+    sound(11, 'mythic_drill', 0.74), sound(62, 'vfx_mech', 1.05), scatter(47, 'spark', [-68, -96, 7], 159, 'gold', 22, 33),
     vapor(53, 38, '#B5D9D5', 48, [-61, -91, 4], [-104, -59], [-192, -49]), wire(83, 34, 'ice', 5, [24, -23], [235, 113])),
 
   // A slice takes the first shot. The other seven fly clear a beat later.
@@ -351,7 +371,9 @@ export const blades: Openings = {
     move(pizza.mount, 7, 37, [0, -4, 7]);
     turn(pizza.mount, 3, 54, [23, 17, -11], 'power2.out');
     turn(pizza.root, 59, 49, [24, 126, 14]);
-  }, sound(11, 'card_inspect_flip', 1.29), sound(53, 'mythic_snap', 0.83), sound(66, 'mythic_snap', 1.12),
+  },
+    foley(7, 'paper', -8, 0.29), foley(52, 'shot', 2, 0.33, -0.28), foley(66, 'shot', -2, 0.31, 0.31),
+    sound(11, 'card_inspect_flip', 1.29), sound(53, 'mythic_snap', 0.83), sound(66, 'mythic_snap', 1.12),
     wire(45, 10, '#FFB450', 3, [-164, -17, 7], [0, 79, -16]), wire(58, 12, '#FF6022', 4, [174, -47, 21], [-17, 1]),
     scatter(66, 'ember', [-7, 21, -19], 93, '#E6321D', 24, 237)),
 
@@ -360,6 +382,7 @@ export const blades: Openings = {
     const lid = group(coffer.root, [0, 24, -32]);
     coffer.box('#804022', [0, 1, 0], [108, 48, 64]);
     coffer.rod('#A25327', [-53, 0, 32], [53, 0, 32], 32, 32, lid).scale.z = 0.93;
+    coffer.contact([0, -25, 0], 99, 65, 0.94);
     coffer.box('*#E2B461', [0, 21, 33], [27, 21, 6]);
     coffer.rod('#160F16', [0, 22, 36], [0, 22, 38], 5, 5);
     coffer.box('#170F17', [0, 16, 38], [5, 10, 1]);
@@ -383,7 +406,9 @@ export const blades: Openings = {
     }
     move(relic.mount, 46, 42, [0, 24, 4], 'power2.out');
     turn(relic.mount, 46, 49, [-13, 3, 2], 'power2.out');
-  }, sound(20, 'vfx_impact', 1.29, 0.23), sound(43, 'mythic_coin', 1.18), sound(66, 'mythic_star', 1.37),
+  },
+    foley(16, 'wood', -5, 0.41), foley(32, 'latch', -4, 0.27), foley(54, 'chime', 5, 0.24),
+    sound(20, 'vfx_impact', 1.29, 0.23), sound(43, 'mythic_coin', 1.18), sound(66, 'mythic_star', 1.37),
     fan(51, 'ray', [0, -63, -32], 90, 83, 200, '#FFD758', 14), scatter(72, 'star', [1, -22], 90, 'gold', 13, 99),
     pulse(92, [0, 25, -69], 108, '#FFEB75')),
 
@@ -423,7 +448,9 @@ export const blades: Openings = {
     move(moth.mount, 84, 36, [99, 74, 11]);
     move(moth.mount, 120, 48, [155, -33, -62]);
     trail(moth.root, 81, 169, '#FB3632', 6);
-  }, sound(22, 'mythic_wings', 0.74), sound(80, 'vfx_shadow', 1.36), scatter(74, 'ember', [-7, 7, 29], 65, '#FA2531', 23, 113),
+  },
+    foley(27, 'steel', -4, 0.19), foley(48, 'wing', 7, 0.18, 0.22), foley(64, 'wing', 10, 0.15, 0.14),
+    sound(22, 'mythic_wings', 0.74), sound(80, 'vfx_shadow', 1.36), scatter(74, 'ember', [-7, 7, 29], 65, '#FA2531', 23, 113),
     silk(85, 51, '#E34B44', 12, [-6, -68, -75], [61, -9, -94], [92, 89, -37], [142, 113])),
 
   'ryu-hayabusa': act(81, view(0, 27, -16, 23, 8, 29, 47), ({ model, group, move, turn, trail, spark }) => {
@@ -452,7 +479,9 @@ export const blades: Openings = {
       move(bone, t + 66, 29, [0, 106, 0], 'power2.in');
     }
     move(ninpo.mount, 65, 36, [0, 21, -126]);
-  }, sound(9, 'mythic_drill', 1.16, 0.25), sound(50, 'vfx_flame', 1.29),
+  },
+    foley(22, 'growl', 6, 0.22, -0.28, 0.31), foley(43, 'fire', 2, 0.28),
+    sound(9, 'mythic_drill', 1.16, 0.25), sound(50, 'vfx_flame', 1.29),
     orbit(16, 68, '#1F99EA', 8, 97, 105, -184, 20, -409, 16), fire(51, 35, '#FA661C', 22, [-62, -23], [-87, -72], [9, -92], [83, -67])),
 
   // The meditation capsule. Its two toothed shells separate as the red
@@ -478,7 +507,9 @@ export const blades: Openings = {
     const line = model(36, 102, [0, 4, 31], [0, 0, 0], 25, 12);
     line.rod('+#FA0A0D', [-82, 0, 0], [82, 0, 0], 1.6);
     spark(line.root, 59, [1, 0, 1], '#FF1408', 0.94);
-  }, sound(4, 'mythic_rumble', 0.54), sound(35, 'vfx_mech', 0.64), sound(69, 'vfx_shadow', 0.61, 0.34),
+  },
+    foley(16, 'servo', -9, 0.35, 0.2), foley(45, 'latch', -8, 0.27), foley(66, 'gust', -7, 0.28),
+    sound(4, 'mythic_rumble', 0.54), sound(35, 'vfx_mech', 0.64), sound(69, 'vfx_shadow', 0.61, 0.34),
     vapor(40, 62, '#A6A8AE', 52, [-59, 2, 19], [-117, 18], [-164, 71]), vapor(43, 58, '#A6A8AE', 36, [63, 2, 12], [97, 16], [176, -16]),
     wire(72, 39, '#F51610', 9, [0, -95, -60], [0, 141, -73])),
 };

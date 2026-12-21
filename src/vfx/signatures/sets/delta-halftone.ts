@@ -1,4 +1,7 @@
 import * as THREE from 'three/webgpu';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { parts } from './miniature';
+import { hand } from './hand';
 import type { SfxKey } from '../../../config/sfxManifest';
 import {
   type Draw,
@@ -327,7 +330,12 @@ const SET: SignatureSet = {
       },
       { t: 0.46, at: s.p(-0.62, 0.95, 0.25), w: 0.55, aspect: 0.6, hold: 0.42 },
     );
-    sfx(s, 0.24, 'card_whoosh', 0.35, 1.4);
+    // A double swish straddles the missed swing. Keep the two onsets
+    // separated even when both pass through the same video frame.
+    s.at(0.216, () => {
+      s.fx.sfx('card_whoosh', { volume: 0.32, rate: 1.35 });
+      s.fx.sfx('card_whoosh', { volume: 0.35, rate: 1.4, delay: 1 / 30 });
+    });
     sfx(s, 0.44, 'card_place', 0.3, 1.7);
   },
 
@@ -582,49 +590,84 @@ const SET: SignatureSet = {
   // King Dice — "Dice, darling!": two dice clatter across the pedestal and come up snake eyes for you... then the house
   // fans out its deck: the card soldiers, at your service.
   'king-dice': (s) => {
-    const pipFace = (n: number): THREE.MeshBasicNodeMaterial =>
-      spriteMat(
-        s,
-        canvasTex(s, (c, w) => {
-          rrect(c, 4, 4, w - 8, w - 8, w * 0.16);
-          inked(c, '#F3EBD6', w * 0.06);
-          const P: Record<number, readonly Pt[]> = {
-            1: [[0.5, 0.5]],
-            2: [[0.28, 0.28], [0.72, 0.72]],
-            3: [[0.26, 0.26], [0.5, 0.5], [0.74, 0.74]],
-            4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
-            5: [[0.26, 0.26], [0.74, 0.26], [0.5, 0.5], [0.26, 0.74], [0.74, 0.74]],
-            6: [[0.28, 0.24], [0.72, 0.24], [0.28, 0.5], [0.72, 0.5], [0.28, 0.76], [0.72, 0.76]],
-          };
-          for (const [x, y] of P[n]!) dot(c, w * x, w * y, w * 0.08, n === 1 ? '#C62828' : INK);
-        }, 64),
-        { blend: 'alpha' },
-      );
-    // BoxGeometry face order: +x, -x, +y, -y, +z, -z → +z (toward the camera on landing) shows the one
-    const mats = [pipFace(3), pipFace(4), pipFace(2), pipFace(5), pipFace(1), pipFace(6)];
-    const lands = [floorPt(s, -0.78, 0.4, 0.11), floorPt(s, -0.42, 0.64, 0.11)];
+    // Raised enamel pips on rounded dice. Opposite faces add up to seven.
+    const ivory = '#F3EBD6';
+    const spots = [
+      [[0, 0]],
+      [[-1, 1], [1, -1]],
+      [[-1, 1], [0, 0], [1, -1]],
+      [[-1, 1], [1, 1], [-1, -1], [1, -1]],
+      [[-1, 1], [1, 1], [0, 0], [-1, -1], [1, -1]],
+      [[-1, 1], [1, 1], [-1, 0], [1, 0], [-1, -1], [1, -1]],
+    ] as const;
+    const lands = [floorPt(s, -0.886, 0.396, 0.147), floorPt(s, -0.426, 0.665, 0.147)];
+    const block = s.fx.track(new RoundedBoxGeometry(0.292, 0.292, 0.292, 3, 0.046));
     lands.forEach((land, i) => {
-      const d = s.fx.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), mats));
-      d.frustumCulled = false;
-      d.renderOrder = 31;
-      d.rotation.set(0, Math.atan2(s.toCam.x, s.toCam.z), 0);
-      const r0 = d.rotation.clone();
+      const d = s.fx.add(new THREE.Group());
+      const m = parts(s, d);
+      m.part(block, ivory, [0, 0, 0]);
+      const normals = [[0, 0, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]] as const;
+      for (const [k, pattern] of spots.entries()) {
+        const panel = new THREE.Group();
+        d.add(panel);
+        panel.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...normals[k]!));
+        for (const [x, y] of pattern) {
+          const r = k === 0 ? 0.053 : 0.025;
+          m.rod(k === 0 ? '#C62828' : '#281D32', [x * 0.069, y * 0.074, 0.145], [x * 0.069, y * 0.074, 0.149], r, r, panel);
+        }
+      }
+      const yaw = Math.atan2(s.toCam.x, s.toCam.z) + (i ? -0.198 : 0.242);
+      d.rotation.set(0, yaw, 0, 'YXZ');
       const t = i * 0.06;
-      fly(s, d, { from: s.p(-1.8, 0.9 + i * 0.2, 0.4), to: land, t, dur: 0.26, arc: 0.16, ease: 'power1.in' });
-      s.tl.fromTo(d.rotation, { x: r0.x + TAU * 1.5, z: r0.z - TAU }, { x: r0.x, z: r0.z, duration: 0.3, ease: 'power2.out', immediateRender: false }, t);
-      s.tl.to(d.position, { y: land.y + 0.08, duration: 0.07, yoyo: true, repeat: 1, ease: 'power2.out' }, t + 0.26);
-      s.at(t + 0.26, () => smoke(s, land.clone().setY(land.y - 0.06), { count: 2, size: [0.06, 0.1], rise: [0.05, 0.2] }));
-      s.drop(d, 0.92, 0.15);
+      // The short second arc ends on a level face. Roll is zero on both contacts.
+      const from = s.p(s.fit(-1.811, -1.017), 0.919 + i * 0.249, 0.248);
+      const touch = land.clone().addScaledVector(s.right, -0.146).addScaledVector(s.toCam, -0.087);
+      const clock = { u: 0 };
+      d.position.copy(from);
+      d.visible = false;
+      s.at(t, () => { d.visible = true; });
+      s.tl.to(clock, { u: 1, duration: 0.26, ease: 'none', onUpdate() {
+        const t = clock.u;
+        d.position.copy(from).lerp(touch, t);
+        d.position.y += t * (1 - t) * 2.163;
+        d.rotation.set((1 - t) * TAU * (i ? 1.75 : 1.25), yaw + (1 - t) * 2.086, (t - 1) * TAU, 'YXZ');
+      } }, t);
+      s.tl.to(clock, { u: 2, duration: 0.14, ease: 'none', onUpdate() {
+        const t = clock.u - 1;
+        d.position.copy(touch).lerp(land, t);
+        d.position.y += t * (1 - t) * (i ? 0.484 : 0.616);
+        d.rotation.z = Math.sin(t * Math.PI) * (i ? -0.473 : 0.534);
+      } }, t + 0.26);
+      s.at(t + 0.26, () => smoke(s, touch.clone().setY(land.y - 0.109), { count: 2, size: [0.06, 0.1], rise: [0.05, 0.2] }));
+      s.at(t + 0.419, () => glint(s, land.clone().addScaledVector(s.toCam, 0.151), { color: '#FFF1B9', size: 0.189 }));
+      s.drop(d, 0.887, 0.151);
     });
-    s.at(0.34, () => glint(s, floorPt(s, -0.6, 0.52, 0.2), { color: '#F3EBD6', size: 0.35 }));
-    // the deck fans out top-right once the lettering has gone
     const fr = frame(s);
-    const cards: THREE.Mesh[] = [];
+    const cx = s.fit(1.151, 0.89);
+    const deck = new THREE.Group();
+    deck.position.set(cx, 0.097, 0.105);
+    fr.add(deck);
+    const sleeve = parts(s, deck);
+    const dealer = hand(s, deck, '#FFFAE3');
+    dealer.root.position.set(0.041, -0.088, -0.021);
+    dealer.root.rotation.set(0.532, -0.32, 0.114);
+    dealer.root.scale.setScalar(1.223);
+    dealer.pose([0.561, 0.607, 0.644, 0.711], 0.096, 0.741);
+    sleeve.rod('#5E2B7E', [0.05, -0.665, 0.068], [0.044, -0.269, -0.037], 0.216, 0.131);
+    sleeve.rod('#3C235A', [0.056, -0.669, 0.069], [0.048, -0.615, 0.055], 0.223, 0.209);
+    sleeve.rod('#FFFAE3', [0.041, -0.379, -0.015], [0.047, -0.246, -0.058], 0.198, 0.156);
+    sleeve.ball('*#D6A53B', [0.032, -0.315, 0.136], [0.035, 0.035, 0.029]);
+    const fan = new THREE.Group();
+    deck.add(fan);
+    fan.position.set(0, 0.019, 0.157);
+    deck.rotation.z = -1.243;
+    s.tl.to(deck.rotation, { z: 0.068, duration: 0.174, ease: 'back.out(1.388)' }, 0.291);
+    popIn(s, deck, 0.276, 0.169, s.fit(1.188, 0.817), 'power2.out');
     for (let i = 0; i < 5; i++) {
       const red = i % 2 === 1;
       const c0 = card(
         s,
-        fr,
+        fan,
         (c, w, h) => {
           rrect(c, 4, 4, w - 8, h - 8, w * 0.1);
           inked(c, '#F8F2E2', w * 0.05);
@@ -637,21 +680,24 @@ const SET: SignatureSet = {
             poly(c, [[w / 2, h * 0.3], [w * 0.7, h * 0.52], [w / 2, h * 0.74], [w * 0.3, h * 0.52]], { fill: INK });
           }
         },
-        0.26,
+        0.321,
         1.4,
-        0.9,
-        0.45,
-        0.1 + i * 0.002,
+        0,
+        0.303,
+        0.001 + i * 0.004,
         128,
       );
       c0.mesh.scale.setScalar(0.001);
-      cards.push(c0.mesh);
-      const a = (i - 2) * 0.32;
-      s.tl.to(c0.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.12, ease: 'back.out(2)' }, 0.38);
-      s.tl.to(c0.mesh.rotation, { z: -a, duration: 0.2, ease: 'back.out(2)' }, 0.42);
-      s.tl.to(c0.mesh.position, { x: 0.9 + Math.sin(a) * 0.18, y: 0.45 + Math.cos(a) * 0.08, duration: 0.2, ease: 'back.out(2)' }, 0.42);
+      c0.mesh.renderOrder = 33 + i;
+      c0.mesh.geometry.translate(0, 0.21, 0);
+      const a = (i - 2) * 0.359;
+      c0.mesh.position.y = -0.002;
+      s.tl.to(c0.mesh.scale, { x: 1, y: 1, z: 1, duration: 0.12, ease: 'back.out(2)' }, 0.323 + i * 0.013);
+      s.tl.to(c0.mesh.rotation, { z: -a, duration: 0.237, ease: 'back.out(1.59)' }, 0.401 + i * 0.018);
+      s.tl.to(c0.mesh.position, { x: Math.sin(a) * 0.134, y: Math.cos(a) * 0.119, duration: 0.196, ease: 'back.out(1.602)' }, 0.414 + i * 0.018);
     }
-    s.drop(fr, 0.96, 0.18);
+    s.tl.to(fan.rotation, { z: -0.189, y: 0.174, duration: 0.168, ease: 'sine.inOut' }, 0.61);
+    s.drop(fr, 0.824, 0.168);
     sfx(s, 0.26, 'card_place', 0.35, 1.4);
     sfx(s, 0.38, 'card_whoosh', 0.3, 1.6);
   },
