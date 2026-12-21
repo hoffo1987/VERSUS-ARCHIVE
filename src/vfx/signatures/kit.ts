@@ -117,6 +117,7 @@ export function spriteMat(
     fog: false,
     side: THREE.DoubleSide,
     blending: (o.blend ?? 'add') === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    forceSinglePass: (o.blend ?? 'add') === 'add',
     color: new THREE.Color(o.color ?? '#FFFFFF'),
     opacity: o.opacity ?? 1,
   });
@@ -195,6 +196,8 @@ export function warmSignatureKit(fx: FxScope, parent: THREE.Object3D): void {
   ];
   // the thick cut-out (crisp alpha sprites, the halftone lettering), with and without the depth test
   if (!DEVICE.handheld) {
+    // A zero metalness value changes Three's material cache key.
+    if (fx.vfx.rm.backend === 'webgpu') mats.push(solidMat(s, '#808080', { opacity: 0, metal: 0 }));
     for (const depthTest of [true, false]) {
       const p = fx.track(plateMaterial(WHITE(), { w: 0.01, h: 0.01, depth: 0.001, opacity: 0 }));
       p.depthTest = depthTest;
@@ -206,8 +209,11 @@ export function warmSignatureKit(fx: FxScope, parent: THREE.Object3D): void {
     mesh.userData.sharedGeometry = true;
     mesh.frustumCulled = false;
     parent.add(mesh);
-    // Mirrored sprites (flocks, wings) reverse the front face in WebGPU's pipeline state.
-    if ((m as unknown as Tagged)[MAT_KIND] === 'sprite' && m.blending === THREE.NormalBlending) {
+    // Mirrored sprites and the two faces of solid wings need the opposite
+    // winding in WebGPU, even when both sides use the same material.
+    const kind = (m as unknown as Tagged)[MAT_KIND];
+    if ((kind === 'sprite' && m.blending === THREE.NormalBlending) ||
+        (kind === 'solid' && !DEVICE.handheld && fx.vfx.rm.backend === 'webgpu')) {
       const mirrored = new THREE.Mesh(geo, m);
       mirrored.userData.sharedGeometry = true;
       mirrored.frustumCulled = false;
@@ -232,12 +238,13 @@ export const FONTS = {
 export type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
 
 /** Canvas texture (sRGB, tracked by the scope). `px` is the canvas width; height follows `aspect` (h / w). */
-export function canvasTex(s: Pick<Sig, 'fx'>, draw: Draw, px = 256, aspect = 1, readback = false): THREE.CanvasTexture {
+export function canvasTex(s: Pick<Sig, 'fx'>, draw: Draw, px = 256, aspect = 1): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(8, Math.round(px));
   canvas.height = Math.max(8, Math.round(px * aspect));
-  // isCrisp reads the alpha channel immediately. Request CPU storage on the first context acquisition.
-  const c = canvas.getContext('2d', readback ? { willReadFrequently: true } : undefined)!;
+  // These are drawn once, then read by isCrisp or uploaded to a texture.
+  // Keep the new paths and gradients off the GPU queue during the entrance.
+  const c = canvas.getContext('2d', { willReadFrequently: true })!;
   c.lineJoin = 'round';
   c.lineCap = 'round';
   draw(c, canvas.width, canvas.height);
@@ -434,7 +441,7 @@ export function sprite(
   // a crisp cut-out drawn in ink (not light) stands in the room as a thick card; light and soft shapes stay flat
   const blend = o.blend ?? 'add';
   const canExtrude = blend === 'alpha' && !DEVICE.handheld && !o.floor && o.where !== 'floor';
-  const tex = canvasTex(s, o.draw, o.px ?? 256, aspect, canExtrude && o.depth === undefined);
+  const tex = canvasTex(s, o.draw, o.px ?? 256, aspect);
   const depth = canExtrude ? (o.depth ?? (isCrisp(tex.image as HTMLCanvasElement) ? Math.min(0.08, o.w * 0.05) : 0)) : 0;
   let mat: SpriteHandle['mat'];
   if (depth > 0) {

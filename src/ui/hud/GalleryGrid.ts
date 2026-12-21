@@ -14,6 +14,9 @@ export class GalleryGrid {
   private readonly empty = h('div', 'va-gallery__empty', null, icon('cards'), h('p', '', { text: 'Nessun personaggio trovato' }));
   private readonly cards = new Map<string, HTMLButtonElement>();
   private readonly observer: IntersectionObserver | null;
+  // Keep the native buttons and a short scroll-back buffer. Six hundred decoded
+  // thumbnails can otherwise occupy ~180 MiB after browsing the full archive.
+  private readonly offscreen = new Set<Element>();
   private visible: HTMLButtonElement[] = [];
   private selected: HTMLButtonElement | null = null;
   private tabStop: HTMLButtonElement | null = null;
@@ -26,13 +29,22 @@ export class GalleryGrid {
       this.empty.appendChild(reset);
     }
 
-    this.observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries, observer) => {
+    this.observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((entries) => {
       batchFits(() => {
         for (const { target, isIntersecting } of entries) {
-          if (!isIntersecting || target.parentElement !== this.el || !target.isConnected) continue;
-          observer.unobserve(target);
+          if (!isIntersecting || target.parentElement !== this.el || !target.isConnected) {
+            if (target.firstChild) this.offscreen.add(target);
+            continue;
+          }
+          this.offscreen.delete(target);
+          if (target.firstChild) continue;
           const c = getCharacter((target as HTMLButtonElement).dataset.id!);
           if (c) this.load(target, c);
+        }
+        for (const card of this.offscreen) {
+          if (this.offscreen.size <= 48) break;
+          this.offscreen.delete(card);
+          card.replaceChildren();
         }
       });
     }, { root: this.el, rootMargin: '180px 0px' });

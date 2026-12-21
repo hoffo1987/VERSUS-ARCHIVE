@@ -175,6 +175,7 @@ export class VFXManager {
   private readonly projected = new THREE.Vector3();
   private warmRibbon: Ribbon | null = null;
   private warmFx: FxScope | null = null;
+  private kitTemplates?: FxScope;
   private readonly updatables = new Set<(dt: number, t: number) => void>();
   private hitStopLeft = 0;
   private hitStopScale = 1;
@@ -266,12 +267,14 @@ export class VFXManager {
     g.name = 'vfx-warmup';
     if (!this.warmRibbon) this.warmRibbon = new Ribbon(g, {});
     g.add(this.warmRibbon.mesh);
+    this.kitTemplates?.root.removeFromParent();
     this.warmFx?.dispose();
     this.warmFx = this.stageWarmEffects(g);
     return g;
   }
 
   endWarmup(): void {
+    this.kitTemplates?.root.removeFromParent();
     this.warmRibbon?.dispose();
     this.warmRibbon = null;
     this.warmFx?.dispose();
@@ -311,8 +314,19 @@ export class VFXManager {
       portraitOffset: uniform(new THREE.Vector2(0, 0)),
     };
     fx.track(ghost(park, stand, { opacity: 0 }));
-    // the signature kit's few shared programs (sprites, glows, lit props)
-    warmSignatureKit(fx, park);
+    // r187 drops the CPU node builder state with its last render object,
+    // even if the native pipeline is cached. Keep a fixed set of tiny
+    // templates detached between reveals, independent of the roster size.
+    if (this.rm.backend === 'webgpu' && !DEVICE.handheld && !this.rm.diag.has('coldkit')) {
+      if (!this.kitTemplates) {
+        this.kitTemplates = this.scope(new THREE.Group());
+        this.kitTemplates.root.name = 'kit-templates';
+        warmSignatureKit(this.kitTemplates, this.kitTemplates.root);
+      }
+      park.add(this.kitTemplates.root);
+    } else {
+      warmSignatureKit(fx, park);
+    }
     if (!DEVICE.handheld) warmAuraRocks(fx, park);
     // the cutscene kit: both apparition programs and the anamorphic flare
     warmApparitions(fx, park, blank);
@@ -438,7 +452,7 @@ export class VFXManager {
     for (const fn of this.updatables) fn(dt * scale, t);
     // before the particles: they read where the slabs are and how fast they move
     physics.step(dt * scale);
-    this.sim?.step(dt * scale);
+    this.sim?.step(dt * scale, this.warmFx !== null);
     this.pools?.add.flush();
     this.pools?.alpha.flush();
   }
@@ -546,6 +560,7 @@ export class FxScope {
     obj.removeFromParent();
     obj.traverse((o) => {
       const g = (o as THREE.Mesh).geometry;
+      if (g && !this.disposables.has(o)) o.dispose();
       if (g && !o.userData.sharedGeometry && !this.disposables.has(g)) g.dispose();
     });
     this.objects.delete(obj);
@@ -897,6 +912,9 @@ export class FxScope {
     // geometry once. Shared meshes leave disposal to their owner (e.g. the volume box persists).
     const collect = (o: THREE.Object3D) => {
       const g = (o as THREE.Mesh).geometry;
+      // Three also owns bindings on the mesh, including when its material or
+      // geometry outlives the effect. The Set handles nested registrations.
+      if (g) this.disposables.add(o);
       if (g && !o.userData.sharedGeometry) this.disposables.add(g);
     };
     for (const o of this.objects) {

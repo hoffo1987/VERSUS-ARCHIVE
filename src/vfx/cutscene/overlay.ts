@@ -71,12 +71,18 @@ export function fitFont(text: string, family: string, weight: number, room: numb
   return (room / widest) * 100;
 }
 
-/** Random horizontal speed streaks. Keep the pixels in a canvas; never read back or encode a PNG. */
+/** Resolve the first CJK fallback and its glyph metrics before a cut-in needs them. */
+export function warmOverlayFonts(): void {
+  fitFont('一撃 カタカナ ひらがな', OVERLAY_FONTS.cjk, 800, 640);
+  fitFont('ARCHIVE', OVERLAY_FONTS.display, 800, 640);
+}
+
+/** Draw the static strips on the CPU once. Only their transforms animate. */
 function streakTexture(color: string, seed: number, w = 512, h = 128, count = 70): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   let s = seed * 9301 + 49297;
   const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   for (let i = 0; i < count; i++) {
@@ -108,7 +114,7 @@ export function prepareStreaks(fx: FxScope, colorB: string, seed: number) {
     if (streaks.width === width || (streaks.isConnected && streaks.width > width)) return;
     streaks.width = width;
     streaks.style.width = `${width}px`;
-    const ctx = streaks.getContext('2d')!;
+    const ctx = streaks.getContext('2d', { willReadFrequently: true })!;
     for (let x = 0; x < width; x += tile.width) ctx.drawImage(tile, x, 0);
   };
   fillStrip();
@@ -123,7 +129,7 @@ function focusTexture(color: string, seed: number, inner: number, density: numbe
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   let s = seed * 7919 + 104729;
   const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
   const cx = w / 2;

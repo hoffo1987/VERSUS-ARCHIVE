@@ -283,15 +283,10 @@ function lift(slab: Slab): number {
 
 /* ── shader ────────────────────────────────────────────────────────────── */
 
-// one copy of the numbers for the whole frame: the uniforms of an object that stands still are not sent again
-const numbers = (a: THREE.Vector4[]): { element(i: THREE.Node): V4 } =>
-  (uniformArray(a, 'vec4') as unknown as { setGroup(g: unknown): { element(i: THREE.Node): V4 } }).setGroup(renderGroup);
-const uCentre = numbers(centre);
-const uAcross = numbers(across);
-const uUpward = numbers(upward);
-const uTint = numbers(tint);
-const uMean = numbers(mean);
-const uBack = numbers(back);
+// The six columns change together. Keep the existing Vector4 references in one
+// buffer so every lit program binds and uploads them together, at full precision.
+const emitters = uniformArray<'vec4'>([...centre, ...across, ...upward, ...tint, ...mean, ...back], 'vec4');
+emitters.setGroup(renderGroup);
 
 const uLit = uniform(0, 'int').setGroup(renderGroup);
 
@@ -348,14 +343,14 @@ export class BounceLightNode extends THREE.AnalyticLightNode<BounceLight> {
       const dir = normalize(mix(reflectVector, normalWorld, alpha.mul(alpha))).toVar();
       const polish = smoothstep(0.62, 0.82, roughness).oneMinus().toVar();
       Loop({ start: int(0), end: uLit, type: 'int', condition: '<' }, ({ i }) => {
-        const c = uCentre.element(i).toVar();
+        const c = emitters.element(i).toVar();
         const to = positionWorld.sub(c.xyz).toVar();
         const near = dot(to, to).mul(c.w).oneMinus().toVar();
         If(near.greaterThan(0), () => {
-          const u = uAcross.element(i).toVar();
-          const v = uUpward.element(i).toVar();
+          const u = emitters.element(i.add(EMITTERS)).toVar();
+          const v = emitters.element(i.add(2 * EMITTERS)).toVar();
           const n = cross(u.xyz, v.xyz).toVar();
-          const b = uBack.element(i).toVar();
+          const b = emitters.element(i.add(5 * EMITTERS)).toVar();
           const front = dot(to, n).toVar();
           const behind = front.lessThan(0).toVar();
           // behind it, the light starts from its back: what is in between is the thing itself
@@ -365,8 +360,8 @@ export class BounceLightNode extends THREE.AnalyticLightNode<BounceLight> {
           });
           const off = behind.select(front.negate(), front).toVar() as unknown as Float;
           If(off.greaterThan(0.004).and(behind.not().or(b.w.greaterThan(0))), () => {
-            const t = uTint.element(i).toVar();
-            const m = uMean.element(i).toVar();
+            const t = emitters.element(i.add(3 * EMITTERS)).toVar();
+            const m = emitters.element(i.add(4 * EMITTERS)).toVar();
             const x = dot(to, u.xyz).toVar() as unknown as Float;
             const y = dot(to, v.xyz).toVar() as unknown as Float;
             near.mulAssign(near);

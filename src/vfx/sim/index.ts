@@ -33,10 +33,11 @@ export class ParticleSim {
   private readonly glass = new SolidFragments(GLASS, this.world, true);
   private readonly renderer: THREE.WebGPURenderer;
   private readonly work: THREE.ComputeNode[] = [];
+  private readonly emitters = [this.alpha.sprite, this.add.sprite, this.solid.mesh, this.glass.mesh];
 
   constructor(renderer: THREE.WebGPURenderer, parent: THREE.Object3D) {
     this.renderer = renderer;
-    parent.add(this.alpha.sprite, this.add.sprite, this.solid.mesh, this.glass.mesh);
+    parent.add(...this.emitters);
   }
 
   /** Compiles the shaders that move the particles (the ones that draw them are part of the scene). */
@@ -67,7 +68,7 @@ export class ParticleSim {
   }
 
   /** Moves everything by `dt` seconds of the particle clock. */
-  step(dt: number): void {
+  step(dt: number, warming = false): void {
     const steps = Math.min(MAX_STEPS, Math.max(1, Math.ceil(dt / LONGEST)));
     const substep = dt / steps;
     const work = this.work;
@@ -82,6 +83,9 @@ export class ParticleSim {
       if (i === 0) this.flow?.prepare(dt, this.world, work);
       if (work.length) this.renderer.compute(work);
     }
+    // Three skips the draw at count zero, but still prepares bindings and
+    // shadow variants. Leave the emitters visible for the two boot renders.
+    for (const emitter of this.emitters) emitter.visible = warming || (emitter as { count: number }).count > 0;
   }
 
   clear(): void {

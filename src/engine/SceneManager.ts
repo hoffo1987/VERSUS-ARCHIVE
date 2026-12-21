@@ -106,7 +106,7 @@ import { CameraRig } from './CameraRig';
 import { formFactor, onFormFactor, type FormFactor } from './formFactor';
 import { Atmosphere, PanelSweep, RAKE, pedestalSpillMaterial } from './atmosphere';
 import type { ShaftLights } from './Shafts';
-import { ImpactLight, softenShadow } from './shadows';
+import { compactShadow, ImpactLight, softenShadow } from './shadows';
 import { BounceLight } from './Bounce';
 import { setPrintLights } from './slabFinish';
 import { ENV_INTENSITY, bakeStudio } from './studio';
@@ -1292,6 +1292,7 @@ export class SceneManager implements DiegeticTable {
     scene.add(this.hemi);
 
     this.key = new KeyLight();
+    compactShadow(this.key.spot);
     scene.add(this.key.group);
     // The glass field and its print must rotate together, even during a camera cut.
     onFormFactor((form: FormFactor) => {
@@ -1317,6 +1318,7 @@ export class SceneManager implements DiegeticTable {
       s.shadow.needsUpdate = true;
       s.shadow.camera.near = 4;
       s.shadow.camera.far = 30;
+      compactShadow(s);
       scene.add(s, s.target);
       return s;
     };

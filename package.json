@@ -26,6 +26,8 @@
     "test:audio": "node scripts/audio-test.cjs",
     "test:settings": "node scripts/settings-test.cjs",
     "test:perf": "node scripts/perf-test.cjs",
+    "test:pacing": "node scripts/test-frame-pacing.mjs",
+    "test:portraits": "node scripts/test-portrait-cache.cjs",
     "test:quit": "node scripts/quit-test.cjs",
     "test:relay": "node scripts/relay-test.mjs",
     "test:relay:redis": "node scripts/relay-test.mjs --redis",

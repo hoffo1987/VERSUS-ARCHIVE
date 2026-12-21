@@ -184,8 +184,8 @@ export class Exhibit {
   get interval() {
     if (!this.frame) return 0;
     if (isCalm() && !this.drag) return 100;
-    if (!this.visible) return 1000 / 18 - 1;
-    return this.active || this.drag || this.d.rm.quality !== 'low' ? 1000 / 60 - 1.6 : 1000 / 30 - 1.6;
+    if (!this.visible) return 1000 / 18;
+    return this.active || this.drag || this.d.rm.quality !== 'low' ? 1000 / 60 : 1000 / 30;
   }
 
   draw(now: number) {

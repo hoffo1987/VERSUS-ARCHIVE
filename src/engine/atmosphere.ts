@@ -213,7 +213,10 @@ export class PanelSweep {
   /** Lay the bar over a rectangle of the table top (x0 < x1, z0 < z1). */
   place(x0: number, x1: number, z0: number, z1: number, y: number, mirror: boolean): void {
     this.mesh.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
-    this.mesh.scale.set((x1 - x0) * (mirror ? -1 : 1), z1 - z0, 1);
+    // The quad is flat at z = 0. Mirror both x and its unused depth axis
+    // so either winner can use the same WebGPU front-face pipeline.
+    const sign = mirror ? -1 : 1;
+    this.mesh.scale.set((x1 - x0) * sign, z1 - z0, sign);
   }
 
   park(): void {

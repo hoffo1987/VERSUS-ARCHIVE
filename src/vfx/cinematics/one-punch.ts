@@ -133,15 +133,18 @@ function makeSpeedCone(fx: FxScope, o: { length: number; radius: number; lines: 
       fog: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
     }),
   );
-  const u = uv().x.mul(o.lines);
+  // Both cones share a pipeline. Only their line pattern changes.
+  const u = uv().x.mul(uniform(o.lines));
   const v = uv().y;
   const cell = floor(u);
-  const h1 = hash(cell.add(o.seed));
-  const h2 = hash(cell.add(o.seed + 101));
-  const h3 = hash(cell.add(o.seed + 257));
-  const exists = step(1 - o.density, h1);
+  const seed = uniform(o.seed);
+  const h1 = hash(cell.add(seed));
+  const h2 = hash(cell.add(seed.add(101)));
+  const h3 = hash(cell.add(seed.add(257)));
+  const exists = step(uniform(1 - o.density), h1);
   const halfW = h2.mul(0.2).add(0.05);
   const line = smoothstep(halfW, halfW.mul(0.2), abs(fract(u).sub(0.5)));
   const t0 = tail.add(h3.mul(0.3));
@@ -232,6 +235,7 @@ function makeTableRing(fx: FxScope, radius: number): TableRing {
       fog: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
     }),
   );
   const r = length(uv().sub(0.5)).mul(2.0);
@@ -271,6 +275,7 @@ function makeGlint(fx: FxScope): Glint {
       fog: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
     }),
   );
   const q = uv().sub(0.5).mul(2.0);
@@ -379,6 +384,13 @@ function makeCape(fx: FxScope): Cape {
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = false;
   fx.add(mesh);
+  // The opaque cloth has its own vertex deformation in Ultra's normal
+  // pass. Prepare it alongside the props, before the cape unfurls.
+  const { rm, sm } = fx.vfx;
+  if (rm.backend === 'webgpu' && rm.quality === 'ultra') {
+    void rm.precompile(mesh, sm.scene, fx.camera, 'normals')
+      .catch((error) => console.warn('[one-punch] cape warm-up', error));
+  }
   return { mesh, time, wind, blow, len };
 }
 
@@ -397,7 +409,7 @@ const OK_TIP = [(OK_TIP_PX[0] / OK_CW - 0.5) * OK_W, (0.5 - OK_TIP_PX[1] / OK_CH
 const OK_TIP_RIGHT = 0.47;
 
 function drawBalloon(canvas: HTMLCanvasElement): void {
-  const c = canvas.getContext('2d');
+  const c = canvas.getContext('2d', { willReadFrequently: true });
   if (!c) return;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, OK_CW, OK_CH);
@@ -462,7 +474,7 @@ function makeBalloon(fx: FxScope): Balloon {
       .catch(() => undefined);
   }
   const mat = fx.track(
-    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }),
   );
   mat.map = tex;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(OK_W, OK_H), mat);
@@ -538,7 +550,7 @@ function makeCloudDeck(fx: FxScope, radius: number): CloudDeck {
   const op = uniform(0);
   const time = fx.vfx.simTime;
   const mat = fx.track(
-    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }),
   );
   const p = uv().sub(0.5).mul(2.0);
   const r = length(p);
@@ -589,6 +601,7 @@ function makeSunShaft(fx: FxScope): SunShaft {
       fog: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
+      forceSinglePass: true,
     }),
   );
   const v = uv().y;

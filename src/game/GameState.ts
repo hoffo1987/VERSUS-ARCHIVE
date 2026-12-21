@@ -162,12 +162,15 @@ export class GameState {
     );
   }
 
-  /** Upcoming draws (for preloading). */
-  upcoming(count = 3): CharacterEntry[] {
+  /** Stream one spare at a time. When budgeting the cache, include every reachable reroll. */
+  upcoming(count = 3, includeAllRerolls = false): CharacterEntry[] {
     if (!this.deck) return [];
     const out = this.deck.main.slice(this.drawIndex + 1, this.drawIndex + 1 + count);
-    const spare = this.deck.spares[this.spareIndex];
-    if (spare) out.push(spare);
+    const rerolls = this.players[0].rerolls + this.players[1].rerolls;
+    if (!this.draftDone && rerolls) {
+      const end = this.spareIndex + (includeAllRerolls ? rerolls : 1);
+      out.push(...this.deck.spares.slice(this.spareIndex, end));
+    }
     return out;
   }
 

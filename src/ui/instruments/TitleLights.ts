@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { lights } from 'three/tsl';
-import { softenShadow } from '../../engine/shadows';
+import { compactShadow, softenShadow } from '../../engine/shadows';
 import type { Lights } from './finishes';
 import type { Lamp } from './models';
 
@@ -41,6 +41,7 @@ export class TitleLights {
     key.shadow.camera.near = 0.12;
     key.shadow.camera.far = 2.6;
     key.shadow.camera.layers.set(CASTS);
+    compactShadow(key);
     if (soft) softenShadow(key, { lamp: 0.014, reach: 0.12, search: 6, taps: 10 });
     else key.shadow.radius = 3;
     this.lamps = Array.from({ length: windows }, () => new THREE.PointLight('#FFE6C4', 0, 0, 2));

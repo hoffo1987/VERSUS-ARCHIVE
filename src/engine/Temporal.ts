@@ -219,7 +219,10 @@ export class TemporalAA extends THREE.Node {
   private readonly unproject = new THREE.Matrix4();
   private rendererState: ReturnType<typeof THREE.RendererUtils.resetRendererState> | undefined;
 
-  constructor(beauty: THREE.Node, depth: THREE.TextureNode, motion: THREE.TextureNode, camera: THREE.PerspectiveCamera, private readonly swapHistory = false) {
+  constructor(
+    beauty: THREE.Node, depth: THREE.TextureNode, motion: THREE.TextureNode, camera: THREE.PerspectiveCamera,
+    private readonly swapHistory = false, private readonly shareFrame = false,
+  ) {
     super('vec4');
     this.beauty = convertToTexture(beauty, null, null, { depthBuffer: false }) as Target;
     this.depth = depth;
@@ -231,6 +234,10 @@ export class TemporalAA extends THREE.Node {
     // On constrained devices keep the smaller, two-texture history instead.
     const offset = swapHistory ? 1 : 0;
     this.history = new THREE.RenderTarget(1, 1, { depthBuffer: false, type: THREE.HalfFloatType, count: 2 + offset });
+    // SSR reads the previous image before the resolve begins. Only colour
+    // history and statistics are read DURING the resolve, so both MRTs can
+    // write the same full-resolution image without a read/write hazard.
+    if (shareFrame && swapHistory) this.history.texture = this.resolved.texture;
     ['colour', 'stats'].forEach((n, i) => (this.history.textures[i + offset]!.name = `TemporalAA.last.${n}`));
     this.lastColour = texture(this.history.textures[offset]!);
     this.lastKnown = texture(this.history.textures[offset + 1]!);
@@ -242,6 +249,8 @@ export class TemporalAA extends THREE.Node {
 
   /** Drops the history: the next frame starts a new one (a cut). */
   restart(): void {
+    // A failed warm-up draw may have skipped the pipeline's after callback.
+    if (this.kept) this.lower();
     this.fresh = true;
   }
 
@@ -325,11 +334,18 @@ export class TemporalAA extends THREE.Node {
     this.unproject.copy(this.unjittered).invert();
 
     const { width, height } = renderer.getDrawingBufferSize(size2);
-    this.first.value = this.fresh || this.history.width !== width || this.history.height !== height ? 1 : 0;
+    const resized = this.history.width !== width || this.history.height !== height;
+    this.first.value = this.fresh || resized ? 1 : 0;
     this.fresh = false;
     this.outSize.value.set(width, height);
     this.resolved.setSize(width, height);
     this.history.setSize(width, height);
+    if (resized && this.shareFrame && this.swapHistory) {
+      // Initializing a target in r187 marks all its attachments as updated.
+      // Allocate both before the first render pass caches a view of the shared one.
+      renderer.initRenderTarget(this.history);
+      renderer.initRenderTarget(this.resolved);
+    }
 
     this.rendererState = THREE.RendererUtils.resetRendererState(renderer, this.rendererState as never);
     renderer.setRenderTarget(this.resolved);

@@ -68,7 +68,9 @@ export class Screen {
   constructor(readonly w: number, readonly h: number, fill = '#08090B') {
     this.canvas.width = w;
     this.canvas.height = h;
-    this.ctx = this.canvas.getContext('2d')!;
+    // The scoreboard is printed on a change and read back as a texture. Keep
+    // the canvas CPU-backed so new 2D effects cannot stall the game's GPU queue.
+    this.ctx = this.canvas.getContext('2d', { willReadFrequently: true })!;
     this.ctx.fillStyle = fill;
     this.ctx.fillRect(0, 0, w, h);
     this.map = new THREE.CanvasTexture(this.canvas);

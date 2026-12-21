@@ -549,8 +549,23 @@ export class HUDController {
   }
 
   warmPrints(curtain: HTMLElement, portrait: string): (() => void) | undefined {
-    if (formFactor() === 'desktop') return this.instruments?.deck.warmPrints(curtain, portrait);
-    return undefined;
+    if (formFactor() !== 'desktop') return;
+    const clear = this.instruments?.deck.warmPrints(curtain, portrait);
+    if (!clear || !curtain.classList.contains('is-layered')) return clear;
+
+    // Let the browser paint the sign and pack once under the curtain. Keep
+    // the title logically hidden, with no tab stops or competing animations.
+    const title = this.titleMenu.el;
+    const inert = title.inert;
+    title.inert = true;
+    title.classList.add('is-priming');
+    this.root.dataset.instruments = '1';
+    this.instruments?.plaques.prime(this.titleMenu.items);
+    return () => {
+      title.classList.remove('is-priming');
+      title.inert = inert;
+      clear();
+    };
   }
 
   zones(): ZoneSnapshot {

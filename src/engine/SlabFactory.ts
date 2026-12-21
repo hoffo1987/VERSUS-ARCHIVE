@@ -60,9 +60,9 @@ import {
 import { RARITY, RARITY_ORDER, type Rarity } from '../config/rarity';
 import { STAT_KEYS, type StatKey } from '../config/categories';
 import { proceduralBump, pixelFootprint, detailFade, aaLine, getSurfaceDetail, whenVisible } from './materials';
-import { batchSolids } from './SceneDrawingPipeline';
+import { batchSlab } from './SceneDrawingPipeline';
 import { plaqueTexture, footerTexture, backplateTexture, monogramPortrait, type PlaqueSpec, type SlabPrint } from './textures';
-import { dropPixels, loadPortraitImage } from './portraitImage';
+import { disposePortrait, dropPixels, loadPortraitImage } from './portraitImage';
 import { printSlab, tryPrintSlab } from './slabPrint';
 import { portraitUrl } from '../data/portraitPaths';
 import type { EntranceArchetype } from '../data/roster';
@@ -1148,8 +1148,11 @@ export class Slab {
     for (const part of this.body.children) {
       part.updateMatrix();
       part.matrixAutoUpdate = false;
+      // Three keeps per-object bindings even when a mesh uses a shared material.
+      // Only own the original case parts, never effects attached during play.
+      this.disposables.push(part);
     }
-    batchSolids(this.body.children, 'shadowsAndNormals');
+    batchSlab(this.body.children, this.frame, this.backMesh);
     LIVE_SLABS.add(this);
   }
 
@@ -1347,7 +1350,7 @@ export class Slab {
   }
 
   dispose(): void {
-    LIVE_SLABS.delete(this);
+    if (!LIVE_SLABS.delete(this)) return;
     this.group.removeFromParent();
     this.setDetail(false);
     this.openFooter?.dispose();
@@ -1378,6 +1381,9 @@ export class SlabFactory {
   private readonly resolved = new Map<string, THREE.Texture>();
   /** The relief of each resolved portrait, by the same key. */
   private readonly depths = new Map<string, THREE.Texture>();
+  // A portrait can finish before the worker prints its plaque. Protect that
+  // gap until a live slab owns the texture, including concurrent duplicates.
+  private readonly printing = new Map<string, number>();
   private readonly maxAnisotropy: number;
   private readonly blank: THREE.Texture;
   private warm: SlabWarmHooks | null = null;
@@ -1417,12 +1423,19 @@ export class SlabFactory {
   loadPortrait(spec: Pick<SlabSpec, 'imagePath' | 'name' | 'vfx'>): Promise<THREE.Texture> {
     const key = spec.imagePath;
     const hit = this.cache.get(key);
-    if (hit) return hit;
+    if (hit) {
+      const texture = this.resolved.get(key);
+      if (texture) {
+        this.resolved.delete(key);
+        this.resolved.set(key, texture);
+      }
+      return hit;
+    }
     const p = Promise.all([this.fetchPortrait(spec), this.fetchDepth(key)]).then(([portrait, depth]) => {
       this.resolved.set(key, portrait.tex);
       // a monogram has no relief: the one on disk belongs to a picture that is not there
       this.depths.set(key, portrait.ok ? depth : flatDepthTexture());
-      if (!portrait.ok && depth !== flatDepthTexture()) depth.dispose();
+      if (!portrait.ok && depth !== flatDepthTexture()) disposePortrait(depth);
       return portrait.tex;
     });
     this.cache.set(key, p);
@@ -1505,24 +1518,29 @@ export class SlabFactory {
   }
 
   /**
-   * Bound portrait memory across many rematches / gallery sessions: drop the oldest cached portraits
-   * beyond `max` (a 1040×1248 portrait and its relief are ≈7.6 MB of VRAM with mips), never touching
-   * `keep`. Call when no live slab needs the dropped ones (match start); if one still does, three simply
-   * re-uploads it from its image on next use.
+   * Reserve room for the incoming cast as well as decoded and in-flight portraits.
+   * An HD portrait and its relief take ~8.25 MiB including mips. Never evict
+   * a live texture: after upload only a small CPU copy of the art remains.
    */
-  trim(keep: Iterable<string>, max = DEVICE.handheld ? 26 : 40): number {
+  trim(keep: Iterable<string>, max = DEVICE.handheld ? 20 : 26): number {
     const keepSet = new Set(keep);
-    let excess = this.resolved.size - max;
+    let excess = this.cache.size - max;
+    for (const key of keepSet) if (!this.cache.has(key)) excess++;
+    if (excess <= 0) return 0;
+    for (const slab of LIVE_SLABS) {
+      const key = slab.spec.imagePath;
+      if (this.resolved.get(key) === slab.portraitNode.value) keepSet.add(key);
+    }
     let evicted = 0;
     for (const [key, tex] of this.resolved) {
       if (excess <= 0) break;
-      if (keepSet.has(key)) continue;
+      if (keepSet.has(key) || this.printing.has(key)) continue;
       this.resolved.delete(key);
       this.cache.delete(key);
-      tex.dispose();
+      disposePortrait(tex);
       const depth = this.depths.get(key);
       this.depths.delete(key);
-      if (depth && depth !== flatDepthTexture()) depth.dispose();
+      if (depth && depth !== flatDepthTexture()) disposePortrait(depth);
       excess--;
       evicted++;
     }
@@ -1647,14 +1665,22 @@ export class SlabFactory {
     // Reserve synchronously: the same character can be selected while the archive is still opening.
     const staged = this.anchors.get(spec);
     if (staged) this.anchors.delete(spec);
-    const [tex, plaque] = await Promise.all([
-      this.loadPortrait(spec),
-      staged ? undefined : printSlab({ kind: 'plaque', spec: plaqueSpec(spec), scale: 1 }),
-    ]);
-    const slab = staged ?? new Slab(spec, tex, this.depthOf(spec.imagePath), plaque);
-    slab.setPortrait(tex, this.depthOf(spec.imagePath), isFullArt(spec));
-    if (this.warm?.reflections) reflectionPrint(slab);
-    return slab;
+    const key = spec.imagePath;
+    this.printing.set(key, (this.printing.get(key) ?? 0) + 1);
+    try {
+      const [tex, plaque] = await Promise.all([
+        this.loadPortrait(spec),
+        staged ? undefined : printSlab({ kind: 'plaque', spec: plaqueSpec(spec), scale: 1 }),
+      ]);
+      const slab = staged ?? new Slab(spec, tex, this.depthOf(key), plaque);
+      slab.setPortrait(tex, this.depthOf(key), isFullArt(spec));
+      if (this.warm?.reflections) reflectionPrint(slab);
+      return slab;
+    } finally {
+      const remaining = this.printing.get(key)! - 1;
+      if (remaining) this.printing.set(key, remaining);
+      else this.printing.delete(key);
+    }
   }
 
   private async build(spec: SlabSpec): Promise<Slab> {

@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import gsap from 'gsap';
 import * as THREE from 'three/webgpu';
 import { physics } from './engine/Physics';
+import { FramePacer } from './engine/FramePacer';
 import { RendererManager } from './engine/RendererManager';
 import { SceneManager } from './engine/SceneManager';
 import { SlabFactory, setSlabGlass, setSlabTessellation } from './engine/SlabFactory';
@@ -19,6 +20,7 @@ import { fitText, refit, refitAll } from './ui/hud/fit';
 import { setSurfaceDetail } from './engine/materials';
 import { preloadTableTextures } from './engine/tableTextures';
 import { preloadSlabMaterials } from './engine/slabMaterials';
+import { prepareSlabDetail } from './engine/slabPrepare';
 import { SFX_MANIFEST } from './config/sfxManifest';
 import { VFXManager } from './vfx/VFXManager';
 import { EntranceDirector } from './vfx/EntranceDirector';
@@ -32,6 +34,7 @@ import { installFullscreen } from './engine/fullscreen';
 import { DEVICE } from './engine/device';
 import { preferences } from './engine/preferences';
 import { ShaderGate } from './engine/ShaderGate';
+import { warmOverlayFonts } from './vfx/cutscene/overlay';
 import { turnShadowDither } from './engine/shadows';
 
 /**
@@ -111,7 +114,12 @@ async function boot(): Promise<void> {
   const fonts = ensureFonts().then(() => curtain.set(0.22, 'renderer'));
   const surfaces = Promise.all([preloadTableTextures(), preloadSlabMaterials()]);
   const rm = new RendererManager(stage);
+  // Build the exact meshes for this profile on the same worker used by live
+  // quality changes, alongside asset loading and vault shader compilation.
+  const geometry = prepareSlabDetail(rm.ultra ? 'fine' : 'standard');
   const [backend] = await Promise.all([rm.init(), fonts]);
+  // Let the desktop compositor see the canvas before the curtain fades.
+  if (backend === 'webgpu' && !DEVICE.handheld && !rm.diag.has('coldcurtain')) curtain.el.classList.add('is-layered');
   // GPU reset / driver crash / context loss: keep three's bookkeeping, then tell the players instead of freezing
   const onLost = rm.renderer.onDeviceLost.bind(rm.renderer);
   rm.renderer.onDeviceLost = (info) => {
@@ -233,16 +241,30 @@ async function boot(): Promise<void> {
   director.demo = { speed, skip: auto && params.has('skip') };
 
   // Warm the vault and the archive specimens behind the curtain.
-  const clearPrints = !rm.diag.has('noprintwarm') && !DEVICE.handheld && rm.quality !== 'low' && GALLERY_PROPS[0]
+  // The desktop HUD uses the same projected prints at every scene scale.
+  // A low-resolution WebGPU scene still pays for a cold first print.
+  const warmPrints = !DEVICE.handheld && (backend === 'webgpu' || rm.quality !== 'low');
+  const clearPrints = !rm.diag.has('noprintwarm') && warmPrints && GALLERY_PROPS[0]
     ? hud.warmPrints(curtain.el, portraitSrc(GALLERY_PROPS[0]))
     : undefined;
   curtain.set(0.93, 'shader');
+  if (backend === 'webgpu' && !DEVICE.handheld) {
+    // Share the shader-loading window. Never block the curtain on a
+    // separate chunk, or start a character's timeline speculatively.
+    void import('./vfx/entrances').then(m => m.prepareEntranceTextures())
+      .catch(error => console.warn('[entrances] texture warm-up skipped', error));
+    warmOverlayFonts();
+  }
   const fxWarm = vfx.warmup();
   sm.scene.add(fxWarm);
-  factory.primePrints(GALLERY_PROPS);
-  await rm.precompile(sm.scene, sm.scene, sm.rig.camera, 'current', true);
+  const warmPasses = backend === 'webgpu' && !DEVICE.handheld && !rm.diag.has('coldstage');
+  const opening = warmPasses && !autoplay ? director.titleSpecimen() : null;
+  const specimens = opening ? [opening, ...GALLERY_PROPS] : GALLERY_PROPS;
+  if (opening) void factory.preload([opening]).catch(() => undefined);
+  factory.primePrints(specimens);
+  await Promise.all([geometry, rm.precompile(sm.scene, sm.scene, sm.rig.camera, 'current', true)]);
   gate.prime(sm.scene);
-  const warmStage = await factory.warmup(GALLERY_PROPS);
+  const warmStage = await factory.warmup(specimens);
   // drawn only in the frames hidden by the curtain (warms the shadow-pass variants too), removed below
   const restoreCulling: THREE.Object3D[] = [];
   warmStage?.traverse((o) => {
@@ -255,23 +277,11 @@ async function boot(): Promise<void> {
 
   let last = performance.now();
   let t = 0;
-  // Keep the cadence across uneven vsyncs. A changed cap takes effect on the next frame.
-  let limit = preferences.graphics.fps;
-  let due = 0;
+  const pacer = new FramePacer();
   let wasCovered = false;
   rm.setAnimationLoop((now) => {
-    // The catalogue has a live product camera. Return to the game cadence for
-    // entrances and fights without adding the lighter display to the adaptive samples.
     const covered = !!director.formats?.coversTable;
-    if (covered && now - last < director.formats!.frameInterval) return;
-    if (limit !== preferences.graphics.fps) {
-      limit = preferences.graphics.fps;
-      due = 0;
-    }
-    if (limit) {
-      if (now < due - 2.5) return;
-      due = (now - due > 50 ? now : due) + 1000 / limit;
-    }
+    if (!pacer.ready(now, preferences.graphics.fps, covered ? director.formats!.frameInterval : 0)) return;
     // the frame clock follows gsap's global time scale (autoplay demo speed)
     const raw = now - last;
     const dt = Math.min(0.05, Math.max(0, raw / 1000)) * gsap.globalTimeline.timeScale();
@@ -291,14 +301,16 @@ async function boot(): Promise<void> {
     const held = director.inspect.active;
     rm.setLens(held ? director.inspect.focusDistance : sm.rig.focusDistance, Math.min(0.1, raw / 1000), held ? 1.6 : sm.rig.aperture);
     gate.scan();
-    if (!director.formats?.drawCabinet(now)) rm.render(sm.scene, sm.rig.camera);
+    if (warmPasses && framesDrawn === 0) rm.warmStage(sm.scene, sm.rig.camera);
+    else if (!director.formats?.drawCabinet(now)) rm.render(sm.scene, sm.rig.camera);
     framesDrawn++;
   });
 
   // lift the curtain only once real frames (post chain, shadow maps) are on screen
   await new Promise<void>((resolve) => {
     const check = (): void => {
-      if (framesDrawn >= 2) resolve();
+      // Leave two regular frames for the alternating side lights and SSR history.
+      if (framesDrawn >= (warmPasses ? 3 : 2)) resolve();
       else requestAnimationFrame(check);
     };
     check();

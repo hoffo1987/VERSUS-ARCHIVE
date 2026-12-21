@@ -3,6 +3,31 @@ import gsap from 'gsap';
 import { Fn, If, Loop, float, interleavedGradientNoise, ivec2, max, min, perspectiveDepthToViewZ, reference, renderGroup, screenCoordinate, texture, uniform, vec2 } from 'three/tsl';
 
 /**
+ * PCF and our PCSS both sample only the depth attachment. Three r187 still
+ * requires a colour target. Use R8 instead of RGBA8 for that unused output,
+ * keeping the original depth texture, comparison mode and map resolution.
+ * The per-light hook leaves other scenes and transmitted shadows untouched.
+ */
+export function compactShadow(light: THREE.SpotLight | THREE.DirectionalLight): void {
+  const shadow = light.shadow;
+  const node = new THREE.ShadowNode(light, shadow) as THREE.ShadowNode & {
+    setupRenderTarget(shadow: THREE.LightShadow, builder: THREE.NodeBuilder): {
+      shadowMap: THREE.RenderTarget;
+      depthTexture: THREE.DepthTexture;
+    };
+  };
+  if (typeof node.setupRenderTarget !== 'function') return;
+  const create = node.setupRenderTarget.bind(node);
+  node.setupRenderTarget = (settings, builder) => {
+    const result = create(settings, builder);
+    const config = builder.renderer.shadowMap;
+    if (!config.transmitted && config.type === THREE.PCFShadowMap) result.shadowMap.texture.format = THREE.RedFormat;
+    return result;
+  };
+  Object.assign(shadow, { shadowNode: node });
+}
+
+/**
  * Shadows with a real penumbra (PCSS): sharp where a slab touches the table, wider the higher it floats.
  *
  * Each pixel first looks for what stands between it and the lamp, over the area from which the lamp can be covered;
@@ -135,6 +160,7 @@ export class ImpactLight {
     l.shadow.camera.far = 14;
     l.shadow.autoUpdate = false;
     l.shadow.needsUpdate = true;
+    compactShadow(l);
     softenShadow(l, { lamp: 0.07, reach: 2, search: 5, taps: 6, idle: true });
     parent.add(l, l.target);
   }

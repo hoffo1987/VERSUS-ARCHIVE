@@ -122,7 +122,8 @@ export class TitleAttract {
     }
   }
 
-  private draw(): CharacterEntry {
+  /** Reserve the first title print without consuming it or touching the match RNG. */
+  peek(): CharacterEntry {
     if (!this.bag.length) {
       this.bag = this.pool.slice();
       // Fisher–Yates (cosmetic shuffle, never touches the match rng)
@@ -134,7 +135,13 @@ export class TitleAttract {
       const m = this.bag.findIndex((c) => c.rarity === 'mythic');
       if (m > 0) this.bag.push(...this.bag.splice(m, 1));
     }
-    return this.bag.pop()!;
+    return this.bag[this.bag.length - 1]!;
+  }
+
+  private draw(): CharacterEntry {
+    const card = this.peek();
+    this.bag.pop();
+    return card;
   }
 
   private async next(first: boolean): Promise<void> {

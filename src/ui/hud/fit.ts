@@ -330,24 +330,40 @@ function run(els: HTMLElement[]): void {
   const root = probe();
   const spans: HTMLSpanElement[][] = [];
   const frag = document.createDocumentFragment();
+  // Gallery labels share their typeface and many words. Inherit the computed
+  // font once per style and measure each distinct candidate once per batch.
+  const fonts = new Map<string, { el: HTMLDivElement; texts: Map<string, HTMLSpanElement> }>();
   for (const it of over) {
+    const key = Object.values(it.font).join('\n');
+    let group = fonts.get(key);
+    if (!group) {
+      const el = document.createElement('div');
+      Object.assign(el.style, it.font);
+      el.style.whiteSpace = 'pre';
+      frag.appendChild(el);
+      group = { el, texts: new Map() };
+      fonts.set(key, group);
+    }
     const row: HTMLSpanElement[] = [];
     for (const t of it.texts) {
-      const s = document.createElement('span');
-      Object.assign(s.style, it.font);
-      s.style.whiteSpace = 'pre';
-      s.style.display = 'inline-block';
-      s.style.position = 'absolute';
-      s.textContent = t;
-      frag.appendChild(s);
+      let s = group.texts.get(t);
+      if (!s) {
+        s = document.createElement('span');
+        s.style.position = 'absolute';
+        s.textContent = t;
+        group.el.appendChild(s);
+        group.texts.set(t, s);
+      }
       row.push(s);
     }
     spans.push(row);
   }
   root.replaceChildren(frag);
-  over.forEach((it, i) => {
-    it.widths = spans[i]!.map((s) => s.getBoundingClientRect().width);
-  });
+  const widths = new Map<HTMLSpanElement, number>();
+  for (const group of fonts.values()) {
+    for (const span of group.texts.values()) widths.set(span, span.getBoundingClientRect().width);
+  }
+  over.forEach((it, i) => { it.widths = spans[i]!.map((s) => widths.get(s)!); });
   root.replaceChildren();
   // D. decide and write
   for (const it of over) {

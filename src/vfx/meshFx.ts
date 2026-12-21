@@ -86,6 +86,7 @@ class Handle<T extends THREE.Object3D> implements FxHandle<T> {
     this.object.removeFromParent();
     this.object.traverse((o) => {
       const m = o as THREE.Mesh;
+      if (m.geometry) m.dispose();
       if (m.geometry && !m.userData.sharedGeometry) m.geometry.dispose();
     });
     for (const d of this.disposables) d.dispose();
@@ -688,7 +689,8 @@ export class Ribbon {
     const col = uniform(new THREE.Color(o.color ?? '#9FD8FF'));
     const inten = uniform(o.intensity ?? 3);
     this.opacity = uniform(1);
-    const mat = additive();
+    // Both sides use the same additive shader and never write depth.
+    const mat = planarAdditive();
     const a = attribute<'float'>('along', 'float');
     const ac = attribute<'float'>('across', 'float');
     const edgeDist = abs(ac.sub(0.5)).mul(2.0);
@@ -734,6 +736,7 @@ export class Ribbon {
 
   dispose(): void {
     this.mesh.removeFromParent();
+    this.mesh.dispose();
     this.mesh.geometry.dispose();
     (this.mesh.material as THREE.Material).dispose();
   }

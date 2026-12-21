@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu';
 import { studioMap } from '../../../engine/studio';
+import { compactShadow } from '../../../engine/shadows';
 import { preferences } from '../../../engine/preferences';
 import { DEVICE } from '../../../engine/device';
 import type { QualityTier } from '../../../engine/RendererManager';
@@ -71,6 +72,7 @@ export class Cabinet {
     this.low.position.set(-1.28, -.48, -1.23);
     this.scene.add(this.low);
     if (shadows) {
+      compactShadow(this.light);
       this.quality('high');
       this.light.shadow.camera.left = this.light.shadow.camera.bottom = -2.54;
       this.light.shadow.camera.right = this.light.shadow.camera.top = 2.54;

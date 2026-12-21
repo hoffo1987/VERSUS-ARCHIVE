@@ -902,9 +902,19 @@
   gap: 8px;
   max-width: min(260px, 44vw);
   padding: 6px 12px 6px 10px;
+  color: var(--paper-2);
+  isolation: isolate;
+  pointer-events: none;
+}
+/* Keep the rounded stock on a stationary layer. This lets the browser animate
+   the bars and lettering without compositing them through a rounded mask. */
+.va-nowplaying::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   border-radius: 999px;
   background: var(--surf-enamel);
-  color: var(--paper-2);
   box-shadow: var(--sh-enamel);
   pointer-events: none;
 }
@@ -1457,14 +1467,27 @@
   gap: 18px;
   max-width: min(780px, calc(var(--hud-w) - 2 * var(--edge)));
   padding: 20px 30px 18px 18px;
-  overflow: hidden;
 }
-.va-mythic::before {
+/* The seal turns and the type opens above a single printed background. Keep
+   the gold rule within the stock itself so its rounded ends need no clip. */
+.va-mythic, .va-card[data-kind='modifier'] {
+  isolation: isolate;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.va-mythic::before, .va-card[data-kind='modifier']::before {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: 5px;
-  background: linear-gradient(90deg, #B8862C, var(--gold), #F6D88A, var(--gold), #B8862C);
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--r-panel);
+  background: var(--surf-ivory);
+  box-shadow: var(--sh-ivory);
+  pointer-events: none;
+}
+.va-mythic::before {
+  background: linear-gradient(90deg, #B8862C, var(--gold), #F6D88A, var(--gold), #B8862C) top / 100% 5px no-repeat, var(--surf-ivory);
 }
 .va-mythic__seal {
   display: grid;
@@ -2493,6 +2516,15 @@
 }
 .va-card[data-kind='modifier'] {
   width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: visible;
+}
+.va-card[data-kind='modifier'] > .va-card__view {
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(18px, calc(2.4 * var(--u)), 26px);
 }
 .va-card[data-view='howto'] {
   width: min(560px, 100%);

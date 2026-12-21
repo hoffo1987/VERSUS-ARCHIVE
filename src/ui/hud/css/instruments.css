@@ -138,8 +138,26 @@
   background: var(--color-graphite);
   opacity: 0.98;
 }
+.va-print-warm .va-thumb {
+  position: absolute;
+  top: 3px;
+  left: 2px;
+  width: 86px;
+  --rc: #d7a326;
+  z-index: 9;
+}
+/* Desktop WebGPU only, while still hidden behind the loading curtain. */
+.va-title.va-hidden.is-priming {
+  display: flex !important;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.va-title.is-priming .va-title__brand {
+  will-change: opacity, transform;
+}
 /* Same flat, projective transform as Pin.place, with the perspective
    divide and slight skew of a key viewed across the table. */
+.va-title.is-priming [data-print],
 .va-print-warm .vid,
 .va-print-warm .va-hud .va-dossier .va-tile {
   transform: matrix3d(0.44, -0.00045, 0, 0.0000006, -0.119, 0.44, 0, -0.000176, 0, 0, 1, 0, var(--key-x, 14), 12, 0, 1) !important;

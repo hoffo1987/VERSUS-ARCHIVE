@@ -153,6 +153,7 @@ export class TitlePlaques {
   /** the cabinet: its origin is at the left edge of the plaques, half way up, its unit a plaque's width */
   private readonly rack = new THREE.Group();
   private readonly case = new THREE.Group();
+  private readonly fitCase: (high: number, centre: number) => void;
   private readonly plaques: Plaque[];
   private readonly lights: TitleLights;
   private readonly finishes: Finishes;
@@ -252,7 +253,8 @@ export class TitlePlaques {
       const ratio = i ? 0.184 : 0.218;
       this.cut(p, ratio, { x: -0.338, y: 0, w: 0.3, h: ratio - 0.02 });
     });
-    this.build();
+    this.fitCase = this.prepareCase();
+    this.fitCase(1, 0);
     this.handheld.name = 'TitleMiniatures';
     this.handheld.visible = false;
     camera.add(this.group, this.handheld);
@@ -424,13 +426,12 @@ export class TitlePlaques {
   }
 
   /** The case and the post, from the first plaque to the last. */
-  private build(): void {
+  private cutCase(target: THREE.Group, top: number, foot: number): void {
     const f = this.finishes;
-    clear(this.case);
-    const high = this.top - this.foot;
+    const high = top - foot;
     const wide = CASE.right - CASE.left;
     const x = (CASE.right + CASE.left) / 2;
-    const y = (this.top + this.foot) / 2;
+    const y = (top + foot) / 2;
     const plan = clipped(wide, high, 0.026, 0.005);
     const parts = new Assembly();
     const { edge, floor, lip } = CASE;
@@ -445,16 +446,16 @@ export class TitlePlaques {
     parts.add(loft(grow(plan, -edge + 0.001), [[0, floor, 0.16], [-0.05, floor, 0.4]], { cap: true }), f.blasted, x, y);
     // socket screws hold the rim down: three down each flank, two along the top and the foot
     const held: [number, number][] = [];
-    for (const u of [CASE.left + edge * 0.56, CASE.right - edge * 0.56]) for (const k of [0.2, 0.5, 0.8]) held.push([u, this.foot + high * k]);
-    for (const v of [this.top - edge * 0.56, this.foot + edge * 0.56]) for (const k of [0.3, 0.7]) held.push([CASE.left + wide * k, v]);
+    for (const u of [CASE.left + edge * 0.56, CASE.right - edge * 0.56]) for (const k of [0.2, 0.5, 0.8]) held.push([u, foot + high * k]);
+    for (const v of [top - edge * 0.56, foot + edge * 0.56]) for (const k of [0.3, 0.7]) held.push([CASE.left + wide * k, v]);
     parts.screws(held, 0.004, f.graphite, f.steel, lip);
     // the post, and a turned finial at each end, outside the case
     parts.add(finish(new THREE.CylinderGeometry(POST.r, POST.r, high + 0.02, 24)), f.steel, POST.x, y, POST.z);
     const turned = [[0, 0], [0.0125, 0], [0.0132, 0.0012], [0.0132, 0.0078], [0.0122, 0.009], [0.0092, 0.0096], [0.0092, 0.0116], [0.011, 0.0134], [0.0114, 0.017], [0.0098, 0.0206], [0.0058, 0.0228], [0, 0.0234]];
     const finial = (): THREE.BufferGeometry => finish(new THREE.LatheGeometry(turned.map(([u, v]) => new THREE.Vector2(u, v)), 28));
-    parts.add(finial(), f.brass, POST.x, this.top + 0.004, POST.z);
-    parts.add(finial().rotateX(Math.PI), f.brass, POST.x, this.foot - 0.004, POST.z);
-    for (const v of [this.top, this.foot]) parts.add(loft(rounded(0.034, 0.02, 0.004), [[0, lip - 0.01, 0.6], [0, 0.006, 1], [-0.0015, 0.0075, 1]], { cap: true }), f.graphite, POST.x, v - Math.sign(v - y) * 0.006, 0);
+    parts.add(finial(), f.brass, POST.x, top + 0.004, POST.z);
+    parts.add(finial().rotateX(Math.PI), f.brass, POST.x, foot - 0.004, POST.z);
+    for (const v of [top, foot]) parts.add(loft(rounded(0.034, 0.02, 0.004), [[0, lip - 0.01, 0.6], [0, 0.006, 1], [-0.0015, 0.0075, 1]], { cap: true }), f.graphite, POST.x, v - Math.sign(v - y) * 0.006, 0);
     // Mount the rail on the back shell, with its brackets above and below the moving drawers.
     const root = CASE.right - 0.027;
     const span = TRACK.x + 0.01 - root;
@@ -465,8 +466,44 @@ export class TitlePlaques {
       parts.add(new THREE.CylinderGeometry(0.012, 0.012, 0.031, 18), f.brass, TRACK.x, v, TRACK.z);
       parts.screws([[TRACK.x, v]], 0.006, f.brass, f.steel, TRACK.z + 0.024);
     }
-    parts.into(this.case, CASTS, FINE);
-    this.shade.size(wide, high, x, y);
+    parts.into(target, CASTS, FINE);
+  }
+
+  /**
+   * The lens moves during the title reveal. The height of the case follows it,
+   * sometimes on every frame. All moving vertices slide along Y only. Two cuts
+   * give their exact travel per unit height, including the screws and the shadow
+   * silhouette. Keep the original buffers, bevels, normals and material bindings.
+   */
+  private prepareCase(): (high: number, centre: number) => void {
+    this.cutCase(this.case, 0.5, -0.5);
+    const tall = new THREE.Group();
+    this.cutCase(tall, 1, -1);
+    const parts = this.case.children.map((o, i) => {
+      const mesh = o as THREE.Mesh;
+      const position = mesh.geometry.getAttribute('position');
+      const other = (tall.children[i] as THREE.Mesh).geometry.getAttribute('position');
+      const origin = new Float32Array(position.count);
+      const travel = new Float32Array(position.count);
+      for (let j = 0; j < position.count; j++) {
+        origin[j] = position.getY(j);
+        travel[j] = other.getY(j) - origin[j]!;
+      }
+      return { mesh, position, origin, travel };
+    });
+    clear(tall);
+    const width = CASE.right - CASE.left;
+    const x = (CASE.right + CASE.left) / 2;
+    return (high, centre) => {
+      for (const { mesh, position, origin, travel } of parts) {
+        const shift = centre / mesh.scale.y;
+        for (let i = 0; i < position.count; i++) position.setY(i, origin[i]! + travel[i]! * (high - 1) + shift);
+        position.needsUpdate = true;
+        mesh.geometry.boundingSphere = null;
+        mesh.geometry.boundingBox = null;
+      }
+      this.shade.size(width, high, x, centre);
+    };
   }
 
   /** The lamp: a brass carriage on the rail, a jointed arm, a spun shade with its lens. Its origin is on the rail. */
@@ -553,6 +590,13 @@ export class TitlePlaques {
     return out.multiplyScalar(-DEPTH / out.z);
   }
 
+  /** Cut to the real button sizes while the menu is painted behind the curtain.
+   * Otherwise the first layout discards the meshes just warmed by compileAsync. */
+  prime(buttons: readonly HTMLElement[]): void {
+    this.measure(buttons);
+    this.invalidateLayout();
+  }
+
   /** Read the page in one batch. The prints move every frame, but the buttons behind them stay put. */
   private measure(buttons: readonly HTMLElement[]): (DOMRect | null)[] | null {
     const reads = this.plaques.map((p, i) => {
@@ -635,7 +679,7 @@ export class TitlePlaques {
     const sig = `${this.top.toFixed(4)}:${this.foot.toFixed(4)}`;
     if (sig !== this.caseSig) {
       this.caseSig = sig;
-      this.build();
+      this.fitCase(this.top - this.foot, (this.top + this.foot) / 2);
     }
     return true;
   }
@@ -1029,6 +1073,7 @@ function flicker(t: number): number {
 
 function clear(g: THREE.Group): void {
   for (const o of [...g.children]) {
+    o.dispose();
     if (o instanceof THREE.Mesh) o.geometry.dispose();
     g.remove(o);
   }

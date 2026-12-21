@@ -403,6 +403,11 @@ export class KeyDeck {
     const id = h('div', 'va-print vid', null, pic, column, idLight);
     const sample = h('div', 'va-hud', { 'data-instruments': '1', 'data-deck': 'out' },
       h('div', 'va-dossier', null, key), id);
+    if (curtain.classList.contains('is-layered')) {
+      // One copy of the archive's rounded, printed backdrop, reusing the
+      // portrait already being decoded above. No gallery entries are mounted.
+      sample.append(h('div', 'va-thumb', null, h('img', 'va-thumb__img', { src: portrait, alt: '' })));
+    }
     const stage = h('div', 'va-print-warm', { inert: true, 'aria-hidden': 'true' }, sample);
     const face = new PrintFlux([pic, column], idLight, ID_PX[0], PX);
     const cap = new PrintFlux([print], keyLight, KEY_PX[0], PX);

@@ -77,7 +77,13 @@ export class Grade {
       this.bakeHere();
       return;
     }
-    worker.onmessage = (e: MessageEvent<BakeReply>) => this.take(e.data);
+    // This batch is the worker's entire lifetime. Release its heap after
+    // transferring the last LUT instead of keeping a second JS context idle.
+    let remaining = JOBS.length;
+    worker.onmessage = (e: MessageEvent<BakeReply>) => {
+      this.take(e.data);
+      if (--remaining === 0) worker.terminate();
+    };
     worker.onerror = () => {
       worker?.terminate();
       this.bakeHere();

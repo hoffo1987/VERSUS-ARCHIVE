@@ -6,6 +6,30 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const joined = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 const normalBatches = new WeakMap<THREE.Object3D, SolidBatch>();
 const shadowBatches = new WeakMap<THREE.Object3D, SolidBatch>();
+const slabBacks = new WeakMap<THREE.Object3D, THREE.Mesh>();
+const toSlab = new THREE.Matrix4();
+const eye = new THREE.Vector3();
+
+/** The reverse has a dense relief. Keep it separate from the front's normal proxy. */
+export function batchSlab(children: THREE.Object3D[], shell: THREE.Mesh, back: THREE.Mesh): void {
+  slabBacks.set(back, shell);
+  batchSolids(children.filter(part => part !== back), 'shadowsAndNormals');
+}
+
+/**
+ * The flat border faces away. The only facets that could face forward are
+ * inside the die (|x| < .21, |y| < .4), at most .031 behind the solid core.
+ * Seen within this cone, even the most oblique ray crosses the core well
+ * inside its rim. Test in local space so a squash or flip can't fool it.
+ */
+function hiddenReverse(shell: THREE.Mesh, camera: THREE.Camera): boolean {
+  const material = shell.material as THREE.MeshStandardNodeMaterial;
+  if (!shell.visible || !shell.layers.test(camera.layers) || !material.visible || !material.depthWrite ||
+      material.transparent || material.wireframe || !(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return false;
+  toSlab.copy(shell.matrixWorld).invert();
+  eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(toSlab);
+  return eye.z > 1 && Math.max(Math.abs(eye.x), Math.abs(eye.y)) < 3 * eye.z;
+}
 
 function join(parts: THREE.Mesh[], sameTransform: boolean): THREE.BufferGeometry {
   const key = parts[0].geometry;
@@ -62,7 +86,12 @@ class SolidBatch {
       const geometry = join(this.parts, this.sameTransform);
       this.key = this.first.geometry;
       if (this.proxy) this.proxy.geometry = geometry;
-      else this.proxy = new THREE.Mesh(geometry, this.first.material);
+      else {
+        this.proxy = new THREE.Mesh(geometry, this.first.material);
+        // The proxy never enters the scene tree. Give its render bindings the
+        // lifetime of its owner while keeping the merged geometry shared.
+        this.first.addEventListener('dispose', () => this.proxy?.dispose());
+      }
     }
     this.proxy.castShadow = this.first.castShadow;
     this.proxy.matrixWorld.copy(this.sameTransform ? this.first.matrixWorld : this.first.parent!.matrixWorld);
@@ -97,7 +126,10 @@ export class SceneDrawingPipeline extends THREE.StandardDrawingPipeline {
   }
 
   override isCulled(object: THREE.Object3D, camera: THREE.Camera): boolean {
-    return !this.includeOffscreen && super.isCulled(object, camera);
+    if (this.includeOffscreen) return false;
+    if (super.isCulled(object, camera)) return true;
+    const shell = object.frustumCulled && slabBacks.get(object);
+    return !!shell && hiddenReverse(shell, camera);
   }
 
   override project(object: THREE.Object3D, camera: THREE.Camera, order: number, list: unknown, clipping: Parameters<THREE.StandardDrawingPipeline['project']>[4]): void {

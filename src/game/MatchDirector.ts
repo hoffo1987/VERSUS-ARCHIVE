@@ -812,6 +812,11 @@ export class MatchDirector {
     this.tour = null;
   }
 
+  /** Include the real pedestal slab in the boot pass along with the archive props. */
+  titleSpecimen(): CharacterEntry {
+    return this.attract.peek();
+  }
+
   /** Back to the title screen (cancels any match in progress). */
   toTitle(): void {
     const fromVault = !!this.tour;
@@ -1027,13 +1032,19 @@ export class MatchDirector {
     const gs = this.gs;
     const deck = gs.deck!;
     this.clearTable();
-    // previous match slabs are gone (clearTable): keep this deck's portraits, drop the oldest leftovers
-    this.d.factory.trim([...deck.main, ...deck.spares].map((c) => c.imagePath));
     const onTable = gs.players.flatMap((p) => p.team.filter((c): c is CharacterEntry => !!c));
     const next = gs.current ?? deck.main[gs.drawIndex] ?? null;
-    // portraits: what is on the table and the opening draws now, the rest streamed one at a time
-    // (idle-paced) so loading never competes with a reveal; the next pedestal slab compiles meanwhile
-    await this.d.factory.preload([...onTable, ...(next ? [next] : []), ...deck.main.slice(gs.drawIndex + 1, gs.drawIndex + 2)]);
+    // Reserve room for the remaining match, including a possible reroll, before
+    // loading anything. On resume the previous draws can include discarded cards.
+    const opening = [...onTable, ...(next ? [next] : [])];
+    // Only the spares reachable with the remaining rerolls can be drawn.
+    // Keep previously uploaded portraits for those cards, without reserving
+    // unused space for the other spares or for older gallery visits.
+    const cast = new Set([...opening, ...gs.upcoming(deck.main.length, true)].map(c => c.imagePath));
+    this.d.factory.trim(cast, cast.size);
+    // The following draws use a rolling three-card window. Uploading the entire
+    // deck and all six spares during the first camera move starves that transition.
+    await this.d.factory.preload([...opening, ...deck.main.slice(gs.drawIndex + 1, gs.drawIndex + 2)]);
     live();
     if (onTable.length) await this.restoreTable(live);
     if (next && !gs.draftDone) {
@@ -1041,7 +1052,7 @@ export class MatchDirector {
       this.d.entrance.prepare(next);
       this.d.music?.prefetchCharacter(next.id);
     }
-    void this.d.factory.stream([...deck.main.slice(gs.drawIndex + 2), ...deck.spares]);
+    if (!gs.draftDone) void this.d.factory.stream(gs.upcoming());
     // The shared signatures are one import. Cinematic chunks and portrait crops
     // follow the upcoming draws instead of competing with the opening camera move.
     if (!gs.draftDone) void this.d.entrance.loadSignatures();
@@ -1225,6 +1236,7 @@ export class MatchDirector {
     // A card requested before its turn here goes straight through createReady().
     await this.d.rm.afterFrame();
     if (session !== this.session || current !== this.pedestalSlab) return;
+    void this.d.factory.stream(this.gs.upcoming());
     for (const candidate of this.gs.upcoming(2)) this.d.entrance.prepare(candidate);
     for (const [index, next] of upcoming.entries()) {
       if (index > 0) {

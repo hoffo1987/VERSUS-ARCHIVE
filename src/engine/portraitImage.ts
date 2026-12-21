@@ -20,14 +20,28 @@ export async function loadPortraitImage(url: string): Promise<THREE.Texture> {
 const UPRIGHT: ImageBitmapOptions = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 
 /**
- * Once the picture is on the GPU its pixels are dead weight in the page (2 MB each, 80 for a full cache): a small copy
- * still tells its shape and its colours (portraitGrid.ts).
+ * Once the picture is on the GPU, a small copy still tells its shape and
+ * colours to portraitGrid.ts. The full bitmap can be several MiB.
  */
 export async function dropPixels(tex: THREE.Texture): Promise<void> {
   const full = tex.image as unknown;
   if (typeof ImageBitmap === 'undefined' || !(full instanceof ImageBitmap)) return;
-  tex.image = await createImageBitmap(full, { resizeWidth: full.width / 4, resizeHeight: full.height / 4, resizeQuality: 'high' });
+  const preview = await createImageBitmap(full, { resizeWidth: full.width / 4, resizeHeight: full.height / 4, resizeQuality: 'high' });
+  // An eviction can race the off-thread resize. Don't attach a fresh backing
+  // store to a texture that's already left the cache.
+  if (!full.width || tex.image !== full) {
+    preview.close();
+    return;
+  }
+  tex.image = preview;
   full.close();
+}
+
+/** Final eviction only. Three releases the GPU texture, the cache owns the bitmap. */
+export function disposePortrait(tex: THREE.Texture): void {
+  tex.dispose();
+  const image = tex.image as unknown;
+  if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
 }
 
 async function fromElement(url: string): Promise<THREE.Texture> {

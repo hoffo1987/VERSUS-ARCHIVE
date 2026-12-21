@@ -3,6 +3,8 @@ import {
   pass,
   uniform,
   screenUV,
+  screenSize,
+  viewport,
   vec2,
   vec3,
   vec4,
@@ -52,6 +54,7 @@ import { denoise } from 'three/addons/tsl/display/DenoiseNode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { DEVICE } from './device';
+import { FrameBudget } from './FramePacer';
 import { isReducedMotion, preferences, type GraphicsSettings } from './preferences';
 import { Grade } from './grade/Grade';
 import { AGX_EXPOSURE } from './grade/looks';
@@ -195,6 +198,81 @@ function reuseScreenPass(node: THREE.Node): void {
   node.setup = (builder) => (output ??= setup(builder));
 }
 
+// Three's display nodes own scratch targets (including arrays of bloom mips).
+// Collect only direct members at graph construction. Following the graph into
+// input nodes could pick up the scene attachments shared with another profile.
+function scratchTargets(...passes: (object | undefined)[]): THREE.RenderTarget[] {
+  const targets = new Set<THREE.RenderTarget>();
+  for (const pass of passes) {
+    if (!pass) continue;
+    for (const value of Object.values(pass)) {
+      if (value instanceof THREE.RenderTarget) targets.add(value);
+      else if (Array.isArray(value)) {
+        for (const item of value) if (item instanceof THREE.RenderTarget) targets.add(item);
+      }
+    }
+  }
+  return [...targets];
+}
+
+/**
+ * r187's ScreenNode.setup creates a fresh uniform for the exact same Vector2
+ * (or Vector4) per material. Its id then prevents sharing the entire render
+ * group, including the lights and shadow matrices. Reuse just those two
+ * wrappers. ScreenNode.update still refreshes the vectors on every pass and
+ * Three still allocates separate bind groups for different render contexts.
+ */
+let sharedScreenUniforms = false;
+function shareScreenUniforms(): void {
+  if (sharedScreenUniforms || THREE.REVISION !== '187') return;
+  for (const node of [screenSize, viewport]) {
+    const setup = node.setup.bind(node);
+    let output: ReturnType<typeof setup>;
+    node.setup = (builder) => output ??= setup(builder);
+  }
+  sharedScreenUniforms = true;
+}
+
+/**
+ * r187 writes one WebGPU command per disjoint set of modified uniforms.
+ * A moving camera and several spotlights can leave dozens of tiny gaps in
+ * the same small block. Three maintains a complete CPU mirror for these
+ * groups. Send one contiguous span, including the unchanged words between
+ * the first and last updates. Leave storage buffers and texture data alone.
+ */
+function coalesceUniformWrites(renderer: THREE.WebGPURenderer): void {
+  if (THREE.REVISION !== '187') return;
+  type Binding = {
+    isNodeUniformsGroup?: boolean;
+    updateRanges: { start: number; count: number }[];
+  };
+  const backend = renderer.backend as unknown as { updateBinding?(binding: Binding): void };
+  const write = backend.updateBinding?.bind(backend);
+  if (!write) return;
+  backend.updateBinding = (binding) => {
+    if (binding.isNodeUniformsGroup) {
+      const ranges = binding.updateRanges;
+      if (ranges.length > 1) {
+        const first = ranges[0];
+        let start = first.start, end = start + first.count;
+        for (let i = 1; i < ranges.length; i++) {
+          const next = ranges[i];
+          start = Math.min(start, next.start);
+          end = Math.max(end, next.start + next.count);
+        }
+        // Offsets and counts are in 32-bit components. The caller clears the
+        // ranges immediately after this write and resets them on the next edit.
+        if (end - start <= 512) {
+          first.start = start;
+          first.count = end - start;
+          ranges.length = 1;
+        }
+      }
+    }
+    write(binding);
+  };
+}
+
 /** WebGPURenderer internals that compileAsync() applies while it compiles (three r187). */
 interface PrecompileInternals {
   _precompilationState: unknown;
@@ -229,13 +307,6 @@ interface SceneGraph {
  * back first) nor in the low tier; `?ao=0` turns it off.
  */
 const CONTACT_AO = 0.78;
-
-/** Average frame time (ms) above which a sampling window counts as slow (≈ 37 fps). */
-const SLOW_FRAME_MS = 27;
-/** A window this fast (≈ a steady 60 fps or better) lets the renderer probe the supersampled rung. */
-const STEADY_FRAME_MS = 17.4;
-/** While probing supersampling, one window slower than this (≈ 54 fps) falls back and never probes again. */
-const PROBE_FAIL_MS = 18.6;
 
 /**
  * Owns the WebGPURenderer (with transparent WebGL2 fallback), tone mapping,
@@ -276,8 +347,7 @@ export class RendererManager {
   private readonly qualityListeners = new Set<(q: QualityTier) => void>();
   /** Duration of the last animation frame, ms: what the motion on screen took (`Shutter`). */
   private frameMs = 1000 / 60;
-  // handhelds never probe supersampling: the budget, not the GPU, is the limit there
-  private readonly perf = { settle: 0, acc: 0, frames: 0, slowWindows: 0, fastWindows: 0, probeLocked: DEVICE.handheld };
+  private readonly perf = new FrameBudget();
   /** Index into `ladder`. */
   private rung: number = START_RUNG;
   /** Sides of the scene over the image's, under TRAA (see SCENE_LADDER). */
@@ -292,6 +362,7 @@ export class RendererManager {
   private standardGraph: SceneGraph | null = null;
   private ultraGraph: SceneGraph | null = null;
   private readonly pipelines = new Map<SceneGraph, THREE.RenderPipeline>();
+  private readonly bloomTargets = new WeakMap<THREE.Node, THREE.RenderTarget[]>();
   private sharedAO?: { input: THREE.TextureNode; white: THREE.DataTexture; ultra?: THREE.Texture };
   /** The graph the pipeline draws. */
   private active: SceneGraph | null = null;
@@ -389,6 +460,8 @@ export class RendererManager {
     const backend = r.backend as unknown as { isWebGPUBackend?: boolean };
     this.backend = backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
     if (this.backend === 'webgpu') {
+      if (!this.diag.has('splitgroups')) shareScreenUniforms();
+      if (!this.diag.has('splituniforms')) coalesceUniformWrites(r);
       // three r187 runs viewportSharedTexture's updateBefore during compileAsync, before a frame
       // exists. Copying the BGRA canvas into the glass's RGBA16F texture is invalid. The node still
       // sizes its texture here. Real frames, including those between compiler slices, copy as usual.
@@ -441,15 +514,20 @@ export class RendererManager {
   }
 
   /** Retain the output quad and its compiled post-processing nodes for each graph. */
-  private useGraph(ultra: boolean): void {
-    if (!this.standardGraph) return;
-    const g = ultra ? (this.ultraGraph ??= this.buildUltra()) : this.standardGraph;
+  private pipelineFor(g: SceneGraph): THREE.RenderPipeline {
     let pipeline = this.pipelines.get(g);
     if (!pipeline) {
-      pipeline = new THREE.RenderPipeline(this.renderer);
+      pipeline = new THREE.RenderPipeline(this.renderer, g.output);
       pipeline.outputColorTransform = false; // grade already applies AgX, the LUT and sRGB
       this.pipelines.set(g, pipeline);
     }
+    return pipeline;
+  }
+
+  private useGraph(ultra: boolean): void {
+    if (!this.standardGraph) return;
+    const g = ultra ? (this.ultraGraph ??= this.buildUltra()) : this.standardGraph;
+    const pipeline = this.pipelineFor(g);
     this.pipeline = pipeline;
     if (this.sharedAO) this.sharedAO.input.value = ultra ? this.sharedAO.ultra! : this.sharedAO.white;
     const params = new URLSearchParams(window.location.search);
@@ -465,8 +543,76 @@ export class RendererManager {
     const idle = ultra ? this.standardGraph : this.ultraGraph;
     if (idle) {
       for (const t of idle.targets) if (t !== g.pass.renderTarget) t.dispose();
+      this.releaseBloom(idle.output);
+      if (idle.plain) this.releaseBloom(idle.plain);
       idle.taa?.release();
     }
+  }
+
+  private releaseBloom(output: THREE.Node): void {
+    for (const target of this.bloomTargets.get(output) ?? []) target.dispose();
+  }
+
+  /**
+   * A cold post chain submits up to two dozen synchronous WebGPU pipeline
+   * requests on its first draw. Prepare only the incoming graph, using the
+   * current scene textures. Small scratch buffers avoid holding two complete
+   * full-resolution histories while the user changes profile.
+   */
+  private async preparePost(g: SceneGraph): Promise<void> {
+    if (this.pipelines.has(g) || !this.sharedAO || !this.temporal || DEVICE.handheld ||
+        this.backend !== 'webgpu' || THREE.REVISION !== '187' ||
+        this.diag.has('coldpost') || this.diag.has('nopost') || this.diag.has('nocompile')) return;
+    const r = this.renderer;
+    const backend = r.backend as unknown as {
+      createRenderPipeline?(object: unknown, pending: Promise<unknown>[] | null): void;
+    };
+    const create = backend.createRenderPipeline;
+    if (!create) return;
+    await this.afterFrame();
+    const pending: Promise<unknown>[] = [];
+    const target = new THREE.RenderTarget(1, 1, { depthBuffer: false });
+    const active = this.active;
+    const size = r.getDrawingBufferSize;
+    const scene = g.pass.updateBefore;
+    const contact = this.contact.blurred;
+    const pipeline = this.pipelineFor(g);
+    // RenderPipeline.render() restores these only on a successful draw.
+    // Keep the outgoing graph usable even if an incoming pass fails.
+    const { toneMapping, outputColorSpace } = r;
+    const xr = r.xr.enabled;
+    const offscreen = this.drawing.includeOffscreen;
+    this.cleanFrame(() => {
+      // r187 builds its nested passes during render(). Supplying a promise
+      // list selects the same asynchronous path used by compileAsync().
+      // All overrides are synchronous, never held over a frame or an await.
+      try {
+        this.active = g;
+        if (contact && g === this.standardGraph) contact.autoUpdate = true;
+        backend.createRenderPipeline = (object, queue) => create.call(backend, object, queue ?? pending);
+        r.getDrawingBufferSize = out => out.set(64, 64);
+        g.pass.updateBefore = () => undefined;
+        // Include normal-pass variants just outside the current field of view.
+        if (g.normalPass) this.drawing.includeOffscreen = true;
+        r.setRenderTarget(target);
+        pipeline.render();
+      } finally {
+        this.drawing.includeOffscreen = offscreen;
+        r.toneMapping = toneMapping;
+        r.outputColorSpace = outputColorSpace;
+        r.xr.enabled = xr;
+        r.setRenderTarget(null);
+        r.setMRT(null);
+        g.pass.updateBefore = scene;
+        r.getDrawingBufferSize = size;
+        backend.createRenderPipeline = create;
+        this.active = active;
+        if (this.camera) this.gateContact(this.camera);
+        g.taa?.restart();
+        target.dispose();
+      }
+    });
+    await Promise.all(pending);
   }
 
   /**
@@ -478,11 +624,14 @@ export class RendererManager {
     const camera = this.camera!;
     if (!this.temporal) {
       const scenePass = pass(scene, camera);
+      // Share the multisampled scene on WebGPU too. Compile directly against
+      // these attachments, avoiding a second full-size MSAA compile buffer.
+      const targets = this.backend === 'webgpu' && !this.diag.has('splitpasses') ? this.sharedSurface(scenePass) : null;
       const color = scenePass.getTextureNode('output');
       const lens = this.lensOn(color, scenePass.getViewZNode().negate());
       return {
         pass: scenePass,
-        mrt: null,
+        mrt: targets,
         samples: this.renderer.samples,
         taa: null,
         targets: [scenePass.renderTarget, ...(lens?.targets ?? [])],
@@ -495,16 +644,7 @@ export class RendererManager {
     scenePass.name = 'scene';
     let targets: ReturnType<typeof mrt>;
     if (this.backend === 'webgpu' && !DEVICE.handheld) {
-      // Reusing the same MRT and context avoids a second compilation of every scene
-      // material on a live tier switch. The extra surface attachment costs 4 bytes/pixel.
-      // High keeps its own contact shadows and samples unity for the Ultra ambient term.
-      const white = new THREE.DataTexture(new Uint16Array([0x3c00]), 1, 1, THREE.RedFormat, THREE.HalfFloatType);
-      white.minFilter = white.magFilter = THREE.LinearFilter;
-      white.needsUpdate = true;
-      const input = texture(white, screenUV);
-      this.sharedAO = { input, white };
-      scenePass.contextNode = builtinAOContext(input.r);
-      targets = this.surfaceTargets(scenePass);
+      targets = this.sharedSurface(scenePass);
     } else {
       targets = mrt({ output, velocity: velocityOut() });
       targets.setBlendMode('velocity', velocityBlend());
@@ -599,7 +739,7 @@ export class RendererManager {
     })();
     return {
       beauty: shaded,
-      targets: [blurred.renderTarget!],
+      targets: [blurred.renderTarget!, ...scratchTargets(occlusion)],
       setScale: (k) => {
         occlusion.resolutionScale = 0.5 * k;
         blurred.setResolutionScale(0.5 * k);
@@ -639,7 +779,8 @@ export class RendererManager {
       this.shafts.push(shafts);
     }
     const swapHistory = this.backend === 'webgpu' && !DEVICE.handheld && !this.diag.has('copyhistory');
-    const taa = new TemporalAA(shafts ? shafts.over(beauty) : beauty, depth, motion, camera, swapHistory);
+    const shareFrame = swapHistory && THREE.REVISION === '187' && !this.diag.has('splitframe');
+    const taa = new TemporalAA(shafts ? shafts.over(beauty) : beauty, depth, motion, camera, swapHistory, shareFrame);
     const resolved = taa.frame;
     const views = { velocity: vec4(abs(motion.xy).mul(40), 0, 1), taa: resolved, ...(shafts && { shafts: shafts.over(vec4(0, 0, 0, 1)) }) };
     // what the history reads is drawn at the scene's size; with nothing over the scene it is the pass itself
@@ -659,6 +800,18 @@ export class RendererManager {
     return { frame: blurred, taa, targets: [...targets, blurred.renderTarget!, ...swept.targets], setScale, views: { ...views, trail: blurred } };
   }
 
+  /** Reuse one material layout for all tiers. The standard graph samples unity
+   * for the Ultra ambient term and keeps its own contact shadows. */
+  private sharedSurface(scenePass: SceneGraph['pass']): ReturnType<typeof mrt> {
+    const white = new THREE.DataTexture(new Uint16Array([0x3c00]), 1, 1, THREE.RedFormat, THREE.HalfFloatType);
+    white.minFilter = white.magFilter = THREE.LinearFilter;
+    white.needsUpdate = true;
+    const input = texture(white, screenUV);
+    this.sharedAO = { input, white };
+    scenePass.contextNode = builtinAOContext(input.r);
+    return this.surfaceTargets(scenePass);
+  }
+
   private surfaceTargets(scenePass: SceneGraph['pass']): ReturnType<typeof mrt> {
     // 1 on solid materials, 0 on blended ones: with alpha blending on the attachment, a blended draw writes nothing
     // (a parameterless Fn is called with the node builder of the material being compiled)
@@ -666,7 +819,7 @@ export class RendererManager {
     const perMaterial = Fn as unknown as (build: (b: Built) => THREE.Node) => () => THREE.Node;
     // Surface.b is unused. Store two signed four-bit slopes there, in a basis around the
     // geometric normal. Only the single-sample graph can preserve packed bits through resolve.
-    const packDetail = this.sharedAO !== undefined;
+    const packDetail = this.temporal && this.sharedAO !== undefined;
     const surfaceOut = perMaterial(({ material }) => {
       if (material.transparent) return vec4(0);
       if (!material.isMeshStandardNodeMaterial) return vec4(0, 1, 0, 1);
@@ -751,7 +904,7 @@ export class RendererManager {
     // Three reads the normal at the ray origin directly and calls sample(uv) at hit points.
     // Perturb only the former: the depth test, back-face rejection and GTAO stay geometric.
     const mirrorNormal = sampleAt((uv) => viewNormal.sample(uv));
-    if (shared) {
+    if (shared && this.temporal) {
       mirrorNormal.setup = () => {
         const uv = quadUV();
         const n = viewNormal.sample(uv);
@@ -868,7 +1021,10 @@ export class RendererManager {
       mrt: targets,
       samples: this.temporal ? 0 : this.renderer.samples,
       taa: chain?.taa ?? null,
-      targets: [scenePass.renderTarget, prePass.renderTarget, occlusionTex.renderTarget!, ...(chain?.targets ?? [])],
+      targets: [
+        scenePass.renderTarget, prePass.renderTarget, occlusionTex.renderTarget!, ...(chain?.targets ?? []),
+        ...scratchTargets(occlusion, reflections, focused, coc),
+      ],
       normalPass: { target: prePass.renderTarget, material: normals },
       setScale: chain
         ? (k) => {
@@ -980,6 +1136,7 @@ export class RendererManager {
       shown.assign(mix(shown, vec3(0.0), inBar));
       return vec4(shown, 1.0);
     })();
+    this.bloomTargets.set(graded, scratchTargets(bloomPass));
     return graded;
   }
 
@@ -1182,6 +1339,39 @@ export class RendererManager {
     pipelines._releaseProgram = () => undefined;
   }
 
+  /**
+   * compileAsync covers the colour pass. The normal and shadow passes use
+   * different materials and attachments, and only see what is on screen.
+   * Exercise their off-camera variants once, behind the loading curtain.
+   */
+  warmStage(scene: THREE.Scene, camera: THREE.Camera): void {
+    const hide = unveil(scene);
+    const culling = this.drawing.includeOffscreen;
+    const graph = this.active;
+    const pipeline = this.pipeline;
+    // Low bypasses the standard lens. Exercise it on this covered frame
+    // so increasing the quality later doesn't compile it over live play.
+    const bypass = pipeline && graph?.plain === pipeline.outputNode ? graph.plain : null;
+    this.drawing.includeOffscreen = true;
+    try {
+      if (bypass && graph && pipeline) {
+        pipeline.outputNode = graph.output;
+        pipeline.needsUpdate = true;
+      }
+      this.render(scene, camera);
+    } finally {
+      this.drawing.includeOffscreen = culling;
+      hide();
+      graph?.taa?.restart();
+      if (bypass && graph && pipeline) {
+        this.releaseBloom(graph.output);
+        for (const t of graph.bokeh?.targets ?? []) t.dispose();
+        pipeline.outputNode = bypass;
+        pipeline.needsUpdate = true;
+      }
+    }
+  }
+
   render(scene: THREE.Scene, camera: THREE.Camera): void {
     // The catalogue has its own lens and lights. Do not feed its pixels into the
     // vault's temporal history, focus or bloom, or allocate a second renderer.
@@ -1291,6 +1481,9 @@ export class RendererManager {
     this.quality = q;
     const g = this.active;
     if (g?.plain && this.pipeline && this.pipeline.outputNode !== this.outputOf(g) && !new URLSearchParams(location.search).get('view')) {
+      // Low bypasses the standard lens and has its own bloom input.
+      this.releaseBloom(this.pipeline.outputNode);
+      if (q === 'low') for (const t of g.bokeh?.targets ?? []) t.dispose();
       this.pipeline.outputNode = this.outputOf(g);
       this.pipeline.needsUpdate = true;
     }
@@ -1309,8 +1502,7 @@ export class RendererManager {
     this.rung = profile === 'low' ? this.ladder.length - 1 : profile === 'medium' ? 2 : START_RUNG;
     this.ultraStep = 0;
     // A profile change starts a fresh sampling window. TRAA already resolves at the panel's resolution.
-    this.perf.settle = this.perf.acc = this.perf.frames = this.perf.slowWindows = this.perf.fastWindows = 0;
-    this.perf.probeLocked = DEVICE.handheld || this.temporal;
+    this.perf.start(profile === 'auto' && !DEVICE.handheld && !this.temporal);
     return profile === 'auto' ? 'high' : profile;
   }
 
@@ -1330,7 +1522,9 @@ export class RendererManager {
         if (ultra) this.ultraGraph ??= this.buildUltra();
         await Promise.all([
           prepareSlabDetail(ultra ? 'fine' : 'standard'),
-          this.sharedAO ? undefined : this.precompile(this.scene, this.scene, this.camera, this.switching, true),
+          this.sharedAO
+            ? this.preparePost((ultra ? this.ultraGraph : this.standardGraph)!)
+            : this.precompile(this.scene, this.scene, this.camera, this.switching, true),
         ]);
       } finally {
         this.switching = null;
@@ -1344,7 +1538,7 @@ export class RendererManager {
       else this.applySize(true); // switching from Auto to High also restores native resolution
       if (changeGraph) this.useGraph(ultra);
     } else if (next.scale !== previous.scale || next.fps !== previous.fps) {
-      this.perf.acc = this.perf.frames = this.perf.slowWindows = this.perf.fastWindows = 0;
+      this.perf.resetWindow();
       if (next.scale !== previous.scale) this.applySize(true);
     }
   }
@@ -1378,62 +1572,21 @@ export class RendererManager {
     if (bokeh) bokeh.radius.value = this.quality === 'low' ? 0 : this.lensPixels * Math.min(ap, 2.5) * (0.55 + 0.45 * closeUp);
   }
 
-  /**
-   * Feed the real duration of every frame (ms), in windows of 120 frames (2 s at most); hidden tabs, hitches over
-   * 250 ms and the first seconds after boot are ignored.
-   *  - Two slow windows in a row (≈ under 37 fps for ~6 s, never a one-off compile hitch) step one rung down
-   *    the render-scale ladder; the last rung also switches to the low tier. Stepping down is for good.
-   *  - Three steady windows (a locked 60 fps or better) on the starting rung probe the supersampled rung once,
-   *    on panels where it adds pixels; the first window that misses ~54 fps falls back and ends the probing
-   *    (not under TRAA: there the ladder only sizes the scene, the image keeps the panel's pixels).
-   */
+  /** Keep the requested effects while adapting the render scale in Auto and Ultra. */
   sample(ms: number): void {
     this.frameMs = ms;
     if (this.qualityPinned || this.focus || this.switching) return;
-    const f = this.perf;
-    if (ms > 250 || document.hidden) {
-      f.acc = 0;
-      f.frames = 0;
-      return;
-    }
-    if (f.settle < 5000) {
-      f.settle += ms;
-      return;
-    }
-    f.acc += ms;
-    // a window is 120 frames or 2 s, whichever comes first: a phone at 20 fps steps down in seconds, not in half a minute
-    if (++f.frames < 120 && f.acc < 2000) return;
-    const avg = f.acc / f.frames;
-    f.acc = 0;
-    f.frames = 0;
-    // A deliberate 30 fps cap must not look like a slow GPU. Allow for vsync jitter around the cap.
-    const slow = this.graphics.fps ? Math.max(SLOW_FRAME_MS, 1100 / this.graphics.fps) : SLOW_FRAME_MS;
-    f.slowWindows = avg > slow ? f.slowWindows + 1 : 0;
+    const level = this.ultra ? this.ultraStep : this.rung - START_RUNG;
+    const last = this.ultra
+      ? (this.temporal ? SCENE_STEPS_ULTRA : ULTRA_SCALES).length - 1
+      : this.ladder.length - 1 - START_RUNG;
+    const next = this.perf.sample(document.hidden ? 0 : ms, this.graphics.fps, level, last);
+    if (next === level) return;
     if (this.ultra) {
-      // ULTRA is the player's call: it never switches itself off, it only gives back its supersampling
-      if (f.slowWindows >= 2 && this.ultraStep < (this.temporal ? SCENE_STEPS_ULTRA : ULTRA_SCALES).length - 1) {
-        f.slowWindows = 0;
-        this.ultraStep++;
-        this.applySize(true);
-      }
-      return;
-    }
-    if (this.rung === 0) {
-      if (avg > PROBE_FAIL_MS) {
-        f.probeLocked = true;
-        this.setRung(START_RUNG);
-      }
-      return;
-    }
-    f.fastWindows = avg < STEADY_FRAME_MS ? f.fastWindows + 1 : 0;
-    if (f.slowWindows >= 2 && this.rung < this.ladder.length - 1) {
-      f.slowWindows = 0;
-      f.probeLocked = true;
-      this.setRung(this.rung + 1);
-    } else if (f.fastWindows >= 3 && this.rung === START_RUNG && !f.probeLocked) {
-      f.fastWindows = 0;
-      if (this.supersampleDpr() > this.baseDpr() * 1.08) this.setRung(0);
-      else f.probeLocked = true;
+      this.ultraStep = next;
+      this.applySize(true);
+    } else if (next >= 0 || this.supersampleDpr() > this.baseDpr() * 1.08) {
+      this.setRung(START_RUNG + next);
     }
   }
 
@@ -1446,10 +1599,7 @@ export class RendererManager {
   setFocus(on: boolean): void {
     if (on === this.focus) return;
     this.focus = on;
-    this.perf.acc = 0;
-    this.perf.frames = 0;
-    this.perf.slowWindows = 0;
-    this.perf.fastWindows = 0;
+    this.perf.resetWindow();
     this.applySize(true);
   }
 

@@ -55,6 +55,7 @@ export function plateMaterial(map: THREE.Texture, o: PlateOptions): THREE.MeshSt
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    forceSinglePass: true, // the entire relief lives in the shader on a flat quad
     roughness: 0.62,
     metalness: 0,
     opacity: o.opacity ?? 1,
@@ -69,6 +70,14 @@ export function plateMaterial(map: THREE.Texture, o: PlateOptions): THREE.MeshSt
   // every read of the canvas goes through these nodes: assigning `.map` later (a repainted counter, a swapped
   // face) moves all of them, as it would on a flat sprite
   const reads: THREE.TextureNode[] = [];
+  // Keep the material compiled at boot usable for every canvas size. A literal
+  // texel step would generate a new fragment program for each aspect ratio.
+  const pixels = uniform(new THREE.Vector2());
+  const resize = (t: THREE.Texture) => {
+    const img = t.image as { width?: number; height?: number } | null;
+    pixels.value.set(img?.width ?? 256, img?.height ?? 256);
+  };
+  resize(map);
   const read = (at: THREE.Node<'vec2'>): THREE.TextureNode => {
     const n = texture(map, at) as unknown as THREE.TextureNode;
     reads.push(n);
@@ -81,6 +90,7 @@ export function plateMaterial(map: THREE.Texture, o: PlateOptions): THREE.MeshSt
     set: (t: THREE.Texture | null) => {
       if (!t) return;
       current = t;
+      resize(t);
       for (const n of reads) n.value = t;
     },
   });
@@ -113,8 +123,7 @@ export function plateMaterial(map: THREE.Texture, o: PlateOptions): THREE.MeshSt
   const hitUv = hit.yz;
 
   // the wall's normal: across the outline, away from the inside of the cut-out
-  const img = map.image as { width?: number; height?: number } | null;
-  const e = vec2(1.5).div(vec2(img?.width ?? 256, img?.height ?? 256));
+  const e = vec2(1.5).div(pixels);
   const gx = read(hitUv.add(vec2(e.x, 0))).a.sub(read(hitUv.sub(vec2(e.x, 0))).a);
   const gy = read(hitUv.add(vec2(0, e.y))).a.sub(read(hitUv.sub(vec2(0, e.y))).a);
   const wallN = normalize(vec3(gx.negate(), gy.negate(), 0.15));

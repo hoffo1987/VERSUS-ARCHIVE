@@ -102,7 +102,9 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | `test:flow` / `test:quit` | test end-to-end headless della partita completa e dell'abbandono durante lo showdown |
 | `test:audio` | verifica nel browser la decodifica dei campioni, il mixer, la pausa, le transizioni e i temi locali con le anteprime esterne bloccate. Usa il dev server e accetta `--base` |
 | `test:settings` | verifica il pannello su desktop e telefono, la tastiera, il salvataggio e il ripristino per scheda. Usa il dev server e accetta `--base` |
-| `test:perf` | misura FPS, tempi dei fotogrammi e chiamate di disegno per fase sulla build locale |
+| `test:perf` | misura FPS, tempi dei fotogrammi, memoria del renderer e chiamate di disegno per fase sulla build locale |
+| `test:pacing` | verifica i limiti FPS, le frequenze frazionarie del monitor e il recupero della risoluzione adattiva con un orologio simulato |
+| `test:portraits` | controlla su WebGPU il caricamento dei ritratti, la condivisione delle texture e il rilascio dopo l’ultima carta |
 | `test:relay` / `test:relay:redis` | test di protocollo del relay online: store in memoria, oppure `redis-server` locale con due istanze relay |
 | `test:relay:client` | `RelayClient` in Chromium contro il relay del dev server: riconnessione, coda offline, resume |
 | `test:online` | due browser giocano una partita online completa: lobby, link d'invito, reload a metà, socket caduto, stato identico a fine match, rivincita, abbandono |
@@ -111,11 +113,24 @@ Gli script browser usano Playwright, installato a parte (`npm i -g playwright &&
 
 ### Confrontare le prestazioni
 
-Dopo `npm run build`, `npm run test:perf` serve `dist` su localhost, apre Chrome in modalità headless e gioca una partita con seed 7. Per una prova fino all'ispezione della prima carta usa `npm run test:perf -- --short`. Sono disponibili anche `--ultra`, `--webgl`, `--mobile` (emulazione), `--channel chromium` e `--speed 2` per accelerare le transizioni della partita. Le soste sulla prima e sulla dodicesima carta restano a velocità normale.
+Dopo `npm run build`, `npm run test:perf` serve `dist` in locale, apre Chrome headless e gioca una partita con seed 7. Per confrontare due build su PC con WebGPU puoi usare questi comandi.
 
-Confronta esecuzioni sullo stesso dispositivo con uguali backend, dimensioni del canvas e velocità. `p95ms` indica il tempo entro cui si completa il 95% dei fotogrammi. `over33ms` conta gli intervalli più lunghi di un trentesimo di secondo. `cpuMs` misura il tempo trascorso nell'aggiornamento e nell'invio dei comandi di disegno, escluso il completamento asincrono sulla GPU.
+```sh
+npm run test:perf -- --webgpu --profile ultra --size 1920x1080 --speed 1 --system --heap --queue --shaders --json ultra.json
+npm run test:perf -- --webgpu --profile high --size 1920x1080 --short --cycle
+```
 
-Con `npm run test:perf -- --short --switch` il test passa da High a Ultra e torna a High dopo la prima ispezione. Aggiungi `--ultra` per partire da Ultra. `syncMs` misura il lavoro iniziale che blocca la pagina, `elapsedMs` arriva al cambio di modalità e `firstFrameMs` include anche il primo rendering con la nuova modalità, senza attendere la presentazione a schermo. Le righe `toUltra` e `toHigh` includono i primi 1,8 secondi di rendering dopo ciascun cambio.
+Con `--webgpu` il test fallisce se il browser usa un altro backend. `--profile` accetta `ultra`, `high`, `medium`, `low` e `auto`. `--ultra` resta un alias. Per misurare Ultra con la stessa risoluzione adattiva delle impostazioni aggiungi `--stored`. Di norma il test blocca la scala di Ultra. `--fps 0` lascia la frequenza libera. I limiti sono 30, 60, 90 e 120. Puoi anche impostare `--scale 60` fino a `100` a passi di 5, `--shadows auto|low|medium|high`, `--no-blur` per disattivare la sfocatura di movimento e `--aa traa|msaa`.
+
+Usa `--dist` per scegliere la build e `--seed` per ripetere una partita. `--short` si ferma dopo la prima ispezione. `--speed 2` accelera la partita, mantenendo le soste sulla prima e sulla dodicesima carta a velocità normale. Sono disponibili anche `--channel chromium`, `--webgl` e `--mobile` (emulazione).
+
+Confronta esecuzioni sullo stesso PC con uguali backend, dimensioni del canvas, seed e velocità. `game` riunisce le fasi della partita. `all` include anche il titolo, l’archivio e gli eventuali cambi di profilo. Gli intervalli sono misurati tra gli inizi di due fotogrammi consecutivi. `cpuMs` copre l’aggiornamento e l’invio dei comandi di disegno, escluso il completamento asincrono sulla GPU.
+
+- `p95ms`, `p99ms` e `p999ms` riportano rispettivamente i percentili 95, 99 e 99,9. `over33ms` conta gli intervalli più lunghi di un trentesimo di secondo.
+- `low1` e `low01` riportano 1.000 diviso la durata media in millisecondi dell’1% e dello 0,1% dei fotogrammi più lenti. Il campione viene arrotondato per eccesso. Servono almeno 100 e 1.000 intervalli rispettivamente, altrimenti il valore è nullo.
+- `peakMiB` indica il picco di risorse conteggiate da Three.js durante i fotogrammi misurati. La VRAM totale del processo può essere superiore. `--heap` campiona una volta al secondo la memoria JavaScript esposta da Chrome. `--system` registra ogni mezzo secondo l’uso della CPU e la RAM libera dell’intero PC. `--json` salva anche i singoli intervalli, il profilo e la scala della scena.
+
+Con `--short --switch` il test passa da High a Ultra e torna a High dopo la prima ispezione. `--cycle` prova tutti i profili e ripristina quello iniziale. `syncMs` misura il lavoro iniziale che blocca la pagina, `elapsedMs` arriva al cambio di modalità e `firstFrameMs` include il primo rendering con la nuova modalità, senza attendere la presentazione a schermo. Le righe come `toUltra` e `toHigh` includono i primi 1,8 secondi di rendering dopo ciascun cambio.
 
 Su WebGPU, `npm run test:perf -- --ultra --shaders` conta per fase le richieste di creazione delle pipeline di rendering e di calcolo. Controlla in particolare `syncRender` durante gli ingressi (`start` e `picks`). Una richiesta sincrona può riusare codice già compilato dal driver. Confronta anche i tempi dei fotogrammi a parità di dispositivo e impostazioni.
 
@@ -123,7 +138,7 @@ Per ripetere soltanto l'avvio della partita e i primi sette ingressi usa `npm ru
 
 Con `--transitions --repeat` la partita riparte con lo stesso seed nella stessa scheda. Confronta `start`, `keys` e `picks` con `restart`, `rekeys` e `repicks` per distinguere le pause al primo utilizzo da quelle ricorrenti. La riga `keys` misura i primi 1,9 secondi dopo la comparsa dei comandi di scelta.
 
-Su desktop esegui `npm run test:perf -- --ultra --transitions --repeat` e ripetilo con `--no-print-warm` per disattivare la preparazione dei filtri dei tasti. Confronta anche `bootMs` e alterna l'ordine delle prove. Il campione viene rimosso prima di mostrare il titolo ed è escluso sui dispositivi mobili, con qualità Low o con movimento ridotto.
+Su PC WebGPU ripeti `--transitions --repeat` con `--no-print-warm` per isolare il costo della prima composizione del menu, dei tasti e delle miniature. Confronta anche `bootMs` e alterna l’ordine delle prove. Il campione viene rimosso prima di mostrare il titolo. La preparazione è attiva anche in Low su PC WebGPU e viene saltata con movimento ridotto.
 
 ## Struttura
 

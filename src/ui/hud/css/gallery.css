@@ -254,8 +254,9 @@
   min-width: 0;
   width: 100%;
   aspect-ratio: 5 / 7.65;
-  contain: layout paint;
-  content-visibility: auto;
+  /* GalleryGrid mounts only nearby images and names. Let the browser lay those
+     out together, including the rows being measured just beyond the viewport. */
+  contain: strict;
   border-radius: 6px;
   background: linear-gradient(160deg, #454349, #1d1c22 60%, #29272b);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc) 57%, #24232a), 0 3px 2px #0009;
@@ -264,8 +265,6 @@
 /* The observer needs only the slot's dimensions until a portrait is nearby. */
 .va-thumb:empty {
   display: block;
-  contain: strict;
-  content-visibility: visible;
   background: #242328;
   box-shadow: none;
   transition: none;
