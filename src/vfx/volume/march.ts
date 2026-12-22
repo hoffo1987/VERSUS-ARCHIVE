@@ -27,6 +27,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type { DuelFlow } from '../sim/flow';
+import type { Knob } from '../shared';
 import { VOLUME_NOISE_SIZE, bakeVolumeNoise } from './noise';
 
 /**
@@ -117,22 +118,24 @@ export function turnVolumeDither(on: boolean): void {
 
 export interface Card {
   /** origin, half axes and normal, in the volume's local space (written every frame by `VolumeHandle.update`) */
-  o: THREE.UniformNode<'vec3', THREE.Vector3>;
-  u: THREE.UniformNode<'vec3', THREE.Vector3>;
-  v: THREE.UniformNode<'vec3', THREE.Vector3>;
-  n: THREE.UniformNode<'vec3', THREE.Vector3>;
-  on: FU;
+  o: Knob<THREE.Vector3>;
+  u: Knob<THREE.Vector3>;
+  v: Knob<THREE.Vector3>;
+  n: Knob<THREE.Vector3>;
+  on: Knob;
 }
 
-function makeCard(): Card {
-  return {
-    o: uniform(new THREE.Vector3()),
-    u: uniform(new THREE.Vector3(1, 0, 0)),
-    v: uniform(new THREE.Vector3(0, 1, 0)),
-    n: uniform(new THREE.Vector3(0, 0, 1)),
-    on: uniform(0),
-  };
+/** The card as the shader reads it. */
+interface CardNodes {
+  o: V3;
+  u: V3;
+  v: V3;
+  n: V3;
+  on: Float;
 }
+
+/** No card yet. */
+export const noCard = () => ({ o: new THREE.Vector3(), u: new THREE.Vector3(1, 0, 0), v: new THREE.Vector3(0, 1, 0), n: new THREE.Vector3(0, 0, 1), on: 0 });
 
 /* ── the march ──────────────────────────────────────────────────────────── */
 
@@ -222,12 +225,9 @@ export class VolumeHandle {
   }
 }
 
-/**
- * Builds the material of a volume: the ray across the unit box, clipped by the card, sampled `spec.steps` times.
- * `amp` scales the whole thing (0 = nothing drawn but the program stays bound).
- */
-export function marchMaterial(spec: MarchSpec, amp: Float): { material: THREE.MeshBasicNodeMaterial; card: Card } {
-  const material = new THREE.MeshBasicNodeMaterial({
+/** Light already weighted: what is drawn with it can glow and darken at once. */
+export const premultiplied = (): THREE.MeshBasicNodeMaterial =>
+  new THREE.MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
     fog: false,
@@ -235,10 +235,24 @@ export function marchMaterial(spec: MarchSpec, amp: Float): { material: THREE.Me
     premultipliedAlpha: true,
     blending: THREE.NormalBlending,
   });
-  const card = makeCard();
+
+/** The material of a volume that is there for good, with a program of its own. */
+export function marchMaterial(spec: MarchSpec, amp: Float): { material: THREE.MeshBasicNodeMaterial; card: Card } {
+  const none = noCard();
+  const card = { o: uniform(none.o), u: uniform(none.u), v: uniform(none.v), n: uniform(none.n), on: uniform(none.on) };
+  const material = premultiplied();
+  material.outputNode = march(spec, amp, card);
+  return { material, card };
+}
+
+/**
+ * What a volume shows: the ray across the unit box, clipped by the card, sampled `spec.steps` times.
+ * `amp` scales the whole thing (0 = nothing drawn but the program stays bound).
+ */
+export function march(spec: MarchSpec, amp: Float, card: CardNodes): V4 {
   const N = spec.steps;
 
-  material.outputNode = Fn(() => {
+  return Fn(() => {
     const eye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1.0)).xyz.toVar();
     const dir = positionLocal.sub(eye).normalize().toVar();
 
@@ -295,8 +309,6 @@ export function marchMaterial(spec: MarchSpec, amp: Float): { material: THREE.Me
     const alpha = float(1).sub(T).mul(amp);
     return vec4(C.mul(amp), alpha);
   })() as V4;
-
-  return { material, card };
 }
 
 /** mix for floats without importing the overloads twice */

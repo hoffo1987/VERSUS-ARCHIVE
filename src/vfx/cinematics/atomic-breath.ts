@@ -33,6 +33,7 @@ import {
   positionViewDirection,
 } from 'three/tsl';
 import type { CinematicDef } from '../types';
+import type { Knob } from '../shared';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, rattle, slabPoint, mixHex } from '../choreo';
 import { cutscene, SHOT, el } from '../cutscene';
@@ -1052,7 +1053,7 @@ function makeTrail(fx: FxScope, path: readonly THREE.Vector3[], cBlue: CU, cHot:
 /* ── glowing orbs (mouth, impact dome, focus core): additive spheres scaled from the hook ─────── */
 interface Orb {
   mesh: THREE.Mesh;
-  inten: FU;
+  inten: Knob;
 }
 
 function makeOrb(fx: FxScope, col: string, fresnelPower: number): Orb {

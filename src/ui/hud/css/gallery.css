@@ -269,22 +269,41 @@
   box-shadow: none;
   transition: none;
 }
+/* Paint containment would cut the figure that steps out of its card; what is printed on one clips itself. */
+.va-thumb:not(:empty) {
+  contain: size layout style;
+}
 /* Printed rays behind the cut-out, as on the menu's miniature backplates.
-   Only the lazy-loaded portraits have this finish. */
-.va-thumb__img, .va-gallery__face {
-  object-fit: cover;
-  object-position: center 20%;
+   Only the lazy-loaded portraits have this finish. The card carries its own, so the figure can leave it. */
+.va-thumb:not(:empty)::before, .va-gallery__face {
   background:
     repeating-conic-gradient(from 6deg at 50% 61%, #fff5e512 0deg 8deg, transparent 8deg 18deg),
     radial-gradient(ellipse at 50% 61%, var(--rc), color-mix(in srgb, var(--rc) 46%, #23202c) 48%, #14131c 92%);
 }
-.va-thumb__img {
+.va-thumb__img, .va-gallery__face {
+  object-fit: cover;
+  object-position: center 20%;
+}
+.va-thumb > * {
+  pointer-events: none;
+}
+.va-thumb:not(:empty)::before {
+  content: '';
+  grid-area: 1 / 1;
   margin: 2px 2px 0;
-  width: calc(100% - 4px);
-  height: calc(100% - 2px);
   border-radius: 4px 4px 0 0;
   border-bottom: 2px solid var(--rc);
   box-shadow: 0 0 0 1px #08080ba6;
+}
+.va-thumb__img {
+  grid-area: 1 / 1;
+  margin: 2px;
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  border-radius: 4px 4px 0 0;
+  clip-path: inset(0);
+  transform-origin: 50% 100%;
+  transition: transform 220ms var(--ease-out), clip-path 220ms var(--ease-out);
 }
 .va-thumb__name {
   align-self: center;
@@ -303,7 +322,7 @@
   background: var(--gold);
   box-shadow: 0 0 0 2px #ffe2a6, 0 0 0 3px #986733, 0 4px 4px #0009;
 }
-.va-thumb.is-on .va-thumb__img {
+.va-thumb.is-on:not(:empty)::before {
   border-bottom-color: #ffe6ab;
 }
 .va-thumb.is-on .va-thumb__name {
@@ -315,22 +334,53 @@
     outline: 1px solid #fff3d4;
   }
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .va-thumb:hover::after {
-    content: '';
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(110deg, transparent 28%, #fff6db42 45%, transparent 58%);
-    animation: va-gallery-glint 420ms ease-out both;
-  }
-}
-@keyframes va-gallery-glint {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(100%); }
-}
 .va-thumb:active {
   transform: translateY(1px) scale(0.98);
+}
+/* cardPlay.ts: the cloth sinks under the pointer. The card it holds lifts and leans, the light follows on its
+   glass, a die-cut figure steps over the frame; the cards around give way. */
+.va-thumb.is-bent {
+  transform: perspective(520px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition-duration: 220ms;
+}
+/* (put down again, it stays above the others until its figure is back in the frame) */
+.va-thumb.was-held {
+  z-index: 1;
+  transform-style: preserve-3d;
+}
+.va-thumb.is-held {
+  z-index: 2;
+  transform-style: preserve-3d;
+  transform: perspective(520px) translateZ(34px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition-duration: 110ms;
+  outline: 0;
+  box-shadow: 0 0 0 1px #fff3d4, 0 0 14px color-mix(in srgb, var(--rc) 62%, transparent), 0 18px 16px -6px #000c;
+}
+.va-thumb.is-held:active {
+  transform: perspective(520px) translateZ(12px) rotateX(var(--rx)) rotateY(var(--ry));
+}
+.va-thumb.is-held .va-thumb__img {
+  transform: scale(1.1);
+  clip-path: inset(9.1% 4.55% 0 round 4px 4px 0 0);
+}
+/* (not under the edge of the drawer, which would cut it) */
+.va-thumb.is-held[data-cut]:not(.is-low) .va-thumb__img {
+  transform: translateZ(24px) scale(1.25);
+  clip-path: inset(-30% 10% 0);
+}
+.va-thumb.is-held .va-thumb__name {
+  transform: translateZ(12px);
+}
+.va-thumb.is-held::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: translateZ(1px);
+  background:
+    radial-gradient(circle at var(--lx, 50%) var(--ly, 30%), #fff3d466, #fff3d417 34%, transparent 60%),
+    linear-gradient(calc(112deg + var(--ry, 0deg)), transparent calc(var(--lx, 50%) - 30%), #fff6db38 var(--lx, 50%), transparent calc(var(--lx, 50%) + 12%));
 }
 .va-gallery__empty {
   grid-column: 1 / -1;

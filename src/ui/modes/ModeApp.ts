@@ -584,14 +584,27 @@ export class ModeApp implements LobbyHost, PlayHost {
     this.motion.clear();
     this.exhibit?.suspend();
     const table = this.table, restore = table?.bookmark();
-    const teams = g.kind === 'versus' || g.kind === 'raid' || g.kind === 'survival' ? g.teams : [];
-    const placed = !manual && ['put','take','swap','return'].includes(g.log.at(-1)?.move.t ?? '');
+    let teams = g.kind === 'versus' || g.kind === 'raid' || g.kind === 'survival' ? g.teams : [];
+    // the crew on the table is the one that fights: whoever takes the place of the fallen waits for the outcome
+    const fallen = g.kind === 'survival' ? g.chapter?.casualty : undefined;
+    const lost = fallen && bouts.find((b) => b.round.characters[0] === fallen);
+    if (lost) {
+      const crew = teams[0]!.slice();
+      crew[lost.round.index] = fallen;
+      teams = [crew, teams[1]!];
+    }
+    const placed = !manual && ['put','take','swap','return','adopt','recover'].includes(g.log.at(-1)?.move.t ?? '');
+    let landing = false;
     if (table) {
-      if (!manual && teams.length && (!fast || placed)) table.background(teams);
-      else table.suspend();
+      // nothing comes apart under a film that does not wait for it
+      table.quick = fast || !placed;
+      if (!manual && teams.length && (!fast || placed)) {
+        landing = placed || table.landing;
+        table.background(teams);
+      } else table.suspend();
     }
     this.page.hidden = true;
-    void this.stage.show(c, bouts, fast, g.options.format, league, table, placed && !!table && !!teams.length).then(() => {
+    void this.stage.show(c, bouts, fast, g.options.format, league, table, landing).then(() => {
       if (this.disposed || this.stage.busy) return;
       this.page.hidden = false;
       if (this.game !== g) return;
@@ -685,6 +698,7 @@ export class ModeApp implements LobbyHost, PlayHost {
     this.show(body, g.options.format, preserve || key === this.zone && !!net);
     if (this.d.sm.scene) {
       this.table ??= new Tabletop(this.d,this.synergy,this.root,this.reviewCard);
+      this.table.quick = this.fast;
       this.table.show(pos,body);
     }
     this.zone = key;

@@ -22,6 +22,7 @@ import { CINEMATIC_IDS, loadCinematic } from '../vfx/mythicCinematics';
 import { InspectController } from '../game/InspectController';
 import { h } from '../ui/hud/dom';
 import { letterboxTitle } from '../ui/hud/letterboxTitle';
+import { isCardKey, playCards, type LabScene } from './cardsLab';
 
 /**
  * FX LAB — developer stage for entrance choreographies.
@@ -30,6 +31,7 @@ import { letterboxTitle } from '../ui/hud/letterboxTitle';
  *   ?lab&id=gojo-satoru          autoplay a character (loops)
  *   ?lab&arch=slash              autoplay an archetype on a non-mythic character
  *   ?lab&cine=domain-void        autoplay a cinematic
+ *   ?lab&card=flight:slash@guts:13   autoplay what a card does on the table (keys in cardsLab.ts)
  *   &clean                       hide the picker during playback (H toggles it, Esc skips)
  *   &step                        deterministic mode for headless capture:
  *                                window.__LAB.prepare(key) then await __LAB.stepTo(ms)
@@ -48,6 +50,8 @@ interface LabApi {
   clock?(): number;
   hz?: number;
   keys(): string[];
+  /** A module loaded afresh for the next scene (a flight, a scene of its own), instead of the one in the page. */
+  fresh?: Record<string, unknown> | null;
   /** Contract audit of the current entrance (call ≥ duration + 2.2 s after prepare). */
   audit(): LabAudit;
 }
@@ -175,6 +179,7 @@ export async function runLab(): Promise<void> {
   let handle: EntranceHandle | null = null;
   let tableReady: Promise<void> | undefined;
   let request = 0;
+  let scene: LabScene | null = null;
   const titleEl = document.createElement('div');
   document.getElementById('hud')!.appendChild(titleEl);
 
@@ -182,6 +187,17 @@ export async function runLab(): Promise<void> {
     request++;
     director.discardPrepared();
     handle?.skip();
+  };
+
+  const startCards = async (key: string): Promise<LabScene | null> => {
+    skip();
+    scene?.dispose();
+    slab?.dispose();
+    slab = handle = null;
+    scene = await playCards(key, { sm, vfx, factory, tableSlabs, fresh: api.fresh ?? null });
+    if (!scene) errors.push(`lab: unknown key ${key}`);
+    else label.textContent = `${key} · ${scene.kind} · ${scene.duration.toFixed(2)}s`;
+    return scene;
   };
 
   const start = async (key: string): Promise<EntranceHandle | null> => {
@@ -269,7 +285,7 @@ export async function runLab(): Promise<void> {
   } else rm.canvas.addEventListener('click', skip);
 
   api.play = (key) => {
-    void start(key);
+    void (isCardKey(key) ? startCards(key) : start(key));
     return handle;
   };
   api.skip = skip;
@@ -300,7 +316,7 @@ export async function runLab(): Promise<void> {
     }
     const a: LabAudit = {
       finished: handle?.finished ?? false,
-      visible: g?.visible ?? false,
+      visible: !!g?.visible && !!b?.visible,
       posErr: +posErr.toFixed(4),
       rotErr: +rotErr.toFixed(4),
       scaleErr: +scaleErr.toFixed(4),
@@ -361,7 +377,7 @@ export async function runLab(): Promise<void> {
     };
     let base = 0;
     api.prepare = async (key) => {
-      const h = await start(key);
+      const h = isCardKey(key) ? await startCards(key) : await start(key);
       base = simMs;
       // first render compiles every pipeline; keep it out of the timing
       rm.render(sm.scene, sm.rig.camera);
@@ -405,6 +421,14 @@ export async function runLab(): Promise<void> {
   });
   resolveReady();
 
+  const card = params.get('card');
+  if (card) {
+    const loop = async () => {
+      const played = await startCards(card);
+      gsap.delayedCall((played?.duration ?? 0) + 1.4, () => void loop());
+    };
+    void loop();
+  }
   const auto = params.get('id') ?? (params.get('arch') ? `arch:${params.get('arch')}` : params.get('cine') ? `cine:${params.get('cine')}` : null);
   if (auto) {
     select.value = auto;

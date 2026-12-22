@@ -1,16 +1,18 @@
 import * as THREE from 'three/webgpu';
-import type { CameraPose, Framing } from '../engine/CameraRig';
-import { SLAB, duelAnchor } from '../engine/layout';
+import { resolvePose, type CameraPose, type Framing } from '../engine/CameraRig';
+import { LOSER_REST, SLAB, duelAnchor } from '../engine/layout';
+import { ARENA } from '../vfx/cards/formations';
 
 /**
  * The camera of the showdown and of the victory. The framings depart from the `showdown` pose (low, square to the two
  * slabs, where the counters and the round's word are read); `sign` is the direction of the charge along x, as in
- * `Showdown`: +1 when P1 strikes, −1 when P2 does. One fight has one shape, told from seven places:
+ * `Showdown`: +1 when P1 strikes, −1 when P2 does. One fight has one shape, told from eight places:
  *
  *   approach (from one side, high or low: the two seats give up their slabs) → face-off (most of the way round to
  *   them, a trace of the side kept) → the count (a slow drift across while the lens closes in) → charge (over the
- *   shoulder of the slab that strikes, focus on the one it strikes) → the blow drags the lens along → the winner,
- *   in focus.
+ *   shoulder of the slab that strikes, focus on the one it strikes) → the blow, the loser goes to pieces and time all
+ *   but stops: the lens walks round them, then turns after them to the seat where they close. Where slabs cannot come
+ *   apart, the blow drags the lens along and it ends on the winner, in focus.
  *
  * In an ordinary round no shot takes the counters out of the frame (they stand under the slabs, near its foot), nor
  * the round's word out of its top: the lens tightens, never the dolly. The blow that decides the match and the
@@ -21,6 +23,12 @@ import { SLAB, duelAnchor } from '../engine/layout';
 const at = (x: number): [number, number, number] => {
   const a = duelAnchor(x < 0 ? 0 : 1);
   return [a.x, a.y, a.z];
+};
+
+/** Where the middle of the beaten slab hangs. */
+const fallen = (sign: number): [number, number, number] => {
+  const [x, y, z] = at(sign);
+  return [x + sign * LOSER_REST.x, y + LOSER_REST.y, z + LOSER_REST.z];
 };
 
 /**
@@ -37,6 +45,9 @@ const APPROACH: readonly Framing[] = [
   { pitch: -0.08, dolly: 0.12 },
 ];
 export const approach = (round: number): Framing => APPROACH[round % APPROACH.length]!;
+
+/** The opening: up over the backboard, to the wall where the archive takes sides and writes VS (`Flock.versus`). */
+export const HALL: Framing = { pitch: -0.1, aim: [0, 0.9, 0], focus: [ARENA.x, ARENA.y, ARENA.z] };
 
 /** The face-off keeps a trace of the side and the height it was reached from. */
 export function faceOff(round: number): Framing {
@@ -76,6 +87,52 @@ export function struck(sign: number): Framing {
 /** Thrown against the backboard: the lens goes after it. */
 export function thrown(sign: number): Framing {
   return { yaw: -sign * 0.16, aim: [sign * 2.2, 0.3, -2.9], dolly: 0.2 };
+}
+/**
+ * The loser breaks. The lens stays on the side it was struck from and goes in with the blow. Then it walks round the
+ * pieces, so that the near ones cross the far ones; half way it comes to rest where they are all in line (`shatter`
+ * scatters them along the lines of sight from there) and for an instant the picture is whole again, hanging in the
+ * air. It walks on, and the picture falls apart. The lens turns about a point between the two slabs: both counters
+ * keep their place in the frame.
+ */
+export function breaking(sign: number): Framing {
+  return { yaw: -sign * 0.3, pitch: -0.07, truck: [sign * 0.5, 0, 0], focus: fallen(sign), aperture: 1.5 };
+}
+export function facing(sign: number): Framing {
+  return { yaw: sign * 0.04, pitch: -0.05, truck: [sign * 0.56, 0.02, 0], lens: 0.06, focus: fallen(sign), aperture: 1.5 };
+}
+export function around(sign: number): Framing {
+  return { yaw: sign * 0.36, pitch: -0.02, truck: [sign * 0.56, 0.03, 0], lens: 0.08, focus: fallen(sign), aperture: 1.7 };
+}
+/** Where the lens stands for a framing of the duel (`CameraRig.update`, steady hands). */
+export function lensAt({ yaw = 0, pitch = 0, aim = [0, 0, 0], truck = [0, 0, 0], dolly = 0, lens = 0 }: Framing): THREE.Vector3 {
+  const { pose } = resolvePose('showdown');
+  const eye = new THREE.Vector3(...pose.position);
+  const target = new THREE.Vector3(...pose.target);
+  const from = new THREE.Spherical().setFromVector3(eye.sub(target));
+  from.theta += yaw;
+  from.phi -= pitch;
+  const reach = (1 - dolly) * (1 + lens);
+  // seen from the point it is aimed at, moved
+  eye.setFromSpherical(from).sub(target.set(...aim)).multiplyScalar(reach).add(target);
+  return eye.add(target.set(...pose.target)).add(target.set(...truck));
+}
+/** The pieces close up on the way home: the lens turns after them and looks down where they land (all the way, when the frame is narrow). */
+export function homing(sign: number, seat: THREE.Vector3, aspect: number): Framing {
+  const turn = aspect < 1 ? 0.8 : 0.4;
+  return { yaw: sign * 0.26, pitch: 0.13, truck: [sign * 0.5, 0, 0], aim: [seat.x * turn, -0.4, seat.z * 0.3], dolly: -0.08, focus: [seat.x, 0.3, seat.z], aperture: 1.2 };
+}
+/**
+ * Broken on the backboard: the lens draws back, the pieces come after it and hang right before it, over the counters and
+ * beside the one that won: the beaten picture, a giant, in line for as long as the lens stands still. Then they rain.
+ */
+const under = (sign: number): Framing => ({ yaw: sign * 0.14, pitch: -0.12, aim: [sign * 1.1, 0.5, -1.4], dolly: -0.03, lens: 0.1 });
+export function looming(sign: number): THREE.Vector3 {
+  return new THREE.Vector3(sign * 0.125, 0.087, -0.988).multiplyScalar(4.5).add(lensAt(under(sign)));
+}
+export function raining(sign: number): Framing {
+  const { x, y, z } = looming(sign);
+  return { ...under(sign), focus: [x, y, z], aperture: 0.8 };
 }
 /** The one left standing, in focus. A heavy blow earns it more of the frame: the lens, not the dolly, so both counters stay. */
 export function standing(sign: number, level: number): Framing {

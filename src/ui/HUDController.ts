@@ -172,6 +172,12 @@ export class HUDController {
    * decided, before it is staged): the plates and the backboard must not give away what is about to happen.
    */
   private staged: Standing | null = null;
+
+  /** The match is decided, its result still on stage: the slabs are not the players' until the board is up. */
+  get staging(): boolean {
+    return this.victoryBoard.el.inert;
+  }
+
   private onlineRoom: string | null = null;
   private soundingIcon: keyof typeof TITLE_SOUNDS | null = null;
   private iconDue: number | null = null;
@@ -521,7 +527,7 @@ export class HUDController {
 
   private toggleTeamSheet(focus?: PlayerId): void {
     if (!this.gs || this.gs.phase === 'VICTORY') return;
-    const opened = this.teamSheet.toggle(this.gs, focus);
+    const opened = this.teamSheet.toggle(this.gs, this.roundResults.length, focus);
     this.masthead.setTeamOpen(opened);
     this.scheda.setSuppressed(opened);
     this.audio.play(opened ? 'ui_panel_open' : 'ui_panel_close', { volume: 0.75 });
@@ -744,7 +750,7 @@ export class HUDController {
     this.syncMasthead();
     this.table?.setSideLabels([gs.player(0).name, gs.player(1).name], this.localSeat);
     this.syncBoard();
-    if (this.teamSheet.isOpen) this.teamSheet.render(gs);
+    if (this.teamSheet.isOpen) this.teamSheet.render(gs, this.roundResults.length);
   }
 
   /* ──────────────────────────────────────────────────────────────
@@ -926,8 +932,9 @@ export class HUDController {
     this.update(gs);
   }
 
-  async showdownIntro(): Promise<void> {
-    this.lightType?.show('showdown', { text: 'Resa dei conti', kicker: 'Sette round, una categoria alla volta', color: GOLD });
+  /** `written`: the archive itself writes over the table what is about to happen, the word in light is not needed. */
+  async showdownIntro(written = false): Promise<void> {
+    if (!written) this.lightType?.show('showdown', { text: 'Resa dei conti', kicker: 'Sette round, una categoria alla volta', color: GOLD });
     await this.targa.showSlate({
       title: 'Resa dei conti',
       body: 'Sette round, una categoria alla volta',
@@ -936,7 +943,8 @@ export class HUDController {
       level: 'l1',
       holdMs: 1450,
     });
-    this.targa.hideSlate();
+    // (who was in a hurry is already in the first round, and the slate says its name)
+    if (this.activeRound === null) this.targa.hideSlate();
   }
 
   async roundPlate(index: number, _code: string, label: string, plate?: RoundCaption): Promise<void> {

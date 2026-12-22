@@ -3,6 +3,7 @@ import { Showdown } from '../../game/Showdown';
 import type { SynergyEngine } from '../../game/SynergyEngine';
 import { killSlabTweens, snapToSlot, wait } from '../../game/tableFx';
 import type { Slab } from '../../engine/SlabFactory';
+import { tuckAway, type Winding } from '../../vfx/cards/tuck';
 import type { Bout, Card } from '../../game/modes/match';
 import type { Auction } from '../../game/modes/auction';
 import type { Format } from '../../net/tableProtocol';
@@ -55,6 +56,7 @@ export class Stage {
     const rows: [(Slab | null)[], (Slab | null)[]] = [Array(7).fill(null), Array(7).fill(null)];
     const stage = new Showdown(vfx, hud, this.synergy, rows);
     const slabs = new Set<Slab>();
+    let winding: Winding | null = null;
     let stopped = false;
     let done!: () => void;
     const cancelled = new Promise<void>((ok) => { done = ok; });
@@ -72,6 +74,7 @@ export class Stage {
       this.d.entrance.skipActive();
       stage.reset();
       this.synergy.clear();
+      winding?.stop();
       for (const piece of slabs) {
         killSlabTweens(piece);
         piece.dispose();
@@ -107,6 +110,12 @@ export class Stage {
       slabs.add(slab);
       return slab;
     };
+
+    /** Whoever has made their entrance goes back down the pedestal. */
+    const leave = (slab: Slab) => new Promise<void>((gone) => {
+      winding = tuckAway(vfx,slab,.5,1,gone);
+      if (!winding) gone();
+    });
 
     const caption = (text: string, n: number) => {
       if (this.el.classList.contains('is-quick')) {
@@ -164,7 +173,10 @@ export class Stage {
     const run = async () => {
       if (landing && !isCalm()) {
         caption('Piazzamento',0);
+        // a card that comes apart takes its own time to come home
+        const end = performance.now() + 2400;
         await wait(.58);
+        while (!stopped && table?.landing && performance.now()<end) await wait(.034);
         check();
       }
       if (league) {
@@ -190,14 +202,17 @@ export class Stage {
         });
         await handle.done;
         check();
+        if (!bouts.length) await wait(0.25);
+        check();
+        await leave(slab);
+        check();
         if (bouts.length) {
           killSlabTweens(slab);
           slab.dispose();
           slabs.delete(slab);
           sm.pedestal.present(false);
           music?.stopCharacter(0.3);
-        } else await wait(0.25);
-        check();
+        }
       }
       if (!bouts.length) return;
       music?.playPhase('showdown', { fadeIn: 0.45 });

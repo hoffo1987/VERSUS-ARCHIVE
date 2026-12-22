@@ -21,6 +21,7 @@ import type { EntranceFn, EntranceContext } from '../types';
 import { reveal, enterFrom, settle, slabPoint, mixHex } from '../choreo';
 import { DEVICE } from '../../engine/device';
 import { W as SLAB_W, H as SLAB_H } from '../../engine/slabParts';
+import type { Knob } from '../shared';
 import { fireVolume, heatHaze } from '../volume';
 
 /**
@@ -153,9 +154,9 @@ interface FireColumn {
   /** the column's root: its origin is the base on the disc, the timeline scales it */
   mesh: THREE.Object3D;
   /** 0..~1.3: how much of the column burns (lower = only the base, tongues retreat downward). */
-  fuel: FUniform;
+  fuel: Knob;
   /** Global envelope 0..1. */
-  amp: FUniform;
+  amp: Knob;
 }
 
 /**

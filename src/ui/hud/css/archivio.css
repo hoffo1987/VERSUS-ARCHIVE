@@ -138,7 +138,8 @@
 /* phones: the slip stays whole on screen */
 :root[data-form='phone-portrait'] .va-slip {
   left: 50%;
-  top: 38%;
+  /* under the act it is about: the cards come apart in the upper half */
+  top: 66%;
 }
 :root[data-form^='phone'] .va-ink {
   max-width: calc(var(--hud-w) - 72px);

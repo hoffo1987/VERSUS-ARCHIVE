@@ -116,6 +116,9 @@ export class Tabletop {
 
   get active() { return this.live; }
   get ready() { return this.live && !this.dirty && this.plates.ready; }
+  set quick(on: boolean) { this.plates.quick = on; }
+  /** Cards are still on their way to their wells. */
+  get landing() { return this.plates.dockingTeam; }
   get underPointer() { return this.hover ? this.plates.get(this.hover)?.piece.card : null; }
 
   /** Teammates' locks update the meters without resetting the local choice. */
@@ -297,7 +300,7 @@ export class Tabletop {
       if (s.hand) s.hand.forEach((o,i) => pieces.push(rackCard(p,o,i,s.hand!.length,v)));
     }
     pos.hand.forEach((o,i) => pieces.push(centre(o,i,pos.hand.length,v)));
-    this.plates.set(pieces,instant,pos.pending);
+    this.plates.set(pieces,instant,pos.pending,pos.mode === 'auction');
   }
 
   private setMachine() {
@@ -561,7 +564,7 @@ export class Tabletop {
     this.synergy.highlight(null,null);
     if (!keepTeams) this.synergy.clear();
     this.root.visible = false;
-    this.plates.visible(false);
+    this.plates.visible(false,!keepTeams);
     this.heading = '';
     this.announcement = '';
     if (this.cover) this.cover.root.visible = false;
@@ -596,7 +599,8 @@ export class Tabletop {
         const slot = this.d.sm.slots[p][i]!;
         slot.occupied = true;
         slot.setState('filled');
-        slot.dock(0);
+        // (whoever is still on the way closes the jaws on landing)
+        if (this.plates.get(slotId(p,i))?.piece.card === card) slot.dock(0);
       });
     }
     this.plates.set(pieces,false);
@@ -605,10 +609,7 @@ export class Tabletop {
 
   /** The duel director now owns this pair. No duplicate under its feet. */
   takePair(i: number) {
-    for (const p of players) {
-      const item = this.plates.get(slotId(p,i));
-      if (item) item.group.visible = false;
-    }
+    for (const p of players) this.plates.hide(slotId(p,i));
   }
 
   dispose() {

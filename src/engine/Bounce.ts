@@ -68,6 +68,8 @@ const REACH = 4;
 const PORTRAIT_LIGHT = 1.65;
 /** Radiance of the acrylic seen from behind, in the slab's colour. */
 const ACRYLIC_LIGHT = 4.1;
+/** What is left of it when the slab is in pieces: they stand in their own light, which would stain their print. */
+const LOOSE_LIGHT = 0.14;
 
 type Float = THREE.Node<'float'>;
 type V2 = THREE.Node<'vec2'>;
@@ -88,6 +90,8 @@ interface SlabSeat {
   slab: Slab | null;
   texture: THREE.Texture | null;
   level: number;
+  /** 1 a whole slab, lower as it comes apart. */
+  whole: number;
   color: THREE.Color;
 }
 
@@ -112,7 +116,7 @@ export class BounceLight extends THREE.Light {
   private readonly clip = new THREE.Matrix4();
   private readonly projected = new THREE.Vector4();
 
-  private readonly seats: SlabSeat[] = Array.from({ length: SLABS }, () => ({ slab: null, texture: null, level: 0, color: new THREE.Color() }));
+  private readonly seats: SlabSeat[] = Array.from({ length: SLABS }, () => ({ slab: null, texture: null, level: 0, whole: 1, color: new THREE.Color() }));
   private readonly seated = new Set<Slab>();
   private readonly panels: BouncePanel[] = [];
   private readonly levels = new Float32Array(PANELS);
@@ -166,6 +170,7 @@ export class BounceLight extends THREE.Light {
       const slab = seat.slab;
       if (!slab) continue;
       seat.level += (lift(slab) - seat.level) * ease;
+      seat.whole += ((slab.standIn ? LOOSE_LIGHT : 1) - seat.whole) * ease;
       if (seat.level < 0.004) continue;
       slab.body.updateWorldMatrix(true, false);
       if (!place(i, slab.body.matrixWorld, SLAB.W, SLAB.H, 0, SLAB.D / 2, REACH)) continue;
@@ -184,7 +189,7 @@ export class BounceLight extends THREE.Light {
       tint[i]!.set(level + c.r * pulse, level + c.g * pulse, level + c.b * pulse, tile);
       const rgb = this.means[tile]!;
       mean[i]!.set(rgb.x, rgb.y, rgb.z, this.coverage(i));
-      const behind = ACRYLIC_LIGHT * shown * seat.level + pulse;
+      const behind = (ACRYLIC_LIGHT * shown * seat.level + pulse) * seat.whole;
       back[i]!.set(c.r * behind, c.g * behind, c.b * behind, (SLAB.D + 0.03) * slab.body.matrixWorld.getMaxScaleOnAxis());
       i++;
     }
@@ -231,6 +236,7 @@ export class BounceLight extends THREE.Light {
       if (!next) break;
       this.seated.add(next);
       seat.slab = next;
+      seat.whole = next.standIn ? LOOSE_LIGHT : 1;
       // The hue stays constant for the entire time this slab owns its tile.
       const c = seat.color.set(next.spec.vfx.primaryColor);
       c.multiplyScalar(1 / Math.max(0.25, c.r, c.g, c.b));
@@ -277,7 +283,7 @@ function shownOnStage(o: THREE.Object3D): boolean {
 
 /** How much a slab gives for its height over the table (0 lying in its slot, or not on stage). */
 function lift(slab: Slab): number {
-  if (slab.group.parent?.name !== 'slabs' || !slab.group.parent.visible || !slab.group.visible || !slab.body.visible) return 0;
+  if (slab.group.parent?.name !== 'slabs' || !slab.group.parent.visible || !slab.group.visible || !(slab.body.visible || slab.standIn)) return 0;
   return THREE.MathUtils.smoothstep(slab.group.position.y - SLAB.D / 2, LIFT.from, LIFT.to);
 }
 

@@ -11,7 +11,6 @@ import {
   screenUV,
   sin,
   smoothstep,
-  uniform,
   uv,
   vec2,
   vec3,
@@ -23,22 +22,25 @@ import {
 } from 'three/tsl';
 import type { FxScope } from '../VFXManager';
 import type { DuelFlow } from '../sim/flow';
-import { renews } from '../../engine/Temporal';
-import { VolumeHandle, marchMaterial, noiseAt, volumeBox, volumeNoise, type FU, type Float, type V3 } from './march';
+import { shared, type Knob } from '../shared';
+import { VolumeHandle, march, noCard, noiseAt, premultiplied, volumeBox, volumeNoise, type Card, type Float, type V3 } from './march';
 
 export { turnVolumeDither, volumeNoise, volumeNoiseReady, VolumeHandle } from './march';
 
 /**
  * Volumes for the entrances: fire that is a body of burning gas, smoke that has an inside, the domain's mist.
- * Every preset returns a handle with its uniforms (tween them on the entrance timeline) and an `obj` to place;
- * the scope owns the mesh and material and disposes them with the entrance. The few programs are built at boot
- * by `warmVolumes` (VFXManager.warmup), so the first fire of a match never stalls on a compile.
+ * Every preset returns a handle with its values (tween them on the entrance timeline) and an `obj` to place;
+ * the scope owns the mesh and material and disposes them with the entrance. Each preset is one program for all its
+ * volumes (shared.ts), drawn once at boot by `warmVolumes`: a fire burns from the frame it is lit.
  */
 
 type Hex = THREE.ColorRepresentation;
-const col = (c: Hex): THREE.UniformNode<'color', THREE.Color> => uniform(new THREE.Color(c));
+const col = (c: Hex): THREE.Color => new THREE.Color(c);
 
-function addVolume(fx: FxScope, parent: THREE.Object3D, material: THREE.MeshBasicNodeMaterial, card: VolumeHandle['card']): VolumeHandle {
+/** What stands inside a volume, among its values. */
+type InCard = { [K in keyof Card]: Card[K]['value'] };
+
+function addVolume(fx: FxScope, parent: THREE.Object3D, material: THREE.MeshBasicNodeMaterial, card: Card): VolumeHandle {
   fx.track(material);
   const mesh = new THREE.Mesh(volumeBox(), material);
   mesh.userData.sharedGeometry = true;
@@ -83,40 +85,29 @@ export interface FireVolume {
   obj: THREE.Group;
   volume: VolumeHandle;
   /** 0..1.3: how high the fire burns (its tips retreat down as it drops) */
-  fuel: FU;
+  fuel: Knob;
   /** overall amount, 0..1 */
-  amp: FU;
+  amp: Knob;
   /** 0 = solid column, 1 = hollow (flames lick round what stands in the middle) */
-  hollow: FU;
+  hollow: Knob;
   /** brightness of the burning gas */
-  glow: FU;
+  glow: Knob;
   /** how dark and thick the cooler tips are */
-  soot: FU;
+  soot: Knob;
   /** the fire's clock (scaled time: it freezes with hit-stop) */
-  flow: FU;
+  flow: Knob;
 }
 
-/**
- * A column of fire: a tapering body of hot gas rising out of its base, twisted and torn into tongues by the
- * noise scrolling up through it. White-hot at the root, through the character's colour, to dark soot at the tips.
- * `radius` / `top` are the base and top radii, `height` the column's height (world units).
- */
-export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top: number; height: number; steps?: number }): FireVolume {
-  const fuel = uniform(1);
-  const amp = uniform(0);
-  const hollow = uniform(0.6);
-  const glow = uniform(1);
-  const soot = uniform(0.5);
-  const flow = uniform(0);
-  const deep = col(o.ramp.deep);
-  const ember = col(o.ramp.ember);
-  const hot = col(o.ramp.hot);
-  const core = col(o.ramp.core);
-  const taper = uniform((0.5 * o.top) / o.radius);
-  const { material, card } = marchMaterial(
+type Fire = InCard & {
+  fuel: number; amp: number; hollow: number; glow: number; soot: number; flow: number; taper: number;
+  deep: THREE.Color; ember: THREE.Color; hot: THREE.Color; core: THREE.Color;
+};
+
+const burning = (air?: DuelFlow | null) => shared<Fire>(({ fuel, amp, hollow, glow, soot, flow, taper, deep, ember, hot, core, ...card }) => ({
+  outputNode: march(
     {
-      air: fx.vfx.sim?.flow,
-      steps: o.steps ?? 26,
+      air,
+      steps: 26,
       sample: (point, drift) => {
         // Anchor the burner. Only the gas above it bends with the draught.
         const p = drift ? point.sub(drift.xyz.mul(smoothstep(0, 0.35, point.y.add(0.5)))) : point;
@@ -152,12 +143,28 @@ export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top
       },
     },
     amp,
-  );
-  material.name = 'vfx-volume-fire';
+    card,
+  ),
   // the fire changes every frame where it is: its pixels keep little history
-  renews(material, float(0.6));
+  renewed: float(0.6),
+}));
+let gas: ReturnType<typeof burning> | undefined;
+
+/**
+ * A column of fire: a tapering body of hot gas rising out of its base, twisted and torn into tongues by the
+ * noise scrolling up through it. White-hot at the root, through the character's colour, to dark soot at the tips.
+ * `radius` / `top` are the base and top radii, `height` the column's height (world units).
+ */
+export function fireVolume(fx: FxScope, o: { ramp: FireRamp; radius: number; top: number; height: number }): FireVolume {
+  gas ??= burning(fx.vfx.sim?.flow);
+  const material = premultiplied();
+  material.name = 'vfx-volume-fire';
+  const { fuel, amp, hollow, glow, soot, flow, ...rest } = gas(material, {
+    ...noCard(), fuel: 1, amp: 0, hollow: 0.6, glow: 1, soot: 0.5, flow: 0, taper: (0.5 * o.top) / o.radius,
+    deep: col(o.ramp.deep), ember: col(o.ramp.ember), hot: col(o.ramp.hot), core: col(o.ramp.core),
+  });
   const obj = fx.add(new THREE.Group());
-  const volume = addVolume(fx, obj, material, card);
+  const volume = addVolume(fx, obj, material, rest);
   volume.mesh.scale.set(o.radius * 2, o.height, o.radius * 2);
   volume.mesh.position.y = o.height / 2;
   volume.mesh.renderOrder = 20;
@@ -175,39 +182,25 @@ export interface SmokeVolume {
   /** place / scale this: the cloud fills a unit sphere (scale it to the cloud's size, per axis) */
   obj: THREE.Group;
   volume: VolumeHandle;
-  amp: FU;
+  amp: Knob;
   /** 0..1: the cloud's size inside its box (an expanding puff tweens it up) */
-  grow: FU;
+  grow: Knob;
   /** 0..1: the cloud thins into wisps (it dissolves from the inside of its noise outward) */
-  thin: FU;
+  thin: Knob;
   /** extinction per world unit at full density */
-  thick: FU;
+  thick: Knob;
   /** the cloud's clock */
-  flow: FU;
+  flow: Knob;
 }
 
-/**
- * A cloud of smoke with an inside: a lumpy ball of billows lit from above (the key lamp), shadowed underneath by
- * its own body, that thickens, rolls and thins into wisps. `lit` is the colour where the light reaches, `shade`
- * where the cloud shades itself.
- */
-export function smokeVolume(
-  fx: FxScope,
-  o: { lit: Hex; shade: Hex; size: THREE.Vector3Like; light?: THREE.Vector3Like; drift?: THREE.Vector3Like; lump?: number; steps?: number },
-): SmokeVolume {
-  const amp = uniform(0);
-  const grow = uniform(1);
-  const thin = uniform(0);
-  const thick = uniform(7);
-  const flow = uniform(0);
-  const lit = col(o.lit);
-  const shade = col(o.shade);
-  // Keep the warm-up, stealth and shadow clouds on the same pair of shader pipelines.
-  const lump = uniform(o.lump ?? 0.6);
-  const drift = uniform(new THREE.Vector3(o.drift?.x ?? 0, o.drift?.y ?? 0.25, o.drift?.z ?? 0));
-  // the light comes from above (world) and is re-expressed in the cloud's box every frame
-  const lightWorld = new THREE.Vector3(o.light?.x ?? 0.15, o.light?.y ?? 1, o.light?.z ?? 0.25).normalize();
-  const L = uniform(new THREE.Vector3(0, 1, 0));
+type Cloud = InCard & {
+  amp: number; grow: number; thin: number; thick: number; flow: number; lump: number;
+  lit: THREE.Color; shade: THREE.Color; drift: THREE.Vector3;
+  /** Toward the lamp, in the cloud's box. */
+  L: THREE.Vector3;
+};
+
+const billowing = (air?: DuelFlow | null) => shared<Cloud>(({ amp, grow, thin, thick, flow, lump, lit, shade, drift, L, ...card }) => {
   const body = (p: V3): Float => {
     const r = length(p).div(max(grow.mul(0.33), 0.02));
     const n = noiseAt(p.mul(1.6).sub(drift.mul(flow)).add(vec3(0.13, 0.41, 0.29)));
@@ -217,10 +210,10 @@ export function smokeVolume(
     // cauliflower: toward the edge only the billows' crowns survive, the core stays solid
     return shape.sub(float(1).sub(n.r).mul(0.55)).mul(2.2).clamp(0, 1) as Float;
   };
-  const { material, card } = marchMaterial(
+  const outputNode = march(
     {
-      air: fx.vfx.sim?.flow,
-      steps: o.steps ?? 22,
+      air,
+      steps: 22,
       sample: (point, wind) => {
         // Move the density and both of its shadow probes together.
         const p = wind ? point.sub(wind.xyz.mul(grow)) : point;
@@ -236,11 +229,32 @@ export function smokeVolume(
       },
     },
     amp,
+    card,
   );
+  return { outputNode, renewed: float(0.35) };
+});
+let smoke: ReturnType<typeof billowing> | undefined;
+
+/**
+ * A cloud of smoke with an inside: a lumpy ball of billows lit from above (the key lamp), shadowed underneath by
+ * its own body, that thickens, rolls and thins into wisps. `lit` is the colour where the light reaches, `shade`
+ * where the cloud shades itself.
+ */
+export function smokeVolume(
+  fx: FxScope,
+  o: { lit: Hex; shade: Hex; size: THREE.Vector3Like; light?: THREE.Vector3Like; drift?: THREE.Vector3Like; lump?: number },
+): SmokeVolume {
+  // the light comes from above (world) and is re-expressed in the cloud's box every frame
+  const lightWorld = new THREE.Vector3(o.light?.x ?? 0.15, o.light?.y ?? 1, o.light?.z ?? 0.25).normalize();
+  smoke ??= billowing(fx.vfx.sim?.flow);
+  const material = premultiplied();
   material.name = 'vfx-volume-smoke';
-  renews(material, float(0.35));
+  const { amp, grow, thin, thick, flow, L, ...rest } = smoke(material, {
+    ...noCard(), amp: 0, grow: 1, thin: 0, thick: 7, flow: 0, lump: o.lump ?? 0.6, lit: col(o.lit), shade: col(o.shade),
+    drift: new THREE.Vector3(o.drift?.x ?? 0, o.drift?.y ?? 0.25, o.drift?.z ?? 0), L: new THREE.Vector3(0, 1, 0),
+  });
   const obj = fx.add(new THREE.Group());
-  const volume = addVolume(fx, obj, material, card);
+  const volume = addVolume(fx, obj, material, rest);
   volume.mesh.scale.set(o.size.x * 2, o.size.y * 2, o.size.z * 2);
   volume.mesh.renderOrder = 21;
   const inv = new THREE.Matrix4();
@@ -261,28 +275,20 @@ export interface MistVolume {
   /** place this; scale it to the mist's outer radius */
   obj: THREE.Group;
   volume: VolumeHandle;
-  amp: FU;
+  amp: Knob;
   /** inner radius as a fraction of the outer (an opaque sphere of this radius stops the rays) */
-  inner: FU;
-  glow: FU;
-  flow: FU;
+  inner: Knob;
+  glow: Knob;
+  flow: Knob;
 }
 
-/**
- * A shell of glowing mist around a sphere: a vortex of light drawn round a dark core (the domain of the infinite,
- * an accretion cloud). Rays stop on the inner sphere, so the core stays a perfect black.
- */
-export function mistVolume(fx: FxScope, o: { deep: Hex; bright: Hex; steps?: number }): MistVolume {
-  const amp = uniform(0);
-  const inner = uniform(0.35);
-  const glow = uniform(1);
-  const flow = uniform(0);
-  const deep = col(o.deep);
-  const bright = col(o.bright);
-  const { material, card } = marchMaterial(
+type Mist = InCard & { amp: number; inner: number; glow: number; flow: number; deep: THREE.Color; bright: THREE.Color };
+
+const swirling = (air?: DuelFlow | null) => shared<Mist>(({ amp, inner, glow, flow, deep, bright, ...card }) => ({
+  outputNode: march(
     {
-      air: fx.vfx.sim?.flow,
-      steps: o.steps ?? 24,
+      air,
+      steps: 24,
       sample: (p, wind) => {
         const r = length(p).mul(2);
         const ang = flow.mul(0.6).add(float(1.1).div(r.add(0.25)));
@@ -312,11 +318,25 @@ export function mistVolume(fx: FxScope, o: { deep: Hex; bright: Hex; steps?: num
       },
     },
     amp,
-  );
+    card,
+  ),
+  renewed: float(0.5),
+}));
+let mist: ReturnType<typeof swirling> | undefined;
+
+/**
+ * A shell of glowing mist around a sphere: a vortex of light drawn round a dark core (the domain of the infinite,
+ * an accretion cloud). Rays stop on the inner sphere, so the core stays a perfect black.
+ */
+export function mistVolume(fx: FxScope, o: { deep: Hex; bright: Hex }): MistVolume {
+  mist ??= swirling(fx.vfx.sim?.flow);
+  const material = premultiplied();
   material.name = 'vfx-volume-mist';
-  renews(material, float(0.5));
+  const { amp, inner, glow, flow, ...rest } = mist(material, {
+    ...noCard(), amp: 0, inner: 0.35, glow: 1, flow: 0, deep: col(o.deep), bright: col(o.bright),
+  });
   const obj = fx.add(new THREE.Group());
-  const volume = addVolume(fx, obj, material, card);
+  const volume = addVolume(fx, obj, material, rest);
   volume.mesh.renderOrder = 19;
   const source = airSource(fx, volume.mesh, 0.26);
   fx.onUpdate((dt) => {
@@ -331,9 +351,9 @@ export function mistVolume(fx: FxScope, o: { deep: Hex; bright: Hex; steps?: num
 export interface HeatHaze {
   /** place this (a plane `w` × `h`, its base at the origin); it turns about its vertical axis to the camera */
   obj: THREE.Group;
-  amp: FU;
+  amp: Knob;
   /** shimmer as a fraction of the screen */
-  strength: FU;
+  strength: Knob;
 }
 
 /** Where the haze can bend the drawn frame (a frame copy that is cheap and correct): WebGPU under TRAA. */
@@ -345,6 +365,12 @@ export function heatHazeEnabled(): boolean {
   return hazeOn;
 }
 
+const shimmering = (air?: DuelFlow | null) => shared<{ amp: number; strength: number; flow: number }>(({ amp, strength, flow }) => ({
+  outputNode: hazeOutput(amp, strength, flow, air),
+  renewed: float(0.3),
+}));
+let haze: ReturnType<typeof shimmering> | undefined;
+
 /**
  * Hot air: what is behind it shimmers, rising. A plane that redraws the frame behind it through a scrolling
  * displacement; where it is calm it shows exactly what was there, so its edges never show. Null where the frame
@@ -352,22 +378,10 @@ export function heatHazeEnabled(): boolean {
  */
 export function heatHaze(fx: FxScope, o: { w: number; h: number }): HeatHaze | null {
   if (!hazeOn) return null;
-  const amp = uniform(0);
-  const strength = uniform(0.012);
-  const flow = uniform(0);
-  const material = fx.track(
-    new THREE.MeshBasicNodeMaterial({
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      side: THREE.DoubleSide,
-      premultipliedAlpha: true,
-      blending: THREE.NormalBlending,
-    }),
-  );
+  haze ??= shimmering(fx.vfx.sim?.flow);
+  const material = fx.track(premultiplied());
   material.name = 'vfx-heat-haze';
-  material.outputNode = hazeOutput(amp, strength, flow, fx.vfx.sim?.flow);
-  renews(material, float(0.3));
+  const { amp, strength, flow } = haze(material, { amp: 0, strength: 0.012, flow: 0 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w, o.h), material);
   fx.track(mesh.geometry);
   mesh.position.y = o.h / 2;
@@ -385,7 +399,7 @@ export function heatHaze(fx: FxScope, o: { w: number; h: number }): HeatHaze | n
   return { obj, amp, strength };
 }
 
-function hazeOutput(amp: FU, strength: FU, flow: FU, air?: DuelFlow | null): THREE.Node<'vec4'> {
+function hazeOutput(amp: Float, strength: Float, flow: Float, air?: DuelFlow | null): THREE.Node<'vec4'> {
   const u = uv();
   const mask = smoothstep(0.0, 0.25, u.x)
     .mul(smoothstep(1.0, 0.75, u.x))
@@ -411,6 +425,6 @@ export function warmVolumes(fx: FxScope, park: THREE.Object3D): void {
   park.add(fireVolume(fx, { ramp, radius: 0.5, top: 0.2, height: 1 }).obj);
   park.add(smokeVolume(fx, { lit: '#AAAAAA', shade: '#444444', size: { x: 1, y: 1, z: 1 } }).obj);
   park.add(mistVolume(fx, { deep: '#200840', bright: '#C0A0FF' }).obj);
-  const haze = heatHaze(fx, { w: 1, h: 1 });
-  if (haze) park.add(haze.obj);
+  const heat = heatHaze(fx, { w: 1, h: 1 });
+  if (heat) park.add(heat.obj);
 }

@@ -31,7 +31,12 @@ import { SynergyEngine } from './SynergyEngine';
 import { Showdown } from './Showdown';
 import { InspectController } from './InspectController';
 import { MODIFIERS } from './rules';
+import { RARITY } from '../config/rarity';
 import { mulberry32, randomSeed } from './pool';
+import type { Figure } from '../vfx/cards/Breakout';
+import { flyCard } from '../vfx/cards/fly';
+import { swallowCard } from '../vfx/cards/reroll';
+import { swapCards } from '../vfx/cards/swap';
 import { ejectSlab, flyToSlot, hopSlab, killSlabTweens, landingFx, snapToSlot, wait } from './tableFx';
 import { landingAccent } from './strikeStyles';
 import { TitleAttract } from './attract';
@@ -71,6 +76,11 @@ class Cancelled extends Error {
     super('cancelled');
   }
 }
+
+/** Seconds until most of the archive has gone down the pedestal at the start of a match. */
+const POURED = 1.25;
+/** How far somebody in a slab turns their head to keep looking at who is holding it, when it is seen edge-on. */
+const KEEP_EYES = 1.4;
 
 const emptyRow = (): (Slab | null)[] => [null, null, null, null, null, null, null];
 /** The six specimens that table-wide effects can shake in the archive. */
@@ -123,9 +133,11 @@ export class MatchDirector {
   private readonly d: DirectorDeps;
   private cpu: [CpuOpponent, CpuOpponent];
   private pedestalSlab: Slab | null = null;
+  /** The archive shuffles between two draws: the next card waits for the end of it. */
+  private riffle: Promise<void> | null = null;
   private readonly attract: TitleAttract;
   private tour: VaultTour | null = null;
-  private readonly galleryMotion = new GalleryMotion();
+  private readonly galleryMotion: GalleryMotion;
   private galleryProps: Slab[] = [];
   private session = 0;
   formats: ModeApp | null = null;
@@ -136,6 +148,9 @@ export class MatchDirector {
   private canvas: HTMLCanvasElement | null = null;
   private readonly pickRay = new THREE.Raycaster();
   private readonly ndc = new THREE.Vector2(-10, -10);
+  /** The same over the whole page, prints and keys included: what those who lean out of a slab look at. */
+  private readonly gaze = new THREE.Vector2();
+  private readonly face = new THREE.Vector3();
   private pointerActive = false;
   /** The last aim came from a touch tap: it picks on click but never drives the per-frame hover. */
   private touchAim = false;
@@ -163,16 +178,21 @@ export class MatchDirector {
   /** online room being opened / joined / resumed from the lobby (not playing yet) */
   private lobbyNet: OnlineSession | null = null;
   private preInspectCharId: string | null = null;
+  /** The slab held up to the lens whose character came out only for that. */
+  private visitor: Slab | null = null;
 
   constructor(d: DirectorDeps) {
     this.d = d;
     this.inspect = new InspectController(d.sm, d.rm.canvas, d.audio, (on) => d.rm.setFocus(on));
     this.inspect.onChange = (slab) => {
       if (slab) {
+        this.greet(slab);
         this.preInspectCharId = d.music?.currentCharacterId ?? null;
         d.music?.playCharacter(slab.spec.id);
         d.hud.inspectOpen({ name: slab.spec.name, short: slab.spec.short, series: slab.spec.series, rarity: slab.spec.rarity, serial: slab.spec.serial });
       } else {
+        if (this.visitor) void d.vfx.figures?.of(this.visitor)?.back(0.3);
+        this.visitor = null;
         d.hud.inspectClose();
         if (this.inGallery) this.sm.rig.lensShift = d.hud.galleryShift();
         if (this.gs.phase === 'DRAFT_PLACE' && this.pedestalSlab) {
@@ -212,6 +232,8 @@ export class MatchDirector {
     this.synergy = new SynergyEngine(d.sm.fxRoot, d.audio);
     this.showdown = new Showdown(d.vfx, d.hud, this.synergy, this.slabs);
     this.attract = new TitleAttract(d.sm, d.vfx, d.factory);
+    this.attract.flock = d.vfx.flock;
+    this.galleryMotion = new GalleryMotion(d.vfx);
     this.synergy.onLinkUp = (player, a, b, color) => this.linkUpFx(player, a, b, color);
     const rng = mulberry32(randomSeed());
     this.cpu = [new CpuOpponent(rng, 0.8), new CpuOpponent(rng, 0.84)];
@@ -265,6 +287,11 @@ export class MatchDirector {
     return this.d.sm;
   }
 
+  /** Whoever leans out of the slab on the pedestal. */
+  private get figure(): Figure | null {
+    return (this.pedestalSlab && this.d.vfx.figures?.of(this.pedestalSlab)) ?? null;
+  }
+
   /* ──────────────────────────────────────────────────────────────
      Input
      ────────────────────────────────────────────────────────────── */
@@ -278,6 +305,9 @@ export class MatchDirector {
       this.hudHover = false;
     };
     canvas.addEventListener('pointermove', aim);
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'touch') this.gaze.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    }, { passive: true });
     // touch has no hover: aim on press, and keep the aim through the lift (pointerleave fires before click)
     canvas.addEventListener('pointerdown', aim);
     canvas.addEventListener('pointerleave', (e) => {
@@ -590,6 +620,9 @@ export class MatchDirector {
     const hovering = this.pointerActive && !this.touchAim && !this.inspect.active && !this.pauseOpen && !this.d.entrance.active;
     this.sm.pointAt(hovering ? this.ndc : null, dt, this.tablePoint);
     const ps = this.pedestalSlab;
+    if (this.inspect.active) this.keepEyes(this.inspect.slab);
+    else if (this.inGallery) this.meetEyes(ps);
+    else if (this.attract.active) this.meetEyes(this.attract.shown);
     if (!ps || this.inspect.active || this.gs.phase !== 'DRAFT_PLACE' || this.input.kind !== 'place') return;
     const k = 1 - Math.exp(-6 * dt);
     const yaw = hovering ? THREE.MathUtils.clamp(this.ndc.x, -1, 1) * 0.13 : 0;
@@ -597,6 +630,36 @@ export class MatchDirector {
     const r = ps.body.rotation;
     r.y += (yaw - r.y) * k;
     r.x += (pitch - r.x) * k;
+    // whoever leans out of it follows the hand that is about to send them somewhere
+    this.meetEyes(ps);
+  }
+
+  /** Whoever is printed in a slab held up to the lens comes out of it and looks at who is holding it. */
+  private greet(slab: Slab): void {
+    const { figures } = this.d.vfx;
+    if (!figures) return;
+    if (figures.of(slab)) return;
+    this.visitor = slab;
+    figures.prepare(slab);
+    gsap.delayedCall(0.42, () => {
+      if (this.visitor === slab) figures.out(slab, { calm: this.sm.rig.calm });
+    });
+  }
+
+  /** However the slab in the player's hand is turned, whoever leans out of it keeps their eyes on the player. */
+  private keepEyes(slab: Slab | null): void {
+    const figure = slab && this.d.vfx.figures?.of(slab);
+    if (!figure) return;
+    const { x, y, z } = slab.group.worldToLocal(this.face.copy(this.sm.rig.camera.position));
+    figure.look((x / Math.hypot(x, z)) * KEEP_EYES, (y / Math.hypot(y, z)) * KEEP_EYES);
+  }
+
+  /** Whoever leans out of `slab` looks at the pointer, wherever on the page it is. */
+  private meetEyes(slab: Slab | null): void {
+    const figure = slab && this.d.vfx.figures?.of(slab);
+    if (!figure) return;
+    slab.group.getWorldPosition(this.face).project(this.sm.rig.camera);
+    figure.look(this.gaze.x - this.face.x, this.gaze.y - this.face.y);
   }
 
   /** Raycast the pointer and hover the pickable slot under it (free in placement, filled in swap). */
@@ -639,6 +702,9 @@ export class MatchDirector {
     }
     if (this.pedestalSlab && this.gs.phase === 'DRAFT_PLACE' && !this.inspect.active) {
       this.poseDraftSlab(this.pedestalSlab, slot, slot ? 0.35 : 0.4);
+      const dx = slot ? slot.center.x - PEDESTAL.x : 0;
+      this.figure?.lean(THREE.MathUtils.clamp(dx / 9, -0.6, 0.6), 0.35);
+      if (silent) this.figure?.look(Math.sign(dx) * 0.7, slot ? -0.25 : 0);
     }
   }
 
@@ -689,7 +755,7 @@ export class MatchDirector {
   private canInspect(): boolean {
     if (this.pauseOpen || this.d.entrance.active || this.showdown.busy) return false;
     if (this.inGallery) return !this.galleryBusy;
-    return this.input.kind === 'place' || this.input.kind === 'swap' || this.gs.phase === 'VICTORY';
+    return this.input.kind === 'place' || this.input.kind === 'swap' || (this.gs.phase === 'VICTORY' && !this.d.hud.staging);
   }
 
   /** `atPointer`: the slab under the cursor first (right-click, I); the card on the pedestal otherwise. */
@@ -712,6 +778,8 @@ export class MatchDirector {
     this.inspect.abort();
     this.d.factory.discardPrepared();
     this.d.entrance.discardPrepared();
+    // a card in pieces is whole again before its slab goes
+    this.d.vfx.doubles?.clear();
     for (const row of this.slabs) {
       row.forEach((s, i) => {
         if (s) {
@@ -884,9 +952,13 @@ export class MatchDirector {
       this.pedestalSlab = display;
       display.setSealed(!isUnsealed(character.id));
       this.d.hud.galleryPlaying(character);
-      this.galleryMotion.arrive(display, () => this.setGalleryBusy(false));
+      this.d.vfx.figures?.prepare(display);
+      this.galleryMotion.arrive(display, () => {
+        this.setGalleryBusy(false);
+        this.leanOut(display);
+      });
     } else if (display) {
-      this.galleryMotion.leave(display, 1, 0.38);
+      this.galleryMotion.leave(display, 1, 0.42);
     }
     void this.dressGallery(this.galleryProps);
   }
@@ -928,6 +1000,7 @@ export class MatchDirector {
     this.inspect.abort();
     const previous = this.pedestalSlab;
     const direction = dir ?? (c.serial < (previous?.spec.serial ?? 0) ? -1 : 1);
+    if (previous) void this.d.vfx.figures?.of(previous)?.back(0.16);
     this.galleryMotion.lift(previous, this.d.entrance.active, direction);
     // the dossier answers the click at once; the slab follows as soon as its portrait + shaders are ready
     this.setGalleryBusy(true);
@@ -941,7 +1014,7 @@ export class MatchDirector {
       slab.setSealed(!isUnsealed(c.id));
       const cinematic = EntranceDirector.resolve(c).cinematic;
       if (previous) {
-        this.galleryMotion.leave(previous, direction, cinematic ? 0.34 : 0.24);
+        this.galleryMotion.leave(previous, direction, cinematic ? 0.42 : 0.24);
         this.d.audio.play('card_inspect_flip', { volume: 0.33, rate: 1.1, pan: 0, panEnd: -direction * 0.45 });
       }
       this.pedestalSlab = slab;
@@ -962,7 +1035,9 @@ export class MatchDirector {
           if (!card && this.inGallery) this.sm.rig.lensShift = this.d.hud.galleryShift();
         },
       });
+      this.d.vfx.figures?.prepare(slab);
       await h.done;
+      if (token === this.session && this.inGallery) this.leanOut(slab);
     } finally {
       if (token === this.session && this.inGallery) {
         this.galleryMotion.clear();
@@ -1061,7 +1136,12 @@ export class MatchDirector {
     this.d.music?.playPhase('draft');
     this.d.hud.matchStart(gs);
     void this.sm.rig.goTo('idle', { duration: 1.6, ease: 'power3.inOut' });
+    // the archive goes down the pedestal: from here on it is the deck
+    this.riffle = this.d.vfx.flock?.pour() ?? null;
     if (gs.phase === 'MODIFIER') {
+      // (its panel stands where they go down: it waits until most of them are through)
+      if (this.d.vfx.flock?.active && !this.sm.rig.calm) await wait(POURED);
+      live();
       await this.announceModifier();
       live();
       gs.beginDraft();
@@ -1135,7 +1215,7 @@ export class MatchDirector {
   }
 
   private async reveal(c: CharacterEntry, live: () => void): Promise<Slab> {
-    const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c)]);
+    const [slab] = await Promise.all([this.d.factory.createReady(c), this.d.entrance.load(c), this.riffle]);
     // A cancelled session no longer has a table to own a slab that finished loading late.
     try {
       live();
@@ -1155,6 +1235,7 @@ export class MatchDirector {
       cameraAfter: 'idle',
       onTitle: (card) => this.d.hud.mythicTitle(card),
     });
+    this.d.vfx.figures?.prepare(slab);
     if (this.autoSkipEntrances) gsap.delayedCall(0.4, () => h.skip());
     await h.done;
     live();
@@ -1176,18 +1257,34 @@ export class MatchDirector {
     if (g.scale.x !== PRESENT_SCALE) gsap.to(g.scale, { x: PRESENT_SCALE, y: PRESENT_SCALE, z: PRESENT_SCALE, ...move });
   }
 
+  /** Whoever is printed on it leans out of the glass. */
+  private leanOut(slab: Slab): void {
+    this.d.vfx.figures?.out(slab, { calm: this.sm.rig.calm });
+  }
+
   /** After the entrance: tilt the slab towards the overhead camera and let it float. */
   private presentOnPedestal(slab: Slab): void {
     killSlabTweens(slab);
     this.poseDraftSlab(slab, null, 0.6);
     this.bobPedestal(slab, 0.6);
-    // the stage comes up under it
+    // the stage comes up under it, and they look out to see where they will be sent
     this.sm.pedestal.present(true);
+    this.leanOut(slab);
   }
 
   private bobPedestal(slab: Slab, delay: number): void {
     this.idleTween?.kill();
     this.idleTween = gsap.to(slab.body.position, { y: PRESENT_BOB, duration: 1.3, ease: 'sine.inOut', yoyo: true, repeat: -1, delay });
+  }
+
+  /** The deck riffles itself round the pedestal before it gives `next`; the last card has the light of its rarity. */
+  private shuffle(next: CharacterEntry): void {
+    const { flock } = this.d.vfx;
+    if (!flock) return;
+    this.riffle = flock.shuffle({
+      flash: next.rarity === 'common' ? undefined : RARITY[next.rarity].accent,
+      sense: this.gs.turn === 0 ? -1 : 1,
+    });
   }
 
   private async draftTurn(live: () => void): Promise<void> {
@@ -1214,11 +1311,17 @@ export class MatchDirector {
       this.idleTween?.kill();
       this.d.music?.stopCharacter(0.35);
       this.d.hud.rerolled(player, c);
+      await this.d.vfx.figures?.of(slab)?.back(0.14);
+      // (still the pedestal's until here: a match left in the meantime clears it away with the table)
+      live();
       this.pedestalSlab = null;
-      this.sm.pedestal.present(false);
-      await ejectSlab(this.d.vfx, slab);
+      // the pedestal takes it back; where slabs cannot come apart it throws it off
+      const swallowed = swallowCard(this.d.vfx, slab);
+      if (!swallowed) this.sm.pedestal.present(false);
+      await (swallowed ?? ejectSlab(this.d.vfx, slab));
       live();
       c = gs.reroll();
+      this.shuffle(c);
       this.d.hud.update(gs);
       slab = await this.reveal(c, live);
       gs.revealDone();
@@ -1320,13 +1423,7 @@ export class MatchDirector {
     const flight = this.d.vfx.scope();
     const side = player === 0 ? -1 : 1;
     const mark = c.rarity === 'mythic' ? '#E6B84C' : PLAYER_COLORS[player];
-    await flyToSlot(slab, player, slot, {
-      trail: { fx: flight, color: mark },
-      // the whole throw: it gathers itself, tumbles once on the way, the dock's magnets catch it and pull it in
-      windup: 0.15,
-      flip: 1,
-      catch: true,
-      duration: 0.66,
+    const cues = {
       onLaunch: () => {
         flight.sfx('card_whoosh', { volume: 0.54, rate: 1.05 / Math.sqrt(heavy), pan: 0, panEnd: tablePan(anchor.center.x) });
         // the stage kicks it off, and the lamp glances after it
@@ -1347,18 +1444,13 @@ export class MatchDirector {
           intensity: [1.4, 2.2],
         });
       },
-      onCatch: () => {
-        // the magnets take hold: the well's light gathers under it, the lamp goes home
-        anchor.flare(1.1, 0.3);
-        this.sm.key.resetAim();
-        flight.sfx('ui_select_pick', { volume: 0.36, rate: 1.36, pan: tablePan(anchor.center.x), duration: 0.14 });
-      },
       onLand: () => {
         // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
         anchor.setState('filled');
         landingFx(this.d.vfx, player, slot, mark, heavy);
         // the character's own flourish on the landing (archetype accent): visual only, own scope
         landingAccent(this.d.vfx, slab, player, slot);
+        if (this.gs.phase === 'DRAFT_DRAW') this.shuffle(this.gs.deck!.main[this.gs.drawIndex]!);
         // the neighbours feel the weight
         this.slabs[player].forEach((s, i) => {
           if (!s || i === slot) return;
@@ -1366,7 +1458,27 @@ export class MatchDirector {
           if (d < 4.2) hopSlab(s, 0.03 * heavy * (1 - d / 5), 0.015 + d * 0.02);
         });
       },
-    });
+    };
+    // whoever leaned out goes back in: it leaves whole
+    await this.d.vfx.figures?.of(slab)?.back(0.13);
+    live();
+    // it leaves the way its character would: cut, burnt, frozen, sent in packets. Where slabs cannot come apart
+    // (WebGL2, a calm table) it is thrown whole: it gathers itself, tumbles once, the dock's magnets pull it in
+    await (flyCard(this.d.vfx, slab, player, slot, { mark, heavy, ...cues })
+      ?? flyToSlot(slab, player, slot, {
+        ...cues,
+        trail: { fx: flight, color: mark },
+        windup: 0.15,
+        flip: 1,
+        catch: true,
+        duration: 0.66,
+        onCatch: () => {
+          // the magnets take hold: the well's light gathers under it, the lamp goes home
+          anchor.flare(1.1, 0.3);
+          this.sm.key.resetAim();
+          flight.sfx('ui_select_pick', { volume: 0.36, rate: 1.36, pan: tablePan(anchor.center.x), duration: 0.14 });
+        },
+      }));
     gsap.delayedCall(0.6, () => flight.dispose());
     // (a quit in mid-flight never reaches the catch: the lamp goes home all the same)
     this.sm.key.resetAim();
@@ -1450,14 +1562,20 @@ export class MatchDirector {
   private async animateSwap(p: PlayerId, a: number, b: number, live: () => void): Promise<void> {
     const sa = this.slabs[p][a]!;
     const sb = this.slabs[p][b]!;
-    this.d.audio.play('ui_swap', { volume: 0.9, pan: tablePan(sa.group.position.x), panEnd: tablePan(sb.group.position.x) });
-    for (const s of [sa, sb]) s.setHover(false);
-    this.sm.slots[p][a]!.release();
-    this.sm.slots[p][b]!.release();
-    await Promise.all([
-      flyToSlot(sa, p, b, { duration: 0.75, apex: 1.7, spin: 0.5, onLand: () => landingFx(this.d.vfx, p, b, '#E6B84C', 0.8) }),
-      flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, '#E6B84C', 0.8, 0.048) }),
-    ]);
+    const mark = '#E6B84C';
+    let swapped = swapCards(this.d.vfx, { slab: sa, slot: a }, { slab: sb, slot: b }, p, {
+      mark, onLand: (slot) => landingFx(this.d.vfx, p, slot, mark, 0.8),
+    }) as Promise<unknown> | null;
+    if (!swapped) {
+      this.d.audio.play('ui_swap', { volume: 0.9, pan: tablePan(sa.group.position.x), panEnd: tablePan(sb.group.position.x) });
+      for (const s of [sa, sb]) s.setHover(false);
+      for (const slot of [a, b]) this.sm.slots[p][slot]!.release();
+      swapped = Promise.all([
+        flyToSlot(sa, p, b, { duration: 0.75, apex: 1.7, spin: 0.5, onLand: () => landingFx(this.d.vfx, p, b, mark, 0.8) }),
+        flyToSlot(sb, p, a, { duration: 0.75, apex: 2.5, spin: -0.5, onLand: () => landingFx(this.d.vfx, p, a, mark, 0.8, 0.048) }),
+      ]);
+    }
+    await swapped;
     live();
     this.slabs[p][a] = sb;
     this.slabs[p][b] = sa;

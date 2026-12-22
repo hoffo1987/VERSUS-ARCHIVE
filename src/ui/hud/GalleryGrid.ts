@@ -1,4 +1,6 @@
+import { portraitFrame } from '../../data/portraitFrames';
 import { getCharacter, portraitSrc, type CharacterEntry } from '../../data/roster';
+import { CardPlay } from './cardPlay';
 import { h } from './dom';
 import { batchFits, FIT, fitText, prepareText } from './fit';
 import { icon } from './glyphs';
@@ -21,6 +23,7 @@ export class GalleryGrid {
   private selected: HTMLButtonElement | null = null;
   private tabStop: HTMLButtonElement | null = null;
   private hoverTimer = 0;
+  private readonly play = new CardPlay(this.el, () => this.visible);
 
   constructor(onChoose: (id: string) => void, onHover?: (id: string) => void, onReset?: () => void) {
     if (onReset) {
@@ -91,6 +94,8 @@ export class GalleryGrid {
         'aria-label': `${c.name}, ${look.label}`, 'aria-pressed': 'false',
       },
     );
+    // a die-cut can step out of its window; a full scene stays in it
+    if (portraitFrame(c.id)?.bg !== 1) card.dataset.cut = '';
     this.cards.set(c.id, card);
     if (this.observer) this.observer.observe(card);
     else this.load(card, c);
@@ -110,11 +115,18 @@ export class GalleryGrid {
     this.cancelHover();
     const next = list.map((c) => this.cardFor(c));
     if (this.el.firstChild && next.length === this.visible.length && next.every((card, i) => card === this.visible[i])) return;
+    const before = this.play.read();
     this.visible = next;
     if (next.length) this.el.replaceChildren(...next);
     else this.el.replaceChildren(this.empty);
     this.el.scrollTop = 0;
+    this.play.deal(before);
     this.setTabStop(this.selected?.parentElement === this.el ? this.selected : next[0] ?? null);
+  }
+
+  /** Deal the whole drawer, `wait` ms after the archive opens. */
+  deal(wait: number): void {
+    this.play.deal(undefined, wait);
   }
 
   select(id: string | null): void {

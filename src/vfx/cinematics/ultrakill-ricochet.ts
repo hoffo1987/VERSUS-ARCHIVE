@@ -19,6 +19,7 @@ import {
 } from 'three/tsl';
 import type { CinematicDef, EntranceContext } from '../types';
 import type { CameraPose } from '../../engine/CameraRig';
+import type { Knob } from '../shared';
 import type { FxScope } from '../VFXManager';
 import { reveal, enterFrom, settle, squash, rattle, mixHex } from '../choreo';
 import { cutscene, orbit, overlayRoot, el, OVERLAY_FONTS, BAR, type Apparition } from '../cutscene';
@@ -183,7 +184,7 @@ interface Coin {
   spin: THREE.Group;
   glow: FU;
   heat: FU;
-  rim: FU;
+  rim: Knob;
 }
 
 function makeCoin(fx: FxScope): Coin {

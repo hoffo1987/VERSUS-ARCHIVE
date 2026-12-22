@@ -93,6 +93,18 @@ export function renews(material: THREE.Material, share: Float): void {
 }
 
 /**
+ * `root` shows again where it was not last seen. three keeps the place of a mesh from the last time it was drawn: without
+ * this, all the way it made while it was hidden would be the motion of one frame.
+ */
+export function standsStill(root: THREE.Object3D): void {
+  root.updateWorldMatrix(true, true);
+  const moved = velocity as unknown as { updateAfter(frame: { object: THREE.Object3D }): void };
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) moved.updateAfter({ object: o });
+  });
+}
+
+/**
  * The velocity attachment of a scene pass: screen motion (NDC, this frame minus the last) of solid materials.
  * Blended draws (glass, haze, light cones, particles) have no motion to give: a pixel keeps that of the solid
  * behind it (`velocityBlend`).

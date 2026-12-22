@@ -93,7 +93,7 @@ export class TableIrradiance {
 
   private readonly card = (slab: Slab): void => {
     const { group, body } = slab;
-    if (group.parent?.name !== 'slabs' || !group.parent.visible || !group.visible || !body.visible) return;
+    if (group.parent?.name !== 'slabs' || !group.parent.visible || !group.visible || !(body.visible || slab.standIn)) return;
     const p = this.position.copy(body.position).multiply(group.scale).applyQuaternion(group.quaternion).add(group.position);
     if (p.y < -0.3 || p.y >= 3 || p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) return;
     const area = Math.abs(group.scale.x * group.scale.y * body.scale.x * body.scale.y);

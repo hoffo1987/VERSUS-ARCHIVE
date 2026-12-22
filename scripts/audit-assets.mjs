@@ -67,6 +67,17 @@ for (const c of roster) {
   }
 }
 
+// the sheet the flock flies with (`npm run flock`): everybody has a card on it, and the file is the one its index names
+const flock = JSON.parse(readFileSync(resolve(root, 'src/data/flockAtlas.json'), 'utf8'));
+const flockSheet = resolve(root, 'public', flock.image.replace(/^\//, ''));
+if (!existsSync(flockSheet)) problems.push(`flock sheet missing: ${flock.image}`);
+else {
+  const m = await sharp(flockSheet).metadata();
+  if (m.format !== 'webp' || m.width !== flock.width || m.height !== flock.height) problems.push(`flock sheet ${m.format} ${m.width}×${m.height}, not what its index says`);
+}
+const onSheet = new Set(flock.ids);
+for (const c of roster) if (!onSheet.has(c.id)) problems.push(`no card in the flock: ${c.id} (npm run flock)`);
+
 let sfxOk = 0;
 const credits = new Map();
 for (const { dir, name: k, credit, duration } of allSfxFiles) {

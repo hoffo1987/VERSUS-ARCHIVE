@@ -5,7 +5,6 @@ import {
   vec2,
   vec3,
   uv,
-  uniform,
   abs,
   dot,
   max,
@@ -24,16 +23,17 @@ import {
   mx_worley_noise_vec2,
   time,
   attribute,
-  texture,
 } from 'three/tsl';
 import { SLAB } from '../engine/layout';
 import type { Slab } from '../engine/SlabFactory';
 import { toVec3, type Vec3In } from './particles';
+import { shared, type Knob } from './shared';
 
 /**
  * Procedural 3D mesh effects (all additive / emissive, built in TSL).
  * Each factory returns an FxHandle that disposes itself when its animation ends;
  * `dispose()` can be called early (e.g. when a cinematic is skipped).
+ * The shader of a kind is one for all its effects (see shared.ts), so an effect shows the moment it is asked for.
  */
 
 export interface FxHandle<T extends THREE.Object3D = THREE.Object3D> {
@@ -42,9 +42,6 @@ export interface FxHandle<T extends THREE.Object3D = THREE.Object3D> {
   readonly done: Promise<void>;
   dispose(): void;
 }
-
-type FUniform = THREE.UniformNode<'float', number>;
-type CUniform = THREE.UniformNode<'color', THREE.Color>;
 
 /** Shared bookkeeping for one effect instance. */
 class Handle<T extends THREE.Object3D> implements FxHandle<T> {
@@ -105,15 +102,22 @@ let beamShape: THREE.CylinderGeometry | undefined;
 let sphereShape: THREE.SphereGeometry | undefined;
 let ghostShape: THREE.PlaneGeometry | undefined;
 
-const fresnel = (power = 2.5) => float(1).sub(abs(dot(normalView, positionViewDirection))).pow(power);
+const fresnel = (power: number | THREE.Node<'float'> = 2.5) => float(1).sub(abs(dot(normalView, positionViewDirection))).pow(power);
 const facing = () => abs(dot(normalView, positionViewDirection));
 
 export interface GlowMaterialHandle {
   material: THREE.MeshBasicNodeMaterial;
-  color: CUniform;
-  intensity: FUniform;
-  opacity: FUniform;
+  color: Knob<THREE.Color>;
+  intensity: Knob;
+  opacity: Knob;
 }
+
+type Glow = { color: THREE.Color; intensity: number; opacity: number };
+const flatGlow = shared<Glow>(({ color, intensity, opacity }) => ({ colorNode: color.mul(intensity), opacityNode: opacity }));
+const shellGlow = shared<Glow & { power: number }>(({ color, intensity, opacity, power }) => ({
+  colorNode: color.mul(intensity),
+  opacityNode: opacity.mul(fresnel(power).mul(0.85).add(0.15)),
+}));
 
 /**
  * Generic additive glow material for custom cinematic meshes.
@@ -127,9 +131,6 @@ export function glowMaterial(opts: {
   side?: THREE.Side;
   blending?: 'add' | 'alpha';
 }): GlowMaterialHandle {
-  const color = uniform(new THREE.Color(opts.color));
-  const intensity = uniform(opts.intensity ?? 2);
-  const opacity = uniform(opts.opacity ?? 1);
   const material = new THREE.MeshBasicNodeMaterial({
     transparent: true,
     depthWrite: false,
@@ -137,9 +138,9 @@ export function glowMaterial(opts: {
     side: opts.side ?? THREE.DoubleSide,
     blending: (opts.blending ?? 'add') === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending,
   });
-  material.colorNode = color.mul(intensity);
-  const fp = opts.fresnelPower ?? 0;
-  material.opacityNode = fp > 0 ? opacity.mul(fresnel(fp).mul(0.85).add(0.15)) : opacity;
+  const look = { color: new THREE.Color(opts.color), intensity: opts.intensity ?? 2, opacity: opts.opacity ?? 1 };
+  const power = opts.fresnelPower ?? 0;
+  const { color, intensity, opacity } = power > 0 ? shellGlow(material, { ...look, power }) : flatGlow(material, look);
   return { material, color, intensity, opacity };
 }
 
@@ -186,14 +187,7 @@ export interface ShockwaveOptions {
   ease?: string;
 }
 
-export function shockwave(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, o: ShockwaveOptions = {}): FxHandle<THREE.Mesh> {
-  const radius = o.radius ?? 2.5;
-  const duration = o.duration ?? 0.6;
-  const prog = uniform(0);
-  const col = uniform(new THREE.Color(o.color ?? '#FFF4E0'));
-  const inten = uniform(o.intensity ?? 3);
-  const thick = uniform(o.thickness ?? 0.08);
-  const mat = planarAdditive();
+const ring = shared<{ prog: number; col: THREE.Color; inten: number; thick: number }>(({ prog, col, inten, thick }) => {
   const q = uv().sub(0.5).mul(2.0);
   const r = length(q);
   const band = smoothstep(thick, 0.0, abs(r.sub(prog)));
@@ -204,8 +198,17 @@ export function shockwave(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3
   const echo = smoothstep(thick.mul(0.55), 0.0, abs(r.sub(prog.mul(0.76)))).mul(0.32);
   const trail = smoothstep(prog.sub(0.42), prog, r).mul(step(r, prog)).mul(0.24).mul(spokes);
   const life = float(1).sub(prog).pow(1.3);
-  mat.colorNode = col.mul(inten).add(vec3(1.0, 0.97, 0.92).mul(hotFront).mul(inten.mul(0.55)));
-  mat.opacityNode = band.mul(spokes).add(echo).add(trail).mul(life).mul(step(r, 1.0)).min(1.0);
+  return {
+    colorNode: col.mul(inten).add(vec3(1.0, 0.97, 0.92).mul(hotFront).mul(inten.mul(0.55))),
+    opacityNode: band.mul(spokes).add(echo).add(trail).mul(life).mul(step(r, 1.0)).min(1.0),
+  };
+});
+
+export function shockwave(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, o: ShockwaveOptions = {}): FxHandle<THREE.Mesh> {
+  const radius = o.radius ?? 2.5;
+  const duration = o.duration ?? 0.6;
+  const mat = planarAdditive();
+  const { prog } = ring(mat, { prog: 0, col: new THREE.Color(o.color ?? '#FFF4E0'), inten: o.intensity ?? 3, thick: o.thickness ?? 0.08 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(radius * 2, radius * 2), mat);
   mesh.renderOrder = 24;
   mesh.frustumCulled = false;
@@ -232,15 +235,7 @@ export interface SlashOptions {
   curve?: number;
 }
 
-export function slash(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, o: SlashOptions = {}): FxHandle<THREE.Mesh> {
-  const len = o.length ?? 3;
-  const wid = o.width ?? 0.09;
-  const duration = o.duration ?? 0.38;
-  const head = uniform(0);
-  const tail = uniform(0);
-  const col = uniform(new THREE.Color(o.color ?? '#DDEBFF'));
-  const inten = uniform(o.intensity ?? 4);
-  const mat = planarAdditive();
+const blade = shared<{ head: number; tail: number; col: THREE.Color; inten: number }>(({ head, tail, col, inten }) => {
   const u = uv().x;
   const v = uv().y;
   const across = abs(v.sub(0.5)).mul(2.0);
@@ -250,8 +245,18 @@ export function slash(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, 
   const core = smoothstep(widthProfile.mul(0.32), 0.0, across);
   const glow = smoothstep(widthProfile, 0.0, across).mul(0.48).mul(serration);
   const tipFlare = smoothstep(0.07, 0.0, abs(u.sub(head.sub(0.02)))).mul(smoothstep(0.55, 0.0, across)).mul(0.6);
-  mat.colorNode = col.mul(inten).add(vec3(1.0, 1.0, 1.0).mul(core.add(tipFlare)).mul(inten.mul(0.68)));
-  mat.opacityNode = core.add(glow).add(tipFlare).mul(taper).min(1.0);
+  return {
+    colorNode: col.mul(inten).add(vec3(1.0, 1.0, 1.0).mul(core.add(tipFlare)).mul(inten.mul(0.68))),
+    opacityNode: core.add(glow).add(tipFlare).mul(taper).min(1.0),
+  };
+});
+
+export function slash(parent: THREE.Object3D, camera: THREE.Camera, at: Vec3In, o: SlashOptions = {}): FxHandle<THREE.Mesh> {
+  const len = o.length ?? 3;
+  const wid = o.width ?? 0.09;
+  const duration = o.duration ?? 0.38;
+  const mat = planarAdditive();
+  const { head, tail } = blade(mat, { head: 0, tail: 0, col: new THREE.Color(o.color ?? '#DDEBFF'), inten: o.intensity ?? 4 });
   const geo = new THREE.PlaneGeometry(len, wid * 3, 48, 1);
   if (o.curve) {
     const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -293,21 +298,24 @@ export interface BeamOptions {
   attack?: number;
 }
 
+const ray = shared<{ col: THREE.Color; inten: number; lenU: number }>(({ col, inten, lenU }) => {
+  const n = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(lenU).sub(time.mul(14.0)), 0.0)).mul(0.25).add(0.85);
+  const helix = sin(uv().x.mul(Math.PI * 4).add(uv().y.mul(lenU.mul(2.2))).sub(time.mul(20.0))).mul(0.2).add(0.9);
+  const core = facing().pow(1.45);
+  const hotSpine = facing().pow(5.5);
+  return {
+    colorNode: col.mul(inten).mul(helix).add(vec3(1, 1, 1).mul(hotSpine).mul(inten.mul(1.1))),
+    opacityNode: core.mul(n).mul(helix).min(1.0),
+  };
+});
+
 export function beam(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BeamOptions = {}): FxHandle<THREE.Mesh> {
   const a = toVec3(from);
   const b = toVec3(to);
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
-  const col = uniform(new THREE.Color(o.color ?? '#FFF4E0'));
-  const inten = uniform(o.intensity ?? 5);
-  const lenU = uniform(len * 2.0);
   const mat = additive(THREE.FrontSide);
-  const n = mx_noise_float(vec3(uv().x.mul(6.0), uv().y.mul(lenU).sub(time.mul(14.0)), 0.0)).mul(0.25).add(0.85);
-  const helix = sin(uv().x.mul(Math.PI * 4).add(uv().y.mul(lenU.mul(2.2))).sub(time.mul(20.0))).mul(0.2).add(0.9);
-  const core = facing().pow(1.45);
-  const hotSpine = facing().pow(5.5);
-  mat.colorNode = col.mul(inten).mul(helix).add(vec3(1, 1, 1).mul(hotSpine).mul(inten.mul(1.1)));
-  mat.opacityNode = core.mul(n).mul(helix).min(1.0);
+  ray(mat, { col: new THREE.Color(o.color ?? '#FFF4E0'), inten: o.intensity ?? 5, lenU: len * 2.0 });
   beamShape ??= new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, 0.5, 0);
   const mesh = new THREE.Mesh(beamShape, mat);
   mesh.userData.sharedGeometry = true;
@@ -341,15 +349,7 @@ export interface PillarOptions {
   delay?: number;
 }
 
-export function pillar(parent: THREE.Object3D, at: Vec3In, o: PillarOptions = {}): FxHandle<THREE.Mesh> {
-  const radius = o.radius ?? 0.9;
-  const height = o.height ?? 7;
-  const duration = o.duration ?? 1.4;
-  const col = uniform(new THREE.Color(o.color ?? '#FFD27A'));
-  const inten = uniform(o.intensity ?? 3);
-  const env = uniform(0);
-  const swirl = uniform(o.swirl ?? 0.6);
-  const mat = additive();
+const column = shared<{ col: THREE.Color; inten: number; env: number; swirl: number }>(({ col, inten, env, swirl }) => {
   const v = uv().y;
   // Two counter-rotating noise layers sampled on circles in noise space (u → angle): periodic across the
   // cylinder's u = 0/1 seam, which faces the camera. Same feature count (7, 13) and spin speed as u·7 / u·13.
@@ -360,8 +360,18 @@ export function pillar(parent: THREE.Object3D, at: Vec3In, o: PillarOptions = {}
   const streaks = smoothstep(0.1, 0.78, n1.mul(0.35).add(n2.mul(0.2)).add(0.5));
   const rootHot = smoothstep(0.22, 0.0, v).mul(0.55);
   const alpha = facing().pow(1.2).mul(float(1).sub(v).pow(1.4)).mul(streaks.mul(0.72).add(0.28)).add(rootHot.mul(facing())).mul(env);
-  mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(streaks.add(rootHot)).mul(inten.mul(0.3)));
-  mat.opacityNode = alpha.min(1.0);
+  return {
+    colorNode: col.mul(inten).add(vec3(1, 1, 1).mul(streaks.add(rootHot)).mul(inten.mul(0.3))),
+    opacityNode: alpha.min(1.0),
+  };
+});
+
+export function pillar(parent: THREE.Object3D, at: Vec3In, o: PillarOptions = {}): FxHandle<THREE.Mesh> {
+  const radius = o.radius ?? 0.9;
+  const height = o.height ?? 7;
+  const duration = o.duration ?? 1.4;
+  const mat = additive();
+  const { env } = column(mat, { col: new THREE.Color(o.color ?? '#FFD27A'), inten: o.intensity ?? 3, env: 0, swirl: o.swirl ?? 0.6 });
   const geo = new THREE.CylinderGeometry(radius, radius * 1.08, height, 48, 1, true);
   geo.translate(0, height / 2, 0);
   const mesh = new THREE.Mesh(geo, mat);
@@ -395,28 +405,34 @@ export interface SphereOptions {
   hold?: boolean;
 }
 
+type Ball = { col: THREE.Color; inten: number; fade: number };
+const voidBall = shared<Ball>(({ col, inten, fade }) => {
+  const rim = fresnel(3.0);
+  const fineRim = fresnel(7.0);
+  const swirlN = mx_noise_float(positionLocal.mul(3.0).add(vec3(time.mul(0.6), 0, time.mul(-0.4)))).mul(0.5).add(0.5);
+  return {
+    colorNode: col.mul(inten).mul(rim.mul(swirlN.mul(0.6).add(0.6))).add(vec3(1, 1, 1).mul(fineRim).mul(inten.mul(0.45))),
+    opacityNode: fade,
+  };
+});
+const lightBall = (mode: 'energy' | 'shell') => shared<Ball>(({ col, inten, fade }) => {
+  const rim = fresnel(mode === 'shell' ? 3.5 : 1.6);
+  const n = mx_noise_float(positionLocal.mul(4.0).add(vec3(0, time.mul(1.4), 0))).mul(0.3).add(0.85);
+  return {
+    colorNode: col.mul(inten).add(vec3(1, 1, 1).mul(mode === 'energy' ? facing().pow(4.0).mul(inten.mul(0.55)) : rim.pow(2.0).mul(inten.mul(0.25)))),
+    opacityNode: (mode === 'energy' ? rim.mul(0.7).add(facing().pow(3.0).mul(0.5)) : rim).mul(n).mul(fade),
+  };
+});
+const BALLS = { void: voidBall, energy: lightBall('energy'), shell: lightBall('shell') };
+const ballMaterial = (mode: keyof typeof BALLS): THREE.MeshBasicNodeMaterial =>
+  mode === 'void' ? new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false }) : additive(THREE.FrontSide);
+
 export function sphere(parent: THREE.Object3D, at: Vec3In, o: SphereOptions = {}): FxHandle<THREE.Mesh> {
   const mode = o.mode ?? 'energy';
   const radius = o.radius ?? 1;
   const duration = o.duration ?? 0.9;
-  const col = uniform(new THREE.Color(o.color ?? '#9FD8FF'));
-  const inten = uniform(o.intensity ?? 3);
-  const fade = uniform(1);
-  let mat: THREE.MeshBasicNodeMaterial;
-  if (mode === 'void') {
-    mat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false });
-    const rim = fresnel(3.0);
-    const fineRim = fresnel(7.0);
-    const swirlN = mx_noise_float(positionLocal.mul(3.0).add(vec3(time.mul(0.6), 0, time.mul(-0.4)))).mul(0.5).add(0.5);
-    mat.colorNode = col.mul(inten).mul(rim.mul(swirlN.mul(0.6).add(0.6))).add(vec3(1, 1, 1).mul(fineRim).mul(inten.mul(0.45)));
-    mat.opacityNode = fade;
-  } else {
-    mat = additive(THREE.FrontSide);
-    const rim = fresnel(mode === 'shell' ? 3.5 : 1.6);
-    const n = mx_noise_float(positionLocal.mul(4.0).add(vec3(0, time.mul(1.4), 0))).mul(0.3).add(0.85);
-    mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(mode === 'energy' ? facing().pow(4.0).mul(inten.mul(0.55)) : rim.pow(2.0).mul(inten.mul(0.25))));
-    mat.opacityNode = (mode === 'energy' ? rim.mul(0.7).add(facing().pow(3.0).mul(0.5)) : rim).mul(n).mul(fade);
-  }
+  const mat = ballMaterial(mode);
+  const { fade } = BALLS[mode](mat, { col: new THREE.Color(o.color ?? '#9FD8FF'), inten: o.intensity ?? 3, fade: 1 });
   sphereShape ??= new THREE.SphereGeometry(1, 48, 32);
   const mesh = new THREE.Mesh(sphereShape, mat);
   mesh.userData.sharedGeometry = true;
@@ -471,27 +487,30 @@ function polylineTube(pts: THREE.Vector3[], radius: number): THREE.TubeGeometry 
   return new THREE.TubeGeometry(path, pts.length * 3, radius, 5, false);
 }
 
+type Arc = { col: THREE.Color; inten: number; flick: number };
+const arcCore = shared<Arc>(({ col, inten, flick }) => ({
+  colorNode: col.mul(inten).add(vec3(1, 1, 1).mul(inten.mul(0.65))),
+  opacityNode: flick,
+}));
+// The corona sheath reuses the core's tube geometry, inflated along its normals in the vertex stage
+// (one TubeGeometry per path instead of two).
+const arcSheath = shared<Arc & { inflate: number }>(({ col, inten, flick, inflate }) => ({
+  positionNode: positionLocal.add(normalLocal.mul(inflate)),
+  colorNode: col.mul(inten.mul(0.55)),
+  opacityNode: flick.mul(0.32).mul(facing().pow(1.4)),
+}));
+
 export function bolt(parent: THREE.Object3D, from: Vec3In, to: Vec3In, o: BoltOptions = {}): FxHandle<THREE.Group> {
   const a = toVec3(from);
   const b = toVec3(to);
   const segs = o.segments ?? 12;
   const jit = o.jitter ?? 0.12;
   const width = o.width ?? 0.022;
-  const col = uniform(new THREE.Color(o.color ?? '#CFE3FF'));
-  const inten = uniform(o.intensity ?? 6);
-  const flick = uniform(0);
-
   const coreMat = additive(THREE.FrontSide);
-  coreMat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(inten.mul(0.65)));
-  coreMat.opacityNode = flick;
-
-  // The corona sheath reuses the core's tube geometry, inflated along its normals in the vertex stage
-  // (one TubeGeometry per path instead of two). Offsets are uniforms: both coronas share one program.
+  const { col, inten, flick } = arcCore(coreMat, { col: new THREE.Color(o.color ?? '#CFE3FF'), inten: o.intensity ?? 6, flick: 0 });
   const coronaMaterial = (inflate: number): THREE.MeshBasicNodeMaterial => {
     const m = additive(THREE.FrontSide);
-    m.positionNode = positionLocal.add(normalLocal.mul(uniform(inflate)));
-    m.colorNode = col.mul(inten.mul(0.55));
-    m.opacityNode = flick.mul(0.32).mul(facing().pow(1.4));
+    arcSheath(m, { col, inten, flick, inflate });
     return m;
   };
   const coronaMain = coronaMaterial(width * (2.5 - 0.85));
@@ -547,15 +566,7 @@ export interface CrackOptions {
   delay?: number;
 }
 
-export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}): FxHandle<THREE.Mesh> {
-  const radius = o.radius ?? 1.4;
-  const duration = o.duration ?? 1.6;
-  const grow = uniform(0);
-  const heat = uniform(1);
-  const col = uniform(new THREE.Color(o.color ?? '#FF5A1F'));
-  const inten = uniform(o.intensity ?? 5);
-  const scaleU = uniform(o.scale ?? 3.2);
-  const mat = planarAdditive();
+const fissure = shared<{ grow: number; heat: number; col: THREE.Color; inten: number; scaleU: number }>(({ grow, heat, col, inten, scaleU }) => {
   const p = uv().sub(0.5).mul(2.0);
   const r = length(p);
   const ang = atan(p.y, p.x);
@@ -569,8 +580,17 @@ export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}):
   const lines = max(max(cells, fineCells), rays.mul(0.82));
   const front = smoothstep(grow, grow.sub(0.15), r);
   const core = smoothstep(0.35, 0.0, r).mul(0.42);
-  mat.colorNode = col.mul(inten).mul(heat).add(vec3(1.0, 0.88, 0.65).mul(heat.pow(2.6)).mul(inten.mul(0.48)));
-  mat.opacityNode = lines.add(core).mul(front).mul(heat).mul(step(r, 1.0)).min(1.0);
+  return {
+    colorNode: col.mul(inten).mul(heat).add(vec3(1.0, 0.88, 0.65).mul(heat.pow(2.6)).mul(inten.mul(0.48))),
+    opacityNode: lines.add(core).mul(front).mul(heat).mul(step(r, 1.0)).min(1.0),
+  };
+});
+
+export function crack(parent: THREE.Object3D, at: Vec3In, o: CrackOptions = {}): FxHandle<THREE.Mesh> {
+  const radius = o.radius ?? 1.4;
+  const duration = o.duration ?? 1.6;
+  const mat = planarAdditive();
+  const { grow, heat } = fissure(mat, { grow: 0, heat: 1, col: new THREE.Color(o.color ?? '#FF5A1F'), inten: o.intensity ?? 5, scaleU: o.scale ?? 3.2 });
   const mesh = new THREE.Mesh(new THREE.CircleGeometry(radius, 64), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = 17;
@@ -595,18 +615,9 @@ export interface GhostOptions {
   portrait?: number;
 }
 
-/** What a ghost reads from its slab: a Slab, or a bare stand-in (VFXManager's boot shader warm-up). */
-export type GhostSource = Pick<Slab, 'group' | 'portraitNode' | 'portraitRepeat' | 'portraitOffset'> & {
-  readonly spec: { readonly vfx: { readonly primaryColor: string } };
-};
-
-/** A glowing slab-shaped echo. Starts at the slab's world transform; animate `object` freely. */
-export function ghost(parent: THREE.Object3D, slab: GhostSource, o: GhostOptions = {}): FxHandle<THREE.Mesh> & { opacity: FUniform } {
-  const col = uniform(new THREE.Color(o.color ?? slab.spec.vfx.primaryColor));
-  const inten = uniform(o.intensity ?? 1.6);
-  const opacity = uniform(o.opacity ?? 0.7);
-  const portShare = uniform(o.portrait ?? 0.8);
-  const mat = planarAdditive();
+const echoOf = shared<{
+  col: THREE.Color; inten: number; opacity: number; portShare: number; print: THREE.Texture; repeat: THREE.Vector2; offset: THREE.Vector2;
+}>(({ col, inten, opacity, portShare, print, repeat, offset }) => {
   const q = uv().sub(0.5).mul(vec2(SLAB.W, SLAB.H));
   const halfW = SLAB.W / 2 - 0.04;
   const halfH = SLAB.H / 2 - 0.04;
@@ -614,13 +625,28 @@ export function ghost(parent: THREE.Object3D, slab: GhostSource, o: GhostOptions
   const dy = abs(q.y).sub(halfH);
   const sd = max(dx, dy);
   const rim = smoothstep(0.05, 0.0, abs(sd)).add(smoothstep(0.015, 0.0, abs(sd.add(0.035))).mul(0.45)).add(smoothstep(0.0, -0.25, sd).mul(0.12));
-  const pTex = slab.portraitNode.value as THREE.Texture;
   const winUv = uv().sub(vec2(0.06, 0.12)).div(vec2(0.88, 0.64));
   const inWin = step(0.0, winUv.x).mul(step(winUv.x, 1.0)).mul(step(0.0, winUv.y)).mul(step(winUv.y, 1.0));
-  const pix = texture(pTex, winUv.mul(slab.portraitRepeat).add(slab.portraitOffset));
+  const pix = print(winUv.mul(repeat).add(offset));
   const lum = dot(pix.rgb, vec3(0.3, 0.59, 0.11)).mul(pix.a).mul(inWin).mul(portShare);
-  mat.colorNode = col.mul(inten).add(vec3(1, 1, 1).mul(smoothstep(0.012, 0.0, abs(sd))).mul(inten.mul(0.35)));
-  mat.opacityNode = rim.add(lum.mul(0.85)).mul(opacity).min(1.0);
+  return {
+    colorNode: col.mul(inten).add(vec3(1, 1, 1).mul(smoothstep(0.012, 0.0, abs(sd))).mul(inten.mul(0.35))),
+    opacityNode: rim.add(lum.mul(0.85)).mul(opacity).min(1.0),
+  };
+});
+
+/** A glowing slab-shaped echo. Starts at the slab's world transform; animate `object` freely. */
+export function ghost(parent: THREE.Object3D, slab: Slab, o: GhostOptions = {}): FxHandle<THREE.Mesh> & { opacity: Knob } {
+  const mat = planarAdditive();
+  const { opacity } = echoOf(mat, {
+    col: new THREE.Color(o.color ?? slab.spec.vfx.primaryColor),
+    inten: o.intensity ?? 1.6,
+    opacity: o.opacity ?? 0.7,
+    portShare: o.portrait ?? 0.8,
+    print: slab.portraitNode.value as THREE.Texture,
+    repeat: slab.portraitRepeat.value,
+    offset: slab.portraitOffset.value,
+  });
   ghostShape ??= new THREE.PlaneGeometry(SLAB.W, SLAB.H);
   const mesh = new THREE.Mesh(ghostShape, mat);
   mesh.userData.sharedGeometry = true;
@@ -646,6 +672,19 @@ export interface TrailOptions {
   offset?: Vec3In;
 }
 
+const wake = shared<{ col: THREE.Color; inten: number; opacity: number }>(({ col, inten, opacity }) => {
+  const a = attribute<'float'>('along', 'float');
+  const ac = attribute<'float'>('across', 'float');
+  const edgeDist = abs(ac.sub(0.5)).mul(2.0);
+  const feather = smoothstep(1.0, 0.15, edgeDist);
+  const spine = smoothstep(0.38, 0.0, edgeDist).mul(float(1).sub(a));
+  const flow = mx_noise_float(vec3(a.mul(10.0).sub(time.mul(9.0)), ac.mul(3.0), 0.5)).mul(0.22).add(0.88);
+  return {
+    colorNode: col.mul(inten).add(vec3(1, 0.98, 0.94).mul(spine).mul(inten.mul(0.5))),
+    opacityNode: float(1).sub(a).pow(1.55).mul(feather).mul(flow).mul(opacity).min(1.0),
+  };
+});
+
 export class Ribbon {
   readonly mesh: THREE.Mesh;
   private readonly points: THREE.Vector3[];
@@ -654,7 +693,7 @@ export class Ribbon {
   private readonly target: THREE.Object3D;
   private readonly offset: THREE.Vector3;
   private readonly width: number;
-  readonly opacity: FUniform;
+  readonly opacity: Knob;
   private readonly tmp = new THREE.Vector3();
   private readonly side = new THREE.Vector3();
   private readonly toCam = new THREE.Vector3();
@@ -686,19 +725,9 @@ export class Ribbon {
     geo.setAttribute('along', new THREE.BufferAttribute(along, 1));
     geo.setAttribute('across', new THREE.BufferAttribute(across, 1));
     geo.setIndex(indices);
-    const col = uniform(new THREE.Color(o.color ?? '#9FD8FF'));
-    const inten = uniform(o.intensity ?? 3);
-    this.opacity = uniform(1);
     // Both sides use the same additive shader and never write depth.
     const mat = planarAdditive();
-    const a = attribute<'float'>('along', 'float');
-    const ac = attribute<'float'>('across', 'float');
-    const edgeDist = abs(ac.sub(0.5)).mul(2.0);
-    const feather = smoothstep(1.0, 0.15, edgeDist);
-    const spine = smoothstep(0.38, 0.0, edgeDist).mul(float(1).sub(a));
-    const flow = mx_noise_float(vec3(a.mul(10.0).sub(time.mul(9.0)), ac.mul(3.0), 0.5)).mul(0.22).add(0.88);
-    mat.colorNode = col.mul(inten).add(vec3(1, 0.98, 0.94).mul(spine).mul(inten.mul(0.5)));
-    mat.opacityNode = float(1).sub(a).pow(1.55).mul(feather).mul(flow).mul(this.opacity).min(1.0);
+    this.opacity = wake(mat, { col: new THREE.Color(o.color ?? '#9FD8FF'), inten: o.intensity ?? 3, opacity: 1 }).opacity;
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 23;
@@ -740,6 +769,32 @@ export class Ribbon {
     this.mesh.geometry.dispose();
     (this.mesh.material as THREE.Material).dispose();
   }
+}
+
+/** One of every kind, invisible: drawn at boot and kept, it holds their programs ready (shared.ts). */
+export function samples(print: THREE.Texture): THREE.Mesh[] {
+  const col = new THREE.Color(0);
+  const sheet = new THREE.PlaneGeometry(0.01, 0.01);
+  const of = <T extends object>(material: THREE.MeshBasicNodeMaterial, dress: (m: THREE.NodeMaterial, v: T) => unknown, values: T): THREE.Mesh => {
+    dress(material, values);
+    return new THREE.Mesh(sheet, material);
+  };
+  const ball = { col, inten: 0, fade: 0 };
+  const arc = { col, inten: 0, flick: 0 };
+  return [
+    of(planarAdditive(), ring, { prog: 0, col, inten: 0, thick: 0 }),
+    of(planarAdditive(), blade, { head: 0, tail: 0, col, inten: 0 }),
+    of(additive(THREE.FrontSide), ray, { col, inten: 0, lenU: 0 }),
+    of(additive(), column, { col, inten: 0, env: 0, swirl: 0 }),
+    of(ballMaterial('void'), BALLS.void, ball),
+    of(ballMaterial('energy'), BALLS.energy, ball),
+    of(ballMaterial('shell'), BALLS.shell, ball),
+    of(additive(THREE.FrontSide), arcCore, arc),
+    of(additive(THREE.FrontSide), arcSheath, { ...arc, inflate: 0 }),
+    of(planarAdditive(), fissure, { grow: 0, heat: 0, col, inten: 0, scaleU: 0 }),
+    of(planarAdditive(), echoOf, { col, inten: 0, opacity: 0, portShare: 0, print, repeat: new THREE.Vector2(1, 1), offset: new THREE.Vector2() }),
+    new Ribbon(new THREE.Object3D(), { length: 4, intensity: 0 }).mesh,
+  ];
 }
 
 export { Handle as FxHandleImpl };

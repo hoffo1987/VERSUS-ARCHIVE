@@ -323,6 +323,55 @@ function framingState(f: Framing, k = 1): Partial<typeof LEVEL> {
   };
 }
 
+/** A move under way: where from, where to. */
+interface Leg<T> {
+  tween: gsap.core.Tween;
+  from: T;
+  to: Partial<T>;
+  ease: (p: number) => number;
+}
+
+/** Where what `leg` moves will be in `seconds`, were it left alone; where it is now, if nothing moves it. */
+function later<T extends PoseState | typeof LEVEL>(now: T, leg: Leg<T> | null, seconds: number): T {
+  if (!leg || leg.tween.progress() === 1) return now;
+  const p = leg.ease(Math.min(1, (leg.tween.time() + seconds * leg.tween.timeScale()) / leg.tween.duration()));
+  const out = { ...now } as Record<string, number>;
+  const from = leg.from as Record<string, number>;
+  for (const [k, to] of Object.entries(leg.to as Record<string, number>)) out[k] = from[k]! + (to - from[k]!) * p;
+  return out as T;
+}
+
+/**
+ * Where the lens stands (`eye`) and what it looks at (`at`): the pose, gone round its subject by `yaw`, framed by `l`.
+ * `dx`, `dy`: how far the operator's eye strays.
+ */
+function stand(s: PoseState, l: typeof LEVEL, yaw: number, dx: number, dy: number, eye: THREE.Vector3, at: THREE.Vector3): void {
+  let { px, py, pz } = s;
+  if (yaw !== 0 || l.pitch !== 0) {
+    const x = px - s.tx;
+    const y = py - s.ty;
+    const z = pz - s.tz;
+    const r = Math.hypot(x, y, z);
+    const round = Math.atan2(x, z) + yaw;
+    const up = THREE.MathUtils.clamp(Math.asin(y / r) + l.pitch, -0.3, 1.5);
+    px = s.tx + Math.sin(round) * Math.cos(up) * r;
+    py = s.ty + Math.sin(up) * r;
+    pz = s.tz + Math.cos(round) * Math.cos(up) * r;
+  }
+  const tx = s.tx + l.ax + dx;
+  const ty = s.ty + l.ay + dy;
+  const tz = s.tz + l.az;
+  // towards it, or away from it as the lens narrows
+  const reach = (1 - l.dolly) * (1 + l.lens);
+  eye.set(tx + (px - tx) * reach + l.kx, ty + (py - ty) * reach + l.ky, tz + (pz - tz) * reach + l.kz);
+  at.set(tx + l.kx, ty + l.ky, tz + l.kz);
+}
+
+function lensFov(s: PoseState, l: typeof LEVEL, aspect: number): number {
+  const fov = fittedFov(s.fov, s.fit, aspect, s.frame);
+  return l.lens === 0 ? fov : THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) / (1 + l.lens)));
+}
+
 /** Attract shots, or a function giving the shots of a form factor (the programme restarts when it changes). */
 export type AttractProgramme = readonly AttractShot[] | ((form: FormFactor) => readonly AttractShot[]);
 
@@ -334,6 +383,11 @@ export class CameraRig {
   readonly camera: THREE.PerspectiveCamera;
   private state: PoseState;
   private tween: gsap.core.Tween | null = null;
+  /** The pose being travelled to and the framing being taken, for `ahead`. */
+  private going: Leg<PoseState> | null = null;
+  private reframing: Leg<typeof LEVEL> | null = null;
+  private readonly scout = new THREE.PerspectiveCamera();
+  private readonly eye = new THREE.Vector3();
   private trauma = 0;
   private fovPunch = 0;
   private readonly pointer = new THREE.Vector2();
@@ -518,16 +572,19 @@ export class CameraRig {
       this.shiftGlide = { from: this.shiftCur, to: this.lensShift };
     }
     const duration = opts.duration ?? 1.2;
+    const ease = opts.ease ?? 'power3.inOut';
     const vars = this.stateOf(pose);
+    const from = { ...this.state };
     const arrived = new Promise<void>((resolve) => {
       this.tween = gsap.to(this.state, {
         ...vars,
         duration,
-        ease: opts.ease ?? 'power3.inOut',
+        ease,
         onComplete: () => resolve(),
         onInterrupt: () => resolve(),
       });
     });
+    this.going = { tween: this.tween!, from, to: vars as Partial<PoseState>, ease: gsap.parseEase(ease) };
     this.emitPose(duration);
     return arrived;
   }
@@ -537,8 +594,36 @@ export class CameraRig {
     return this.tween;
   }
 
+  /**
+   * The lens as it will be in `seconds` if the rig gets no other order, without its breath, its hands and its shakes:
+   * where to stage something before a camera that is still travelling.
+   */
+  ahead(seconds: number): THREE.PerspectiveCamera {
+    const s = later(this.state, this.going, seconds);
+    const l = later(this.lay, this.reframing, seconds);
+    const cam = this.scout;
+    stand(s, l, l.yaw, 0, 0, cam.position, this.tmpTarget);
+    cam.lookAt(this.tmpTarget);
+    cam.aspect = this.camera.aspect;
+    cam.fov = lensFov(s, l, cam.aspect);
+    cam.updateMatrixWorld(true);
+    return cam;
+  }
+
+  /** If the lens is on its way somewhere it is there within `seconds`: the same road, only faster. False when it stands still. */
+  hurry(seconds: number): boolean {
+    let late = false;
+    for (const tween of [this.going?.tween, this.reframing?.tween]) {
+      if (!tween || tween.progress() === 1) continue;
+      late = true;
+      tween.timeScale(Math.max(tween.timeScale(), (tween.duration() - tween.time()) / seconds));
+    }
+    return late;
+  }
+
   /** Jump instantly. */
   snap(pose: PoseName | CameraPose): void {
+    this.going = null;
     this.shiftGlide = null;
     if (typeof pose === 'string') this.current = pose;
     this.onNamed = typeof pose === 'string';
@@ -621,12 +706,17 @@ export class CameraRig {
     const duration = o.duration ?? 0.6;
     const ease = o.ease ?? 'power2.inOut';
     if (f.roll !== undefined) this.dutch(f.roll, duration, ease);
-    return gsap.to(this.lay, { ...framingState(f, this.calm ? 0.25 : 1), duration, ease, overwrite: 'auto' });
+    const from = { ...this.lay };
+    const to = framingState(f, this.calm ? 0.25 : 1);
+    const tween = gsap.to(this.lay, { ...to, duration, ease, overwrite: 'auto' });
+    this.reframing = { tween, from, to, ease: gsap.parseEase(ease) };
+    return tween;
   }
 
   /** Hard cut to a pose, framed. */
   cut(pose: PoseName | CameraPose, f: Framing = {}): void {
     gsap.killTweensOf(this.lay);
+    this.reframing = null;
     gsap.killTweensOf(this, 'roll');
     this.snap(pose);
     Object.assign(this.lay, framingState(f));
@@ -702,42 +792,18 @@ export class CameraRig {
     const s = this.state;
     this.pointerSmooth.lerp(this.pointer, 1 - Math.exp(-dt * 3));
 
-    let px = s.px;
-    let py = s.py;
-    let pz = s.pz;
     const l = this.lay;
 
     // around the subject
     this.swayCur += ((calm ? 0 : this.sway) - this.swayCur) * (1 - Math.exp(-dt * 0.6));
     const yaw = l.yaw + Math.sin(t * 0.17) * this.swayCur;
-    if (yaw !== 0 || l.pitch !== 0) {
-      const dx = px - s.tx;
-      const dy = py - s.ty;
-      const dz = pz - s.tz;
-      const r = Math.hypot(dx, dy, dz);
-      const round = Math.atan2(dx, dz) + yaw;
-      const up = THREE.MathUtils.clamp(Math.asin(dy / r) + l.pitch, -0.3, 1.5);
-      px = s.tx + Math.sin(round) * Math.cos(up) * r;
-      py = s.ty + Math.sin(up) * r;
-      pz = s.tz + Math.cos(round) * Math.cos(up) * r;
-    }
 
     // the operator's hands: slow and uneven, in where the camera stands and where it looks
     this.handCur += ((calm ? 0 : this.handheld) - this.handCur) * (1 - Math.exp(-dt * 2.5));
     const hand = this.handCur * 0.024 * shake;
 
-    // what the lens looks at, then towards it, or away from it as the lens narrows
-    let tx = s.tx + l.ax;
-    let ty = s.ty + l.ay;
-    if (hand !== 0) {
-      tx += handWave(t, 1.23, 5.3) * hand * 0.5;
-      ty += handWave(t, 0.97, 1.1) * hand * 0.45;
-    }
-    const tz = s.tz + l.az;
-    const reach = (1 - l.dolly) * (1 + l.lens);
-    px = tx + (px - tx) * reach + l.kx;
-    py = ty + (py - ty) * reach + l.ky;
-    pz = tz + (pz - tz) * reach + l.kz;
+    stand(s, l, yaw, handWave(t, 1.23, 5.3) * hand * 0.5, handWave(t, 0.97, 1.1) * hand * 0.45, this.eye, this.tmpTarget);
+    let { x: px, y: py, z: pz } = this.eye;
 
     // impulse spring (semi-implicit Euler, critically damped-ish)
     const kp = this.kickPos;
@@ -776,7 +842,7 @@ export class CameraRig {
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     const sh = this.trauma * this.trauma * shake;
-    this.tmpTarget.set(tx + l.kx, ty + l.ky, tz + l.kz).addScaledVector(kp, shake);
+    this.tmpTarget.addScaledVector(kp, shake);
     let roll = this.roll;
     if (sh !== 0) {
       const shakeAmp = 0.28 * sh;
@@ -798,9 +864,7 @@ export class CameraRig {
     if (roll !== 0) this.camera.rotateZ(roll);
 
     this.fovPunch *= Math.exp(-dt * 5);
-    let fov = fittedFov(s.fov, s.fit, this.camera.aspect, s.frame);
-    if (l.lens !== 0) fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) / (1 + l.lens)));
-    fov += this.fovPunch * shake * (calm ? 0.3 : 1);
+    let fov = lensFov(s, l, this.camera.aspect) + this.fovPunch * shake * (calm ? 0.3 : 1);
     // In oblique close-ups the near side of the nameplate can leave the frame.
     // Widen around a fixed line near the top of the slab. This keeps perspective,
     // focus and the authored camera path intact, and does nothing in wide shots.

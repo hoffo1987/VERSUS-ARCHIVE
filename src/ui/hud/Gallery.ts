@@ -380,6 +380,8 @@ export class Gallery {
     this.applyFilter();
     present(this.el, 'fade', { duration: 180 });
     this.grid.el.scrollTop = 0;
+    // on a computer the drawer slides in first: the cards are dealt when their places can be seen
+    this.grid.deal(onPhone() ? 0 : 330);
     if (!this.isOpen && onPhone()) {
       window.addEventListener('popstate', this.onPopState);
       history.pushState({ vaArchive: 'sfoglia' }, '');

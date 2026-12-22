@@ -96,12 +96,13 @@ export class TeamSheet {
     return this.open;
   }
 
-  toggle(gs: GameState, focus?: PlayerId): boolean {
+  /** `told`: how many rounds the table has shown to the end. The GameState already knows the next one. */
+  toggle(gs: GameState, told: number, focus?: PlayerId): boolean {
     if (this.open) {
       this.hide(true);
       return false;
     }
-    this.render(gs);
+    this.render(gs, told);
     this.open = true;
     this.heads.forEach((hd, p) => flag(hd, 'is-focus', focus === p));
     present(this.el, 'dock-down', { duration: 360 });
@@ -115,17 +116,17 @@ export class TeamSheet {
     void dismiss(this.el, 'dock-down', { immediate: !animated, duration: 170 });
   }
 
-  render(gs: GameState): void {
+  render(gs: GameState, told: number): void {
     const syn = [gs.synergy(0), gs.synergy(1)] as const;
     // values stay sealed until their category has been fought in the showdown
     const done = gs.phase === 'VICTORY' || gs.phase === 'SUDDEN_DEATH';
-    const unsealed = (i: number) => done || i < gs.rounds.length;
+    const unsealed = (i: number) => done || i < told;
     ([0, 1] as PlayerId[]).forEach((p) => {
       setText(this.names[p], gs.player(p).name);
       const chips: HTMLElement[] = syn[p].links.slice(0, 3).map((l) =>
         h('span', 'va-tag is-on', { style: `--sc:${l.color}` }, icon('link'), h('span', '', { text: `${sentence(l.label)} +${l.bonus}` })),
       );
-      if (syn[p].aura > 0 && (done || gs.rounds.length > 0)) chips.push(h('span', 'va-tag is-on', null, icon('crown'), h('span', '', { text: `Aura +${syn[p].aura}` })));
+      if (syn[p].aura > 0 && (done || told > 0)) chips.push(h('span', 'va-tag is-on', null, icon('crown'), h('span', '', { text: `Aura +${syn[p].aura}` })));
       this.syns[p].replaceChildren(...chips);
       flag(this.syns[p], 'va-hidden', chips.length === 0);
     });

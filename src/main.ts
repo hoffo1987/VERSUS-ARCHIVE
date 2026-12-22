@@ -348,6 +348,8 @@ async function boot(): Promise<void> {
 
   // the signatures (a fifth of the game's code) come now that nothing on the curtain waits for them
   void entrance.loadSignatures();
+  // and so does the sheet with everybody on it: from then on the archive takes wing
+  void vfx.flock?.load();
 
   // three's namespace only for the dev tools: handed out whole, it would keep all of three in the build
   (window as unknown as Record<string, unknown>).__VA = { rm, sm, vfx, factory, audio, music, director, entrance, hud, ...(import.meta.env.DEV ? { THREE } : {}), gsap, backend, fit: { fitText, refit, refitAll } };

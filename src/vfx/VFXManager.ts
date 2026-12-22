@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import gsap from 'gsap';
-import { texture, uniform } from 'three/tsl';
+import { uniform } from 'three/tsl';
 import type { RendererManager, PostUniforms } from '../engine/RendererManager';
 import type { SceneManager } from '../engine/SceneManager';
 import type { AudioManager, PlayOptions, Voice } from '../engine/AudioManager';
@@ -10,6 +10,7 @@ import { warmApparitions } from './cutscene/apparition';
 import { createFlare } from './cutscene/optics';
 import type { CameraPose, PoseName } from '../engine/CameraRig';
 import { DEVICE } from '../engine/device';
+import { tablePan } from '../engine/layout';
 import { physics } from '../engine/Physics';
 import { ParticlePool, emitBurst, rnd, toVec3, type BurstOptions, type Range, type Vec3In } from './particles';
 import {
@@ -23,8 +24,8 @@ import {
   ghost,
   glowMaterial,
   Ribbon,
+  samples,
   type FxHandle,
-  type GhostSource,
   type ShockwaveOptions,
   type SlashOptions,
   type BeamOptions,
@@ -38,10 +39,24 @@ import {
 } from './meshFx';
 import { ParticleSim, type Well } from './sim';
 import { CrackDecals } from './crackDecals';
+import { Figures } from './cards/Breakout';
+import { Doubles } from './cards/Doubles';
+import { Flock } from './cards/Flock';
+import { flightProps, warmFlights } from './cards/flights';
 import { makeCrescentArc, makeSplitHalf, makePedestalBrand } from './archetypes/slash';
 import { warmAuraRocks } from './archetypes/aura';
 import { warmSignatureKit } from './signatures/kit';
 import { enableHeatHaze, turnVolumeDither, warmVolumes } from './volume';
+
+/** An empty portrait: what reads one compiles as it would with a true one. */
+function blankPrint(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 2;
+  canvas.getContext('2d'); // WebGPU cannot upload a canvas that never had a context
+  const print = new THREE.CanvasTexture(canvas);
+  print.colorSpace = THREE.SRGBColorSpace;
+  return print;
+}
 
 export interface ShockOptions {
   /** Refraction strength in UV units (0.03 = a solid hit). */
@@ -168,12 +183,17 @@ export class VFXManager {
   readonly baseline: EnvBaseline;
   /** Pooled glass fractures for slabs that lose a clash. */
   readonly cracks: CrackDecals;
+  /** Slabs made of loose pieces that stand in for the real ones when a card comes apart (WebGPU). */
+  readonly doubles: Doubles | null = null;
+  /** Those who lean out of their slabs (WebGPU, on a computer). */
+  readonly figures: Figures | null = null;
+  /** The whole archive in the air (WebGPU, on a computer). */
+  readonly flock: Flock | null = null;
   /** Global slow-motion for particles (1 = normal). */
   timeScale = 1;
   /** Particle count multiplier (1 = full; lowered on the low quality tier). */
   density = 1;
   private readonly projected = new THREE.Vector3();
-  private warmRibbon: Ribbon | null = null;
   private warmFx: FxScope | null = null;
   private kitTemplates?: FxScope;
   private readonly updatables = new Set<(dt: number, t: number) => void>();
@@ -204,6 +224,30 @@ export class VFXManager {
     turnVolumeDither(rm.temporal);
     enableHeatHaze(rm.backend === 'webgpu' && rm.temporal && !DEVICE.handheld);
     this.cracks = new CrackDecals(sm.scene);
+    if (rm.backend === 'webgpu' && !rm.diag.has('nodoubles')) {
+      this.doubles = new Doubles(this.root);
+      const props = flightProps();
+      this.root.add(...props);
+      const hidden: THREE.Object3D[] = [...this.doubles.meshes, ...props];
+      if (!DEVICE.handheld) {
+        this.figures = new Figures(this.root, 3, (slab) => {
+          // cloth, and the pane that gives: under everything else, they come out at every draw
+          const pan = tablePan(slab.group.position.x);
+          audio.play('foley/cloth-3', { volume: 0.2, pan });
+          audio.play('foley/glass-2', { volume: 0.1, rate: 0.8, delay: 0.16, pan });
+        });
+        this.flock = new Flock(this);
+        hidden.push(...this.figures.meshes, this.flock.mesh);
+      }
+      // ULTRA draws depth and normals first, with programs of its own: a switch in mid-session compiles only what is
+      // on screen, and these are hidden
+      let ultra = rm.ultra;
+      rm.onQuality(() => {
+        if (rm.ultra === ultra) return;
+        ultra = rm.ultra;
+        if (ultra) for (const o of hidden) void rm.precompile(o, sm.scene, sm.rig.camera, 'normals', true);
+      });
+    }
     const post: Record<string, number> = {};
     for (const k of POST_SCALARS) post[k] = rm.post[k].value;
     this.baseline = {
@@ -265,27 +309,23 @@ export class VFXManager {
     this.sim?.warm();
     const g = new THREE.Group();
     g.name = 'vfx-warmup';
-    if (!this.warmRibbon) this.warmRibbon = new Ribbon(g, {});
-    g.add(this.warmRibbon.mesh);
     this.kitTemplates?.root.removeFromParent();
     this.warmFx?.dispose();
     this.warmFx = this.stageWarmEffects(g);
+    this.doubles?.rehearse(true);
     return g;
   }
 
   endWarmup(): void {
+    this.doubles?.rehearse(false);
     this.kitTemplates?.root.removeFromParent();
-    this.warmRibbon?.dispose();
-    this.warmRibbon = null;
     this.warmFx?.dispose();
     this.warmFx = null;
   }
 
   /**
-   * One instance of each program that used to compile on its first use mid-match: the slash entrance's
-   * crescent arc, split half and pedestal brand (uniform-driven, shared by every palette) and the meshFx
-   * slash / ghost / shockwave of clashes and rerolls. Parked under the floor, every intensity / opacity at 0,
-   * the meshFx tweens delayed past the boot: the scope removes and disposes all of it in `endWarmup()`.
+   * One instance of each program that used to compile on its first use mid-match, parked under the floor with every
+   * intensity and opacity at 0. The scope is disposed in `endWarmup()`; what the effect kits need stays (`stageKit`).
    */
   private stageWarmEffects(g: THREE.Group): FxScope {
     const fx = this.scope();
@@ -297,43 +337,35 @@ export class VFXManager {
       makeSplitHalf(fx, 1, '#FFFFFF').mesh,
       makePedestalBrand(fx, '#FFFFFF', '#808080').mesh,
     );
-    const parked = { delay: 3600, intensity: 0 };
-    fx.track(slash(park, this.camera, [0, 0, 0], parked));
-    fx.track(shockwave(park, this.camera, [0, 0, 0], parked));
-    // a ghost only reads its slab's transform and portrait sampler: a blank stand-in compiles the same program
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 2;
-    canvas.getContext('2d'); // WebGPU cannot upload a canvas that never had a context
-    const blank = fx.track(new THREE.CanvasTexture(canvas));
-    blank.colorSpace = THREE.SRGBColorSpace;
-    const stand: GhostSource = {
-      group: new THREE.Group(),
-      spec: { vfx: { primaryColor: '#808080' } },
-      portraitNode: texture(blank),
-      portraitRepeat: uniform(new THREE.Vector2(1, 1)),
-      portraitOffset: uniform(new THREE.Vector2(0, 0)),
-    };
-    fx.track(ghost(park, stand, { opacity: 0 }));
-    // r187 drops the CPU node builder state with its last render object,
-    // even if the native pipeline is cached. Keep a fixed set of tiny
-    // templates detached between reveals, independent of the roster size.
-    if (this.rm.backend === 'webgpu' && !DEVICE.handheld && !this.rm.diag.has('coldkit')) {
-      if (!this.kitTemplates) {
-        this.kitTemplates = this.scope(new THREE.Group());
-        this.kitTemplates.root.name = 'kit-templates';
-        warmSignatureKit(this.kitTemplates, this.kitTemplates.root);
-      }
-      park.add(this.kitTemplates.root);
-    } else {
-      warmSignatureKit(fx, park);
-    }
     if (!DEVICE.handheld) warmAuraRocks(fx, park);
+    const blank = fx.track(blankPrint());
     // the cutscene kit: both apparition programs and the anamorphic flare
     warmApparitions(fx, park, blank);
     park.add(createFlare(fx, [0, 0, 0]).mesh);
-    // the volumes (fire, smoke, mist, heat haze), and the bake of their noise
-    if (!DEVICE.handheld) warmVolumes(fx, park);
+    this.kitTemplates ??= this.stageKit();
+    park.add(this.kitTemplates.root);
     return fx;
+  }
+
+  /**
+   * One effect of every kind, kept for the whole session and detached between one boot and the next. three (r187)
+   * forgets how a program is put together with the last thing drawn with it, even if the GPU still has it: as long as
+   * these exist, an effect asked for in the middle of a blow is on the screen in that very frame (see shared.ts).
+   */
+  private stageKit(): FxScope {
+    const kit = this.scope(new THREE.Group());
+    const { root } = kit;
+    root.name = 'kit-templates';
+    for (const mesh of samples(kit.track(blankPrint()))) {
+      kit.track(mesh.geometry);
+      kit.track(mesh.material as THREE.Material);
+      root.add(mesh);
+    }
+    warmSignatureKit(kit, root);
+    if (this.doubles) warmFlights(kit, root);
+    // the volumes (fire, smoke, mist, heat haze), and the bake of their noise
+    if (!DEVICE.handheld) warmVolumes(kit, root);
+    return kit;
   }
 
   /** Register a per-frame callback; returns an unsubscribe function. */
@@ -348,7 +380,8 @@ export class VFXManager {
     if (this.hitStopLeft > 0 || this.warp !== 1) anim.timeScale(this.slowScale());
     return () => {
       this.slowables.delete(anim);
-      anim.timeScale(1);
+      // (one that has ended, or was killed, has no parent: a new rate would put it back on the clock)
+      if (anim.parent) anim.timeScale(1);
     };
   }
 
@@ -437,6 +470,9 @@ export class VFXManager {
     this.pools?.alpha.clear();
     this.lights.clear();
     this.cracks.clear();
+    this.figures?.clear();
+    this.doubles?.clear();
+    // (not the flock: whoever comes next takes it from where it is, or sends it home)
   }
 
   /** Call once per frame with real (unscaled) dt. */
@@ -450,6 +486,11 @@ export class VFXManager {
     // attract-mode cuts: the camera rig asks for the dip to black, the post chain draws it
     this.rm.post.curtain.value = this.sm.rig.fade;
     for (const fn of this.updatables) fn(dt * scale, t);
+    this.doubles?.update();
+    // people keep the time of whoever directs them: while the world stands still a duel tells them to get up and go in.
+    // Only a hit-stop holds them too
+    this.figures?.update(dt * this.timeScale * (this.hitStopLeft > 0 ? this.hitStopScale : 1));
+    this.flock?.update(dt * scale);
     // before the particles: they read where the slabs are and how fast they move
     physics.step(dt * scale);
     this.sim?.step(dt * scale, this.warmFx !== null);

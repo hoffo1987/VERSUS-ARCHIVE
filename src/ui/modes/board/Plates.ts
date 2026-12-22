@@ -2,8 +2,10 @@ import * as T from 'three/webgpu';
 import type { DirectorDeps } from '../../../game/MatchDirector';
 import type { Slab } from '../../../engine/SlabFactory';
 import type { Card } from '../../../game/modes/match';
-import { tablePan, type PlayerId } from '../../../engine/layout';
+import { PEDESTAL, PLAYER_COLORS, tablePan, type PlayerId } from '../../../engine/layout';
+import { physics } from '../../../engine/Physics';
 import { killSlabTweens } from '../../../game/tableFx';
+import { flyCard, landCard } from '../../../vfx/cards/fly';
 import { isCalm } from '../../hud/motion';
 import type { Seals } from './Fittings';
 
@@ -36,6 +38,8 @@ interface Flight extends Pose {
   length: number;
   height: number;
   landing: boolean;
+  /** Turns about its long axis on the way. */
+  turn?: number;
 }
 
 export interface Plate {
@@ -46,9 +50,15 @@ export interface Plate {
   reveal?: number;
   opening?: boolean;
   flight?: Flight;
+  /** The slab is on its way to its well, in pieces: the mount is already there. */
+  pouring?: boolean;
   hover: number;
   disposed: boolean;
 }
+
+/** A hand is dealt out of the iris of the pedestal, and what nobody chose goes back down it. */
+const DEAL = { every: .055, length: .58, height: .85, size: .2 };
+const RETURN = { length: .4, height: .5, size: .16 };
 
 const spin = new T.Quaternion();
 const angles = new T.Euler();
@@ -69,12 +79,16 @@ export class Plates {
   private held = new T.Vector3();
   private lean = 0;
   private docking = false;
+  /** The short presentation: cards go straight to their wells. */
+  quick = false;
+  private leaving: Plate[] = [];
+  private dealt = 0;
 
   constructor(private readonly d: DirectorDeps, private readonly seals: Seals) {}
 
   get(key: string) { return this.live.get(key); }
   get dockingTeam() {
-    for (const item of this.live.values()) if (item.piece.well && item.flight) return true;
+    for (const item of this.live.values()) if (item.piece.well && (item.flight || item.pouring)) return true;
     return false;
   }
   /** Hand the real piece to InspectController, under the same unscaled root
@@ -85,6 +99,7 @@ export class Plates {
     const source = over && same(over) ? over : [...this.live.values()].find(same);
     if (!source?.slab) return;
     const { slab,group } = source;
+    landCard(slab);
     this.uncover(source);
     const origin = slab.group.position.clone(), rotation = slab.group.quaternion.clone(), size = slab.group.scale.clone();
     this.d.sm.slabRoot.attach(slab.group);
@@ -128,6 +143,7 @@ export class Plates {
         item.cover.position.set(0,0,0);
         item.cover.quaternion.identity();
         item.cover.scale.setScalar(1);
+        item.cover.visible = true;
       } else item.cover = this.seals.cover();
       group.add(item.cover);
       const start = this.clock;
@@ -170,37 +186,107 @@ export class Plates {
     item.disposed = true;
     item.group.removeFromParent();
     if (item.slab) {
+      landCard(item.slab);
       killSlabTweens(item.slab);
       item.slab.dispose();
     }
+  }
+
+  /** What nobody chose goes back where it came from. */
+  private dismiss(item: Plate) {
+    const { group: g } = item;
+    const size = item.piece.size * RETURN.size;
+    item.flight = {
+      at: g.position.clone(), q: g.quaternion.clone(), size: g.scale.x,
+      end: { ...item.piece, at: new T.Vector3(PEDESTAL.x,PEDESTAL.discTopY-.3,PEDESTAL.z), size },
+      elapsed: 0, length: RETURN.length, height: RETURN.height, landing: false, turn: 1,
+    };
+    item.piece = item.flight.end;
+    this.leaving.push(item);
+    this.d.sm.pedestal.kick(4,.6);
+  }
+
+  /** A card comes apart the way its character would and pours into its well. It keeps low: the next hand is already up. */
+  private pour(item: Plate, end: Piece): boolean {
+    const { slab, group } = item;
+    const { vfx, sm } = this.d;
+    if (!slab || item.cover || !vfx || this.quick) return false;
+    const [player,slot] = end.well!;
+    sm.slabRoot.attach(slab.group);
+    this.light(slab,end,0);
+    const home = () => {
+      group.add(slab.group);
+      slab.group.position.set(0,0,0);
+      slab.group.quaternion.identity();
+      slab.group.scale.setScalar(1);
+    };
+    let docked = false;
+    const flight = flyCard(vfx,slab,player,slot,{
+      mark: PLAYER_COLORS[player], near: true,
+      onLand: () => {
+        docked = true;
+        this.land(item,true);
+      },
+      onRest: () => {
+        item.pouring = false;
+        physics.seat(slab.group);
+        if (item.disposed) return;
+        home();
+        if (!docked) this.land(item,false);
+      },
+    });
+    if (!flight) { home(); return false; }
+    // (now, not with the leap: the table may raise the stage for the next hand in this very tick)
+    sm.pedestal.launch(1);
+    item.pouring = true;
+    item.flight = undefined;
+    return true;
   }
 
   private target(item: Plate, end: Piece, fresh: boolean, immediate: boolean) {
     const { group: g, piece: last } = item;
     const different = end.key !== last.key || !end.at.equals(last.at) || end.size !== last.size || !end.q.equals(last.q);
     const wasDocked = last.well && end.well && last.key === end.key;
+    if (item.pouring && (different || immediate)) {
+      // sent elsewhere in mid-air: it goes on from where its pieces are, not from the well they were bound for
+      const { position, quaternion, scale } = item.slab!.group;
+      g.position.copy(position);
+      g.quaternion.copy(quaternion);
+      g.scale.copy(scale);
+      landCard(item.slab!);
+    }
     item.piece = end;
     item.slab?.setSealed(!end.publicScore);
     if (!fresh && !different && !immediate && item !== this.drag) return;
-    if (last.well && !wasDocked && !fresh) this.d.sm.slots[last.well[0]][last.well[1]]!.release();
+    // (without motion whoever comes here has docked already)
+    // the well it leaves opens, and so does the one it is bound for: the card it held has just gone
+    if (!wasDocked && !fresh && !immediate) for (const well of [last.well, end.well]) if (well) this.d.sm.slots[well[0]][well[1]]!.release();
+    // the teams change sides at every turn of an auction: they cross whole, all together
+    const crossing = !!last.well && !!end.well && last.well[0] !== end.well[0];
     const landing = !fresh && !!end.well && !wasDocked;
+    const dealt = fresh && !immediate && !end.well;
     if (fresh && !immediate) {
       if (end.well) {
         g.position.y += .41;
         g.rotation.z += .06;
       } else {
-        g.position.y -= .35;
-        g.scale.multiplyScalar(.71);
-        g.rotateY(-.76);
-        g.rotateZ(.09);
+        g.position.set(PEDESTAL.x,PEDESTAL.discTopY-.1,PEDESTAL.z);
+        g.scale.multiplyScalar(DEAL.size);
+        g.visible = false;
       }
     }
-    const length = immediate ? 0 : fresh ? .4 : landing ? .55 : end.key === last.key ? .255 : .465;
+    if (landing && !immediate && !crossing && this.pour(item,end)) {
+      this.docking = true;
+      return;
+    }
+    const length = immediate ? 0 : dealt ? DEAL.length : fresh ? .4 : landing ? .55 : end.key === last.key ? .255 : .465;
     item.flight = {
       at: g.position.clone(), q: g.quaternion.clone(), size: g.scale.x, end,
-      elapsed: 0, length, height: landing ? 1.24 : fresh ? .18 : !end.well && end.hand ? .125 : .42,
-      landing,
+      elapsed: dealt ? -DEAL.every*this.dealt++ : 0, length,
+      height: landing ? 1.24 : dealt ? DEAL.height : fresh ? .18 : !end.well && end.hand ? .125 : .42,
+      landing, turn: dealt ? 1 : 0,
     };
+    if (dealt && this.dealt === 1) this.d.sm.pedestal.kick(5,.7);
     if (landing && !immediate && !this.docking) {
       this.docking = true;
       this.d.audio.play('card_whoosh', { volume: .36, pan: tablePan(g.position.x), panEnd: tablePan(end.at.x) });
@@ -210,9 +296,11 @@ export class Plates {
     if (!length) this.tick(item,0,true);
   }
 
-  set(pieces: Piece[], instant: boolean, pending = false) {
+  /** `kept`: whatever leaves the table belongs to somebody, and nothing goes back to the archive (an auction). */
+  set(pieces: Piece[], instant: boolean, pending = false, kept = false) {
     this.pending = pending;
     this.docking = false;
+    this.dealt = 0;
     const next = new Map<string,Plate>();
     const old = new Set(this.live.values());
     const same = (i: Plate, p: Piece) => i.piece.card === p.card;
@@ -220,8 +308,9 @@ export class Plates {
       if (item) old.delete(item);
       const entry = item ?? this.create(p);
       next.set(p.key,entry);
-      this.target(entry,p,!item,instant || isCalm());
+      // who is still to be dealt shows itself when its turn comes
       entry.group.visible = true;
+      this.target(entry,p,!item,instant || isCalm());
     };
     // Two cards can leave the pedestal at once. The known face already has
     // a matching mount. The only new face assigned to a well opens the seal.
@@ -249,13 +338,19 @@ export class Plates {
         candidates.find(i => i.piece.key.startsWith('hand')) ?? candidates[0];
       bind(p,match);
     }
-    for (const i of old) this.remove(i);
+    // a card can be there twice, in the rack and enlarged: once it has its place the other copy is no longer needed
+    const placed = new Set(pieces.flatMap(p => p.card && !p.key.startsWith('rack') ? [p.card] : []));
+    for (const i of old) {
+      const twin = !!i.piece.card && placed.has(i.piece.card);
+      if (instant || kept || twin || isCalm() || i.piece.well || !i.group.visible) this.remove(i);
+      else this.dismiss(i);
+    }
     this.live = next;
     this.lift = this.drag = undefined;
     // The relay can take several frames to confirm a move. Keep the piece
     // at the drop point until the new owner or the cancellation arrives.
     if (!pending || this.dropped?.disposed) this.dropped = undefined;
-    this.d.factory.trim(new Set(pieces.flatMap(p => p.card ? [p.card.imagePath] : [])));
+    this.d.factory.trim(new Set([...pieces,...this.leaving.map(i => i.piece)].flatMap(p => p.card ? [p.card.imagePath] : [])));
   }
 
   point(item?: Plate, at?: T.Vector3) {
@@ -265,6 +360,7 @@ export class Plates {
   }
 
   carry(item: Plate, v: T.Vector3) {
+    if (item.pouring) landCard(item.slab!);
     this.drag = item;
     this.held.copy(v);
   }
@@ -290,6 +386,12 @@ export class Plates {
     this.d.audio.play('card_place',{ volume: .34, rate: 1.08, pan: tablePan(item.piece.at.x) });
   }
 
+  /** The light of the place a card is in, or bound for: the pieces in the air take it from the slab they stand in for. */
+  private light(slab: Slab, p: Piece, h: number) {
+    slab.caseLight.value = (p.hot ? 1.1 : .62) + .58*h;
+    slab.dim.value = (p.dim ? .41 : 0) * (1-h);
+  }
+
   private tick(item: Plate, dt: number, calm: boolean) {
     const { group: g, piece: p, slab, flight: f } = item;
     const selected = this.lift === item || this.drag === item;
@@ -307,10 +409,7 @@ export class Plates {
     }
     item.hover = calm ? Number(selected) : T.MathUtils.damp(item.hover,Number(selected),15,dt);
     const h = item.hover;
-    if (slab && slab.group.parent === g) {
-      slab.caseLight.value = (p.hot ? 1.1 : .62) + .58*h;
-      slab.dim.value = (p.dim ? .41 : 0) * (1-h);
-    }
+    if (slab && (slab.group.parent === g || item.pouring)) this.light(slab,p,h);
     if (this.drag === item || this.pending && this.dropped === item) {
       g.position.lerp(this.held,calm ? 1 : 1-Math.exp(-dt*38));
       g.scale.setScalar(T.MathUtils.damp(g.scale.x,1.09,21,dt));
@@ -318,6 +417,8 @@ export class Plates {
     }
     if (f) {
       f.elapsed += dt;
+      if (f.elapsed < 0 && !calm) return;
+      g.visible = true;
       const u = calm || !f.length ? 1 : Math.min(1,f.elapsed/f.length);
       const k = f.landing ? T.MathUtils.smoothstep(u,0,.94) : 1-(1-u)**3;
       g.position.lerpVectors(f.at,p.at,k);
@@ -325,7 +426,7 @@ export class Plates {
       g.position.y += f.height*arc;
       g.quaternion.slerpQuaternions(f.q,p.q,k);
       const bank = f.landing ? Math.sign(p.at.x-f.at.x)*-.23 : .045;
-      g.quaternion.multiply(spin.setFromEuler(angles.set(.12*arc,bank*arc,bank*arc*.52)));
+      g.quaternion.multiply(spin.setFromEuler(angles.set(.12*arc,bank*arc+(f.turn ?? 0)*(1-k)*Math.PI*2,bank*arc*.52)));
       g.scale.setScalar(T.MathUtils.lerp(f.size,p.size,k));
       if (u < 1) return;
       this.land(item,f.landing && !calm);
@@ -352,14 +453,36 @@ export class Plates {
     const calm = isCalm();
     this.clock += dt;
     for (const item of this.live.values()) this.tick(item,dt,calm);
+    for (const item of this.leaving) this.tick(item,dt,calm);
+    if (this.leaving.some(i => !i.flight)) this.gone(i => !i.flight);
   }
 
-  visible(on: boolean) {
-    for (const item of this.live.values()) item.group.visible = on;
+  private gone(over: (i: Plate) => boolean = () => true) {
+    for (const item of this.leaving) if (over(item)) this.remove(item);
+    this.leaving = this.leaving.filter(i => !i.disposed);
+  }
+
+  /** Somebody else shows this card from now on, wherever it was on its way to. */
+  hide(key: string) {
+    const item = this.live.get(key);
+    if (!item) return;
+    if (item.pouring) landCard(item.slab!);
+    item.flight = undefined;
+    item.group.visible = false;
+  }
+
+  /** `land`: whoever is still in the air is put down at once. Otherwise they finish their flight. */
+  visible(on: boolean, land = true) {
+    if (!on) this.gone();
+    for (const item of this.live.values()) {
+      if (!on && land && item.pouring) landCard(item.slab!);
+      item.group.visible = on;
+    }
   }
 
   clear() {
     this.pending = false;
+    this.gone();
     for (const item of this.live.values()) this.remove(item);
     this.live.clear();
     this.drag = this.lift = this.dropped = undefined;

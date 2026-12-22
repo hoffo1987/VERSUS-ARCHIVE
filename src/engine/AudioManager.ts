@@ -46,6 +46,8 @@ export interface PlayOptions {
   offset?: number;
   /** Maximum audible time, in seconds after pitch changes, including a soft release. */
   duration?: number;
+  /** Play the recording from its end to its start: what broke comes together again. `offset` counts from its end. */
+  reverse?: boolean;
 }
 
 export interface Voice {
@@ -100,6 +102,8 @@ export class AudioManager {
 
   private readonly pools = new Map<string, LoadedVariant[]>();
   private readonly lastPoolIdx = new Map<string, number>();
+  /** Recordings turned back to front, once each (`PlayOptions.reverse`). */
+  private readonly mirrored = new WeakMap<AudioBuffer, AudioBuffer>();
   private manifest: SfxManifest = {};
   private readonly voices = new Set<ActiveVoice>();
   private readonly cooldownUntil = new Map<string, number>();
@@ -341,6 +345,20 @@ export class AudioManager {
     return this.pools.get(key)?.[0]?.buf.duration ?? 0;
   }
 
+  private backwards(buf: AudioBuffer): AudioBuffer {
+    let mirror = this.mirrored.get(buf);
+    if (!mirror) {
+      mirror = new AudioBuffer({ length: buf.length, numberOfChannels: buf.numberOfChannels, sampleRate: buf.sampleRate });
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const samples = mirror.getChannelData(c);
+        samples.set(buf.getChannelData(c));
+        samples.reverse();
+      }
+      this.mirrored.set(buf, mirror);
+    }
+    return mirror;
+  }
+
   private pickVariant(key: string, pool: LoadedVariant[]): number {
     if (pool.length === 1) return 0;
     const prev = this.lastPoolIdx.get(key);
@@ -403,8 +421,10 @@ export class AudioManager {
     const picked = pool[index]!;
     const jitter = opts.pitchJitter ?? def.pitchJitter ?? 0.04;
     const rate = Math.max(0.05, (opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * jitter));
-    const offset = Math.max(0, opts.offset ?? picked.offset);
-    const available = (picked.buf.duration - offset) / rate;
+    const buf = opts.reverse ? this.backwards(picked.buf) : picked.buf;
+    // the silence cut off the head of a recording is at the far end of its mirror
+    const offset = Math.max(0, opts.offset ?? (opts.reverse ? 0 : picked.offset));
+    const available = (buf.duration - offset) / rate;
     const length = Math.min(available, opts.duration ?? Infinity);
     if (!(length > 0)) return null;
     const end = start + length;
@@ -417,7 +437,7 @@ export class AudioManager {
     if (active >= (def.maxVoices ?? 6)) return null;
     this.lastPoolIdx.set(key, index);
     const src = ctx.createBufferSource();
-    src.buffer = picked.buf;
+    src.buffer = buf;
     src.playbackRate.value = rate;
 
     // Preserve the transient on intact samples. Feather cuts on both sides, in

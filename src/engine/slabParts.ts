@@ -62,6 +62,9 @@ const CORNER: Record<Rarity, Corner> = {
   mythic: { kind: 'step', c: 0.075 },
 };
 
+/** How far the corners of a rarity step in (0: they do not). */
+export const cornerStep = (rarity: Rarity): number => (CORNER[rarity].kind === 'step' ? CORNER[rarity].c : 0);
+
 /**
  * Crown of the silhouette: the top edge of the frame (and of the rim, the rim line and the rear rim that follow it)
  * rises in an ogee to a low dome. It is the frame itself, same material and same bevel, so nothing is set on it.

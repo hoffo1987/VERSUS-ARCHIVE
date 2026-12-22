@@ -592,6 +592,8 @@ export class Slab {
   readonly group = new THREE.Group();
   /** Inner pivot for wobble / tilt / impact animations. */
   readonly body = new THREE.Group();
+  /** Its body is hidden because a double flies in its place (`vfx/cards`): the group is where the card is, and goes on giving light. */
+  standIn = false;
   /** Multiplier for rim / kintsugi / iridescent emission (1 = rest). */
   readonly boost = uniform(1);
   readonly sweepPos = uniform(-1.2);
@@ -617,6 +619,8 @@ export class Slab {
   readonly portraitOffset = uniform(new THREE.Vector2(0, 0));
   /** 1: the portrait keeps its scene and fills the window (a full art); 0: a cut-out over the printed backdrop. */
   readonly portraitFill = uniform(0);
+  /** 1: the figure is in its print; 0: it has left it (`vfx/cards/Breakout`) and the window shows what was behind it. */
+  readonly figure = uniform(1);
   /** Pixel size of the current portrait (drives the magnification sharpener). */
   private readonly portraitSize = uniform(new THREE.Vector2(1040, 1248));
   private readonly plaqueNode: THREE.TextureNode;
@@ -849,7 +853,33 @@ export class Slab {
       });
       return out;
     })();
-    const cutout = portraitTex.a;
+    // Where the figure has left the print: a cut-out leaves its backdrop; in a full art the scene round it runs on, out
+    // of focus and in its shade, and where none is near there is a dark hollow. In w, where that was, a little past the
+    // outline: the relief that raised it must not be seen round an empty place.
+    const absent = float(1).sub(this.figure);
+    const cutout = portraitTex.a.mul(this.figure);
+    const left = Fn(() => {
+      const out = vec4(portraitRgb, portraitTex.a.mul(absent)).toVar();
+      if (DEVICE.handheld) return out; // nobody leaves a print on a phone
+      If(this.portraitFill.mul(absent).greaterThan(0.001), () => {
+        const beside = vec4(0).toVar();
+        for (let k = 0; k < 16; k++) {
+          const t = (k * Math.PI) / 4;
+          const [r, mip, share] = k < 8 ? [0.09, 4, 1] : [0.2, 5, 0.3];
+          const p = portraitBase.sample(pUv.add(vec2(Math.cos(t) * r, Math.sin(t) * r * 0.83))).level(float(mip));
+          beside.addAssign(vec4(p.rgb, 1).mul(float(1).sub(p.a).pow2().mul(share)));
+        }
+        const far = portraitBase.sample(pUv).level(float(6));
+        const hollow = mix(vec3(dot(far.rgb, vec3(0.2126, 0.7152, 0.0722))), far.rgb, 0.4).mul(0.3);
+        const scene = beside.rgb.div(max(beside.w, 0.001)).mul(float(1).sub(smoothstep(0.45, 1, far.a).mul(0.5)));
+        const behind = mix(hollow, scene, smoothstep(0, 0.8, beside.w));
+        const where = max(out.w, smoothstep(0.02, 0.3, portraitBase.sample(pUv).level(float(4)).a).mul(absent));
+        out.assign(vec4(mix(out.rgb, behind, where), where));
+      });
+      return out;
+    })();
+    const print = left.rgb;
+    const gone = left.w;
 
     // the backdrop is printed on the floor of the window (deep layer), the aura floats a little above it
     const deepU = u.add(reach);
@@ -893,9 +923,9 @@ export class Slab {
         ? smoothstep(0.35, 0.85, mx_noise_float(vec3(midU.x.mul(7.0), midU.y.mul(4.5).sub(time.mul(0.18)), float(1.7)))).mul(0.12)
         : float(0);
     // A close contact shadow under the die-cut (height starts at .22) and a softer penumbra
-    // for the highest relief. Full-art scenes have their own depth below .20.
+    // for the highest relief. Full-art scenes have their own depth below .20. It softens as its caster leaves the print.
     const delta = shadowOffset(light, PORTRAIT_RELIEF);
-    const caster = (t: number, mip: number) => depthBase.sample(toPortrait(deepU.add(delta.mul(t)))).level(float(mip)).b;
+    const caster = (t: number, mip: number) => depthBase.sample(toPortrait(deepU.add(delta.mul(t)))).level(absent.mul(1.7).add(mip)).b;
     const contact = smoothstep(0.19, 0.42, caster(0.28, 2));
     const cast = getSurfaceDetail() === 'full' ? mix(contact, smoothstep(0.31, 0.7, caster(0.7, 3.3)), 0.46) : contact;
     const dropShadow = cast.mul(uniform(look.shadow)).mul(smoothstep(-0.04, 0.32, light.z)).mul(this.depthReady);
@@ -915,9 +945,9 @@ export class Slab {
     const tiltPhase = lean.x.mul(2.4).add(lean.y.mul(1.5)).add(time.mul(0.07));
     const foilBandA = smoothstep(0.24, 0.0, abs(fract(deepU.x.mul(1.15).add(deepU.y.mul(0.72)).sub(tiltPhase)).sub(0.5)));
     const foilBandB = smoothstep(0.12, 0.0, abs(fract(deepU.x.mul(-0.85).add(deepU.y.mul(1.1)).add(tiltPhase.mul(0.7))).sub(0.5))).mul(0.6);
-    const finish = printFinish(portraitRgb, relief.rgb, cutout, pUv.sub(faceUv), measured?.[2] ?? 0, ffp, this.depthReady);
+    const finish = printFinish(print, relief.rgb, cutout, pUv.sub(faceUv), measured?.[2] ?? 0, ffp, this.depthReady);
     const solid = max(cutout, this.portraitFill);
-    const shaded = normalize(mix(vec3(0, 0, 1), finish.normal, solid));
+    const shaded = normalize(mix(vec3(0, 0, 1), finish.normal, solid.sub(gone).max(0)));
     const { film, highlight } = foilSpectrum(eyeDir, light, shaded, deepU.x.mul(185).add(deepU.y.mul(110)).add(relief.b.mul(86)).add(245));
     const foilCol = Fn(() => {
       const out = vec3(0).toVar();
@@ -975,13 +1005,13 @@ export class Slab {
     // Foil pressed around the outside of the die-cut. Read a softened matte only in close-ups,
     // at the same parallax hit as the ink. Faces and the interiors of opaque shapes stay clear.
     const edgeInk = getSurfaceDetail() === 'full'
-      ? whenVisible(finish.macro, () => smoothstep(0.035, 0.4, portraitBase.sample(pUv).level(float(3.4)).a.sub(cutout)))
+      ? whenVisible(finish.macro, () => smoothstep(0.035, 0.4, portraitBase.sample(pUv).level(float(3.4)).a.sub(portraitTex.a)).mul(this.figure))
       : float(0);
     const stamp = edgeInk.mul(finish.macro).mul(foilStrength).mul(foilBandA.mul(0.37).add(0.21));
     const plated = mix(foilTint, vec3(1.0, 0.95, 0.82), 0.34).mul(spectral).mul(stamp);
     const lacquer = mix(vec3(1), spectral, 0.58).mul(highlight).mul(finish.polish).mul(0.17);
     const shadow = dropShadow.mul(matting);
-    const pic = mix(backdrop, portraitRgb, solid).add(foilAdd).mul(float(1).sub(shadow)).add(plated);
+    const pic = mix(backdrop, print, solid).add(foilAdd).mul(float(1).sub(shadow)).add(plated);
     // `portraitGlow` 1 = at rest: lit by the room with a faint glow of its own; below 1 the print goes dark (a
     // cinematic dims it), above 1 it lights up as it did when the portrait was a screen
     const glow = this.portraitGlow;
@@ -997,7 +1027,7 @@ export class Slab {
     const resin = relief.b.mul(this.depthReady).mul(RESIN_RISE * 100).add(0.105);
     const perMm = this.portraitRepeat.div(vec2(WINDOW.w, WINDOW.h).mul(108));
     const pigment = resinReturn(portraitBase, pUv, this.portraitSize.x.mul(perMm.x), perMm, resin, light,
-      solid.mul(finish.macro).mul(this.depthReady), pic);
+      solid.sub(gone).max(0).mul(finish.macro).mul(this.depthReady), pic);
     scatter(portraitMat, 'resin', pigment, resin, dimFactor.mul(inset).mul(solid.mul(0.8).add(0.2)));
     portraitMat.colorNode = pic.add(lacquer).mul(inset).mul(mix(float(0.3), float(1), min(glow, 1))).mul(dimFactor);
     portraitMat.normalNode = transformNormalToView(shaded);
@@ -1205,6 +1235,11 @@ export class Slab {
 
   get sealed(): boolean {
     return this.sealedFlag;
+  }
+
+  /** What is printed on the case at table size: a stand-in that breaks in its place wears the same (`vfx/cards`). */
+  get prints(): Readonly<{ plaque: THREE.Texture; footer: THREE.Texture; back: THREE.Texture }> {
+    return this.baseTex;
   }
 
   /** Prepare the scores without changing what the card shows. An early reveal always wins the race. */

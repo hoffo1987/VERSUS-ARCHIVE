@@ -4,13 +4,18 @@ import { PEDESTAL, pedestalAnchor, REST_TILT } from '../engine/layout';
 import type { Slab } from '../engine/SlabFactory';
 import { isCalm } from '../ui/hud/motion';
 import type { EntranceHandle } from '../vfx/EntranceDirector';
+import type { VFXManager } from '../vfx/VFXManager';
+import { tuckAway, type Winding } from '../vfx/cards/tuck';
 import { killSlabTweens } from './tableFx';
 
 /** One rigid motion at a time. Only the outgoing slab belongs to this controller. */
 export class GalleryMotion {
   static readonly arrivalDuration = 1.04;
   private move: gsap.core.Tween | null = null;
+  private tuck: Winding | null = null;
   private outgoing: Slab | null = null;
+
+  constructor(private readonly vfx: VFXManager) {}
 
   get outgoingPortrait(): string | undefined {
     return this.outgoing?.spec.imagePath;
@@ -19,6 +24,9 @@ export class GalleryMotion {
   clear(): void {
     this.move?.kill();
     this.move = null;
+    const { tuck } = this;
+    this.tuck = null;
+    tuck?.stop();
     this.outgoing?.dispose();
     this.outgoing = null;
   }
@@ -69,7 +77,10 @@ export class GalleryMotion {
     this.fly(slab, at, direction * 0.12, 1, 0.26, 0);
   }
 
-  /** Turn the glass edge-on and tuck it into the disc during the incoming prelude. */
+  /**
+   * It winds down into the pedestal during the incoming prelude; where slabs cannot come apart, the glass turns
+   * edge-on and tucks itself into the disc.
+   */
   leave(slab: Slab, direction: number, duration: number): void {
     if (isCalm() || !slab.group.visible) {
       slab.dispose();
@@ -77,6 +88,13 @@ export class GalleryMotion {
     }
     this.clear();
     this.outgoing = slab;
+    killSlabTweens(slab);
+    this.tuck = tuckAway(this.vfx, slab, duration, -direction, () => {
+      if (!this.tuck) return;
+      this.tuck = null;
+      this.clear();
+    });
+    if (this.tuck) return;
     const at = pedestalAnchor();
     at.x -= direction * 0.64;
     at.y = PEDESTAL.discTopY + 0.08;

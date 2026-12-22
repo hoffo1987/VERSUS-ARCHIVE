@@ -47,16 +47,25 @@ export function preloadSlabMaterials(): Promise<void> {
   return ready;
 }
 
+/** The quarter of the alloys' atlas a rarity is cut from. */
+export function alloyQuarter(rarity: Rarity): THREE.Vector2 {
+  const tier = RARITY[rarity].tier;
+  return new THREE.Vector2(tier % 2 ? 0.75 : 0.25, tier > 1 ? 0.25 : 0.75);
+}
+
+/** The alloys, read at a point `p` of the case (null on a client that never got the atlas). */
+export function alloyAt(p: THREE.Node<'vec3'>, quarter: THREE.Node<'vec2'>): THREE.Node<'vec3'> | null {
+  const { metalli } = maps;
+  if (!metalli) return null;
+  const plane = p.xy.add(vec2(p.z, p.z.mul(BRUSH_SHEAR))).mul(vec2(0.404, 0.27));
+  return crisp(texture(metalli, plane.add(quarter))).rgb as unknown as THREE.Node<'vec3'>;
+}
+
 /** One continuous grain across the face and both flanks. A shear through
  * the thickness keeps the stone from stretching into stripes on the cut. */
 export function caseMetal(rarity: Rarity) {
-  const { metalli } = maps;
-  if (!metalli) return color({ common: '#BCC2C9', rare: '#875030', epic: '#21334F', mythic: '#08080B' }[rarity]);
-  const tier = RARITY[rarity].tier;
-  const centre = uniform(new THREE.Vector2(tier % 2 ? 0.75 : 0.25, tier > 1 ? 0.25 : 0.75));
-  const p = positionLocal;
-  const plane = p.xy.add(vec2(p.z, p.z.mul(BRUSH_SHEAR))).mul(vec2(0.404, 0.27));
-  return crisp(texture(metalli, plane.add(centre))).rgb;
+  return alloyAt(positionLocal, uniform(alloyQuarter(rarity)))
+    ?? color({ common: '#BCC2C9', rare: '#875030', epic: '#21334F', mythic: '#08080B' }[rarity]);
 }
 
 type V3 = THREE.Node<'vec3'>;
