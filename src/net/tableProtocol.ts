@@ -12,7 +12,7 @@ export const FORMATS = {
   puzzle: [1, 4],
   allin: [2, 2],
   comeback: [2, 2],
-  survival: [1, 1],
+  survival: [1, 4],
 } as const;
 
 export type Format = keyof typeof FORMATS;
@@ -71,7 +71,7 @@ export function parseTable(o: unknown): TableOptions | null {
 const COMMANDS = [
   'put', 'reroll', 'offer', 'take', 'recruit', 'hint', 'swap', 'pass', 'raise', 'call', 'fold', 'return',
   'choose', 'bid', 'vote', 'crown', 'attack', 'bet', 'fight', 'next', 'reward', 'train', 'adopt', 'tag',
-  'recover', 'refresh', 'back', 'again',
+  'recover', 'refresh', 'back', 'again', 'withdraw',
 ] as const;
 export type Command = typeof COMMANDS[number];
 

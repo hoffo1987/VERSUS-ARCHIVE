@@ -1,3 +1,4 @@
+import type { Ticket } from '../instruments/ScoreRail';
 import type { Game } from '../../game/modes';
 import type { Auction, Fixture } from '../../game/modes/auction';
 import type { Bout } from '../../game/modes/match';
@@ -99,6 +100,11 @@ export function logbook(g: Game, replay: Replay, inspect: Inspect): HTMLElement 
   const squads = h('section', 'mx-folio');
   const news = h('section', 'mx-folio');
   if (g.end) out.append(over('Risultato finale'),standings(g));
+  else if (g.kind !== 'auction') {
+    // At turn zero the room roster is already useful. The public counter
+    // never includes names or values of unplayed cards.
+    out.append(over(g.kind === 'king' ? 'Trono e coda' : 'Al tavolo'), scoreboard(g));
+  }
   if (g.kind === 'auction') {
     out.append(h('div', 'mx-places', null, ...g.seats.map((s) => pill(g.names[s] + ' · ' + credits(g.credits[s]!)))));
     if (g.end) out.append(championship(g, replay));
@@ -153,10 +159,11 @@ export function logbook(g: Game, replay: Replay, inspect: Inspect): HTMLElement 
     for (const [i, { el }] of leaves.entries()) {
       el.hidden = i !== page;
       index.children[i]!.setAttribute('aria-pressed', String(i === page));
+      index.children[i]!.classList.toggle('va-key--brass', i === page);
     }
     // Keep details open between leaves. Start each at the top even after a
     // long fixture list, without scrolling the table behind the overlay.
-    const wrap = index.closest('.mx-overlay');
+    const wrap = index.closest('.va-card');
     if (wrap) wrap.scrollTop = 0;
   };
   for (const [i, { title, el }] of leaves.entries()) {
@@ -183,10 +190,12 @@ export function scoreboard(g: Game): HTMLElement {
     return h('span', 'mx-score' + p, {'data-seat':i}, h('b', '', null, g.names[i]), h('small', '', null, g.teams[i]!.filter(Boolean).length + '/7'), h('strong', '', null, g.credits[i]));
   }));
   if (g.kind === 'raid') return row(pill(g.goal + ' vittorie richieste'), pill('Squadra ' + g.crew.filter(Boolean).length + '/7'));
+  if (g.kind === 'thrones' && !g.end) return row(...g.names.map((name,i) =>
+    pill(name + (g.locked.has(i) ? ' · Confermato' : ' · In scelta'))));
   const queue = g.kind === 'king' && !g.end ? [g.defender,...g.queue] : undefined;
   return h('div', 'mx-strip', null, ...(queue ?? g.labels.map((_,i)=>i)).map((i,n) => {
     const name = g.labels[i]!;
-    const draft = (g.kind === 'versus' && g.placed < 14) || (g.kind === 'thrones' && !g.end);
+    const draft = g.kind === 'versus' && g.placed < 14;
     const value = draft ? g.teams[i]!.filter(Boolean).length + '/7' : String(g.scores[i]);
     const active = !g.end && (g.kind === 'versus' ? g.active === i : g.waiting.includes(i));
     const status = (g.kind === 'bank' && g.banker === i) || (g.kind === 'king' && g.defender === i);
@@ -197,4 +206,55 @@ export function scoreboard(g: Game): HTMLElement {
       status && icon('crown'), next, h('b', '', null, name), h('strong', '', null, value),
       g.kind === 'versus' && g.canRaise[i] && icon('flame'), g.kind === 'versus' && g.canReturn[i] && icon('reroll'));
   }));
+}
+
+/** Data printed above the two stations. Never pass the contents of a hand or ballot to the display. */
+export function roomScores(g: Game, me?: number, lookingAt?: string): Ticket[] | undefined {
+  const { names, waiting } = g;
+  if (g.kind === 'versus' && g.options.format !== 'pairs' ||
+      (g.kind === 'raid' || g.kind === 'survival') && names.length === 1) return;
+  const order = g.kind === 'king' && !g.end ? [g.defender,...g.queue] : [...g.seats];
+  return order.map((seat,index) => {
+    const name = names[seat]!;
+    const active = !g.end && waiting.includes(seat);
+    const mine = me === seat;
+    const t: Ticket = { seat, name, amount:'', active, mine };
+    if (g.kind === 'versus') {
+      t.side = seat % 2 as 0 | 1;
+      t.note = active ? (g.phase === 'recruit' ? 'RECLUTA' : g.phase === 'partner' ? 'PIAZZA' : 'DI TURNO') :
+        t.side ? 'BLU' : 'ROSSI';
+    } else if (g.kind === 'raid' || g.kind === 'survival') {
+      t.mark = active ? 'team' : undefined;
+      t.note = active ? 'AL COMANDO' : undefined;
+    } else {
+      t.amount = String(g.scores[seat]);
+      if (g.kind === 'auction' && !g.end) {
+        t.amount = String(g.credits[seat]);
+        t.out = g.passed.has(seat);
+        t.note = [g.teams[seat]!.filter(Boolean).length + '/7', t.out ? 'PASSA' : seat === g.high ? 'IN TESTA' : ''].filter(Boolean).join(' · ');
+      } else if (g.kind === 'thrones' && !g.end) {
+        t.amount = g.turn + '/7';
+        if (g.locked.has(seat)) t.mark = 'check';
+      } else if (g.kind === 'bank') {
+        // Only a published hand may disclose a pick. In the next hand the
+        // previous bout still exists but no badge can reveal a pending vote.
+        const votes = g.end || g.phase === 'result' ? g.last?.votes : undefined;
+        if (seat === g.banker) {
+          if (!g.end) t.mark = 'crown';
+          if (votes) t.note = 'BANCO +' + votes.filter(v => !v.points).length;
+        } else if (votes) {
+          const vote = votes[seat - Number(seat > g.banker)]!;
+          t.side = vote.pick as 0 | 1;
+          t.note = (vote.pick ? 'B' : 'A') + (vote.points ? ' +1' : ' ×');
+        } else if (g.locked.has(seat)) t.mark = 'check';
+      } else if (g.kind === 'king' && !g.end) {
+        if (!index) t.mark = 'crown';
+        else if (active) t.mark = 'blades';
+        else t.note = (index - Number(g.phase === 'attack')) + (names.length > 7 ? '°' : '° IN CODA');
+      }
+      if (g.verdict?.winners.includes(seat)) t.mark = 'crown';
+      t.watching = name === lookingAt;
+    }
+    return t;
+  });
 }

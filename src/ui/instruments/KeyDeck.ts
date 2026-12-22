@@ -4,7 +4,7 @@ import { DRAWER, type PlayerId } from '../../engine/layout';
 import { bioSeal, type BioTarget } from '../hud/Bio';
 import { flag, h, setText, setVar } from '../hud/dom';
 import { batchFits, fitText, prepareText } from '../hud/fit';
-import { CAT_ICONS, inkIcon } from '../hud/glyphs';
+import { CAT_ICONS, inkIcon, type IconName } from '../hud/glyphs';
 import type { ConsoleKey, ConsoleState } from '../hud/Scheda';
 import { CAT_WORDS } from '../hud/vocab';
 import { ARRIVE_MS, DeckLight, LEAVE_MS, PrintFlux, calmMotion, type FrontSpec, type Pass } from './DeckLight';
@@ -191,9 +191,7 @@ export class KeyDeck {
   private shownSeat: PlayerId | null = null;
   private shownMode = '';
   private readonly slide: DrawerSlide;
-  /** An interchangeable faceplate on the very same rails. The classic console
-   * retains its prints and key bindings while a different game is in charge. */
-  faceplate: THREE.Group | null = null;
+  private engraving = '';
   private readonly tint = new THREE.Color();
   private readonly idTint = new THREE.Color('#B5B0A6');
   private idLit = false;
@@ -464,7 +462,8 @@ export class KeyDeck {
     setVar(this.root, '--rival', SEAT_LIGHT[p === 0 ? 1 : 0]);
 
     // what carries this frame's changes: the turn passing, the mode changing, or (null) each part on its own
-    const mode = swap ? 'swap' : 'draft';
+    const split = s.desk ? s.desk.actions.length === 2 : swap;
+    const mode = split ? 'swap' : 'draft';
     const wave = this.waveFor(p, mode);
     if (wave) this.light.launch(wave);
 
@@ -472,7 +471,7 @@ export class KeyDeck {
       const cap = this.caps[i]!;
       const filled = !!k.who;
       const picked = k.pick > 0;
-      const sunk = k.taken && !swap;
+      const sunk = (k.taken && !swap) || (!!k.custom && !k.enabled);
       const hot = !sunk && (k.hover || (cap.pressed && k.enabled));
       const look: CapLook = {
         ty: cap.pressed && k.enabled ? -0.06 : picked ? 0.1 : hot ? HOVER_LIFT : sunk ? -0.1 : 0,
@@ -485,30 +484,49 @@ export class KeyDeck {
       const pr = this.prints[i]!;
       // the pointer never waits for the light
       pr.el.classList.toggle('vk-hot', hot);
-      const csig = `${k.enabled}|${filled}|${picked ? k.pick : 0}|${swap}|${k.vs}|${k.vsFace}|${k.chip}|${k.neg}|${k.who}|${k.face}`;
+      const csig = `${k.custom}|${k.legend?.shortcut}|${k.locked}|${k.legend?.label}|${k.legend?.icon}|${k.legend?.note}|${k.enabled}|${filled}|${picked ? k.pick : 0}|${swap}|${k.vs}|${k.vsFace}|${k.chip}|${k.neg}|${k.who}|${k.face}`;
       if (csig !== pr.csig) {
         const first = !pr.csig;
         pr.csig = csig;
-        this.change(pr.flux, cap, first, wave, picked ? GOLD : light, () => this.print(i, k, filled, picked, swap));
+        this.change(pr.flux, cap, first || !!s.desk?.sealed, wave, picked ? GOLD : light, () => this.print(i, k, filled, picked, swap));
       }
       this.look(cap, look);
     });
 
-    // «Cambia» stays through the whole draft (dark when it cannot be used), the pair only in the final swap
-    const can = !swap && s.reroll;
-    const mine = swap && s.actionsShown;
-    this.key(this.act, !swap, can, false, light);
-    this.key(this.actA, swap, mine && s.confirm, true, light);
-    this.key(this.actB, swap, mine, false, light);
-    setText(this.left, s.rerolls > 0 ? `${s.rerolls} disponibile` : 'già usato');
+    const can = !split && s.reroll;
+    const mine = split && s.actionsShown;
+    const second = mine && !s.desk?.actions[1]?.disabled;
+    const gold = !split && !!s.desk?.actions[0]?.primary;
+    this.key(this.act, !split, can, gold, light);
+    this.key(this.actA, split, mine && s.confirm, true, light);
+    this.key(this.actB, split, second, false, light);
+    const engraving = s.desk?.actions.map(k => [k.label, k.icon, k.id, k.note, k.primary].join('/')).join('|') ?? '';
+    if (this.engraving !== engraving) {
+      this.engraving = engraving;
+      const label = (el: HTMLElement, i: number, word: string, icon: IconName, key: string) => {
+        const a = s.desk?.actions[i];
+        const print = el.querySelector<HTMLElement>('.vk-act')!;
+        print.querySelector('.va-ico')!.replaceWith(inkIcon(a?.icon ?? icon));
+        const text = a?.label ?? word;
+        setText(print.querySelector('.vk-act__word')!, text);
+        const shortcut = a ? ({ reroll: 'R', refresh: 'R', pass: 'P', book: 'L', 'watch-book': 'L', swap: '↵' } as Record<string, string>)[a.id] ?? '' : key;
+        setText(print.querySelector('kbd')!, shortcut);
+        print.classList.toggle('is-long', text.length > 9);
+        print.classList.toggle('is-gold', !!a?.primary && !split);
+      };
+      label(this.controls.reroll, 0, 'Cambia', 'reroll', 'R');
+      label(this.controls.confirm, 0, 'Scambia', 'swap', '↵');
+      label(this.controls.pass, 1, 'Salta', 'chevron', 'P');
+    }
+    setText(this.left, s.desk ? s.desk.actions[0]?.note ?? '' : s.rerolls > 0 ? `${s.rerolls} disponibile` : 'già usato');
     flag(this.controls.reroll, 'is-idle', !can);
     flag(this.controls.confirm, 'is-idle', !mine || !s.confirm);
-    flag(this.controls.pass, 'is-idle', !mine);
+    flag(this.controls.pass, 'is-idle', !second);
     if (this.controls.confirm.inert !== !mine) this.controls.confirm.inert = !mine;
     if (this.controls.pass.inert !== !mine) this.controls.pass.inert = !mine;
     if (this.root.dataset.deckMode !== mode) this.root.dataset.deckMode = mode;
     // the action keys' state never waits (it is what a click does): the light only passes over them
-    const actSig = `${swap}|${can}|${mine}|${s.confirm}|${s.rerolls}`;
+    const actSig = `${engraving}|${split}|${can}|${mine}|${s.confirm}|${s.rerolls}`;
     if (actSig !== this.actSig) {
       const first = !this.actSig;
       this.actSig = actSig;
@@ -519,6 +537,9 @@ export class KeyDeck {
       }
     }
 
+    if (s.attachments?.childElementCount && s.attachments.parentElement !== this.ident && this.root.dataset.instruments === '1') {
+      this.ident.append(s.attachments);
+    }
     this.dossier(s, swap, wave, light);
   }
 
@@ -597,7 +618,7 @@ export class KeyDeck {
     cap.pool.visible = shown;
     if (cap !== this.act) this.bridge.visible = shown;
     const reroll = cap === this.act;
-    const coat = reroll ? { color: '#383A3E', glow: 0.68, metal: 0.25 }
+    const coat = reroll && !brass ? { color: '#383A3E', glow: 0.68, metal: 0.25 }
       : brass ? { color: BRASS, glow: 0.95, metal: 1 } : { color: IVORY, glow: 0.8 };
     this.look(cap, {
       ty: cap.pressed && enabled ? -0.06 : enabled ? 0.02 : -0.08,
@@ -615,6 +636,20 @@ export class KeyDeck {
     c.toggle('vk-filled', filled);
     c.toggle('vk-picked', picked);
     c.toggle('vk-swap', swap);
+    c.toggle('vk-order', !!k.custom);
+    c.toggle('vk-blank', !!k.custom && !k.legend);
+    c.toggle('vk-locked', !!k.locked);
+    const mark = k.locked || (k.custom && !k.legend) ? 'lock' : k.legend?.icon ?? CAT_ICONS[i]!;
+    const icon = p.el.querySelector<HTMLElement>('.vk__ico')!;
+    if (icon.dataset.ink !== mark) {
+      icon.replaceChildren(inkIcon(mark));
+      icon.dataset.ink = mark;
+    }
+    const word = p.el.querySelector<HTMLElement>('.vk__word')!;
+    const title = k.custom ? k.legend?.label ?? '' : CAT_WORDS[i]!;
+    setText(word, title);
+    setText(p.el.querySelector('.vk__n')!, k.legend?.shortcut ?? String(i + 1));
+    word.classList.toggle('is-long', !!k.custom && title.length > 7);
     photo(p.face, k.face);
     if (filled && p.fittedWho !== k.who) fitText(p.who, k.who, { lines: 2, min: 0.86, min2: 0.7, minPx: 15 });
     p.fittedWho = k.who;
@@ -623,23 +658,24 @@ export class KeyDeck {
     setText(p.synText, k.chip);
     photo(p.av, k.vsFace);
     flag(p.foot, 'is-empty', !k.vs);
-    const vs = `${filled}|${swap}|${k.vs}`;
+    const vs = `${filled}|${swap}|${k.vs}|${k.custom}|${k.legend?.note}|${k.locked}`;
     if (p.fittedVs !== vs) {
       p.fittedVs = vs;
-      const text = k.vs ? `vs ${k.vs}` : CAT_HINT[i]!;
+      const text = k.custom ? k.legend?.note ?? '' : k.locked ? 'Bloccata' : k.vs ? `vs ${k.vs}` : CAT_HINT[i]!;
       const spec = { lines: 2, min: 0.9, min2: 0.76, minPx: 15 } as const;
       // Filled keys hide the footer except when they show a rival in the final swap.
       if (filled && !(swap && k.vs)) prepareText(p.vs, text, spec, true);
       else fitText(p.vs, text, spec);
     }
     flag(p.pick, 'va-hidden', !picked);
-    if (picked) setText(p.pick, String(k.pick));
+    if (picked) setText(p.pick, k.custom ? k.legend?.shortcut ?? '✓' : String(k.pick));
   }
 
   private dossier(s: ConsoleState, swap: boolean, wave: FrontSpec | null, light: string): void {
     const c = s.character;
-    const waiting = s.mode === 'watch' || s.mode === 'sending' || (swap && !s.actionsShown);
-    const sig = `${s.seat}|${c?.id ?? ''}|${s.prompt}|${s.tags.map((t) => t.text).join()}|${swap}|${waiting}`;
+    const d = s.desk;
+    const waiting = d ? d.waiting : s.mode === 'watch' || s.mode === 'sending' || (swap && !s.actionsShown);
+    const sig = `${d?.title}|${d?.caption}|${d?.instruction}|${d?.fields.length}|${d?.extra.length}|${s.seat}|${c?.id ?? ''}|${s.prompt}|${s.tags.map((t) => t.text).join()}|${swap}|${waiting}`;
     if (sig === this.idSig) return;
     const first = !this.idSig;
     this.idSig = sig;
@@ -649,13 +685,24 @@ export class KeyDeck {
     const free = s.keys.filter((k) => !k.taken).length;
     const prompt = choosing ? (free === 1 ? '1 posto libero' : `${free} posti liberi`) : s.prompt;
     const seat = s.seat as PlayerId;
-    this.change(this.idFlux, null, first, wave, light, () => {
+    this.change(this.idFlux, null, first || !!d?.sealed, wave, light, () => {
       const { id, ident } = this;
       ident.style.setProperty('--pc', SEAT_LIGHT[seat]);
-      flag(ident, 'is-swap', swap);
+      flag(ident, 'is-swap', swap && !d);
+      flag(ident, 'is-order', !!d);
+      flag(ident, 'is-empty', !!d && !c);
+      flag(ident, 'has-extras', !!d && !!(d.fields.length || d.extra.length));
       flag(ident, 'is-waiting', waiting);
       this.idLit = !!c && !swap;
-      if (c) {
+      if (d) {
+        this.idLit = true;
+        this.idTint.set(c?.color ?? d.accent);
+        ident.style.setProperty('--rc', c?.color ?? d.accent);
+        photo(id.photo, c?.thumb ?? '');
+        setText(id.rarity, d.caption);
+        setText(id.series, d.premium ? '+' + d.premium : c?.rarity ?? '');
+        fitText(id.name, d.title, { lines: 2, min: .75, min2: .63, minPx: 24 });
+      } else if (c) {
         ident.style.setProperty('--rc', c.color);
         this.idTint.set(c.color);
         photo(id.photo, c.thumb);
@@ -665,7 +712,9 @@ export class KeyDeck {
         else fitText(id.name, c.name, { lines: 2, min: 0.74, min2: 0.6, minPx: 22, short: c.short });
       }
       id.tags.replaceChildren(...tags.map((t) => h('span', 'vid__tag', { style: `--sc:${t.color}` }, inkIcon('link'), h('span', '', { text: t.text }))));
-      setText(id.ask, prompt);
+      setText(id.ask, d?.instruction ?? prompt);
+      if (d) id.ask.style.fontSize = (d.instruction.length > 73 ? '21px' : d.instruction.length > 42 ? '23px' : '26px');
+      else id.ask.style.removeProperty('font-size');
       flag(id.dots, 'va-hidden', !waiting);
     });
   }
@@ -735,7 +784,7 @@ export class KeyDeck {
     this.stage(on);
 
     // the drawer: a critically damped spring (it starts and lands softly), held home while its print leaves
-    const want = this.faceplate || on && (this.want === 1 || (this.leaving && this.clock < this.leaveAt)) ? 1 : 0;
+    const want = on && (this.want === 1 || (this.leaving && this.clock < this.leaveAt)) ? 1 : 0;
     const w = want > this.out ? SPRING_OUT : SPRING_HOME;
     const e = this.out - want;
     const decay = Math.exp(-w * dt);
@@ -748,16 +797,11 @@ export class KeyDeck {
     }
     const g = this.group;
     this.slide.set(this.out);
-    if (this.faceplate) {
-      // The plungers lock down while the adapter clears the lintel.
-      this.faceplate.position.y = Math.min(0, this.slide.limit - .14);
-      this.faceplate.visible = this.out > .51;
-    }
 
     for (const cap of this.allCaps) {
       if (cap.pending && this.clock >= cap.at) this.look(cap, cap.pending);
       // pressed it stops dead, let go it springs back
-      cap.group.position.y = this.faceplate ? -.19 : Math.min(this.slide.limit, cap.y.step(cap.ty, dt));
+      cap.group.position.y = Math.min(this.slide.limit, cap.y.step(cap.ty, dt));
       // Bring the glaze to its full colour while the plunger is rising.
       cap.face.step(dt, cap.pressed || cap.ty === HOVER_LIFT ? 24 : undefined);
       // the light under it eases to its level, and flares in the colour of a front passing over it

@@ -11,6 +11,7 @@ import './hud/css/archivio.css';
 import './hud/css/gallery.css';
 import './hud/css/settings.css';
 import type { AudioManager, Voice } from '../engine/AudioManager';
+import type { OnlineSession } from '../net/OnlineSession';
 import type { SfxKey } from '../config/sfxManifest';
 import type { MusicManager } from '../engine/MusicManager';
 import type { CameraRig } from '../engine/CameraRig';
@@ -19,7 +20,7 @@ import { PLAYER_COLORS, slotCenter, type PlayerId } from '../engine/layout';
 import { LightType } from '../engine/LightType';
 import { formFactor } from '../engine/formFactor';
 import { Instruments, type Exhibit } from './instruments/Instruments';
-import type { BoardCell, BoardSeat, BoardTitle } from './instruments/Backboard';
+import type { BoardCell, BoardSeat, BoardTitle, BoardState } from './instruments/Backboard';
 import { GOLD, SEAT_LIGHT } from './instruments/kit';
 import type { CharacterEntry } from '../data/roster';
 import { cinematicOf } from '../vfx/mythicCinematics';
@@ -38,10 +39,12 @@ import { Targa } from './hud/Targa';
 import { Scheda } from './hud/Scheda';
 import { TeamSheet } from './hud/TeamSheet';
 import { Duel } from './hud/Duel';
-import { VictoryBoard } from './hud/VictoryBoard';
+import { VictoryBoard, type TableRecord } from './hud/VictoryBoard';
 import { Sheet } from './hud/Sheet';
 import { FullscreenControl, NetLine, NowPlayingBadge, SystemCorner, Ticker } from './hud/Chrome';
 import { Settings, type GraphicsHost } from './hud/Settings';
+import type { Desk } from './hud/Desk';
+import { previewLine } from '../game/CpuOpponent';
 import { TitleMenu, type TitleCue } from './hud/TitleMenu';
 import { Tether } from './spatial/Tether';
 import { isCalm } from './hud/motion';
@@ -82,6 +85,7 @@ export interface HudHandlers {
   /** Pointer entered (index) / left (null) a dossier column. */
   slotHover(i: number | null): void;
   pause?(settings?: boolean): void;
+  register?(): void;
 }
 
 const noop = () => {};
@@ -178,7 +182,10 @@ export class HUDController {
     return this.victoryBoard.el.inert;
   }
 
-  private onlineRoom: string | null = null;
+  private deskBoard?: BoardState;
+  private duelRule?: { text: string; color:string };
+  private duelNote?: string;
+  private onlineRoom: OnlineSession | null = null;
   private soundingIcon: keyof typeof TITLE_SOUNDS | null = null;
   private iconDue: number | null = null;
   private iconVoice: Voice | null = null;
@@ -271,7 +278,7 @@ export class HUDController {
     this.titleMenu = new TitleMenu(
       {
         onStart: (m) => this.handlers.start(m),
-        onFormats: () => this.handlers.formats?.(),
+        onLocal: () => this.handlers.formats?.(),
         onOnline: () => this.handlers.online(),
         onGallery: () => this.handlers.gallery(),
         onManual: (open) => this.audio.play(open ? 'ui_panel_open' : 'ui_panel_close', { volume: 0.72, rate: 1.1 }),
@@ -283,7 +290,7 @@ export class HUDController {
       () => this.click(),
     );
 
-    this.lobby = new OnlineLobby(this.titleMenu.el, () => this.click());
+    this.lobby = new OnlineLobby(this.titleMenu, () => this.click());
 
     this.gallery = new Gallery(
       () => this.handlers.galleryClose(),
@@ -454,6 +461,10 @@ export class HUDController {
       inst.setBoard({ mode: 'attract', seats: [idle, idle], counter: '', cells: [], rule: null, title: this.boardTitle, event: null }, animate);
       return;
     }
+    if (this.deskBoard) {
+      inst.setBoard({ ...this.deskBoard, event:this.boardEvent ?? this.deskBoard.event },animate);
+      return;
+    }
     const now = this.standing(gs);
     const duel = now.phase === 'SHOWDOWN' || now.phase === 'SUDDEN_DEATH';
     const final = now.phase === 'VICTORY';
@@ -491,9 +502,9 @@ export class HUDController {
         seats: [seat(0), seat(1)],
         counter,
         cells,
-        rule: def.id === 'standard' ? null : { text: MOD_WORDS[def.id], color: def.color },
+        rule: this.duelRule ?? (def.id === 'standard' ? null : { text: MOD_WORDS[def.id], color: def.color }),
         title: this.boardTitle,
-        event: this.boardEvent,
+        event: this.boardEvent ?? (this.duelNote ? {text:this.duelNote, color:GOLD} : null),
       },
       animate,
     );
@@ -527,6 +538,10 @@ export class HUDController {
 
   private toggleTeamSheet(focus?: PlayerId): void {
     if (!this.gs || this.gs.phase === 'VICTORY') return;
+    if (this.deskBoard && !this.gs.players.some(p => p.team.some(Boolean))) {
+      this.handlers.register?.();
+      return;
+    }
     const opened = this.teamSheet.toggle(this.gs, this.roundResults.length, focus);
     this.masthead.setTeamOpen(opened);
     this.scheda.setSuppressed(opened);
@@ -629,10 +644,62 @@ export class HUDController {
   }
 
   /** The same two instruments serve the classic game and the alternative table rules. */
-  get formatDeck() { return this.instruments?.deck; }
+  get roomRail() { return this.hasDeck ? this.instruments?.board.rail : undefined; }
+  get hasDeck(): boolean { return this.root.dataset.instruments === '1'; }
+  get consoleEl(): HTMLElement { return this.scheda.el; }
 
-  formatBoard(state: import('./instruments/Backboard').BoardState, announcement?: string): void {
-    this.instruments?.setBoard(state);
+  tableDecision(gs: GameState, desk: Desk): void {
+    this.gs = gs;
+    if (this.teamSheet.isOpen) this.closeTeamSheet();
+    this.staged = null;
+    this.syncMasthead();
+    this.sysCorner.setMode('menu');
+    this.tether.clear();
+    this.table?.highlightCategory(null);
+    const c = desk.focus;
+    const previews = gs.player(desk.seat).team.map((item, slot) => {
+      if (!c || item || !desk.categories || !desk.keys[slot]) return null;
+      const { line, synergyDelta } = previewLine(gs, desk.seat, slot, c);
+      return { line, slot, synergyDelta };
+    });
+    this.scheda.showDesk(desk, gs, previews);
+  }
+
+  tableKey(key: string): boolean { return this.scheda.deskKey(key); }
+
+  tableCinema(): void {
+    this.victoryBoard.hide(true);
+    this.deskBoard = this.duelRule = this.duelNote = undefined;
+    this.tether.clear();
+    this.table?.highlightCategory(null);
+    this.scheda.hide(true);
+  }
+
+  /** Use the public score *before* a blow. The shared duel adds its points
+   * only on impact, including doubled wagers and a replay half-way through. */
+  tableRounds(gs: GameState, names: [string, string], scores: [number, number], r: RoundResult, text: string, color: string): void {
+    this.duelRule = { text, color };
+    this.boardTimer?.kill();
+    this.boardTitle = null;
+    this.showdownStart(gs);
+    this.tableRound(names,scores,r);
+  }
+
+  tableRound(names: [string, string], scores: [number, number], r: RoundResult, note?: string): void {
+    if (!this.gs) return;
+    this.duelNote = note;
+    const score: [number, number] = [...scores];
+    if (r.winner !== null) score[r.winner] = Math.max(0, score[r.winner] - r.points);
+    this.staged = {phase:'SHOWDOWN', score, winner:null};
+    this.gs.player(0).name = names[0];
+    this.gs.player(1).name = names[1];
+    this.syncMasthead();
+    this.syncBoard();
+  }
+
+  formatBoard(state: BoardState, announcement?: string): void {
+    this.deskBoard = state;
+    this.syncBoard();
     if (announcement) this.live.polite(announcement);
   }
 
@@ -695,6 +762,7 @@ export class HUDController {
   hideMatch(): void {
     this.settings.close();
     this.gs = null;
+    this.deskBoard = this.duelRule = this.duelNote = undefined;
     this.staged = null;
     this.lastChar = null;
     this.lastPreviews = [];
@@ -760,9 +828,17 @@ export class HUDController {
     return this.sheet.showModifier(def, seed, this.masthead.modEl());
   }
 
-  confirmQuit(settings = false): Promise<boolean> {
+  get isBlocking(): boolean { return this.sheet.isBlocking; }
+
+  showRecord(page: HTMLElement, close: () => void): void {
+    this.closeTeamSheet();
+    this.sheet.showRecord(page,close);
+  }
+  closeRecord(): void { this.sheet.closeRecord(); }
+
+  confirmQuit(settings = false, options?: import('./hud/Sheet').PauseOptions): Promise<boolean> {
     if (settings) return new Promise((resolve) => this.settings.open(() => resolve(false)));
-    return this.sheet.confirmQuit(this.onlineRoom !== null);
+    return this.sheet.confirmQuit(this.onlineRoom, options);
   }
 
   revealStart(c: CharacterEntry, p: PlayerId, gs: GameState): void {
@@ -991,7 +1067,7 @@ export class HUDController {
     else this.live.assertive(`${word}: vince ${r.characters[r.winner].name}`);
   }
 
-  /** The word written above the duel has been read, and the frame now belongs to who won: it goes out. */
+  /** Clear the space above the two slabs once the count is read. */
   hushWord(): void {
     this.lightType?.hide(0.35);
   }
@@ -1054,19 +1130,43 @@ export class HUDController {
     this.live.assertive(`Vince ${gs.player(s.winner).name}, ${s.scores[0]} a ${s.scores[1]}`);
   }
 
-  rematchState(st: { mine: boolean; theirs: boolean; left: boolean; name: string }): void {
+  tableVictory(summary: MatchSummary | null, gs: GameState, record: TableRecord): void {
+    this.tableCinema();
+    this.sysCorner.setMode('menu');
+    this.staged = null;
+    this.gs = gs;
+    this.targa.clear();
+    this.duel.clear();
+    this.lightType?.hide(.3);
+    this.victoryBoard.present(summary, gs, record);
+    this.live.assertive(record.title + ' · ' + record.detail);
+  }
+
+  roomVote(action?: () => void, count = 0, seats = 0, mine = false, busy = false): void {
+    this.victoryBoard.roomVote(action, count, seats, mine, busy);
+  }
+
+  tableVote(label:string, message:string, voted:boolean, closed:boolean): void {
+    this.victoryBoard.tableVote(label,message,voted,closed);
+  }
+
+  rematchState(st: { mine: boolean; theirs: boolean; left: boolean; name: string; blocked: boolean; cancel: boolean }): void {
     this.victoryBoard.rematchState(st);
   }
 
   /* ──────────────────────────────────────────────────────────────
      Online status & system alerts
      ────────────────────────────────────────────────────────────── */
-  setOnline(room: string | null): void {
+  setOnline(room: OnlineSession | null): void {
     this.onlineRoom = room;
     if (!room) {
       this.localSeat = null;
       this.netLine.hide();
     }
+  }
+
+  roomConnected(code: string, seats: number): void {
+    this.netStatus(`Stanza ${code} · ${seats}/${seats}`, 'ok');
   }
 
   netStatus(text: string, tone: 'ok' | 'warn' | 'bad', side?: 'me' | 'opp'): void {
@@ -1129,7 +1229,7 @@ export class HUDController {
       const t = this.titleMenu.el.classList;
       inst.frame({
         menu: this.titleMenu.items,
-        titleOn: !t.contains('va-hidden') && !t.contains('is-exiting') && !t.contains('va-title--lobby'),
+        titleOn: !t.contains('va-hidden') && !t.contains('is-exiting'),
         boardOn: t.contains('va-hidden') && this.root.dataset.gallery !== '1' && !this.root.dataset.vault,
         active,
         aside: this.root.dataset.inspect === '1' || this.root.dataset.cinema === '1' || this.root.dataset.gallery === '1' || !!this.root.dataset.vault,

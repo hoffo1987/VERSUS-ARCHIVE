@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import type { DirectorDeps } from '../../../game/MatchDirector';
+import type { DirectorDeps, MatchDirector } from '../../../game/MatchDirector';
 import type { Slab } from '../../../engine/SlabFactory';
 import type { Card } from '../../../game/modes/match';
 import { PEDESTAL, PLAYER_COLORS, tablePan, type PlayerId } from '../../../engine/layout';
@@ -52,6 +52,7 @@ export interface Plate {
   flight?: Flight;
   /** The slab is on its way to its well, in pieces: the mount is already there. */
   pouring?: boolean;
+  throw?: AbortController;
   hover: number;
   disposed: boolean;
 }
@@ -70,6 +71,9 @@ const along = new T.Vector3();
  * the destination, never the object or the texture. */
 export class Plates {
   private live = new Map<string, Plate>();
+  private readonly queue = new Map<Plate, { card: Card; start: number }>();
+  private readonly rack = new Map<Card,Slab>();
+  private printing = 0;
   private clock = 0;
   private lift?: Plate;
   private drag?: Plate;
@@ -84,13 +88,61 @@ export class Plates {
   private leaving: Plate[] = [];
   private dealt = 0;
 
-  constructor(private readonly d: DirectorDeps, private readonly seals: Seals) {}
+  constructor(private readonly d: DirectorDeps, private readonly director: MatchDirector, private readonly seals: Seals) {}
 
   get(key: string) { return this.live.get(key); }
   get dockingTeam() {
-    for (const item of this.live.values()) if (item.piece.well && (item.flight || item.pouring)) return true;
+    for (const item of this.live.values()) if (item.piece.well && (item.flight || item.pouring || item.throw)) return true;
     return false;
   }
+  get seated() {
+    return [...this.live.values()].flatMap(item =>
+      item.piece.well && item.slab && item.group.visible ? [item.slab] : []);
+  }
+
+  /** Transfer the exact slab under the camera into a facing or into a hand.
+   * Keep the same portrait, gilt, prepared footer and material uniforms. */
+  receive(card: Card, slab: Slab, key = 'entrance') {
+    const old = this.live.get(key);
+    if (old) this.remove(old);
+    killSlabTweens(slab);
+    const group = new T.Group();
+    group.name = 'Lastra · ' + card.id;
+    this.d.sm.slabRoot.add(group);
+    if (slab.group.parent !== this.d.sm.slabRoot) this.d.sm.slabRoot.attach(slab.group);
+    group.position.copy(slab.group.position);
+    group.quaternion.copy(slab.group.quaternion);
+    group.scale.copy(slab.group.scale);
+    group.add(slab.group);
+    slab.group.position.setScalar(0);
+    slab.group.quaternion.identity();
+    slab.group.scale.setScalar(1);
+    slab.group.visible = true;
+    slab.body.position.setScalar(0);
+    slab.body.rotation.set(0,0,0);
+    slab.body.scale.setScalar(1);
+    slab.dim.value = 0;
+    const piece = { card, key, at:group.position.clone(), q:group.quaternion.clone(), size:group.scale.x };
+    this.live.set(key,{ group, piece, slab, hover:0, disposed:false });
+    group.visible = false;
+  }
+
+  take(key: string, c: Card) {
+    const item = this.live.get(key);
+    if (!item) return;
+    if (item.pouring) landCard(item.slab!);
+    if (!item.slab || item.piece.card !== c) { item.group.visible = false; return; }
+    this.live.delete(key);
+    const slab = item.slab;
+    this.uncover(item);
+    this.d.sm.slabRoot.attach(slab.group);
+    item.slab = undefined;
+    this.remove(item);
+    slab.dim.value = 0;
+    slab.caseLight.value = .6;
+    return slab;
+  }
+
   /** Hand the real piece to InspectController, under the same unscaled root
    * used in classic play. Its own mount can finish travelling while it's up. */
   borrow(c: Card, preferred?: string) {
@@ -146,22 +198,11 @@ export class Plates {
         item.cover.visible = true;
       } else item.cover = this.seals.cover();
       group.add(item.cover);
-      const start = this.clock;
-      // A late completion after handover can never enter the room.
-      void this.d.factory.createReady(c).then(slab => {
-        if (item.disposed) { slab.dispose(); return; }
-        item.slab = slab;
-        slab.setSealed(!item.piece.publicScore);
-        group.add(slab.group);
-        if (isCalm() || !item.opening && (this.clock-start < .085 || !item.piece.hand)) this.uncover(item);
-        else {
-          slab.group.visible = false;
-          item.reveal = 0;
-        }
-        if (!isCalm() && item.piece.hand) slab.sweep(.52,.92);
-      }).catch(e => {
-        if (!item.disposed) console.warn('[Tavolo] Impossibile preparare la lastra',e);
-      });
+      const cached = this.rack.get(c);
+      if (cached) {
+        this.rack.delete(c);
+        this.mount(item,cached,this.clock);
+      } else this.queue.set(item,{card:c,start:this.clock});
     }
     if (!packet) {
       group.scale.setScalar(piece.size);
@@ -169,6 +210,65 @@ export class Plates {
       group.quaternion.copy(piece.q);
     }
     return item;
+  }
+
+  /** WebGPU serialises precompiles. A seat can change twice while a single
+   * portrait is decoding, so only submit work for mounts still on the table.
+   * Deal the hand first. A full rail can never queue fourteen old compiles
+   * ahead of the next lot, especially during reconnect or a fast replay. */
+  private printNext() {
+    if (!this.queue.size || this.printing >= 4) return;
+    const jobs = [...this.queue].sort(([a],[b]) => Number(!!b.piece.hand) - Number(!!a.piece.hand));
+    for (const [item, job] of jobs) {
+      if (this.printing >= 4) break;
+      this.queue.delete(item);
+      this.printing++;
+      void this.d.factory.createReady(job.card).then(slab => {
+        if (item.disposed) { slab.dispose(); return; }
+        this.mount(item,slab,job.start);
+      }).catch(e => {
+        if (!item.disposed) console.warn('[Tavolo] Impossibile preparare la lastra',e);
+      }).finally(() => { this.printing--; });
+    }
+  }
+
+  private mount(item: Plate, slab: Slab, start: number) {
+    item.slab = slab;
+    slab.setSealed(!item.piece.publicScore);
+    item.group.add(slab.group);
+    if (isCalm() || !item.opening && (this.clock-start < .085 || !item.piece.hand)) this.uncover(item);
+    else {
+      slab.group.visible = false;
+      item.reveal = 0;
+    }
+    if (!isCalm() && item.piece.hand) slab.sweep(.52,.92);
+  }
+
+  /** Only publicly placed cards can return to this rack. Keep one recently
+   * viewed team between bids; a private hand never enters the rack. */
+  private storePublic(card: Card, slab: Slab) {
+    slab.group.removeFromParent();
+    slab.group.position.setScalar(0);
+    slab.group.quaternion.identity();
+    slab.group.scale.setScalar(1);
+    slab.group.visible = true;
+    slab.body.position.setScalar(0);
+    slab.body.rotation.set(0,0,0);
+    slab.body.scale.setScalar(1);
+    slab.dim.value = 0;
+    this.rack.get(card)?.dispose();
+    this.rack.delete(card);
+    this.rack.set(card,slab);
+    if (this.rack.size > 7) {
+      const first = this.rack.keys().next().value!;
+      this.rack.get(first)!.dispose();
+      this.rack.delete(first);
+    }
+  }
+
+  private clearRack() {
+    for (const slab of this.rack.values()) slab.dispose();
+    this.rack.clear();
   }
 
   private uncover(item: Plate) {
@@ -182,13 +282,18 @@ export class Plates {
     }
   }
 
-  private remove(item: Plate) {
+  private remove(item: Plate, rotate = false) {
+    this.queue.delete(item);
     item.disposed = true;
+    item.throw?.abort();
+    physics.release(item.group);
     item.group.removeFromParent();
     if (item.slab) {
       landCard(item.slab);
       killSlabTweens(item.slab);
-      item.slab.dispose();
+      if (rotate && item.piece.well && item.piece.card && item.slab.group.parent === item.group)
+        this.storePublic(item.piece.card,item.slab);
+      else item.slab.dispose();
     }
   }
 
@@ -214,6 +319,8 @@ export class Plates {
     const [player,slot] = end.well!;
     sm.slabRoot.attach(slab.group);
     this.light(slab,end,0);
+    this.d.factory.primeFooter(slab);
+    sm.slots[player][slot]!.occupied = true;
     const home = () => {
       group.add(slab.group);
       slab.group.position.set(0,0,0);
@@ -225,7 +332,7 @@ export class Plates {
       mark: PLAYER_COLORS[player], near: true,
       onLand: () => {
         docked = true;
-        this.land(item,true);
+        if (!item.disposed && end.card) this.director.landed(slab,end.card,player,slot);
       },
       onRest: () => {
         item.pouring = false;
@@ -258,6 +365,9 @@ export class Plates {
     item.piece = end;
     item.slab?.setSealed(!end.publicScore);
     if (!fresh && !different && !immediate && item !== this.drag) return;
+    item.throw?.abort();
+    item.throw = undefined;
+    physics.release(g);
     // (without motion whoever comes here has docked already)
     // the well it leaves opens, and so does the one it is bound for: the card it held has just gone
     if (!wasDocked && !fresh && !immediate) for (const well of [last.well, end.well]) if (well) this.d.sm.slots[well[0]][well[1]]!.release();
@@ -279,6 +389,20 @@ export class Plates {
       this.docking = true;
       return;
     }
+    // where it cannot come apart it is thrown whole, as in the classic draft
+    if (landing && !immediate && !crossing && item.slab && end.well && end.card && !item.opening) {
+      this.uncover(item);
+      const [p,i] = end.well;
+      item.flight = undefined;
+      const shot = item.throw = new AbortController();
+      this.d.factory.primeFooter(item.slab);
+      const anchor = this.d.sm.slots[p][i]!;
+      anchor.occupied = true;
+      anchor.flare(1.14, .37);
+      void this.director.placeSlab(item.slab, end.card, p, i, g, shot.signal, last.well?.[1])
+        .finally(() => { if (item.throw === shot) item.throw = undefined; });
+      return;
+    }
     const length = immediate ? 0 : dealt ? DEAL.length : fresh ? .4 : landing ? .55 : end.key === last.key ? .255 : .465;
     item.flight = {
       at: g.position.clone(), q: g.quaternion.clone(), size: g.scale.x, end,
@@ -296,8 +420,10 @@ export class Plates {
     if (!length) this.tick(item,0,true);
   }
 
-  /** `kept`: whatever leaves the table belongs to somebody, and nothing goes back to the archive (an auction). */
-  set(pieces: Piece[], instant: boolean, pending = false, kept = false) {
+  /** `rotate`: public cards leaving the table wait in the rack. `kept`: whatever leaves the table belongs to somebody,
+   * and nothing goes back to the archive (an auction). */
+  set(pieces: Piece[], instant: boolean, pending = false, rotate = false, kept = false) {
+    if (!rotate && this.rack.size) this.clearRack();
     this.pending = pending;
     this.docking = false;
     this.dealt = 0;
@@ -342,7 +468,7 @@ export class Plates {
     const placed = new Set(pieces.flatMap(p => p.card && !p.key.startsWith('rack') ? [p.card] : []));
     for (const i of old) {
       const twin = !!i.piece.card && placed.has(i.piece.card);
-      if (instant || kept || twin || isCalm() || i.piece.well || !i.group.visible) this.remove(i);
+      if (instant || kept || rotate || twin || isCalm() || i.piece.well || !i.group.visible) this.remove(i,rotate);
       else this.dismiss(i);
     }
     this.live = next;
@@ -410,6 +536,7 @@ export class Plates {
     item.hover = calm ? Number(selected) : T.MathUtils.damp(item.hover,Number(selected),15,dt);
     const h = item.hover;
     if (slab && (slab.group.parent === g || item.pouring)) this.light(slab,p,h);
+    if (item.throw) return;
     if (this.drag === item || this.pending && this.dropped === item) {
       g.position.lerp(this.held,calm ? 1 : 1-Math.exp(-dt*38));
       g.scale.setScalar(T.MathUtils.damp(g.scale.x,1.09,21,dt));
@@ -452,6 +579,7 @@ export class Plates {
   frame(dt: number) {
     const calm = isCalm();
     this.clock += dt;
+    this.printNext();
     for (const item of this.live.values()) this.tick(item,dt,calm);
     for (const item of this.leaving) this.tick(item,dt,calm);
     if (this.leaving.some(i => !i.flight)) this.gone(i => !i.flight);
@@ -462,20 +590,15 @@ export class Plates {
     this.leaving = this.leaving.filter(i => !i.disposed);
   }
 
-  /** Somebody else shows this card from now on, wherever it was on its way to. */
-  hide(key: string) {
-    const item = this.live.get(key);
-    if (!item) return;
-    if (item.pouring) landCard(item.slab!);
-    item.flight = undefined;
-    item.group.visible = false;
-  }
-
   /** `land`: whoever is still in the air is put down at once. Otherwise they finish their flight. */
   visible(on: boolean, land = true) {
     if (!on) this.gone();
     for (const item of this.live.values()) {
-      if (!on && land && item.pouring) landCard(item.slab!);
+      if (!on && land) {
+        if (item.pouring) landCard(item.slab!);
+        item.throw?.abort();
+        item.throw = undefined;
+      }
       item.group.visible = on;
     }
   }
@@ -485,6 +608,7 @@ export class Plates {
     this.gone();
     for (const item of this.live.values()) this.remove(item);
     this.live.clear();
+    this.clearRack();
     this.drag = this.lift = this.dropped = undefined;
   }
 }

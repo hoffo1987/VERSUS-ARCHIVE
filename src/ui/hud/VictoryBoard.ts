@@ -1,3 +1,4 @@
+import type { Order } from './Desk';
 import { PLAYER_COLORS } from '../../engine/layout';
 import type { GameState } from '../../game/GameState';
 import type { Accolade, MatchSummary } from '../../game/types';
@@ -19,6 +20,15 @@ function nextVerbale(): string {
     /* private mode: the number just stays 1 */
   }
   return String(n).padStart(4, '0');
+}
+
+export interface TableRecord {
+  title: string;
+  detail: string;
+  seal: string;
+  /** A party awards places instead of seven head-to-head categories. */
+  places?: { name:string; points:number; winner:boolean; detail?:string }[];
+  controls: Order[];
 }
 
 interface RoundCell {
@@ -48,6 +58,12 @@ export class VictoryBoard {
   private readonly rematchBtn: HTMLButtonElement;
   private readonly rematchLabel: HTMLSpanElement;
   private readonly titleBtn: HTMLButtonElement;
+  private readonly roomKey = h('button','va-key va-key--ink va-hidden', {
+    type:'button', 'data-next-game':'', title:'Tornate tutti in stanza e scegliete una nuova modalità',
+  },icon('grid'),h('span'));
+  private readonly places = h('div', 'va-victory__places va-hidden');
+  private readonly extras = h('div', 'va-victory__more va-hidden');
+  private readonly subtitle = h('div', 'va-victory__detail va-hidden');
 
   constructor(
     private readonly onRematch: () => void,
@@ -103,15 +119,28 @@ export class VictoryBoard {
       this.band,
       score,
       strip,
+      this.places,
+      this.subtitle,
       this.awardsWrap,
       this.rematchLine,
-      h('div', 'va-victory__actions', null, this.rematchBtn, this.titleBtn),
+      h('div', 'va-victory__actions', null, this.rematchBtn, this.titleBtn, this.extras, this.roomKey),
     );
     this.el = h('div', 'va-victory va-hidden', { role: 'group', 'aria-hidden': 'true', 'data-interactive': '' }, this.card);
     this.el.inert = true;
   }
 
+  roomVote(action?: () => void, count = 0, seats = 0, mine = false, busy = false): void {
+    this.el.toggleAttribute('data-next',!!action);
+    flag(this.roomKey, 'va-hidden', !action);
+    this.roomKey.onclick = action ?? null;
+    this.roomKey.disabled = busy;
+    this.roomKey.setAttribute('aria-pressed',String(mine));
+    setText(this.roomKey.querySelector('span')!, (mine ? 'Annulla cambio' : 'Cambia modalità') +
+      (count ? ' · ' + count + '/' + seats : ''));
+  }
+
   hide(immediate = true): void {
+    this.roomVote();
     this.rematchBtn.disabled = false;
     setText(this.rematchLabel, 'Rivincita');
     setText(this.rematchLine, '');
@@ -119,25 +148,56 @@ export class VictoryBoard {
     void dismiss(this.el, 'fade', { immediate, duration: 180 });
   }
 
-  present(s: MatchSummary, gs: GameState): void {
-    const w = gs.player(s.winner);
-    setVar(this.el, '--pc', PLAYER_COLORS[s.winner]);
-    flag(this.el, 'is-p1', s.winner === 0);
-    flag(this.el, 'is-p2', s.winner === 1);
+  present(s: MatchSummary | null, gs: GameState, record?: TableRecord): void {
+    const winner = s?.winner ?? 0;
+    const w = gs.player(winner);
+    const list = record?.places;
+    this.el.toggleAttribute('data-rules',!!record);
+    this.el.toggleAttribute('data-places',!!list);
+    const strip = this.cells[0]!.el.parentElement!;
+    flag(strip,'va-hidden',!!list);
+    flag(this.places,'va-hidden',!list);
+    flag(this.subtitle,'va-hidden',!record || !!s?.mvp || !!s?.clutch);
+    setText(this.subtitle, record?.detail ?? '');
+    flag(this.extras,'va-hidden',!record);
+    this.extras.replaceChildren();
+    this.places.replaceChildren();
+    this.rematchBtn.removeAttribute('data-mx');
+    if (record) {
+      this.rematchBtn.dataset.mx = 'again';
+      for (const key of record.controls) {
+        if (key.id === 'again') continue;
+        const el = h('button', 'va-key va-key--ink', {type:'button', 'data-mx':key.id, title:key.label}, icon(key.icon),h('span','', {text:key.label}));
+        el.onclick = () => { el.blur(); key.run(); };
+        this.extras.append(el);
+      }
+    }
+    if (list) {
+      for (const [i,row] of list.entries()) {
+        const name = h('b','',{text:row.name});
+        this.places.append(h('div', 'va-victory__place' + (row.winner ? ' is-winner' : ''), { title:row.name + ' · ' + row.points },
+          row.winner ? icon('trophy') : h('i','va-num',{text:String(i+1)}),name,
+          row.detail ? h('small','',{text:row.detail}) : null, h('strong','va-num',{text:String(row.points)})));
+      }
+    }
+    setVar(this.el, '--pc', PLAYER_COLORS[winner]);
+    flag(this.el, 'is-p1', winner === 0);
+    flag(this.el, 'is-p2', winner === 1);
 
-    this.bandGlyph.replaceChildren(playerGlyph(s.winner));
-    prepareText(this.bandName, `Vince ${w.name}`, FIT.line);
-    const note = s.suddenDeath ? (s.suddenDeath.coin ? 'Decisa dalla moneta' : 'Decisa allo spareggio') : '';
+    this.bandGlyph.replaceChildren(playerGlyph(winner));
+    const title = record?.title ?? `Vince ${w.name}`;
+    prepareText(this.bandName, title, FIT.line);
+    const note = s?.suddenDeath ? (s.suddenDeath.coin ? 'Decisa dalla moneta' : 'Decisa allo spareggio') : '';
     setText(this.bandNote, note);
     flag(this.bandNote, 'va-hidden', !note);
-    this.el.setAttribute('aria-label', `Vince ${w.name}, ${s.scores[0]} a ${s.scores[1]}${note ? '. ' + note : ''}`);
+    this.el.setAttribute('aria-label', record ? title + ' · ' + record.detail : `Vince ${w.name}, ${s!.scores[0]} a ${s!.scores[1]}${note ? '. ' + note : ''}`);
 
     // the archive registers the result: CAMPIONE inked in the winner's colour, with this table's match number
     ensureInkDefs();
-    setVar(this.champ, '--ink', PLAYER_COLORS[s.winner]);
-    this.champ.replaceChildren(inkBody('CAMPIONE', `verbale nº ${nextVerbale()}`));
+    setVar(this.champ, '--ink', PLAYER_COLORS[winner]);
+    this.champ.replaceChildren(inkBody(record?.seal ?? 'CAMPIONE', `verbale nº ${nextVerbale()}`));
 
-    s.rounds.forEach((r, i) => {
+    s?.rounds.forEach((r, i) => {
       const cell = this.cells[i];
       if (!cell) return;
       flag(cell.el, 'is-p1', r.winner === 0);
@@ -170,8 +230,8 @@ export class VictoryBoard {
         ),
       );
     };
-    mkAward(s.mvp, 'mvp');
-    mkAward(s.clutch, 'clutch');
+    mkAward(s?.mvp ?? null, 'mvp');
+    mkAward(s?.clutch ?? null, 'clutch');
     this.awardsWrap.replaceChildren(...awards);
     flag(this.awardsWrap, 'va-hidden', awards.length === 0);
 
@@ -181,7 +241,7 @@ export class VictoryBoard {
     flag(this.rematchLine, 'va-hidden', true);
 
     present(this.el, 'fade', { duration: 220, force: true });
-    for (const [i, a] of [s.mvp, s.clutch].filter((x): x is Accolade => !!x).entries()) {
+    for (const [i, a] of [s?.mvp ?? null, s?.clutch ?? null].filter((x): x is Accolade => !!x).entries()) {
       const el = awards[i]?.querySelector<HTMLElement>('.va-award__name');
       if (el) prepareText(el, a.character.name, { ...FIT.heading, short: a.character.short });
     }
@@ -204,9 +264,10 @@ export class VictoryBoard {
         ],
         { duration: 280, delay: 620, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)', fill: 'backwards' },
       );
-      staggerIn(this.cells.map((c) => c.el), { y: 12, duration: 300, step: 30, delay: 320 });
+      staggerIn(list ? Array.from(this.places.children) as HTMLElement[] : this.cells.map((c) => c.el), { y: 12, duration: 300, step: 30, delay: 320 });
       staggerIn(awards, { y: 10, duration: 320, step: 60, delay: 520 });
     }
+    if (!s) return;
     if (!isCalm() && this.band.offsetWidth) {
       this.band.animate([{ transform: 'scaleX(0.6)', opacity: 0 }, { transform: 'scaleX(1)', opacity: 1 }], {
         duration: 420,
@@ -216,7 +277,7 @@ export class VictoryBoard {
       });
       countUp(this.scoreA, s.scores[0], { duration: 0.7, delay: 0.25 });
       countUp(this.scoreB, s.scores[1], { duration: 0.7, delay: 0.25 });
-      const winEl = s.winner === 0 ? this.scoreA : this.scoreB;
+      const winEl = winner === 0 ? this.scoreA : this.scoreB;
       window.setTimeout(() => pulseNum(winEl, { scale: 1.25, y: -6, duration: 360 }), 1000);
     } else {
       setText(this.scoreA, String(s.scores[0]));
@@ -224,9 +285,17 @@ export class VictoryBoard {
     }
   }
 
-  rematchState(st: { mine: boolean; theirs: boolean; left: boolean; name: string }): void {
-    this.rematchBtn.disabled = st.mine || st.left;
-    setText(this.rematchLabel, st.left ? 'Rivincita' : st.mine ? 'In attesa…' : st.theirs ? 'Accetta la rivincita' : 'Rivincita');
+  tableVote(label:string, message:string, disabled:boolean, closed:boolean): void {
+    this.rematchBtn.disabled = disabled || closed;
+    setText(this.rematchLabel,label);
+    setText(this.rematchLine,message);
+    flag(this.rematchLine,'va-hidden',!message);
+    flag(this.rematchLine,'is-bad',closed);
+  }
+
+  rematchState(st: { mine: boolean; theirs: boolean; left: boolean; name: string; blocked: boolean; cancel: boolean }): void {
+    this.rematchBtn.disabled = st.left || st.blocked || (st.mine && !st.cancel);
+    setText(this.rematchLabel, st.left ? 'Rivincita' : st.mine ? (st.cancel ? 'Annulla voto' : 'In attesa…') : st.theirs ? 'Accetta la rivincita' : 'Rivincita');
     const msg = st.left
       ? `${st.name} ha lasciato la stanza`
       : st.theirs && !st.mine

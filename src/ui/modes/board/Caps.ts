@@ -53,12 +53,10 @@ export class Caps {
     this.root.add(...this.layers);
   }
 
-  mount(parent: T.Group, print: HTMLElement, width: number, depth: number, drawer: boolean) {
+  mount(parent: T.Group, print: HTMLElement, width: number, depth: number) {
     this.keys.length = 0;
     this.root.removeFromParent();
-    const keys = print.querySelectorAll<HTMLElement>(drawer
-      ? '.mt-keys > button,.mt-actions > button'
-      : '.mt-choices > button,.mt-indicators > span');
+    const keys = print.querySelectorAll<HTMLElement>('.mt-choices > button,.mt-indicators > span');
     if (!keys.length || !print.offsetWidth || !print.offsetHeight) return;
     if (keys.length > MAX) throw Error('Tastiera oltre capienza');
     const sx = width / print.offsetWidth, sz = depth / print.offsetHeight;
@@ -73,7 +71,7 @@ export class Caps {
       const w = el.offsetWidth*sx, d = el.offsetHeight*sz;
       const x = left*sx + w*.5 - width*.5, z = top*sz + d*.5 - depth*.5;
       const readOnly = !(el instanceof HTMLButtonElement);
-      const color = el.matches(':disabled') ? LOCKED : el.classList.contains('mt-key') ? IVORY :
+      const color = el.matches(':disabled') ? LOCKED :
         el.classList.contains('mx-primary') ? GOLD : el.classList.contains('is-link') || el.dataset.ink==='good' ? MINT : DARK;
       this.keys.push({ el,x,z,w,d,color,readOnly,amount:0,hot:false });
       this.set(this.base,i,x,.018,z,w+.023,d+.024,BASE);

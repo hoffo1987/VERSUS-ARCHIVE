@@ -1,4 +1,4 @@
-import type { LogEntry, Peers, RoomMeta, StoredEntry } from '../../src/net/protocol.js';
+import type { LogEntry, Peers, RoomMeta, RulePreview, StoredEntry } from '../../src/net/protocol.js';
 
 /** Room lifetime, refreshed by every append / seat claim. */
 export const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
@@ -12,6 +12,7 @@ export const PRESENCE_TTL_MS = 75_000;
 export type RoomEvent =
   | { e: 'entry'; seq: number; entry: StoredEntry }
   | { e: 'presence' }
+  | { e: 'preview'; choice: RulePreview }
   /** a seat was bound by connection `conn`: older sockets of that seat close themselves */
   | { e: 'claim'; seat: number; conn: string };
 

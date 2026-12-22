@@ -41,16 +41,19 @@ export type GameAction =
    * seed as matchSeed(room seed, match index) and let the previous winner draw first, so no player
    * ever chooses a seed.
    */
-  | { t: 'rematch' };
+  | { t: 'rematch' }
+  | { t: 'withdraw' };
 
 /**
  * Body of a log entry.
  * - `act`  — a game action; strictly ordered (compare-and-append on the room's action counter).
  * - `turn` — a table action, including the epoch and decision shared by simultaneous voters.
+ * - `lobby` / `start` — unanimous return to the drawers and host selection, without releasing seats.
  * - `sync` — "after my first `n` actions-log entries the state hashes to `h`": desync detection.
  * - `bye`  — the player left the room on purpose (closing the tab is detected by presence instead).
  */
-export type EntryBody = { k: 'act'; a: GameAction } | { k: 'turn'; action: TableAction } | { k: 'sync'; n: number; h: string } | { k: 'bye' };
+export type RoomCommand = { k: 'lobby'; after: number; yes: boolean } | { k: 'start'; after: number; table?: TableOptions };
+export type EntryBody = RoomCommand | { k: 'act'; a: GameAction } | { k: 'turn'; action: TableAction } | { k: 'sync'; n: number; h: string } | { k: 'bye' };
 
 /** A log entry as stored by the relay: who, when, the client's idempotency id, and the body. */
 export interface StoredEntry {
@@ -78,10 +81,16 @@ export interface RoomMeta {
 }
 
 /* ── client → relay ───────────────────────────────────────────────────────── */
+/** The physical drawer currently selected by the host. This is transient:
+ * browsing the collection must not consume a turn, log space, or change the seed. */
+export type RulePreview = { type: 'preview'; after: number; table?: TableOptions };
+
 export type ClientMsg =
+  | RulePreview
   /** open a new room and take seat 0; the relay picks the seed so neither player controls the deck */
   | { type: 'create'; v: number; name: string; table?: TableOptions }
-  | { type: 'join'; v: number; room: string; name: string; table?: boolean }
+  /** Current clients accept every room. Legacy clients request one log type explicitly. */
+  | { type: 'join'; v: number; room: string; name: string; table?: boolean | 'auto' }
   /** resume a seat with its token; the relay replays the log from `since` */
   | { type: 'hello'; v: number; room: string; token: string; since: number }
   /**
@@ -103,8 +112,9 @@ export type ErrorCode =
   | 'server';
 
 export type ServerMsg =
+  | RulePreview
   /** seat bound (after create / join / hello); keep `token` to resume the seat later */
-  | { type: 'welcome'; seat: number; token: string; meta: RoomMeta; peers: Peers; acts: number; length: number }
+  | { type: 'welcome'; reselect?: boolean; seat: number; token: string; meta: RoomMeta; peers: Peers; acts: number; length: number }
   /** contiguous log entries starting at `from` (catch-up or live) */
   | { type: 'entries'; from: number; entries: LogEntry[] }
   | { type: 'ack'; cid: string; seq: number }

@@ -1,3 +1,4 @@
+import type { DecisionPanel } from '../../hud/Desk';
 import type { PlayerId } from '../../../engine/layout';
 import type { Card, Bout } from '../../../game/modes/match';
 import type { Team } from '../../../game/types';
@@ -52,15 +53,6 @@ export interface Station {
   keys?: HTMLElement[];
 }
 
-export interface Faceplate {
-  heading: string;
-  instruction: string;
-  focus?: Card;
-  controls: HTMLElement[];
-  keys?: HTMLElement[];
-  kicker?: string;
-  fields?: HTMLElement[];
-}
 
 /** When the stakes are being decided, lift both actual contenders out of
  * their wells. A returning fighter leaves only their own well empty. */
@@ -77,6 +69,7 @@ export function linksFor(s: Station) {
 }
 
 export interface Position {
+  room?: BoardState['room'];
   mode: Format;
   number: string;
   compact?: string;
@@ -91,7 +84,7 @@ export interface Position {
   stacks?: [number,number];
   boss?: string;
   progress: BoardCell[];
-  panel: Faceplate;
+  panel: DecisionPanel;
   private?: boolean;
   waiting?: boolean;
   pending?: boolean;
@@ -122,10 +115,11 @@ export function boardState(pos: Position): BoardState {
   };
   const def = CATALOG[pos.mode];
   return {
-    mode: 'draft', seats: [seat(0),seat(1)],
+    room:pos.room, mode: pos.win !== undefined ? 'final' : 'draft', seats: [seat(0),seat(1)],
     counter: pos.number, cells: pos.progress, event: null,
     rule: { text: def.name, color: def.accent },
-    title: pos.progress.length ? null : { text: pos.number, kicker: def.name, color: def.accent },
+    title: pos.win !== undefined ? { text: pos.panel.heading, kicker:def.name, color:def.accent } :
+      pos.progress.length ? null : { text: pos.number, kicker: def.name, color: def.accent },
   };
 }
 

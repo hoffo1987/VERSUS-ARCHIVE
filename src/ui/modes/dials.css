@@ -16,7 +16,7 @@
 .mx-signet svg { width: 63%; height: 63%; display: block; filter: drop-shadow(0 1px 1px #090703b3); }
 .mx-manual-head { display:flex; gap:1.04em; align-items: center; }
 .mx-manual-head .mx-signet { font-size: 1.45em; }
-.mx-manual-head .mx-info { margin-top: .24em; font-weight: 660; color: var(--paper); }
+.mx-manual-head .mx-info { margin-top:.24em; font-weight:690; color:var(--ink); }
 .mx-gauge {
   position: absolute;
   left: 50%;
@@ -74,17 +74,6 @@
   box-shadow: 0 0 7px #f343155e;
 }
 .mx-stones .is-empty { background: #331e18; border-color:#896957; box-shadow: none; }
-.mx-slider {
-  appearance:none;
-  background:
-    linear-gradient(90deg,var(--gold) var(--bid,0%),#3d3a32 var(--bid,0%)) 50% 50% / 100% 4px no-repeat,
-    repeating-linear-gradient(90deg,#d6bc804d 0 1px, transparent 1px 4%) 50% 50% / 100% 14px no-repeat;
-}
-.mx-slider::-webkit-slider-thumb {
-  appearance:none; width:24px; height:24px; border: 1px solid #f0d19a; border-radius: 50%;
-  background: radial-gradient(circle,#fff6d8 10%,#73461f 17%,#251c15 32%,#8d6439 46%,#edcb90 57%,#936940 76%);
-  box-shadow: 0 3px 6px #0009;
-}
 @media (max-width: 940px) {
   .mx-gauge { display:none; }
 }

@@ -33,7 +33,7 @@ export interface TitleCallbacks {
   onStart: (mode: MatchMode) => void;
   onOnline: () => void;
   onGallery: () => void;
-  onFormats: () => void;
+  onLocal: () => void;
   onManual?: (open: boolean) => void;
   onCue?: (cue: TitleCue | null, button: HTMLButtonElement | null) => void;
 }
@@ -52,7 +52,9 @@ export class TitleMenu {
   readonly howtoEl: HTMLDivElement;
   private readonly menuItems: HTMLButtonElement[] = [];
   private readonly howtoBtn: HTMLButtonElement;
-  private readonly formatsKey: HTMLButtonElement;
+  private choose: ((index: number) => void) | null = null;
+  private labels: { name: string; caption: Node[] }[] = [];
+  readonly tabs = h('div', 'va-title__tabs va-hidden', { role: 'group', 'aria-label': 'Gruppi di modalità' });
   private readonly plaqued: readonly HTMLButtonElement[];
   private howtoOpen = false;
   private pointer: Selection | null = null;
@@ -106,6 +108,7 @@ export class TitleMenu {
       );
       btn.addEventListener('click', () => {
         btn.blur();
+        if (this.choose) return this.choose(this.menuItems.indexOf(btn));
         if (cue !== 'gallery') this.onClickSfx();
         onClick();
       });
@@ -118,9 +121,9 @@ export class TitleMenu {
       'nav',
       'va-title__menu',
       { 'aria-label': 'Modalità di gioco' },
-      mkItem('duo', 'Gioca in due', 'Stesso schermo, a turno', { 'data-mode': 'pvp' }, () => this.cb.onStart('pvp'), 'pvp', true),
+      mkItem('duo', 'In locale', 'Da 1 a 10 sullo stesso PC', { 'data-mode': 'pvp' }, () => this.cb.onLocal(), 'pvp', true),
       mkItem('chip', 'Contro la CPU', 'Una partita da solo', { 'data-mode': 'cpu' }, () => this.cb.onStart('cpu'), 'cpu'),
-      mkItem('globe', 'Online con un amico', 'Stanza con codice', { 'data-online': true }, () => this.cb.onOnline(), 'online'),
+      mkItem('globe', 'Online con amici', 'Crea o entra · 2–10 giocatori', { 'data-online': true }, () => this.cb.onOnline(), 'online'),
       mkItem('archive', 'Archivio', 'Tutti i personaggi', { 'data-gallery': true }, () => this.cb.onGallery(), 'gallery'),
     );
 
@@ -137,7 +140,7 @@ export class TitleMenu {
     this.howtoBtn = h(
       'button',
       'va-title__how va-plaque',
-      { type: 'button', 'data-howto': '', 'aria-label': 'Come si gioca: pesca, piazza, sfida' },
+      { type: 'button', 'data-howto': '', 'aria-label': 'Come si gioca · Classica e Online con amici' },
       h(
         'span',
         'va-title__how-face',
@@ -149,27 +152,25 @@ export class TitleMenu {
     );
     this.howtoBtn.addEventListener('click', () => {
       this.howtoBtn.blur();
+      if (this.choose) return this.choose(4);
       this.openHowTo();
     });
     this.watch({ button: this.howtoBtn, cue: null });
     this.footEl = h('div', 'va-title__foot', null, this.howtoBtn);
     this.plaqued = [...this.menuItems, this.howtoBtn];
 
-    const formats = this.formatsKey = h('button', 'va-formats-key', { type: 'button', 'data-formats': '', 'aria-label': 'Modalità di gioco · da 1 a 10 giocatori' },
-      h('span', 'va-formats-key__fan', { 'aria-hidden': 'true' }, ...['allin', 'king', 'box'].map((id) =>
-        h('span', '', null, h('img', '', { src: '/assets/modes/' + id + '.webp', alt: '', draggable: 'false' })))),
-      h('span', 'va-formats-key__text', null, h('small', '', null, 'VERSUS · PARTY · CO-OP · CAMPAGNA'), h('b', '', null, 'Modalità di gioco')),
-      icon('chevron'));
-    formats.addEventListener('click', () => {
-      formats.blur();
-      this.onClickSfx();
-      this.cb.onFormats();
-    });
-    this.el = h('div', 'va-title va-hidden', { 'aria-hidden': 'true' }, this.brandEl, formats, this.menuEl, this.footEl);
+    this.brandEl.append(this.tabs);
+    this.el = h('div', 'va-title va-hidden', { 'aria-hidden': 'true' }, this.brandEl, this.menuEl, this.footEl);
+    this.labels = this.plaqued.map(button => ({
+      name: this.nameOf(button).textContent!,
+      caption: Array.from(this.captionOf(button).childNodes),
+    }));
     this.el.inert = true;
 
     const card = h('div', 'va-howto__card va-plaque va-plaque--rule', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Come si gioca' });
-    card.appendChild(buildHowTo(() => this.closeHowTo()));
+    card.appendChild(buildHowTo(() => this.closeHowTo(), 'Ho capito', {
+      click: this.onClickSfx, open: () => { this.onClickSfx(); this.cb.onOnline(); },
+    }));
     this.howtoEl = h('div', 'va-howto va-hidden', { 'aria-hidden': 'true', 'data-interactive': '' }, card);
     this.howtoEl.inert = true;
     this.howtoEl.addEventListener('click', (e) => {
@@ -178,7 +179,15 @@ export class TitleMenu {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (!this.howtoOpen || e.key !== 'Escape') return;
+        if (!this.howtoOpen) return;
+        if (e.key === 'Tab') {
+          const keys = [...card.querySelectorAll<HTMLButtonElement>('button:not(.va-hidden):enabled')];
+          const i = keys.findIndex(k => k === document.activeElement);
+          e.preventDefault();
+          keys[(i + keys.length + (e.shiftKey ? -1 : 1)) % keys.length]?.focus();
+          return;
+        }
+        if (e.key !== 'Escape') return;
         e.preventDefault();
         e.stopImmediatePropagation();
         this.closeHowTo();
@@ -217,7 +226,58 @@ export class TitleMenu {
   private select(item: Selection | null): void {
     if (item === this.selected) return;
     this.selected = item;
-    this.cb.onCue?.(item?.cue ?? null, item?.button ?? null);
+    this.cb.onCue?.(this.choose ? null : item?.cue ?? null, item?.button ?? null);
+  }
+
+  private nameOf(button: HTMLButtonElement): HTMLElement {
+    return button.querySelector('.va-plaque-btn__title, .va-title__how-head > span')!;
+  }
+
+  private captionOf(button: HTMLButtonElement): HTMLElement {
+    return button.querySelector('.va-plaque-btn__sub, .va-title__steps')!;
+  }
+
+  /** Re-engrave the five physical drawers without replacing the surfaces tracked by TitlePlaques. */
+  drawers(entries: { id: string; name: string; caption: string; unavailable?: boolean }[], selected: string, choose: (index: number) => void): void {
+    this.choose = choose;
+    this.el.classList.add('va-title--lobby');
+    this.tabs.classList.remove('va-hidden');
+    this.plaqued.forEach((b, i) => {
+      const row = entries[i]!;
+      b.disabled = !!row.unavailable;
+      b.setAttribute('aria-pressed', String(row.id === selected));
+      b.setAttribute('aria-label', row.name + ', ' + row.caption);
+      if (b.dataset.format === row.id && this.captionOf(b).textContent === row.caption) return;
+      b.dataset.format = row.id;
+      const name = this.nameOf(b);
+      name.textContent = row.name;
+      const caption = this.captionOf(b);
+      caption.textContent = row.caption;
+      if (!isCalm()) for (const part of [name, caption]) part.animate(
+        [{ opacity: 0, translate: '0 -45%' }, { opacity: 1, translate: '0 0' }],
+        { duration: 230, delay: i * 31, easing: 'cubic-bezier(.15,.83,.3,1)', fill: 'backwards' });
+    });
+  }
+
+  lockDrawers(locked: boolean): void {
+    this.tabs.inert = this.menuEl.inert = this.footEl.inert = locked;
+  }
+
+  restoreDrawers(): void {
+    if (!this.choose) return;
+    this.choose = null;
+    this.lockDrawers(false);
+    this.el.classList.remove('va-title--lobby');
+    this.tabs.classList.add('va-hidden');
+    this.plaqued.forEach((b, i) => {
+      b.disabled = false;
+      delete b.dataset.format;
+      b.removeAttribute('aria-pressed');
+      b.removeAttribute('aria-label');
+      this.nameOf(b).textContent = this.labels[i]!.name;
+      this.captionOf(b).replaceChildren(...this.labels[i]!.caption);
+    });
+    this.howtoBtn.setAttribute('aria-label', 'Come si gioca · Classica e Online con amici');
   }
 
   openHowTo(): void {
@@ -243,6 +303,7 @@ export class TitleMenu {
     if (!this.howtoOpen) return;
     this.howtoOpen = false;
     this.cb.onManual?.(false);
+    this.howtoBtn.focus({preventScroll:true});
     void dismiss(this.howtoEl, 'fade', { duration: 150 });
   }
 
@@ -257,14 +318,6 @@ export class TitleMenu {
         ],
         { duration: 420, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1.06)' },
       );
-      this.formatsKey.animate(
-        [{ opacity: 0, transform: 'perspective(680px) translateY(16px) rotateX(-15deg)' }, { opacity: 1, transform: 'none' }],
-        { duration: 460, delay: 155, easing: 'cubic-bezier(.16,.88,.25,1.08)', fill: 'backwards' },
-      );
-      this.formatsKey.querySelectorAll('.va-formats-key__fan span').forEach((card, i) => {
-        card.animate([{ translate: (1 - i) * 34 + '% 19%', rotate: '0deg' }, {}],
-          { duration: 520, delay: 260 + 47 * i, easing: 'cubic-bezier(.19,.97,.3,1.24)', fill: 'backwards' });
-      });
       // on a computer screen the buttons are plaques of the scene, which make their own entrance
       if (formFactor() === 'desktop') return;
       staggerIn(this.menuItems, { x: -28, y: 0, scale: 1, duration: 380, step: 55, delay: 110 });

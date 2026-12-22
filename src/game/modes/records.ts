@@ -22,6 +22,8 @@ export const bestStage = () => Math.min(10, Math.max(0, Number(read(HIGH)) || 0)
 
 /** Persist the seed and decisions, never a mutable deep copy of a roster character. */
 export function saveCampaign(game: Survival): boolean {
+  // Multiplayer runs resume from the room log. Never replace a personal save.
+  if (game.seats.length > 1) return true;
   const wins = game.chapters.filter((c) => c.win).length;
   if (wins > bestStage()) write(HIGH, wins);
   if (game.end) {

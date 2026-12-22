@@ -67,7 +67,7 @@ export class Survival extends Match {
   private refreshStock: Card[] = [];
 
   constructor(options: TableOptions, names: string[], seed: number) {
-    super(options, names, seed, [names[0]!, '']);
+    super(options, names, seed, [names.length > 1 ? 'Alleanza' : names[0]!, '']);
     this.teams[0] = deal(this.rng, 1, [3, 3, 1, 0], this.guardians)[0]!;
     this.open();
   }
@@ -90,6 +90,9 @@ export class Survival extends Match {
 
   private open(): void {
     this.phase = 'formation';
+    // One commander arranges the formation. The next one inherits the
+    // result and picks the reward, then leads the following encounter.
+    this.actor = this.chapters.length % this.seats.length;
     this.prizes = [];
     this.recruits = [];
     this.refreshStock = [];
@@ -134,6 +137,7 @@ export class Survival extends Match {
       swap(this.crew, m.a, m.b);
     } else if (m.t === 'fight') {
       this.battle();
+      if (!this.end) this.actor = this.chapters.length % this.seats.length;
     } else if (m.t === 'next') {
       if (this.chapter?.win) this.phase = 'reward';
       else this.phase = 'formation';
@@ -187,7 +191,7 @@ export class Survival extends Match {
     let win: boolean;
     const scores: [number, number] = [0, 0];
     if (this.boss) {
-      const result = encounter(this.crew, this.boss, this.names[0]!, true, sample(this.rng, slots), this.armor);
+      const result = encounter(this.crew, this.boss, this.labels[0]!, true, sample(this.rng, slots), this.armor);
       scores.splice(0, 2, ...result.scores);
       bouts.push(...result.bouts);
       win = scores[0] >= 4;

@@ -139,6 +139,8 @@ export class TitleAttract {
   private sky: Sky | null = null;
   private form: FormFactor | null = null;
   private readonly eye = new THREE.Vector3();
+  private previewing = false;
+  private selected: string | null = null;
 
   constructor(sm: SceneManager, vfx: VFXManager, factory: SlabFactory) {
     this.sm = sm;
@@ -166,6 +168,42 @@ export class TitleAttract {
     void this.next(true);
   }
 
+  /** Use the pedestal, key light, entrance and SlabFactory of the title for the chosen game. */
+  spotlight(c: CharacterEntry | null): void {
+    if (!this.running) return;
+    if (!this.previewing) {
+      this.previewing = true;
+      void this.sm.rig.goTo({ position: [-1.4, 2.45, 6.35], target: [-0.12, 1.17, 0], fov: 34 }, { duration: .85 });
+    }
+    if (c?.id === this.selected) return;
+    if (!c && !this.selected) return;
+    this.selected = c?.id ?? null;
+    this.timer?.kill();
+    ++this.token;
+    this.stay();
+    void this.next(false, c ?? this.draw());
+  }
+
+  restoreProgramme(): void {
+    if (!this.running || !this.previewing) return;
+    this.previewing = false;
+    this.selected = null;
+    this.sm.rig.startAttract(programme);
+    // (the first shot again, and its sky)
+    this.form = null;
+    this.later(SHOWCASE_EVERY);
+  }
+
+  /** The change of card under way ends now: the one coming is on the pedestal, the one leaving is gone. */
+  private stay(): void {
+    this.settle();
+    gsap.killTweensOf(this.turn);
+    this.turn.on = this.turn.off = 0;
+    this.leaving?.dispose();
+    this.leaving = null;
+    if (this.slab) this.slab.group.visible = true;
+  }
+
   /** Hand the displayed slab to the archive without another print, upload or entrance. */
   takeSlab(): Slab | null {
     this.settle();
@@ -184,6 +222,8 @@ export class TitleAttract {
     if (this.running) void this.flock?.rest(2.4);
     this.running = false;
     this.form = null;
+    this.previewing = false;
+    this.selected = null;
     this.timer?.kill();
     this.timer = null;
     this.settle();
@@ -230,10 +270,9 @@ export class TitleAttract {
     this.timer = gsap.delayedCall(after, () => void this.next(false));
   }
 
-  private async next(first: boolean): Promise<void> {
+  private async next(first: boolean, c = this.draw()): Promise<void> {
     const token = this.token;
     this.timer = null;
-    const c = this.draw();
     const slab = await this.factory.createReady(c);
     // whoever leans out of the one on show goes back in before it leaves
     if (token === this.token) this.guest?.kill();
@@ -244,10 +283,10 @@ export class TitleAttract {
     }
     const prev = this.slab;
     this.slab = slab;
-    this.later(prev ? SHOWCASE_EVERY : FIRST_SHOW);
+    if (!this.selected) this.later(prev ? SHOWCASE_EVERY : FIRST_SHOW);
     if (prev && !this.sm.rig.calm) {
       // one time a card of the flock comes down in its place, the next the card itself turns into another
-      const flock = this.flock?.active ? this.flock : null;
+      const flock = this.flock?.active && !this.previewing ? this.flock : null;
       if (flock && this.changes++ % 2 === 0) {
         this.trade(prev, slab, c, flock);
         return;

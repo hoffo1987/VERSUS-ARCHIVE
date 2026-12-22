@@ -2,7 +2,7 @@
 
 Draft comparativo multiversale in 3D per 1–10 giocatori. Nella classica due avversari pescano a turno 14 personaggi da un archivio di 602 schede tra anime, videogiochi e fumetti, li piazzano nei 7 slot di categoria sul Monolith Table e poi li fanno scontrare lastra contro lastra.
 
-Dal titolo apri **Modalità di gioco** per i [tavoli Versus, Party, Co-op e Campagna](docs/MODALITA.md). Puoi giocare sullo stesso dispositivo, sfidare la CPU, aprire una stanza per amici o riprendere la tua corsa in Multiverse Survival.
+Scegli **Online con amici** o **In locale**. I cinque cassetti del titolo mostrano le partite della famiglia selezionata. **Base e co-op** comprende Classica, Raid Boss, Sette su sette, Multiverse Survival e una scelta a sorpresa. **Versus** e **Party** raccolgono gli altri [formati](docs/MODALITA.md). **Contro la CPU** avvia direttamente la Classica.
 
 Il [registro del bilanciamento](docs/ROSTER-BALANCE.md) raccoglie i sette voti, le motivazioni e le fonti per ogni personaggio, insieme ai risultati delle simulazioni.
 
@@ -77,9 +77,9 @@ Per verificare la simulazione su Chrome desktop con WebGPU e Playwright, esegui 
 
 ## Online a distanza (beta)
 
-Dal titolo, *03 Online · con un amico*: scegli un nome e crea una stanza, poi manda all'amico il codice o il link `?room=CODE`. Ognuno gioca dal proprio schermo, con lo stesso tavolo e le stesse estrazioni. Se cade la linea o si ricarica la pagina si rientra da soli nella partita. A fine match la rivincita parte quando la vogliono tutti e due.
+Apri **Online con amici**, scegli le regole, indica il numero di posti e premi **Crea stanza**. Manda agli amici il codice di cinque caratteri o il link `?room=ABCDE`. Chi entra con il codice trova già la partita giusta. Se la connessione cade, la stessa scheda riprende il posto e le mosse già confermate.
 
-Per i nuovi tavoli scegli **Modalità di gioco → Configura → Stanza online**, imposta i posti e condividi il codice o il link `?table=ABCDE`. Nel catalogo gli invitati trovano **Entra con codice**. La rivincita richiede il voto di tutti.
+Dal verdetto, votate **Rivincita** per rigiocare o **Cambia modalità** per conservare la stanza e scegliere un’altra partita. Serve l’accordo di tutti. Chi ha creato la stanza sceglie tra le modalità compatibili con il gruppo. Gli altri vedono in diretta il cassetto e le regole selezionate.
 
 Il relay WebSocket (`api/relay.ts`) usa Redis per lo stato condiviso. I browser ricostruiscono la stessa partita dal seed e dal registro di mosse. In `npm run dev` e `npm run preview` il relay è già attivo con uno store in memoria, quindi si può giocare anche tra dispositivi della stessa rete. Client e relay devono usare il protocollo 4.
 
@@ -90,8 +90,8 @@ Architettura, protocollo, modello dati Redis, costi e passi di deploy sono in [`
 | script | cosa fa |
 |---|---|
 | `test:modes` / `sim:modes` | verifica delle regole dei nuovi tavoli e simulazione del bilanciamento |
-| `test:modes:online` | tutte le modalità di rete da 2 a 10 posti, riconnessione e rivincita |
-| `test:modes:ui` / `test:modes:3d` | partite tramite i controlli in browser e prova sul tavolo 3D con Playwright |
+| `test:modes:online` | tutte le modalità alla capienza massima, cambio di regole, riconnessione e rivincita |
+| `test:modes:ui` / `test:modes:3d` | Chrome PC WebGPU e Playwright. Aggiungi `-- --rooms` per l’online, `-- --series --formats market,pairs` per cambiare gioco nella stessa stanza |
 | `typecheck` | `tsc --noEmit` (strict) del client e del lato Node (`api/tsconfig.json`) |
 | `validate:roster` | schema, bilanciamento e tag di `src/data/roster.json` |
 | `audit` | verifica che ritratti e SFX siano locali al 100% e decodificabili. Controlla anche che ogni chiave SFX usata nel codice esista nel manifest, che ogni clip abbia i crediti e che ogni ritratto abbia la sua fonte |

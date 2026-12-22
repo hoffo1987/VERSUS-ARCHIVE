@@ -56,6 +56,8 @@ function action(x: unknown): GameAction | null {
       return { t: 'pass' };
     case 'rematch':
       return { t: 'rematch' };
+    case 'withdraw':
+      return { t: 'withdraw' };
     default:
       return null;
   }
@@ -70,6 +72,14 @@ export function entryBody(x: unknown): EntryBody | null {
   if (x.k === 'act') {
     const a = action(x.a);
     return a ? { k: 'act', a } : null;
+  }
+  if (x.k === 'lobby' && isCount(x.after) && typeof x.yes === 'boolean') {
+    return { k: 'lobby', after: x.after, yes: x.yes };
+  }
+  if (x.k === 'start' && isCount(x.after)) {
+    if (x.table === undefined) return { k: 'start', after: x.after };
+    const table = parseTable(x.table);
+    return table && table.seats >= 2 ? { k: 'start', after: x.after, table } : null;
   }
   if (x.k === 'sync') {
     return isCount(x.n) && typeof x.h === 'string' && /^[0-9a-z]{1,32}$/.test(x.h) ? { k: 'sync', n: x.n, h: x.h } : null;
@@ -100,7 +110,8 @@ export function clientMsg(raw: string): ClientMsg | null {
     }
     case 'join': {
       const room = typeof x.room === 'string' ? normalizeRoomCode(x.room) : '';
-      return isCount(x.v) && isRoomCode(room) ? { type: 'join', v: x.v, room, name: cleanName(x.name, 'P2'), table: x.table === true } : null;
+      if (x.table !== undefined && typeof x.table !== 'boolean' && x.table !== 'auto') return null;
+      return isCount(x.v) && isRoomCode(room) ? { type: 'join', v: x.v, room, name: cleanName(x.name, 'P2'), table: x.table ?? false } : null;
     }
     case 'hello': {
       const room = typeof x.room === 'string' ? normalizeRoomCode(x.room) : '';
@@ -114,6 +125,12 @@ export function clientMsg(raw: string): ClientMsg | null {
       // actions must say how many actions their author had seen; sync / bye are unordered
       if (body.k === 'act' || body.k === 'turn') return isCount(x.expect) ? { type: 'append', cid: x.cid, expect: x.expect, body } : null;
       return { type: 'append', cid: x.cid, body };
+    }
+    case 'preview': {
+      if (!isCount(x.after)) return null;
+      if (x.table === undefined) return { type:'preview', after:x.after };
+      const table = parseTable(x.table);
+      return table && table.seats >= 2 ? { type:'preview', after:x.after, table } : null;
     }
     case 'ping':
       return { type: 'ping' };

@@ -1,455 +1,333 @@
-/** Run through test-modes-ui.cjs --game --board [--names] --matrix 1366x768,390x844,667x375
- * Resize the same game, including each physical layout, instead of reloading
- * and unintentionally discarding the hand or the selected character. */
+// The first two seats use independent browsers, real menus, physical instruments
+// and real WebSockets. The optional remaining players use the production rules and
+// OnlineSession over the same relay, so a four-seat test doesn't need four GPUs.
 const assert = require('node:assert/strict');
+const {setTimeout: delay} = require('node:timers/promises');
+const {WebSocket} = require('ws');
 
-function geometry() {
-  const app = window.table, { table, d } = app;
-  const frame=document.querySelector('.mt-table[data-board]');
-  const errors = [];
-  if (!frame || !table.active || app.coversTable || !d.sm.scene.getObjectById(table.root.id)) return ['Tabellone assente'];
-  const drawer=frame.hasAttribute('data-drawer');
-  const panel=frame.querySelector('.mt-console');
-  if (drawer && (!d.hud.formatDeck.faceplate || !d.sm.scene.getObjectById(table.keys.root.id) && panel.querySelector('.mt-key')))
-    errors.push('Cassetto assente');
-  if (frame.querySelector('.mx-plate,.mx-decision,canvas')) errors.push('Seconda superficie di gioco');
-  const strip = frame.querySelector('.mt-strip');
-  if (strip) {
-    const player = strip.querySelector('[data-seat="'+strip.dataset.follow+'"]');
-    const active = player?.getBoundingClientRect();
-    if (!active) errors.push('Punteggio del turno assente');
-    if (app.game.kind==='king' && !app.game.end) {
-      const order=[...strip.children].map(c=>Number(c.dataset.seat));
-      if (order.join()!==[app.game.defender,...app.game.queue].join()) errors.push('Coda del trono fuori ordine');
-    }
-    const bar = strip.getBoundingClientRect();
-    const gear = document.querySelector('.va-settings-key')?.getBoundingClientRect();
-    if (gear && bar.top < gear.bottom && bar.right > gear.left) errors.push('Punteggi sotto le impostazioni');
-    if (active && (active.left < bar.left-1 || active.right > bar.right+1))
-      errors.push('Punteggio nascosto del giocatore '+strip.dataset.follow);
-    const value=player?.querySelector('strong')?.getBoundingClientRect();
-    if (value && (value.left < active.left-1 || value.right > active.right+1))
-      errors.push('Valore tagliato nel segnapunti del giocatore '+strip.dataset.follow);
-  }
-  for (const rack of frame.querySelectorAll('.mt-insert:has(.mt-engraved)')) {
-    const name=rack.querySelector('.mt-engraved').getBoundingClientRect();
-    const badge=rack.nextElementSibling?.querySelector('.mt-label.is-large')?.getBoundingClientRect();
-    if (name.width && badge && badge.bottom > name.top+1)
-      errors.push('Targhetta coperta sul piedistallo '+rack.dataset.rack+' di '+Math.ceil(badge.bottom-name.top)+'px');
-  }
-  for(const node of frame.querySelectorAll('[data-pin][data-specimen]')) {
-    const plate=table.plates.get(node.dataset.pin);
-    if(!plate?.slab || !plate.group.visible || plate.piece.card.id!==node.dataset.specimen ||
-      !d.sm.slabRoot.getObjectById(plate.slab.group.id)) errors.push('Lastra assente '+node.dataset.pin);
-  }
-  for(const el of frame.querySelectorAll('button:enabled,input,select,[data-drag]')) {
-    if(el.hidden || el.closest('[hidden]')) continue;
-    const r=el.getBoundingClientRect();
-    const x=r.x+r.width/2,y=r.y+r.height/2;
-    const label=el.dataset.pin || el.dataset.mx || el.className;
-    if(el.matches('[data-drag],.mt-machine') && getComputedStyle(el).touchAction!=='none')
-      errors.push(label+' trascinamento intercettabile dal browser');
-    const where=Math.round(x)+','+Math.round(y);
-    const top=document.elementFromPoint(x,y);
-    if(!el.contains(top)) errors.push(label+' coperto da '+(top?.closest('button')?.dataset.pin || top?.className)+' in '+where);
-    if(r.left< -2 || r.right>innerWidth+2 || r.top< -2 || r.bottom>innerHeight+2) errors.push(label+' fuori cornice '+where);
-    if(r.width<21 || r.height<19) errors.push(label+' troppo piccolo '+Math.round(r.width)+'x'+Math.round(r.height));
-  }
-  for (const label of panel.querySelectorAll('.mt-increments button > span')) {
-    if (label.offsetHeight > parseFloat(getComputedStyle(label).lineHeight)+1)
-      errors.push('Etichetta offerta spezzata '+label.textContent);
-  }
-  for (const el of [panel, ...frame.querySelectorAll('.mt-instruction,.mt-heading,.mt-actions,.mt-keys,.mt-message,.mt-cardname,.mt-id,.mt-fields,.mt-increments')]) {
-    const spill=el.scrollWidth-el.offsetWidth, depth=el.scrollHeight-el.offsetHeight;
-    if(spill>3 || depth>5)errors.push(el.className+' testo eccedente '+spill+'x'+depth);
-  }
-  return errors;
+async function peers(base) {
+  const {createServer} = await import('vite');
+  const vite = await createServer({configFile:false, appType:'custom', logLevel:'error',
+    server:{middlewareMode:true,hmr:false,ws:false,watch:null}, optimizeDeps:{noDiscovery:true}});
+  const load = name => vite.ssrLoadModule('/src/'+name+'.ts');
+  const {OnlineSession} = await load('net/OnlineSession');
+  const {TableRoom,gameSignature} = await load('net/TableRoom');
+  const {move} = await load('net/tableProtocol');
+  const {RELAY_PATH} = await load('net/protocol');
+  const {plan} = await load('game/modes/players');
+  const url = new URL(RELAY_PATH, base);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return {close:()=>vite.close(), plan, move, gameSignature, attach:net=>new TableRoom(net), join(code,name) {
+    return new TableRoom(OnlineSession.join(code,name,'', {url:url.href, WebSocketImpl:WebSocket}));
+  }};
 }
 
-async function boardTest({page, sizes, real, names, touch, press, shot, key, formats, timeout}) {
-  const faults=[];
-  const loc=s=>page.locator(s).first();
-  const cdp=touch ? await page.context().newCDPSession(page) : null;
-  if(cdp) await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
-  if(process.argv.includes('--input-log')) await page.evaluate(()=>{
-    for (const name of ['pointerdown','pointermove','pointerup','lostpointercapture','pointercancel','click']) {
-      document.addEventListener(name,e=>{
-        const t=window.table.table;
-        console.log('[QA] '+[name,e.pointerId,e.isPrimary,e.target.closest?.('[data-pin]')?.dataset.pin || e.target.className,
-          Math.round(e.clientX),Math.round(e.clientY),t?.grip?.moving,t?.lit,t?.pos.turn].join('/'));
-      },true);
-    }
-  });
-  const finger=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{
-    type, touchPoints:x===undefined?[]:[{id:1,x,y,force:.6,radiusX:4,radiusY:4}],
-  });
-  const ready=async()=>{
-    await page.waitForFunction(()=>window.table.table?.ready && !window.table.stage.busy &&
-      document.querySelector('.mt-table[data-board] .mt-console:not([hidden])') &&
-      !window.table.table?.transition && window.table.table?.size === innerWidth+':'+innerHeight,null,{timeout});
-    await page.waitForTimeout(real?650:52);
-  };
-  const drag=async(a,b)=>{
-    const from=await loc(a).boundingBox(), to=await loc(b).boundingBox();
-    if(cdp) {
-      for(let i=0;i<=10;i++) {
-        const t=i/10;
-        const x=(1-t)*(from.x+from.width/2)+t*(to.x+to.width/2);
-        const y=(1-t)*(from.y+from.height/2)+t*(to.y+to.height/2);
-        await finger(i===0?'touchStart':'touchMove',x,y);
-      }
-      await page.waitForTimeout(80);
-      await finger('touchEnd');
-      return;
-    }
-    await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
-    await page.mouse.down();
-    await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:10});
-    await page.waitForTimeout(70);
-    await page.mouse.up();
-  };
-  const state=()=>page.evaluate(()=>window.table.game.log.length);
-  const check=async(format)=>{
-    for (const [width,height] of sizes) {
-      await page.setViewportSize({width,height});
-      await ready();
-      const problems=await page.evaluate(geometry);
-      const label=format+'-'+width+'x'+height;
-      if (problems.length) {
-        faults.push([label,problems]);
-        console.log(label,problems.slice(0,5));
-      }
-      await shot(page,label);
-    }
-    await page.setViewportSize({width:sizes[0][0],height:sizes[0][1]});
-    await ready();
-  };
-  for (const format of formats) {
-    await page.evaluate(({format,long})=>{
-      const table=window.table;
-      const seats=({king:10,thrones:6,bank:8,auction:6,pairs:4,survival:1,raid:4,puzzle:1})[format]||2;
-      const names=long?['Capitano Michele','KnightsOfAurelia','Clara Da Meloria','Fuoriclasse_2048',
-        'LancillottoDelRe','Regina della Not','Ginevra del Lago','Leone di Venezia','Guardia del Nord','Fenice di Vetro']:
-        ['Luca','Clara','Leo','Asia','Nico','Simona','Bruno','Mia','Alberto','Amelia'];
-      table.fast=true;
-      table.local({format,seats,allIn:format==='allin',comeback:format==='comeback',silent:format==='pairs',
-        boss:0,laps:1,day:0},names.slice(0,seats),[]);
-    },{format,long:names});
-    await ready();
-    if(await loc('[data-mx=unseal]').count()) {
-      assert.equal(await page.locator('.mt-table [data-specimen]').count(),0);
-      assert.equal(await page.evaluate(()=>[...window.table.table.plates.live.values()].filter(p=>p.slab).length),0);
-      await key(page,'unseal');
-    }
-    await check(format);
-    if (!real) continue;
-    if (format==='market' || format==='puzzle' || format==='raid') {
-      // The first puzzle card also appears on the central stand.
-      const selector=format==='puzzle'?'[data-card="0"]':'[data-card="1"]';
-      const id=await loc(selector).getAttribute('data-specimen');
-      if (cdp && format==='market') {
-        const r=await loc(selector).boundingBox();
-        await finger('touchStart',r.x+r.width/2,r.y+r.height/2);
-        await page.waitForTimeout(690);
-        await finger('touchEnd');
-        await page.waitForSelector('.mt-file',{timeout:5000});
-        assert.equal(await loc('.mt-file').getAttribute('data-specimen'),id);
-        assert.equal(await page.evaluate(()=>window.table.pickup.loan.slab===window.__VA.director.inspect.slab),true);
-        await page.waitForTimeout(530);
-        assert.equal(await page.evaluate(()=>{
-          const note=document.querySelector('.mt-file').getBoundingClientRect();
-          const bar=document.querySelector('.va-inspect__bar').getBoundingClientRect();
-          return note.bottom<=bar.top || note.left>=bar.right;
-        }),true,'Scheda sovrapposta ai gesti di ispezione');
-        await shot(page,'pressione-prolungata');
-        await page.keyboard.press('Escape');
-        await page.waitForSelector('.mt-file',{state:'detached'});
-        await ready();
-        assert.equal(await state(),0,'La pressione prolungata ha effettuato una scelta');
-        await finger('touchStart',r.x+r.width/2,r.y+r.height/2);
-        await finger('touchMove',r.x+r.width/2,r.y+80);
-        await finger('touchCancel');
-        await ready();
-        assert.equal(await page.evaluate(()=>!!window.table.table.grip),false,'Presa non annullata');
-        assert.equal(await state(),0);
-        await shot(page,'carta-riposta');
-      }
-      const target=loc('button[data-slot]');
-      const slot=await target.getAttribute('data-slot');
-      const physicalID=el=>window.table.table.plates.get(el.dataset.pin).slab.group.id;
-      const origin=await loc(selector).evaluate(physicalID);
-      const well=await target.getAttribute('data-pin');
-      await drag(selector,'button[data-slot]');
-      await ready();
-      assert.equal(await state(),1,'Trascinamento '+format);
-      assert.equal(await page.evaluate(([slot,id])=>window.table.game.teams.some(t=>t[slot]?.id===id),[slot,id]),true);
-      assert.equal(await loc('[data-pin="'+well+'"]').evaluate(physicalID),origin,'Lastra sostituita '+format);
-    }
-    if (format==='survival') {
-      await drag('button[data-slot="1"]','button[data-slot="5"]');
-      await ready();
-      assert.equal(await page.locator('button[data-slot][aria-pressed=true]').count(),2);
-      await press(loc('[data-mx=swap]'));
-      await ready();
-      assert.equal(await state(),1);
-    }
-    if (format==='box') {
-      await drag('.mt-offer.is-secret','button[data-slot="2"]');
-      await ready();
-      assert.equal(await state(),1);
-      await check('box-take');
-      const seal=await page.evaluate(()=>{
-        const table=window.table.table;
-        const packet=table.plates.get('hand-1');
-        if (packet.slab || packet.piece.card) throw Error('Pacco identificabile prima della scelta');
-        return {id:packet.group.id,actor:window.table.game.active};
-      });
-      await press(loc('[data-card="1"]'));
-      await page.waitForFunction(()=>window.table.table.ready && window.table.game.log.length===2);
-      assert.equal(await page.evaluate(({actor,id})=>{
-        const t=window.table.table, g=window.table.game;
-        const opened=t.plates.get('well-'+actor+'-2');
-        return opened?.piece.card===g.revealed && !!opened?.slab?.group.visible &&
-          !opened.cover && !t.plates.get('hand-1')?.slab && !t.d.sm.slabRoot.getObjectById(id);
-      },seal),true,'Il sigillo deve lasciare posto alla carta destinata a questa sede');
-      await ready();
-      await shot(page,'apertura-pacco');
-    }
-    if (format==='auction') {
-      await press(loc('.mt-increments button:last-child'));
-      assert.equal(await page.locator('.mx-slider').evaluate(el=>el.value===el.max),true);
-      await page.waitForFunction(()=>window.table.table.machine.reading===Number(document.querySelector('.mx-slider').max));
-      assert.equal(await page.evaluate(()=>window.table.table.pos.stacks[0]>window.table.table.pos.stacks[1]),true);
-      assert.equal(await state(),0,'Anteprima inviata al tavolo');
-      await page.waitForTimeout(660);
-      await shot(page,'offerta-massima');
-      await press(loc('[data-mx=bid]'));
-      await ready();
-      assert.equal(await state(),1);
-    }
-    if (format==='bank') {
-      await press(loc('[data-bank]'));
-      await ready();await check('bank-pass');
-      await press(loc('[data-mx=unseal]'));
-      await ready();await check('bank-vote');
-      await press(loc('[data-card="1"]'));
-      await ready();
-      assert.equal(await state(),2);
-    }
-    if(format==='king') {
-      const strip=loc('.mt-strip');
-      if (await strip.evaluate(el=>el.scrollWidth>el.clientWidth+1)) {
-        await strip.hover();
-        await page.mouse.wheel(0,125);
-        await page.waitForSelector('.mt-strip[data-before]',{timeout:4000});
-        await strip.focus();
-        await page.keyboard.press('Home');
-        await page.waitForFunction(()=>document.querySelector('.mt-strip').scrollLeft<=1,null,{timeout:4000});
-        await page.keyboard.press('ArrowRight');
-        await page.waitForSelector('.mt-strip[data-before]',{timeout:4000});
-        await page.keyboard.press('End');
-        await page.waitForSelector('.mt-strip:not([data-after])',{timeout:4000});
-        await page.keyboard.press('Home');
-        assert.equal(await state(),0,'Scorrendo la coda è partita una mossa');
-      }
-      await press(loc('[data-mx=crown]'));
-      await ready();await key(page,'unseal');
-      await ready();await check('king-attack');
-    }
-    if(format==='thrones') {
-      const slot='button[data-slot="1"]';
-      await press(loc(slot));await ready();
-      assert.equal(await state(),1);
-      assert.equal(await page.locator('.mt-table [data-specimen]').count(),0);
-      assert.equal(await page.evaluate(()=>[...window.table.table.plates.live.values()].filter(p=>p.slab).length),0);
-    }
-    console.log('Tavolo',format,sizes.length,'viste');
+async function until(test, label, timeout=60000) {
+  const end = Date.now()+timeout;
+  while (!(await test())) {
+    if (Date.now() > end) throw Error(label);
+    await delay(15);
   }
-  await cdp?.detach();
-  if(real) assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
-  assert.deepEqual(faults,[]);
-  console.log('Apparati, comandi e carte raggiungibili su tutte le viste');
-}
-/** Use the same draws after warmup. Changing the cast between measurements
- * would count the portrait cache as a leaking mount. */
-async function cycleTest({page, key, formats, loops, timeout}) {
-  const games=new Map();
-  const snapshot=()=>page.evaluate(()=>{
-    const app=window.table;
-    const {sm,rm,hud}=app.d;
-    let rigs=0, mounts=0, trays=0;
-    sm.scene.traverse(o=>{
-      if(o.name==='Apparati di gioco') rigs++;
-      if(o.name==='Consolle delle modalità') trays++;
-      if(o.name.startsWith('Lastra · ')) mounts++;
-    });
-    const {memory}=rm.renderer.info;
-    return {rigs,mounts,trays,face:!!hud.formatDeck?.faceplate,occupied:sm.slots.flat().filter(s=>s.occupied).length,
-      geo:memory.geometries, tex:memory.textures, cache:app.d.factory.cache.size};
-  });
-  let base;
-  for(let pass=0;pass<loops;pass++) {
-    for (const format of formats) {
-      if (!games.has(format)) {
-        const handle=await page.evaluateHandle(format=>{
-          const t=window.table;
-          const seats=({king:6,thrones:6,auction:4,bank:4,pairs:4,survival:1,raid:2,puzzle:1})[format]||2;
-          t.fast=true;
-          t.local({format,seats,allIn:format==='allin',comeback:format==='comeback',silent:format==='pairs',
-            boss:0,laps:1,day:0},['Mia','Leo','Gio','Clara','Luca','Asia'].slice(0,seats),[]);
-          return t.game;
-        },format);
-        games.set(format,handle);
-      } else await page.evaluate(game=>window.table.start(game,false),games.get(format));
-      if(await page.locator('[data-mx=unseal]').count()) await key(page,'unseal');
-      await page.waitForFunction(()=>window.table.table?.ready && document.querySelector('.mt-console:not([hidden])'),null,{timeout});
-      await page.waitForTimeout(540);
-      const live=await snapshot();
-      assert.equal(live.rigs,1,format+' · apparati duplicati');
-      assert.ok(live.mounts>0,format+' · nessuna carta');
-      assert.equal(live.trays,Number(live.face));
-      await key(page,'menu'); await key(page,'exit');
-      await page.waitForFunction(()=>!window.table.table && window.table.exhibit?.cabinet?.format===window.table.lobby.format,null,{timeout});
-      const idle=await snapshot();
-      assert.equal(idle.rigs+idle.mounts+idle.trays+Number(idle.face)+idle.occupied,0,format+' · pezzi rimasti sul tavolo');
-    }
-    await page.waitForTimeout(900);
-    const m=await snapshot();
-    console.log('Smontaggio',pass+1,JSON.stringify(m));
-    if(base) {
-      assert.ok(m.geo<=base.geo+2,'Geometrie non liberate');
-      assert.ok(m.tex-2*m.cache<=base.tex-2*base.cache+3,'Texture non liberate');
-    }
-    base??=m;
-  }
-  for(const handle of games.values()) await handle.dispose();
-  await key(page,'close-index');
-  await page.waitForFunction(()=>!window.__VA.director.formats,null,{timeout});
-  assert.deepEqual(await page.evaluate(()=>window.__GAME.errors),[]);
-}
-async function onlineDrop(page,press,timeout) {
-  const source='.mt-table [data-card][data-specimen="popeye"]';
-  await press(page.locator(source));
-  await page.waitForSelector(source+'.is-picked');
-  await page.waitForTimeout(540);
-  const id=await page.evaluate(selector=>{
-    const app=window.table, room=app.room;
-    const pin=document.querySelector(selector).dataset.pin;
-    const piece=app.table.plates.get(pin);
-    const original=room.onChange;
-    room.onChange=()=>{
-      original();
-      if (!room.pendingMove) return;
-      room.onChange=original;
-      // Exercise 400 ms of the real animation before allowing a reply to
-      // reach the browser. The relay and its command are left untouched.
-      app.table.frame(performance.now());
-      for(let i=0;i<8;i++) app.table.plates.frame(.05);
-      window.heldForReply=app.table.plates.get(pin)===piece && piece.group.position.distanceTo(piece.piece.at)>.5;
-    };
-    return piece.slab.group.id;
-  },source);
-  const slot='.mt-table button[data-slot="0"]';
-  const a=await page.locator(source).boundingBox(), b=await page.locator(slot).boundingBox();
-  await page.mouse.move(a.x+a.width/2,a.y+a.height/2);
-  await page.mouse.down();
-  await page.mouse.move(b.x+b.width/2,b.y+b.height/2,{steps:10});
-  await page.waitForTimeout(90);
-  await page.mouse.up();
-  await page.waitForFunction(()=>window.table.game.log.length===1 && !window.table.table.dirty,null,{timeout});
-  assert.equal(await page.evaluate(()=>window.heldForReply),true,'Carta rientrata in mano prima della conferma');
-  assert.equal(await page.evaluate(()=>window.table.table.plates.get('well-0-0').slab.group.id),id,'Lastra online sostituita');
 }
 
-/** Keep a portrait phone, a landscape phone and the two desktop views in
- * the same actual room. Moves go through the buttons and the live relay. */
-async function roomTest({page,screen,formats,playUI,press,shot,real,timeout}) {
-  const views=[page], sizes=[[390,844],[667,375],[1180,720]];
-  const names=['Capitano Michele','KnightsOfAurelia','Clara Da Meloria','Fuoriclasse_2048'];
+// Wait for the committed turn, not an arbitrary animation delay. This can
+// deliberately put the two screens in different phases of the same cut.
+async function synchronized(page, step, epoch=0, cinema=false) {
+  await page.waitForFunction(([step,epoch,cinema])=>{
+    const a=window.__VA.director.formats;
+    if (a?.room?.error) throw Error(a.room.error);
+    if (!a?.game) return false;
+    if (a.stage.busy && !cinema) document.querySelector('[data-mx=skip]:not([disabled])')?.click();
+    if (cinema && a.stage.busy) {
+      const {director,sm,entrance}=window.__VA;
+      if (sm.scene!==window.initialScene) throw Error('Cambio di scena durante il duello');
+      const film=window.stageFrames ??= {moves:0,entrance:0,duel:0,visible:false};
+      if (entrance?.active) film.entrance++;
+      const duel=document.querySelectorAll('.va-duel:not(.va-hidden)').length===2 &&
+        director.slabs.every(row=>row.some(s=>s && s.group.visible && s.group.parent===sm.slabRoot));
+      if (duel) {
+        film.duel++;
+        if (!film.visible) {
+          film.moves++;
+          if (film.moves===1) window.captureDuel?.(a.game.options.format);
+        }
+      }
+      film.visible=duel;
+    }
+    return a.room.epoch===epoch && a.game.log.length===step && !a.stage.busy &&
+      !a.room.pendingMove && a.table?.active && !!document.querySelector('.mt-table[data-board]');
+  },[step,epoch,cinema],{timeout:cinema?480000:100000});
+  return page.evaluate(()=>{
+    const {director}=window.__VA, a=director.formats, g=a.game, p=a.room.seat;
+    const viewer=!g.end && !g.waiting.includes(p);
+    const privateCards=viewer && g.secret && g.kind==='king' ? g.hands[g.actor] :
+      viewer && g.secret && g.kind==='versus' ? g.optionsOnTable :
+      g.kind==='versus' && g.phase==='partner' && g.options.silent ? g.optionsOnTable : [];
+    const visible=[...a.table.plates.live.values()].map(item=>item.piece.card).filter(Boolean);
+    const exposed=privateCards.filter(c=>visible.includes(c) || director.gs.current===c ||
+      document.querySelector('.mt-table [data-specimen="'+c.id+'"]'));
+    if (exposed.length) throw Error('Carta riservata visibile da '+p);
+    if (viewer && g.kind==='thrones' && visible.length) throw Error('Mano rimasta aperta');
+    if (viewer && g.kind==='king' && g.phase==='attack' && !visible.includes(g.champion))
+      throw Error('Il campione è sparito durante la scelta');
+    if (g.kind==='bank') {
+      const rail=a.table.pos.room;
+      if (g.phase==='vote' && rail.some(t=>t.side!==undefined)) throw Error('Voto visibile prima del verdetto');
+      if (g.phase==='result' || g.end) {
+        const choices=rail.filter(t=>t.seat!==g.banker).map(t=>t.side);
+        if(choices.join()!==g.last.votes.map(v=>v.pick).join()) throw Error('Indicazione di voto errata');
+      }
+    }
+    const net=director.onlineProbe();
+    if (net.desync || director.gs.mode!=='online' || net.status!=='online') throw Error(JSON.stringify(net));
+    return {hash:net.hash,phase:g.phase,waiting:g.waiting,end:!!g.end,seed:g.seed,step:g.step,
+      players:g.names, room:net.room, format:g.options.format, consumed:net.consumed};
+  });
+}
+
+async function roomTest({base, screen, formats, setup, ready, playUI, press, shot, checkBoard, click, args}) {
+  const names=['Aurora','Leone','Giada','Tiziano'];
+  const count=f=>({king:3,pairs:4,thrones:3,bank:3})[f] || 2;
+  const cinema=args.includes('--cinema');
+  const windows=args.includes('--windows')?Number(args[args.indexOf('--windows')+1]):2;
+  assert.ok(Number.isInteger(windows) && windows>=2 && windows<=4);
+  const bots=await peers(base), pages=[];
   let total=0;
-  const count=f=>({king:4,pairs:4,thrones:4,auction:3,raid:3,puzzle:4,bank:3})[f] || 2;
-  const tests=formats.filter(f=>f!=='survival').sort((a,b)=>count(b)-count(a));
-  for (const format of tests) {
-    const seats=count(format);
-    while (views.length>seats) await views.pop().close();
-    while (views.length<seats) views.push(await screen(...sizes[views.length-1]));
-    const pages=views.slice(0,seats);
-    console.log('Stanza',format,seats);
-    const config={format,seats,allIn:format==='allin',comeback:format==='comeback',silent:format==='pairs',
-      boss:format==='raid'?1:0,laps:1,day:0};
-    for (const [i,client] of pages.entries()) {
-      const options=i ? await page.evaluate(()=>window.table.room.code) : config;
-      await client.evaluate(({name,options})=>{
-        window.table.fast=true;
-        window.table.online(name,options);
-      },{name:names[i],options});
-      await client.waitForFunction(i=>window.table.room?.code && window.table.room.seat===i,i,{timeout});
-    }
-    const sync=async (client,step)=>{
-      await client.waitForFunction(step=>{
-        const app=window.table;
-        if(app.room?.error) throw Error(app.room.error);
-        if(app.stage.busy) document.querySelector('.mx-stage [data-mx=skip]')?.click();
-        return app.game?.log.length===step && !app.stage.busy && !app.room.pendingMove &&
-          app.table?.active && !app.table.dirty && app.table.ready &&
-          !!document.querySelector('.mx-page:not([hidden]) .mt-table[data-board] .mt-console:not([hidden])');
-      },step,{timeout});
-      return client.evaluate(()=>{
-        const app=window.table, g=app.game, p=app.room.seat;
-        const viewer=!g.end && !g.waiting.includes(p);
-        const privateCards=viewer && g.secret && g.kind==='king' ? g.hands[g.actor] :
-          viewer && g.secret && g.kind==='versus' ? g.optionsOnTable :
-          g.kind==='versus' && g.phase==='partner' && g.options.silent ? g.optionsOnTable : [];
-        const visible=[...app.table.plates.live.values()].map(item=>item.piece.card).filter(Boolean);
-        const exposed=privateCards.filter(c=>visible.includes(c) || document.querySelector('.mt-table [data-specimen="'+c.id+'"]'));
-        if(exposed.length) throw Error('Carta riservata visibile da '+p);
-        if (viewer && g.kind==='thrones' && visible.length) throw Error('Mano rimasta aperta');
-        if (viewer && g.kind==='king' && g.phase==='attack' && !visible.includes(g.champion))
-          throw Error('Il campione è sparito durante la scelta');
-        return {phase:g.phase,actor:g.waiting[0],end:g.end,scores:g.scores,seed:g.seed,step:g.step,
-          teams:g.teams.map(team=>team.map(c=>c?.id)),active:app.table.active};
-      });
-    };
-    const seen=new Set();
-    for(let n=0;n<800;n++){
-      const states=await Promise.all(pages.map(c=>sync(c,n)));
-      const current=states[0];
-      for (const state of states.slice(1)) assert.deepEqual(state,current,format+' fuori sincronia alla mossa '+n);
-      const phase=current.phase;
-      if (!seen.has(phase)) {
-        seen.add(phase);
-        if(real) await page.waitForTimeout(540);
-        for (const [i,c] of pages.entries()) {
-          const issues=await c.evaluate(geometry);
-          if (issues.length) await shot(c,format+'-'+phase+'-errore-'+i);
-          assert.deepEqual(issues,[],format+' · '+phase+' · schermo '+i);
+  try {
+    const host=await screen();
+    const guest=await screen(args.includes('--invite'));
+    pages.push(host,guest);
+    if(cinema) await host.exposeFunction('captureDuel',async format=>{
+      await delay(680);
+      if(!host.isClosed()) await shot(host,format+'-duello',false);
+    });
+    const each=fn=>Promise.all(pages.map(fn));
+    for (const [index,format] of formats.entries()) {
+      const seats=count(format);
+      const extra=[];
+      console.log('Stanza',format,seats,'· finestre',Math.min(seats,windows));
+      try {
+        await setup(host,format,true);
+        await host.locator('.va-lobby [data-name]').fill(names[0]);
+        await click(host,'.va-lobby [data-create]');
+        const tag=host.locator('.va-lobby [data-room]');
+        await tag.waitFor({state:'visible'});
+        const code=await tag.innerText();
+        assert.match(code,/^[A-Z0-9]{5}$/);
+        if (!index && args.includes('--invite')) {
+          const invite=new URL(host.url());
+          invite.searchParams.set('room',code);
+          await guest.goto(invite.href,{waitUntil:'commit'});
+          await ready(guest);
+          assert.equal(await guest.locator('.va-lobby [data-code]').inputValue(),code);
+        } else {
+          await click(guest,'[data-online]');
+          // Guests can join while the default choice is still Classica.
+          await guest.locator('.va-lobby [data-code]').fill(code);
         }
-        if (['recruit','attack','vote','bet','auction','partner'].includes(phase)) {
-          const watcher=pages.find((_,i)=>i!==current.actor);
-          await shot(watcher,format+'-'+phase+'-pubblico');
-          await shot(pages[1],format+'-'+phase+'-mobile');
+        await guest.locator('.va-lobby [data-name]').fill(names[1]);
+        await click(guest,'.va-lobby [data-join]');
+        if(seats>2) {
+          await guest.waitForFunction(code=>document.querySelector('.va-lobby [data-room]')?.innerText===code,code);
+          for (let i=2;i<seats;i++) {
+            if (i<windows) {
+              const page=await screen();
+              pages.push(page);
+              await click(page,'[data-online]');
+              await page.locator('.va-lobby [data-code]').fill(code);
+              await page.locator('.va-lobby [data-name]').fill(names[i]);
+              await click(page,'.va-lobby [data-join]');
+              if(i+1<seats)await page.waitForFunction(code=>document.querySelector('.va-lobby [data-room]')?.innerText===code,code);
+              continue;
+            }
+            const peer=bots.join(code,names[i]);
+            extra.push(peer);
+            await until(()=>peer.error || peer.seat===i,'Posto '+i);
+            assert.equal(peer.error,'');
+          }
         }
+        const check=async(step,epoch=0)=>{
+          const [current,...others]=await each(p=>synchronized(p,step,epoch,cinema));
+          for (const other of others) assert.deepEqual(other,current,format+' fuori sincronia alla mossa '+step);
+          assert.deepEqual(current.players,names.slice(0,seats));
+          assert.equal(current.format,format);
+          assert.equal(current.room,code);
+          for (const peer of extra) {
+            await until(()=>peer.error || peer.ready && peer.epoch===epoch && peer.game.log.length===step && !peer.pendingMove,'Sincronizzazione del posto '+peer.seat);
+            assert.equal(peer.error,'');
+            assert.equal(bots.gameSignature(peer.game),current.hash);
+          }
+          return current;
+        };
+        const seen=new Set();
+        let step=0;
+        for (;step<800;) {
+          const state=await check(step);
+          if (!index && step===2 && args.includes('--reload')) {
+            await guest.reload({waitUntil:'commit'});
+            await ready(guest);
+            assert.deepEqual(await check(step),state);
+          }
+          if (!seen.has(state.phase)) {
+            seen.add(state.phase);
+            console.log(' ',step,state.phase);
+            if (!step || args.includes('--board')) await each((p,i)=>checkBoard(p,format+'-'+state.phase+'-'+i));
+            if (!step && args.includes('--series')) {
+              await press(host,'[data-menu]');
+              const list=host.locator('.va-modal .va-card__party');
+              await list.waitFor({state:'visible'});
+              assert.equal(await list.locator('[data-chair]').count(),seats);
+              assert.equal(await list.locator('[data-mine] span').innerText(),names[0]);
+              assert.deepEqual(await list.locator('[data-chair] span').allInnerTexts(),names.slice(0,seats));
+              await shot(host,format+'-gruppo');
+              if (extra.length) {
+                const last=extra.at(-1), chair=list.locator('[data-chair="'+last.seat+'"]');
+                last.client.dropConnection();
+                await until(async()=>await chair.getAttribute('data-lit')==='false','Disconnessione');
+                await until(async()=>await chair.getAttribute('data-lit')==='true','Riconnessione');
+                assert.equal(await list.locator('[data-chair]').count(),seats);
+              }
+              await host.keyboard.press('Escape');
+              await list.waitFor({state:'detached'});
+            }
+            if (!step || state.end || ['partner','attack','vote','bet'].includes(state.phase))
+              await each((p,i)=>shot(p,format+'-'+state.phase+'-'+i));
+          }
+          if (state.end) break;
+          const actors=state.waiting;
+          assert.ok(actors.length,'Nessuna mossa disponibile');
+          await Promise.all(actors.map(async seat=>{
+            const page=pages[seat];
+            if (page) await page.evaluate(playUI,{seat,online:true,voteBoth:format==='allin'});
+            else {
+              const peer=extra[seat-pages.length];
+              assert.ok(peer.submit(bots.plan(peer.game,seat)),'Mossa aggiuntiva rifiutata');
+            }
+          }));
+          step+=actors.length;
+        }
+        assert.ok(step<800);
+        total+=step;
+        if(cinema) {
+          const filmed=await each(p=>p.evaluate(()=>{
+            const data=window.stageFrames;
+            window.stageFrames=undefined;
+            return data;
+          }));
+          console.log('  Regia',JSON.stringify(filmed));
+          for(const data of filmed) assert.ok(data?.duel>0 && data.moves>0,format+' duello non visibile');
+        }
+        if (args.includes('--series')) {
+          const key='.va-victory [data-next-game]';
+          const swap=async(target,reload)=>{
+            await each(p=>p.locator(key).waitFor({state:'visible',timeout:160000}));
+            const again='.va-victory [data-rematch]';
+            // Different proposals in the same room, then both people change their minds.
+            await Promise.all([click(host,again),click(guest,key)]);
+            await host.locator(again+':enabled').filter({hasText:'Annulla voto'}).waitFor();
+            await guest.locator(key+'[aria-pressed=true]:enabled').waitFor();
+            assert.ok(await host.locator(key).isDisabled());
+            assert.ok(await guest.locator(again).isDisabled());
+            await click(host,again);
+            await host.locator(key+':enabled').waitFor();
+            assert.equal(await guest.locator(key).getAttribute('aria-pressed'),'true');
+            await click(guest,key);
+            await guest.locator(again+':enabled').waitFor();
+            if (reload) {
+              await click(host,key);
+              await host.locator(key+'[aria-pressed=true]:enabled').waitFor();
+              assert.ok(await host.locator('[data-rematch]').isDisabled());
+              await click(host,key);
+              await host.locator(key+'[aria-pressed=false]:enabled').waitFor();
+              await host.locator('[data-rematch]:enabled').waitFor();
+            }
+            // The final vote can land while a previous voter has a menu open.
+            await click(guest,key);
+            await guest.locator(key+'[aria-pressed=true]:enabled').waitFor();
+            await guest.keyboard.press('Escape');
+            await guest.locator('.va-modal .va-card__party').waitFor();
+            await each((p,i)=>i===1?undefined:click(p,key));
+            for (const peer of extra) assert.ok(peer.net.voteLobby());
+            const hostReady='.va-lobby[data-reselect] [data-create]:enabled';
+            const stillHere=async()=>{
+              await host.locator(hostReady).waitFor({state:'visible'});
+              await guest.locator('.va-lobby[data-reselect] [data-room]').waitFor({state:'visible'});
+              assert.equal(await guest.locator('[data-room]').innerText(),code);
+              for (const name of names.slice(0,seats))
+                assert.ok((await host.locator('[data-group]').innerText()).includes(name));
+            };
+            await stillHere();
+            assert.ok(await guest.evaluate(()=>!__VA.director.pauseOpen && !document.querySelector('.va-card__party')));
+            if (reload) {
+              await guest.reload({waitUntil:'commit'});
+              await ready(guest);
+              await stillHere();
+            }
+            for (const peer of extra) {
+              await until(()=>peer.net.inLobby,'Cambio stanza');
+              peer.detach();
+            }
+            await click(host,'[data-shelf="0"]');
+            if (seats>2) assert.ok(await host.locator('[data-format=classic]').isDisabled());
+            await click(host,'[data-format="'+target+'"]');
+            await guest.locator('[data-format="'+target+'"][aria-pressed=true]').waitFor({state:'visible'});
+            assert.equal(await guest.evaluate(()=>__VA.director.lobbyNet.waitingMeta.table?.format ?? 'classic'),target);
+            await each((p,i)=>shot(p,format+'-verso-'+target+'-'+i));
+            await click(host,hostReady);
+            for (let i=0;i<extra.length;i++) extra[i]=bots.attach(extra[i].net);
+          };
+          if (seats===2) {
+            await swap('classic',true);
+            await each(p=>p.waitForFunction(()=>window.__VA.director.online && !window.__VA.director.formats,null,{timeout:45000}));
+            await each(p=>p.locator(key).waitFor({state:'visible',timeout:220000}));
+            const probes=await each(p=>p.evaluate(()=>window.__VA.director.onlineProbe()));
+            assert.deepEqual(probes.map(p=>[p.seat,p.room,p.phase,p.desync]),[[0,code,'VICTORY',false],[1,code,'VICTORY',false]]);
+            assert.equal(probes[0].hash,probes[1].hash);
+            console.log('  Classica · stessi giocatori, stesso codice, stesso verdetto');
+          }
+          const target=format==='puzzle'?'raid':'puzzle';
+          await swap(target,seats>2);
+          const fresh=await each(p=>synchronized(p,0));
+          for(const other of fresh.slice(1))assert.deepEqual(fresh[0],other);
+          assert.equal(fresh[0].room,code);
+          assert.equal(fresh[0].format,target);
+          assert.deepEqual(fresh[0].players,names.slice(0,seats));
+          await each((p,i)=>checkBoard(p,'nuovo-'+target+'-'+i));
+          for (const peer of extra) {
+            await until(()=>peer.ready,'Nuova partita');
+            assert.equal(bots.gameSignature(peer.game),fresh[0].hash);
+          }
+          console.log(format,'→',target,'· codice e posti mantenuti');
+        } else {
+          if (!index && args.includes('--reload')) {
+            await click(host,'.va-victory [data-rematch]');
+            await host.locator('[data-rematch]:enabled').filter({hasText:'Annulla voto'}).waitFor();
+            await host.keyboard.press('Escape');
+            await host.locator('.va-modal .va-card__party').waitFor();
+            await each((p,i)=>i?click(p,'.va-victory [data-rematch]'):undefined);
+          } else await each(p=>click(p,'.va-victory [data-rematch]'));
+          for (const peer of extra) assert.ok(peer.submit(bots.move('again')));
+          await check(0,1);
+          assert.ok(await host.evaluate(()=>!__VA.director.pauseOpen && !__VA.director.formats.paused));
+          console.log(format,step,'comandi ·',Array.from(seen).join(' '),'· rivincita OK');
+        }
+        await host.keyboard.press('Escape');
+        await click(host,'.va-modal [data-yes]');
+        await Promise.all(pages.slice(1).map(p=>click(p,'.va-modal [data-ok]')));
+        await each(p=>p.locator('[data-online]').first().waitFor({state:'visible'}));
+        await each(p=>p.waitForTimeout(600));
+      } catch(e) {
+        await each((p,i)=>shot(p,'errore-'+format+'-'+i,false).catch(()=>{}));
+        for (const p of pages) console.error(await p.evaluate(()=>[__VA.director.onlineProbe(),
+          document.querySelector('.va-hud').innerText.slice(-400)]).catch(()=>null));
+        throw e;
+      } finally {
+        for(const r of extra)r.close();
+        await Promise.all(pages.splice(2).map(p=>p.close()));
       }
-      if(current.end) {
-        console.log(format,n,'comandi',current.scores,'·',Array.from(seen).join(' '));
-        total+=n;
-        break;
-      }
-      assert(n<799,'Stanza senza conclusione');
-      if (real && format==='puzzle' && !n) {
-        await onlineDrop(pages[current.actor],press,timeout);
-        continue;
-      }
-      const pick=await pages[current.actor].evaluate(playUI,{online:true,fixed:format==='puzzle',voteBoth:true});
-      assert.equal(pick.seat,current.actor);
     }
-    await Promise.all(pages.map(c=>c.evaluate(()=>window.table.index())));
-    await Promise.all(pages.map(c=>c.waitForFunction(()=>!window.table.room && !window.table.game)));
-  }
-  for (const view of views) {
-    if(real) assert.deepEqual(await view.evaluate(()=>window.__GAME.errors),[]);
-    await view.close();
-  }
-  console.log(total,'mosse di rete confermate da tutte le postazioni');
+    console.log('Online WebGPU ·',formats.length,'modalità,',total,'mosse.');
+  } finally { await bots.close(); }
 }
-module.exports={boardTest,cycleTest,roomTest};
+
+module.exports={roomTest};

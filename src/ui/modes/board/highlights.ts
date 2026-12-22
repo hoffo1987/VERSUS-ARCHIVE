@@ -39,6 +39,10 @@ export function instantResult(format: Format, b: Bout, n: number, count: number)
       })),
     });
     pos.sides = [tray(0),tray(split)];
+    pos.room = all.map((row,seat) => ({
+      seat, name:row.name, amount:String(row.standing), note:'+' + row.gain + (row.doubled ? '  ×2' : ''),
+      mark:seat === 0 ? 'crown' : undefined,
+    }));
     pos.seal = 'Trono ' + n;
     pos.turn = r.winner === null ? null : 0;
     ui.heading = b.note ?? 'Puntate';
@@ -55,10 +59,25 @@ export function instantResult(format: Format, b: Bout, n: number, count: number)
   return pos;
 }
 
+/** The league has already been scored. Pick the closest fixture and the blow
+ * that made the winner unreachable. Never draw again for the camera. */
+export function decisiveBout(day: Matchday, i: number): Bout {
+  const match = day.games.reduce((a,b) =>
+    Math.abs(a.scores[0]-a.scores[1]) <= Math.abs(b.scores[0]-b.scores[1]) ? a : b);
+  const win = match.seats[0] === match.winner ? 0 : 1;
+  const decisive = match.bouts.find(b => b.sudden ||
+    b.round.winner === win && b.scores[win] > match.scores[win === 0 ? 1 : 0])!;
+  return { ...decisive, plate: { step:i, caption:'Giornata ' + i + ' · ' + decisive.names.join(' / ') } };
+}
+
 export function leagueDay(g: Auction, day: Matchday, i: number): Position {
   const order = [...g.seats].sort((a,b) => day.scores[b]! - day.scores[a]! || day.differential[b]! - day.differential[a]!);
   const pos = position('auction','Giornata ' + i, 'Girone  ·  ' + i + '/' + g.days.length);
   pos.progress = track(i-1,g.days.length);
+  pos.room = order.map((seat,index) => ({
+    seat, name:g.names[seat]!, amount:String(day.scores[seat]), mark:index ? undefined : 'crown',
+    note:day.bye === seat ? 'RIPOSO' : 'Δ ' + day.differential[seat],
+  }));
   pos.sides = ([0,1] as const).map(p => ({
     name: p ? 'Ospiti' : 'Casa', reading: 'Capitani in campo',
     hand:day.games.map(f => ({ card:g.teams[f.seats[p]]![6]!, label:String(f.scores[p]), selected:f.winner === f.seats[p] })),

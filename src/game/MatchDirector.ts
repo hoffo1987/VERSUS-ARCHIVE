@@ -42,9 +42,10 @@ import { landingAccent } from './strikeStyles';
 import { TitleAttract } from './attract';
 import { VaultTour } from './VaultTour';
 import { Lockstep, contentHash, stateHash } from './lockstep';
-import { OnlineSession, type ActEntry } from '../net/OnlineSession';
+import { onlineError, OnlineSession, type ActEntry } from '../net/OnlineSession';
 import type { SeatTicket } from '../net/RelayClient';
 import type { GameAction } from '../net/protocol';
+import type { LocalMatch } from '../ui/hud/MatchSetup';
 import { roomLink } from '../ui/OnlineLobby';
 import type { ModeApp } from '../ui/modes/ModeApp';
 import type { MatchMode, PlacementDecision, StatLine, SwapDecision } from './types';
@@ -95,8 +96,6 @@ interface OnlineRun {
   pending: { cid: string; a: GameAction } | null;
   /** the relay refused `pending` (another action landed first): send it again */
   nacked: boolean;
-  /** rematch asked from this screen, for the match on the table */
-  voted: boolean;
   oppOnline: boolean;
   /** the two screens reported different states: the match is no longer trustworthy */
   desync: boolean;
@@ -105,18 +104,6 @@ interface OnlineRun {
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-const FATAL_TEXT: Record<string, string> = {
-  wrong_table: 'Questo codice è per un tavolo speciale. Apri Modalità e scegli «Entra con codice».',
-  not_found: 'Stanza inesistente o scaduta: controlla il codice.',
-  full: 'Stanza piena: ci stanno già due giocatori.',
-  unauthorized: 'Questo posto nella stanza non è più tuo (stanza scaduta o chiusa).',
-  replaced: 'La partita è stata aperta in un’altra scheda o su un altro dispositivo.',
-  network: 'Relay online non raggiungibile: riprova tra poco.',
-  bad_version: 'Versione del gioco diversa da quella del relay: ricarica la pagina.',
-  rate_limited: 'Troppi messaggi in poco tempo: riprova tra poco.',
-};
-const fatalText = (code: string): string => FATAL_TEXT[code] ?? `Connessione chiusa (${code}).`;
 
 /**
  * Orchestrates a whole match on the Monolith Table: drives the GameState from player
@@ -129,7 +116,7 @@ export class MatchDirector {
   /** a slab held up to the camera: free look / rotate (right-click or I on a slab, the gallery's Ispeziona) */
   readonly inspect: InspectController;
   readonly slabs: [(Slab | null)[], (Slab | null)[]] = [emptyRow(), emptyRow()];
-  private readonly showdown: Showdown;
+  private showdown: Showdown;
   private readonly d: DirectorDeps;
   private cpu: [CpuOpponent, CpuOpponent];
   private pedestalSlab: Slab | null = null;
@@ -177,6 +164,7 @@ export class MatchDirector {
   private online: OnlineRun | null = null;
   /** online room being opened / joined / resumed from the lobby (not playing yet) */
   private lobbyNet: OnlineSession | null = null;
+  private stopVote?: () => void;
   private preInspectCharId: string | null = null;
   /** The slab held up to the lens whose character came out only for that. */
   private visitor: Slab | null = null;
@@ -241,7 +229,15 @@ export class MatchDirector {
       if (e.type === 'phase') this.phaseLog.push(e.phase);
     });
     d.hud.lobby.handlers = {
-      create: (name) => this.connectLobby(OnlineSession.create(name, contentHash()), 'apertura della stanza…'),
+      preview: hero => this.attract.spotlight(hero),
+      restore: () => this.attract.restoreProgramme(),
+      local: game => {
+        if (game.options) void this.openFormats(game);
+        else void this.startMatch(game.bots.includes(1) ? 'cpu' : 'pvp', { names: [game.names[0]!, game.names[1]!] });
+      },
+      propose: config => this.lobbyNet?.previewRules(config),
+      restart: config => this.lobbyNet?.selectRules(config),
+      create: (name, config) => this.connectLobby(OnlineSession.create(name, contentHash(), {}, config), 'apertura della stanza…'),
       join: (code, name) => this.connectLobby(OnlineSession.join(code, name, contentHash()), `ingresso nella stanza ${code}…`),
       cancel: () => {
         this.dropLobby();
@@ -254,7 +250,8 @@ export class MatchDirector {
     };
     d.hud.handlers = {
       start: (mode) => void this.startMatch(mode),
-      formats: () => void this.openFormats(),
+      formats: () => d.hud.lobby.open({ local: true }),
+      register: () => this.formats?.book(),
       online: () => this.openOnline(),
       vault: () => this.openVault(),
       gallery: () => this.openGallery(),
@@ -266,13 +263,14 @@ export class MatchDirector {
       swapPass: () => this.passSwap(),
       // rematch: the winner draws first, so the loser gets the last word in the final swap
       rematch: () => {
+        if (this.formats) return this.formats.rematch();
         if (this.online) {
           this.voteRematch();
           return;
         }
         // ignore a double click: the first one already left VICTORY synchronously
         if (this.gs.phase !== 'VICTORY' || !this.gs.summary) return;
-        void this.startMatch(this.lastMode, { first: this.gs.summary.winner });
+        void this.startMatch(this.lastMode, { first: this.gs.summary.winner, names: [this.gs.player(0).name, this.gs.player(1).name] });
       },
       title: () => this.toTitle(),
       quit: () => this.toTitle(),
@@ -373,7 +371,7 @@ export class MatchDirector {
       active.skip();
       return;
     }
-    if (this.showdown.skip()) return;
+    if (this.showdown.skip() || this.formats?.skipOne()) return;
     // act on what is under the cursor now, not on last frame's hover (fast flick + click)
     if (this.pointerActive) this.syncHover();
     if (this.input.kind === 'place' && this.hovered) {
@@ -431,6 +429,10 @@ export class MatchDirector {
     const k = e.key.toLowerCase();
     if (k === 'm') {
       if (!e.repeat) this.d.audio.toggleMute();
+      return;
+    }
+    if (this.d.hud.lobby.isOpen) {
+      this.d.hud.lobby.handleKey(e);
       return;
     }
     if (this.formats || this.tour) return;
@@ -491,12 +493,14 @@ export class MatchDirector {
     if (!settings) this.d.audio.play('ui_panel_open', { volume: 0.75 });
     const scale = gsap.globalTimeline.timeScale();
     gsap.globalTimeline.timeScale(0);
-    void this.d.hud.confirmQuit(settings).then((yes) => {
+    const format = this.formats;
+    void this.d.hud.confirmQuit(settings, format?.pause()).then((yes) => {
       this.pauseOpen = false;
       this.d.audio.setPaused(false);
       if (!yes && !settings) this.d.audio.play('ui_panel_close', { volume: 0.75 });
       if (gsap.globalTimeline.timeScale() === 0) gsap.globalTimeline.timeScale(scale);
       if (yes) this.toTitle();
+      else if (format && format === this.formats) format.resume();
     });
   }
 
@@ -591,6 +595,12 @@ export class MatchDirector {
   /* ──────────────────────────────────────────────────────────────
      Per-frame
      ────────────────────────────────────────────────────────────── */
+  /** Lens-relative props and their projected controls use exactly the same camera as the HUD. */
+  afterCamera(dt: number, now: number): void {
+    this.inspect.update(dt);
+    this.formats?.frame(now);
+  }
+
   update(dt: number, t: number): void {
     if (this.tour) {
       this.tour.update(dt);
@@ -833,7 +843,7 @@ export class MatchDirector {
         shape: 'ember',
         intensity: [1.6, 2.6],
       });
-      const slab = this.slabs[player][slot];
+      const slab = this.slabs[player][slot] ?? this.formats?.slabAt(player, slot);
       if (slab) {
         slab.pulse(2.4, 0.8);
         hopSlab(slab, 0.022);
@@ -846,17 +856,31 @@ export class MatchDirector {
     gsap.delayedCall(1.6, () => fx.dispose());
   }
 
-  async openFormats(invitation?: string | SeatTicket): Promise<void> {
-    const { token } = this.beginSession('pvp');
+  /** A cancelled asynchronous round keeps its original lifetime check. It
+   * can never resume into the next duel or a rematch on the same board. */
+  beginDuels(live: () => void): Showdown {
+    this.showdown.reset();
+    this.showdown = new Showdown(this.d.vfx, this.d.hud, this.synergy, this.slabs);
+    this.showdown.live = live;
+    return this.showdown;
+  }
+
+  /** The lobby has already allocated the seat. A rules change never opens another connection or scene. */
+  async openFormats(local?: LocalMatch, net?: OnlineSession): Promise<void> {
+    const { token } = this.beginSession(net ? 'online' : 'pvp');
     try {
       const { ModeApp } = await import('../ui/modes/ModeApp');
-      if (token !== this.session) return;
-      this.formats = new ModeApp(this.d, this.synergy, () => this.toTitle(), () => void this.startMatch('pvp'), this.inspect, invitation);
+      if (token !== this.session) { net?.leave(); return; }
+      if (net?.closed) throw new Error('Stanza chiusa durante il caricamento.');
+      const match = this.formats = new ModeApp(this.d, this, () => this.toTitle(), (settings) => {
+        this.toTitle();
+        this.d.hud.lobby.open({ local: !net, settings });
+      });
+      if (net) match.attach(net);
+      else if (local?.options) match.local(local.options, local.names, local.bots, local.resume);
     } catch (e) {
-      if (token !== this.session) return;
-      console.error('[Modalità]', e);
-      this.toTitle();
-      this.d.hud.toast('Impossibile aprire le modalità. Ricarica la pagina.', '#FFB483');
+      net?.leave();
+      this.matchFailed(e, token);
     }
   }
 
@@ -1049,10 +1073,10 @@ export class MatchDirector {
   /* ──────────────────────────────────────────────────────────────
      Match flow
      ────────────────────────────────────────────────────────────── */
-  async startMatch(mode: MatchMode, opts: { seed?: number; first?: PlayerId } = {}): Promise<void> {
+  async startMatch(mode: MatchMode, opts: { seed?: number; first?: PlayerId; names?: [string, string] } = {}): Promise<void> {
     const { live, token } = this.beginSession(mode);
     try {
-      this.gs.newMatch({ mode, seed: opts.seed, first: opts.first });
+      this.gs.newMatch({ mode, ...opts });
       await this.playMatch(live);
     } catch (err) {
       this.matchFailed(err, token);
@@ -1085,6 +1109,7 @@ export class MatchDirector {
     this.d.vfx.rm.grading.set('draft', 1);
     this.sm.rig.sway = 0;
     this.sm.rig.handheld = 0;
+    this.d.hud.lobby.close();
     this.d.hud.hideTitle();
     return { live, token };
   }
@@ -1330,23 +1355,28 @@ export class MatchDirector {
   }
 
   /** Build + precompile the next pedestal slabs (next draw, next reroll spare) while the player decides. */
-  private async prepareUpcoming(): Promise<void> {
-    const session = this.session;
+  private prepareUpcoming(): Promise<void> {
     const current = this.pedestalSlab;
-    const upcoming = this.gs.upcoming(1);
-    for (const next of upcoming) this.d.music?.prefetchCharacter(next.id);
-    // Show the controls first. A quick choice, reroll or quit cancels speculative work.
-    // A card requested before its turn here goes straight through createReady().
+    return this.primeDraws(this.gs.upcoming(1), this.gs.upcoming(), this.gs.upcoming(2),
+      () => current === this.pedestalSlab);
+  }
+
+  /** Share the classic frame budget between all drafts. Only the imminent
+   * draw is built. The rest of the window streams as idle portrait work. */
+  async primeDraws(next: CharacterEntry[], portraits: CharacterEntry[], entrances: CharacterEntry[], valid: () => boolean): Promise<void> {
+    const session = this.session;
+    for (const card of next) if (entrances.includes(card)) this.d.music?.prefetchCharacter(card.id);
+    // Let the decision render before spending a frame on speculative work.
     await this.d.rm.afterFrame();
-    if (session !== this.session || current !== this.pedestalSlab) return;
-    void this.d.factory.stream(this.gs.upcoming());
-    for (const candidate of this.gs.upcoming(2)) this.d.entrance.prepare(candidate);
-    for (const [index, next] of upcoming.entries()) {
+    if (session !== this.session || !valid()) return;
+    void this.d.factory.stream(portraits);
+    for (const card of entrances) void this.d.entrance.prepare(card);
+    for (const [index, card] of next.entries()) {
       if (index > 0) {
         await this.d.rm.afterFrame();
-        if (session !== this.session || current !== this.pedestalSlab) return;
+        if (session !== this.session || !valid()) return;
       }
-      this.d.factory.prepare(next);
+      this.d.factory.prepare(card);
     }
   }
 
@@ -1398,27 +1428,19 @@ export class MatchDirector {
     return plan.decision;
   }
 
-  private async placeCurrent(player: PlayerId, slot: number, live: () => void): Promise<void> {
-    const slab = this.pedestalSlab!;
-    this.pedestalSlab = null;
-    this.idleTween?.kill();
-    this.idleTween = null;
-    this.setHover(null, true);
-    const c = this.gs.current!;
-    for (const pl of [0, 1] as PlayerId[])
-      this.sm.slots[pl].forEach((s, i) => s.setState(this.gs.player(pl).team[i] ? 'filled' : 'idle'));
-    this.gs.place(slot);
-    // online: the draft is complete, both screens report the same state (desync check)
-    if (this.online && this.gs.phase === 'FINAL_SWAP') this.online.lock.syncPoint('draft');
-    this.slabs[player][slot] = slab;
-    this.d.factory.primeFooter(slab);
+  /** One path for keyboard, pointer, CPU and remote throws. The mount also
+   * carries the physical reverse of a sealed card until it has opened. */
+  async placeSlab(slab: Slab, c: CharacterEntry, player: PlayerId, slot: number,
+    mount?: THREE.Group, signal?: AbortSignal, swapFrom?: number): Promise<void> {
     const anchor = this.sm.slots[player][slot]!;
-    anchor.occupied = true;
-    // the landing target stays lit (and flares) while the slab flies in: click, key or CPU alike
-    anchor.setState('hover');
-    this.d.music?.stopCharacter(0.7);
-    this.d.hud.placed(player, slot, c, this.gs);
-    this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
+    if (swapFrom !== undefined) {
+      const high = swapFrom < slot;
+      await flyToSlot(slab, player, slot, {
+        mount, signal, duration: .75, apex: high ? 2.5 : 1.7, spin: high ? -.5 : .5,
+        onLand: () => landingFx(this.d.vfx, player, slot, '#E6B84C', .8, high ? .048 : 0),
+      });
+      return;
+    }
     const heavy = c.rarity === 'mythic' ? 1.35 : c.rarity === 'epic' ? 1.12 : 1;
     const flight = this.d.vfx.scope();
     const side = player === 0 ? -1 : 1;
@@ -1445,28 +1467,17 @@ export class MatchDirector {
         });
       },
       onLand: () => {
-        // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
-        anchor.setState('filled');
-        landingFx(this.d.vfx, player, slot, mark, heavy);
-        // the character's own flourish on the landing (archetype accent): visual only, own scope
-        landingAccent(this.d.vfx, slab, player, slot);
-        if (this.gs.phase === 'DRAFT_DRAW') this.shuffle(this.gs.deck!.main[this.gs.drawIndex]!);
-        // the neighbours feel the weight
-        this.slabs[player].forEach((s, i) => {
-          if (!s || i === slot) return;
-          const d = slotCenter(player, i).distanceTo(slotCenter(player, slot));
-          if (d < 4.2) hopSlab(s, 0.03 * heavy * (1 - d / 5), 0.015 + d * 0.02);
-        });
+        this.landed(slab, c, player, slot);
+        if (!mount && this.gs.phase === 'DRAFT_DRAW') this.shuffle(this.gs.deck!.main[this.gs.drawIndex]!);
       },
     };
-    // whoever leaned out goes back in: it leaves whole
-    await this.d.vfx.figures?.of(slab)?.back(0.13);
-    live();
     // it leaves the way its character would: cut, burnt, frozen, sent in packets. Where slabs cannot come apart
-    // (WebGL2, a calm table) it is thrown whole: it gathers itself, tumbles once, the dock's magnets pull it in
-    await (flyCard(this.d.vfx, slab, player, slot, { mark, heavy, ...cues })
+    // (WebGL2, a calm table) or it travels in a mount, it is thrown whole: it gathers itself, tumbles once, the
+    // dock's magnets pull it in
+    await ((mount ? null : flyCard(this.d.vfx, slab, player, slot, { mark, heavy, ...cues }))
       ?? flyToSlot(slab, player, slot, {
         ...cues,
+        mount, signal,
         trail: { fx: flight, color: mark },
         windup: 0.15,
         flip: 1,
@@ -1479,9 +1490,54 @@ export class MatchDirector {
           flight.sfx('ui_select_pick', { volume: 0.36, rate: 1.36, pan: tablePan(anchor.center.x), duration: 0.14 });
         },
       }));
-    gsap.delayedCall(0.6, () => flight.dispose());
+    if (signal?.aborted) flight.dispose();
+    else gsap.delayedCall(0.6, () => flight.dispose());
     // (a quit in mid-flight never reaches the catch: the lamp goes home all the same)
     this.sm.key.resetAim();
+  }
+
+  /** Contact, however it got there: the well, the character's own flourish, the neighbours. */
+  landed(slab: Slab, c: CharacterEntry, player: PlayerId, slot: number): void {
+    const heavy = c.rarity === 'mythic' ? 1.35 : c.rarity === 'epic' ? 1.12 : 1;
+    // state first: landingFx's LED flash then decays to the 'filled' level instead of being overwritten
+    this.sm.slots[player][slot]!.setState('filled');
+    landingFx(this.d.vfx, player, slot, c.rarity === 'mythic' ? '#E6B84C' : PLAYER_COLORS[player], heavy);
+    // the character's own flourish on the landing (archetype accent): visual only, own scope
+    landingAccent(this.d.vfx, slab, player, slot);
+    // the neighbours feel the weight
+    this.slabs[player].forEach((current, i) => {
+      const s = current ?? this.formats?.slabAt(player, i);
+      if (!s || i === slot) return;
+      const d = slotCenter(player, i).distanceTo(slotCenter(player, slot));
+      if (d < 4.2) hopSlab(s, 0.03 * heavy * (1 - d / 5), 0.015 + d * 0.02);
+    });
+  }
+
+  private async placeCurrent(player: PlayerId, slot: number, live: () => void): Promise<void> {
+    const slab = this.pedestalSlab!;
+    this.pedestalSlab = null;
+    this.idleTween?.kill();
+    this.idleTween = null;
+    this.setHover(null, true);
+    const c = this.gs.current!;
+    for (const pl of [0, 1] as PlayerId[])
+      this.sm.slots[pl].forEach((s, i) => s.setState(this.gs.player(pl).team[i] ? 'filled' : 'idle'));
+    this.gs.place(slot);
+    // online: the draft is complete, both screens report the same state (desync check)
+    if (this.online && this.gs.phase === 'FINAL_SWAP') this.online.lock.syncPoint('draft');
+    this.slabs[player][slot] = slab;
+    this.d.factory.primeFooter(slab);
+    const anchor = this.sm.slots[player][slot]!;
+    anchor.occupied = true;
+    // the landing target stays lit (and flares) while the slab flies in: click, key or CPU alike
+    anchor.setState('hover');
+    this.d.music?.stopCharacter(0.7);
+    this.d.hud.placed(player, slot, c, this.gs);
+    this.sm.pedestal.setGlow('#3A2E22', 0.6, 0.5);
+    // whoever leaned out goes back in: it leaves whole
+    await this.d.vfx.figures?.of(slab)?.back(0.13);
+    live();
+    await this.placeSlab(slab, c, player, slot);
     live();
     const fresh = this.synergy.sync(player, this.gs.synergy(player));
     if (fresh.length) this.d.hud.synergyFormed(player, fresh);
@@ -1594,7 +1650,7 @@ export class MatchDirector {
       this.d.hud.victory(gs.summary!, gs);
       return;
     }
-    this.showdown.live = live;
+    this.beginDuels(live);
     // the light hardens as the camera goes down to the duel
     this.d.vfx.rm.grading.set('showdown', 1.6);
     this.d.hud.showdownStart(gs);
@@ -1623,7 +1679,7 @@ export class MatchDirector {
      ────────────────────────────────────────────────────────────── */
   /** Title → online lobby (`code` prefills the join field, e.g. from an invite link). */
   openOnline(code?: string): void {
-    if (this.gs.phase !== 'TITLE' || this.inGallery || this.online) this.toTitle();
+    if (this.gs.phase !== 'TITLE' || this.inGallery || this.online || this.formats) this.toTitle();
     this.dropLobby();
     this.d.hud.lobby.open(code !== undefined ? { code } : {});
   }
@@ -1633,7 +1689,7 @@ export class MatchDirector {
     this.connectLobby(OnlineSession.resume(ticket, contentHash()), `rientro nella stanza ${ticket.room}…`);
   }
 
-  /** Follow a room being opened / joined / resumed in the lobby until both players are there. */
+  /** Each admitted seat sees the same open places, regardless of the host's rules. */
   private connectLobby(net: OnlineSession, text: string): void {
     this.dropLobby();
     this.lobbyNet = net;
@@ -1649,13 +1705,14 @@ export class MatchDirector {
       net.on('change', () => {
         if (this.lobbyNet !== net) return;
         if (net.status === 'reconnecting') lobby.busy('linea persa · riconnessione…');
-        else if (net.status === 'online' && net.room && !net.full) {
+        else if (net.status === 'online' && net.room && net.meta && net.seat !== null) {
           if (!waitPinged) {
             waitPinged = true;
             this.d.audio.play('ui_net_event', { volume: 0.65 });
           }
-          lobby.waiting(net.room, roomLink(net.room));
-        } else if (net.status === 'online' && net.full) lobby.busy(`in attesa di ${net.meta!.names[net.seat === 0 ? 1 : 0]}…`);
+          if (!net.caughtUp) return;
+          lobby.waiting(net.room, roomLink(net.room), net.waitingMeta!, net.peers, net.seat, net.inLobby, net.choosing);
+        }
       }),
       net.on('ready', () => {
         if (this.lobbyNet !== net) return;
@@ -1667,12 +1724,12 @@ export class MatchDirector {
         if (this.lobbyNet !== net) return;
         done();
         net.leave();
-        lobby.error('L’altro giocatore ha chiuso la stanza.');
+        lobby.error('Un giocatore ha lasciato la stanza.');
       }),
       net.on('fatal', (f) => {
         if (this.lobbyNet !== net) return;
         done();
-        lobby.error(fatalText(f.code));
+        lobby.error(onlineError(f.code));
       }),
     );
   }
@@ -1685,6 +1742,8 @@ export class MatchDirector {
 
   /** Leave the online room (on purpose: the opponent is told). */
   private leaveOnline(): void {
+    this.stopVote?.();
+    this.stopVote = undefined;
     this.dropLobby();
     const run = this.online;
     if (!run) return;
@@ -1694,17 +1753,46 @@ export class MatchDirector {
     this.d.hud.setOnline(null);
   }
 
-  /** Both players are in the room: replay what the log already holds, then play from there. */
+  /** A change of rules is unanimous. Release the old rule controller but
+   * keep this connection, its ticket and all seat assignments. */
+  private watchRoom(net: OnlineSession): void {
+    this.stopVote = net.on('lobby', () => {
+      if (this.online?.net === net) {
+        for (const off of this.online.offs) off();
+        this.online = null;
+      } else if (this.formats?.room?.net === net) this.formats.room.detach();
+      else return;
+      this.d.hud.setOnline(null);
+      this.toTitle();
+      this.connectLobby(net, 'Ritorno in stanza…');
+    });
+  }
+
+  roomVote(net: OnlineSession, rematching: boolean): void {
+    const vote = () => {
+      if (this.gs.phase === 'VICTORY' && net.voteLobby()) this.d.audio.play('ui_click',{volume:.72});
+    };
+    this.d.hud.roomVote(net.canReselect ? vote : undefined, net.lobbyVotes,
+      net.meta?.names.length, net.votedLobby, rematching || net.choosing || net.status !== 'online');
+  }
+
+  /** Every seat enters through this session and resumes from the room log. */
   private async startOnline(net: OnlineSession): Promise<void> {
+    if (net.meta?.table) {
+      await this.openFormats(undefined,net);
+      if (this.formats?.room?.net === net) this.watchRoom(net);
+      return;
+    }
     const { live, token } = this.beginSession('online');
+    this.watchRoom(net);
     const seat = net.seat as PlayerId;
     const opp = (seat === 0 ? 1 : 0) as PlayerId;
     const meta = net.meta!;
     const lock = new Lockstep(this.gs, { seed: meta.seed, names: [meta.names[0], meta.names[1]] });
-    const run: OnlineRun = { net, lock, seat, pending: null, nacked: false, voted: false, oppOnline: net.opponentOnline, desync: false, offs: [] };
+    const run: OnlineRun = { net, lock, seat, pending: null, nacked: false, oppOnline: net.opponentOnline, desync: false, offs: [] };
     this.online = run;
     lock.onSync = (n, h) => net.report(n, h);
-    this.d.hud.setOnline(meta.code);
+    this.d.hud.setOnline(net);
     this.d.hud.localSeat = seat;
     run.offs.push(
       net.on('change', () => this.netChip(run)),
@@ -1814,7 +1902,6 @@ export class MatchDirector {
   private async onlineVictory(run: OnlineRun, live: () => void): Promise<void> {
     run.lock.syncPoint('victory');
     this.clearPending(run);
-    run.voted = run.lock.votes[run.seat];
     this.rematchHud(run);
     for (;;) {
       if (run.nacked) await this.resend(run, live);
@@ -1826,11 +1913,7 @@ export class MatchDirector {
       }
       if (run.pending?.cid === e.cid) run.pending = null;
       if (!run.lock.check(e.seat, e.a)) continue;
-      // the only legal action at VICTORY is a vote; the second one starts the next match of the room
-      if (run.lock.vote(e.seat)) {
-        run.voted = false;
-        return;
-      }
+      if (run.lock.vote(e.seat, e.a.t === 'rematch')) return;
       if (e.seat !== run.seat) this.d.audio.play('ui_net_event', { volume: 0.75 });
       this.rematchHud(run);
     }
@@ -1838,10 +1921,11 @@ export class MatchDirector {
 
   private voteRematch(): void {
     const run = this.online;
-    if (!run || this.gs.phase !== 'VICTORY' || run.voted || run.lock.votes[run.seat]) return;
-    if (run.net.left[run.seat === 0 ? 1 : 0]) return;
-    const a: GameAction = { t: 'rematch' };
-    run.voted = true;
+    if (!run || this.gs.phase !== 'VICTORY' || run.pending || run.net.status !== 'online') return;
+    if (run.net.left[run.seat === 0 ? 1 : 0] || run.net.choosing || run.net.votedLobby) return;
+    const withdraw = run.lock.votes[run.seat];
+    if (withdraw && !run.net.client.reselect) return;
+    const a: GameAction = { t: withdraw ? 'withdraw' : 'rematch' };
     run.pending = { cid: run.net.act(a), a };
     run.nacked = false;
     this.rematchHud(run);
@@ -1850,8 +1934,12 @@ export class MatchDirector {
   private rematchHud(run: OnlineRun): void {
     if (this.online !== run || this.gs.phase !== 'VICTORY') return;
     const opp = (run.seat === 0 ? 1 : 0) as PlayerId;
+    const mine = run.lock.votes[run.seat];
+    this.roomVote(run.net, mine || !!run.pending);
     this.d.hud.rematchState({
-      mine: run.voted || run.lock.votes[run.seat],
+      mine,
+      blocked: !!run.pending || run.net.choosing || run.net.votedLobby || run.net.status !== 'online',
+      cancel: run.net.client.reselect,
       theirs: run.lock.votes[opp],
       left: run.net.left[opp],
       name: this.gs.player(opp).name,
@@ -1862,6 +1950,7 @@ export class MatchDirector {
   private netChip(run: OnlineRun): void {
     if (this.online !== run) return;
     const net = run.net;
+    if (this.gs.phase === 'VICTORY') this.rematchHud(run);
     const hud = this.d.hud;
     const opp = (run.seat === 0 ? 1 : 0) as PlayerId;
     const name = this.gs.player(opp).name;
@@ -1872,7 +1961,7 @@ export class MatchDirector {
     else if (net.status === 'closed') hud.netStatus('disconnesso', 'bad', 'me');
     else if (net.left[opp]) hud.netStatus(`${name} ha lasciato la stanza`, 'bad', 'opp');
     else if (!oppOnline) hud.netStatus(`${name} offline · la partita aspetta`, 'warn', 'opp');
-    else hud.netStatus(`online · stanza ${net.room ?? ''} · ${name} connesso`, 'ok', 'me');
+    else hud.roomConnected(net.room ?? '', 2);
     if (net.status === 'online' && oppOnline !== run.oppOnline && !net.left[opp]) {
       run.oppOnline = oppOnline;
       this.d.audio.play('ui_net_event', { volume: 0.7, rate: oppOnline ? 1.08 : 0.85 });
@@ -1897,7 +1986,7 @@ export class MatchDirector {
   private onlineFatal(run: OnlineRun, code: string): void {
     if (this.online !== run) return;
     this.toTitle();
-    this.d.hud.lobby.open({ error: code === 'log_full' ? 'Stanza esaurita: createne una nuova.' : fatalText(code) });
+    this.d.hud.lobby.open({ error: code === 'log_full' ? 'Stanza esaurita: createne una nuova.' : onlineError(code) });
   }
 
   private onlineDesync(run: OnlineRun, n: number): void {
@@ -1914,9 +2003,9 @@ export class MatchDirector {
   }
 
   /** Test probe: the online lockstep as this screen sees it. */
-  onlineProbe(): { seat: PlayerId; room: string | null; status: string; matchIndex: number; consumed: number; hash: string; phase: string; desync: boolean } | null {
+  onlineProbe(): { seat: number; room: string | null; status: string; matchIndex: number; consumed: number; hash: string; phase: string; desync: boolean } | null {
     const run = this.online;
-    if (!run) return null;
+    if (!run) return this.formats?.onlineProbe() ?? null;
     return {
       seat: run.seat,
       room: run.net.room,

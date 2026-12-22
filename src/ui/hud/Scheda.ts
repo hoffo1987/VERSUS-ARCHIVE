@@ -1,3 +1,4 @@
+import type { Desk, Order } from './Desk';
 import { CATEGORIES, TAG_SYNERGIES } from '../../config/categories';
 import type { CharacterEntry } from '../../data/roster';
 import { PLAYER_COLORS, type PlayerId } from '../../engine/layout';
@@ -26,6 +27,9 @@ export interface SchedaCallbacks {
 
 /** One key of the console, as the 3D deck needs it (plain strings: the fitted DOM text may be split in lines). */
 export interface ConsoleKey {
+  legend?: Order;
+  locked?: boolean;
+  custom?: boolean;
   free: boolean;
   taken: boolean;
   /** it can be pressed now */
@@ -46,6 +50,8 @@ export interface ConsoleKey {
 
 /** The console's state for its 3D twin (`instruments/KeyDeck`). */
 export interface ConsoleState {
+  desk?: Desk;
+  attachments?: HTMLElement;
   mode: SchedaMode;
   /** on screen (not hidden, not stepped aside for the team sheet) */
   shown: boolean;
@@ -117,6 +123,8 @@ export class Scheda {
   private readonly keysWrap: HTMLDivElement;
   private readonly tilesWrap: HTMLDivElement;
   private readonly tiles: TileRefs[] = [];
+  private desk?: Desk;
+  private readonly attachments = h('div', 'va-dock__extras');
 
   private suppressed = false;
   private hoveredCol: number | null = null;
@@ -194,7 +202,8 @@ export class Scheda {
     );
     this.rerollBtn.addEventListener('click', () => {
       this.rerollBtn.blur();
-      this.cb.onReroll();
+      if (this.desk) this.run(this.desk.actions[0]);
+      else this.cb.onReroll();
     });
     this.swapConfirmBtn = h(
       'button',
@@ -206,12 +215,14 @@ export class Scheda {
     );
     this.swapConfirmBtn.addEventListener('click', () => {
       this.swapConfirmBtn.blur();
-      this.cb.onSwapConfirm();
+      if (this.desk) this.run(this.desk.actions[0]);
+      else this.cb.onSwapConfirm();
     });
     this.swapPassBtn = h('button', 'va-key', { type: 'button', 'data-pass': '' }, h('span', '', { text: 'Salta' }), h('kbd', '', { text: 'P' }));
     this.swapPassBtn.addEventListener('click', () => {
       this.swapPassBtn.blur();
-      this.cb.onSwapPass();
+      if (this.desk) this.run(this.desk.actions[1]);
+      else this.cb.onSwapPass();
     });
     this.keysWrap = h('div', 'va-dock__keys', null, this.rerollBtn, this.swapConfirmBtn, this.swapPassBtn);
 
@@ -269,25 +280,26 @@ export class Scheda {
     btn.addEventListener('pointerenter', () => {
       if (btn.disabled) return;
       this.setHoverCol(i);
-      this.cb.onSlotHover(i);
+      this.aim(i);
     });
     btn.addEventListener('pointerleave', () => {
       if (this.hoveredCol === i) this.setHoverCol(null);
-      this.cb.onSlotHover(null);
+      this.aim(null);
     });
     btn.addEventListener('focus', () => {
       if (btn.disabled) return;
       this.setHoverCol(i);
-      this.cb.onSlotHover(i);
+      this.aim(i);
     });
     btn.addEventListener('blur', () => {
       if (this.hoveredCol === i) this.setHoverCol(null);
-      this.cb.onSlotHover(null);
+      this.aim(null);
     });
     btn.addEventListener('click', (ev) => {
       if (btn.disabled) return;
       if (ev.detail > 0) btn.blur();
-      this.cb.onSlotClick(i);
+      if (this.desk) this.run(this.desk.keys[i]);
+      else this.cb.onSlotClick(i);
     });
     btn.addEventListener('keydown', (ev) => {
       if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
@@ -305,7 +317,8 @@ export class Scheda {
         ev.preventDefault();
         if (this.armedKeyCol === i && !btn.disabled) {
           this.armedKeyCol = null;
-          this.cb.onSlotClick(i);
+          if (this.desk) this.run(this.desk.keys[i]);
+          else this.cb.onSlotClick(i);
         }
       }
     });
@@ -344,6 +357,8 @@ export class Scheda {
     const look = c ? RARITY_LOOK[c.rarity] : null;
     const swap = this.mode === 'swap';
     this.consoleState = {
+      desk: this.desk,
+      attachments: this.desk ? this.attachments : undefined,
       mode: this.mode,
       shown: this.mode !== 'hidden' && !this.suppressed,
       seat: this.seat,
@@ -355,11 +370,14 @@ export class Scheda {
         const r = this.raw[i]!;
         const picked = t.btn.classList.contains('is-picked');
         return {
+          legend: this.desk?.keys[i],
+          locked: this.desk?.frozen === i || this.desk?.sealed,
+          custom: this.desk && !this.desk.categories,
           free: t.btn.classList.contains('is-free'),
           taken: t.btn.classList.contains('is-taken'),
           enabled: !t.btn.disabled,
           hover: t.btn.classList.contains('is-hover'),
-          pick: picked ? Number(t.pick.textContent) || 1 : 0,
+          pick: picked ? Number(t.pick.textContent) || 1 : this.desk?.keys[i]?.selected || this.desk?.highlighted === i ? 1 : 0,
           vs: r.vs,
           vsFace: r.vsFace,
           chip: r.chip,
@@ -396,7 +414,158 @@ export class Scheda {
     for (let i = 0; i < 7; i++) flag(this.tiles[i]!.btn, 'is-hover', i === col);
   }
 
+  /** Commands always terminate at the original controls, including keyboard and gamepad clicks. */
+  private run(item?: Order): void {
+    if (!item || item.disabled || !this.desk || this.suppressed) return;
+    this.desk.sound();
+    item.run();
+  }
+
+  private aim(i: number | null): void {
+    if (!this.desk || this.desk.hover) this.cb.onSlotHover(i);
+    this.desk?.hover?.(i);
+  }
+
+  private clearDesk(): void {
+    if (!this.desk) return;
+    this.desk = undefined;
+    delete this.el.dataset.rules;
+    this.attachments.replaceChildren();
+    this.attachments.remove();
+    for (const [i, t] of this.tiles.entries()) {
+      t.btn.removeAttribute('aria-keyshortcuts');
+      delete t.btn.dataset.mx;
+      delete t.btn.dataset.key;
+      delete t.btn.dataset.bank;
+      t.btn.removeAttribute('aria-pressed');
+      t.btn.title = CAT_WORDS[i] + ': ' + CATEGORIES[i]!.blurb;
+      setText(t.btn.querySelector('.va-tile__word')!, CAT_WORDS[i]!);
+      setText(t.btn.querySelector('.va-tile__code')!, CAT_SHORT[i]!);
+    }
+    const labels = ['Cambia', 'Scambia', 'Salta'];
+    [this.rerollBtn, this.swapConfirmBtn, this.swapPassBtn].forEach((b, i) => {
+      b.inert = false;
+      delete b.dataset.mx;
+      b.removeAttribute('aria-label');
+      setText(b.querySelector('span')!, labels[i]!);
+    });
+    this.rerollBtn.setAttribute('aria-label', 'Cambia personaggio');
+    setText(this.introWrap.firstElementChild!, 'Scambio finale');
+  }
+
+  /** Reuse the normal dossier, previews, swap portraits, spring keys and controls. */
+  showDesk(desk: Desk, gs: GameState, previews: (SlotPreview | null)[]): void {
+    this.stopSwapMotion();
+    this.consoleState = null;
+    const { seat, focus, swap, waiting, keys, actions, extra } = desk;
+    const pl = gs.player(seat);
+    const fresh = this.mode === 'hidden' || this.mode === 'reveal';
+    const fullSwap = !!swap && pl.team.every(Boolean);
+    const draft = focus && !fullSwap;
+    this.desk = desk;
+    this.el.dataset.rules = '1';
+    if (draft) this.showDraft(focus, seat, previews, gs, waiting ? 'watch' : 'place', false);
+    else if (fullSwap) this.showSwap(seat, swap, gs, 'human');
+    else {
+      this.mode = waiting ? 'watch' : 'place';
+      this.seat = seat;
+      this.el.dataset.mode = this.mode;
+      this.rerolls = 0;
+      this.hoveredCol = this.armedKeyCol = null;
+      this.idChar = null;
+      this.lastCharId = null;
+      this.rawTags = [];
+      closeBio();
+      setVar(this.el, '--pc', PLAYER_COLORS[seat]);
+      setVar(this.el, '--rc', desk.accent);
+      delete this.el.dataset.rarity;
+      flag(this.idWrap, 'va-hidden', true);
+      flag(this.introWrap, 'va-hidden', false);
+      flag(this.revealWrap, 'va-hidden', true);
+      flag(this.panelWrap, 'va-hidden', false);
+      this.presentDock(fresh);
+    }
+    setText(this.introWrap.firstElementChild!, desk.title);
+    this.setPrompt([desk.caption, desk.instruction].filter(Boolean).join(' · '), waiting);
+    this.tilesWrap.setAttribute('aria-label', desk.categories ? 'Categorie' : 'Azioni');
+    let first = true;
+    this.tiles.forEach((t, i) => {
+      const o = keys[i];
+      const custom = !desk.categories;
+      if ((!draft && !fullSwap) || custom) {
+        const c = !custom && pl.team[i];
+        const rival = !custom && gs.opponent(seat).team[i];
+        this.raw[i] = { vs: rival ? rival.short ?? rival.name : '', vsFace: rival ? portraitSrc(rival) : '',
+          who: c ? c.short ?? c.name : '', face: c ? portraitSrc(c) : '', neg: false, chip: '' };
+        for (const el of [t.occ, t.val, t.vs, t.chip, t.aura, t.pick, t.flagEl]) flag(el, 'va-hidden', true);
+        flag(t.btn, 'is-hover', false);
+        flag(t.btn, 'is-picked', false);
+        flag(t.btn, 'is-taken', !!c && !o);
+        t.btn.setAttribute('aria-label', (custom ? o?.label ?? 'Sigillato' : CAT_WORDS[i]!) + (c ? ' · ' + c.name : ''));
+      }
+      t.btn.disabled = !o || !!o.disabled;
+      t.btn.tabIndex = !t.btn.disabled && first ? 0 : -1;
+      if (!t.btn.disabled) first = false;
+      flag(t.btn, 'is-free', !t.btn.disabled);
+      const word = custom ? o?.label ?? '—' : CAT_WORDS[i]!;
+      setText(t.btn.querySelector('.va-tile__word')!, word);
+      setText(t.btn.querySelector('.va-tile__code')!, custom ? word : CAT_SHORT[i]!);
+      t.btn.title = i === desk.frozen ? 'Categoria bloccata' : custom ? word : CAT_WORDS[i] + ' · ' + CATEGORIES[i]!.blurb;
+      if (o) t.btn.setAttribute('aria-keyshortcuts', o.shortcut ?? String(i + 1));
+      else t.btn.removeAttribute('aria-keyshortcuts');
+      if (o) t.btn.dataset.mx = o.id; else delete t.btn.dataset.mx;
+      if (o?.category !== undefined) t.btn.dataset.key = String(i); else delete t.btn.dataset.key;
+      if (o?.id.startsWith('bank-')) t.btn.dataset.bank = String(i); else delete t.btn.dataset.bank;
+      if (swap || o?.selected !== undefined) t.btn.setAttribute('aria-pressed', String(!!(swap?.includes(i) || o?.selected)));
+      else t.btn.removeAttribute('aria-pressed');
+    });
+    const split = actions.length === 2;
+    flag(this.keysWrap, 'va-hidden', false);
+    const action = (b: HTMLButtonElement, o?: Order) => {
+      flag(b, 'va-hidden', !o);
+      b.disabled = !o || !!o.disabled;
+      b.inert = !o;
+      if (o) {
+        b.dataset.mx = o.id;
+        setText(b.querySelector('span')!, o.label);
+        b.setAttribute('aria-label', o.label);
+      } else delete b.dataset.mx;
+    };
+    const refresh = () => {
+      if (this.desk !== desk) return;
+      this.consoleState = null;
+      action(this.rerollBtn, split ? undefined : actions[0]);
+      action(this.swapConfirmBtn, split ? actions[0] : undefined);
+      action(this.swapPassBtn, actions[1]);
+      setText(this.rerollBadge, actions[0]?.note ?? '');
+    };
+    refresh();
+    const tools = extra.map(item => {
+      const b = h('button', 'va-key va-key--enamel', { type: 'button', 'data-mx': item.id, disabled: !!item.disabled }, icon(item.icon), item.label);
+      b.onclick = () => this.run(item);
+      return b;
+    });
+    this.attachments.replaceChildren(...desk.fields, ...tools);
+    this.attachments.oninput = refresh;
+    if (this.attachments.childElementCount) this.panelWrap.append(this.attachments);
+    else this.attachments.remove();
+    this.consoleState = null;
+  }
+
+  /** The active key can also be chosen with its number or an action shortcut. */
+  deskKey(key: string): boolean {
+    const d = this.desk;
+    if (!d || this.suppressed || this.mode === 'hidden') return false;
+    const item = d.keys.find(o => o?.shortcut === key.toUpperCase()) ??
+      (/^\d$/.test(key) ? d.keys[+key - 1] : [...d.actions, ...d.extra, ...d.keys].find(o => o?.id === key));
+    if (!item) return false;
+    this.run(item);
+    return true;
+  }
+
   hide(animated = false): void {
+    this.clearDesk();
+    this.tilesWrap.setAttribute('aria-label', 'Categorie');
     this.stopSwapMotion();
     this.consoleState = null;
     this.mode = 'hidden';
@@ -440,6 +609,7 @@ export class Scheda {
 
   /** The reveal card shown during the entrance. */
   showReveal(c: CharacterEntry, p: PlayerId, cineTitle: string | null): void {
+    this.clearDesk();
     this.consoleState = null;
     this.mode = 'reveal';
     this.seat = p;

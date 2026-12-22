@@ -10,9 +10,11 @@ import {
   type LogEntry,
   type Peers,
   type RoomMeta,
+  type RulePreview,
   type ServerMsg,
   type StoredEntry,
 } from '../../src/net/protocol.js';
+import { RoomSeries } from '../../src/net/RoomSeries.js';
 import type { RelayStore, RoomEvent } from './store.js';
 import { clientMsg, hashToken, newConnId, newRoomCode, newSeed, newToken, rawCid } from './validate.js';
 
@@ -88,7 +90,8 @@ class Session {
   lastSeen = Date.now();
   private code: string | null = null;
   private seat: number | null = null;
-  private table = false;
+  private series!: RoomSeries;
+  private choice?: RulePreview;
   /** next log index this socket has not received yet */
   private next = 0;
   private peers = '';
@@ -161,6 +164,13 @@ class Session {
   private async handle(msg: ClientMsg): Promise<void> {
     if (this.closed) return;
     if (msg.type === 'ping') return this.ping();
+    if (msg.type === 'preview') {
+      if (this.code !== null && this.seat === 0 && this.series.accepts(0, {k:'start', after:msg.after, table:msg.table})) {
+        this.choice = msg;
+        await this.store.publish(this.code,{ e:'preview', choice:msg });
+      }
+      return;
+    }
     if (msg.type === 'append') {
       if (this.code === null) return this.fail('bad_message', 'append before handshake');
       return this.append(msg.cid, msg.expect ?? null, msg.body);
@@ -183,7 +193,7 @@ class Session {
     if (room.meta.v !== PROTOCOL) return this.fail('bad_version', 'room was created by another protocol version');
 
     if (msg.type === 'join') {
-      if (!!room.meta.table !== !!msg.table) return this.fail('wrong_table', 'different room format');
+      if (msg.table !== 'auto' && !!room.meta.table !== !!msg.table) return this.fail('wrong_table', 'different room format');
       const token = newToken();
       const r = await this.store.claimSeat(msg.room, hashToken(token), msg.name);
       if (r === 'missing') return this.fail('not_found', `room ${msg.room} does not exist or expired`);
@@ -208,11 +218,19 @@ class Session {
     await this.store.claimPresence(code, seat, this.conn);
     const room = await this.store.getRoom(code);
     if (!room) return this.fail('not_found', `room ${code} expired`);
-    this.table = !!room.meta.table;
+    this.series = new RoomSeries(room.meta);
+    // A resumed socket starts after its cursor. Rebuild the rules for the
+    // skipped prefix too, including a possible switch between log types.
+    if (since) {
+      for (const entry of await this.store.read(code, 0)) {
+        if (entry.seq >= since) break;
+        this.series.read(entry);
+      }
+    }
     const peers = await this.store.presence(code, room.meta.names.length);
     this.peers = peersKey(peers);
     this.names = room.meta.names;
-    this.send({ type: 'welcome', seat, token, meta: room.meta, peers, acts: room.acts, length: room.length });
+    this.send({ type: 'welcome', reselect: true, seat, token, meta: room.meta, peers, acts: room.acts, length: room.length });
     this.next = since;
     await this.catchUp();
     // older sockets of this seat (any instance) close themselves; the opponent learns we are here
@@ -222,7 +240,7 @@ class Session {
   }
 
   private async append(cid: string, expect: number | null, body: StoredEntry['body']): Promise<void> {
-    if ((body.k === 'act' && this.table) || (body.k === 'turn' && !this.table)) {
+    if (!this.series.accepts(this.seat!,body)) {
       this.send({ type: 'nack', cid, reason: 'invalid', acts: -1 });
       return;
     }
@@ -258,7 +276,16 @@ class Session {
           const [peers, room] = await Promise.all([this.store.presence(this.code!, this.names.length), this.store.getRoom(this.code!)]);
           this.sendPresence(peers, room?.meta.names);
         });
+      case 'preview':
+        if (this.seat !== 0 && this.series?.inLobby && this.series.after === ev.choice.after) this.send(ev.choice);
+        return;
       case 'claim':
+        // Synchronise the selection even when the guest reloads fast enough
+        // that no offline/online change is visible to the other players.
+        if (ev.seat && this.seat === 0 && this.choice && this.series.inLobby && this.series.after === this.choice.after) {
+          const choice = this.choice;
+          this.enqueue(() => this.store.publish(this.code!,{ e:'preview', choice }));
+        }
         if (ev.seat === this.seat && ev.conn !== this.conn) this.end(CLOSE.replaced, 'seat taken by a newer connection');
         return;
     }
@@ -267,6 +294,7 @@ class Session {
   private async deliver(seq: number, entry: StoredEntry): Promise<void> {
     if (seq < this.next) return; // already sent by a catch-up
     if (seq > this.next) return this.catchUp(); // gap: read it from the log instead
+    this.series.read({ ...entry, seq });
     this.send({ type: 'entries', from: seq, entries: [{ ...entry, seq }] });
     this.next = seq + 1;
   }
@@ -275,6 +303,7 @@ class Session {
     const entries: LogEntry[] = await this.store.read(this.code!, this.next);
     for (let i = 0; i < entries.length; i += CHUNK) {
       const part = entries.slice(i, i + CHUNK);
+      for (const entry of part) this.series.read(entry);
       this.send({ type: 'entries', from: part[0]!.seq, entries: part });
     }
     this.next += entries.length;

@@ -1,6 +1,6 @@
 # I tavoli di VERSUS // ARCHIVE
 
-Dal titolo scegli **Modalità di gioco**. Ogni copertina porta alla configurazione del tavolo e al suo regolamento. La classica a due, la classica contro la CPU, il duello online e l’archivio rimangono nel menu iniziale.
+Dal titolo apri **Online con amici** o **In locale**. Usa i cassetti del menu per scegliere **Base e co-op**, **Versus** o **Party** e seleziona una modalità. Le regole, il numero di posti e le opzioni sono sulla targa accanto al piedistallo. **A sorpresa** estrae una delle modalità disponibili.
 
 ## Scegli una partita
 
@@ -18,7 +18,7 @@ Dal titolo scegli **Modalità di gioco**. Ogni copertina porta alla configurazio
 | Party · King of the Table | 3–10 | Schiera un campione tra tre. Chi vince rimane sul trono e accumula 5 di fatica per vittoria. A parità resiste. Spezza una serie di almeno tre vittorie per guadagnare 2 punti extra. Il primo a 10 vince. |
 | Co-op · Raid Boss | 1–4 | Scegliete a turno una carta fra tre e una categoria. Avete due cambi di offerta e uno scambio finale in comune. Servono almeno 4 vittorie contro lo stesso nemico. |
 | Co-op · Sette su sette | 1–4 | Sistemate le sette Cult contro Goku oppure affrontate il rompicapo giornaliero. Si può riordinare liberamente la squadra e ripetere la stessa prova. Vince soltanto il 7–0. |
-| Campagna · Multiverse Survival | 1 | Conserva almeno una delle tre vite fino alla decima tappa. Costruisci nel tempo una squadra capace di battere tre boss e il Consiglio finale. |
+| Campagna · Multiverse Survival | 1 in locale, 2–4 online | Conservate almeno una delle tre vite fino alla decima tappa. Costruite una squadra capace di battere tre boss e il Consiglio finale. |
 
 I duelli di squadra seguono il punteggio standard, compresi i legami e l’aura del capitano. Nelle sfide tra due squadre a pari punti decidono i capitani. Il Banco usa solo i valori base e propone sempre tre categorie senza parità. King of the Table applica la fatica al valore base del difensore. Nella fila dei punteggi la corona indica il campione, le spade chi lo sfida e i numeri a sinistra dei nomi l’ordine dei prossimi turni.
 
@@ -41,24 +41,24 @@ Lo scudo si somma ai voti del boss. Il boss non riceve legami da copie di sé st
 
 In **Survival**, prima di combattere puoi riordinare liberamente la squadra o spendere un cambio per scegliere una riserva nuova tra tre candidati. Dopo una vittoria scegli uno di tre premi. Puoi reclutare un rivale, allenare una statistica di 8 punti, aggiungere un tag, guadagnare un cambio o riportare in campo una riserva. Dopo una sconfitta perdi una vita, un titolare va in riserva e arriva un sostituto. Riprovi la stessa tappa. Saitama, Goku e Thanos presidiano le tappe 3, 6 e 9.
 
-La campagna salva sul dispositivo ogni scelta confermata. Usa **Campagna → Riprendi** per continuare. Una nuova partita richiede conferma se esiste una corsa incompleta. I record e i tentativi dei rompicapi sono locali al browser. Se il salvataggio non è disponibile, il gioco lo segnala.
+**In locale**, Survival salva sul dispositivo ogni scelta confermata. Per continuare, apri **Base e co-op → Multiverse Survival → Riprendi**. Se c’è una corsa incompleta, il gioco chiede conferma prima di sostituirla. **Online** condividete la squadra e le tre vite. Dopo ogni scontro il comando passa al posto successivo, anche dopo una sconfitta. La corsa di gruppo si recupera dalla stanza e lascia intatto il salvataggio personale. I record dei rompicapi rimangono nel browser.
 
 ## Locale, online e comandi
 
-- Nel catalogo usa **← →** per cambiare collezione e **↑ ↓** per scegliere un cassetto. **Home** ed **End** vanno al primo e all'ultimo tavolo della collezione. Con **Invio** apri la configurazione del tavolo selezionato o attivi il pulsante che ha il focus. **?** apre le regole illustrate.
-- Nel catalogo trascina il modello sulla pedana per osservarlo. Al rilascio si ferma su uno di otto angoli. Durante la partita lo stesso modello reagisce alle mosse sul [tabellone 3D](TAVOLO-MODALITA.md). Toccalo per azionarlo o trascinalo per ruotarlo.
+- Con **← →** cambi famiglia. **↑ ↓**, **Home** ed **End** scelgono tra i cassetti disponibili, **?** apre le regole. Puoi cambiare boss prima di creare la stanza. La sua lastra appare sul piedistallo.
+- Nel [tabellone 3D](TAVOLO-MODALITA.md), il meccanismo della modalità reagisce alle mosse. Fai clic per azionarlo o trascinalo per ruotarlo.
 - Per piazzare una carta, trascinala nella sede libera oppure selezionala e scegli la categoria. Durante uno scambio trascina una carta sull’altra o selezionane due, poi premi **Scambia**. Le linee luminose mostrano i legami della squadra.
 - Tieni premuta una carta scoperta, fai clic destro o usa **I** con il puntatore sulla carta per esaminarla. Puoi ruotarla, girarla, ingrandirla e guardare la sua entrata. Alla chiusura torna sul tavolo.
-- Con il movimento ridotto le miniature restano ferme e un tocco le gira di 90°. Le azioni e i risultati restano disponibili anche senza le animazioni.
+- Il movimento ridotto semplifica le animazioni. Puoi continuare a giocare con i tasti del tavolo e le scorciatoie.
 - **In locale** puoi rinominare i posti e affidare quelli liberi alla CPU nei tavoli competitivi. La variante a indizio richiede quattro persone. Per una scelta privata passa il dispositivo al prossimo giocatore mentre sul piedistallo appare il sigillo. Le modalità cooperative funzionano anche da soli.
-- **Stanza online** è disponibile da due posti in su. Scegli prima il numero dei partecipanti, crea la stanza e condividi il codice o il link `?table=ABCDE`. Nel catalogo gli invitati possono anche usare **Entra con codice**. La classica usa la propria lobby e `?room=ABCDE`.
-- La partita parte a posti occupati. Se cade la connessione o ricarichi la stessa scheda, il gioco recupera il posto e ricostruisce le mosse. Uscire dal menu della partita chiude il tavolo. Per una rivincita online devono confermare tutti.
-- Mentre gioca un amico puoi esaminare le carte pubbliche. In **King of the Table** resta visibile il campione. Nel **Draft a coppie** con indizi restano visibili le squadre, con due carte sigillate durante il reclutamento. In **Sette Troni** le spie mostrano le conferme. Su schermi stretti la fila dei punteggi segue il turno e puoi scorrerla con il dito o le frecce.
-- Il pulsante con il fulmine alterna **duelli rapidi** sulle pedane del tavolo e **duelli completi** con regia cinematografica. Si possono saltare le scene senza modificare il risultato. Il registro conserva punteggi, bonus, voti risolti e replay. Dopo un replay torni al punto che avevi aperto, salvo quando nel frattempo è cambiato il turno online.
+- **Online con amici** accoglie da due a dieci persone. Il creatore imposta il numero di posti e manda agli invitati il codice o il link `?room=ABCDE`. Gli altri inseriscono il codice nella stessa schermata, anche se hanno selezionato un’altra modalità. I vecchi link `?table=ABCDE` restano validi.
+- A posti occupati inizia la partita. Se cade la linea o ricarichi la stessa scheda, il gioco recupera posto e mosse. Dal verdetto potete votare **Rivincita** oppure **Cambia modalità** per tornare insieme al titolo mantenendo codice e posti. Serve l’unanimità. Finché si vota, **Annulla voto** ritira la richiesta di rivincita e **Annulla cambio** ritira quella per cambiare gioco. Puoi poi scegliere l’altra proposta. Se ci sono più modalità compatibili, il gruppo vede la selezione del creatore mentre sfoglia i cassetti. **Inizia con il gruppo** avvia la nuova partita. **Esci** lascia la stanza.
+- Mentre gioca un amico puoi esaminare le carte pubbliche. In **King of the Table** resta visibile il campione. Nel **Draft a coppie** con indizi restano visibili le squadre, con due carte sigillate durante il reclutamento. In **Sette Troni** le spie mostrano le conferme. In **Fantarchive** fai clic sui nomi sopra il tabellone per cambiare la formazione a confronto.
+- Nel menu di pausa puoi alternare **duelli rapidi** sulle pedane del tavolo e **duelli completi** con la regia della Classica. Saltare una scena cambia soltanto la tua visualizzazione. Il registro conserva punteggi, bonus, voti risolti e replay. Dopo un replay torni al punto che avevi aperto, salvo quando nel frattempo è cambiato il turno online.
 - In **Registro → Squadre** e sul tabellone finale, seleziona una carta già scoperta per girarla, leggerne il fascicolo o rivederne l’entrata. Chiudendo il fascicolo ritrovi la squadra e la pagina che stavi consultando. In Fantarchive le targhette con la moneta indicano il prezzo pagato e il totale accanto al nome indica i crediti spesi.
 - Nel registro usa **Tab** per passare tra i gruppi, **← →** per scorrere le sezioni o le carte di una squadra e **Invio** per aprire un fascicolo. **Home** ed **End** vanno alla prima e all’ultima carta disponibile.
-- Il **Menu della partita** mostra il contatore del tavolo e ti avvisa di cosa succederà se esci. In una stanza online gli altri possono continuare a giocare mentre consulti il menu, il registro o un fascicolo.
-- **← →** scorrono le carte della mano, **1–7** selezionano le sedi, **R** cambia la pesca se disponibile, **P** passa, **S** apre il registro, **?** mostra il regolamento, **Esc** chiude o torna al menu, **Spazio** salta durante le scene.
+- In una stanza online gli altri possono continuare a giocare mentre consulti il menu, il registro o un fascicolo. Con **Esc** controlli anche i posti, i nomi e chi è collegato. Le spie si aggiornano a menu aperto.
+- **← →** scorrono la mano, **1–7** azionano le categorie, **R** cambia la pesca se disponibile, **P** passa, **S** confronta le squadre, **L** apre il registro, **?** mostra il regolamento, **Esc** chiude o torna al menu, **Spazio** salta durante le scene.
 - Nel **Banco** puoi votare con **A** o **B**. In **King of the Table** seleziona la carta con **1–3**, poi conferma con il pulsante sul tavolo. In **Survival**, **R** apre le alternative per un cambio.
 
 Le stanze sono pensate per amici. Come nella classica, ogni dispositivo riceve il seed e il registro delle mosse. La schermata tutela le scelte private durante il gioco normale. Chi modifica il client può leggere anche dati coperti. Vedi [Online](ONLINE.md) per compatibilità e configurazione del relay.
@@ -69,28 +69,17 @@ Le stanze sono pensate per amici. Come nella classica, ogni dispositivo riceve i
 | --- | --- |
 | `npm run test:modes` | Regole mirate, replay riproducibili, voti in ordine inverso, soluzioni, campagne, salvataggi e record. |
 | `npm run test:modes:online` | WebSocket reali su localhost per tutte le varianti di rete, posti massimi, simultaneità, disconnessioni e rivincite. |
-| `npm run test:modes:ui` | Pulsanti, schermate private, risultati, CPU e tre browser sul Banco. Carica i componenti del gioco con le scene 3D disattivate. |
-| `npm run test:modes:3d` | Avvio dal titolo, duello 3D, ingresso, interruzione, replay e ritorno al titolo. |
-| `npm run sim:modes -- 600` | Simulazioni per confrontare i due lati, la difficoltà dei boss e la progressione. |
+| `npm run test:modes:ui` | Partite locali dal titolo fino al verdetto e alla rivincita, con i controlli reali del tabellone. |
+| `npm run test:modes:3d` | Stesso percorso con le presentazioni complete e il comando per saltarle. |
+| `npm run sim:modes -- 600` | Confronta i due lati, la difficoltà dei boss e il bilanciamento delle varianti. |
 
-I test dell’interfaccia usano Playwright come gli altri test browser del progetto. Avviano un server Vite locale oppure accettano `--base URL` per un server di sviluppo già attivo. Si può indicare il browser con `CHROME_CHANNEL` o `CHROME_PATH`. Le anteprime musicali esterne sono disattivate durante la prova.
+Le prove dell’interfaccia richiedono Playwright e Chrome su un PC con WebGPU. Lo script controlla il backend attivo, il profilo grafico, la scena e la pulsantiera. Usa la qualità alta oppure **Ultra** con `--ultra`. Le stanze usano il relay locale di Vite. Con `--preview` esegue la versione compilata da `npm run build`.
 
-- `npm run test:modes:ui -- --matrix 320x568,844x390,390x844,1366x768 --screens .cache/modes/qa` prova quattro formati e conserva le schermate.
-- Dopo `npm run build`, `npm run test:modes:3d -- --preview --width 390 --height 844` avvia la versione di produzione in locale e prova una partita e i replay in WebGL2.
-- `npm run test:modes:3d -- --preview --board --touch --names --matrix 390x844,667x375,320x568,1366x768,941x900` verifica l’aggancio delle carte alla scena, le aree di tocco, i cambi d’orientamento, i trascinamenti, il sigillo e l’ispezione. Ometti `--touch` per provare le stesse mosse con il mouse.
-- `npm run test:modes:3d -- --preview --rooms` completa le dodici modalità online con due, tre o quattro finestre sullo stesso relay locale. Confronta le squadre, le fasi e i punteggi dopo ogni mossa. Verifica anche le mani segrete e il trascinamento mentre la conferma è in viaggio. Usa `--formats puzzle,king,pairs` per selezionare solo alcune stanze.
-- `npm run test:modes:3d -- --preview --soak --loops 3` apre e chiude le tredici modalità nella stessa finestra. Controlla la rimozione degli accessori e il numero di geometrie e texture dopo ogni giro.
-- `npm run test:modes:3d -- --preview --cabinet --resize --classic` torna al menu dopo aver esaminato la carta e gioca il primo turno di una classica nella stessa pagina.
-- Con `npm run test:modes:3d -- --preview --highlights` aggiungi i finali a sei di Fantarchive e Sette Troni. Con `--preview --net-only` avvii il Banco su tre pagine del gioco completo. Con `--preview --all --campaign` giochi tutti i formati in modalità rapida e ripercorri campagne vinte e perse, compresi i cinque premi.
-- Per verificare la sincronizzazione tra due istanze del relay, imposta `VA_TEST_REDIS_PORT` sulla porta di un Redis di prova dedicato su `127.0.0.1` ed esegui `npm run test:modes:online`. Senza questa variabile il test usa lo store in memoria.
-
-### Verificare la vetrina
-
-- `npm run test:modes:ui -- --direct --tour --keys --configure --manuals --matrix 390x844,844x390,1366x768` visita cassetti, postazioni e manuali delle tredici modalità con controlli da tastiera.
-- Dopo la build, `npm run test:modes:3d -- --preview --graded --direct --tour --matrix 768x1024,941x1280,1024x1366 --screens .cache/modes/tablet` mostra la vetrina sopra i cassetti sui tablet verticali. Usa `--all --keys --names` al posto di `--tour` per provare le partite con nomi lunghi e verificare lo spazio tra titoli, spie e comandi.
-- `npm run test:modes:ui -- --studio --graded --orbit --loops 3` isola la pedana, attiva ogni modello per tre giri e confronta geometrie e texture a ogni ritorno. Aggiungi `--reduce --matrix 390x844` per simulare il tocco con movimento ridotto.
-- `npm run test:modes:ui -- --sealed` apre tre giocatori in Sette Troni, controlla cosa si vede dopo ogni scelta e confronta punteggi e puntate finali. Con `--net-only` la prova riguarda invece i voti del Banco.
-- Dopo la build, `npm run test:modes:3d -- --preview --graded --native --quality high --cabinet` prova il percorso dal titolo attraverso pedana, pesca, ispezione e ritorno. Con `--native` il motore usa WebGPU dove disponibile. Omettendolo puoi controllare WebGL2. Aggiungi `--screens .cache/modes/vetrina` per salvare le immagini.
-- Aggiungi `--resize` a `--cabinet` per ruotare lo schermo con una carta esposta e controllare il centro dell’inquadratura. Con `--matrix 390x844 --reduce --dpr 2` puoi verificare anche la resa ad alta densità con il movimento ridotto.
-- `npm run test:modes:ui -- --direct --names --keys --matrix 320x568,667x375,390x844,1366x768` mette alla prova le barre del punteggio con nomi lunghi. In Fantarchive apre il fascicolo del capitano nell’ultima squadra e verifica che al ritorno il registro conservi pagina, scorrimento e selezione da tastiera.
-- Se cambi i modelli in `src/ui/modes/cabinet/`, esegui `node scripts/render-mode-badges.cjs` per ristampare le tredici miniature in `public/assets/modes/`. I cassetti usano queste immagini, così il gioco deve caricare una sola miniatura 3D alla volta.
+- `npm run test:modes:ui -- --rooms --fps 30 --invite --reload` gioca le tredici modalità con due finestre indipendenti. I posti aggiuntivi usano le stesse regole e sessioni WebSocket. Controlla segretezza delle mani, mosse simultanee, rientro, sincronizzazione e rivincita.
+- `npm run test:modes:ui -- --rooms --cinema --formats market,raid` segue i duelli senza saltarli, controllando la presenza delle lastre e dei due contatori originali su ciascuno schermo. Con `--windows 3` o `--windows 4` puoi aprire altre finestre per le partite di gruppo.
+- `npm run test:modes:ui -- --series --formats market,pairs` verifica il passaggio da Mercato Nero alla Classica e poi a Sette su sette, seguito da un cambio di modalità con quattro posti. Verifica anche l’annullamento del voto, il rientro durante la scelta e l’anteprima degli invitati.
+- `npm run test:modes:ui -- --hands` usa tastiera e mouse per aprire i cassetti, ispezionare e girare una lastra, trascinarla su una sede o su un tasto, scambiare le carte e tornare dal replay al registro.
+- `npm run test:modes:ui -- --campaign` verifica tutti i premi di Survival, il rientro dopo una scelta e i due esiti della campagna.
+- `npm run test:modes:ui -- --soak --loops 3` apre e chiude le modalità senza ricreare la scena. Dopo ogni uscita controlla che gli oggetti temporanei del tavolo siano stati rimossi.
+- `npm run test:modes:ui -- --board --names --formats auction,king --matrix 1366x768,1920x1080 --screens .cache/tavolo` salva le schermate di tavoli a capienza massima con nomi lunghi. Gli stessi parametri di dimensione funzionano per le altre prove locali.
+- `npm run test:modes:online` usa due istanze del relay e un registro in memoria condiviso. Per provare Redis indica in `VA_TEST_REDIS_PORT` la porta di un server locale di prova.

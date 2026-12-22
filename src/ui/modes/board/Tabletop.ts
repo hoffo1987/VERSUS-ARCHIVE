@@ -2,8 +2,8 @@ import * as T from 'three/webgpu';
 import { formFactor } from '../../../engine/formFactor';
 import { PEDESTAL, slotCenter, tablePan, type PlayerId } from '../../../engine/layout';
 import type { SlotState } from '../../../engine/SceneManager';
-import type { DirectorDeps } from '../../../game/MatchDirector';
-import type { SynergyEngine } from '../../../game/SynergyEngine';
+import type { DirectorDeps, MatchDirector } from '../../../game/MatchDirector';
+import type { Slab } from '../../../engine/SlabFactory';
 import type { Team } from '../../../game/types';
 import { slots, type Card } from '../../../game/modes/match';
 import { isCalm } from '../../hud/motion';
@@ -13,7 +13,7 @@ import { CATALOG } from '../catalog';
 import { cabinetCue } from '../cues';
 import { Workshop } from '../cabinet/Workshop';
 import { Caps } from './Caps';
-import { adapter, Mechanism, rack, Seals, socket } from './Fittings';
+import { Mechanism, rack, Seals, socket } from './Fittings';
 import { centre, lens, panelType, players, rackCard, slotId, stand, stationX, well } from './layout';
 import { Plates, type Piece, type Plate } from './Plates';
 import { boardState, lifted, linksFor, type Position } from './position';
@@ -47,10 +47,8 @@ export class Tabletop {
   private readonly seals = new Seals(this.root);
   private readonly machine = new Mechanism();
   private readonly plates: Plates;
-  private readonly keys = new Caps();
   private readonly sideKeys = new Caps();
   private readonly sideBase = new T.Group();
-  private cover?: Workshop;
   private surface?: Workshop;
   private surfaceKey = '';
   private labels: Pin[] = [];
@@ -63,7 +61,6 @@ export class Tabletop {
   private size = '';
   private layout = '';
   private vertical = false;
-  private drawer = false;
   private now = 0;
   private reading?: number;
   private heading = '';
@@ -84,12 +81,12 @@ export class Tabletop {
   private readonly states: SlotState[][] = [[],[]];
   private readonly focusColor = new T.Color();
 
-  constructor(private readonly d: DirectorDeps, private readonly synergy: SynergyEngine,
+  constructor(private readonly d: DirectorDeps, private readonly director: MatchDirector,
     private readonly parent: HTMLElement, private readonly see: Inspect) {
     this.root.name = 'Apparati di gioco';
     this.root.add(this.machine.root,this.sideBase);
     d.sm.scene.add(this.root);
-    this.plates = new Plates(d,this.seals);
+    this.plates = new Plates(d,director,this.seals);
     this.ro = new ResizeObserver(() => { this.size = ''; });
     const signal = this.bound.signal;
     parent.addEventListener('pointerover',e => { if (!this.grip && e.pointerType !== 'touch') this.point(e.target); },{signal});
@@ -114,18 +111,26 @@ export class Tabletop {
     },{signal});
   }
 
+  private get synergy() { return this.director.synergy; }
+  get seated() { return this.plates.seated; }
+  /** Cards are still on their way to their wells. */
+  get docking() { return this.plates.dockingTeam; }
+  /** (one that is still in the air in pieces cannot be nudged) */
+  slabAt(p: PlayerId, i: number) {
+    const plate = this.plates.get(slotId(p,i));
+    return plate?.pouring ? undefined : plate?.slab;
+  }
+
   get active() { return this.live; }
   get ready() { return this.live && !this.dirty && this.plates.ready; }
   set quick(on: boolean) { this.plates.quick = on; }
-  /** Cards are still on their way to their wells. */
-  get landing() { return this.plates.dockingTeam; }
   get underPointer() { return this.hover ? this.plates.get(this.hover)?.piece.card : null; }
 
   /** Teammates' locks update the meters without resetting the local choice. */
   tally(pos: Position, fresh: HTMLElement) {
     const el = this.el;
     if (!this.live || !el?.isConnected || this.pos?.waiting || this.pos?.private) return false;
-    for (const selector of ['.mx-net','.mt-strip','.mt-notes','.mt-seal']) {
+    for (const selector of ['.mt-strip','.mt-notes','.mt-seal','.mt-rail']) {
       const current = el.querySelector(selector);
       const next = fresh.querySelector(selector);
       if (current && next) current.replaceChildren(...next.childNodes);
@@ -171,13 +176,23 @@ export class Tabletop {
     this.filming = false;
     this.pos = pos;
     this.transition = !this.live;
+    if (this.transition) {
+      this.d.hud.formatBoard(boardState(pos));
+      // Re-entry: begin decoding the public rails as soon as the log has
+      // caught up, before we measure the HUD and place the 3D mounts.
+      const visible = [
+        ...pos.hand.map(item => item.card),
+        ...pos.sides.flatMap(s => [s.stand?.card, ...(s.team ?? []), ...(s.hand?.map(item => item.card) ?? [])]),
+      ].filter((c): c is Card => !!c);
+      if (visible.length) void this.d.factory.preload(visible);
+    }
     this.live = true;
     this.dirty = true;
     this.size = '';
     this.lit = this.hover = undefined;
     this.machine.over = false;
     this.ro.observe(el.querySelector('.mt-header')!);
-    this.ro.observe(el.querySelector('.mt-console')!);
+    this.ro.observe(this.d.hud.consoleEl);
     const button = el.querySelector<HTMLButtonElement>('.mt-machine')!;
     button.onclick = () => {
       this.machine.engage(isCalm());
@@ -199,18 +214,15 @@ export class Tabletop {
     const el = this.el!, pos = this.pos!, d = this.d;
     const w = innerWidth, height = innerHeight;
     const vertical = formFactor() === 'phone-portrait';
-    const deck = d.hud.formatDeck;
-    const drawer = !!deck && !vertical && w >= 1000 && height >= 560 && w/height < 2.45;
+    const drawer = d.hud.hasDeck;
     const forward = pos.hand.length > 0;
-    const socketNeeded = forward || !!pos.stacks || !!(pos.win && !pos.seal);
+    const socketNeeded = !pos.panel.focus && (forward || !!pos.stacks || !!(pos.win && !pos.seal));
     const topology = [vertical,drawer,pos.mode,socketNeeded,...players.map(p => rackKey(pos,p))].join(':');
     const changed = topology !== this.surfaceKey;
     this.vertical = vertical;
-    this.drawer = drawer;
     el.toggleAttribute('data-drawer',drawer);
     el.toggleAttribute('data-upright',vertical);
-    const panel = el.querySelector<HTMLElement>('.mt-console')!;
-    if (!drawer) panel.style.cssText = '';
+
     const strip = el.querySelector<HTMLElement>('.mt-strip');
     if (strip) {
       const hasOverflow = strip.scrollWidth > strip.clientWidth + 1;
@@ -234,7 +246,7 @@ export class Tabletop {
       } : null;
     }
     const top = drawer ? 0 : el.querySelector<HTMLElement>('.mt-header')!.offsetHeight + 10;
-    const bottom = drawer ? 0 : panel.offsetHeight + 11;
+    const bottom = drawer ? 0 : d.hud.consoleEl.offsetHeight + 11;
     const geometry = [vertical,drawer,w,height,top,bottom].join(':');
     this.size = [w,height].join(':');
     if (geometry !== this.layout || this.transition) {
@@ -246,12 +258,9 @@ export class Tabletop {
       this.layout = geometry;
     }
     if (!changed && !this.dirty) return;
-    this.keys.hide();
     this.sideKeys.hide();
     if (changed) {
       this.surface?.dispose();
-      this.cover?.dispose();
-      this.cover = undefined;
       this.surfaceKey = topology;
       const def = CATALOG[pos.mode];
       const k = this.surface = new Workshop(def.ink,def.accent);
@@ -267,12 +276,7 @@ export class Tabletop {
       });
       this.root.add(k.root);
       this.surfaceAge = 0;
-      if (drawer) {
-        this.cover = new Workshop(def.ink,def.accent);
-        deck!.group.add(adapter(this.cover));
-      }
     }
-    if (deck) deck.faceplate = drawer ? this.cover!.root : null;
     this.root.visible = true;
     this.setMachine();
     this.loadPieces(changed && !this.dirty);
@@ -300,7 +304,7 @@ export class Tabletop {
       if (s.hand) s.hand.forEach((o,i) => pieces.push(rackCard(p,o,i,s.hand!.length,v)));
     }
     pos.hand.forEach((o,i) => pieces.push(centre(o,i,pos.hand.length,v)));
-    this.plates.set(pieces,instant,pos.pending,pos.mode === 'auction');
+    this.plates.set(pieces,instant,pos.pending,!!pos.browse,pos.mode === 'auction');
   }
 
   private setMachine() {
@@ -308,7 +312,7 @@ export class Tabletop {
     this.reading = pos.meter;
     this.machine.set(pos,this.vertical);
     const medal = !!pos.win && !pos.seal && pos.sides.some(s => s.winner);
-    this.seals.read(pos.stacks,medal,this.vertical);
+    this.seals.read(pos.stacks,medal,this.vertical,!!pos.panel.focus);
   }
 
   private setReadings() {
@@ -325,10 +329,11 @@ export class Tabletop {
       return side.hand && side.rackTitle ? side.rackTitle : side.name;
     };
     const labels = [label(0),label(1)] as const;
-    const key = JSON.stringify([state,pos.turn,c,pos.hand.length,labels]);
+    const personal = !pos.private && CATALOG[pos.mode].section === 'versus';
+    const key = JSON.stringify([state,pos.turn,c,pos.hand.length,labels,hud.localSeat]);
     if (key !== this.heading || this.transition) {
       this.heading = key;
-      sm.setSideLabels(labels,null,false);
+      sm.setSideLabels(labels,personal ? hud.localSeat : null,personal);
       sm.setTurn(pos.turn);
       for (const p of players) sm.setScore(p,Math.min(7,Math.max(0,pos.sides[p].score ?? 0)));
       sm.pedestal.setGlow('#'+this.focusColor.set(c).getHexString(),1.42,.47);
@@ -383,6 +388,9 @@ export class Tabletop {
       pin(side,anchor(stationX(p),.29,0),w,depth,v ? 540 : 675,v ? 664 : 540);
       if (pos.sides[p].keys?.length || side.querySelector('.mt-indicators')) this.mountKeys(side);
     }
+    const cells = el.querySelector<HTMLElement>('.mt-rail');
+    const rail = this.d.hud.roomRail;
+    if (cells && rail) pin(cells, rail.glass,14.5,rail.height,1450,62,.008);
     const machine = el.querySelector<HTMLElement>('.mt-machine')!;
     machine.hidden = !this.machine.root.visible;
     if (!machine.hidden) {
@@ -392,36 +400,27 @@ export class Tabletop {
     }
     const seal = el.querySelector<HTMLElement>('.mt-seal');
     if (seal) pin(seal,anchor(0,.229,1.9,-1.32),v ? 1.43 : 2.42,v ? 2.52 : .59,v ? 165 : 306,v ? 288 : 76);
-    if (this.drawer) {
-      const paper = el.querySelector<HTMLElement>('.mt-console')!;
-      const surface = new T.Group();
-      surface.position.set(0,.22,.986);
-      const cover = this.cover!.root;
-      // The cover has the local axes of the moving native keyboard tray.
-      cover.add(surface);
-      this.paper?.removeFromParent();
-      this.paper = surface;
-      paper.hidden = false;
-      pin(paper,surface,15.46,1.535,1855,184,0,'xz');
-      this.keys.mount(surface,paper,15.46,1.535,true);
-    }
     const n = this.el!;
     n.querySelectorAll<HTMLElement>('.mt-hit').forEach(e => e.setAttribute('draggable','false'));
     if (pos.private) el.classList.add('is-private');
   }
 
-  private paper?: T.Object3D;
 
   private mountKeys(side: HTMLElement) {
     const p = Number(side.dataset.rack) as PlayerId;
     this.sideBase.position.set(stationX(p),.281,0);
     this.sideBase.rotation.y = this.vertical ? -HALF : 0;
-    this.sideKeys.mount(this.sideBase,side,this.vertical ? 4.33 : 5.42,this.vertical ? 5.33 : 4.32,false);
+    this.sideKeys.mount(this.sideBase,side,this.vertical ? 4.33 : 5.42,this.vertical ? 5.33 : 4.32);
+  }
+
+  aim(slot: number | null): void {
+    this.point(slot === null ? null : this.el?.querySelector('[data-slot="' + slot + '"]') ?? null);
   }
 
   private point(target: EventTarget | null) {
     if (!this.live || this.dirty || !this.pos || !this.el) return;
-    const element = target instanceof Element && this.el.contains(target) ? target.closest<HTMLElement>('button') : null;
+    const element = target instanceof Element && (this.el.contains(target) || this.d.hud.consoleEl.contains(target))
+      ? target.closest<HTMLElement>('button') : null;
     const p = this.pos.turn;
     let key = element?.dataset.pin;
     const slot = element?.dataset.slot ?? element?.dataset.key;
@@ -433,6 +432,7 @@ export class Tabletop {
       this.d.sm.slots[p][this.lit]!.setState(this.states[p]![this.lit]!);
       this.el.querySelectorAll('.is-aim').forEach(e => e.classList.remove('is-aim'));
     }
+    if (i !== this.lit) this.d.hud.previewSlot(i ?? null);
     this.lit = i;
     this.hover = key;
     const aim = i !== undefined && p !== null ? this.d.sm.slots[p][i] : undefined;
@@ -534,24 +534,22 @@ export class Tabletop {
       this.relink = false;
       const pos = this.pos!;
       this.synergy.root.visible = !pos.private;
-      for (const p of players) this.synergy.sync(p,linksFor(pos.sides[p]),this.animateLinks && !isCalm());
+      for (const p of players) {
+        const fresh = this.synergy.sync(p,linksFor(pos.sides[p]),this.animateLinks && !isCalm());
+        if (fresh.length && this.animateLinks) this.d.hud.synergyFormed(p,fresh);
+      }
     }
     if (this.pos?.meter !== this.reading) this.setMachine();
     this.machine.step(dt,isCalm());
     this.seals.step(dt,isCalm());
-    this.keys.frame(dt);
     this.sideKeys.frame(dt);
     if (this.surface && this.surfaceAge < 1) {
       this.surfaceAge = isCalm() ? 1 : Math.min(1,this.surfaceAge+dt*2.5);
       this.surface.root.position.y = .19*(1-this.surfaceAge)**2;
     }
-    const panel = this.el.querySelector<HTMLElement>('.mt-console')!;
-    if (this.drawer) {
-      this.cover!.root.updateWorldMatrix(true,false);
-      panel.hidden = !this.cover!.root.visible;
-    } else panel.hidden = false;
     setView(this.d.sm.rig.camera);
     const {x,y} = hudOffset(this.parent);
+    if (this.pos?.room) this.d.hud.roomRail?.root.updateWorldMatrix(true,false);
     for (const pin of this.labels) pin.place(x,y);
   }
 
@@ -567,8 +565,6 @@ export class Tabletop {
     this.plates.visible(false,!keepTeams);
     this.heading = '';
     this.announcement = '';
-    if (this.cover) this.cover.root.visible = false;
-    if (this.d.hud.formatDeck) this.d.hud.formatDeck.faceplate = null;
     const sm = this.d.sm;
     sm.pedestal.present(false);
     for (const row of sm.slots) for (const slot of row) {
@@ -607,9 +603,11 @@ export class Tabletop {
     this.filming = true;
   }
 
-  /** The duel director now owns this pair. No duplicate under its feet. */
-  takePair(i: number) {
-    for (const p of players) this.plates.hide(slotId(p,i));
+  /** Direct hand-off at both ends of a shot. The played slab becomes the
+   * duellist and returns to its well after the camera withdraws. */
+  take(p: PlayerId, i: number, card: Card) { return this.plates.take(slotId(p,i),card); }
+  receive(card: Card, slab: Slab, well?: [PlayerId, number]) {
+    this.plates.receive(card, slab, well && slotId(...well));
   }
 
   dispose() {
@@ -621,9 +619,7 @@ export class Tabletop {
     this.plates.clear();
     this.seals.dispose();
     this.machine.dispose();
-    this.keys.dispose();
     this.sideKeys.dispose();
-    this.cover?.dispose();
     this.surface?.dispose();
     this.root.removeFromParent();
   }

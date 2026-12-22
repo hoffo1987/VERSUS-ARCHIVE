@@ -1,7 +1,6 @@
-import type { InspectController } from '../../game/InspectController';
 import { Pickup } from './board/Pickup';
-import type { DirectorDeps } from '../../game/MatchDirector';
-import type { SynergyEngine } from '../../game/SynergyEngine';
+import type { DirectorDeps, MatchDirector } from '../../game/MatchDirector';
+import type { PlayerId } from '../../engine/layout';
 import { markUnsealed } from '../../game/archiveRecord';
 import { createGame, type Game } from '../../game/modes';
 import type { Auction } from '../../game/modes/auction';
@@ -11,29 +10,30 @@ import { BOSSES } from '../../game/modes/raid';
 import { recordPuzzle, saveCampaign } from '../../game/modes/records';
 import type { Survival } from '../../game/modes/survival';
 import { randomSeed } from '../../game/pool';
-import { TableRoom } from '../../net/TableRoom';
-import type { SeatTicket } from '../../net/RelayClient';
+import { TableRoom, gameSignature } from '../../net/TableRoom';
+import type { OnlineSession } from '../../net/OnlineSession';
 import type { Format } from '../../net/tableProtocol';
 import { h } from '../hud/dom';
-import { icon } from '../hud/glyphs';
 import { isCalm } from '../hud/motion';
-import { ACCESS, CATALOG, SECTIONS } from './catalog';
+import { CATALOG, SECTIONS } from './catalog';
 import { tableCue } from './cues';
 import { diagram } from './diagrams';
-import { actions, band, button, info, over, pad, primary, tiny } from './kit';
-import { Lobby, type LobbyHost } from './Lobby';
+import { band, info, over, pad, primary, tiny } from './kit';
 import { Play, type PlayHost } from './Play';
-import { logbook, scoreboard } from './reports';
+import { logbook, roomScores, scoreboard } from './reports';
 import { Tabletop } from './board/Tabletop';
+import type { TableRecord } from '../hud/VictoryBoard';
+import type { Order } from '../hud/Desk';
+import type { PauseOptions } from '../hud/Sheet';
+import { orders } from './board/orders';
 import { prints } from './board/prints';
-import { Stage } from './Stage';
-import { Exhibit } from './cabinet/Exhibit';
-import { Motion, type Screen } from './Motion';
+import { captains, Stage } from './Stage';
+import { buildSummary } from '../../game/rules';
+import { animateDiagram } from './Motion';
 import { counterfoil, signet } from './signet';
 import './modes.css';
 
 const SPEED = 'va.formats.fast';
-const shortcut = (key: string) => '[data-mx="' + key + '"]';
 function preference(): boolean {
   try {
     const value = localStorage.getItem(SPEED);
@@ -42,17 +42,15 @@ function preference(): boolean {
 }
 
 /** One owner for all input, clocks, room recovery, presentation and storage outside classic play. */
-export class ModeApp implements LobbyHost, PlayHost {
+export class ModeApp implements PlayHost {
   private readonly root = h('div', 'mx');
   private readonly page = h('div', 'mx-page', { 'data-interactive': '', tabindex: -1 });
   private readonly stage: Stage;
   private table: Tabletop | null = null;
-  private exhibit: Exhibit | null = null;
-  private readonly lobby = new Lobby(this);
   private readonly abort = new AbortController();
-  private readonly motion = new Motion();
   private view: Play | null = null;
   private decision = '';
+  private warmedLot = -1;
   private unlocked = '';
   private modal: HTMLElement | null = null;
   private focus: HTMLElement | null = null;
@@ -62,7 +60,9 @@ export class ModeApp implements LobbyHost, PlayHost {
   private seen = 0;
   private seenMove = -1;
   private ended = false;
+  private showingResult = false;
   private disposed = false;
+  private paused = false;
   private zone = '';
   private formatting = false;
   private saveFailed = false;
@@ -70,82 +70,46 @@ export class ModeApp implements LobbyHost, PlayHost {
   game: Game | null = null;
   room: TableRoom | null = null;
 
-  /** The stage takes the entire 3D surface during entrances and replays. */
-  get coversTable(): boolean {
-    return !this.stage.busy && !this.game;
-  }
-
-  get frameInterval(): number {
-    return this.stage.busy ? 98 : this.exhibit?.interval ?? 98;
-  }
-
-  drawCabinet(now: number): boolean {
-    if (this.disposed) return false;
-    if (this.stage.busy || this.game) {
-      this.pickup?.frame();
-      this.table?.frame(now);
-      return false;
-    }
-    if (!this.exhibit) return false;
-    try {
-      this.exhibit.draw(now);
-      return true;
-    } catch (e) {
-      // The paper catalogue is always playable, even if a driver rejects a material.
-      this.exhibit.dispose();
-      this.exhibit=null;
-      console.warn('[Modalità] Vetrina 3D non disponibile',e);
-      return false;
-    }
+  frame(now: number): void {
+    if (this.disposed) return;
+    this.pickup?.frame();
+    this.table?.frame(now);
   }
 
   constructor(
     private readonly d: DirectorDeps,
-    private readonly synergy: SynergyEngine,
+    private readonly director: MatchDirector,
     readonly leave: () => void,
-    readonly classic: () => void,
-    private readonly inspect: InspectController,
-    invitation?: string | SeatTicket,
+    private readonly choose: (settings: TableOptions) => void,
   ) {
-    this.stage = new Stage(d, synergy);
+    this.stage = new Stage(d, director);
     this.root.append(this.page, this.stage.el);
     d.hud.mountFormats(this.root);
-    if (d.rm?.renderer) {
-      try { this.exhibit = new Exhibit(d, this.root, this.abort.signal); }
-      catch (e) { console.warn('[Modalità] Inizializzazione della vetrina non riuscita', e); }
-    }
     d.music?.stopCharacter(0.35);
-    d.music?.playPhase('title');
-    void d.sm.rig.goTo('idle', { duration: 0.8 });
     this.root.addEventListener('click', (e) => {
       const key = (e.target as Element).closest<HTMLElement>('button, summary');
-      if (!key || key.classList.contains('mx-exhibit')) return;
-      if (key.matches('.mx-index-entry:not(.is-picked)')) d.audio.play('ui_select_pick', { volume: .52 });
-      else if (key.matches('.mx-tabs > button')) d.audio.play('ui_title_archive', { volume: .43, rate: 1.16 });
-      else if (key.matches('[data-card]')) d.audio.play('card_whoosh', { volume: .27, rate: 1.19 });
+      if (!key) return;
+      if (key.matches('[data-card]')) d.audio.play('card_whoosh', { volume: .27, rate: 1.19 });
       else if (key.matches('[data-mx="back"], [data-mx="close-modal"]')) d.audio.play('ui_panel_close', { volume: .52 });
       else d.audio.play('ui_click', { volume: .44 });
     }, { capture: true, signal: this.abort.signal });
-    let lastHover = -100;
-    this.root.addEventListener('pointerover', (e) => {
-      if(e.pointerType !== 'mouse' || performance.now() - lastHover < 96) return;
-      const key = (e.target as Element).closest('.mx-index-entry, .mx-tabs > button');
-      if(!key || e.relatedTarget instanceof Node && key.contains(e.relatedTarget)) return;
-      lastHover = performance.now();
-      d.audio.play('ui_hover', { volume: .25 });
-    }, { passive: true, signal: this.abort.signal });
     window.addEventListener('keydown', (e) => this.onKey(e), { capture: true, signal: this.abort.signal });
-    if (typeof invitation === 'string') this.lobby.join(invitation);
-    else if (invitation) this.connect((r) => r.resume(invitation));
-    else this.lobby.index();
   }
+
+  skipOne() {
+    if (!this.stage.busy || this.paused) return false;
+    this.stage.skipOne();
+    return true;
+  }
+
+  private get gs() { return this.director.gs; }
+  slabAt(p: PlayerId, slot: number) { return this.table?.slabAt(p, slot); }
 
   destroy(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.abort.abort();
-    this.pickup?.dispose();
-    this.exhibit?.dispose();
+    this.dismiss(false);
     this.table?.dispose();
     this.table = null;
     this.clearTimer();
@@ -165,7 +129,7 @@ export class ModeApp implements LobbyHost, PlayHost {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (this.disposed || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element)?.closest?.('.va-audio, .va-settings')) return;
+    if (this.paused || (this.d.hud.isBlocking && !this.pickup) || this.disposed || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element)?.closest?.('.va-audio, .va-settings')) return;
     if (this.pickup) return this.pickup.key(e);
     if (e.key === 'Escape') {
       e.preventDefault();
@@ -173,10 +137,7 @@ export class ModeApp implements LobbyHost, PlayHost {
       if (e.repeat) return;
       if (this.stage.busy) return this.stage.cancel();
       if (this.modal) return this.dismiss();
-      if (this.game) return this.exitMenu();
-      if (this.lobby.view === 'waiting') this.lobby.leaveRoom();
-      else if (this.lobby.view === 'index') this.leave();
-      else this.lobby.index();
+      if (this.game) this.d.hud.handlers.pause?.();
       return;
     }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -203,37 +164,13 @@ export class ModeApp implements LobbyHost, PlayHost {
       this.stage.skipOne();
       return;
     }
-    if (!this.modal && !this.game && this.lobby.view === 'index') {
-      if (e.key === '?') return this.rules(this.lobby.format);
-      if (e.shiftKey) return;
-      if (e.key === 'Enter' && document.activeElement === this.page) {
-        e.preventDefault();
-        this.page.querySelector<HTMLButtonElement>(shortcut('setup'))?.click();
-        return;
-      }
-      if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (e.repeat) return;
-        const group = e.key==='ArrowLeft' || e.key==='ArrowRight';
-        const rows = [...this.page.querySelectorAll<HTMLButtonElement>(group ? '.mx-tabs > button' : '.mx-index-entry')];
-        const index = rows.findIndex(el=>el.classList.contains('is-picked'));
-        const delta = e.key==='ArrowLeft' || e.key==='ArrowUp' ? -1 : 1;
-        const target = e.key==='Home' ? 0 : e.key==='End' ? rows.length-1 : (index+delta+rows.length)%rows.length;
-        if (index!==target) rows[target]?.click();
-        const next=this.page.querySelector<HTMLElement>('.mx-index-entry.is-picked');
-        next?.focus({preventScroll:true});
-        next?.scrollIntoView({block:'nearest'});
-        return;
-      }
-    }
     if (e.repeat || this.modal || this.stage.busy || !this.game) return;
     const k = e.key.toLowerCase();
-    if (k === 's') return this.book();
+    if (k === 'l') return this.book();
     if (k === 'i') {
       const current = this.table?.underPointer;
       if (current) this.see(current);
-      else this.page.querySelector<HTMLButtonElement>(shortcut('inspect'))?.click();
+      else if (this.gs.current) this.see(this.gs.current);
       return;
     }
     if (['arrowleft','arrowright'].includes(k)) {
@@ -247,18 +184,11 @@ export class ModeApp implements LobbyHost, PlayHost {
     }
     if (k === '?') return this.rules(this.game.options.format);
     const slot = Number(k) - 1;
-    let selector = '';
-    if (this.game.kind === 'bank' && this.game.phase === 'vote' && (k === 'a' || k === 'b')) {
-      selector = 'button[data-card="' + (k === 'a' ? 0 : 1) + '"]';
-    } else if (this.game.kind === 'king' && slot >= 0 && slot < 3) {
-      selector = 'button[data-card="' + slot + '"]';
-    } else if (slot >= 0 && slot < 7) {
-      selector = 'button[data-slot="' + slot + '"]';
-    } else if (k === 'r') selector = shortcut(this.game.kind === 'survival' ? 'refresh' : 'reroll');
-    else if (k === 'p') selector = shortcut('pass');
-    if (selector) {
-      e.preventDefault();
-      this.page.querySelector<HTMLButtonElement>(selector)?.click();
+    if (k === 'enter' && !(e.target instanceof HTMLButtonElement) && this.d.hud.tableKey('swap')) { e.preventDefault(); return; }
+    if (k === 'r') { this.d.hud.tableKey(this.game.kind === 'survival' ? 'refresh' : 'reroll'); return; }
+    if (k === 'p') { this.d.hud.tableKey('pass'); return; }
+    if ((slot >= 0 && slot < 7) || k === 'a' || k === 'b') {
+      if (this.d.hud.tableKey(k)) e.preventDefault();
     }
   }
 
@@ -267,84 +197,57 @@ export class ModeApp implements LobbyHost, PlayHost {
     const scroll = preserve ? this.page.scrollTop : 0;
     const focused = document.activeElement as HTMLElement | null;
     const attr = focused && this.page.contains(focused) && preserve ? [...focused.attributes].find((a) => ['data-format','data-mx','data-card','data-slot','data-boss'].includes(a.name)) : null;
-    const def = body.querySelector('.mx-exhibit[data-piece="access"]') ? ACCESS : CATALOG[format];
-    const screen: Screen = this.game ? (this.game.end ? 'final' : body.hasAttribute('data-handover') ? 'private' : 'play') : this.lobby.view;
-    if (!this.game) {
-      this.table?.dispose();
-      this.table = null;
-      this.root.removeAttribute('data-table');
-    } else {
-      this.motion.clear();
-      if (!this.root.hasAttribute('data-table')) {
-        this.exhibit?.suspend();
-        this.root.setAttribute('data-table','');
-        for (const k of ['ambient','lit','depth']) delete this.root.dataset[k];
-      }
-    }
+    const def = CATALOG[format];
+    const screen = this.game?.end ? 'final' : body.hasAttribute('data-handover') ? 'private' : 'play';
+    this.root.setAttribute('data-table','');
     this.root.dataset.format = format;
     this.root.dataset.view = screen;
     this.root.style.setProperty('--tone', def.ink);
     this.root.style.setProperty('--accent', def.accent);
-    if (format === 'raid' && (this.game || screen === 'setup')) {
-      body.dataset.opponent = BOSSES[(this.game?.options ?? this.lobby.settings).boss]!.id;
+    if (format === 'raid' && this.game) {
+      body.dataset.opponent = BOSSES[this.game.options.boss]!.id;
     }
     this.page.replaceChildren(body);
     this.page.scrollTop = scroll;
-    if (!this.game) {
-      this.exhibit?.mount(body,format);
-      this.motion.stage(body, screen, format, CATALOG[format].section);
-    }
     if (attr) this.page.querySelector<HTMLElement>('[' + attr.name + '="' + CSS.escape(attr.value) + '"]')?.focus({ preventScroll: true });
     else if (!preserve && !this.modal && !document.activeElement?.closest('.va-audio')) this.page.focus({ preventScroll: true });
   }
 
   private overlay(label: string, content: HTMLElement): void {
-    this.motion.clear();
     this.clearTimer();
+    this.stage.cancel();
     const active = document.activeElement as HTMLElement | null;
-    this.modal?.remove();
+    this.d.hud.closeRecord();
     this.focus = active;
     const close = tiny('Chiudi', () => this.dismiss(), 'close', 'close-modal');
-    const card = h('div', 'mx-dialog', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label });
-    const isMenu = content.classList.contains('mx-intermission');
+    const card = h('div', 'mx mx-dialog', { 'data-label':label });
+    card.style.setProperty('--tone', this.root.style.getPropertyValue('--tone'));
+    card.style.setProperty('--accent',this.root.style.getPropertyValue('--accent'));
     const isBook = content.classList.contains('mx-book');
-    if (this.game && (isBook || isMenu)) {
+    if (this.game && isBook) {
       const f = this.game.options.format, def = CATALOG[f];
       const head = h('header', 'mx-binding', null, signet(f),
         h('div', 'mx-imprint', null, over(label), h('h2', '', null, def.name)),
         counterfoil(this.game), close);
-      if (isMenu) {
-        card.classList.add('mt-pause');
-        card.append(head,content);
-      } else {
-        card.classList.add('is-wide');
-        const dividers = content.querySelector('.mx-dividers');
-        if (dividers) head.append(dividers);
-        card.append(head, content);
-      }
+      card.classList.add('is-wide');
+      const dividers = content.querySelector('.mx-dividers');
+      if (dividers) head.append(dividers);
+      card.append(head, content);
     } else card.append(band(h('h2', '', null, label), close), content);
-    const wrap = h('div', 'mx-overlay', { 'data-interactive': '' }, card);
-    wrap.addEventListener('click', (e) => { if (e.target === wrap) this.dismiss(); });
-    wrap.addEventListener('keydown', (e) => {
-      if (e.key !== 'Tab') return;
-      const focus = [...card.querySelectorAll<HTMLElement>('button:not(:disabled),summary,input')]
-        .filter(el => el.tabIndex >= 0 && el.getClientRects().length);
-      const start = focus[0]!, end = focus.at(-1)!;
-      if (e.shiftKey && document.activeElement === start) { e.preventDefault(); end.focus(); }
-      else if (!e.shiftKey && document.activeElement === end) { e.preventDefault(); start.focus(); }
-    });
-    this.modal = wrap;
-    this.root.append(wrap);
-    if (content.classList.contains('mx-instructions')) this.motion.diagram(content);
+    this.modal = card;
     this.page.inert = true;
-    close.focus({ preventScroll: true });
+    card.addEventListener('click', e => {
+      if ((e.target as Element).closest('button,summary')) this.d.audio.play('ui_click',{volume:.46});
+    });
+    this.d.hud.showRecord(card,() => this.dismiss());
+    if (content.classList.contains('mx-instructions')) animateDiagram(content);
     this.d.audio.play('ui_panel_open', { volume: 0.54 });
   }
 
   private dismiss(redraw = true): void {
     this.pickup?.dispose();
     this.pickup = undefined;
-    this.modal?.remove();
+    if (this.modal) this.d.hud.closeRecord();
     this.modal = null;
     this.page.inert = false;
     this.focus?.focus({ preventScroll: true });
@@ -355,7 +258,8 @@ export class ModeApp implements LobbyHost, PlayHost {
   rules(f: Format): void {
     const def = CATALOG[f];
     const g = this.game;
-    const cfg = g?.options ?? this.lobby.settings;
+    if (!g) return;
+    const cfg = g.options;
     const rules = [...def.rules];
     if (cfg.allIn && f !== 'allin') rules.push(...CATALOG.allin.rules.slice(1));
     if (cfg.comeback && f !== 'comeback') rules.push(...CATALOG.comeback.rules.slice(1));
@@ -370,7 +274,7 @@ export class ModeApp implements LobbyHost, PlayHost {
     keys.push(['I','Fascicolo']);
     if (['allin','comeback','raid','survival'].includes(f)) keys.push(['R', 'Cambia']);
     if (def.section === 'versus' && f !== 'box' || f === 'pairs' || f === 'auction' || cfg.allIn || cfg.comeback) keys.push(['P', 'Passa']);
-    keys.push(['S', 'Registro'], ['Esc', 'Menu'], ['Spazio', 'Salta']);
+    keys.push(['S', 'Squadre'], ['L', 'Registro'], ['Esc', 'Menu'], ['Spazio', 'Salta']);
     this.overlay(def.name, h('section', 'mx-instructions', null,
       h('div','mx-manual-head',null,signet(f),h('div','',null,over(SECTIONS[def.section]),info(def.line))),
       diagram(cfg),
@@ -385,7 +289,7 @@ export class ModeApp implements LobbyHost, PlayHost {
     if (!table || !g || this.pickup || this.stage.busy || this.disposed) return;
     this.clearTimer();
     const before = this.revision();
-    const pickup: Pickup = this.pickup = new Pickup(this.inspect,this.d.hud,this.root,watch => {
+    const pickup: Pickup = this.pickup = new Pickup(this.director.inspect,this.d.hud,this.root,watch => {
       if (this.pickup !== pickup) return;
       this.pickup = undefined;
       pickup.dispose();
@@ -400,34 +304,34 @@ export class ModeApp implements LobbyHost, PlayHost {
   }
 
   book(): void {
-    if (this.game) this.overlay('Registro della partita', logbook(this.game, this.replay, this.reviewCard));
+    if (this.game && !this.stage.busy && !this.pickup) this.overlay('Registro della partita', logbook(this.game, this.replay, this.reviewCard));
   }
 
-  private exitMenu(): void {
-    const g = this.game!;
-    const message = this.room ? 'Uscendo chiuderai la stanza per tutti.' :
-      g.kind === 'survival' && !g.end ? (this.saveFailed ? 'Salvataggio non disponibile. Se esci perderai la corsa.' : 'La corsa è salvata su questo dispositivo.') :
-      g.end ? 'Vuoi tornare alla selezione?' : 'Uscendo perderai la partita in corso.';
-    const saved = g.kind === 'survival' && !g.end && !this.saveFailed;
-    this.overlay('Menu della partita', h('div', 'mx-intermission', null,
-      actions(primary(g.end ? 'Torna ai risultati' : 'Riprendi', () => this.dismiss(), 'play', 'resume'),
-        button('Cambia modalità', () => this.index(), 'grid', '', 'exit'),
-        button('Menu principale', this.leave, 'back', '', 'title')),
-      h('div', 'mx-exit-note' + (saved ? ' is-saved' : ''), null,
-        icon(this.room ? 'globe' : saved ? 'check' : 'archive'), info(message))));
+  /** The global escape key and the system key both open the game's pause sheet. */
+  pause(): PauseOptions | undefined {
+    const g = this.game;
+    this.paused = true;
+    this.clearTimer();
+    if (!g) return;
+    return {
+      message: this.room ? CATALOG[g.options.format].name + ' · Se abbandoni, la partita termina per tutti.' :
+        g.kind === 'survival' && !g.end ? (this.saveFailed ? 'Se esci perderai la corsa. Salvataggio non disponibile.' : 'La corsa è salvata su questo dispositivo.') :
+        CATALOG[g.options.format].name,
+      rules: () => this.rules(g.options.format),
+      book: () => this.book(),
+      choose: this.room ? undefined : () => this.index(),
+      fast: this.fast,
+      toggleSpeed: () => { this.toggleSpeed(); return this.fast; },
+    };
+  }
+
+  resume(): void {
+    this.paused = false;
+    if (!this.disposed && !this.modal && !this.stage.busy && !this.room?.error) this.update(true);
   }
 
   private index(): void {
-    const g = this.game;
-    if (!g) return;
-    this.dismiss(false);
-    this.clearTimer();
-    this.cancelRoom();
-    this.game = null;
-    this.view = null;
-    this.d.music?.playPhase('title');
-    this.d.sm.setTurn(null);
-    this.lobby.index(CATALOG[g.options.format].section, g.options.format);
+    if (this.game) this.choose(this.game.options);
   }
 
   local(options: TableOptions, names: string[], bots: number[], resume?: Survival): void {
@@ -436,62 +340,81 @@ export class ModeApp implements LobbyHost, PlayHost {
     this.start(resume ?? createGame(options, names, randomSeed()), !!resume);
   }
 
-  online(name: string, cfg: TableOptions | string): void {
-    this.connect((r) => typeof cfg === 'string' ? r.join(name, cfg) : r.create(name, cfg));
-  }
-
-  private connect(init: (r: TableRoom) => void): void {
-    this.cancelRoom();
+  attach(net: OnlineSession): void {
     this.bots.clear();
-    const r = this.room = new TableRoom();
+    const r = this.room = new TableRoom(net);
+    this.d.hud.setOnline(net);
     let displayed = '';
+    let presence = '';
     r.onChange = () => {
       if (this.disposed || this.room !== r) return;
-      if (r.error && this.game && !this.game.end) {
+      const offline = r.offline;
+      const status = r.error || (net.status !== 'online' ? 'Riconnessione…' : offline.length ?
+        'Offline · ' + offline[0] + (offline.length > 1 ? ' +' + (offline.length-1) : '') : 'online');
+      if (status !== presence) {
+        if (status === 'online') this.d.hud.roomConnected(r.code, r.names.length);
+        else this.d.hud.netStatus(status, r.error ? 'bad' : 'warn');
+        if (presence) this.d.audio.play('ui_net_event', { volume: .6 });
+        presence = status;
+      }
+      if (r.error && !this.game?.end) {
         this.stage.cancel();
         this.dismiss(false);
-        this.game = null;
+        this.clearTimer();
+        this.d.hud.notice('Partita interrotta', r.error, 'Torna al menu', this.leave);
+        return;
       }
       if (!r.ready || !r.game) {
         if (this.game?.end) this.update(true);
-        else this.lobby.waiting(r);
       } else if (this.game !== r.game) {
         this.start(r.game, r.game.log.length > 0);
         displayed = this.revision();
       } else if (!this.stage.busy) {
-        // A room also sends synchronisation entries with no change to the
-        // visible match. Never interrupt a gesture or a replay for those.
         const next = this.revision();
         if (next === displayed) return;
         displayed = next;
         this.update(true);
       }
     };
-    init(r);
+    r.onChange();
   }
 
-  cancelRoom(): void {
+  onlineProbe() {
+    const room = this.room;
+    const g = room?.game;
+    return room && g ? { seat: room.seat, room: room.code, status: room.net.status,
+      matchIndex: room.epoch, consumed: room.client.acts, hash: gameSignature(g), phase: g.phase,
+      desync: !!room.net.desyncs.length } : null;
+  }
+
+  private cancelRoom(): void {
     const r = this.room;
     this.room = null;
     r?.close();
-    if (new URL(location.href).searchParams.has('table')) {
-      const url = new URL(location.href);
-      url.searchParams.delete('table');
-      history.replaceState(null, '', url);
-    }
+    this.d.hud.setOnline(null);
   }
 
   private start(g: Game, resumed: boolean): void {
     this.dismiss(false);
     this.stage.cancel();
     this.clearTimer();
+    if (this.game) {
+      this.d.factory.discardPrepared();
+      this.d.entrance.discardPrepared();
+    }
     this.game = g;
+    this.gs.newTable(this.room ? 'online' : 'pvp', g.seed, [g.labels[0] ?? g.names[0]!, g.labels[1] ?? 'Archivio']);
+    this.table ??= new Tabletop(this.d, this.director, this.root, this.reviewCard);
+    this.d.hud.matchStart(this.gs);
     this.seenMove = resumed ? g.log.length : -1;
     this.seen = resumed ? g.bouts.length : 0;
     this.view = null;
+    this.warmedLot = -1;
     this.decision = this.unlocked = this.zone = '';
     this.saveFailed = false;
     this.ended = resumed && !!g.end;
+    this.showingResult = false;
+    if (!this.fast && !g.end) void this.d.entrance.loadSignatures();
     this.d.music?.playPhase('draft');
     this.d.audio.play('match_modifier', { volume: 0.65 });
     this.d.sm.hazePulse(CATALOG[g.options.format].accent, 0.55, 1.2);
@@ -510,7 +433,7 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   send(m: Move): void {
     const g = this.game;
-    if (!g || this.disposed || this.stage.busy || this.modal || this.pickup || this.masked || this.bots.has(this.seat)) return;
+    if (!g || this.paused || this.disposed || this.stage.busy || this.modal || this.pickup || this.masked || this.bots.has(this.seat)) return;
     if (this.room) {
       this.room.submit(m);
       return;
@@ -523,9 +446,10 @@ export class ModeApp implements LobbyHost, PlayHost {
     this.update();
   }
 
-  private rematch = () => {
-    const g = this.game!;
-    if (this.room) this.room.submit(move('again'));
+  rematch = () => {
+    const g = this.game;
+    if (!g?.end || this.disposed || this.stage.busy || this.room?.net.votedLobby || this.room?.net.choosing) return;
+    if (this.room) this.room.submit(move(this.room.votes.has(this.seat) ? 'withdraw' : 'again'));
     else this.local(g.options, g.names, [...this.bots]);
   };
 
@@ -542,6 +466,43 @@ export class ModeApp implements LobbyHost, PlayHost {
       if (last && ['reward', 'train', 'adopt', 'tag', 'recover'].includes(last)) return g.boss;
     }
     return null;
+  }
+
+  /** Never ask the loader about another seat's hand or a sealed offer.
+   * In particular, a one-word partner and a hidden package remain blind. */
+  private upcoming(g: Game): void {
+    if (g.end) return;
+    let cards: Card[] = [];
+    let build = 1;
+    let entrance = false;
+    if (g.kind === 'auction') {
+      // A bid changes the actor, not the lot. Keep a single streaming
+      // window alive until the hammer falls, including simultaneous clicks.
+      if (this.warmedLot === g.lot) return;
+      this.warmedLot = g.lot;
+      cards = g.lots.slice(g.lot + 1, g.lot + 4);
+    } else if (g.kind === 'raid' && g.phase === 'raid' && g.crew.filter(Boolean).length < 6) {
+      cards = g.supplies.slice(0, 3);
+      build = 3;
+    } else if (g.kind === 'versus' && g.placed < 14 && !g.options.silent) {
+      if (g.phase === 'market') cards = g.pool.slice(3, 6);
+      if (g.phase === 'draw' || g.phase === 'give') {
+        cards = g.pool.slice(1, 4);
+        if (g.rerolls[g.active] && g.spares.length) {
+          cards.splice(1, 0, g.spares[0]!);
+          build = 2;
+        }
+        entrance = !this.fast;
+      }
+      if (g.phase === 'recruit') {
+        cards = g.pool.slice(2, 4);
+        build = 2;
+      }
+    }
+    if (!cards.length) return;
+    const step = g.step, lot = this.warmedLot;
+    void this.director.primeDraws(cards.slice(0, build), cards, entrance ? cards.slice(0, 2) : [],
+      () => !this.disposed && this.game === g && !g.end && (g.kind === 'auction' ? lot === g.lot : step === g.step));
   }
 
   private advance(g: Game): boolean {
@@ -569,7 +530,57 @@ export class ModeApp implements LobbyHost, PlayHost {
   private revision(): string {
     const r = this.room;
     return JSON.stringify([this.game?.log.length,r?.epoch,r?.seat,r?.client.status,
-      r?.offline,r?.error,r?.pendingMove,r?.votes.size]);
+      r?.offline,r?.error,r?.pendingMove,r?.votes.size,r?.net.lobbyVotes,r?.net.votedLobby,r?.net.choosing]);
+  }
+
+  private summary(g: Game) {
+    if (!g.end || (g.kind !== 'versus' && g.kind !== 'raid' && g.kind !== 'survival')) return;
+    const bouts = g.kind === 'survival' ? g.chapter!.bouts : g.bouts;
+    const tie = bouts.find(b => b.sudden);
+    const result = buildSummary(bouts.filter(b => !b.sudden).map(b => b.round), [g.scores[0]!,g.scores[1]!], tie ? captains(tie) : null);
+    // Raid and puzzle victory depends on a target. A 6–1 is still a loss in Sette su sette.
+    if (g.verdict?.success !== undefined) {
+      result.winner = g.verdict.success ? 0 : 1;
+      result.mvp = result.clutch = null;
+    }
+    return result;
+  }
+
+  private results(g: Game, controls: Order[]) {
+    const v = g.verdict!;
+    const record: TableRecord = {
+      title:v.title, detail:v.detail, controls:this.room ? controls.filter(c => c.id !== 'index') : controls,
+      seal:v.success === false ? 'SCONFITTA' : v.success ? 'VITTORIA' :
+        v.winners.length > 1 || g.options.format === 'pairs' ? 'CAMPIONI' : 'CAMPIONE',
+    };
+    const summary = this.summary(g);
+    if (summary) this.gs.tableResult(summary);
+    else {
+      const order = [...g.seats].sort((a,b) => g.scores[b]! - g.scores[a]! ||
+        (g.kind === 'auction' ? g.differential[b]! - g.differential[a]! : 0));
+      record.places = order.map(i => ({
+        name:g.labels[i]!, points:g.scores[i]!, winner:v.winners.includes(i),
+        detail:g.kind === 'auction' ? 'Δ ' + g.differential[i] : g.kind === 'king' ? 'Serie ' + g.records[i] : undefined,
+      }));
+    }
+    this.d.hud.tableVictory(summary ?? null,this.gs,record);
+    this.showingResult = true;
+    this.voteStatus(g);
+  }
+
+  private voteStatus(g: Game) {
+    const net = this.room;
+    const mine = !!net?.votes.has(this.seat);
+    const n = net?.votes.size ?? 0;
+    const label = mine ? (net?.client.reselect ? 'Annulla voto' : 'In attesa…') : g.options.format === 'puzzle' ? 'Riprova' :
+      g.kind === 'survival' ? 'Nuova corsa' : 'Rivincita';
+    // Reserve the vote line before the first vote. A simultaneous click must
+    // never land on the replay / results row as the quorum changes.
+    const message = net?.error || (net ? 'Rivincita · pronti ' + n + '/' + g.names.length : '');
+    const blocked = !!net && (net.pendingMove || net.net.votedLobby || net.net.choosing ||
+      net.client.status !== 'online' || (mine && !net.client.reselect));
+    this.d.hud.tableVote(label,message,blocked,!!net?.error);
+    if (net) this.director.roomVote(net.net, mine || net.pendingMove);
   }
 
   private present(c: Card | null, bouts: Bout[], fast: boolean, manual = false, league?: Auction, reopen?: () => void): void {
@@ -580,9 +591,7 @@ export class ModeApp implements LobbyHost, PlayHost {
     const before = manual ? this.revision() : '';
     const previous = document.activeElement as HTMLElement | null;
     const modal = this.modal;
-    if (modal) modal.hidden = true;
-    this.motion.clear();
-    this.exhibit?.suspend();
+    if (modal) this.d.hud.closeRecord();
     const table = this.table, restore = table?.bookmark();
     let teams = g.kind === 'versus' || g.kind === 'raid' || g.kind === 'survival' ? g.teams : [];
     // the crew on the table is the one that fights: whoever takes the place of the fallen waits for the outcome
@@ -599,20 +608,24 @@ export class ModeApp implements LobbyHost, PlayHost {
       // nothing comes apart under a film that does not wait for it
       table.quick = fast || !placed;
       if (!manual && teams.length && (!fast || placed)) {
-        landing = placed || table.landing;
+        landing = placed || table.docking;
         table.background(teams);
       } else table.suspend();
     }
+    this.showingResult = false;
+    this.d.hud.tableCinema();
     this.page.hidden = true;
-    void this.stage.show(c, bouts, fast, g.options.format, league, table, landing).then(() => {
+    void this.stage.show(c, bouts, fast, g.options.format, league, table, landing,
+      manual || g.kind !== 'versus' ? undefined : this.summary(g)).then(() => {
       if (this.disposed || this.stage.busy) return;
       this.page.hidden = false;
       if (this.game !== g) return;
       if (manual && before === this.revision()) {
-        if (modal) modal.hidden = false;
+        if (modal) this.d.hud.showRecord(modal,() => this.dismiss());
         if (previous?.isConnected) previous.focus({ preventScroll: true });
         this.music(g);
         restore?.();
+        this.paint(true);
         reopen?.();
         return;
       }
@@ -628,13 +641,15 @@ export class ModeApp implements LobbyHost, PlayHost {
 
   private update(preserve = false): void {
     const g = this.game;
-    if (!g || this.disposed || this.stage.busy || this.modal || this.pickup || this.formatting) return;
+    if (!g || this.paused || this.disposed || this.stage.busy || this.modal || this.pickup || this.formatting) return;
     this.clearTimer();
     if (this.advance(g)) return;
+    if (g.end && this.showingResult) return this.voteStatus(g);
     const seat = this.seat;
     const key = [g.step, seat, g.phase, +g.waiting.includes(seat)].join('-');
     const changed = key !== this.decision;
     if (changed) {
+      this.upcoming(g);
       this.view = new Play(this);
       this.decision = key;
     }
@@ -669,25 +684,25 @@ export class ModeApp implements LobbyHost, PlayHost {
       unlock: !watching && this.masked ? () => { this.unlocked = this.decision; this.update(); } : undefined,
       again: this.rematch, index: () => this.index(), vote: net?.error ? 'Stanza chiusa' : vote, replay: this.replay,
     });
-    const body = prints(pos,{
-      see: (c, place) => this.see(c,place), pause: () => this.exitMenu(), guide: () => this.rules(g.options.format),
-      book: () => this.book(), fast: this.fast, speed: () => { this.toggleSpeed(); this.refresh(); },
-    },g.phase);
+    if (!pos.private) pos.room = roomScores(g, net?.seat, pos.browse && pos.sides[1].name);
+    const body = prints(pos,this.reviewCard,g.phase);
+    // A seat is a person, a side is one of the two rails. In co-op everyone
+    // plays the left side. A vote between two cards has no personal side.
+    const side = pos.sides.findIndex(s => s.name === g.names[seat]);
+    this.d.hud.localSeat = !net || pos.private ? null :
+      g.kind === 'versus' ? seat % 2 as PlayerId :
+      g.kind === 'raid' || g.kind === 'survival' ? 0 :
+      g.kind !== 'bank' && side >= 0 ? side as PlayerId : null;
     const head = body.querySelector<HTMLElement>('.mt-header')!;
-    const network = net ? h('div', 'mx-net', { role: 'status' }, icon('globe'),
-      h('b', '', null, net.code), h('em','',null,g.names[seat]),
-      h('span', net.error || net.client.status !== 'online' || net.offline.length ? 'is-pending' : '', null,
-        net.error || (net.client.status !== 'online' ? 'Riconnessione…' : net.offline.length ? 'Offline · ' + net.offline.join(', ') : 'Connesso'))) : null;
-    if (network) head.append(network);
     if (this.saveFailed) head.append(info('Salvataggio non disponibile su questo dispositivo.'));
-    if (['bank','king','auction','thrones'].includes(g.kind) && !pos.private) {
+    if (['bank','king','auction','thrones'].includes(g.kind) && !pos.private && !g.end) {
       const strip = scoreboard(g);
       strip.classList.add('mt-strip');
       strip.setAttribute('role','group');
       strip.setAttribute('aria-label',g.kind==='king' && !g.end ? 'Campione, sfidanti in ordine di turno e punteggi' : 'Punteggi dei partecipanti');
       strip.dataset.follow = String(g.verdict?.winners[0] ?? (g.waiting.includes(seat) ? seat : g.waiting[0] ?? g.actor));
       head.append(strip);
-    } else if (pos.event) head.append(h('div','mt-event',{role:'status'},pos.event));
+    } else if (pos.event && !pos.room) head.append(h('div','mt-event',{role:'status'},pos.event));
     const key = [g.kind,g.phase,seat,g.step].join('/');
     // Another ballot may arrive during a local drag or between pointerdown
     // and pointerup. Update the public register, never rebuild that hand.
@@ -696,11 +711,17 @@ export class ModeApp implements LobbyHost, PlayHost {
       return;
     }
     this.show(body, g.options.format, preserve || key === this.zone && !!net);
-    if (this.d.sm.scene) {
-      this.table ??= new Tabletop(this.d,this.synergy,this.root,this.reviewCard);
-      this.table.quick = this.fast;
-      this.table.show(pos,body);
-    }
+    const desk = orders(pos, () => this.book(), () => this.d.audio.play('ui_click', { volume: .65 }), i => this.table?.aim(i));
+    this.gs.tableView({
+      phase: g.end ? 'VICTORY' : pos.result ? 'SHOWDOWN' : desk.swap ? 'FINAL_SWAP' : 'DRAFT_PLACE',
+      turn: desk.seat, index: g.kind === 'versus' ? g.placed : pos.sides.reduce((n, side) => n + (side.team?.filter(Boolean).length ?? 0), 0),
+      current: desk.focus ?? null, sides: pos.sides,
+    });
+    if (g.end && !this.showingResult) this.results(g,pos.panel.controls);
+    else if (g.end) this.voteStatus(g);
+    else this.d.hud.tableDecision(this.gs, desk);
+    if (this.table) this.table.quick = this.fast;
+    this.table?.show(pos,body);
     this.zone = key;
     this.formatting = false;
   }

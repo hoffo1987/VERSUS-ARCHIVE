@@ -11,7 +11,9 @@ import type { Versus } from '../../game/modes/versus';
 import { h } from '../hud/dom';
 import { icon, type IconName } from '../hud/glyphs';
 import { CAT_WORDS } from '../hud/vocab';
-import { button, category, credits, field, primary, tiny } from './kit';
+import { category, credits, field } from './kit';
+import { order as button, primary, type Order } from '../hud/Desk';
+import { CAT_ICONS } from '../hud/glyphs';
 import { position, scores, track, type Offer, type Position, type Station } from './board/position';
 
 export interface PlayHost {
@@ -162,7 +164,7 @@ export class Play {
         for (const item of s.hand ?? []) { item.choose = undefined; item.selected = false; }
         if (s.stand) s.stand.choose = undefined;
       }
-      ui.controls = [button('Registro', () => this.host.book(), 'archive', '', 'watch-book')];
+      ui.controls = [button('Registro', () => this.host.book(), 'archive', 'watch-book')];
       ui.keys = ui.fields = undefined;
       if (!pos.result) [ui.heading,ui.instruction] = spectator(g,d,pos);
     }
@@ -182,7 +184,7 @@ export class Play {
     };
   }
 
-  private swap(pos: Position, s: Station, extra: HTMLElement, allow = true) {
+  private swap(pos: Position, s: Station, extra: Order, allow = true) {
     const team = s.team!;
     const ui = pos.panel;
     const swap = primary('Scambia', this.submit(move('swap', Math.min(this.first, this.second), Math.max(this.first, this.second))), 'swap', 'swap');
@@ -193,7 +195,7 @@ export class Play {
       ui.instruction = this.first < 0 ? 'Tocca due carte o trascina una sull’altra.' :
         this.second < 0 ? team[this.first]!.name + ' · ora scegli la seconda' :
         team[this.first]!.name + ' ⇄ ' + team[this.second]!.name;
-      if (this.first >= 0) ui.controls.push(tiny('Annulla', () => this.slot(this.first), 'close', 'cancel'));
+      if (this.first >= 0) ui.controls.push(button('Annulla', () => this.slot(this.first), 'close', 'cancel'));
       ui.controls.push(swap);
     } else ui.instruction = 'Scambio utilizzato. La squadra è pronta.';
     ui.controls.push(extra);
@@ -228,7 +230,7 @@ export class Play {
         ui.focus = c;
         if (take) {
           pos.round = g.offered;
-          ui.controls.push(primary(c.short ?? c.name, choose(0)!, 'check', 'opened'), button('Il pacco', choose(1)!, 'lock', '', 'sealed'));
+          ui.controls.push(primary(c.short ?? c.name, choose(0)!, 'check', 'opened'), button('Il pacco', choose(1)!, 'lock', 'sealed'));
         } else s.select = { allowed: free(team), drop:true, choose: n => this.host.send(move('offer', n)) };
         break;
       }
@@ -278,12 +280,12 @@ export class Play {
           g.phase === 'partner' ? 'Scelta di ' + ally + ' · decidi tu la categoria.' : 'Scegli una categoria libera.';
         this.place(s);
         if (g.phase === 'draw' && g.rerolls[p] && g.spares.length)
-          ui.controls.push(button('Cambia', this.submit(move('reroll')), 'reroll', '', 'reroll'));
+          ui.controls.push(button('Cambia', this.submit(move('reroll')), 'reroll', 'reroll'));
         break;
       }
       case 'swap':
         ui.heading = 'Scambio finale · ' + g.swaps[p] + (g.swaps[p] === 1 ? ' mossa' : ' mosse');
-        this.swap(pos,s,button('Passa',this.submit(move('pass')),'chevron','','pass'));
+        this.swap(pos,s,button('Passa',this.submit(move('pass')),'chevron','pass'));
         break;
       case 'raise':
       case 'call': {
@@ -295,8 +297,8 @@ export class Play {
         pos.hand = pos.sides.map(s => ({ card: s.team![i]!, label: s.name }));
         ui.heading = CAT_WORDS[i] + (call ? ' · All In' : ' · Alzi la posta?');
         ui.instruction = call ? g.labels[other(p)] + ' punta due punti. Accetta o cedine uno.' : 'Puoi farlo una sola volta. Se passi, conservi il potere.';
-        ui.controls = call ? [primary('Accetta ×2', this.submit(move('call')), 'blades', 'call'), button('Cedi 1 punto', this.submit(move('fold')), 'back', '', 'fold')] :
-          [primary('All In', this.submit(move('raise')), 'flame', 'raise'), button('Passa', this.submit(move('pass')), 'chevron', '', 'pass')];
+        ui.controls = call ? [primary('Accetta ×2', this.submit(move('call')), 'blades', 'call'), button('Cedi 1 punto', this.submit(move('fold')), 'back', 'fold')] :
+          [primary('All In', this.submit(move('raise')), 'flame', 'raise'), button('Passa', this.submit(move('pass')), 'chevron', 'pass')];
         break;
       }
       case 'return': {
@@ -311,7 +313,7 @@ export class Play {
         const enter = primary('Fai rientrare', this.submit(move('return', this.first)), 'reroll', 'return');
         enter.disabled = this.first < i;
         s.select = { marked: [this.first], drop:true, allowed: slots.filter(n => n >= i), choose: n => { this.first = n; this.host.refresh(); } };
-        ui.controls.push(enter, button('Passa', this.submit(move('pass')), 'chevron', '', 'pass'));
+        ui.controls.push(enter, button('Passa', this.submit(move('pass')), 'chevron', 'pass'));
         break;
       }
     }
@@ -372,11 +374,10 @@ export class Play {
       ui.heading = 'Mettili in trappola';
       ui.instruction = 'Scegli la categoria che farà sbagliare più persone.';
       ui.fields = [field('La tua provocazione', this.typed, 'Provocazione facoltativa…', v => { this.typed = v; }, 100)];
-      ui.keys = g.categories.map(i => {
-        const b = h('button', 'mt-key', { type: 'button', 'data-bank': i }, category(i));
-        b.addEventListener('click', () => this.host.send({ ...move('choose', i), text: this.typed || undefined }));
-        return b;
-      });
+      ui.keys = g.categories.map(i => ({
+        ...button(CAT_WORDS[i]!, () => this.host.send({ ...move('choose', i), text: this.typed || undefined }), CAT_ICONS[i]!, 'bank-' + i),
+        category: i,
+      }));
     }
   }
 
@@ -441,7 +442,7 @@ export class Play {
     this.bid = Math.min(max, Math.max(min, this.bid));
     ui.instruction = 'Hai ' + credits(g.credits[p]!) + '  ·  Limite ' + max;
     if (this.watch) return;
-    const range = h('input', 'mx-slider', { type: 'range', min, max, value: this.bid, step: 1, 'aria-label': 'Importo offerta' });
+    const range = h('input', 'va-range', { type: 'range', min, max, value: this.bid, step: 1, 'aria-label': 'Importo offerta' });
     const main = primary('Offri ' + this.bid, () => this.host.send(move('bid', this.bid)), 'chevron', 'bid');
     const set = (n: number) => {
       this.bid = Math.max(min, Math.min(max, n));
@@ -450,16 +451,27 @@ export class Play {
       pos.meter = this.bid;
       pos.stacks![0] = pile(this.bid);
       range.value = String(this.bid);
-      main.querySelector('span')!.textContent = 'Offri ' + this.bid;
-      range.style.setProperty('--bid',(max === min ? 100 : 100*(this.bid-min)/(max-min))+'%');
+      main.label = 'Offri ' + this.bid;
+      range.style.setProperty('--pct',(max === min ? 100 : 100*(this.bid-min)/(max-min))+'%');
       range.setAttribute('aria-valuetext', credits(this.bid));
     };
     range.addEventListener('input', () => set(Number(range.value)));
     set(this.bid);
-    ui.fields = [range, h('div', 'mt-increments', null,
-      button('Min', () => set(min)),button('+1', () => set(this.bid+1)),
-      button('+5', () => set(this.bid+5)),button('Max', () => set(max)))];
-    ui.controls.push(main, button('Passa',this.submit(move('pass')),'back','','pass'));
+    ui.fields = [range];
+    const adjust = (n: number) => {
+      range.value = String(n);
+      range.dispatchEvent(new Event('input'));
+    };
+    ui.keys = [
+      button('Min', () => adjust(min), 'back', 'bid-min'),
+      button('−5', () => adjust(this.bid-5), 'back', 'bid-down5'),
+      button('−1', () => adjust(this.bid-1), 'back', 'bid-down1'),
+      button('+1', () => adjust(this.bid+1), 'chevron', 'bid-up1'),
+      button('+5', () => adjust(this.bid+5), 'chevron', 'bid-up5'),
+      button('+10', () => adjust(this.bid+10), 'chevron', 'bid-up10'),
+      button('Max', () => adjust(max), 'bolt', 'bid-max'),
+    ];
+    ui.controls.push(main, button('Passa',this.submit(move('pass')),'back','pass'));
   }
 
   private raid(g: Raid, pos: Position): void {
@@ -498,7 +510,7 @@ export class Play {
       } else {
         pos.hand = this.choices(g.hand);
         ui.instruction = g.locked >= 0 ? CAT_WORDS[g.locked] + ' bloccata fino all’ultima scelta.' : boss.rule;
-        if (g.rerolls) ui.controls.push(button('Cambia ×' + g.rerolls, this.submit(move('reroll')), 'reroll', '', 'reroll'));
+        if (g.rerolls) ui.controls.push(button('Cambia', this.submit(move('reroll')), 'reroll', 'reroll'));
       }
       this.place(crew,g.locked);
     }
@@ -522,8 +534,8 @@ export class Play {
       case 'formation':
         ui.heading = g.title;
         this.swap(pos,crew,primary('Combatti', this.submit(move('fight')), 'blades', 'fight'));
-        if (g.rerolls) ui.controls.unshift(button('Cambia ×' + g.rerolls, this.submit(move('refresh')), 'reroll', '', 'refresh'));
-        if (g.reserve.length) ui.controls.unshift(tiny('Riserve · ' + g.reserve.length, () => this.host.book(), 'archive', 'reserve'));
+        if (g.rerolls) ui.controls.unshift(button('Cambia ×' + g.rerolls, this.submit(move('refresh')), 'reroll', 'refresh'));
+        if (g.reserve.length) ui.controls.unshift(button('Riserve · ' + g.reserve.length, () => this.host.book(), 'archive', 'reserve'));
         break;
       case 'report': {
         const { win, bouts, scores: pts } = g.chapter!;
@@ -533,7 +545,7 @@ export class Play {
         crew.reading = award(g,0);
         foe.reading = award(g,1);
         pos.turn = win ? 0 : 1;
-        ui.controls.push(button('Diario', () => this.host.book(), 'archive', '', 'journal'),
+        ui.controls.push(button('Diario', () => this.host.book(), 'archive', 'journal'),
           primary(win ? 'Scegli il premio' : 'Rivincita', this.submit(move('next')), 'chevron', 'next'));
         break;
       }
@@ -571,7 +583,7 @@ export class Play {
         pos.sides[1] = { name: from, reading: 'Scelta ' + (this.pick+1) + '/' + pool.length, rackTitle: 'Recluta', hand: this.choices(pool) };
         pos.hand = [{ card: ui.focus! }];
         crew.select = { allowed: slots, drop: true, choose: (i,pick = this.pick) => this.host.send(move(action,pick,i)) };
-        ui.controls.push(button('Indietro',this.submit(move('back')),'back','','back'));
+        ui.controls.push(button('Indietro',this.submit(move('back')),'back','back'));
         break;
       }
       case 'train':
@@ -590,7 +602,7 @@ export class Play {
             this.tagPage = (this.tagPage + delta + pages) % pages;
             this.host.refresh();
           };
-          ui.controls.push(button('Precedenti',flip(-1),'back','','tag-prev'), button('Successivi',flip(1),'chevron','','tag-next'));
+          ui.controls.push(button('Precedenti',flip(-1),'back','tag-prev'), button('Successivi',flip(1),'chevron','tag-next'));
         }
         pos.sides[1] = {
           name: train ? 'Allenamento' : 'Legami', reading: c.short ?? c.name,
@@ -602,14 +614,16 @@ export class Play {
           }) : SYNERGY_TAGS.slice(offset,offset+pageSize).map((tag,j) => {
             const i = offset+j;
             const n = g.crew.filter(o => o !== c && o.tags.includes(tag)).length;
-            const b = button(tag, this.submit(move('tag', this.pick, i)), undefined, n ? 'is-link' : '', 'tag-' + i);
+            const b = h('button', n ? 'mt-tag is-link' : 'mt-tag',
+              { type:'button', 'data-mx':'tag-' + i }, h('span','',null,tag));
+            b.onclick = this.submit(move('tag',this.pick,i));
             if (n) b.append(h('small','',null,icon('link'),String(n)));
             b.title = TAG_SYNERGIES[tag].label;
             b.disabled = c.tags.includes(tag);
             return b;
           }),
         };
-        ui.controls.push(button('Altri premi',this.submit(move('back')),'back','','back'));
+        ui.controls.push(button('Altri premi',this.submit(move('back')),'back','back'));
         break;
       }
     }
@@ -619,10 +633,17 @@ export class Play {
     const r = b.round;
     const side = (i: 0 | 1): Station => {
       const card = r.characters[i];
+      const count = b.votes?.filter(v => v.pick === i).length;
+      const right = r.winner === i;
       return {
         name: b.names[i]!, reading: card.short ?? card.name, winner: r.winner === i,
         stand: { card, label: String(r.lines[i]!.total), detail: card.name },
-        badges: b.votes?.filter(v => v.pick === i).map(v => ({ text: v.name + (v.points ? ' +1' : ' ×'), tone: v.points ? 'good' : 'bad' })),
+        // The individual choices are printed beside the names on the score rail.
+        // Leave this stand clear of the card's value, even with seven matching votes.
+        badges: count === undefined ? undefined : [{
+          text: !count ? 'Nessun voto' : right ? count === 1 ? '1 voto giusto' : count + ' voti giusti' : count + ' in trappola',
+          tone: !count ? undefined : right ? 'good' : 'bad',
+        }],
       };
     };
     pos.sides = [side(0),side(1)];
@@ -644,6 +665,12 @@ export class Play {
     ui.instruction = v.detail;
     if (g.kind === 'bank' || g.kind === 'king') {
       this.result(pos, g.last!);
+      for (const [i,s] of pos.sides.entries()) {
+        const seat = g.names.indexOf(s.name);
+        s.score = g.kind === 'king' ? g.scores[seat] : g.last!.round.lines[i]!.total;
+        s.winner = g.kind === 'king' ? v.winners.includes(seat) : false;
+      }
+      if (g.kind === 'bank') pos.turn = null;
       pos.actor = 'Verdetto';
       ui.heading = v.title;
       ui.instruction = v.detail;
@@ -659,7 +686,7 @@ export class Play {
         pos.sides[1].reading = award(g,1);
         const boss = g.kind === 'raid' ? g.enemy : g.kind === 'survival' ? g.boss : null;
         if (boss) pos.sides[1] = {
-          name: boss.short ?? boss.name, reading: award(g,1), winner: !won,
+          name: boss.short ?? boss.name, reading: award(g,1), winner: !won, score:g.scores[1],
           stand: { card: boss, label: won ? 'Sconfitto' : 'Boss' },
         };
         if (g.kind === 'raid') {
@@ -681,11 +708,11 @@ export class Play {
     }
     const again = primary(d.vote || (puzzle ? 'Riprova' : g.kind === 'survival' ? 'Nuova corsa' : 'Rivincita'), d.again, 'reroll', 'again');
     again.disabled = !!d.vote;
-    ui.controls.push(button('Risultati', () => this.host.book(), 'archive', '', 'results'));
+    ui.controls.push(button('Risultati', () => this.host.book(), 'archive', 'results'));
     if (g.bouts.length || g.kind === 'auction') ui.controls.push(button('Replay', () => d.replay(
       g.kind === 'survival' ? g.chapter!.bouts : g.kind === 'bank' || g.kind === 'king' ? [g.last!] : g.bouts,
-      g.kind === 'auction' ? g : undefined), 'play', '', 'replay'));
-    ui.controls.push(button('Modalità',d.index,'grid','','index'),again);
+      g.kind === 'auction' ? g : undefined), 'play', 'replay'));
+    ui.controls.push(button('Modalità',d.index,'grid','index'),again);
     return pos;
   }
 }

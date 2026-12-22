@@ -1,9 +1,6 @@
 @import './base.css';
-@import './catalogue.css';
-@import './lobby.css';
 @import './table.css';
 @import './slots.css';
-@import './specials.css';
 @import './recaps.css';
 @import './highlights.css';
 @import './compact.css';
@@ -11,7 +8,5 @@
 @import './diagrams.css';
 @import './slabs.css';
 @import './dials.css';
-
-@import './props.css';
 @import './binding.css';
 @import './board/tabletop.css';

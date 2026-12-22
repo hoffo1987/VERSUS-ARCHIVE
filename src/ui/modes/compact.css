@@ -5,7 +5,6 @@
 @media (max-width: 740px), (max-height: 530px) {
   .mx-score, .mx-strip { gap: .36em; font-size: .92em; }
   .mx-score { padding: .3em .53em; }
-  .mx-net { font: 520 12px/1.26 var(--ff); }
   .mx-plate.is-large { width: min(39vw, 25dvh, 185px); }
   .mx-plate__seal { padding: .27em .1em; margin: 3px 3px 0; }
   .mx-plate__art { margin-inline: 3px; }
@@ -15,7 +14,6 @@
   .mx-plate__foot small { font-size: clamp(10px, 7.6cqw, 13px); }
 }
 @media (max-height: 530px) and (min-width: 581px) {
-  .mx-page { padding-block: 8px max(8px, env(safe-area-inset-bottom, 0px)); }
   .mx-rail .mx-cell { height: 71px; }
   .mx-line { margin-bottom: 4px; font-size: 12px; }
 }
